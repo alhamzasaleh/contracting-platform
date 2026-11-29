@@ -1,3 +1,4 @@
+import * as React from "react";
 import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -135,9 +136,18 @@ export function SiteView({
           <span aria-hidden className="absolute end-0 top-0 size-20 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] sm:size-28" />
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
             <div>
-              <p className="inline-flex items-center gap-2 rounded-full bg-gypsum/10 px-3.5 py-1.5 text-[13px] font-semibold text-gypsum">
-                <span className="size-1.5 rounded-full bg-clay" />
-                {services.length ? services.map((s) => (locale === "en" && s.name_en ? s.name_en : s.name_ar)).join(" · ") : t("heroEyebrow")}
+              <p className="inline-flex max-w-full items-start gap-2 rounded-2xl bg-gypsum/10 px-3.5 py-1.5 text-[13px] leading-6 font-semibold text-balance text-gypsum sm:items-center sm:rounded-full">
+                <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-clay sm:mt-0" />
+                <span>
+                  {services.length
+                    ? services.map((s, i) => (
+                        <React.Fragment key={s.code}>
+                          {i > 0 && " · "}
+                          <span className="whitespace-nowrap">{locale === "en" && s.name_en ? s.name_en : s.name_ar}</span>
+                        </React.Fragment>
+                      ))
+                    : t("heroEyebrow")}
+                </span>
               </p>
               <h1 className="mt-6 text-[clamp(1.75rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
                 {t("heroTitle1")}
@@ -186,7 +196,7 @@ export function SiteView({
                     <Icon className="size-6" strokeWidth={1.75} />
                   </span>
                   <div>
-                    <h3 className="text-[19px] font-extrabold">{t(`${key}Title`)}</h3>
+                    <h3 className="text-[19px] font-extrabold text-balance">{t(`${key}Title`)}</h3>
                     <p className={`mt-2 text-[15px] leading-relaxed ${i === 0 ? "text-ink-muted" : "text-muted-foreground"}`}>{t(`${key}Body`)}</p>
                   </div>
                 </li>
@@ -286,8 +296,8 @@ export function SiteView({
 
         {/* Final call */}
         <section className="px-4 pb-20 sm:px-6 sm:pb-24">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-clay px-6 py-12 text-center sm:px-12 sm:py-16">
-            <span aria-hidden className="absolute start-0 bottom-0 size-24 bg-basalt/15 [clip-path:polygon(0_100%,100%_100%,0_0)] rtl:[clip-path:polygon(100%_100%,0_100%,100%_0)]" />
+          <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-clay px-6 py-12 text-center sm:px-12 sm:py-16">
+            <span aria-hidden className="absolute start-0 bottom-0 -z-10 size-14 sm:size-24 bg-basalt/15 [clip-path:polygon(0_100%,100%_100%,0_0)] rtl:[clip-path:polygon(100%_100%,0_100%,100%_0)]" />
             <h2 className="mx-auto max-w-2xl text-[clamp(1.7rem,4.5vw,2.6rem)] leading-tight font-extrabold text-balance text-gypsum">{t("finalTitle")}</h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Button asChild size="xl" className="bg-basalt text-gypsum hover:bg-basalt/90">
@@ -308,7 +318,7 @@ export function SiteView({
       </main>
 
       <footer className="bg-ink text-ink-foreground">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           {logo("dark", "h-auto w-[min(160px,45vw)] max-h-8")}
           <div className="flex flex-wrap gap-x-6 gap-y-3 text-[14px] font-semibold">
             {whatsappHref && (
@@ -327,7 +337,8 @@ export function SiteView({
           </div>
         </div>
         {company && (
-          <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-1 border-t border-gypsum/10 px-4 py-4 text-[13px] text-gypsum/80 sm:px-6" data-testid="site-company">
+          <div className="border-t border-gypsum/10">
+          <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-1 px-4 py-4 text-[13px] text-gypsum/80 sm:px-6" data-testid="site-company">
             <span className="font-semibold text-gypsum">{company.name}</span>
             {company.cr && (
               <span>
@@ -339,6 +350,7 @@ export function SiteView({
                 {t("companyVat")}: <bdi dir="ltr">{company.vat}</bdi>
               </span>
             )}
+          </div>
           </div>
         )}
         <p className="border-t border-gypsum/10 px-4 py-4 text-center text-[12px] text-ink-muted">{t("rights", { year, name })}</p>

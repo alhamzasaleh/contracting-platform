@@ -295,7 +295,7 @@ export function RequestForm({
           <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[14px]">{t("noSlots")}</p>
         ) : (
           <>
-            <div role="radiogroup" aria-label={t("pickDay")} className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
+            <div role="radiogroup" aria-label={t("pickDay")} className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-2 [mask-image:linear-gradient(to_left,transparent,#000_20px,#000_calc(100%-20px),transparent)] sm:-mx-9 sm:scroll-px-9 sm:px-9">
               {days.map((d) => {
                 const on = d.date === day;
                 return (
