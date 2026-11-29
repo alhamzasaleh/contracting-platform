@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { staleLineIds } from "@/lib/catalogue/price-analysis";
 import { useSpecText } from "./material-detail-view";
 import { AlertTriangle, Boxes, EyeOff, PaintBucket, Pencil, Plus, Search, Sparkles, Tag, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -53,7 +54,10 @@ export function ProductLinesView({
   actions,
   datasheetSample,
   base = "",
+  stale,
 }: {
+  /** ?stale=1 (the reminder's link): only lines with a price older than this many days */
+  stale?: { days: number; today?: string } | null;
   /** catalogue.delete: the pack's trash button */
   canDelete?: boolean;
   /** link prefix (design preview: /dev/preview) */
@@ -108,8 +112,11 @@ export function ProductLinesView({
   }
 
   const q = query.trim().toLowerCase();
+  const staleIds = stale ? staleLineIds(lines, stale.days, stale.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())) : null;
   const visible = lines.filter(
-    (l) => familyOf(l.category) === family && (!q || [l.name, ...l.brands.map((b) => b.brand ?? "")].some((v) => v.toLowerCase().includes(q))),
+    (l) =>
+      (staleIds ? !!l.id && staleIds.has(l.id) : familyOf(l.category) === family) &&
+      (!q || [l.name, ...l.brands.map((b) => b.brand ?? "")].some((v) => v.toLowerCase().includes(q))),
   );
 
   /** "يغطي 6.67 م² للتر للوجه" / "عود 3 م" / … */
@@ -484,17 +491,27 @@ export function ProductLinesView({
 
   return (
     <div className="grid gap-5">
+      {stale && (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[14px]" data-testid="stale-filter">
+          <span>{tCat("staleHint", { days: fmt.number(stale.days) })}</span>
+          <Link href={`${base}/catalogue/products`} className="text-[13px] font-bold text-primary hover:underline">
+            {tCat("showAllMaterials")}
+          </Link>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          name={t("family")}
-          value={family}
-          onChange={setFamily}
-          options={[
-            { value: "paint", label: t("familyPaint"), icon: <PaintBucket /> },
-            { value: "gypsum", label: t("familyGypsum"), icon: <Boxes /> },
-            { value: "other", label: t("familyOther"), icon: <Tag /> },
-          ]}
-        />
+        {!stale && (
+          <Segmented
+            name={t("family")}
+            value={family}
+            onChange={setFamily}
+            options={[
+              { value: "paint", label: t("familyPaint"), icon: <PaintBucket /> },
+              { value: "gypsum", label: t("familyGypsum"), icon: <Boxes /> },
+              { value: "other", label: t("familyOther"), icon: <Tag /> },
+            ]}
+          />
+        )}
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-subtle-foreground" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} className="ps-10" aria-label={t("search")} />

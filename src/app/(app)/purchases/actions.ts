@@ -11,6 +11,7 @@ import { runBackground } from "@/lib/background";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { readInvoice, type InvoiceMedia } from "@/lib/ai/invoice";
 import { can, getSession } from "@/lib/auth/session";
+import { perPackUnit } from "@/lib/catalogue/price-analysis";
 import { invoiceFlags, itemsToLink, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
 import { rateLimit } from "@/lib/rate-limit";
 import { subWorkError } from "@/lib/subcontractors";
@@ -447,4 +448,75 @@ export async function revokeSubLinks(input: unknown): Promise<ActionResult> {
   }
   revalidatePath("/purchases", "layout");
   return { ok: true };
+}
+
+// --- An invoice updates the supplier's prices (owner, Nov 2026) --------------------------
+
+const invoicePricesSchema = z
+  .object({ purchase_id: id, lines: z.array(z.object({ line_id: id, pack_id: id }).strict()).min(1).max(200) })
+  .strict();
+
+/**
+ * Takes the chosen lines' prices into the supplier's price history (catalogue.manage + costs.view).
+ * The price is the line's own price, read again here (never the browser's): before VAT when the
+ * invoice carries VAT, else as paid. Dated the invoice date. Each pack once per invoice.
+ */
+export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{ count: number }>> {
+  const session = await getSession();
+  if (!can(session, "catalogue.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  const parsed = invoicePricesSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const orgId = session.organization.id;
+  const { data: p } = await supabase
+    .from("purchases")
+    .select("id, number, status, supplier_id, vat, invoice_date, recorded_at")
+    .eq("organization_id", orgId)
+    .eq("id", parsed.data.purchase_id)
+    .maybeSingle();
+  if (!p || p.status !== "recorded" || !p.supplier_id) return { ok: false, error: "invalid" };
+  const lineIds = [...new Set(parsed.data.lines.map((l) => l.line_id))];
+  const { data: lines } = await supabase.from("purchase_lines").select("id, kind, item_id, unit, unit_price").eq("purchase_id", p.id).in("id", lineIds);
+  const itemIds = [...new Set((lines ?? []).map((l) => l.item_id).filter((x): x is string => !!x))];
+  const packIds = [...new Set(parsed.data.lines.map((l) => l.pack_id))];
+  const [{ data: items }, { data: packs }] = await Promise.all([
+    itemIds.length ? supabase.from("inventory_items").select("id, product_id").in("id", itemIds) : Promise.resolve({ data: [] as { id: string; product_id: string | null }[] }),
+    supabase.from("product_packs").select("id, product_id").eq("organization_id", orgId).in("id", packIds),
+  ]);
+  const lineOf = new Map((lines ?? []).map((l) => [l.id, l]));
+  const productOfItem = new Map((items ?? []).map((i) => [i.id, i.product_id]));
+  const productOfPack = new Map((packs ?? []).map((k) => [k.id, k.product_id]));
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const recorded = p.recorded_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(p.recorded_at)) : today;
+  const date = p.invoice_date && p.invoice_date <= today ? p.invoice_date : recorded;
+  const seen = new Set<string>();
+  const rows = [];
+  for (const c of parsed.data.lines) {
+    const l = lineOf.get(c.line_id);
+    const product = l?.item_id ? productOfItem.get(l.item_id) : null;
+    if (!l || l.kind !== "material" || !product || productOfPack.get(c.pack_id) !== product || !perPackUnit(l.unit) || !(Number(l.unit_price) > 0)) {
+      return { ok: false, error: "invalid" };
+    }
+    if (seen.has(c.pack_id)) continue;
+    seen.add(c.pack_id);
+    rows.push({
+      organization_id: orgId,
+      product_id: product,
+      pack_id: c.pack_id,
+      supplier_id: p.supplier_id,
+      unit_price: Number(l.unit_price),
+      vat_included: !(Number(p.vat) > 0),
+      effective_from: date,
+      source_kind: "invoice" as const,
+      purchase_id: p.id,
+    });
+  }
+  const { error } = await supabase.from("product_prices").insert(rows);
+  if (error) {
+    if (error.code === "23505") return { ok: false, error: "pricesAlreadyTaken" };
+    return fail(error, "invoice prices");
+  }
+  revalidatePath(`/purchases/${p.number}`);
+  revalidatePath("/catalogue", "layout");
+  return { ok: true, data: { count: rows.length } };
 }

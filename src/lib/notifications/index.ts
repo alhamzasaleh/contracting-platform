@@ -8,6 +8,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -62,6 +63,16 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return `العميل اعترض على كشف القياس ${s("measurement")} على ${s("number")}`;
     case "commission_overpaid":
       return `انصرف لشريك النجاح ${s("marketer")} أكثر من مكافأته بعد تسوية الأمتار بـ ${money(p.amount)} (${s("number")})`;
+    case "price_rise":
+      return `${s("supplier")} رفع سعر ${s("material")} (${s("size")}) من ${money(p.from)} إلى ${money(p.to)} — ${s("percent")}%`;
+    case "price_drop":
+      return p.basis === "preferred"
+        ? `${s("supplier")} أرخص من المورد المفضّل في ${s("material")} (${s("size")}): ${money(p.to)} بدل ${money(p.from)} — ${s("percent")}%`
+        : `${s("supplier")} سعره أقل من المعتاد في ${s("material")} (${s("size")}): ${money(p.to)} والمعتاد ${money(p.from)}`;
+    case "price_stale":
+      return `${s("count")} من أسعار المواد ما تحدّثت من أكثر من ${s("days")} يوم — راجعها`;
+    case "quote_price_rise":
+      return `عرض السعر ${s("number")} محسوب على ${money(p.from)} لـ ${s("material")} (${s("size")}) والسعر الحين ${money(p.to)} — ${s("percent")}%`;
     case "measurement_waiting":
       return `كشف القياس ${s("measurement")} على ${s("number")} ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":

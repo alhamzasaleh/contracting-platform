@@ -389,6 +389,9 @@ const settingsSchema = z
     purchase_approval_limit: optionalNum({ min: 0, max: 100_000_000 }),
     working_days_per_month: num({ min: 1, max: 31 }),
     first_payment_material_cover_percent: num({ min: 0, max: 100 }),
+    price_rise_percent: num({ min: 0, max: 100 }),
+    price_drop_percent: num({ min: 0, max: 100 }),
+    price_stale_days: num({ min: 7, max: 730 }).pipe(z.number().int("integer")),
   })
   .strict()
   .refine((d) => d.default_margin_percent >= d.min_margin_percent, { path: ["default_margin_percent"], message: "belowMin" });

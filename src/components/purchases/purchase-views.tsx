@@ -16,6 +16,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import type { ActionResult } from "@/lib/actions";
+import type { InvoicePricesData } from "@/lib/data/supplier-prices";
+import { InvoicePricesCard } from "./invoice-prices";
 import { shrinkImage } from "@/lib/client/image";
 import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
 import { applyInvoiceToRows, costStatus, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
@@ -540,11 +542,19 @@ export function PurchaseView({
   items,
   base = "",
   actions,
+  invoicePrices,
 }: {
   detail: PurchaseDetail;
   items: ItemRef[];
   base?: string;
-  actions?: { cancel: (i: { id: string }) => Promise<ActionResult>; decide: (i: Record<string, unknown>) => Promise<ActionResult>; pay?: (i: Record<string, unknown>) => Promise<ActionResult> };
+  actions?: {
+    cancel: (i: { id: string }) => Promise<ActionResult>;
+    decide: (i: Record<string, unknown>) => Promise<ActionResult>;
+    pay?: (i: Record<string, unknown>) => Promise<ActionResult>;
+    applyPrices?: (i: { purchase_id: string; lines: { line_id: string; pack_id: string }[] }) => Promise<ActionResult<{ count: number }>>;
+  };
+  /** the supplier's new prices from this invoice (catalogue.manage + costs.view) */
+  invoicePrices?: InvoicePricesData | null;
 }) {
   const t = useTranslations("purchases");
   const unitText = useUnitText();
@@ -607,6 +617,7 @@ export function PurchaseView({
       </section>
 
       {d.status === "recorded" && (d.paid || d.canPay) && <SupplierPayment d={d} pay={actions?.pay} />}
+      {d.status === "recorded" && invoicePrices && <InvoicePricesCard data={invoicePrices} apply={actions?.applyPrices} />}
 
       {d.status === "pending_approval" && (
         <section className="grid gap-3 rounded-3xl border border-warning/40 bg-warning-soft/60 p-5">

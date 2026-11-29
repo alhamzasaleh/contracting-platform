@@ -20,6 +20,9 @@ const FIELDS = [
   ["purchase_approval_limit", "purchaseLimit", "purchaseLimitHint", "sar"],
   ["working_days_per_month", "workingDays", "workingDaysHint", null],
   ["first_payment_material_cover_percent", "firstPayment", "firstPaymentHint", "%"],
+  ["price_rise_percent", "priceRise", "priceRiseHint", "%"],
+  ["price_drop_percent", "priceDrop", "priceDropHint", "%"],
+  ["price_stale_days", "priceStale", "priceStaleHint", null],
 ] as const;
 
 export function PricingSettingsView({

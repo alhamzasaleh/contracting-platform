@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { DocNo } from "@/components/doc-no";
 import { useFormatter } from "@/components/formatter-provider";
+import { PackPriceAnalysis } from "./price-analysis-view";
 import { DeleteRecord } from "@/components/forms/delete-record";
 import { FormDialog, NumberInput, bool, str, useActionRunner, useUnitText } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
@@ -121,6 +122,12 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
     const rows = data.history.filter((h) => h.pack_id === pack.id);
     if (!rows.length) return <p className="px-4 py-3 text-[13px] text-muted-foreground">{t("noHistory")}</p>;
     return (
+      <>
+      <PackPriceAnalysis
+        history={rows.map((h) => ({ supplierId: h.supplier_id, supplier: h.supplier, gross: h.gross, net: h.net, since: h.since }))}
+        current={pack.pick?.price ?? pack.best}
+        vatRegistered={!!data.vatRegistered}
+      />
       <ul className="divide-y divide-border bg-surface-sunken/40 text-[13px]" data-testid="price-history">
         {rows.map((h) => (
           <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
@@ -133,6 +140,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
           </li>
         ))}
       </ul>
+      </>
     );
   }
 

@@ -23,6 +23,8 @@ export async function GET(req: Request) {
   const admin = createAdminClient();
   const { data: reminders, error } = await admin.rpc("run_daily_reminders");
   if (error) console.error("[cron] reminders failed", { code: error.code });
+  const { error: priceError } = await admin.rpc("run_price_reminders");
+  if (priceError) console.error("[cron] price reminders failed", { code: priceError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue
   const pins = readPendingPins({ orgId: null, limit: 50, budgetMs: 25_000 });
   await Promise.allSettled([flushWhatsApp(200), flushPush(200)]);

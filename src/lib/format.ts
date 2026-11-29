@@ -24,6 +24,8 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
     date: (d: Date | string) => df("d", { day: "numeric", month: "short", year: "numeric" }).format(new Date(d)),
     dayMonth: (d: Date | string) => df("dm", { day: "numeric", month: "short" }).format(new Date(d)),
     monthYear: (d: Date | string) => df("my", { month: "long", year: "numeric" }).format(new Date(d)),
+    /** a month's name (1 = January) */
+    monthName: (m: number) => df("mn", { month: "long" }).format(new Date(Date.UTC(2026, m - 1, 15))),
     weekday: (d: Date | string) => df("wd", { weekday: "short" }).format(new Date(d)),
     dateTime: (d: Date | string) =>
       df("dt", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(

@@ -95,6 +95,10 @@ export type PricingSettingsRow = {
   purchase_approval_limit: number | null;
   working_days_per_month: number;
   first_payment_material_cover_percent: number;
+  /** price alerts (owner, Nov 2026) */
+  price_rise_percent?: number;
+  price_drop_percent?: number;
+  price_stale_days?: number;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -793,7 +797,8 @@ export type PayrollLineRow = OrgRow & Upd & {
 export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | "contract_accepted" | "addendum_accepted" | "payment_received" | "payment_late" | "doc_expiry" | "approval_reminder" | "maintenance_request"
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
-  | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid";
+  | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise";
 export type ContractMeasurementRow = OrgRow & Upd & {
   contract_id: string;
   number: string;
@@ -982,6 +987,7 @@ export type Database = {
       check_rate_limit: { Args: { p_key: string; p_max: number; p_window_seconds: number }; Returns: boolean };
       seed_starter_catalogue: { Args: { p_org: string }; Returns: number };
       run_daily_reminders: { Args: Record<string, never>; Returns: number };
+      run_price_reminders: { Args: Record<string, never>; Returns: number };
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };
       auth_hook_secret: { Args: { p_name: string }; Returns: string | null };
       qoyod_defer_job: { Args: { p_job: string; p_minutes: number; p_reason: string }; Returns: undefined };

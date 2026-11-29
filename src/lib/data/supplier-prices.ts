@@ -5,6 +5,7 @@ import type { ProductLine } from "@/lib/catalogue/product-lines";
 import { loadProductLines } from "@/lib/data/engine";
 import { createClient } from "@/lib/supabase/server";
 import type { PriceSourceKind } from "@/lib/supabase/database.types";
+import { invoicePriceOffers, type PriceOffer } from "@/lib/catalogue/price-analysis";
 
 /** One row of a pack's price history (costs.view). */
 export type PriceHistoryRow = {
@@ -32,6 +33,8 @@ export type MaterialPageData = {
   canManage: boolean;
   canDelete: boolean;
   canSeeCosts: boolean;
+  /** prices compare before VAT once the company has a VAT number, else with VAT */
+  vatRegistered?: boolean;
 };
 
 export type SupplierPageData = {
@@ -143,6 +146,7 @@ export async function loadMaterialPage(session: SessionContext, number: string):
     canManage: can(session, "catalogue.manage"),
     canDelete: can(session, "catalogue.delete"),
     canSeeCosts: seeCosts,
+    vatRegistered: !!session.organization.vat_number,
   };
 }
 
@@ -192,4 +196,75 @@ export async function loadSupplierPage(session: SessionContext, number: string):
     }
   }
   return { supplier: s, items, history, packs, canManage: can(session, "catalogue.manage"), canSeeCosts: true };
+}
+
+// --- A purchase invoice → price-update offers (owner, Nov 2026) --------------------------
+
+export type InvoicePriceRow = PriceOffer & {
+  description: string;
+  /** the product's packs: label / size + unit, to pick one when the line doesn't say */
+  packs: { id: string; size: number; label: string | null }[];
+  unit: string;
+  /** already taken from this invoice */
+  applied: boolean;
+};
+export type InvoicePricesData = { purchaseId: string; supplier: string; vatOnInvoice: boolean; date: string; rows: InvoicePriceRow[] };
+
+/**
+ * The new prices a recorded purchase's invoice offers (catalogue.manage + costs.view): lines on a
+ * stock item linked to a catalogue product, priced per pack. Nothing is saved here — the owner
+ * picks what to take (applyInvoicePrices).
+ */
+export async function loadInvoicePrices(session: SessionContext, purchaseId: string): Promise<InvoicePricesData | null> {
+  if (!can(session, "catalogue.manage") || !can(session, "costs.view")) return null;
+  const supabase = await createClient();
+  const orgId = session.organization.id;
+  const { data: p } = await supabase
+    .from("purchases")
+    .select("id, status, supplier_id, vat, invoice_date, recorded_at")
+    .eq("organization_id", orgId)
+    .eq("id", purchaseId)
+    .maybeSingle();
+  if (!p || p.status !== "recorded" || !p.supplier_id) return null;
+  const [{ data: lines }, { data: supplier }, { data: applied }] = await Promise.all([
+    supabase.from("purchase_lines").select("id, seq, kind, item_id, description, unit, unit_price").eq("purchase_id", p.id).order("seq"),
+    supabase.from("suppliers").select("name").eq("id", p.supplier_id).maybeSingle(),
+    supabase.from("product_prices").select("pack_id").eq("purchase_id", p.id).eq("source_kind", "invoice"),
+  ]);
+  const itemIds = [...new Set((lines ?? []).map((l) => l.item_id).filter((x): x is string => !!x))];
+  const { data: items } = itemIds.length ? await supabase.from("inventory_items").select("id, name, product_id").in("id", itemIds) : { data: [] as { id: string; name: string; product_id: string | null }[] };
+  const itemOf = new Map((items ?? []).map((i) => [i.id, i]));
+  const productIds = [...new Set((items ?? []).map((i) => i.product_id).filter((x): x is string => !!x))];
+  if (!productIds.length) return null;
+  const [{ data: packs }, { data: current }] = await Promise.all([
+    supabase.from("product_packs").select("id, product_id, size, label").in("product_id", productIds).order("size", { ascending: false }),
+    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").in("product_id", productIds).eq("supplier_id", p.supplier_id),
+  ]);
+  const packsOf: Record<string, { id: string; size: number; label: string | null }[]> = {};
+  for (const k of packs ?? []) (packsOf[k.product_id] ??= []).push({ id: k.id, size: Number(k.size), label: k.label });
+  const ins = (lines ?? [])
+    .filter((l) => l.kind === "material" && l.item_id && itemOf.get(l.item_id)?.product_id)
+    .map((l) => {
+      const it = itemOf.get(l.item_id!)!;
+      return { id: l.id, productId: it.product_id, description: `${it.name} ${l.description}`, unitPrice: Number(l.unit_price), unit: l.unit, shown: l.description, lineUnit: l.unit };
+    });
+  const vatOnInvoice = Number(p.vat) > 0;
+  const offers = invoicePriceOffers(ins, {
+    supplierId: p.supplier_id,
+    vatOnInvoice,
+    packs: packsOf,
+    current: (current ?? []).filter((c) => c.pack_id).map((c) => ({ packId: c.pack_id!, supplierId: c.supplier_id, gross: Number(c.unit_price), net: Number(c.price_net) })),
+  });
+  const done = new Set((applied ?? []).map((a) => a.pack_id));
+  const byId = new Map(ins.map((l) => [l.id, l]));
+  const rows = offers.map<InvoicePriceRow>((o) => ({
+    ...o,
+    description: byId.get(o.lineId)!.shown,
+    unit: byId.get(o.lineId)!.lineUnit,
+    packs: packsOf[o.productId] ?? [],
+    applied: !!o.packId && done.has(o.packId),
+  }));
+  if (!rows.length) return null;
+  const date = p.invoice_date ?? (p.recorded_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(p.recorded_at)) : "");
+  return { purchaseId: p.id, supplier: supplier?.name ?? "", vatOnInvoice, date, rows };
 }

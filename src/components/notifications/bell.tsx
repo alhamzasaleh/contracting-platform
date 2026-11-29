@@ -100,6 +100,14 @@ export function NotificationBell({ data, base, preview }: { data: Data; base: st
         return t("measurement_objected", { number, measurement: ltr(s("measurement")) });
       case "commission_overpaid":
         return t("commission_overpaid", { number, name: s("marketer"), amount: fmt.money(Number(p.amount ?? 0)) });
+      case "price_rise":
+        return t("price_rise", { supplier: s("supplier"), material: s("material"), size: fmt.number(Number(p.size ?? 0)), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
+      case "price_drop":
+        return t(p.basis === "preferred" ? "price_drop_preferred" : "price_drop_usual", { supplier: s("supplier"), material: s("material"), size: fmt.number(Number(p.size ?? 0)), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
+      case "price_stale":
+        return t("price_stale", { count: fmt.number(Number(p.count ?? 0)), days: fmt.number(Number(p.days ?? 0)) });
+      case "quote_price_rise":
+        return t("quote_price_rise", { number, material: s("material"), size: fmt.number(Number(p.size ?? 0)), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
       case "measurement_waiting":
         return t("measurement_waiting", { number, measurement: ltr(s("measurement")), days: fmt.number(Number(p.days ?? 0)) });
       case "measurement_credit":
