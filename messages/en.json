@@ -2135,6 +2135,7 @@
     "removePhoto": "Remove photo",
     "sendNote": "Send note",
     "noteSent": "Thank you — your note was received.",
+    "addendumDocument": "Addendum document",
     "addendaTitle": "Additional works",
     "addendumVat": "{amount} + VAT {vat}",
     "addendumNoVat": "Not subject to VAT",
@@ -2537,6 +2538,7 @@
     "estMaterials": "Materials",
     "estOther": "Labour and other costs",
     "estimatedIs": "estimated cost {amount}",
+    "document": "Document",
     "title": "Additional works (contract addenda)",
     "newDelivery": "Expected delivery with addenda: {date} (+{n} days)",
     "new": "New addendum",
@@ -2956,10 +2958,14 @@
     "price_drop_preferred": "{supplier} is cheaper than the preferred supplier for {material} ({size}): {to} instead of {from} — {percent}%",
     "price_drop_usual": "{supplier} is below the usual price for {material} ({size}): {to}, usually {from}",
     "price_stale": "{count} materials have prices older than {days} days or an expired supplier quote — review them",
+    "quote_opened": "{name} opened quotation {number}",
+    "contract_opened": "{name} opened contract {number}",
     "quote_price_rise": "Quote {number} was costed at {from} for {material} ({size}); the price is now {to} — {percent}%",
     "k_price_rise": "A supplier raised a price",
     "k_price_drop": "Cheaper than preferred or usual",
     "k_price_stale": "Prices not updated",
+    "k_quote_opened": "Client opened a quotation",
+    "k_contract_opened": "Client opened a contract",
     "k_quote_price_rise": "Quote costed at a lower price"
   },
   "qoyod": {
@@ -3692,5 +3698,25 @@
     "statementPdf": "Download the statement (PDF)",
     "empty": "No projects recorded for you yet.",
     "validUntil": "The link is valid until {date}"
+  },
+  "addendumDoc": {
+    "title": "Additional works addendum",
+    "draft": "Draft — not sent to the client yet",
+    "client": "Client",
+    "contract": "Contract",
+    "date": "Date",
+    "intro": "This addendum is an integral part of contract {contract} between {org} (first party) and {client} (second party); the contract's terms apply unless stated otherwise here.",
+    "works": "Works",
+    "amount": "Value before VAT",
+    "vat": "VAT {p}%",
+    "total": "Total incl. VAT",
+    "value": "Value of the works",
+    "termDays": "{n} days are added to the contract's duration.",
+    "termPayment": "The addendum's value is due as a separate payment once the second party accepts it.",
+    "termStart": "These works do not start before the second party accepts the addendum.",
+    "termRest": "All other terms of the contract remain in force.",
+    "clientSign": "Second party's acceptance",
+    "acceptedBy": "Accepted by {name} on {date}",
+    "notSigned": "Not signed by the client yet"
   }
 }

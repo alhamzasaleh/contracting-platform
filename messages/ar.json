@@ -2135,6 +2135,7 @@
     "removePhoto": "حذف الصورة",
     "sendNote": "إرسال الملاحظة",
     "noteSent": "وصلت ملاحظتك، شكراً لك.",
+    "addendumDocument": "مستند الملحق",
     "addendaTitle": "أعمال إضافية",
     "addendumVat": "{amount} + ضريبة {vat}",
     "addendumNoVat": "المبلغ غير خاضع للضريبة",
@@ -2537,6 +2538,7 @@
     "estMaterials": "مواد",
     "estOther": "عمالة ومصاريف أخرى",
     "estimatedIs": "التكلفة التقديرية {amount}",
+    "document": "المستند",
     "title": "الأعمال الإضافية (ملاحق العقد)",
     "newDelivery": "التسليم المتوقع بعد الملاحق: {date} (+{n} يوم)",
     "new": "ملحق جديد",
@@ -2956,10 +2958,14 @@
     "price_drop_preferred": "{supplier} أرخص من المورد المفضّل في {material} ({size}): {to} بدل {from} — {percent}%",
     "price_drop_usual": "{supplier} سعره أقل من المعتاد في {material} ({size}): {to} والمعتاد {from}",
     "price_stale": "{count} من المواد أسعارها قديمة (أكثر من {days} يوم) أو انتهى عرض المورد — راجعها",
+    "quote_opened": "فتح العميل {name} عرض السعر {number}",
+    "contract_opened": "فتح العميل {name} العقد {number}",
     "quote_price_rise": "عرض السعر {number} محسوب على {from} لـ {material} ({size}) والسعر الحين {to} — {percent}%",
     "k_price_rise": "مورد رفع سعره",
     "k_price_drop": "سعر أرخص من المفضّل أو المعتاد",
     "k_price_stale": "أسعار ما تحدّثت",
+    "k_quote_opened": "العميل فتح عرض السعر",
+    "k_contract_opened": "العميل فتح العقد",
     "k_quote_price_rise": "عرض سعر محسوب على سعر أقل"
   },
   "qoyod": {
@@ -3692,5 +3698,25 @@
     "statementPdf": "تحميل كشف الحساب PDF",
     "empty": "ما فيه مشاريع مسجّلة لك بعد.",
     "validUntil": "الرابط صالح حتى {date}"
+  },
+  "addendumDoc": {
+    "title": "ملحق أعمال إضافية",
+    "draft": "مسودة — لم يُرسل للعميل بعد",
+    "client": "العميل",
+    "contract": "العقد",
+    "date": "التاريخ",
+    "intro": "هذا الملحق جزء لا يتجزأ من العقد رقم {contract} بين {org} (الطرف الأول) و{client} (الطرف الثاني)، ويسري عليه ما يسري على العقد من أحكام ما لم يُنص على خلافه هنا.",
+    "works": "الأعمال",
+    "amount": "القيمة قبل الضريبة",
+    "vat": "ضريبة القيمة المضافة {p}%",
+    "total": "الإجمالي شامل الضريبة",
+    "value": "قيمة الأعمال",
+    "termDays": "تُضاف {n} يوم إلى مدة تنفيذ العقد.",
+    "termPayment": "تُستحق قيمة الملحق دفعة مستقلة عند موافقة الطرف الثاني عليه.",
+    "termStart": "لا يبدأ تنفيذ هذه الأعمال قبل موافقة الطرف الثاني على الملحق.",
+    "termRest": "تبقى بقية بنود العقد سارية دون تغيير.",
+    "clientSign": "موافقة الطرف الثاني",
+    "acceptedBy": "وافق عليه {name} في {date}",
+    "notSigned": "لم يوقّع العميل بعد"
   }
 }

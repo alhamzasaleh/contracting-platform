@@ -2,6 +2,7 @@
 import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
 import { WarrantySection } from "./warranty-section";
+import Link from "next/link";
 import { Camera, Check, CheckCircle2, Download, Eraser, MessageSquare, PenLine, Send, ShieldCheck, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -598,6 +599,9 @@ function Addenda({ list, clientName, number, token, onAccept }: { list: NonNulla
           <p className="text-[13px] text-muted-foreground">
             {a.vat > 0 ? t("addendumVat", { amount: fmt.money(a.amount), vat: fmt.money(a.vat) }) : t("addendumNoVat")} · {t("addendumDays", { n: a.extra_days })}
           </p>
+          <Link href={`/p/${encodeURIComponent(number)}/${token}/addendum/${a.number}`} target="_blank" className="justify-self-start text-[13px] font-bold text-primary hover:underline print:hidden">
+            {t("addendumDocument")}
+          </Link>
           {a.status === "accepted" ? (
             <p className="text-[12px] text-success">{t("addendumAccepted", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at!) })}</p>
           ) : (

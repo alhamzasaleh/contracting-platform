@@ -1,6 +1,7 @@
 "use client";
 import { DocNo } from "@/components/doc-no";
-import { Calculator, Check, FilePlus2, Pencil, Send, X } from "lucide-react";
+import { Calculator, Check, FilePlus2, FileText, Pencil, Send, X } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
@@ -42,7 +43,7 @@ const riyadhToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "As
 
 
 /** §3.8 additional works on a contract: draft → owner approval → client page → accepted. */
-export function AddendaSection({ detail, actions }: { detail: ContractDetail; actions?: AddendaActions }) {
+export function AddendaSection({ detail, actions, base = "" }: { detail: ContractDetail; actions?: AddendaActions; base?: string }) {
   const t = useTranslations("addenda");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -89,6 +90,13 @@ export function AddendaSection({ detail, actions }: { detail: ContractDetail; ac
                 {detail.canCosts && a.cost && ` · ${t("estimatedIs", { amount: fmt.money(a.cost.material + a.cost.other) })}`}
               </p>
               <div className="flex flex-wrap gap-2">
+                {a.status !== "cancelled" && (
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href={`${base}/print/addenda/${a.number}`} target="_blank">
+                      <FileText /> {t("document")}
+                    </Link>
+                  </Button>
+                )}
                 {detail.canManage && ["draft", "rejected"].includes(a.status) && (
                   <Button size="sm" variant="secondary" onClick={() => setEditing(a)}>
                     <Pencil /> {t("edit")}

@@ -806,7 +806,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened";
 export type ContractMeasurementRow = OrgRow & Upd & {
   contract_id: string;
   number: string;
@@ -1038,6 +1038,8 @@ export type Database = {
       team_cost_month: { Args: { p_org: string }; Returns: { monthly: number; allocated: number; to_date: number }[] };
       submit_addendum: { Args: { p_id: string }; Returns: string };
       portal_addenda: { Args: { p_number: string; p_token: string }; Returns: Json };
+      portal_seen: { Args: { p_number: string; p_token: string }; Returns: boolean };
+      portal_addendum_doc: { Args: { p_number: string; p_token: string; p_addendum: string }; Returns: Json };
       portal_accept_addendum: { Args: { p_number: string; p_token: string; p_addendum: string; p_name: string; p_signature: string | null; p_ip: string; p_user_agent: string }; Returns: boolean };
       portal_execution: { Args: { p_number: string; p_token: string }; Returns: Json };
       portal_measurements: { Args: { p_number: string; p_token: string }; Returns: Json };

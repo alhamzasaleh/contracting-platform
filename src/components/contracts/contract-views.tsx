@@ -554,7 +554,7 @@ export function ContractView({
 
       <ContractPayments detail={detail} request={requestPayment} record={recordPayment} />
       {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} />}
-      <AddendaSection detail={detail} actions={addendaActions} />
+      <AddendaSection detail={detail} actions={addendaActions} base={base} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
       <ReceiptsList items={detail.invoices ?? []} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
