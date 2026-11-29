@@ -111,3 +111,31 @@ test("once the company has a VAT number the footer shows it", async ({ page }) =
   await page.goto("/dev/preview/site/vat");
   await expect(page.getByTestId("site-company")).toContainText("الرقم الضريبي: 310123456700003");
 });
+
+test("the top sections snap one screen at a time and the rest fade in as they come into view", async ({ page }) => {
+  await page.goto("/dev/preview/site");
+  // snapping (proximity — never traps the booking form) on the page itself
+  await expect(page.locator("html")).toHaveCSS("scroll-snap-type", "y"); // = "y proximity" (proximity is the default)
+  await expect(page.locator("[data-snap]")).toHaveCount(3);
+  // a section link stops right under the sticky header (its offset counted once)
+  await expect(page.locator("html")).toHaveClass(/site-snap/);
+  await page.evaluate(() => document.getElementById("services")!.scrollIntoView());
+  await expect.poll(async () => Math.round((await page.locator("#services").boundingBox())!.y)).toBe(57);
+  // a card far below starts hidden and shows once scrolled to
+  const card = page.locator("#how [data-reveal]").first();
+  await expect(card).toHaveCSS("opacity", "0");
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toHaveAttribute("data-shown", "");
+  await expect(card).toHaveCSS("opacity", "1");
+});
+
+test.describe("with reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+  test("nothing snaps and nothing is hidden", async ({ page }) => {
+    await page.goto("/dev/preview/site");
+    // only once the motion script ran (before it, nothing snaps or hides anyway)
+    await expect(page.locator("html")).toHaveClass(/site-motion/);
+    await expect(page.locator("html")).toHaveCSS("scroll-snap-type", "none");
+    await expect(page.locator("#how [data-reveal]").first()).toHaveCSS("opacity", "1");
+  });
+});

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
 import Link from "next/link";
+import { SiteMotion } from "./site-motion";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { RequestForm } from "@/components/site/request-form";
@@ -21,7 +22,7 @@ const KNOWN = new Set(Object.keys(ICONS));
 function Layers() {
   const layers = ["bg-sand/25", "bg-sand/40", "bg-sand/60", "bg-sand/80"];
   return (
-    <div aria-hidden className="relative mx-auto w-full max-w-[26rem]">
+    <div aria-hidden className="relative mx-auto w-full max-w-[26rem] max-lg:hidden">
       <div className="relative grid gap-2.5">
         {layers.map((c, i) => (
           <div key={c} className={`h-12 rounded-2xl ${c}`} style={{ marginInlineStart: `${(3 - i) * 1.25}rem` }} />
@@ -130,13 +131,14 @@ export function SiteView({
         </div>
       </header>
 
+      <SiteMotion />
       <main id="top">
         {/* Hero */}
-        <section className="relative overflow-hidden bg-ink text-ink-foreground">
+        <section data-snap className="relative flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col overflow-hidden bg-ink text-ink-foreground">
           <span aria-hidden className="absolute end-0 top-0 size-20 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] sm:size-28" />
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
+          <div className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
             <div>
-              <p className="inline-flex max-w-full items-start gap-2 rounded-2xl bg-gypsum/10 px-3.5 py-1.5 text-[13px] leading-6 font-semibold text-balance text-gypsum sm:items-center sm:rounded-full">
+              <p data-reveal className="inline-flex max-w-full items-start gap-2 rounded-2xl bg-gypsum/10 px-3.5 py-1.5 text-[13px] leading-6 font-semibold text-balance text-gypsum sm:items-center sm:rounded-full">
                 <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-clay sm:mt-0" />
                 <span>
                   {services.length
@@ -149,12 +151,12 @@ export function SiteView({
                     : t("heroEyebrow")}
                 </span>
               </p>
-              <h1 className="mt-6 text-[clamp(1.75rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
+              <h1 data-reveal style={{ "--reveal-i": 1 } as React.CSSProperties} className="mt-6 text-[clamp(1.75rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
                 {t("heroTitle1")}
                 <span className="mt-1 block text-clay">{t("heroTitle2")}</span>
               </h1>
-              <p className="mt-6 max-w-xl text-[clamp(1.05rem,2.3vw,1.25rem)] leading-relaxed text-ink-muted">{t("heroBody")}</p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <p data-reveal style={{ "--reveal-i": 2 } as React.CSSProperties} className="mt-6 max-w-xl text-[clamp(1.05rem,2.3vw,1.25rem)] leading-relaxed text-ink-muted">{t("heroBody")}</p>
+              <div data-reveal style={{ "--reveal-i": 3 } as React.CSSProperties} className="mt-9 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="xl">
                   <a href={bookHref}>
                     <CalendarCheck /> {t("ctaBook")}
@@ -185,13 +187,13 @@ export function SiteView({
         </section>
 
         {/* Why us — what a Saudi homeowner weighs before he lets anyone into his house */}
-        <section className="py-20 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <section data-snap className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center py-20 sm:py-24">
+          <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow", { name })}</p>
             <h2 className="mt-3 max-w-2xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("whyTitle")}</h2>
             <ul className="mt-12 grid gap-4 sm:grid-cols-2">
               {whys.map(({ icon: Icon, key }, i) => (
-                <li key={key} className={`flex gap-5 rounded-[1.75rem] p-7 ring-1 ring-border ${i === 0 ? "bg-ink text-gypsum ring-0" : "bg-surface"}`}>
+                <li key={key} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className={`flex gap-5 rounded-[1.75rem] p-7 ring-1 ring-border ${i === 0 ? "bg-ink text-gypsum ring-0" : "bg-surface"}`}>
                   <span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
                     <Icon className="size-6" strokeWidth={1.75} />
                   </span>
@@ -206,15 +208,15 @@ export function SiteView({
         </section>
 
         {/* Services */}
-        <section id="services" className="scroll-mt-20 bg-surface-2/60 py-20 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <section id="services" data-snap className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] scroll-mt-20 flex-col justify-center bg-surface-2/60 py-20 sm:py-24">
+          <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("servicesEyebrow")}</p>
             <h2 className="mt-3 max-w-xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
             <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {services.map((s, i) => {
                 const Icon = ICONS[s.code] ?? PaintRoller;
                 return (
-                  <li key={s.code} className={`group relative overflow-hidden rounded-[1.75rem] p-7 ring-1 ring-border transition-shadow hover:shadow-lg ${i === 0 ? "bg-ink text-ink-foreground ring-0" : "bg-surface"}`}>
+                  <li key={s.code} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className={`group relative overflow-hidden rounded-[1.75rem] p-7 ring-1 ring-border transition-shadow hover:shadow-lg ${i === 0 ? "bg-ink text-ink-foreground ring-0" : "bg-surface"}`}>
                     <span className={`flex size-12 items-center justify-center rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
                       <Icon className="size-6" strokeWidth={1.75} />
                     </span>
@@ -279,7 +281,7 @@ export function SiteView({
             <h2 className="text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold">{t("howTitle")}</h2>
             <ol className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
               {steps.map(({ icon: Icon, key }, i) => (
-                <li key={key} className="relative">
+                <li key={key} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className="relative">
                   <div className="flex items-center gap-3">
                     <span className="flex size-12 items-center justify-center rounded-full bg-ink text-gypsum">
                       <Icon className="size-5" />
@@ -296,7 +298,7 @@ export function SiteView({
 
         {/* Final call */}
         <section className="px-4 pb-20 sm:px-6 sm:pb-24">
-          <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-clay px-6 py-12 text-center sm:px-12 sm:py-16">
+          <div data-reveal className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-clay px-6 py-12 text-center sm:px-12 sm:py-16">
             <span aria-hidden className="absolute start-0 bottom-0 -z-10 size-14 sm:size-24 bg-basalt/15 [clip-path:polygon(0_100%,100%_100%,0_0)] rtl:[clip-path:polygon(100%_100%,0_100%,100%_0)]" />
             <h2 className="mx-auto max-w-2xl text-[clamp(1.7rem,4.5vw,2.6rem)] leading-tight font-extrabold text-balance text-gypsum">{t("finalTitle")}</h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
