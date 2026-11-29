@@ -7,16 +7,20 @@ import { createClient } from "@/lib/supabase/server";
 /** One addendum as a document (staff, under RLS: quotes.view / projects.view + project access). */
 export async function loadAddendumDoc(session: SessionContext, number: string): Promise<Omit<AddendumDoc, "org">> {
   const supabase = await createClient();
-  const { data: a } = await supabase
+  const { data: a, error } = await supabase
     .from("addenda")
     .select("number, title, description, amount, vat_percent, vat, total, extra_days, status, created_at, accepted_at, accepted_name, accepted_signature, contract_id")
     .eq("organization_id", session.organization.id)
     .eq("number", number)
     .maybeSingle();
+  // a failed read is an error (error page, retry), never «not found»
+  if (error) throw error;
   if (!a || a.status === "cancelled") notFound();
-  const { data: c } = await supabase.from("contracts").select("number, client_id").eq("id", a.contract_id).maybeSingle();
+  const { data: c, error: ce } = await supabase.from("contracts").select("number, client_id").eq("id", a.contract_id).maybeSingle();
+  if (ce) throw ce;
   if (!c) notFound();
-  const { data: client } = await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle();
+  const { data: client, error: cle } = await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle();
+  if (cle) throw cle;
   return {
     client: { name: client?.name ?? "—" },
     contract: { number: c.number },

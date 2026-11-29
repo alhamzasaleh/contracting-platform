@@ -16,7 +16,9 @@ export default async function PortalAddendumPage({ params }: { params: Promise<{
   if (!/^AD-\d{4}-\d{3,6}$/.test(adNumber)) notFound();
   const { data, logoUrl } = await loadPortal(n, token);
   if (!data) notFound();
-  const { data: raw } = await createAdminClient().rpc("portal_addendum_doc", { p_number: n, p_token: token, p_addendum: adNumber });
+  const { data: raw, error } = await createAdminClient().rpc("portal_addendum_doc", { p_number: n, p_token: token, p_addendum: adNumber });
+  // a failed read is the error page (try again), never «not found»; the code only — never the token
+  if (error) throw new Error(`portal_addendum_doc failed: ${error.code}`);
   const a = raw as unknown as AddendumDoc["addendum"] | null;
   if (!a) notFound();
   const o = data.org;

@@ -434,6 +434,24 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
             );
           })()}
 
+          {/* the accepted additional works: their documents (the print page needs quotes.view) */}
+          {data.canViewContract && (data.addenda ?? []).length > 0 && (
+            <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="project-addenda">
+              <p className="text-[15px] font-bold">{t("addendaDocs")}</p>
+              <ul className="grid gap-1.5">
+                {data.addenda!.map((a) => (
+                  <li key={a.number}>
+                    <Link href={`${base}/print/addenda/${a.number}`} target="_blank" className="flex flex-wrap items-center gap-2 hover:text-primary">
+                      <DocNo className="font-bold">{a.number}</DocNo>
+                      <span>{a.title}</span>
+                      <span className="text-muted-foreground">{t("addendumDays", { n: a.extra_days })}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {/* subcontractors on this project (purchases.view) */}
           {!!data.subcontractors?.length && (
             <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="project-subs">

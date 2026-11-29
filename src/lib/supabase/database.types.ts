@@ -614,6 +614,7 @@ export type PortalLinkRow = OrgRow & {
   revoked_at: string | null;
   last_opened_at: string | null;
   open_count: number;
+  first_seen_at: string | null;
 };
 
 type Table<Row, Insert = Partial<Row>, Update = Partial<Row>> = {

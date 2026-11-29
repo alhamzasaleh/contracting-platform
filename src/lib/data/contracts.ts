@@ -144,7 +144,7 @@ export type ContractDetail = {
   /** credit notes issued on this contract's invoices (finance.view) */
   creditNotes?: { number: string; label: string; amount: number; paid_on: string }[];
   measurements?: { sheets: { id?: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null }[]; net: number; total: number; owed: number };
-  link: { active: boolean; expires_at: string | null; last_opened_at: string | null; open_count: number };
+  link: { active: boolean; expires_at: string | null; last_opened_at: string | null; open_count: number; first_seen_at?: string | null };
   /** the client accepted the quote on his page before this contract (one link for every stage) */
   quoteAccepted?: { at: string; name: string | null } | null;
   materialCost: number | null;
@@ -245,7 +245,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id").eq("id", c.quote_id).maybeSingle(),
     verP,
     supabase.from("contract_payments").select("id, seq, label, percent, amount, due_event, status, paid_amount, requested_at, kind, measure_adjust").eq("contract_id", c.id).order("seq"),
-    supabase.from("client_portal_links").select("expires_at, revoked_at, last_opened_at, open_count").eq("contract_id", c.id).order("created_at", { ascending: false }),
+    supabase.from("client_portal_links").select("expires_at, revoked_at, last_opened_at, open_count, first_seen_at").eq("contract_id", c.id).order("created_at", { ascending: false }),
     addendaP,
     loadPricingSettings(session),
     can(session, "finance.view") ? supabase.from("client_receipts").select("number, label, amount, paid_on").eq("contract_id", c.id).order("created_at") : Promise.resolve({ data: [] as { number: string; label: string; amount: number; paid_on: string }[] }),
@@ -312,7 +312,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
       requestable: requestable.has(p.id),
       late_days: p.status === "requested" ? lateDays(p.requested_at, today) : null,
     })),
-    link: { active: !!active, expires_at: active?.expires_at ?? null, last_opened_at: active?.last_opened_at ?? null, open_count: active?.open_count ?? 0 },
+    link: { active: !!active, expires_at: active?.expires_at ?? null, last_opened_at: active?.last_opened_at ?? null, open_count: active?.open_count ?? 0, first_seen_at: active?.first_seen_at ?? null },
     quoteAccepted: q?.client_decision === "accepted" && q.client_decided_at ? { at: q.client_decided_at, name: q.client_name ?? null } : null,
     materialCost: materialCostValue,
     canManage: can(session, "quotes.manage"),

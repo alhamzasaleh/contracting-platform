@@ -1737,6 +1737,7 @@
     "sendToClientHint": "One link opens the quotation for the client, then the contract, project and warranty. The client accepts, asks for changes or declines on the page.",
     "sendNeedsIssue": "Issue the quotation first to send it to the client.",
     "linkActive": "Link active until {date} · opened {n} times",
+    "firstSeen": "The client first opened his page on {date}",
     "linkNone": "The quotation has not been sent to the client yet.",
     "linkOnContract": "The same link now belongs to contract {number} — send the contract from its page.",
     "newLink": "New link (cancels the old one)",
@@ -1972,6 +1973,7 @@
     "signed": "with signature",
     "clientPage": "Client page",
     "linkActive": "Link active until {date} · opened {n} times",
+    "firstSeen": "The client first opened his page on {date}",
     "linkNone": "No active link — create one and send it to the client.",
     "linkOnce": "Copy the link now — for security it won't be shown again.",
     "createLink": "Create client link",
@@ -2482,6 +2484,8 @@
     "pay_pending": "Not requested",
     "pay_requested": "Requested",
     "pay_paid": "Paid",
+    "addendaDocs": "Additional works",
+    "addendumDays": "+{n} days",
     "openSurvey": "Survey",
     "openContract": "Open contract",
     "finalStage": "Final handover",
@@ -3700,6 +3704,8 @@
     "validUntil": "The link is valid until {date}"
   },
   "addendumDoc": {
+    "cr": "CR {n}",
+    "vatNo": "VAT no. {n}",
     "title": "Additional works addendum",
     "draft": "Draft — not sent to the client yet",
     "client": "Client",

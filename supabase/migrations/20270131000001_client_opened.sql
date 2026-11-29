@@ -10,6 +10,23 @@
 
 alter table public.client_portal_links add column if not exists first_seen_at timestamptz;
 
+-- only portal_seen (definer, as the table owner) stamps it: a signed-in user can't write it
+create or replace function private.guard_first_seen()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if new.first_seen_at is distinct from old.first_seen_at and current_user = 'authenticated' then
+    raise exception 'first_seen_at is set by the client page only' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+create trigger client_portal_links_first_seen before update of first_seen_at on public.client_portal_links
+  for each row execute function private.guard_first_seen();
+
 alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check check (kind in (
   'approval', 'client_note', 'stage_confirmed', 'contract_accepted', 'addendum_accepted', 'payment_received', 'payment_late',
@@ -41,7 +58,7 @@ begin
   if v_link.id is null then
     return false;
   end if;
-  update public.client_portal_links set first_seen_at = coalesce(first_seen_at, now()) where id = v_link.id;
+  update public.client_portal_links set first_seen_at = now() where id = v_link.id and first_seen_at is null;
   if v_link.contract_id is not null then
     select * into c from public.contracts where id = v_link.contract_id;
   end if;

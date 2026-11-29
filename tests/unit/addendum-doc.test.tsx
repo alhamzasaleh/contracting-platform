@@ -26,6 +26,10 @@ describe("AddendumDocument", () => {
     const html = render(<AddendumDocument data={DOC} />);
     for (const s of ["AD-2026-001", "C-2026-004", "أبو محمد", "بيت إنارة بطول 12 م", "1,800", "data:image/png;base64,iVBORw0KGgo="]) expect(html).toContain(s);
     expect(html).toContain("ملحق أعمال إضافية");
+    // the contract number inside the Arabic sentence is direction-isolated; the company's CR shows
+    expect(html).toContain("\u2066C-2026-004\u2069");
+    expect(html).toContain("س.ت 1010000000");
+    expect(render(<AddendumDocument data={{ ...DOC, org: { ...DOC.org, vat_number: "300000000000003" } }} />)).toContain("300000000000003");
   });
   it("with VAT it shows the split; before the client signs it says so; a draft is marked as not sent", () => {
     const vat = render(<AddendumDocument data={{ ...DOC, addendum: { ...DOC.addendum, amount: 1000, vat_percent: 15, vat: 150, total: 1150 } }} />);
@@ -49,5 +53,25 @@ describe("links to the document", () => {
   });
   it("staff may download it as PDF", () => {
     expect(STAFF_DOCS.test("addenda/AD-2026-001")).toBe(true);
+  });
+});
+
+describe("when the client first opened his page", () => {
+  it("the contract page says it once the client opened the link; not before", async () => {
+    const { ContractView } = await import("@/components/contracts/contract-views");
+    const { SAMPLE_ORG } = await import("@/app/dev/preview/sample-quotes");
+    const opened = render(<ContractView org={SAMPLE_ORG} detail={{ ...SAMPLE_CONTRACT, link: { ...SAMPLE_CONTRACT.link, first_seen_at: "2026-11-21T09:15:00Z" } }} />);
+    expect(opened).toContain("العميل فتح صفحته أول مرة");
+    const never = render(<ContractView org={SAMPLE_ORG} detail={{ ...SAMPLE_CONTRACT, link: { ...SAMPLE_CONTRACT.link, first_seen_at: null } }} />);
+    expect(never).not.toContain("العميل فتح صفحته أول مرة");
+  });
+});
+
+describe("project page → its additional works' documents", () => {
+  it("each accepted addendum opens its document (quotes.view = the print page's guard)", async () => {
+    const { ProjectView } = await import("@/components/projects/project-views");
+    const { SAMPLE_PROJECT } = await import("@/app/dev/preview/sample-projects");
+    expect(hrefs(render(<ProjectView data={SAMPLE_PROJECT} />))).toContain("/print/addenda/AD-2026-001");
+    expect(hrefs(render(<ProjectView data={{ ...SAMPLE_PROJECT, canViewContract: false }} />)).some((h) => h.startsWith("/print/addenda/"))).toBe(false);
   });
 });

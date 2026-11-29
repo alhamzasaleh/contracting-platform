@@ -480,6 +480,7 @@ export function ContractView({
               ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count })
               : t("linkNone")}
           </p>
+          {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
           {url && (
             <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">
               <p className="text-[12px] text-warning">{t("linkOnce")}</p>

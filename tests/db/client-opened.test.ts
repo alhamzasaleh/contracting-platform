@@ -124,3 +124,16 @@ describe("portal_addendum_doc", () => {
     await expectDenied(as({ userId: owner }, (q) => q("select public.portal_addendum_doc($1,$2,$3)", [contract.number, contract.token, sentNo])), /permission denied/);
   });
 });
+
+describe("first_seen_at", () => {
+  it("is stamped once by the client's first open and staff can't write it", async () => {
+    const qt = await as({ userId: owner }, issuedQuote);
+    await as({ userId: owner }, (q) => q("select public.issue_quote_link($1,$2)", [qt.id, hash(tok("f"))]));
+    await seen(qt.number, tok("f"));
+    const first = await asAdmin((q) => q<{ s: Date }>("select first_seen_at as s from public.client_portal_links where token_hash = $1", [hash(tok("f"))])).then((r) => r.rows[0].s);
+    await seen(qt.number, tok("f"));
+    const again = await asAdmin((q) => q<{ s: Date }>("select first_seen_at as s from public.client_portal_links where token_hash = $1", [hash(tok("f"))])).then((r) => r.rows[0].s);
+    expect(again.getTime()).toBe(first.getTime());
+    await expectDenied(as({ userId: owner }, (q) => q("update public.client_portal_links set first_seen_at = now() - interval '9 days' where token_hash = $1", [hash(tok("f"))])), /only be revoked|first_seen/);
+  });
+});

@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { Paper } from "@/components/documents/paper";
 import { useFormatter } from "@/components/formatter-provider";
+import { ltr } from "@/lib/utils";
 
 export type AddendumDoc = {
   org: { name: string; legal_name: string | null; cr_number: string | null; vat_number?: string | null; logoUrl?: string | null };
@@ -29,7 +30,11 @@ export function AddendumDocument({ data }: { data: AddendumDoc }) {
         <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-primary pb-4">
           <div className="flex flex-wrap items-center gap-3">
             {data.org.logoUrl && <BrandLogo src={data.org.logoUrl} label={data.org.name} className="text-basalt" fit="h-auto w-[190px] max-h-16" />}
-            <p className="font-extrabold">{org}</p>
+            <div className="text-[12px] leading-6 text-doc-muted">
+              <p className="text-[14px] font-extrabold text-basalt">{org}</p>
+              {data.org.cr_number && <p>{t("cr", { n: data.org.cr_number })}</p>}
+              {data.org.vat_number && <p>{t("vatNo", { n: data.org.vat_number })}</p>}
+            </div>
           </div>
           <p className="font-latin text-[13px]">
             <bdi dir="ltr" className="whitespace-nowrap">{a.number}</bdi>
@@ -53,7 +58,7 @@ export function AddendumDocument({ data }: { data: AddendumDoc }) {
             <dd className="font-bold">{fmt.date(a.accepted_at ?? a.created_at ?? new Date().toISOString())}</dd>
           </div>
         </dl>
-        <p>{t("intro", { org, client: data.client.name, contract: data.contract.number })}</p>
+        <p>{t("intro", { org, client: data.client.name, contract: ltr(data.contract.number) })}</p>
         <section className="grid gap-1">
           <p className="font-bold">
             {t("works")}: {a.title}

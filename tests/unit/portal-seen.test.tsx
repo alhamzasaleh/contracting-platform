@@ -11,6 +11,9 @@ let limit: "ok" | "limited" | "error" = "ok";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 vi.mock("@/lib/rate-limit", () => ({ clientIp: async () => "1.2.3.4", rateLimit: async () => limit }));
+// a signed-in staff member opening the client's link to check it is not the client
+let staff: string | null = null;
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getClaims: async () => ({ data: staff ? { claims: { sub: staff } } : null }) } }) }));
 
 const post = async (body: unknown) => {
   const { POST } = await import("@/app/api/portal/seen/route");
@@ -21,6 +24,7 @@ const TOKEN = "AbCdEfGhIjKlMnOp";
 beforeEach(() => {
   rpc.mockClear();
   limit = "ok";
+  staff = null;
 });
 
 describe("POST /api/portal/seen", () => {
@@ -28,6 +32,11 @@ describe("POST /api/portal/seen", () => {
     const r = await post({ number: "Q-2026-001", token: TOKEN });
     expect(r.status).toBe(204);
     expect(rpc).toHaveBeenCalledWith("portal_seen", { p_number: "Q-2026-001", p_token: TOKEN });
+  });
+  it("a signed-in staff member checking the link never counts as the client", async () => {
+    staff = "u1";
+    expect((await post({ number: "Q-2026-001", token: TOKEN })).status).toBe(204);
+    expect(rpc).not.toHaveBeenCalled();
   });
   it("a malformed number / token or extra fields never reach the database", async () => {
     for (const b of [{ number: "x", token: TOKEN }, { number: "Q-2026-001", token: "short" }, { number: "Q-2026-001", token: TOKEN, extra: 1 }, "nope"]) {

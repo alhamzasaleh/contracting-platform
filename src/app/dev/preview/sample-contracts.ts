@@ -22,7 +22,7 @@ export const SAMPLE_CONTRACT: ContractDetail = {
   client: { ...SAMPLE_QUOTE.client, district: "العليا", id_number: "1012345678" },
   quote: { number: SAMPLE_QUOTE.quote.number, version: 2, date: "2026-11-22T09:00:00Z", valid_until: "2026-11-29", view, notes: SAMPLE_QUOTE.current!.notes },
   payments: SAMPLE_PAYMENTS,
-  link: { active: true, expires_at: "2027-07-10T00:00:00Z", last_opened_at: "2026-11-22T18:00:00Z", open_count: 3 },
+  link: { active: true, expires_at: "2027-07-10T00:00:00Z", last_opened_at: "2026-11-22T18:00:00Z", open_count: 3, first_seen_at: "2026-11-21T09:15:00Z" },
   materialCost: 7200,
   reward: { id: "k3", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 2300, status: "paid", voucher: "PV-2026-001", canOpenPartners: true, canOpenVoucher: true },
   canManage: true,
