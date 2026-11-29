@@ -381,4 +381,12 @@ describe("services on the site", () => {
     await submit({ phone: "966537000960", services: ["gypsum"] });
     await as({ userId: owner }, (q) => q("select public.set_site_services($1, array['gypsum','interior-paint'])", [org]));
   });
+  it("a paused service keeps its choice; nobody flips it outside the settings", async () => {
+    await as({ userId: owner }, (q) => q("update public.services set is_active = false where organization_id = $1 and code = 'interior-paint'", [org]));
+    await as({ userId: owner }, (q) => q("select public.set_site_services($1, array['gypsum'])", [org]));
+    await as({ userId: owner }, (q) => q("update public.services set is_active = true where organization_id = $1 and code = 'interior-paint'", [org]));
+    const r = await asAdmin((q) => q<{ show_on_site: boolean }>("select show_on_site from public.services where organization_id = $1 and code = 'interior-paint'", [org]));
+    expect(r.rows[0].show_on_site).toBe(true);
+    await expectDenied(as({ userId: owner }, (q) => q("update public.services set show_on_site = false where organization_id = $1 and code = 'gypsum'", [org])), /company settings/);
+  });
 });

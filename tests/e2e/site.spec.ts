@@ -62,3 +62,11 @@ test("confirming on a time another visitor holds nearby warns (never blocks)", a
   await expect(dialog.getByRole("alert")).toContainText("R-2026-002");
   await expect(dialog.getByRole("button", { name: "تأكيد", exact: true })).toBeEnabled();
 });
+
+test("the site lists only the services shown; with none, booking turns into WhatsApp", async ({ page }) => {
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("#services")).not.toContainText("بلاط وسيراميك");
+  await page.goto("/dev/preview/site/no-services");
+  await expect(page.locator("#book form")).toHaveCount(0);
+  await expect(page.locator("#book").getByRole("link", { name: "كلّمنا واتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/966552972200/);
+});

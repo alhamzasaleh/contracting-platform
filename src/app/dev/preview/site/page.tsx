@@ -11,7 +11,7 @@ export default function PreviewSite() {
       base="/dev/preview"
       name="Last Coat"
       logoUrl={SAMPLE_LOGO}
-      services={SAMPLE_SITE_SERVICES}
+      services={SAMPLE_SITE_SERVICES.filter((s) => s.code !== "tiling")}
       booking={SAMPLE_BOOKING}
       whatsappHref={waHref("966552972200", "السلام عليكم، أبي أستفسر عن خدماتكم")}
       followHref={waHref("966552972200", "السلام عليكم، أبي رابط متابعة مشروعي")}

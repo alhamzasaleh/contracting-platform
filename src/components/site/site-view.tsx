@@ -62,6 +62,12 @@ export function SiteView({
 }) {
   const t = useTranslations("site");
   const locale = useLocale();
+  // no service shown on the site (Settings → Company): no booking, WhatsApp instead
+  const canBook = services.length > 0;
+  // the «something else?» card closes the grid's last row, whatever number of services is shown
+  const cards = services.length + 1;
+  const otherSpan = [cards % 2 === 1 ? "sm:col-span-2" : "", cards % 3 === 1 ? "lg:col-span-3" : cards % 3 === 2 ? "lg:col-span-2" : "lg:col-span-1"].join(" ");
+  const bookHref = canBook ? "#book" : (whatsappHref ?? "#top");
   const year = new Date().getFullYear();
   const logo = (tone: "light" | "dark", fit: string) =>
     logoUrl ? (
@@ -112,7 +118,7 @@ export function SiteView({
               </Link>
             </Button>
             <Button asChild size="sm" className="max-md:hidden">
-              <a href="#book">{t("ctaBook")}</a>
+              <a href={bookHref}>{t("ctaBook")}</a>
             </Button>
           </div>
         </div>
@@ -126,7 +132,7 @@ export function SiteView({
             <div>
               <p className="inline-flex items-center gap-2 rounded-full bg-gypsum/10 px-3.5 py-1.5 text-[13px] font-semibold text-gypsum">
                 <span className="size-1.5 rounded-full bg-clay" />
-                {t("heroEyebrow")}
+                {services.length ? services.map((s) => (locale === "en" && s.name_en ? s.name_en : s.name_ar)).join(" · ") : t("heroEyebrow")}
               </p>
               <h1 className="mt-6 text-[clamp(1.75rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
                 {t("heroTitle1")}
@@ -135,7 +141,7 @@ export function SiteView({
               <p className="mt-6 max-w-xl text-[clamp(1.05rem,2.3vw,1.25rem)] leading-relaxed text-ink-muted">{t("heroBody")}</p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="xl">
-                  <a href="#book">
+                  <a href={bookHref}>
                     <CalendarCheck /> {t("ctaBook")}
                   </a>
                 </Button>
@@ -166,17 +172,17 @@ export function SiteView({
         {/* Why us — what a Saudi homeowner weighs before he lets anyone into his house */}
         <section className="py-20 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow")}</p>
+            <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow", { name })}</p>
             <h2 className="mt-3 max-w-2xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("whyTitle")}</h2>
             <ul className="mt-12 grid gap-4 sm:grid-cols-2">
               {whys.map(({ icon: Icon, key }, i) => (
-                <li key={key} className={`flex gap-5 rounded-[1.75rem] p-7 ring-1 ring-border ${i === 0 ? "bg-clay text-gypsum ring-0" : "bg-surface"}`}>
-                  <span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${i === 0 ? "bg-gypsum/15 text-gypsum" : "bg-primary-soft text-primary"}`}>
+                <li key={key} className={`flex gap-5 rounded-[1.75rem] p-7 ring-1 ring-border ${i === 0 ? "bg-ink text-gypsum ring-0" : "bg-surface"}`}>
+                  <span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
                     <Icon className="size-6" strokeWidth={1.75} />
                   </span>
                   <div>
                     <h3 className="text-[19px] font-extrabold">{t(`${key}Title`)}</h3>
-                    <p className={`mt-2 text-[15px] leading-relaxed ${i === 0 ? "text-gypsum/85" : "text-muted-foreground"}`}>{t(`${key}Body`)}</p>
+                    <p className={`mt-2 text-[15px] leading-relaxed ${i === 0 ? "text-ink-muted" : "text-muted-foreground"}`}>{t(`${key}Body`)}</p>
                   </div>
                 </li>
               ))}
@@ -202,7 +208,7 @@ export function SiteView({
                   </li>
                 );
               })}
-              <li className="flex flex-col justify-between gap-6 rounded-[1.75rem] border-2 border-dashed border-border-strong p-7">
+              <li className={`flex flex-col justify-between gap-6 rounded-[1.75rem] border-2 border-dashed border-border-strong p-7 ${otherSpan}`}>
                 <div>
                   <h3 className="text-[20px] font-extrabold">{t("svcOtherTitle")}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("svcOtherBody")}</p>
@@ -235,7 +241,20 @@ export function SiteView({
                 ))}
               </ul>
             </div>
-            <RequestForm services={services} booking={booking} whatsappHref={whatsappHref} onSubmit={onSubmit} />
+            {canBook ? (
+              <RequestForm services={services} booking={booking} whatsappHref={whatsappHref} onSubmit={onSubmit} />
+            ) : (
+              <div className="flex flex-col items-start gap-5 rounded-[2rem] bg-surface p-8 ring-1 ring-border">
+                <p className="text-[16px] leading-relaxed">{t("bookByWhatsapp")}</p>
+                {whatsappHref && (
+                  <Button asChild size="lg">
+                    <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle /> {t("whatsapp")}
+                    </a>
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </section>
 
@@ -267,7 +286,7 @@ export function SiteView({
             <h2 className="mx-auto max-w-2xl text-[clamp(1.7rem,4.5vw,2.6rem)] leading-tight font-extrabold text-balance text-gypsum">{t("finalTitle")}</h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Button asChild size="xl" className="bg-basalt text-gypsum hover:bg-basalt/90">
-                <a href="#book">
+                <a href={bookHref}>
                   <CalendarCheck /> {t("ctaBook")}
                 </a>
               </Button>
@@ -309,7 +328,7 @@ export function SiteView({
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden">
         <div className="flex gap-2">
           <Button asChild size="lg" className="flex-1">
-            <a href="#book">
+            <a href={bookHref}>
               <CalendarCheck /> {t("ctaBook")}
             </a>
           </Button>

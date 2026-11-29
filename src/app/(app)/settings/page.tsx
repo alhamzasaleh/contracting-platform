@@ -7,7 +7,7 @@ import { saveSiteServices, updateCompany } from "./actions";
 export default async function CompanySettingsPage() {
   const session = await getSession();
   const o = session.organization;
-  const { data: services } = await (
+  const { data: services, error: servicesError } = await (
     await createClient()
   )
     .from("services")
@@ -15,6 +15,7 @@ export default async function CompanySettingsPage() {
     .eq("organization_id", o.id)
     .eq("is_active", true)
     .order("sort_order");
+  if (servicesError) throw new Error("services");
   const canEdit = can(session, "settings.manage");
   return (
     <div className="grid gap-5">

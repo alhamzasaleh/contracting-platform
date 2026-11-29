@@ -98,10 +98,31 @@ begin
   if auth.uid() is null or not private.is_member(p_org) or not private.has_permission(p_org, 'settings.manage') then
     raise exception 'not allowed' using errcode = '42501';
   end if;
+  perform set_config('app.site_services', 'on', true);
+  -- active services only: a paused one keeps its choice for when it's switched on again
   update public.services s set show_on_site = (s.code = any (coalesce(p_codes, '{}')))
-   where s.organization_id = p_org and s.show_on_site is distinct from (s.code = any (coalesce(p_codes, '{}')));
+   where s.organization_id = p_org and s.is_active and s.show_on_site is distinct from (s.code = any (coalesce(p_codes, '{}')));
+  perform set_config('app.site_services', 'off', true);
 end;
 $$;
+
+-- show_on_site changes only through set_site_services (settings.manage), not a catalogue edit
+create or replace function private.guard_show_on_site()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if new.show_on_site is distinct from old.show_on_site and current_user = 'authenticated'
+     and coalesce(current_setting('app.site_services', true), '') <> 'on' then
+    raise exception 'show_on_site is set in company settings' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+create trigger services_show_on_site before update of show_on_site on public.services
+  for each row execute function private.guard_show_on_site();
 revoke all on function public.set_site_services(uuid, text[]) from public, anon;
 grant execute on function public.set_site_services(uuid, text[]) to authenticated;
 

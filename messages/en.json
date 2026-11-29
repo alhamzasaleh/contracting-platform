@@ -313,7 +313,8 @@
       "product_packs": "Packs",
       "suppliers": "Suppliers",
       "service_requests": "Website request",
-      "booking_settings": "Booking settings"
+      "booking_settings": "Booking settings",
+      "services": "Services"
     },
     "fields": {
       "valid_until": "Valid until",
@@ -3713,7 +3714,7 @@
   },
   "site": {
     "metaTitle": "Gypsum and paint finishing with materials you choose",
-    "metaDescription": "Gypsum board, interior and exterior paint, plaster and tiling. The best materials from trusted brands, your choice, a written price, a clear schedule and a warranty.",
+    "metaDescription": "Interior and exterior finishing with materials from trusted brands — your choice — a written price, a clear schedule and a warranty.",
     "navLabel": "Page sections",
     "navServices": "Services",
     "navHow": "How we work",
@@ -3732,7 +3733,7 @@
     "step2Title": "We survey",
     "step2Body": "We come on time, measure precisely and hear exactly what you want.",
     "step3Title": "You choose",
-    "step3Body": "A quote with options and specifications, then a clear contract with duration and payments.",
+    "step3Body": "A written quote with specifications; you choose brand and colour, then a clear contract with duration and payments.",
     "step4Title": "We deliver",
     "step4Body": "In stages you see and confirm, handed over with a certificate and warranty.",
     "name": "Name",
@@ -3767,7 +3768,7 @@
     "err_error": "We couldn't send the request. Try again or message us on WhatsApp.",
     "rights": "© {year} {name} — All rights reserved",
     "honeypot": "Leave this field empty",
-    "heroEyebrow": "Gypsum board · Paint · Plaster · Tiling",
+    "heroEyebrow": "Interior and exterior finishing",
     "heroTitle1": "Your home deserves a finish that shows,",
     "heroTitle2": "from the first coat to the last.",
     "ctaBook": "Book a survey",
@@ -3779,7 +3780,7 @@
     "bookTitle": "Book your survey",
     "bookBody": "Pick a day and time that suits you; we come, measure and listen, and you receive a written quote with options.",
     "bookPoint1": "Choose a time that suits you from the open ones",
-    "bookPoint2": "A quote with more than one material option",
+    "bookPoint2": "A written quote with specifications — we can show you more than one material option",
     "bookPoint3": "No commitment until you accept the quote",
     "stepService": "What do you need?",
     "stepPlace": "Where is it?",
@@ -3797,17 +3798,18 @@
     "err_cityInvalid": "Choose a city from the list",
     "svcOtherTitle": "Need something else?",
     "svcOtherBody": "Tell us about your project and we'll tell you honestly if we can help.",
-    "whyEyebrow": "Why Last Coat",
+    "whyEyebrow": "Why {name}",
     "whyTitle": "We work in your home as if it were ours",
     "why1Title": "The best materials — your choice",
-    "why1Body": "We show you several options from well-known brands with their prices and quality; you compare and choose what suits your taste and budget.",
+    "why1Body": "We suggest materials from brands known for quality, can show you more than one option with its price, and you choose what suits your taste and budget.",
     "why2Title": "Clean and tidy from day one",
     "why2Body": "We protect your floors, doors and belongings before we start, work tidily, and hand the place back clean.",
     "why3Title": "A clear schedule we keep",
     "why3Body": "Start date and duration are written in the contract, and you see and confirm each stage yourself.",
     "why4Title": "Written warranty and care",
     "why4Body": "After handover our work is guaranteed; raise anything from your project page and we follow it up.",
-    "servicesEyebrow": "Our services"
+    "servicesEyebrow": "Our services",
+    "bookByWhatsapp": "Online booking is paused right now. Message us on WhatsApp and we'll arrange your survey."
   },
   "requests": {
     "title": "Website requests",
