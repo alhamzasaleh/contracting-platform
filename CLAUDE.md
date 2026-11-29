@@ -215,7 +215,7 @@ If the Phase 1 schema is already built, add these through a new migration (non-d
 - Accessibility: WCAG AA contrast, keyboard navigation, readable at arm's length on site.
 
 ### 6.1 Approved brand identity — لاست كوت / Last Coat (name changed Nov 2026; palette approved 2026-11-23)
-- Full reference: project doc `الهوية-البصرية.md` and the design canvas https://claude.ai/artifact/1gbY2q6nttNNPfAd2cMQDj. The trade name is still pending registration; keep the brand name configurable, never hard-coded in components.
+- Full reference: the owner's Last Coat identity pack (logo files in `public/brand/`; the palette below is unchanged from the earlier identity). The trade name is still pending registration; keep the brand name configurable, never hard-coded in components.
 - Logo (owner, Nov 2026): «LAST COAT» in Latin capitals, the bar over the final T in clay (the «last coat»). Files in `public/brand/` (SVG; PNGs in the owner's identity pack): `lastcoat-logo-*` (one line), `lastcoat-stacked-*` (two lines, for small / square spaces), `lastcoat-icon-*` (the T alone — app icon), `lastcoat-avatar-*` (stacked on a square). Colour variants: basalt (letters on light), gypsum (letters on dark), clay, black, white. The organization stores `lastcoat-logo-basalt.svg` as `logo_svg` and `lastcoat-stacked-basalt.svg` as `logo_compact_svg` (`20270130000001_lastcoat_brand.sql`). Never redraw, stretch, tilt or recolour the logo.
 - Palette (design tokens):
   | Token | Name | HEX | Use |
@@ -224,7 +224,8 @@ If the Phase 1 schema is already built, add these through a new migration (non-d
   | `basalt` | بازلت | #22262A | text on light; dark-mode background |
   | `clay` | طين نجدي | #B5653E | accent (buttons, highlights, charts' primary series). No small text on clay (contrast < 4.5:1) — use basalt or gypsum text only at ≥ 18.66 px bold |
   | `sand` | رمل | #D9CBB5 | secondary surfaces, dividers |
-- Signature detail: the 45° cut (from the lam's top) may be reused sparingly — e.g. a small clay corner triangle on documents, as on the business card. No gradients, no gold.
+- Signature detail: a small clay corner triangle may be reused sparingly (documents, sign-in page). No gradients, no gold.
+- Store only the basalt (letters dark) or gypsum variant as `logo_svg`: `BrandLogo` paints the letters with the surface colour and the clay bar separately — a clay / black / white file would lose the two-colour split.
 - Clear space around the logo = the height of the T's bar ×2. Use the stacked logo where the one-line logo would be narrower than ~120 px.
 
 ---

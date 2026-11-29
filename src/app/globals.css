@@ -4,7 +4,7 @@
 
 /* -----------------------------------------------------------------------------
    Design tokens
-   Identity: ملمس / MALMAS (CLAUDE.md §6.1) — gypsum, basalt, clay, sand.
+   Identity: لاست كوت / Last Coat (CLAUDE.md §6.1) — gypsum, basalt, clay, sand.
    Neutrals are built from it; the brand (primary/accent) is injected per
    organization as --brand-* variables (src/components/brand-style.tsx).
    Defaults below follow the identity until then.

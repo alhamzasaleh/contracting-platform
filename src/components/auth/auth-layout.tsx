@@ -38,7 +38,7 @@ export function AuthLayout({ children, identity }: { children: React.ReactNode; 
       <div className="-mt-6 flex flex-1 flex-col rounded-t-[2rem] bg-background px-5 pt-8 pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-10 lg:mt-0 lg:rounded-none lg:pt-10">
         <div className="hidden items-center lg:flex">
           {identity?.logoUrl ? (
-            <BrandLogo src={identity.logoUrl} label={name} className="text-basalt dark:text-gypsum" fit="h-auto w-[140px] max-h-10" />
+            <BrandLogo src={identity.logoUrl} label={name} className="text-basalt dark:text-gypsum" fit="h-auto w-[200px] max-h-10" />
           ) : (
             <span className="text-[15px] font-extrabold">{name}</span>
           )}

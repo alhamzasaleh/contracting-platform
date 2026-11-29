@@ -450,7 +450,7 @@ function BrandPreview({
 function PreviewLogo({ logoUrl, orgName, className }: { logoUrl: string | null; orgName: string; className?: string }) {
   return logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element -- local preview / signed URL
-    <img src={logoUrl} alt="" className={cn("h-9 w-auto max-w-28 object-contain", className)} />
+    <img src={logoUrl} alt="" className={cn("h-9 w-auto max-w-40 object-contain", className)} />
   ) : (
     <span className={cn("flex size-9 items-center justify-center rounded-lg bg-[var(--raw)] font-bold text-white", className)}>
       {orgName.charAt(0)}

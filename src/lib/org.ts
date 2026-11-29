@@ -39,7 +39,7 @@ export async function orgLogoUrl(org: OrgLogoSource): Promise<string | null> {
   return org.logo_svg ? svgDataUrl(org.logo_svg) : logoDataUrl(org.logo_path);
 }
 
-/** The Arabic-only logo for small sizes (§6.1: under 120 px), when available. */
+/** The stacked (two-line) logo for small sizes (§6.1: under 120 px), when available. */
 export function orgCompactLogoUrl(org: OrgLogoSource): string | null {
   return org.logo_compact_svg ? svgDataUrl(org.logo_compact_svg) : null;
 }

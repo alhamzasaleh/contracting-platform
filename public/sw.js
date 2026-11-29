@@ -4,7 +4,7 @@
  * files (hashed, immutable) and a small offline page. Offline site updates are
  * kept by the page itself (IndexedDB outbox) and sent when the connection returns.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC = `static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 

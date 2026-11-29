@@ -346,7 +346,7 @@ export function PortalHero({ org, logoUrl, clientName, intro, number }: { org: P
   return (
     <header className="relative overflow-hidden bg-ink text-ink-foreground">
       <div className="mx-auto grid max-w-[880px] gap-6 px-5 pt-10 pb-14 text-gypsum sm:grid-cols-[auto_1fr] sm:items-end [&>*]:min-w-0">
-        {logoUrl && <BrandLogo src={logoUrl} label={org.name} className="text-gypsum" fit="h-auto w-[min(160px,45vw)] max-h-20 sm:max-h-24" />}
+        {logoUrl && <BrandLogo src={logoUrl} label={org.name} className="text-gypsum" fit="h-auto w-[min(240px,60vw)] max-h-20 sm:max-h-24" />}
         <div className="grid gap-1.5">
           <p className="text-[14px] opacity-75">{org.legal_name ?? org.name}</p>
           <h1 className="text-[28px] leading-tight font-extrabold sm:text-[34px]">{t("hello", { name: clientName })}</h1>

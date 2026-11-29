@@ -6,8 +6,8 @@ import { effectivePermissions, PERMISSIONS } from "@/lib/auth/permissions";
 
 /** Sample data for the design preview. No real data, no database access. */
 export const SAMPLE_ORG = {
-  name: "مؤسسة صالح للتشطيبات",
-  legal_name: "مؤسسة صالح للمقاولات العامة",
+  name: "مؤسسة لاست كوت",
+  legal_name: "مؤسسة لاست كوت للمقاولات العامة",
   cr_number: "1010123456",
   vat_number: null,
   phone: "966112345678",

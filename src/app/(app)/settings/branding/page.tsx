@@ -1,12 +1,13 @@
 import { BrandingEditor } from "@/components/settings/branding-editor";
 import { can, getSession } from "@/lib/auth/session";
-import { signedAssetUrl } from "@/lib/org";
+import { orgLogoUrl, signedAssetUrl } from "@/lib/org";
 import { removeLogo, saveBranding } from "../actions";
 
 export default async function BrandingPage() {
   const session = await getSession();
   const o = session.organization;
-  const logoUrl = await signedAssetUrl(o.logo_path);
+  // The approved SVG (§6.1) when stored, else the uploaded file.
+  const logoUrl = o.logo_svg ? await orgLogoUrl(o) : await signedAssetUrl(o.logo_path);
   return (
     <BrandingEditor
       orgName={o.name}

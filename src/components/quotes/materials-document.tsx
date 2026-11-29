@@ -50,7 +50,7 @@ export function MaterialsDocument({ org, doc }: { org: DocOrg; doc: MaterialsDoc
       <span aria-hidden className="absolute end-0 top-0 size-10 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] print:size-8" />
       <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-primary pb-4">
         <div className="flex flex-wrap items-center gap-3">
-          {org.logoUrl && <BrandLogo src={org.logoUrl} label={org.name} className="text-basalt" fit="h-auto w-[140px] max-h-16" />}
+          {org.logoUrl && <BrandLogo src={org.logoUrl} label={org.name} className="text-basalt" fit="h-auto w-[190px] max-h-16" />}
           <div className="text-[12px] leading-6 text-doc-muted">
             <p className="text-[16px] font-extrabold text-basalt">{org.legal_name ?? org.name}</p>
             <p>{[org.cr_number && td("cr", { n: org.cr_number }), org.vat_number && td("vat", { n: org.vat_number })].filter(Boolean).join(" · ")}</p>
