@@ -15,6 +15,7 @@ export default async function CompanySettingsPage() {
         cr_number: o.cr_number,
         vat_number: o.vat_number,
         phone: o.phone,
+        whatsapp: o.whatsapp ? `+${o.whatsapp}` : null,
         email: o.email,
         city: o.city,
         address: o.address,

@@ -8,7 +8,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "service_request",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -75,6 +75,8 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return `${s("count")} من المواد أسعارها قديمة (أكثر من ${s("days")} يوم) أو انتهى عرض المورد — راجعها`;
     case "quote_price_rise":
       return `عرض السعر ${s("number")} محسوب على ${money(p.from)} لـ ${s("material")} (${packSize(p)}) والسعر الحين ${money(p.to)} — ${s("percent")}%`;
+    case "service_request":
+      return `طلب خدمة جديد من الموقع ${s("number")}: ${s("name")} — ${s("city")}`;
     case "measurement_waiting":
       return `كشف القياس ${s("measurement")} على ${s("number")} ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":

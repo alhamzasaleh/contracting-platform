@@ -11,6 +11,7 @@ export const SAMPLE_ORG = {
   cr_number: "1010123456",
   vat_number: null,
   phone: "966112345678",
+  whatsapp: "+966552972200",
   email: "info@example.com",
   city: "الرياض",
   address: "حي العليا، طريق الملك فهد",

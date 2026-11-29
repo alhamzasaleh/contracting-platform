@@ -1,0 +1,214 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, asAdmin, closePool, createUser, expectDenied, resetDatabase } from "./db";
+
+/*
+ * Service requests from the public site (owner, Nov 2026): a visitor asks for a service and
+ * suggests a day for the survey visit. The server (service role) records it; staff with
+ * clients.manage confirm it — the request becomes a client (or an existing one) + a booked
+ * survey — or reject it. Visitors never read anything back.
+ */
+let owner: string, viewer: string, outsider: string, org: string, other: string;
+
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+const plusDays = (n: number) => {
+  const d = new Date(`${today()}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+type Req = { name?: string; phone?: string; city?: string | null; district?: string | null; services?: string[]; lat?: number | null; lng?: number | null; date?: string | null; period?: string | null; notes?: string | null; org?: string };
+const submit = (r: Req = {}) =>
+  as("service_role", async (q) =>
+    (
+      await q<{ n: string }>("select public.submit_service_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) as n", [
+        r.org ?? org,
+        r.name ?? "أبو فهد",
+        r.phone ?? "966537000901",
+        r.city === undefined ? "الرياض" : r.city,
+        r.district === undefined ? "الملقا" : r.district,
+        r.services ?? ["interior-paint"],
+        r.lat === undefined ? 24.8 : r.lat,
+        r.lng === undefined ? 46.6 : r.lng,
+        r.date === undefined ? plusDays(2) : r.date,
+        r.period === undefined ? "evening" : r.period,
+        r.notes === undefined ? "فيلا دورين" : r.notes,
+      ])
+    ).rows[0].n,
+  );
+const idOf = async (n: string) => (await asAdmin((q) => q<{ id: string }>("select id from public.service_requests where number = $1", [n]))).rows[0].id;
+
+beforeAll(async () => {
+  await resetDatabase();
+  owner = await createUser("966500000971");
+  viewer = await createUser("966500000972");
+  outsider = await createUser("966500000973");
+  org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org SR') as id")).rows[0].id);
+  await asAdmin((q) => q("update private.platform_settings set allow_self_signup = true"));
+  other = await as({ userId: outsider }, async (q) => (await q<{ id: string }>("select public.create_organization('Org X') as id")).rows[0].id);
+  await asAdmin((q) => q("update private.platform_settings set allow_self_signup = false"));
+  await as({ userId: owner }, async (q) => {
+    await q("insert into public.services (organization_id, code, name_ar) values ($1,'interior-paint','دهانات داخلية'),($1,'gypsum','جبس')", [org]);
+    await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, viewer]);
+  });
+});
+afterAll(closePool);
+
+describe("company WhatsApp number", () => {
+  it("the owner sets it from settings; anything but digits is refused", async () => {
+    await as({ userId: owner }, (q) => q("update public.organizations set whatsapp = '966552972200' where id = $1", [org]));
+    await expectDenied(as({ userId: owner }, (q) => q("update public.organizations set whatsapp = '+966 55' where id = $1", [org])), /whatsapp/);
+    const r = await asAdmin((q) => q<{ whatsapp: string }>("select whatsapp from public.organizations where id = $1", [org]));
+    expect(r.rows[0].whatsapp).toBe("966552972200");
+  });
+});
+
+describe("submitting a request (public site, server only)", () => {
+  it("is numbered R-, stored as new, and notifies who can manage clients — not viewers", async () => {
+    const n = await submit();
+    expect(n).toMatch(/^R-\d{4}-\d{3}$/);
+    const row = await asAdmin((q) => q<{ status: string; services: string[]; preferred_period: string }>("select status, services, preferred_period from public.service_requests where number = $1", [n]));
+    expect(row.rows[0]).toEqual({ status: "new", services: ["interior-paint"], preferred_period: "evening" });
+    const notes = await asAdmin((q) => q<{ user_id: string; kind: string; link: string }>("select user_id, kind, link from public.notifications where kind = 'service_request'"));
+    expect(notes.rows.map((x) => x.user_id)).toEqual([owner]);
+    expect(notes.rows[0].link).toBe(`/clients/requests?r=${n}`);
+  });
+
+  it("a second request from the same number within a day updates the open one (no duplicates)", async () => {
+    const a = await submit({ phone: "966537000902", notes: "أول" });
+    const b = await submit({ phone: "966537000902", notes: "ثاني", services: ["gypsum"] });
+    expect(b).toBe(a);
+    const row = await asAdmin((q) => q<{ notes: string; services: string[]; c: string }>("select notes, services, (select count(*) from public.service_requests where phone = '966537000902')::text c from public.service_requests where number = $1", [a]));
+    expect(row.rows[0]).toEqual({ notes: "ثاني", services: ["gypsum"], c: "1" });
+  });
+
+  it("refuses unknown services, a day in the past or too far ahead, and a half pin", async () => {
+    await expectDenied(submit({ phone: "966537000903", services: ["pool"] }), /invalid service/);
+    await expectDenied(submit({ phone: "966537000903", services: [] }), /invalid service/);
+    await expectDenied(submit({ phone: "966537000903", date: plusDays(-1) }), /invalid date/);
+    await expectDenied(submit({ phone: "966537000903", date: plusDays(61) }), /invalid date/);
+    await expectDenied(submit({ phone: "966537000903", lng: null }), /pin/);
+    await expectDenied(submit({ phone: "12" }), /phone/);
+  });
+
+  it("a request needs no day (the company calls to set it)", async () => {
+    const n = await submit({ phone: "966537000904", date: null, period: null });
+    expect(n).toMatch(/^R-/);
+  });
+
+  it("only the server can submit: visitors and signed-in users can't call it or write the table", async () => {
+    await expectDenied(as("anon", (q) => q("select public.submit_service_request($1,'x','966537000905','a',null,array['gypsum'],null,null,null,null,null)", [org])), /permission denied/);
+    await expectDenied(as({ userId: owner }, (q) => q("select public.submit_service_request($1,'x','966537000905','a',null,array['gypsum'],null,null,null,null,null)", [org])), /permission denied/);
+    await expectDenied(as({ userId: owner }, (q) => q("insert into public.service_requests (organization_id, name, phone, services) values ($1,'x','966537000905',array['gypsum'])", [org])), /permission denied|row-level security/);
+    await expectDenied(as("anon", (q) => q("select * from public.service_requests")), /permission denied/);
+  });
+});
+
+describe("reading requests", () => {
+  it("staff with clients.view see their organization's requests only", async () => {
+    const seen = await as({ userId: viewer }, (q) => q("select number from public.service_requests"));
+    expect(seen.rows.length).toBeGreaterThan(0);
+    const none = await as({ userId: outsider }, (q) => q("select number from public.service_requests where organization_id = $1", [org]));
+    expect(none.rows).toHaveLength(0);
+  });
+  it("nobody edits a request directly", async () => {
+    const id = await idOf(await submit({ phone: "966537000906" }));
+    const r = await as({ userId: owner }, async (q) => {
+      try {
+        return await q("update public.service_requests set status = 'confirmed' where id = $1", [id]);
+      } catch (e) {
+        return { rowCount: -1, error: (e as Error).message };
+      }
+    });
+    expect(r.rowCount === 0 || r.rowCount === -1).toBe(true);
+    const row = await asAdmin((q) => q<{ status: string }>("select status from public.service_requests where id = $1", [id]));
+    expect(row.rows[0].status).toBe("new");
+  });
+});
+
+describe("confirming a request", () => {
+  it("creates the client and a survey booked on the chosen day; the request links both", async () => {
+    const id = await idOf(await submit({ phone: "966537000910", name: "سعد", city: "الرياض", district: "النرجس" }));
+    const out = await as({ userId: owner }, async (q) => (await q<{ r: { client: string; survey: string } }>("select public.confirm_service_request($1, null, $2, '16:30') as r", [id, plusDays(3)])).rows[0].r);
+    expect(out.client).toMatch(/^CL-/);
+    expect(out.survey).toMatch(/^SV-/);
+    const c = await asAdmin((q) => q<{ name: string; phone: string; city: string; district: string; latitude: string }>("select name, phone, city, district, latitude::text from public.clients where number = $1", [out.client]));
+    expect(c.rows[0]).toEqual({ name: "سعد", phone: "966537000910", city: "الرياض", district: "النرجس", latitude: "24.800000" });
+    const s = await asAdmin((q) => q<{ visit_date: string; visit_time: string; latitude: string | null; created_by: string }>("select visit_date::text, visit_time::text, latitude::text, created_by from public.surveys where number = $1", [out.survey]));
+    expect(s.rows[0]).toEqual({ visit_date: plusDays(3), visit_time: "16:30:00", latitude: null, created_by: owner });
+    const r = await asAdmin((q) => q<{ status: string; decided_by: string; client: string; survey: string }>("select status, decided_by, (select number from public.clients where id = client_id) client, (select number from public.surveys where id = survey_id) survey from public.service_requests where id = $1", [id]));
+    expect(r.rows[0]).toEqual({ status: "confirmed", decided_by: owner, client: out.client, survey: out.survey });
+  });
+
+  it("an existing client with the same number is reused; a different site goes on the survey", async () => {
+    const existing = (await as({ userId: owner }, (q) => q<{ id: string; number: string }>("insert into public.clients (organization_id, name, phone, latitude, longitude) values ($1,'خالد','966537000911',21.5,39.2) returning id, number", [org]))).rows[0];
+    const id = await idOf(await submit({ phone: "966537000911", name: "خالد ع", city: "جدة", district: null, lat: 24.8, lng: 46.6 }));
+    const out = await as({ userId: owner }, async (q) => (await q<{ r: { client: string; survey: string } }>("select public.confirm_service_request($1, null, $2, null) as r", [id, plusDays(1)])).rows[0].r);
+    expect(out.client).toBe(existing.number);
+    const s = await asAdmin((q) => q<{ latitude: string; site_city: string }>("select latitude::text, site_city from public.surveys where number = $1", [out.survey]));
+    expect(s.rows[0]).toEqual({ latitude: "24.800000", site_city: "جدة" });
+    const count = await asAdmin((q) => q<{ c: string }>("select count(*)::text c from public.clients where phone = '966537000911'"));
+    expect(count.rows[0].c).toBe("1");
+  });
+
+  it("an existing client without a pin gets the request's pin", async () => {
+    const existing = (await as({ userId: owner }, (q) => q<{ number: string }>("insert into public.clients (organization_id, name, phone) values ($1,'ماجد','966537000912') returning number", [org]))).rows[0];
+    const id = await idOf(await submit({ phone: "966537000912" }));
+    const out = await as({ userId: owner }, async (q) => (await q<{ r: { client: string; survey: string } }>("select public.confirm_service_request($1, null, $2, null) as r", [id, plusDays(1)])).rows[0].r);
+    expect(out.client).toBe(existing.number);
+    const c = await asAdmin((q) => q<{ latitude: string }>("select latitude::text from public.clients where number = $1", [existing.number]));
+    expect(c.rows[0].latitude).toBe("24.800000");
+  });
+
+  it("staff may pick the client themselves (same organization only)", async () => {
+    const mine = (await as({ userId: owner }, (q) => q<{ id: string; number: string }>("insert into public.clients (organization_id, name, phone) values ($1,'أخوه','966537000913') returning id, number", [org]))).rows[0];
+    const theirs = (await as({ userId: outsider }, (q) => q<{ id: string }>("insert into public.clients (organization_id, name, phone) values ($1,'غريب','966537000914') returning id", [other]))).rows[0];
+    const id = await idOf(await submit({ phone: "966537000915" }));
+    await expectDenied(as({ userId: owner }, (q) => q("select public.confirm_service_request($1, $2, $3, null)", [id, theirs.id, plusDays(1)])), /client/);
+    const out = await as({ userId: owner }, async (q) => (await q<{ r: { client: string } }>("select public.confirm_service_request($1, $2, $3, null) as r", [id, mine.id, plusDays(1)])).rows[0].r);
+    expect(out.client).toBe(mine.number);
+  });
+
+  it("needs clients.manage, a request still new, and a day that isn't past", async () => {
+    const id = await idOf(await submit({ phone: "966537000916" }));
+    await expectDenied(as({ userId: viewer }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(1)])), /not allowed/);
+    await expectDenied(as({ userId: outsider }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(1)])), /not allowed/);
+    await expectDenied(as({ userId: owner }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(-1)])), /invalid date/);
+    await as({ userId: owner }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(1)]));
+    await expectDenied(as({ userId: owner }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(1)])), /not new/);
+  });
+});
+
+describe("rejecting a request", () => {
+  it("records who and why; it can't be confirmed afterwards; a new request from that number starts fresh", async () => {
+    const n = await submit({ phone: "966537000920" });
+    const id = await idOf(n);
+    await expectDenied(as({ userId: viewer }, (q) => q("select public.reject_service_request($1, 'x')", [id])), /not allowed/);
+    await as({ userId: owner }, (q) => q("select public.reject_service_request($1, 'خارج نطاق عملنا')", [id]));
+    const r = await asAdmin((q) => q<{ status: string; reject_reason: string; decided_by: string }>("select status, reject_reason, decided_by from public.service_requests where id = $1", [id]));
+    expect(r.rows[0]).toEqual({ status: "rejected", reject_reason: "خارج نطاق عملنا", decided_by: owner });
+    await expectDenied(as({ userId: owner }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(1)])), /not new/);
+    expect(await submit({ phone: "966537000920" })).not.toBe(n);
+  });
+
+  it("the owner may delete a rejected request (personal data on request); a confirmed one stays", async () => {
+    const id = await idOf(await submit({ phone: "966537000921" }));
+    await as({ userId: owner }, (q) => q("select public.reject_service_request($1, null)", [id]));
+    await as({ userId: owner }, (q) => q("delete from public.service_requests where id = $1", [id]));
+    const conf = await idOf(await submit({ phone: "966537000922" }));
+    await as({ userId: owner }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [conf, plusDays(1)]));
+    await as({ userId: owner }, (q) => q("delete from public.service_requests where id = $1", [conf]));
+    const left = await asAdmin((q) => q<{ c: string }>("select count(*)::text c from public.service_requests where id = $1", [conf]));
+    expect(left.rows[0].c).toBe("1");
+  });
+});
+
+describe("limits", () => {
+  it("one number can't hold more than 3 open requests", async () => {
+    // the open one is updated in place for a day; older open ones count toward the cap
+    for (let i = 0; i < 3; i++) {
+      await submit({ phone: "966537000930" });
+      await asAdmin((q) => q("update public.service_requests set created_at = now() - interval '2 days' where phone = '966537000930'"));
+    }
+    await expectDenied(submit({ phone: "966537000930" }), /too many requests/);
+  });
+});

@@ -13,7 +13,7 @@ export function retryOf(p: { retry?: () => void; unstable_retry?: () => void; re
 
 /** The root-layout error page's fixed text (no messages there) = messages errorPage; tests/unit/error-pages.test.ts keeps them equal. */
 export const GLOBAL_ERROR_TEXT = {
-  name: "لاست كوت",
+  name: "Last Coat",
   ar: { title: "صار خلل أثناء فتح الصفحة", body: "جرّب مرة ثانية. إذا تكرر، تواصل معنا وقل لنا وش كنت تسوي.", retry: "حاول مرة ثانية" },
   en: { title: "Something went wrong opening this page", body: "Please try again. If it keeps happening, tell us what you were doing.", retry: "Try again" },
 };

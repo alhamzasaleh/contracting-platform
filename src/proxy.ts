@@ -7,10 +7,11 @@ import { TILE_HOSTS, VECTOR_HOSTS } from "@/components/maps/tiles";
  * Runs before every page request:
  *  1. Generates a per-request CSP nonce (strict script policy).
  *  2. Refreshes the Supabase session cookie.
- *  3. Sends signed-out visitors to /login (pages still re-check on the server).
+ *  3. Shows the public site (/site) at "/" to anyone not signed in, and sends signed-out
+ *     visitors of any other private page to /login (pages still re-check on the server).
  */
 
-const PUBLIC_PATHS = ["/login", "/auth", "/p", "/m", "/s", "/setup", "/dev/preview", "/offline"];
+const PUBLIC_PATHS = ["/login", "/auth", "/p", "/m", "/s", "/site", "/setup", "/dev/preview", "/offline"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -78,6 +79,13 @@ export async function proxy(request: NextRequest) {
   // Validates the JWT (signature + expiry) and refreshes it if needed.
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
+
+  // lastcoat.sa: visitors see the company's site at the address itself; staff get their home
+  if (!signedIn && pathname === "/") {
+    const rewrite = NextResponse.rewrite(new URL(`/site${search}`, request.url), { request: { headers: requestHeaders } });
+    for (const c of response.cookies.getAll()) rewrite.cookies.set(c);
+    return finalize(rewrite);
+  }
 
   if (!signedIn && !isPublic(pathname)) {
     const url = new URL("/login", request.url);

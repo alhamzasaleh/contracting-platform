@@ -25,6 +25,8 @@ export type OrganizationRow = Timestamps & {
   /** approved logo as SVG text (full / Arabic-only), set by migrations — preferred over logo_path */
   logo_svg?: string | null;
   logo_compact_svg?: string | null;
+  /** the company's WhatsApp number (digits) shown on the public site and to clients */
+  whatsapp?: string | null;
   brand: Brand;
   default_locale: "ar" | "en";
   timezone: string;
@@ -806,7 +808,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "service_request";
 export type ContractMeasurementRow = OrgRow & Upd & {
   contract_id: string;
   number: string;
@@ -888,6 +890,13 @@ export type QoyodJobRow = {
   cash_account_id: number | null; from_account_id: number | null; to_account_id: number | null;
 };
 
+export type ServiceRequestRow = {
+  id: string; organization_id: string; number: string; name: string; phone: string; city: string; district: string | null; services: string[];
+  latitude: number | null; longitude: number | null; preferred_date: string | null; preferred_period: "morning" | "afternoon" | "evening" | null; notes: string | null;
+  status: "new" | "confirmed" | "rejected"; client_id: string | null; survey_id: string | null; reject_reason: string | null;
+  decided_by: string | null; decided_at: string | null; created_at: string; created_by: string | null; updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -925,6 +934,7 @@ export type Database = {
       pricing_templates: Table<PricingTemplateRow>;
       clients: Table<ClientRow>;
       surveys: Table<SurveyRow>;
+      service_requests: Table<ServiceRequestRow>;
       survey_rooms: Table<SurveyRoomRow>;
       quotes: Table<QuoteRow>;
       quote_versions: Table<QuoteVersionRow>;
@@ -983,6 +993,13 @@ export type Database = {
       product_current_prices: { Row: ProductCurrentPriceRow; Relationships: [] };
     };
     Functions: {
+      submit_service_request: {
+        Args: { p_org: string; p_name: string; p_phone: string; p_city: string; p_district: string | null; p_services: string[]; p_latitude: number | null; p_longitude: number | null; p_date: string | null; p_period: string | null; p_notes: string | null };
+        Returns: string;
+      };
+      confirm_service_request: { Args: { p_id: string; p_client: string | null; p_visit_date: string; p_visit_time: string | null }; Returns: Json };
+      reject_service_request: { Args: { p_id: string; p_reason: string | null }; Returns: undefined };
+      site_profile: { Args: Record<string, never>; Returns: Json | null };
       create_organization: { Args: { p_name: string }; Returns: string };
       can_create_organization: { Args: Record<string, never>; Returns: boolean };
       accept_pending_invitations: { Args: Record<string, never>; Returns: number };

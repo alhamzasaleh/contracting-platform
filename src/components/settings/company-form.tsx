@@ -17,6 +17,7 @@ export type CompanyValues = {
   cr_number: string | null;
   vat_number: string | null;
   phone: string | null;
+  whatsapp: string | null;
   email: string | null;
   city: string | null;
   address: string | null;
@@ -52,7 +53,7 @@ export function CompanyForm({
       return;
     }
     const input = Object.fromEntries(
-      ["name", "legal_name", "cr_number", "vat_number", "phone", "email", "city", "address", "signatory_name", "signatory_title"].map((k) => [k, String(fd.get(k) ?? "")]),
+      ["name", "legal_name", "cr_number", "vat_number", "phone", "whatsapp", "email", "city", "address", "signatory_name", "signatory_title"].map((k) => [k, String(fd.get(k) ?? "")]),
     ) as CompanyInput;
     startTransition(async () => {
       const r = await settle(() => onSave(input));
@@ -102,6 +103,7 @@ export function CompanyForm({
           {field("cr_number", { ltr: true, inputMode: "numeric" })}
           {field("vat_number", { ltr: true, inputMode: "numeric", optional: true, hint: t("settings.vatHint") })}
           {field("phone", { ltr: true, inputMode: "tel", optional: true })}
+          {field("whatsapp", { ltr: true, inputMode: "tel", optional: true, hint: t("settings.whatsappHint") })}
           {field("email", { ltr: true, inputMode: "email", optional: true })}
           {field("city", { optional: true })}
           <Field id="company-address" label={t("settings.address")} optional={t("common.optional")} className="@xl:col-span-2" error={msg(errors.address)}>
