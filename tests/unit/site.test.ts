@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateAllowed, dateRange, serviceRequestSchema, siteRequestError, siteWhatsApp, sortRequests } from "@/lib/site";
+import { dateAllowed, dateRange, siteUrl, serviceRequestSchema, siteRequestError, siteWhatsApp, sortRequests } from "@/lib/site";
 import { companySchema, whatsappDigits } from "@/lib/validation/company";
 
 /* The public site (owner, Nov 2026): «طلب خدمة», «تابع مشروعك» and the company's WhatsApp. */
@@ -82,5 +82,14 @@ describe("requests list", () => {
       { id: "d", status: "rejected", created_at: "2026-11-27T10:00:00Z" },
     ];
     expect(sortRequests(rows).map((r) => r.id)).toEqual(["c", "b", "a", "d"]);
+  });
+});
+
+describe("public address", () => {
+  it("is an https origin or nothing", () => {
+    expect(siteUrl("https://lastcoat.sa/")).toBe("https://lastcoat.sa");
+    expect(siteUrl("http://lastcoat.sa")).toBeNull();
+    expect(siteUrl("not a url")).toBeNull();
+    expect(siteUrl(undefined)).toBeNull();
   });
 });

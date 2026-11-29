@@ -33,7 +33,10 @@ test("staff confirm a website request and open the booked survey", async ({ page
   await expect(page.locator("#req-R-2026-001")).toHaveCount(0);
   await page.locator("#req-R-2026-003").getByRole("button", { name: "تأكيد وحجز المعاينة" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("رقمه مو مسجّل عندنا، فبننشئ عميلاً جديداً.")).toBeVisible();
+  await dialog.getByLabel("الساعة").fill("16:30");
   await dialog.getByRole("button", { name: "تأكيد", exact: true }).click();
+  await expect(dialog.getByRole("link", { name: "أرسل له الموعد بالواتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/966551110022\?text=.*4%3A30/);
   await expect(dialog.getByRole("link", { name: "افتح المعاينة" })).toHaveAttribute("href", "/dev/preview/clients/CL-2026-003/surveys/SV-2026-004");
   await dialog.getByRole("button", { name: "إغلاق" }).last().click();
   await page.getByRole("radio", { name: "الكل" }).click();

@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { DocNo } from "@/components/doc-no";
+import { useFormatter } from "@/components/formatter-provider";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
@@ -30,6 +31,7 @@ export function RequestForm({
 }) {
   const t = useTranslations("site");
   const locale = useLocale();
+  const { fmt } = useFormatter();
   const failure = useFailureText();
   const [pending, startTransition] = React.useTransition();
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -192,7 +194,7 @@ export function RequestForm({
           </Button>
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">
-          {pinError ?? (pin ? t("pinSet", { m: Math.round(pin.accuracy) }) : t("pinHint"))}
+          {pinError ?? (pin ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinHint"))}
         </p>
       </div>
 

@@ -1,7 +1,9 @@
 "use client";
 import { CalendarCheck, Inbox, MapPin, MessageCircle, X } from "lucide-react";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useFormatter } from "@/components/formatter-provider";
+import { WhatsAppButton } from "@/components/whatsapp-button";
 import * as React from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +23,8 @@ import { mapLink } from "@/lib/geo";
 import { riyadhToday, type Period } from "@/lib/site";
 import { waHref } from "@/lib/whatsapp-link";
 import { cn, ltr } from "@/lib/utils";
+
+type FindPhone = (input: { phone: string }) => Promise<ActionResult<{ number: string; name: string } | null>>;
 
 export type ServiceRequestRow = {
   id: string;
@@ -60,8 +64,11 @@ export function RequestsView({
   onConfirm,
   onReject,
   onDelete,
+  onFindPhone,
   base = "",
 }: {
+  /** «يرتبط بالعميل فلان»: the client already holding this number (same rule as the database) */
+  onFindPhone?: FindPhone;
   /** /dev/preview prefix for links */
   base?: string;
   rows: ServiceRequestRow[];
@@ -76,7 +83,8 @@ export function RequestsView({
   onDelete?: (input: { id: string }) => Promise<ActionResult>;
 }) {
   const t = useTranslations("requests");
-  const fmt = useFormatter();
+  const tw = useTranslations("wa");
+  const { fmt, locale } = useFormatter();
   const sep = useListSep();
   const [filter, setFilter] = React.useState<Filter>(() => (focus && rows.find((r) => r.number === focus && r.status !== "new") ? "all" : "new"));
   const [confirming, setConfirming] = React.useState<ServiceRequestRow | null>(null);
@@ -89,7 +97,7 @@ export function RequestsView({
     document.getElementById(`req-${focus}`)?.scrollIntoView({ block: "center" });
   }, [focus]);
 
-  const day = (d: string) => fmt.dateTime(new Date(`${d}T12:00:00`), { weekday: "long", day: "numeric", month: "long" });
+  const day = (d: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 
   return (
     <div className="grid gap-5">
@@ -98,7 +106,7 @@ export function RequestsView({
         value={filter}
         onChange={setFilter}
         options={[
-          { value: "new" as const, label: t("filterNew", { n: openCount }) },
+          { value: "new" as const, label: t("filterNew", { n: fmt.number(openCount) }) },
           { value: "all" as const, label: t("filterAll") },
         ]}
         className="justify-self-start"
@@ -108,7 +116,7 @@ export function RequestsView({
       ) : (
         <ul className="columns-1 gap-4 lg:columns-2">
           {shown.map((r) => {
-            const wa = waHref(r.phone, t("waText", { name: r.name, company: orgName }));
+            const wa = waHref(r.phone, r.status === "rejected" ? tw("requestRejected", { name: r.name, org: orgName }) : t("waText", { name: r.name, company: orgName }));
             return (
               <li
                 key={r.id}
@@ -119,7 +127,7 @@ export function RequestsView({
                   <div className="min-w-0">
                     <p className="text-[17px] font-extrabold">{r.name}</p>
                     <p className="mt-0.5 text-[13px] text-muted-foreground">
-                      <DocNo>{r.number}</DocNo> · {fmt.dateTime(new Date(r.created_at), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                      <DocNo>{r.number}</DocNo> · {fmt.dateTime(r.created_at)}
                     </p>
                   </div>
                   <Badge tone={r.status === "new" ? "primary" : r.status === "confirmed" ? "success" : "neutral"}>{t(`status_${r.status}`)}</Badge>
@@ -195,7 +203,7 @@ export function RequestsView({
         </ul>
       )}
 
-      {confirming && <ConfirmDialog row={confirming} base={base} onClose={() => setConfirming(null)} onConfirm={onConfirm} />}
+      {confirming && <ConfirmDialog row={confirming} base={base} orgName={orgName} onClose={() => setConfirming(null)} onConfirm={onConfirm} onFindPhone={onFindPhone} />}
       {rejecting && <RejectDialog row={rejecting} onClose={() => setRejecting(null)} onReject={onReject} />}
     </div>
   );
@@ -204,17 +212,42 @@ export function RequestsView({
 function ConfirmDialog({
   row,
   base,
+  orgName,
   onClose,
   onConfirm,
+  onFindPhone,
 }: {
   row: ServiceRequestRow;
   base: string;
+  orgName: string;
+  onFindPhone?: FindPhone;
   onClose: () => void;
   onConfirm?: (input: { id: string; visit_date: string; visit_time: string | null }) => Promise<ActionResult<{ client: string; survey: string }>>;
 }) {
   const t = useTranslations("requests");
+  const tw = useTranslations("wa");
+  const { fmt, locale } = useFormatter();
   const failure = useFailureText();
   const today = riyadhToday();
+  // undefined = still looking (or no lookup), null = a new client will be created
+  const [existing, setExisting] = React.useState<{ number: string; name: string } | null | undefined>(undefined);
+  React.useEffect(() => {
+    if (!onFindPhone) return;
+    let live = true;
+    void settle(() => onFindPhone({ phone: row.phone })).then((r) => {
+      if (live) setExisting(r.ok ? (r.data ?? null) : undefined);
+    });
+    return () => {
+      live = false;
+    };
+  }, [onFindPhone, row.phone]);
+  const bookedText = (d: string, tm: string) =>
+    tw("surveyBooked", {
+      name: row.name,
+      org: orgName,
+      day: new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`)),
+      time: tm ? ` ${tw("atTime", { time: fmt.number(Number(tm.slice(0, 2)) % 12 || 12) + ":" + tm.slice(3, 5) + " " + (Number(tm.slice(0, 2)) < 12 ? tw("am") : tw("pm")) })}` : "",
+    });
   const [date, setDate] = React.useState(row.preferred_date && row.preferred_date >= today ? row.preferred_date : today);
   const [time, setTime] = React.useState("");
   const [pending, startTransition] = React.useTransition();
@@ -239,12 +272,20 @@ function ConfirmDialog({
           <DialogTitle>{done ? t("confirmedTitle") : t("confirmTitle", { name: row.name })}</DialogTitle>
           <DialogDescription>{done ? t("confirmedBody") : t("confirmHint")}</DialogDescription>
         </DialogHeader>
+        {!done && existing !== undefined && (
+          <DialogBody className="pb-0">
+            <p className="rounded-xl bg-surface-2 px-3 py-2 text-[14px]">
+              {existing ? t("linksTo", { name: existing.name }) : t("newClient")}
+            </p>
+          </DialogBody>
+        )}
         {done ? (
           <DialogFooter>
-            <Button asChild>
+            <WhatsAppButton phone={row.phone} text={bookedText(date, time)} label={t("sendBooking")} variant="primary" size="md" />
+            <Button asChild variant="secondary">
               <Link href={`${base}/clients/${done.client}/surveys/${done.survey}`}>{t("openSurvey")}</Link>
             </Button>
-            <Button variant="secondary" onClick={onClose}>{t("close")}</Button>
+            <Button variant="ghost" onClick={onClose}>{t("close")}</Button>
           </DialogFooter>
         ) : (
           <>

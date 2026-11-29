@@ -1,5 +1,5 @@
 import { RequestsView } from "@/components/clients/requests-view";
-import { previewConfirmRequest, previewNoop } from "../../../preview-actions";
+import { previewConfirmRequest, previewFindPhone, previewNoop } from "../../../preview-actions";
 import { SAMPLE_REQUESTS, SAMPLE_SERVICE_NAMES } from "../../../sample-requests";
 
 export default function P() {
@@ -12,6 +12,7 @@ export default function P() {
       canDelete
       orgName="مؤسسة لاست كوت"
       onConfirm={previewConfirmRequest}
+      onFindPhone={previewFindPhone}
       onReject={previewNoop}
       onDelete={previewNoop}
     />

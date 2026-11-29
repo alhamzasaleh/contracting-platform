@@ -2,14 +2,24 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SiteView } from "@/components/site/site-view";
 import { publicIdentity } from "@/lib/org";
-import { siteWhatsApp } from "@/lib/site";
+import { siteUrl, siteWhatsApp } from "@/lib/site";
 import { loadSiteProfile } from "@/lib/site-server";
 import { submitServiceRequest } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [t, profile] = await Promise.all([getTranslations("site"), loadSiteProfile()]);
-  const name = profile?.name ?? (await getTranslations("app"))("name");
-  return { title: { absolute: `${name} — ${t("metaTitle")}` }, description: t("metaDescription") };
+  // the brand (Last Coat) is the public name; the establishment's legal name stays on documents
+  const [t, tApp] = await Promise.all([getTranslations("site"), getTranslations("app")]);
+  const name = tApp("name");
+  const site = siteUrl();
+  // the only page search engines may index (the app's root layout says noindex for everything else)
+  return {
+    ...(site ? { metadataBase: new URL(site) } : {}),
+    title: { absolute: `${name} — ${t("metaTitle")}` },
+    description: t("metaDescription"),
+    robots: { index: true, follow: true },
+    alternates: { canonical: "/" },
+    openGraph: { title: `${name} — ${t("metaTitle")}`, description: t("metaDescription"), type: "website", url: "/" },
+  };
 }
 
 /** lastcoat.sa for visitors (the proxy shows this page at "/" to anyone not signed in). */
@@ -18,7 +28,7 @@ export default async function SitePage() {
   const tApp = await getTranslations("app");
   return (
     <SiteView
-      name={identity?.name ?? profile?.name ?? tApp("name")}
+      name={tApp("name")}
       logoUrl={identity?.logoUrl ?? null}
       services={profile?.services ?? []}
       whatsappHref={siteWhatsApp(profile, t("waHello"))}

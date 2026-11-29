@@ -33,7 +33,8 @@ create table if not exists public.service_requests (
   preferred_period text check (preferred_period in ('morning', 'afternoon', 'evening')),
   notes text check (char_length(notes) <= 1000),
   status text not null default 'new' check (status in ('new', 'confirmed', 'rejected')),
-  client_id uuid references public.clients (id) on delete set null,
+  -- deleting a client (owner, on his request — PDPL) deletes the requests that made him
+  client_id uuid references public.clients (id) on delete cascade,
   survey_id uuid references public.surveys (id) on delete set null,
   reject_reason text check (char_length(reject_reason) <= 500),
   decided_by uuid references auth.users (id) on delete set null,
@@ -174,6 +175,7 @@ declare
   v_today date := (now() at time zone 'Asia/Riyadh')::date;
   v_survey public.surveys;
   v_site boolean := false;
+  v_new boolean := false;
 begin
   select * into r from public.service_requests where id = p_id for update;
   if r.id is null or v_uid is null or not private.is_member(r.organization_id) or not private.has_permission(r.organization_id, 'clients.manage') then
@@ -203,14 +205,22 @@ begin
     insert into public.clients (organization_id, name, phone, city, district, latitude, longitude, notes, created_by)
     values (r.organization_id, r.name, r.phone, r.city, r.district, r.latitude, r.longitude, r.notes, v_uid)
     returning * into c;
+    v_new := true;
   elsif r.latitude is not null and (c.latitude is null or private.distance_m(c.latitude, c.longitude, r.latitude, r.longitude) > 300) then
     -- an existing client's own pin is never changed from a visitor's phone position (it may be his
     -- home, and a pending map link would stop being read): the survey keeps it as its own site
     v_site := true;
   end if;
 
+  -- an existing client asking without a pin for another city / district: the place goes in the
+  -- survey's notes so nobody drives to his old address (no pin = the client's site by rule)
   insert into public.surveys (organization_id, client_id, mode, visit_date, visit_time, notes, latitude, longitude, site_city, site_district, created_by)
-  values (r.organization_id, c.id, 'rooms', p_visit_date, p_visit_time, r.notes,
+  values (r.organization_id, c.id, 'rooms', p_visit_date, p_visit_time,
+          left(concat_ws(E'\n',
+            case when not v_new and not v_site and r.latitude is null
+                      and (r.city is distinct from c.city or (r.district is not null and r.district is distinct from c.district))
+                 then concat_ws('، ', r.city, r.district) end,
+            r.notes), 4000),
           case when v_site then r.latitude end, case when v_site then r.longitude end,
           case when v_site then r.city end, case when v_site then r.district end, v_uid)
   returning * into v_survey;

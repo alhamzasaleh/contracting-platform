@@ -279,7 +279,7 @@
     "phoneFromRecord": "The number comes from the employee's record — change it there if it changed",
     "exitActive": "Final exit — suspend the account",
     "whatsapp": "Company WhatsApp",
-    "whatsappHint": "Shown to website visitors and clients on «WhatsApp us» and «Follow your project»."
+    "whatsappHint": "Shown to website visitors on «WhatsApp us» and «Follow your project»."
   },
   "audit": {
     "insert": "Created",
@@ -310,7 +310,8 @@
       "equivalence_groups": "Materials",
       "products": "Brands",
       "product_packs": "Packs",
-      "suppliers": "Suppliers"
+      "suppliers": "Suppliers",
+      "service_requests": "Website request"
     },
     "fields": {
       "valid_until": "Valid until",
@@ -347,7 +348,13 @@
       "sheet_size": "Sheet size",
       "supplier_id": "Supplier",
       "pack_id": "Pack",
-      "effective_from": "Price date"
+      "effective_from": "Price date",
+      "whatsapp": "Company WhatsApp",
+      "preferred_date": "Suggested day",
+      "preferred_period": "Suggested time",
+      "reject_reason": "Rejection reason",
+      "decided_at": "Decided at",
+      "services": "Services"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -1656,7 +1663,12 @@
     "facadeOpeningPartNone": "Not set (subtracted from the paint)",
     "facadeRemoveReading": "Remove the façade reading",
     "facadeRemoved": "Façade reading removed — the typed façade area stays.",
-    "facadeFrozen": "Contract {number} was sent with the façade area of that time — a new approval here doesn't change it unless the quote is priced again."
+    "facadeFrozen": "Contract {number} was sent with the façade area of that time — a new approval here doesn't change it unless the quote is priced again.",
+    "fromRequest": "Booked from website request",
+    "prefers": "prefers a visit in the {period}",
+    "period_morning": "morning",
+    "period_afternoon": "afternoon",
+    "period_evening": "evening"
   },
   "quotes": {
     "service_gypsum": "Gypsum",
@@ -3329,7 +3341,12 @@
     "contractSameLink": "Hello {name}, contract {contract} from {org} is ready to sign. Open the link we sent you earlier to review and sign it.",
     "projectLink": "Hello {name}, this is your project page from {org}: follow the work stages, payments and warranty here: {url}",
     "projectSameLink": "Hello {name}, you can follow your project ({contract}) from {org} — stages, payments and warranty — from the same link we sent you earlier.",
-    "measurement": "Hello {name}, measurement sheet {number} for your project ({contract}) is ready on your project page. Please review and sign it, or write your comment. Thank you — {org}"
+    "measurement": "Hello {name}, measurement sheet {number} for your project ({contract}) is ready on your project page. Please review and sign it, or write your comment. Thank you — {org}",
+    "surveyBooked": "Hello {name}, your survey visit is booked for {day}{time}. See you then — {org}",
+    "atTime": "at {time}",
+    "am": "am",
+    "pm": "pm",
+    "requestRejected": "Hello {name}, thank you for contacting us. We're sorry we can't take on this request at the moment. — {org}"
   },
   "materials": {
     "title": "Bill of quantities",
@@ -3816,6 +3833,9 @@
     "err_notNew": "This request was already confirmed or rejected. Refresh the page.",
     "err_dateInvalid": "Choose today or a later day",
     "err_noAccess": "You don't have access",
-    "err_error": "Couldn't save. Please try again."
+    "err_error": "Couldn't save. Please try again.",
+    "linksTo": "This number belongs to client «{name}»; the survey is added to them.",
+    "newClient": "This number isn't a client yet; a new client will be created.",
+    "sendBooking": "Send the appointment on WhatsApp"
   }
 }

@@ -203,6 +203,25 @@ describe("confirming a request", () => {
   });
 });
 
+describe("place and deletion", () => {
+  it("an existing client asking for another city without a pin: the place is written on the survey", async () => {
+    await as({ userId: owner }, (q) => q("insert into public.clients (organization_id, name, phone, city) values ($1,'تركي','966537000918','الرياض')", [org]));
+    const id = await idOf(await submit({ phone: "966537000918", city: "جدة", district: "الشاطئ", lat: null, lng: null, notes: "فيلا ثانية" }));
+    const out = await as({ userId: owner }, async (q) => (await q<{ r: { survey: string } }>("select public.confirm_service_request($1, null, $2, null) as r", [id, plusDays(1)])).rows[0].r);
+    const s = await asAdmin((q) => q<{ notes: string }>("select notes from public.surveys where number = $1", [out.survey]));
+    expect(s.rows[0].notes).toBe("جدة، الشاطئ\nفيلا ثانية");
+  });
+
+  it("deleting a client deletes the website requests that made him (PDPL)", async () => {
+    const id = await idOf(await submit({ phone: "966537000919" }));
+    const out = await as({ userId: owner }, async (q) => (await q<{ r: { client: string } }>("select public.confirm_service_request($1, null, $2, null) as r", [id, plusDays(1)])).rows[0].r);
+    const cid = (await asAdmin((q) => q<{ id: string }>("select id from public.clients where number = $1", [out.client]))).rows[0].id;
+    await as({ userId: owner }, (q) => q("select public.delete_client($1)", [cid]));
+    const left = await asAdmin((q) => q<{ c: string }>("select count(*)::text c from public.service_requests where id = $1", [id]));
+    expect(left.rows[0].c).toBe("0");
+  });
+});
+
 describe("rejecting a request", () => {
   it("records who and why; it can't be confirmed afterwards; a new request from that number starts fresh", async () => {
     const n = await submit({ phone: "966537000920" });

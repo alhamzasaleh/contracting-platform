@@ -39,6 +39,16 @@ export const serviceRequestSchema = z
 
 export type ServiceRequestInput = z.input<typeof serviceRequestSchema>;
 
+/** The public address (NEXT_PUBLIC_SITE_URL) without a trailing slash, or null — never throws (robots / sitemap work in setup mode too). */
+export function siteUrl(raw = process.env.NEXT_PUBLIC_SITE_URL): string | null {
+  try {
+    const u = raw ? new URL(raw) : null;
+    return u && u.protocol === "https:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Today in Riyadh as YYYY-MM-DD. */
 export function riyadhToday(now = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });

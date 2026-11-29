@@ -1,0 +1,67 @@
+import { NextRequest } from "next/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+/*
+ * lastcoat.sa (owner, Nov 2026): a visitor at the address sees the company's site; staff signed
+ * in get their home there; every other private page still sends visitors to sign in.
+ */
+let signedIn = false;
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: () => ({ auth: { getClaims: async () => ({ data: signedIn ? { claims: { sub: "u1" } } : null }) } }),
+}));
+
+const env = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, site: process.env.NEXT_PUBLIC_SITE_URL };
+beforeAll(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
+});
+afterAll(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = env.url;
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = env.key;
+  process.env.NEXT_PUBLIC_SITE_URL = env.site;
+});
+
+const call = async (path: string) => {
+  const { proxy } = await import("@/proxy");
+  return proxy(new NextRequest(new URL(path, "https://lastcoat.sa")));
+};
+
+describe("the address itself", () => {
+  it("shows the public site to a visitor, keeping the address", async () => {
+    signedIn = false;
+    const res = await call("/");
+    expect(res.headers.get("x-middleware-rewrite")).toBe("https://lastcoat.sa/site");
+    expect(res.headers.get("location")).toBeNull();
+  });
+  it("gives signed-in staff their home", async () => {
+    signedIn = true;
+    const res = await call("/");
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.headers.get("location")).toBeNull();
+  });
+  it("still sends a visitor of a private page to sign in", async () => {
+    signedIn = false;
+    const res = await call("/clients");
+    expect(res.headers.get("location")).toBe("https://lastcoat.sa/login?next=%2Fclients");
+  });
+  it("lets visitors open /site directly", async () => {
+    signedIn = false;
+    const res = await call("/site");
+    expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+describe("search engines", () => {
+  it("may read the address only, and the sitemap lists it", async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "https://lastcoat.sa";
+    const robots = (await import("@/app/robots")).default();
+    expect(robots.rules).toEqual({ userAgent: "*", allow: "/$", disallow: "/" });
+    expect(robots.sitemap).toBe("https://lastcoat.sa/sitemap.xml");
+    const map = (await import("@/app/sitemap")).default();
+    expect(map.map((m) => m.url)).toEqual(["https://lastcoat.sa/"]);
+  });
+  it("the sitemap is reachable without signing in", async () => {
+    const { config } = await import("@/proxy");
+    expect(config.matcher[0].source).toContain("sitemap.xml");
+  });
+});

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AssistantSkeleton, DetailPageSkeleton, DocumentPageSkeleton, HomeSkeleton, ListPageSkeleton, PurchaseViewSkeleton, ReportsSkeleton, ScheduleSkeleton, SectionContentSkeleton, SectionDocumentSkeleton, SettingsListSkeleton, SettingsSkeleton, SurveySkeleton } from "@/components/shell/page-skeletons";
+import { CardsPageSkeleton, AssistantSkeleton, DetailPageSkeleton, DocumentPageSkeleton, HomeSkeleton, ListPageSkeleton, PurchaseViewSkeleton, ReportsSkeleton, ScheduleSkeleton, SectionContentSkeleton, SectionDocumentSkeleton, SettingsListSkeleton, SettingsSkeleton, SurveySkeleton } from "@/components/shell/page-skeletons";
 import { once, rows } from "@/lib/data/query";
 import { render } from "./helpers/render";
 
@@ -45,7 +45,7 @@ describe("loading skeletons", () => {
       <ReportsSkeleton key="5" />, <ScheduleSkeleton key="6" />, <AssistantSkeleton key="7" />, <SettingsSkeleton key="8" />,
       <SectionDocumentSkeleton key="9" />, <SettingsListSkeleton key="10" />, <DocumentPageSkeleton key="11" />, <HomeSkeleton key="12" />,
       <PurchaseViewSkeleton key="13" />, <SurveySkeleton key="14" />, <DetailPageSkeleton key="15" columns="quote" />, <DetailPageSkeleton key="16" columns="halves" />,
-      <DetailPageSkeleton key="17" columns="pricing" />,
+      <DetailPageSkeleton key="17" columns="pricing" />, <CardsPageSkeleton key="18" />,
     ]) {
       const html = render(node);
       expect(html).toContain('aria-busy="true"');
@@ -61,6 +61,7 @@ describe("loading skeletons", () => {
     const frames: Record<string, string> = {
       "": "<HomeSkeleton />",
       "clients/[number]": '<DetailPageSkeleton columns="halves" />',
+      "clients/requests": "<CardsPageSkeleton />",
       "clients/[number]/surveys/[survey]": "<SurveySkeleton />",
       "quotations/[number]": '<DetailPageSkeleton columns="quote" />',
       "quotations/new": '<DetailPageSkeleton columns="pricing" />',

@@ -3,6 +3,7 @@ import { RequestsView } from "@/components/clients/requests-view";
 import { PageHeader } from "@/components/shell/app-shell";
 import { can, requirePermission } from "@/lib/auth/session";
 import { loadServiceRequests } from "@/lib/data/requests";
+import { findClientByPhone } from "../actions";
 import { confirmServiceRequest, deleteServiceRequest, rejectServiceRequest } from "./actions";
 
 export async function generateMetadata() {
@@ -26,6 +27,7 @@ export default async function ServiceRequestsPage({ searchParams }: { searchPara
         focus={typeof r === "string" && /^R-\d{4}-\d{3,}$/.test(r) ? r : null}
         orgName={session.organization.name}
         onConfirm={canManage ? confirmServiceRequest : undefined}
+        onFindPhone={canManage ? findClientByPhone : undefined}
         onReject={canManage ? rejectServiceRequest : undefined}
         onDelete={session.role === "owner" ? deleteServiceRequest : undefined}
       />

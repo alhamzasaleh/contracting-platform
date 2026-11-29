@@ -8,12 +8,13 @@ import { can, requirePermission } from "@/lib/auth/session";
 import { loadClients } from "@/lib/data/clients";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { countNewRequests } from "@/lib/data/requests";
+import { getFormatter } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { readMapLink, readPlace, findClientByPhone, saveClient } from "./actions";
 
 export default async function ClientsPage() {
   const session = await requirePermission("clients.view");
-  const [t, tr] = await Promise.all([getTranslations("clients"), getTranslations("requests")]);
+  const [t, tr, fmt] = await Promise.all([getTranslations("clients"), getTranslations("requests"), getFormatter()]);
   const [clients, marketers, newRequests] = await Promise.all([loadClients(session), loadMarketerChoices(await createClient(), session.organization.id), countNewRequests(session)]);
   return (
     <div>
@@ -24,7 +25,7 @@ export default async function ClientsPage() {
           <Button asChild variant={newRequests ? "soft" : "secondary"}>
             <Link href="/clients/requests">
               <Inbox /> {tr("open")}
-              {newRequests > 0 && <span className="rounded-full bg-primary px-2 font-latin text-[12px] leading-5 text-primary-foreground">{newRequests}</span>}
+              {newRequests > 0 && <span className="rounded-full bg-primary px-2 font-latin text-[12px] leading-5 text-primary-foreground">{fmt.number(newRequests)}</span>}
             </Link>
           </Button>
         }
