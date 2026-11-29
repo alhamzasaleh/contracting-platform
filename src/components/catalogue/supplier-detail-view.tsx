@@ -158,6 +158,19 @@ export function SupplierDetailView({
           {s.city && <span>{s.city}</span>}
           {s.vat_number && <span className="font-latin">{t("vatNo", { n: s.vat_number })}</span>}
         </p>
+        {data.purchases && (
+          // his purchases (purchases.view) and what is still owed to him
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] print:hidden" data-testid="supplier-purchases">
+            <Link href={`${base}/purchases?supplier=${encodeURIComponent(s.number)}`} className="font-bold text-primary hover:underline">
+              {t("supplierPurchases", { n: fmt.number(data.purchases.count) })}
+            </Link>
+            {data.purchases.unpaidCount > 0 && (
+              <Link href={`${base}/purchases?unpaid=1&supplier=${encodeURIComponent(s.number)}`} className="font-bold text-warning hover:underline">
+                {t("supplierOwed", { n: fmt.number(data.purchases.unpaidCount), total: fmt.money(data.purchases.unpaidTotal) })}
+              </Link>
+            )}
+          </p>
+        )}
       </section>
 
       <Card>

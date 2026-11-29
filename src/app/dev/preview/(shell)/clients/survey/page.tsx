@@ -4,7 +4,7 @@ import { previewMapLink, previewNoop, previewPlace } from "../../../preview-acti
 
 export default function P() {
   return <SurveyView
-      detail={{ ...SAMPLE_SURVEY, canDelete: true, quotes: 0 }}
+      detail={{ ...SAMPLE_SURVEY, canDelete: true, quotes: 1, builtQuotes: [{ number: "Q-2026-007", service: "gypsum", status: "issued", clientDecision: "changes_requested" }] }}
       canManage
       canQuote
       base="/dev/preview"

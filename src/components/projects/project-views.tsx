@@ -2,7 +2,7 @@
 import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
-import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
+import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -218,6 +218,13 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
               <Button asChild variant="secondary" size="sm">
                 <Link href={`${base}/contracts/${data.contract.number}`}>
                   <FileText /> {t("openContract")}
+                </Link>
+              </Button>
+            )}
+            {data.surveyHref && (
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`${base}${data.surveyHref}`} data-testid="project-survey">
+                  <Ruler /> {t("openSurvey")}
                 </Link>
               </Button>
             )}

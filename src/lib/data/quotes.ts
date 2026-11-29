@@ -196,6 +196,8 @@ export type QuoteDetail = {
     cost: number; costWithContingency: number; marginPercent: number; lines: Line[]; purchaseList: PurchaseItem[]; reward?: { name: string; percent: number; amount: number } | null;
     /** the purchase list against today's supplier prices */
     suppliers?: SupplierComparison | null;
+    /** catalogue.view: supplier names in the comparison open their pages */
+    supplierLinks?: boolean;
   } | null;
   approvals: { id: string; kind: string; status: string; details: Record<string, unknown>; decided_at: string | null; decision_note: string | null }[];
   canManage: boolean;
@@ -241,6 +243,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
         cost: n(c.cost), costWithContingency: n(c.cost_with_contingency), marginPercent: n(c.margin_percent), lines: c.lines as unknown as Line[], purchaseList: c.purchase_list as unknown as PurchaseItem[],
         reward: c.marketer_id && n(c.commission_percent) > 0 ? { name: partner?.name ?? "—", percent: n(c.commission_percent), amount: n(c.commission_amount) } : null,
         suppliers,
+        supplierLinks: can(session, "catalogue.view"),
       };
   }
   return {

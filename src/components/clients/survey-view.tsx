@@ -14,6 +14,8 @@ import { SurveyAiDraft } from "./survey-ai-draft";
 import { SurveyBulkRooms } from "./survey-bulk-rooms";
 import { SurveyPlanImport, type PlanReading } from "./survey-plan-import";
 import { Badge } from "@/components/ui/badge";
+import { DocNo } from "@/components/doc-no";
+import { DECISION_TONE } from "@/lib/portal-flow";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
@@ -65,6 +67,7 @@ export function SurveyView({
   const t = useTranslations("survey");
   const td = useTranslations("deletion");
   const tc = useTranslations("common");
+  const tq = useTranslations("quotes");
   const { fmt } = useFormatter();
   const router = useRouter();
   const { run, pending, fieldText } = useActionRunner();
@@ -458,17 +461,40 @@ export function SurveyView({
                     </div>
                   ))}
                 </dl>
-                {canQuote && !gaps.length && (
-                  <Button
-                    size="sm"
-                    className="mt-1"
-                    disabled={dirty}
-                    title={dirty ? t("saveFirst") : undefined}
-                    onClick={() => router.push(`${base}/quotations/new?survey=${survey.number}&service=${kind}`)}
-                  >
-                    {t("priceIt", { service: t(`svc_${kind}`) })}
-                  </Button>
-                )}
+                {(() => {
+                  // quotes already priced from this survey for this service (quotes.view): open them before making another
+                  const built = (detail.builtQuotes ?? []).filter((q) => q.service === kind);
+                  return (
+                    <>
+                      {built.length > 0 && (
+                        <ul className="grid gap-1 border-t border-border pt-2 text-[13px]" data-testid={`survey-quotes-${kind}`}>
+                          <li className="text-[12px] text-muted-foreground">{t("builtQuotes")}</li>
+                          {built.map((q) => (
+                            <li key={q.number}>
+                              <Link href={`${base}/quotations/${q.number}`} className="flex flex-wrap items-center gap-1.5 hover:text-primary">
+                                <DocNo className="font-bold">{q.number}</DocNo>
+                                <span className="text-muted-foreground">{tq(`status_${q.status}`)}</span>
+                                {q.clientDecision && <Badge tone={DECISION_TONE[q.clientDecision]}>{tq(`decision_${q.clientDecision}`)}</Badge>}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {canQuote && !gaps.length && (
+                        <Button
+                          size="sm"
+                          variant={built.length ? "secondary" : "primary"}
+                          className="mt-1"
+                          disabled={dirty}
+                          title={dirty ? t("saveFirst") : undefined}
+                          onClick={() => router.push(`${base}/quotations/new?survey=${survey.number}&service=${kind}`)}
+                        >
+                          {built.length ? t("priceAgain", { service: t(`svc_${kind}`) }) : t("priceIt", { service: t(`svc_${kind}`) })}
+                        </Button>
+                      )}
+                    </>
+                  );
+                })()}
                 {gaps.length > 0 && <p className="text-[12px] text-muted-foreground">{t(`gap_${gaps[0]}`)}</p>}
               </div>
             );

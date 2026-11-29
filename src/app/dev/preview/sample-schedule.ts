@@ -5,6 +5,7 @@ export const SAMPLE_TODAY = "2026-11-23";
 
 export const SAMPLE_SCHEDULE: ScheduleData = {
   canManage: true,
+  links: { contracts: true, projects: true },
   roster: [
     { id: "e1", full_name: "أحمد محمود", job_title: "مركّب جبس" },
     { id: "e2", full_name: "رامي علي", job_title: "مركّب جبس" },

@@ -2,6 +2,7 @@
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { DocNo } from "@/components/doc-no";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Sparkles, Trash2, Users } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -19,6 +20,7 @@ import type { ActionResult } from "@/lib/actions";
 import type { ScheduleData, ScheduleEntry, ScheduleProject, ScheduleTeam } from "@/lib/data/schedule";
 import type { ServiceKind } from "@/lib/pricing";
 import { addDays, conflicts, daysBetween, earliestStart, overlaps, weekStart, windowDays, type Day } from "@/lib/schedule";
+import { projectHref } from "@/lib/finance";
 import { cn, ltr } from "@/lib/utils";
 
 type Save = (i: Record<string, unknown>) => Promise<ActionResult<{ id: string }>>;
@@ -49,7 +51,9 @@ export function ScheduleView({
   actions,
   openContract,
   openTeam,
+  base = "",
 }: {
+  base?: string;
   data: ScheduleData;
   today: Day;
   actions?: ScheduleActions;
@@ -98,12 +102,12 @@ export function ScheduleView({
       </div>
 
       {tab === "timeline" ? (
-        <Timeline data={data} today={today} onEntry={data.canManage ? setEntry : undefined} onNeedTeams={() => setTab("teams")} />
+        <Timeline data={data} today={today} base={base} onEntry={data.canManage ? setEntry : undefined} onNeedTeams={() => setTab("teams")} />
       ) : (
         <Teams data={data} onEdit={data.canManage ? setTeam : undefined} />
       )}
 
-      {entry && <EntryDialog data={data} today={today} initial={entry} onClose={() => setEntry(null)} actions={actions} />}
+      {entry && <EntryDialog data={data} today={today} base={base} initial={entry} onClose={() => setEntry(null)} actions={actions} />}
       {team && <TeamDialog data={data} initial={team} onClose={() => setTeam(null)} actions={actions} />}
     </div>
   );
@@ -111,7 +115,17 @@ export function ScheduleView({
 
 // --- Timeline ----------------------------------------------------------------------
 
-function Timeline({ data, today, onEntry, onNeedTeams }: { data: ScheduleData; today: Day; onEntry?: (e: Partial<ScheduleEntry>) => void; onNeedTeams: () => void }) {
+/** where a project opens for this viewer: its contract, else its project page, else nowhere */
+function useProjectLink(data: ScheduleData, base: string) {
+  const links = data.links ?? { contracts: false, projects: false };
+  return (number: string) => {
+    const h = projectHref(number, links);
+    return h ? `${base}${h}` : null;
+  };
+}
+
+function Timeline({ data, today, base, onEntry, onNeedTeams }: { data: ScheduleData; today: Day; base: string; onEntry?: (e: Partial<ScheduleEntry>) => void; onNeedTeams: () => void }) {
+  const linkOf = useProjectLink(data, base);
   const t = useTranslations("schedule");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
@@ -141,14 +155,21 @@ function Timeline({ data, today, onEntry, onNeedTeams }: { data: ScheduleData; t
           <ul className="flex flex-wrap gap-2">
             {unassigned.map((p) => (
               <li key={p.id}>
-                <button
-                  type="button"
-                  disabled={!onEntry || !data.teams.length}
-                  onClick={() => onEntry?.({ kind: "work", contract_id: p.id, start: p.start, end: p.end })}
-                  className="rounded-full bg-surface px-3 py-1.5 text-[13px] ring-1 ring-border hover:ring-primary disabled:cursor-default"
-                >
-                  <DocNo>{p.number}</DocNo> · {p.client} · {fmt.dayMonth(p.start)} · {t("deliveryShort", { date: fmt.dayMonth(p.delivery) })}
-                </button>
+                {!onEntry && linkOf(p.number) ? (
+                  // a viewer who can't book opens the project instead
+                  <Link href={linkOf(p.number)!} className="block rounded-full bg-surface px-3 py-1.5 text-[13px] ring-1 ring-border hover:ring-primary">
+                    <DocNo>{p.number}</DocNo> · {p.client} · {fmt.dayMonth(p.start)} · {t("deliveryShort", { date: fmt.dayMonth(p.delivery) })}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!onEntry || !data.teams.length}
+                    onClick={() => onEntry?.({ kind: "work", contract_id: p.id, start: p.start, end: p.end })}
+                    className="rounded-full bg-surface px-3 py-1.5 text-[13px] ring-1 ring-border hover:ring-primary disabled:cursor-default"
+                  >
+                    <DocNo>{p.number}</DocNo> · {p.client} · {fmt.dayMonth(p.start)} · {t("deliveryShort", { date: fmt.dayMonth(p.delivery) })}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -204,25 +225,37 @@ function Timeline({ data, today, onEntry, onNeedTeams }: { data: ScheduleData; t
             {/* projects */}
             <RowLabel>{t("projects")}</RowLabel>
             <Lane days={days} today={today} rows={Math.max(1, lanes(projects).reduce((m, x) => Math.max(m, x.lane + 1), 0))}>
-              {lanes(projects).map(({ item: p, lane }) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  title={`${ltr(p.number)} · ${p.client} · ${t("barDates", { last: fmt.date(p.end), delivery: fmt.date(p.delivery) })}`}
-                  disabled={!onEntry || !data.teams.length}
-                  onClick={() => onEntry?.({ kind: "work", contract_id: p.id, start: p.start, end: p.end })}
-                  style={{ ...place(p), top: lane * LANE + 4 }}
-                  className={cn(
-                    "absolute flex h-[24px] items-center gap-1 truncate rounded-full px-2.5 text-[12px] font-bold",
-                    p.status === "accepted" ? "bg-ink text-ink-foreground" : "border border-dashed border-ink/50 bg-surface text-foreground",
-                    !booked.has(p.id) && "ring-2 ring-warning",
-                  )}
-                >
+              {lanes(projects).map(({ item: p, lane }) => {
+                const title = `${ltr(p.number)} · ${p.client} · ${t("barDates", { last: fmt.date(p.end), delivery: fmt.date(p.delivery) })}`;
+                const cls = cn(
+                  "absolute flex h-[24px] items-center gap-1 truncate rounded-full px-2.5 text-[12px] font-bold",
+                  p.status === "accepted" ? "bg-ink text-ink-foreground" : "border border-dashed border-ink/50 bg-surface text-foreground",
+                  !booked.has(p.id) && "ring-2 ring-warning",
+                );
+                const body = (
                   <span className="truncate">
                     {p.client} · {tp(`kind_${p.service}`)}
                   </span>
-                </button>
-              ))}
+                );
+                const href = !onEntry ? linkOf(p.number) : null;
+                return href ? (
+                  <Link key={p.id} href={href} title={title} style={{ ...place(p), top: lane * LANE + 4 }} className={cls}>
+                    {body}
+                  </Link>
+                ) : (
+                  <button
+                    key={p.id}
+                    type="button"
+                    title={title}
+                    disabled={!onEntry || !data.teams.length}
+                    onClick={() => onEntry?.({ kind: "work", contract_id: p.id, start: p.start, end: p.end })}
+                    style={{ ...place(p), top: lane * LANE + 4 }}
+                    className={cls}
+                  >
+                    {body}
+                  </button>
+                );
+              })}
             </Lane>
 
             {/* teams */}
@@ -249,6 +282,20 @@ function Timeline({ data, today, onEntry, onNeedTeams }: { data: ScheduleData; t
                       const p = e.contract_id ? projectOf.get(e.contract_id) : undefined;
                       const clash = conflicts(all, e).length > 0;
                       const label = e.kind === "work" ? (p ? `${p.client} · ${ltr(p.number)}` : "—") : e.title || t(`kind_${e.kind}`);
+                      const href = !onEntry && e.kind === "work" && p ? linkOf(p.number) : null;
+                      if (href)
+                        return (
+                          <Link
+                            key={e.id}
+                            href={href}
+                            title={label}
+                            style={{ ...place(e), top: lane * LANE + 4, background: team.color }}
+                            className={cn("absolute flex h-[24px] items-center gap-1 rounded-full px-2.5 text-[12px] font-bold text-gypsum", clash && "ring-2 ring-danger")}
+                          >
+                            {clash && <AlertTriangle className="size-3.5 shrink-0" />}
+                            <span className="truncate">{label}</span>
+                          </Link>
+                        );
                       return (
                         <button
                           key={e.id}
@@ -303,7 +350,8 @@ function Lane({ days, today, rows, children }: { days: Day[]; today: Day; rows: 
 
 // --- Booking dialog -------------------------------------------------------------------
 
-function EntryDialog({ data, today, initial, onClose, actions }: { data: ScheduleData; today: Day; initial: Partial<ScheduleEntry>; onClose: () => void; actions?: ScheduleActions }) {
+function EntryDialog({ data, today, base, initial, onClose, actions }: { data: ScheduleData; today: Day; base: string; initial: Partial<ScheduleEntry>; onClose: () => void; actions?: ScheduleActions }) {
+  const linkOf = useProjectLink(data, base);
   const t = useTranslations("schedule");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
@@ -369,7 +417,21 @@ function EntryDialog({ data, today, initial, onClose, actions }: { data: Schedul
         <Field
           id="se-contract"
           label={t("project")}
-          hint={project ? t("projectDates", { start: fmt.date(project.start), last: fmt.date(project.end), delivery: fmt.date(project.delivery) }) : undefined}
+          hint={
+            project ? (
+              <>
+                {t("projectDates", { start: fmt.date(project.start), last: fmt.date(project.end), delivery: fmt.date(project.delivery) })}
+                {linkOf(project.number) && (
+                  <>
+                    {" "}
+                    <Link href={linkOf(project.number)!} className="font-bold text-primary hover:underline" data-testid="schedule-open-project">
+                      {t("openProject")}
+                    </Link>
+                  </>
+                )}
+              </>
+            ) : undefined
+          }
           error={errors.contract_id ? t("contractRequired") : undefined}
         >
           <NativeSelect

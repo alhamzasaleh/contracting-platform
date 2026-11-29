@@ -21,6 +21,8 @@ export type PurchaseListItem = {
   charge: PurchaseCharge;
   /** recorded but the supplier isn't paid yet (record_purchase_payment) */
   unpaid?: boolean;
+  /** SU- of the linked supplier (filters the list by supplier) */
+  supplierNumber?: string | null;
 };
 export type PurchaseLineView = { seq: number; kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; amount: number };
 export type ItemRef = { id: string; name: string; unit: string; is_general: boolean; product_id?: string | null };
@@ -32,6 +34,8 @@ export type PurchaseDetail = PurchaseListItem & {
   /** the supplier was paid (finance records it; Qoyod gets the bill payment) */
   paid: { on: string; from: "bank" | "cash"; reference: string | null } | null;
   canPay: boolean;
+  /** the supplier's page, when the purchase names a supplier and the viewer has catalogue.view */
+  supplierHref?: string | null;
 };
 export type PurchaseForm = {
   purchase: PurchaseDetail | null;
@@ -51,6 +55,8 @@ export type PurchaseForm = {
   drafts?: Record<string, string[]>;
   /** each project's purchase list against today's supplier prices (costs.view), keyed by contract id */
   comparisons?: Record<string, SupplierComparison>;
+  /** catalogue.view: supplier names in the comparison open their pages */
+  supplierLinks?: boolean;
 };
 export type QuoteListLine = ListLine & { bought: number; remaining: number };
 
@@ -68,19 +74,28 @@ async function projectsMap(supabase: Awaited<ReturnType<typeof createClient>>, o
 const projectLinks = (session: SessionContext) => ({ contracts: can(session, "quotes.view"), projects: can(session, "projects.view") });
 
 /** The list (newest 500); «unpaid» and «project» filter in the database, so nothing older is cut off. */
-export async function loadPurchases(session: SessionContext, filter: { unpaid?: boolean; project?: string | null } = {}): Promise<PurchaseListItem[]> {
+export async function loadPurchases(session: SessionContext, filter: { unpaid?: boolean; project?: string | null; supplier?: string | null } = {}): Promise<PurchaseListItem[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const links = projectLinks(session);
   const contractId = filter.project
     ? ((await supabase.from("contracts").select("id").eq("organization_id", orgId).eq("number", filter.project).maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000")
     : null;
-  let q = supabase.from("purchases").select("id, number, status, supplier_name, invoice_number, invoice_date, contract_id, total, created_at, paid_on").eq("organization_id", orgId);
+  const supplierId = filter.supplier
+    ? ((await supabase.from("suppliers").select("id").eq("organization_id", orgId).eq("number", filter.supplier).maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000")
+    : null;
+  let q = supabase.from("purchases").select("id, number, status, supplier_name, supplier_id, invoice_number, invoice_date, contract_id, total, created_at, paid_on").eq("organization_id", orgId);
   if (filter.unpaid) q = q.eq("status", "recorded").is("paid_on", null);
   if (contractId) q = q.eq("contract_id", contractId);
-  const [{ data }, projects] = await Promise.all([q.order("created_at", { ascending: false }).limit(500), projectsMap(supabase, orgId, links.contracts || links.projects)]);
-  return (data ?? []).map(({ paid_on, ...p }) => ({
-    ...p, supplier: p.supplier_name, total: n(p.total), unpaid: p.status === "recorded" && !paid_on,
+  if (supplierId) q = q.eq("supplier_id", supplierId);
+  const [{ data }, projects, { data: sups }] = await Promise.all([
+    q.order("created_at", { ascending: false }).limit(500),
+    projectsMap(supabase, orgId, links.contracts || links.projects),
+    supabase.from("suppliers").select("id, number").eq("organization_id", orgId),
+  ]);
+  const supNo = new Map((sups ?? []).map((x) => [x.id, x.number as string]));
+  return (data ?? []).map(({ paid_on, supplier_id, ...p }) => ({
+    ...p, supplier: p.supplier_name, supplierNumber: supplier_id ? (supNo.get(supplier_id) ?? null) : null, total: n(p.total), unpaid: p.status === "recorded" && !paid_on,
     project: p.contract_id ? (projects.get(p.contract_id) ?? { id: p.contract_id, number: "—", client: "—", status: "" }) : null,
     charge: purchaseCharge(p.contract_id, projects, links),
   }));
@@ -92,14 +107,17 @@ async function detail(session: SessionContext, number: string): Promise<Purchase
   const { data: p } = await supabase.from("purchases").select("*").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!p) notFound();
   const links = projectLinks(session);
-  const [{ data: lines }, { data: approval }, projects, signed] = await Promise.all([
+  const [{ data: lines }, { data: approval }, projects, signed, { data: sup }] = await Promise.all([
     supabase.from("purchase_lines").select("seq, kind, item_id, description, colour, quantity, unit, unit_price, amount").eq("purchase_id", p.id).order("seq"),
     supabase.from("approvals").select("id, status, details").eq("entity", "purchase").eq("entity_id", p.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     projectsMap(supabase, orgId, links.contracts || links.projects),
     p.attachment_path ? supabase.storage.from("purchase-docs").createSignedUrl(p.attachment_path, 300) : Promise.resolve({ data: null }),
+    p.supplier_id ? supabase.from("suppliers").select("number").eq("id", p.supplier_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   return {
     id: p.id, number: p.number, status: p.status, supplier: p.supplier_name, supplier_id: p.supplier_id, supplier_vat: p.supplier_vat,
+    supplierNumber: sup?.number ?? null,
+    supplierHref: sup?.number && can(session, "catalogue.view") ? `/catalogue/suppliers/${encodeURIComponent(sup.number)}` : null,
     invoice_number: p.invoice_number, invoice_date: p.invoice_date, created_at: p.created_at, notes: p.notes,
     project: p.contract_id ? (projects.get(p.contract_id) ?? null) : null,
     charge: purchaseCharge(p.contract_id, projects, links),
@@ -256,6 +274,7 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
   return {
     drafts,
     comparisons,
+    supplierLinks: can(session, "catalogue.view"),
     quoteLists,
     products,
     purchase,

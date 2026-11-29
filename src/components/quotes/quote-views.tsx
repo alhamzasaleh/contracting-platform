@@ -484,7 +484,7 @@ export function QuoteView({
               </ul>
             </section>
           )}
-          {internal?.suppliers && <SupplierComparisonCard data={internal.suppliers} compact />}
+          {internal?.suppliers && <SupplierComparisonCard data={internal.suppliers} compact supplierLinks={internal.supplierLinks} base={base} />}
           <QuoteOptionsPanel detail={detail} save={actions?.options} preview={!actions} />
           <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4">
             <p className="text-[14px] font-bold">{t("versions")}</p>

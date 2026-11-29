@@ -52,16 +52,17 @@ export function PurchasesList({
   purchases: PurchaseListItem[];
   canManage: boolean;
   base?: string;
-  /** ?unpaid=1 · ?project=C-… */
-  filter?: { unpaid?: boolean; project?: string | null };
+  /** ?unpaid=1 · ?project=C-… · ?supplier=SU-… (supplierName = its name, for the banner) */
+  filter?: { unpaid?: boolean; project?: string | null; supplier?: string | null; supplierName?: string | null };
 }) {
   const t = useTranslations("purchases");
   const { fmt } = useFormatter();
   const { rows: purchases, unpaidCount, unpaidTotal } = filterPurchases(all, filter);
-  const href = (f: { unpaid?: boolean; project?: string | null }) => {
+  const href = (f: { unpaid?: boolean; project?: string | null; supplier?: string | null }) => {
     const q = new URLSearchParams();
     if (f.unpaid) q.set("unpaid", "1");
     if (f.project) q.set("project", f.project);
+    if (f.supplier) q.set("supplier", f.supplier);
     const qs = q.toString();
     return `${base}/purchases${qs ? `?${qs}` : ""}`;
   };
@@ -77,10 +78,10 @@ export function PurchasesList({
         )}
         <span className="flex flex-wrap gap-1.5" data-testid="purchase-filters">
           <Button asChild size="sm" variant={filter.unpaid ? "ghost" : "secondary"}>
-            <Link href={href({ project: filter.project })}>{t("filterAll")}</Link>
+            <Link href={href({ project: filter.project, supplier: filter.supplier })}>{t("filterAll")}</Link>
           </Button>
           <Button asChild size="sm" variant={filter.unpaid ? "secondary" : "ghost"}>
-            <Link href={href({ unpaid: true, project: filter.project })}>
+            <Link href={href({ unpaid: true, project: filter.project, supplier: filter.supplier })}>
               {t("filterUnpaid", { n: fmt.number(unpaidCount) })}
             </Link>
           </Button>
@@ -89,7 +90,20 @@ export function PurchasesList({
       {filter.project && (
         <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[14px]" data-testid="purchase-project-filter">
           <span>{t("filterProject", { n: ltr(filter.project) })}</span>
-          <Link href={href({ unpaid: filter.unpaid })} className="text-[13px] font-bold text-primary hover:underline">
+          <Link href={href({ unpaid: filter.unpaid, supplier: filter.supplier })} className="text-[13px] font-bold text-primary hover:underline">
+            {t("filterClear")}
+          </Link>
+        </p>
+      )}
+      {filter.supplier && (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[14px]" data-testid="purchase-supplier-filter">
+          <span>
+            {t("filterSupplier")}{" "}
+            <Link href={`${base}/catalogue/suppliers/${encodeURIComponent(filter.supplier)}`} className="font-bold text-primary hover:underline">
+              {filter.supplierName ?? ltr(filter.supplier)}
+            </Link>
+          </span>
+          <Link href={href({ unpaid: filter.unpaid, project: filter.project })} className="text-[13px] font-bold text-primary hover:underline">
             {t("filterClear")}
           </Link>
         </p>
@@ -419,7 +433,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
               ))}
             </p>
           )}
-          {project && form.comparisons?.[project] && <SupplierComparisonCard data={form.comparisons[project]} compact remaining />}
+          {project && form.comparisons?.[project] && <SupplierComparisonCard data={form.comparisons[project]} compact remaining supplierLinks={form.supplierLinks} base={base} />}
           {quoteList && (
             <div className="grid gap-1 text-[12px] text-muted-foreground">
               {rows.some((r) => r.suggested) && <p>{t("fromQuoteListHint")}</p>}
@@ -626,7 +640,16 @@ export function PurchaseView({
             )}
           </p>
           <p className="text-[13px] text-muted-foreground">
-            {[d.supplier, d.invoice_number && t("invoiceNo", { n: ltr(d.invoice_number) }), d.invoice_date && fmt.date(d.invoice_date)].filter(Boolean).join(" · ")}
+            {d.supplier && d.supplierHref ? (
+              <>
+                <Link href={`${base}${d.supplierHref}`} className="font-medium text-primary hover:underline" data-testid="purchase-supplier-link">
+                  {d.supplier}
+                </Link>
+                {[d.invoice_number && t("invoiceNo", { n: ltr(d.invoice_number) }), d.invoice_date && fmt.date(d.invoice_date)].filter(Boolean).map((x) => ` · ${x}`)}
+              </>
+            ) : (
+              [d.supplier, d.invoice_number && t("invoiceNo", { n: ltr(d.invoice_number) }), d.invoice_date && fmt.date(d.invoice_date)].filter(Boolean).join(" · ")
+            )}
           </p>
           <p className="text-[13px]">
             {/* the project as this viewer may open it: contract, else project page, else plain text */}

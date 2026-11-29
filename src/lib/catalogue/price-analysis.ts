@@ -208,7 +208,7 @@ export function invoicePriceOffers(
 
 // --- Comparing suppliers for what a project buys ---------------------------------------
 
-export type PackOffers = { size: number; preferredId: string | null; prices: { supplierId: string | null; supplier: string | null; gross: number; net: number; validUntil?: string | null }[] };
+export type PackOffers = { size: number; preferredId: string | null; prices: { supplierId: string | null; /** SU- (his page) */ supplierNumber?: string | null; supplier: string | null; gross: number; net: number; validUntil?: string | null }[] };
 
 /**
  * Per item: the preferred supplier's price vs the cheapest, and what buying each item from its
@@ -224,8 +224,8 @@ export function supplierComparison(
     const own = it.productId ? offers[it.productId] : undefined;
     const packs = it.packs.length ? it.packs : own?.length === 1 && (it.qty ?? 0) > 0 ? [{ size: own[0].size, count: it.qty! }] : [];
     let saving = 0;
-    let preferred: { supplier: string | null; price: number; validUntil?: string | null } | null = null;
-    let cheapest: { supplier: string | null; price: number; validUntil?: string | null } | null = null;
+    let preferred: { supplier: string | null; number?: string | null; price: number; validUntil?: string | null } | null = null;
+    let cheapest: { supplier: string | null; number?: string | null; price: number; validUntil?: string | null } | null = null;
     for (const k of packs) {
       const o = own?.find((x) => x.size === k.size);
       if (!o) continue;
@@ -235,8 +235,8 @@ export function supplierComparison(
       const pref = o.preferredId ? withSupplier.find((p) => p.supplierId === o.preferredId) : undefined;
       const used = pref ?? low;
       saving += (val(used, vatRegistered) - val(low, vatRegistered)) * k.count;
-      cheapest ??= { supplier: low.supplier, price: val(low, vatRegistered), ...(low.validUntil ? { validUntil: low.validUntil } : {}) };
-      if (pref) preferred ??= { supplier: pref.supplier, price: val(pref, vatRegistered), ...(pref.validUntil ? { validUntil: pref.validUntil } : {}) };
+      cheapest ??= { supplier: low.supplier, ...(low.supplierNumber ? { number: low.supplierNumber } : {}), price: val(low, vatRegistered), ...(low.validUntil ? { validUntil: low.validUntil } : {}) };
+      if (pref) preferred ??= { supplier: pref.supplier, ...(pref.supplierNumber ? { number: pref.supplierNumber } : {}), price: val(pref, vatRegistered), ...(pref.validUntil ? { validUntil: pref.validUntil } : {}) };
     }
     return { key: it.key, label: it.label ?? it.key, preferred, cheapest, saving: r2(saving) };
   });
