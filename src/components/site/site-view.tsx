@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Rights } from "@/components/rights";
 import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { SiteMotion } from "./site-motion";
@@ -356,7 +357,7 @@ export function SiteView({
           </div>
           </div>
         )}
-        <p className="border-t border-gypsum/10 px-4 py-4 text-center text-[12px] text-ink-muted">{t("rights", { year, name })}</p>
+        <Rights name={company?.name ?? name} year={year} className="border-t border-gypsum/10 px-4 py-4 text-ink-muted" />
       </footer>
 
       {/* phones: booking always one tap away */}

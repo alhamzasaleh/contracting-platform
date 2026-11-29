@@ -1,4 +1,6 @@
 "use client";
+import { rightsName } from "@/lib/rights";
+import { Rights } from "@/components/rights";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -14,7 +16,6 @@ import { cn } from "@/lib/utils";
 export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; logoUrl: string | null; token: string }) {
   const t = useTranslations("subPage");
   const ts = useTranslations("subs");
-  const tc = useTranslations("common");
   const { fmt } = useFormatter();
   const base = `/s/${encodeURIComponent(data.subcontractor.number)}/${token}`;
   const org = { ...data.org, cr_number: null, vat_number: null, city: null, address: null, signatory_name: null, signatory_title: null, logo_path: null };
@@ -97,7 +98,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
           </ul>
         )}
         <p className="text-center text-[12px] text-subtle-foreground">{t("validUntil", { date: fmt.date(lastValidDay(data.expires_at)) })}</p>
-        <p className="text-center text-[12px] text-subtle-foreground">{tc("rights", { year: new Date().getFullYear(), name: data.org.legal_name ?? data.org.name })}</p>
+        <Rights name={rightsName(data.org)} className="text-subtle-foreground" />
       </div>
     </main>
   );

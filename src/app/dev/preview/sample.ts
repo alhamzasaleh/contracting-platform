@@ -22,7 +22,7 @@ export const SAMPLE_ORG = {
 
 export const SAMPLE_SHELL: ShellData = {
   user: { name: "صالح العتيبي", phone: "966500000001" },
-  org: { name: SAMPLE_ORG.name, logoUrl: SAMPLE_LOGO, compactLogoUrl: SAMPLE_COMPACT_LOGO },
+  org: { name: SAMPLE_ORG.name, legalName: SAMPLE_ORG.legal_name, logoUrl: SAMPLE_LOGO, compactLogoUrl: SAMPLE_COMPACT_LOGO },
   role: "owner",
   permissions: [...PERMISSIONS],
   notifications: {

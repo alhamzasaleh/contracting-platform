@@ -1,4 +1,6 @@
 import { ShieldCheck } from "lucide-react";
+import { rightsName, riyadhYear } from "@/lib/rights";
+import { Rights } from "@/components/rights";
 import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 
@@ -8,11 +10,11 @@ import { BrandLogo } from "@/components/brand-logo";
  * iPad/desktop: side by side. Phones: logo on top, form in a sheet below.
  * The logo scales with the screen and keeps its own proportions.
  */
-export function AuthLayout({ children, identity }: { children: React.ReactNode; identity?: { name: string; logoUrl: string | null } | null }) {
+export function AuthLayout({ children, identity }: { children: React.ReactNode; identity?: { name: string; legalName?: string | null; logoUrl: string | null } | null }) {
   const t = useTranslations("auth");
   const tApp = useTranslations("app");
   const name = identity?.name ?? tApp("name");
-  const year = new Date().getFullYear();
+  const year = riyadhYear();
   return (
     <div className="flex min-h-dvh flex-col bg-ink lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Brand panel */}
@@ -48,7 +50,7 @@ export function AuthLayout({ children, identity }: { children: React.ReactNode; 
           <p className="flex items-center gap-2">
             <ShieldCheck className="size-3.5 shrink-0" /> {t("secure")}
           </p>
-          <p>{t("rights", { year, name })}</p>
+          <Rights name={rightsName({ name, legalName: identity?.legalName })} year={year} />
         </div>
       </div>
     </div>

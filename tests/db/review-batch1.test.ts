@@ -413,8 +413,9 @@ describe("#8 in-house labour actual cost", () => {
     const r = await as({ userId: owner }, (q) => q<{ monthly: string; allocated: string; to_date: string }>("select * from public.team_cost_month($1)", [org]));
     expect(Number(r.rows[0].monthly)).toBeCloseTo(monthly, 2);
     expect(Number(r.rows[0].allocated)).toBeCloseTo(days * perDay, 2);
-    // the same daily rate as allocated: each member's cost per worker-day × the work days gone so far
-    expect(Number(r.rows[0].to_date)).toBeCloseTo(perDay * workDays(monthStart, Date.parse(t)), 2);
+    // the same daily rate as allocated: each member's cost per worker-day × the work days gone so far,
+    // never more than the month's cost (late in the month the work days can pass it)
+    expect(Number(r.rows[0].to_date)).toBeCloseTo(Math.min(perDay * workDays(monthStart, Date.parse(t)), Number(r.rows[0].monthly)), 2);
     await expectDenied(as({ userId: sup }, (q) => q("select * from public.team_cost_month($1)", [org])), /not allowed/);
     // finance without hr.view (salaries) doesn't see team cost either
     await as({ userId: owner }, (q) => q(`update public.memberships set permission_overrides = '{"grant":[],"deny":["hr.view"]}' where organization_id = $1 and user_id = $2`, [org, fin]));

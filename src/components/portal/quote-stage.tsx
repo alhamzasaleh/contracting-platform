@@ -1,4 +1,6 @@
 "use client";
+import { rightsName } from "@/lib/rights";
+import { Rights } from "@/components/rights";
 import { Check, Clock, Download, FileSignature, MessageSquare, PenLine, Printer, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -46,7 +48,6 @@ export function QuoteStageView({
   onReject?: Act;
 }) {
   const t = useTranslations("portal");
-  const tc = useTranslations("common");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
   const { org, quote: q } = data;
@@ -130,7 +131,7 @@ export function QuoteStageView({
           </div>
         )}
         <p className="text-center text-[12px] text-subtle-foreground">{t("footer", { date: fmt.date(lastValidDay(data.expires_at)) })}</p>
-        <p className="text-center text-[12px] text-subtle-foreground">{tc("rights", { year: new Date().getFullYear(), name: org.legal_name ?? org.name })}</p>
+        <Rights name={rightsName(org)} className="text-subtle-foreground" />
       </main>
     </div>
   );

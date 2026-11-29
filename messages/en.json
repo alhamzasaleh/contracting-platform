@@ -26,7 +26,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "required": "This field is required",
-    "rights": "© {year} {name} — All rights reserved",
+    "rights": "All rights reserved to <n>{name}</n> © {year}",
     "listSep": ", "
   },
   "nav": {
@@ -91,7 +91,6 @@
     "feature2": "A beautiful page per client to follow stages and payments",
     "feature3": "Direct Qoyod integration for e-invoicing",
     "legal": "By continuing you agree to the privacy policy and terms of use.",
-    "rights": "© {year} {name} — All rights reserved",
     "or": "or",
     "passkey_faceid": "Sign in with Face ID",
     "passkey_touchid": "Sign in with Touch ID",
@@ -3806,7 +3805,6 @@
     "err_rateLimited": "Too many requests from you. Try again in an hour or message us on WhatsApp.",
     "err_tooMany": "You already have open requests with us. We'll contact you soon, or message us on WhatsApp.",
     "err_error": "We couldn't send the request. Try again or message us on WhatsApp.",
-    "rights": "© {year} {name} — All rights reserved",
     "honeypot": "Leave this field empty",
     "heroEyebrow": "Interior and exterior finishing",
     "heroTitle1": "A finish is judged",
