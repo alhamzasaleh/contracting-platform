@@ -9,7 +9,7 @@ export default async function P({ searchParams }: { searchParams: Promise<{ unpa
       purchases={SAMPLE_PURCHASES}
       canManage
       base="/dev/preview"
-      filter={{ unpaid: sp.unpaid === "1", project: sp.project ?? null, supplier, supplierName: supplier ? (SAMPLE_PURCHASES.find((p) => p.supplierNumber === supplier)?.supplier ?? null) : null }}
+      filter={{ unpaid: sp.unpaid === "1", project: sp.project ?? null, supplier, supplierLinks: true, supplierName: supplier ? (SAMPLE_PURCHASES.find((p) => p.supplierNumber === supplier)?.supplier ?? null) : null }}
     />
   );
 }

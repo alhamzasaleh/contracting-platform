@@ -184,17 +184,16 @@ export async function loadSupplierPage(session: SessionContext, number: string):
     .maybeSingle();
   if (!s) notFound();
   // his purchases (purchases.view): how many, and what is recorded but not paid to him yet
+  // the count matches the list it opens (every status, like /purchases?supplier=); counted in the database, never cut at a row limit
   const purchasesP = can(session, "purchases.view")
-    ? supabase
-        .from("purchases")
-        .select("status, paid_on, total")
-        .eq("organization_id", orgId)
-        .eq("supplier_id", s.id)
-        .neq("status", "cancelled")
-        .then(({ data }) => {
-          const unpaid = (data ?? []).filter((p) => p.status === "recorded" && !p.paid_on);
-          return { count: (data ?? []).length, unpaidCount: unpaid.length, unpaidTotal: Math.round(unpaid.reduce((t, p) => t + Number(p.total ?? 0), 0) * 100) / 100 };
-        })
+    ? Promise.all([
+        supabase.from("purchases").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("supplier_id", s.id),
+        supabase.from("purchases").select("total").eq("organization_id", orgId).eq("supplier_id", s.id).eq("status", "recorded").is("paid_on", null).limit(10000),
+      ]).then(([all, unpaid]) => {
+        if (all.error || unpaid.error) return null;
+        const rows = unpaid.data ?? [];
+        return { count: all.count ?? 0, unpaidCount: rows.length, unpaidTotal: Math.round(rows.reduce((t, p) => t + Number(p.total ?? 0), 0) * 100) / 100 };
+      })
     : Promise.resolve(null);
   if (!can(session, "costs.view")) return { supplier: s, items: [], history: [], packs: [], canManage: false, canSeeCosts: false, purchases: await purchasesP };
   const [{ lines }, history, { data: groups }, { data: aliases }, purchases] = await Promise.all([

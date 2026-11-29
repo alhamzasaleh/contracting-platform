@@ -10,5 +10,5 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   // filtered in the database: the unpaid page holds every unpaid purchase (never cut at the newest 500)
   const purchases = await loadPurchases(session, { project, supplier, unpaid: sp.unpaid === "1" });
   const supplierName = supplier ? (purchases.find((p) => p.supplierNumber === supplier)?.supplier ?? null) : null;
-  return <PurchasesList purchases={purchases} canManage={can(session, "purchases.manage")} filter={{ unpaid: sp.unpaid === "1", project, supplier, supplierName }} />;
+  return <PurchasesList purchases={purchases} canManage={can(session, "purchases.manage")} filter={{ unpaid: sp.unpaid === "1", project, supplier, supplierName, supplierLinks: can(session, "catalogue.view") }} />;
 }

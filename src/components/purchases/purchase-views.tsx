@@ -53,7 +53,7 @@ export function PurchasesList({
   canManage: boolean;
   base?: string;
   /** ?unpaid=1 · ?project=C-… · ?supplier=SU-… (supplierName = its name, for the banner) */
-  filter?: { unpaid?: boolean; project?: string | null; supplier?: string | null; supplierName?: string | null };
+  filter?: { unpaid?: boolean; project?: string | null; supplier?: string | null; supplierName?: string | null; /** catalogue.view: his name opens his page */ supplierLinks?: boolean };
 }) {
   const t = useTranslations("purchases");
   const { fmt } = useFormatter();
@@ -99,9 +99,13 @@ export function PurchasesList({
         <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[14px]" data-testid="purchase-supplier-filter">
           <span>
             {t("filterSupplier")}{" "}
-            <Link href={`${base}/catalogue/suppliers/${encodeURIComponent(filter.supplier)}`} className="font-bold text-primary hover:underline">
-              {filter.supplierName ?? ltr(filter.supplier)}
-            </Link>
+            {filter.supplierLinks ? (
+              <Link href={`${base}/catalogue/suppliers/${encodeURIComponent(filter.supplier)}`} className="font-bold text-primary hover:underline">
+                {filter.supplierName ?? ltr(filter.supplier)}
+              </Link>
+            ) : (
+              <span className="font-bold">{filter.supplierName ?? ltr(filter.supplier)}</span>
+            )}
           </span>
           <Link href={href({ unpaid: filter.unpaid, project: filter.project })} className="text-[13px] font-bold text-primary hover:underline">
             {t("filterClear")}

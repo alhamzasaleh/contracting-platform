@@ -57,10 +57,13 @@ describe("supplier ↔ purchases", () => {
   });
 
   it("the list keeps the supplier filter in its links and says whose purchases they are", () => {
-    const html = render(<PurchasesList purchases={SAMPLE_PURCHASES} canManage filter={{ supplier: "SU-2026-001", supplierName: "مؤسسة الجبس الحديث" }} />);
+    const html = render(<PurchasesList purchases={SAMPLE_PURCHASES} canManage filter={{ supplier: "SU-2026-001", supplierName: "مؤسسة الجبس الحديث", supplierLinks: true }} />);
     expect(html).toContain("data-testid=\"purchase-supplier-filter\"");
     expect(hrefs(html)).toContain("/purchases?unpaid=1&supplier=SU-2026-001");
     expect(hrefs(html)).toContain("/catalogue/suppliers/SU-2026-001");
+    // without catalogue.view his name is plain text (the supplier page would refuse him)
+    const plain = render(<PurchasesList purchases={SAMPLE_PURCHASES} canManage filter={{ supplier: "SU-2026-001", supplierName: "مؤسسة الجبس الحديث" }} />);
+    expect(hrefs(plain).some((h) => h.startsWith("/catalogue/suppliers/"))).toBe(false);
   });
 
   it("a purchase opens its supplier's page only when the viewer may open it", () => {
