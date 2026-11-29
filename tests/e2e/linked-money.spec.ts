@@ -5,12 +5,14 @@ test("contract page: every payment's state, what's received and left, request an
   await page.goto("/dev/preview/contracts/detail");
   const card = page.getByTestId("contract-payments");
   await expect(card.getByText("الدفعات", { exact: true })).toBeVisible();
-  await expect(card.locator("li")).toHaveCount(4);
+  // the 4 contract payments + the accepted additional work's own payment
+  await expect(card.locator("li")).toHaveCount(5);
+  await expect(card.getByText(/AD-2026-001/)).toBeVisible();
   await expect(card.getByText(/المقبوض .* · المتبقي/)).toBeVisible();
-  await expect(card.getByText(/انقبض .* · باقي/)).toBeVisible();
+  await expect(card.getByText(/انقبض .* · باقي/).first()).toBeVisible();
   await expect(card.getByText(/متأخرة 9 يوم/)).toBeVisible();
   // the state in words (never a missing translation key)
-  await expect(card.getByText("مطلوبة", { exact: true })).toBeVisible();
+  await expect(card.getByText("مطلوبة", { exact: true }).first()).toBeVisible();
   await expect(card.getByText("لم تُطلب", { exact: true }).first()).toBeVisible();
   await expect(card.getByRole("button", { name: "طلب الدفعة" })).toHaveCount(1);
   await card.getByRole("button", { name: "تسجيل استلام" }).first().click();
@@ -33,4 +35,14 @@ test("client page: value after additions / settlement and the expected delivery"
   const head = page.getByTestId("portal-headline");
   await expect(head.getByText("التسليم المتوقع")).toBeVisible();
   await expect(head.getByText(/المدة المتفق عليها/)).toBeVisible();
+});
+
+test("contract page says the value the client sees now; the project page shows the same payments", async ({ page }) => {
+  await page.goto("/dev/preview/contracts/detail");
+  await expect(page.getByTestId("value-now")).toContainText("قيمة العقد الحين");
+  await expect(page.getByRole("link", { name: "مشتريات المشروع" })).toHaveAttribute("href", /\/purchases\?project=C-/);
+  await page.goto("/dev/preview/projects/detail");
+  const p = page.getByTestId("project-payments");
+  await expect(p).toBeVisible();
+  await expect(p.getByRole("link", { name: "الدفعات في العقد" })).toHaveAttribute("href", /\/contracts\/C-.*#payments$/);
 });

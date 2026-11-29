@@ -77,7 +77,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
       <div className="flex flex-col gap-4 sm:gap-5 xl:grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:items-start">
         <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
           <div className="order-1 min-w-0 xl:order-none">
-            <CashFlow f={f} actions={actions} />
+            <CashFlow f={f} actions={actions} base={base} />
           </div>
           <div className="order-3 min-w-0 xl:order-none">
             <Profit f={f} base={base} />
@@ -104,7 +104,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
   );
 }
 
-function CashFlow({ f, actions }: { f: OwnerFinance; actions?: FinanceActions }) {
+function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: FinanceActions; base?: string }) {
   const t = useTranslations("finance");
   const { fmt } = useFormatter();
   const [week, setWeek] = React.useState<number | null>(null);
@@ -158,7 +158,17 @@ function CashFlow({ f, actions }: { f: OwnerFinance; actions?: FinanceActions })
           {w.items.length === 0 && <p className="text-muted-foreground">{t("nothingThisWeek")}</p>}
           {w.items.map((x, i) => (
             <p key={i} className="flex justify-between gap-2">
-              <span>{x.kind === "client" ? x.label : t(`out_${x.kind}` as "out_payroll", { label: x.label })}</span>
+              <span>
+                {x.kind === "supplier_unpaid" || x.kind === "purchase" ? (
+                  <Link href={`${base}/purchases/${encodeURIComponent(x.label)}`} className="hover:text-primary hover:underline">
+                    {t(`out_${x.kind}` as "out_payroll", { label: x.label })}
+                  </Link>
+                ) : x.kind === "client" ? (
+                  x.label
+                ) : (
+                  t(`out_${x.kind}` as "out_payroll", { label: x.label })
+                )}
+              </span>
               <span className={cn("font-latin tabular-nums", x.kind === "client" ? "text-success" : "")}>{(x.kind === "client" ? "+ " : "− ") + fmt.money(x.amount)}</span>
             </p>
           ))}

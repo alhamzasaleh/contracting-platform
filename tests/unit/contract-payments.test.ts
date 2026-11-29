@@ -59,3 +59,41 @@ describe("the client page's headline numbers", () => {
     expect(portalHeadline({ total: 50000, start_date: "2026-12-01", duration_days: 30 }, [], [])).toMatchObject({ value: 50000, changed: false, delivery: "2026-12-31" });
   });
 });
+
+import { safeLink } from "@/lib/notifications";
+import { supplierOwed } from "@/lib/finance";
+describe("push notification links", () => {
+  it("open an in-app page with its #section; anything else opens home", () => {
+    expect(safeLink("/contracts/C-2026-001#payments")).toBe("/contracts/C-2026-001#payments");
+    expect(safeLink("/reports")).toBe("/reports");
+    expect(safeLink("//evil.example")).toBe("/");
+    expect(safeLink("https://evil.example")).toBe("/");
+    expect(safeLink("/x#<script>")).toBe("/");
+  });
+});
+describe("unpaid supplier invoices in the cash flow", () => {
+  it("only those recorded on or after the bank balance's date (earlier ones are in the balance)", () => {
+    const rows = [
+      { number: "PO-1", total: 100, status: "recorded", recorded_at: "2026-11-01T08:00:00Z" },
+      { number: "PO-2", total: 50, status: "recorded", recorded_at: "2026-11-20T08:00:00Z" },
+      { number: "PO-3", total: 70, status: "pending_approval", recorded_at: null },
+    ];
+    expect(supplierOwed(rows, "2026-11-15").map((x) => x.label)).toEqual(["PO-2"]);
+    expect(supplierOwed(rows, null).map((x) => x.label)).toEqual(["PO-1", "PO-2"]);
+  });
+});
+
+import { addendumPaymentRows } from "@/lib/contracts";
+describe("additional works on the payments card", () => {
+  it("each accepted one is its own row (recorded as ad:<id>), an old paid one counts in full; others don't show", () => {
+    const rows = addendumPaymentRows([
+      { id: "x", number: "AD-2026-001", title: "بيت إنارة", total: 1800, status: "accepted", payment_status: "requested", paid_amount: 800 },
+      { id: "y", number: "AD-2026-002", title: "سقف", total: 1400, status: "sent", payment_status: "pending" },
+      { id: "z", number: "AD-2026-003", title: "قديم", total: 500, status: "accepted", payment_status: "paid" },
+    ]);
+    expect(rows.map((r) => [r.id, r.paid_amount])).toEqual([["ad:x", 800], ["ad:z", 500]]);
+    const t = contractPaymentRows([P({ status: "paid", paid_amount: 10000 }), ...rows], { accepted: true });
+    expect(t.totals).toEqual({ amount: 12300, paid: 11300, left: 1000 });
+    expect(t.rows.find((r) => r.id === "ad:x")).toMatchObject({ canRecord: true, canRequest: false, left: 1000 });
+  });
+});

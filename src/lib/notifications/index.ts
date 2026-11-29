@@ -94,3 +94,6 @@ export function clientMessageText(kind: "receipt" | "maintenance_done", p: Recor
   }
   return `مرحباً ${s("name")}، تم إنجاز طلب الصيانة ${s("number")}${s("reply") ? `: ${s("reply")}` : ""}. فضلاً أكّد الاستلام من صفحة مشروعك.`;
 }
+
+/** Only links inside the app, optionally with a #section (push notifications open them as given). */
+export const safeLink = (link: string | null) => (link && /^\/[A-Za-z0-9/_?=&%.-]*(#[A-Za-z0-9_-]+)?$/.test(link) && !link.startsWith("//") ? link : "/");

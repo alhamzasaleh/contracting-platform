@@ -112,6 +112,8 @@ export type PaymentRowIn = {
   kind?: "schedule" | "measurement";
   requestable?: boolean;
   late_days?: number | null;
+  /** what measurement sheets took off it (≤ 0) */
+  adjust?: number;
 };
 
 /**
@@ -119,7 +121,7 @@ export type PaymentRowIn = {
  * payment not yet paid, on an accepted contract), whether staff can ask for it now
  * (requestable_payments) and the totals. A settlement payment shows only once it carries an amount.
  */
-export function contractPaymentRows(payments: readonly PaymentRowIn[], o: { accepted: boolean }) {
+export function contractPaymentRows<T extends PaymentRowIn>(payments: readonly T[], o: { accepted: boolean }) {
   const r2c = (x: number) => Math.round(x * 100) / 100;
   const rows = payments
     .filter((p) => !(p.kind === "measurement" && !(p.amount > 0)))
@@ -148,4 +150,19 @@ export function portalHeadline(
   const extraDays = accepted.reduce((s, a) => s + (a.extra_days || 0), 0);
   const value = r2h(c.total + accepted.reduce((s, a) => s + a.total, 0) + measurements.filter((m) => m.status === "approved").reduce((s, m) => s + m.diff_total, 0));
   return { value, original: c.total, changed: Math.abs(value - c.total) >= 0.01, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays };
+}
+
+/** Accepted additional works as payment rows (their own payment, recorded with `ad:<id>`); a legacy paid row counts in full. */
+export function addendumPaymentRows(addenda: readonly { id: string; number: string; title: string; total: number; status: string; payment_status: string; paid_amount?: number; late_days?: number | null }[]): PaymentRowIn[] {
+  return addenda
+    .filter((a) => a.status === "accepted")
+    .map((a, i) => ({
+      seq: 1000 + i,
+      id: `ad:${a.id}`,
+      label: `${a.number} — ${a.title}`,
+      amount: a.total,
+      status: a.payment_status,
+      paid_amount: a.payment_status === "paid" && !(a.paid_amount ?? 0) ? a.total : (a.paid_amount ?? 0),
+      late_days: a.late_days ?? null,
+    }));
 }

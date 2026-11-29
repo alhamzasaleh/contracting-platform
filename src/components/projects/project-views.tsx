@@ -1,5 +1,6 @@
 "use client";
 import { RewardLine } from "@/components/marketers/reward-line";
+import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
 import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
@@ -130,6 +131,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
   const [editSite, setEditSite] = React.useState(false);
   const tm = useTranslations("maps");
   const tms = useTranslations("measure");
+  const tk = useTranslations("contract");
   const pins = visitPins(site, data.visits);
   const progress = overallProgress(data.stages);
   const final = data.stages.find((s) => s.is_final && s.status === "confirmed");
@@ -385,35 +387,45 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
             </ul>
           </section>
 
-          {/* payments due */}
-          {data.payments.length > 0 && (
-            <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
-              <p className="text-[15px] font-bold">{t("payments")}</p>
-              {data.payments.map((p) => (
-                <p key={p.seq} className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                  <span>
-                    {p.seq}. {p.kind === "measurement" ? tms("settlementLabel") : p.label}
-                    {!!p.adjust && <span className="ms-1 text-[12px] text-muted-foreground">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
-                    <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{t(`pay_${p.status}` as "pay_pending")}</Badge>
-                  </span>
-                </p>
-              ))}
-              {(data.addenda ?? []).map((a) => (
-                <p key={a.number} className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                  <span>
-                    <DocNo>{a.number}</DocNo> · {a.title}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span className="font-latin tabular-nums">{fmt.money(a.total)}</span>
-                    <Badge tone={a.payment_status === "paid" ? "success" : a.payment_status === "requested" ? "warning" : "neutral"}>{t(`pay_${a.payment_status}` as "pay_pending")}</Badge>
-                  </span>
-                </p>
-              ))}
-            </section>
-          )}
+          {/* payments: the contract page's rows (its own payments + accepted additional works), received / left with finance.view */}
+          {data.payments.length > 0 && (() => {
+            const { rows, totals } = contractPaymentRows(
+              [
+                ...data.payments.map((p) => ({ ...p, label: p.kind === "measurement" ? tms("settlementLabel") : p.label })),
+                ...addendumPaymentRows((data.addenda ?? []).map((a) => ({ ...a, id: a.id ?? a.number, status: "accepted" }))),
+              ],
+              { accepted: true },
+            );
+            return (
+              <section id="payments" className="grid scroll-mt-24 gap-2 rounded-3xl border border-border bg-surface p-5" data-testid="project-payments">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-[15px] font-bold">{t("payments")}</p>
+                  {data.canSeeMoney && <p className="text-[12px] text-muted-foreground">{tk("paymentsTotals", { paid: fmt.money(totals.paid), left: fmt.money(totals.left) })}</p>}
+                </div>
+                {rows.map((p) => (
+                  <div key={p.seq} className="grid gap-0.5 text-[13px]">
+                    <p className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        {p.seq < 1000 && `${p.seq}. `}
+                        {p.label}
+                        {!!p.adjust && <span className="ms-1 text-[12px] text-muted-foreground">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
+                        <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{t(`pay_${p.status}` as "pay_pending")}</Badge>
+                      </span>
+                    </p>
+                    {data.canSeeMoney && p.paid > 0 && p.left > 0 && <p className="text-[12px] text-muted-foreground">{tk("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</p>}
+                  </div>
+                ))}
+                {data.canViewContract && (
+                  <Link href={`${base}/contracts/${data.contract.number}#payments`} className="justify-self-start text-[13px] text-primary hover:underline">
+                    {t("paymentsOnContract")}
+                  </Link>
+                )}
+              </section>
+            );
+          })()}
 
           {/* subcontractors on this project (purchases.view) */}
           {!!data.subcontractors?.length && (

@@ -5,7 +5,7 @@ import { loadProjectCosts } from "@/lib/data/purchases";
 import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
-import { addendumPaid, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, remainingAmount, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
+import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, remainingAmount, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
 import type { ServiceKind } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
@@ -128,7 +128,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       ? Promise.all([
           supabase.from("subcontractor_work").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_payments").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
-          supabase.from("purchases").select("number, total, status").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)"),
+          supabase.from("purchases").select("number, total, status, recorded_at").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)").limit(5000),
           supabase.from("petty_cash_entries").select("account_id, kind, amount").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_agreements").select("id, subcontractor_id").eq("organization_id", orgId).limit(20000),
         ])
@@ -220,8 +220,9 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     for (const p of paid ?? []) owedBySub.set(subOf.get(p.agreement_id) ?? p.agreement_id, (owedBySub.get(subOf.get(p.agreement_id) ?? p.agreement_id) ?? 0) - n(p.amount));
     const subsDue = [...owedBySub.values()].reduce((a, v) => a + Math.max(0, v), 0);
     if (subsDue > 0.005) outflows.push({ date: today, amount: r2(subsDue), label: "subcontractors", kind: "subcontractors" });
-    // waiting for approval, and recorded but the supplier not paid yet (owed now)
-    for (const p of pending ?? []) outflows.push({ date: today, amount: n(p.total), label: p.number, kind: p.status === "recorded" ? "supplier_unpaid" : "purchase" });
+    // waiting for approval, and recorded but the supplier not paid yet (owed now — after the balance date)
+    for (const p of pending ?? []) if (p.status === "pending_approval") outflows.push({ date: today, amount: n(p.total), label: p.number, kind: "purchase" });
+    for (const p of supplierOwed(pending ?? [], settings?.cash_balance_on ?? null)) outflows.push({ date: today, amount: p.amount, label: p.label, kind: "supplier_unpaid" });
     // a holder who fronted money (negative petty cash) is reimbursed now
     const byAccount = new Map<string, number>();
     for (const e of petty ?? []) byAccount.set(e.account_id, (byAccount.get(e.account_id) ?? 0) + (e.kind === "topup" ? n(e.amount) : -n(e.amount)));

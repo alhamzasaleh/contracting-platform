@@ -1,4 +1,5 @@
 import "server-only";
+import { safeLink } from "@/lib/notifications";
 import webpush from "web-push";
 import { whatsappText } from "@/lib/notifications";
 import { PUSH_ENDPOINT } from "@/lib/notifications/endpoint";
@@ -72,8 +73,8 @@ async function sendTo(subs: Sub[], payload: Payload): Promise<number> {
   return sent;
 }
 
-/** Only links inside the app (the bell's links are always relative). */
-const safeUrl = (link: string | null) => (link && /^\/[A-Za-z0-9/_?=&%.-]*$/.test(link) && !link.startsWith("//") ? link : "/");
+/** Only links inside the app (the bell's links are always relative), a #section allowed. */
+const safeUrl = safeLink;
 
 /** Send queued push deliveries (after an event, and by the daily job). */
 export async function flushPush(limit = 30): Promise<void> {

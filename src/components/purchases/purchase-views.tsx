@@ -1014,7 +1014,12 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
                   <div className={cn("h-full rounded-full", s.level === "over" ? "bg-danger" : s.level === "watch" ? "bg-warning" : "bg-primary")} style={{ width: `${pct}%` }} />
                 </div>
               )}
-              {r.pending > 0 && <p className="text-[12px] text-muted-foreground">{t("pendingAmount", { amount: fmt.money(r.pending) })}</p>}
+              <p className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                <span>{r.pending > 0 && t("pendingAmount", { amount: fmt.money(r.pending) })}</span>
+                <Link href={`${base}/purchases?project=${encodeURIComponent(r.number)}`} className="font-bold text-primary hover:underline">
+                  {t("projectPurchasesLink")}
+                </Link>
+              </p>
             </li>
           );
         })}

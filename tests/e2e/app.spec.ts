@@ -599,7 +599,11 @@ test.describe("success partners (design preview)", () => {
     await page.goto("/dev/preview/partners");
     await expect(page.getByRole("heading", { name: "شركاء النجاح" })).toBeVisible();
     await expect(page.getByTestId("marketer-card").first()).toContainText("سعد بن فهد الدوسري");
-    await page.getByRole("button", { name: "صرف المكافأة" }).first().click();
+    // a click before the page is interactive opens nothing: click again until the dialog is there
+    await expect(async () => {
+      await page.getByRole("button", { name: "صرف المكافأة" }).first().click();
+      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await expect(page.getByRole("dialog")).toContainText("سند صرف");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("partner-link").first()).toBeVisible();

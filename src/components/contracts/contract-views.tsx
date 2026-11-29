@@ -17,7 +17,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
-import { capPercent, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
+import { addendumPaymentRows, capPercent, portalHeadline, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
 import { RecordPaymentDialog } from "@/components/finance/reports-view";
 import type { ContractDetail, ContractDraft, ContractListItem } from "@/lib/data/contracts";
 import type { ContractStatus } from "@/lib/supabase/database.types";
@@ -305,6 +305,7 @@ export function ContractView({
   const ts = useTranslations("schedule");
   const tms = useTranslations("measure");
   const t = useTranslations("contract");
+  const tpr = useTranslations("projects");
   const tq = useTranslations("quotes");
   const { fmt } = useFormatter();
   const tw = useTranslations("wa");
@@ -385,6 +386,13 @@ export function ContractView({
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/print/contracts/${c.number}/framing`} target="_blank">
                 <Grid3x3 /> {t("framingPlan")}
+              </Link>
+            </Button>
+          )}
+          {c.status === "accepted" && detail.canSeePurchases && (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}/purchases?project=${c.number}`}>
+                <ShoppingCart /> {tpr("projectPurchases")}
               </Link>
             </Button>
           )}
@@ -654,9 +662,12 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
   const { run, pending } = useActionRunner();
   const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
   const c = detail.contract;
-  const { rows, totals } = contractPaymentRows(detail.payments, { accepted: c.status === "accepted" });
+  // the contract's own payments, then each accepted additional work's (the same totals as the receipt vouchers)
+  const { rows, totals } = contractPaymentRows([...detail.payments, ...addendumPaymentRows(detail.addenda)], { accepted: c.status === "accepted" });
   if (!rows.length || c.status === "draft") return null;
   const money = detail.canSeeMoney;
+  // the value the client sees on his page (after accepted additions and signed measurement sheets)
+  const head = portalHeadline(c, detail.addenda.map((a) => ({ status: a.status, total: a.total, extra_days: a.extra_days })), (detail.measurements?.sheets ?? []).map((m) => ({ status: m.status, diff_total: m.diff_total })));
   return (
     <section id="payments" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="contract-payments">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -667,6 +678,8 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
           </p>
         )}
       </div>
+      {head.changed && <p className="text-[13px]" data-testid="value-now">{t("valueNow", { v: fmt.money(head.value), agreed: fmt.money(head.original) })}</p>}
+      {rows.some((p) => p.canRequest) && <p className="text-[12px] text-muted-foreground">{t("requestHint")}</p>}
       <ul className="grid gap-2">
         {rows.map((p) => (
           <li key={p.seq} className="grid gap-1.5 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">

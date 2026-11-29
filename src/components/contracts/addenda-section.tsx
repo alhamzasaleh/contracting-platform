@@ -84,7 +84,7 @@ export function AddendaSection({ detail, actions }: { detail: ContractDetail; ac
               <p className="whitespace-pre-line text-[13px]">{a.description}</p>
               <p className="text-[12px] text-muted-foreground">
                 {t("extraDays", { n: a.extra_days })}
-                {a.status === "accepted" && (a.paid_amount ?? 0) > 0 && a.payment_status !== "paid" && ` · ${t("receivedSoFar", { amount: fmt.money(a.paid_amount ?? 0) })}`}
+                {detail.canSeeMoney && a.status === "accepted" && (a.paid_amount ?? 0) > 0 && a.payment_status !== "paid" && ` · ${t("receivedSoFar", { amount: fmt.money(a.paid_amount ?? 0) })}`}
                 {a.accepted_at && ` · ${t("acceptedBy", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at) })}`}
                 {detail.canCosts && a.cost && ` · ${t("estimatedIs", { amount: fmt.money(a.cost.material + a.cost.other) })}`}
               </p>

@@ -5,7 +5,7 @@ import { as, asAdmin, asServer, closePool, createUser, resetDatabase } from "./d
  * Linked pages (owner, Nov 2026): a notification opens the page that explains it — for each
  * recipient by what he may open (contract → project → the general page; none when he can't).
  */
-let owner: string, finOnly: string, finProj: string, costPur: string, costOnly: string, org: string, contract: string, number: string;
+let owner: string, finOnly: string, finProj: string, costPur: string, costOnly: string, costProj: string, org: string, contract: string, number: string;
 const member = (user: string, grant: string[], deny: string[]) =>
   asAdmin((q) => q("insert into public.memberships (organization_id, user_id, role, permission_overrides) values ($1,$2,'viewer',$3::jsonb)", [org, user, JSON.stringify({ grant, deny })]));
 
@@ -16,11 +16,14 @@ beforeAll(async () => {
   finProj = await createUser("966500009603");
   costPur = await createUser("966500009604");
   costOnly = await createUser("966500009605");
+  costProj = await createUser("966500009606");
   org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org A') as id")).rows[0].id);
   await member(finOnly, ["finance.view"], ["quotes.view", "projects.view"]);
   await member(finProj, ["finance.view", "projects.view"], ["quotes.view"]);
   await member(costPur, ["costs.view", "purchases.view"], ["quotes.view", "projects.view"]);
   await member(costOnly, ["costs.view"], ["quotes.view", "projects.view", "purchases.view"]);
+  // projects.view alone can't read the contract behind the project page (contracts RLS)
+  await member(costProj, ["costs.view", "projects.view", "purchases.view"], ["quotes.view", "finance.view"]);
   ({ contract, number } = await as({ userId: owner }, async (q) => {
     const client = (await q<{ id: string }>("insert into public.clients (organization_id, phone, name, id_number) values ($1,'966500008831','أبو سالم','1000000008') returning id", [org])).rows[0].id;
     const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
@@ -50,6 +53,7 @@ describe("over budget / losing open the project's cost card", () => {
     expect(await linkOf(owner, "project_over_budget")).toBe(`/projects/${number}`);
     expect(await linkOf(costPur, "project_over_budget")).toBe("/purchases/costs");
     expect(await linkOf(costOnly, "project_over_budget")).toBeNull();
+    expect(await linkOf(costProj, "project_over_budget")).toBe("/purchases/costs");
   });
 });
 

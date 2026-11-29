@@ -177,3 +177,15 @@ export function companyPaidRepairs<T extends { covered: boolean; cost: number }>
 export function projectHref(number: string, links: { contracts: boolean; projects: boolean }): string | null {
   return links.contracts ? `/contracts/${number}` : links.projects ? `/projects/${number}` : null;
 }
+
+/**
+ * Supplier invoices still to pay, as cash-flow outflows due now (owner, Nov 2026): recorded and not
+ * paid — only those recorded on or after the bank balance's date (anything before it is already
+ * in the balance the owner typed).
+ */
+export function supplierOwed(rows: readonly { number: string; total: number; status: string; recorded_at: string | null }[], balanceOn: string | null): { label: string; amount: number }[] {
+  const day = (t: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(t));
+  return rows
+    .filter((p) => p.status === "recorded" && (!balanceOn || !p.recorded_at || day(p.recorded_at) >= balanceOn))
+    .map((p) => ({ label: p.number, amount: Math.round(Number(p.total) * 100) / 100 }));
+}

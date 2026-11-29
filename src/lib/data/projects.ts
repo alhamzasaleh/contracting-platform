@@ -106,7 +106,9 @@ export type ProjectDetail = {
   visits: { id: string; checked_in_at: string; latitude: number | null; longitude: number | null; accuracy_m: number | null; note: string | null; by: string | null }[];
   notes: { id: string; body: string; photos: { path: string; url: string | null }[]; status: "new" | "seen" | "resolved"; reply: string | null; stage_id: string | null; created_at: string }[];
   /** kind measurement = «تسوية الأمتار»; adjust = what measurement sheets took off this payment (≤ 0) */
-  payments: { seq: number; label: string; amount: number; due_event: string; status: string; kind?: "schedule" | "measurement"; adjust?: number }[];
+  payments: { seq: number; label: string; amount: number; due_event: string; status: string; kind?: "schedule" | "measurement"; adjust?: number; paid_amount?: number }[];
+  /** finance.view: received / left per payment (the contract page's rule) */
+  canSeeMoney?: boolean;
   /** measurement sheets (owner, Nov 2026): what can be measured, the sheets, and what is owed back to the client */
   measure?: { basis: MeasureBasis | null; sheets: Measurement[]; owed: number };
   /** may record a refund to the client (finance.manage) */
@@ -114,7 +116,7 @@ export type ProjectDetail = {
   /** subcontractors on this project (purchases.view, RLS): agreed / earned / paid, linked to their card */
   subcontractors?: { number: string; name: string; scope: string; agreed: number; earned: number; paid: number }[];
   /** accepted additional works: their own payment, and the days they add */
-  addenda?: { number: string; title: string; total: number; payment_status: "pending" | "requested" | "paid"; extra_days: number }[];
+  addenda?: { id?: string; number: string; title: string; total: number; payment_status: "pending" | "requested" | "paid"; extra_days: number; paid_amount?: number }[];
   /** planned start, delivery (incl. accepted addenda days) and the warranty end once handed over */
   dates?: { start: string; delivery: string; extraDays: number; warrantyEnd: string | null };
   /** estimated materials vs actual materials, and the full actual cost (costs.view) — details on /purchases/costs */
@@ -156,10 +158,10 @@ export async function loadProject(session: SessionContext, number: string): Prom
     updatesP,
     visitsP,
     notesP,
-    supabase.from("contract_payments").select("seq, label, amount, due_event, status, kind, measure_adjust").eq("contract_id", c.id).order("seq"),
+    supabase.from("contract_payments").select("seq, label, amount, due_event, status, kind, measure_adjust, paid_amount").eq("contract_id", c.id).order("seq"),
     // the visitors' names only (linked employees: «name · job», no hr data)
     visitsP.then(({ data }) => loadStaffNames(supabase, orgId, (data ?? []).map((v) => v.created_by))),
-    supabase.from("addenda").select("number, title, total, payment_status, extra_days").eq("contract_id", c.id).eq("status", "accepted").order("created_at"),
+    supabase.from("addenda").select("id, number, title, total, payment_status, extra_days, paid_amount").eq("contract_id", c.id).eq("status", "accepted").order("created_at"),
     supabase.from("maintenance_requests").select("id", { count: "exact", head: true }).eq("contract_id", c.id).in("status", ["open", "in_progress", "resolved"]),
     // this project's costs only (filtered in the database; the same figures as the costs page)
     can(session, "costs.view") ? loadProjectCosts(session, c.id) : Promise.resolve(null),
@@ -203,7 +205,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     })),
     visits: (visits ?? []).map((v) => ({ ...v, latitude: v.latitude == null ? null : Number(v.latitude), longitude: v.longitude == null ? null : Number(v.longitude), accuracy_m: v.accuracy_m == null ? null : Number(v.accuracy_m), by: v.created_by ? (who.get(v.created_by) ?? null) : null })),
     notes: (notes ?? []).map((n) => ({ ...n, photos: n.photos.map(photo) })),
-    payments: (payments ?? []).map((p) => ({ seq: p.seq, label: p.label, amount: Number(p.amount), due_event: p.due_event, status: p.status, kind: p.kind, adjust: Number(p.measure_adjust ?? 0) })),
+    payments: (payments ?? []).map((p) => ({ seq: p.seq, label: p.label, amount: Number(p.amount), due_event: p.due_event, status: p.status, kind: p.kind, adjust: Number(p.measure_adjust ?? 0), paid_amount: Number(p.paid_amount ?? 0) })),
     measure: {
       basis: measures.basis,
       sheets: measures.sheets.map((m) => ({ ...m, photos: m.photos.map(photo) })),
@@ -211,7 +213,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     },
     canRefund: can(session, "finance.manage"),
     subcontractors: subs,
-    addenda: (addenda ?? []).map((a) => ({ ...a, total: Number(a.total) })),
+    addenda: (addenda ?? []).map((a) => ({ ...a, total: Number(a.total), paid_amount: Number(a.paid_amount ?? 0) })),
     // delivery: the same date as the contract page (start + duration + accepted addenda days)
     dates: { start: c.start_date, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays, warrantyEnd },
     // the estimate covers materials only: compare it with actual materials; the full actual apart
@@ -222,6 +224,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     canManage: can(session, "projects.manage"),
     canPurchase: can(session, "purchases.manage") && can(session, "quotes.view"),
     canViewContract: can(session, "quotes.view"),
+    canSeeMoney: can(session, "finance.view"),
     canOpenCosts: can(session, "costs.view") && can(session, "purchases.view"),
     canSeePurchases: can(session, "purchases.view"),
     aiEnabled: aiConfigured(),

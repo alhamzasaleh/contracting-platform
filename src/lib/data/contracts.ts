@@ -150,6 +150,8 @@ export type ContractDetail = {
   materialCost: number | null;
   canManage: boolean;
   canPurchase: boolean;
+  /** purchases.view: «مشتريات المشروع» */
+  canSeePurchases?: boolean;
   canViewProject: boolean;
   addenda: AddendumView[];
   canDecide: boolean;
@@ -309,6 +311,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     materialCost: materialCostValue,
     canManage: can(session, "quotes.manage"),
     canPurchase: can(session, "purchases.manage"),
+    canSeePurchases: can(session, "purchases.view"),
     canViewProject: can(session, "projects.view"),
     addenda: (addenda ?? []).map((a) => ({
       ...a, amount: n(a.amount), vat: n(a.vat), total: n(a.total), paid_amount: n(a.paid_amount), approval_id: (approvals ?? []).find((x) => x.entity_id === a.id)?.id ?? null,

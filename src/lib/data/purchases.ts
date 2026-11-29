@@ -67,14 +67,18 @@ async function projectsMap(supabase: Awaited<ReturnType<typeof createClient>>, o
 /** Which project pages the viewer may open: the contract (quotes.view), else the project (projects.view). */
 const projectLinks = (session: SessionContext) => ({ contracts: can(session, "quotes.view"), projects: can(session, "projects.view") });
 
-export async function loadPurchases(session: SessionContext): Promise<PurchaseListItem[]> {
+/** The list (newest 500); «unpaid» and «project» filter in the database, so nothing older is cut off. */
+export async function loadPurchases(session: SessionContext, filter: { unpaid?: boolean; project?: string | null } = {}): Promise<PurchaseListItem[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const links = projectLinks(session);
-  const [{ data }, projects] = await Promise.all([
-    supabase.from("purchases").select("id, number, status, supplier_name, invoice_number, invoice_date, contract_id, total, created_at, paid_on").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(500),
-    projectsMap(supabase, orgId, links.contracts || links.projects),
-  ]);
+  const contractId = filter.project
+    ? ((await supabase.from("contracts").select("id").eq("organization_id", orgId).eq("number", filter.project).maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000")
+    : null;
+  let q = supabase.from("purchases").select("id, number, status, supplier_name, invoice_number, invoice_date, contract_id, total, created_at, paid_on").eq("organization_id", orgId);
+  if (filter.unpaid) q = q.eq("status", "recorded").is("paid_on", null);
+  if (contractId) q = q.eq("contract_id", contractId);
+  const [{ data }, projects] = await Promise.all([q.order("created_at", { ascending: false }).limit(500), projectsMap(supabase, orgId, links.contracts || links.projects)]);
   return (data ?? []).map(({ paid_on, ...p }) => ({
     ...p, supplier: p.supplier_name, total: n(p.total), unpaid: p.status === "recorded" && !paid_on,
     project: p.contract_id ? (projects.get(p.contract_id) ?? { id: p.contract_id, number: "—", client: "—", status: "" }) : null,

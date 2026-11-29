@@ -26,6 +26,7 @@ export const SAMPLE_CONTRACT: ContractDetail = {
   reward: { id: "k3", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 2300, status: "paid", voucher: "PV-2026-001", canOpenPartners: true, canOpenVoucher: true },
   canManage: true,
   canPurchase: true,
+  canSeePurchases: true,
   canViewProject: true,
   canDecide: true,
   canFinance: true,

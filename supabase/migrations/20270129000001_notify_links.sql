@@ -28,9 +28,10 @@ begin
   if v_number is null then
     return p_link;
   end if;
+  -- the project page reads its contract: projects.view with quotes.view or finance.view (contracts RLS)
   v_project := case
     when 'quotes.view' = any (v_perms) then '/contracts/' || v_number
-    when 'projects.view' = any (v_perms) then '/projects/' || v_number
+    when 'projects.view' = any (v_perms) and 'finance.view' = any (v_perms) then '/projects/' || v_number
   end;
   if p_kind in ('payment_received', 'payment_late') then
     return case
@@ -40,7 +41,7 @@ begin
     end;
   elsif p_kind in ('project_over_budget', 'project_losing') then
     return case
-      when 'projects.view' = any (v_perms) then '/projects/' || v_number
+      when 'projects.view' = any (v_perms) and ('quotes.view' = any (v_perms) or 'finance.view' = any (v_perms)) then '/projects/' || v_number
       when 'purchases.view' = any (v_perms) then p_link
       else null
     end;
