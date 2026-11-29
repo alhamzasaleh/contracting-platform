@@ -17,7 +17,8 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
-import { capPercent, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
+import { capPercent, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
+import { RecordPaymentDialog } from "@/components/finance/reports-view";
 import type { ContractDetail, ContractDraft, ContractListItem } from "@/lib/data/contracts";
 import type { ContractStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
@@ -280,6 +281,7 @@ export function ContractView({
   addendaActions,
   termsSave,
   requestPayment,
+  recordPayment,
   refundMeasurement,
   base = "",
 }: {
@@ -294,6 +296,8 @@ export function ContractView({
   termsSave?: (i: { contract_id: string; terms: ContractTermsConfig }) => Promise<ActionResult>;
   /** ask the client for a payment no stage confirmation will request (quotes.manage or finance.manage) */
   requestPayment?: (i: { payment_id: string }) => Promise<ActionResult>;
+  /** a payment received (finance.manage) — the same action as /reports */
+  recordPayment?: (i: RecordInput) => Promise<ActionResult>;
   /** money owed back to the client after a measurement (finance.manage) */
   refundMeasurement?: MeasurementActions["refund"];
   base?: string;
@@ -533,7 +537,7 @@ export function ContractView({
         </p>
       )}
 
-      {c.status === "accepted" && <PaymentRequests detail={detail} request={requestPayment} />}
+      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} />
       {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} />}
       <AddendaSection detail={detail} actions={addendaActions} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
@@ -635,32 +639,77 @@ function MeasurementSummary({ detail, base, refund }: { detail: ContractDetail; 
   );
 }
 
-/** Pending payments staff ask for (material supply, custom, or a stage that isn't on the project). */
-function PaymentRequests({ detail, request }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult> }) {
+type RecordInput = { payment_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque" | "card"; reference: string | null };
+
+/**
+ * The contract's payments (owner, Nov 2026): each one's state, what was received and what's
+ * left (finance.view), «طلب الدفعة» for one no stage will request (quotes.manage / finance.manage)
+ * and «تسجيل استلام» (finance.manage) — the same rules as /reports.
+ */
+function ContractPayments({ detail, request, record }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult> }) {
   const t = useTranslations("contract");
   const tf = useTranslations("finance");
+  const tp = useTranslations("projects");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
-  const items = detail.payments.filter((p) => p.requestable && p.id);
-  if (!items.length || !(detail.canManage || detail.canFinance)) return null;
+  const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
+  const c = detail.contract;
+  const { rows, totals } = contractPaymentRows(detail.payments, { accepted: c.status === "accepted" });
+  if (!rows.length || c.status === "draft") return null;
+  const money = detail.canSeeMoney;
   return (
-    <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
-      <div>
-        <p className="text-[15px] font-bold">{t("requestTitle")}</p>
-        <p className="text-[12px] text-muted-foreground">{t("requestHint")}</p>
+    <section id="payments" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="contract-payments">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[15px] font-bold">{t("paymentsTitle")}</p>
+        {money && (
+          <p className="text-[13px] text-muted-foreground">
+            {t("paymentsTotals", { paid: fmt.money(totals.paid), left: fmt.money(totals.left) })}
+          </p>
+        )}
       </div>
       <ul className="grid gap-2">
-        {items.map((p) => (
-          <li key={p.seq} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-3 py-2 text-[13px]">
-            <span className="min-w-0">
-              {p.label} · <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
-            </span>
-            <Button size="sm" variant="secondary" loading={pending} onClick={() => run(request && (() => request({ payment_id: p.id! })))}>
-              <Send /> {tf("requestPayment")}
-            </Button>
+        {rows.map((p) => (
+          <li key={p.seq} className="grid gap-1.5 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0 font-medium">
+                {p.label} · <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
+              </span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: fmt.number(p.late_days) })}</Badge> : null}
+                <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{tp(`pay_${p.status}` as "pay_pending")}</Badge>
+              </span>
+            </div>
+            {(money && p.paid > 0 && p.left > 0) || p.canRequest || (p.canRecord && detail.canFinance) ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] text-muted-foreground">
+                  {money && p.paid > 0 && p.left > 0 && t("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}
+                </span>
+                <span className="flex flex-wrap gap-1.5">
+                  {p.canRequest && (detail.canManage || detail.canFinance) && (
+                    <Button size="sm" variant="secondary" loading={pending} onClick={() => run(request && (() => request({ payment_id: p.id! })))}>
+                      <Send /> {tf("requestPayment")}
+                    </Button>
+                  )}
+                  {p.canRecord && detail.canFinance && (
+                    <Button size="sm" onClick={() => setPaying({ id: p.id!, label: p.label, left: p.left })}>
+                      <Check /> {tf("recordPayment")}
+                    </Button>
+                  )}
+                </span>
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
+      {paying && (
+        <RecordPaymentDialog
+          description={`${ltr(c.number)} — ${paying.label}`}
+          outstanding={paying.left}
+          today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
+          onClose={() => setPaying(null)}
+          submit={record && ((v) => record({ payment_id: paying.id, ...v }))}
+        />
+      )}
     </section>
   );
 }

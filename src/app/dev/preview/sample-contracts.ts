@@ -29,6 +29,7 @@ export const SAMPLE_CONTRACT: ContractDetail = {
   canViewProject: true,
   canDecide: true,
   canFinance: true,
+  canSeeMoney: true,
   canCosts: true,
   vatPercent: 0,
   options: null,

@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+
+/** Linked pages, batch 1 (owner, Nov 2026): money where it belongs. */
+test("contract page: every payment's state, what's received and left, request and record", async ({ page }) => {
+  await page.goto("/dev/preview/contracts/detail");
+  const card = page.getByTestId("contract-payments");
+  await expect(card.getByText("الدفعات", { exact: true })).toBeVisible();
+  await expect(card.locator("li")).toHaveCount(4);
+  await expect(card.getByText(/المقبوض .* · المتبقي/)).toBeVisible();
+  await expect(card.getByText(/انقبض .* · باقي/)).toBeVisible();
+  await expect(card.getByText(/متأخرة 9 يوم/)).toBeVisible();
+  // the state in words (never a missing translation key)
+  await expect(card.getByText("مطلوبة", { exact: true })).toBeVisible();
+  await expect(card.getByText("لم تُطلب", { exact: true }).first()).toBeVisible();
+  await expect(card.getByRole("button", { name: "طلب الدفعة" })).toHaveCount(1);
+  await card.getByRole("button", { name: "تسجيل استلام" }).first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("purchases: a supplier not paid yet is marked, filtered and totalled; one project's purchases", async ({ page }) => {
+  await page.goto("/dev/preview/purchases");
+  await expect(page.getByText("غير مدفوع للمورد", { exact: true })).toHaveCount(1);
+  await page.getByRole("link", { name: /غير مدفوعة للمورد \(1\)/ }).click();
+  await expect(page).toHaveURL(/unpaid=1/);
+  await expect(page.getByTestId("unpaid-total")).toBeVisible();
+  await expect(page.locator("ul > li")).toHaveCount(1);
+  await page.goto("/dev/preview/purchases?project=C-2026-003");
+  await expect(page.getByTestId("purchase-project-filter")).toContainText("C-2026-003");
+});
+
+test("client page: value after additions / settlement and the expected delivery", async ({ page }) => {
+  await page.goto("/dev/preview/portal/work");
+  const head = page.getByTestId("portal-headline");
+  await expect(head.getByText("التسليم المتوقع")).toBeVisible();
+  await expect(head.getByText(/المدة المتفق عليها/)).toBeVisible();
+});

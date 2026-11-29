@@ -154,6 +154,8 @@ export type ContractDetail = {
   addenda: AddendumView[];
   canDecide: boolean;
   canFinance: boolean;
+  /** finance.view: what was received and what's left per payment */
+  canSeeMoney?: boolean;
   /** VAT % applied to new addenda (0 without a company VAT number) */
   vatPercent: number;
   /** options offered to the client (the contract follows the one picked on acceptance) */
@@ -322,6 +324,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     today,
     canDecide: can(session, "approvals.decide"),
     canFinance: can(session, "finance.manage"),
+    canSeeMoney: can(session, "finance.view"),
     terms: parseTerms(c.terms),
     templateTerms: tpl ? parseTerms(tpl.terms) : null,
     receipts: (receipts ?? []).map((r) => ({ number: r.number, label: r.label, amount: Number(r.amount), paid_on: r.paid_on })),

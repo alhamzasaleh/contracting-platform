@@ -21,6 +21,7 @@ import { shrinkImage } from "@/lib/client/image";
 import { lastValidDay } from "@/lib/contracts";
 import { portalStep } from "@/lib/execution";
 import { PortalMeasurements } from "@/components/portal/measurements";
+import { portalHeadline } from "@/lib/contracts";
 import type { PortalData, PortalOption, PortalStage } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
@@ -149,6 +150,7 @@ export function PortalView({
   const awaitingAccept = !(ex && ex.stages.length > 0) && !accepted && c.status === "sent";
   const current = ex ? portalStep("accepted", ex.stages) : accepted ? 2 : 1;
   const finalStage = ex?.stages.find((x) => x.is_final && x.status === "confirmed");
+  const head = portalHeadline(c, data.addenda ?? [], data.measurements ?? []);
 
   const accept = () =>
     start(async () => {
@@ -169,10 +171,21 @@ export function PortalView({
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} />
 
-        <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3">
-          <Kpi label={t("total")} value={fmt.money(c.total)} strong />
+        <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3" data-testid="portal-headline">
+          <Kpi label={head.changed ? t("totalNow") : t("total")} value={fmt.money(head.value)} strong />
           <Kpi label={t("start")} value={fmt.date(c.start_date)} />
-          <Kpi label={t("duration")} value={t("days", { n: c.duration_days })} />
+          <Kpi label={t("delivery")} value={fmt.date(head.delivery)} />
+          {(head.changed || head.extraDays > 0) && (
+            <p className="text-[12px] text-muted-foreground sm:col-span-3">
+              {[
+                head.changed && t("totalAgreed", { v: fmt.money(head.original) }),
+                t("durationAgreed", { n: c.duration_days }),
+                head.extraDays > 0 && t("extraDaysAdded", { n: head.extraDays }),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </section>
 
         {finalStage && (

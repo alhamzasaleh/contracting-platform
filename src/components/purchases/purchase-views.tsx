@@ -16,6 +16,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import type { ActionResult } from "@/lib/actions";
+import { filterPurchases } from "@/lib/purchases";
 import type { InvoicePricesData } from "@/lib/data/supplier-prices";
 import { InvoicePricesCard } from "./invoice-prices";
 import { SupplierComparisonCard } from "./supplier-comparison";
@@ -42,17 +43,61 @@ const num = (v: string) => {
 
 // --- List ---------------------------------------------------------------------------
 
-export function PurchasesList({ purchases, canManage, base = "" }: { purchases: PurchaseListItem[]; canManage: boolean; base?: string }) {
+export function PurchasesList({
+  purchases: all,
+  canManage,
+  base = "",
+  filter = {},
+}: {
+  purchases: PurchaseListItem[];
+  canManage: boolean;
+  base?: string;
+  /** ?unpaid=1 · ?project=C-… */
+  filter?: { unpaid?: boolean; project?: string | null };
+}) {
   const t = useTranslations("purchases");
   const { fmt } = useFormatter();
+  const { rows: purchases, unpaidCount, unpaidTotal } = filterPurchases(all, filter);
+  const href = (f: { unpaid?: boolean; project?: string | null }) => {
+    const q = new URLSearchParams();
+    if (f.unpaid) q.set("unpaid", "1");
+    if (f.project) q.set("project", f.project);
+    const qs = q.toString();
+    return `${base}/purchases${qs ? `?${qs}` : ""}`;
+  };
   return (
     <div className="grid gap-4">
-      {canManage && (
-        <Button asChild className="justify-self-start">
-          <Link href={`${base}/purchases/new`}>
-            <Camera /> {t("new")}
+      <div className="flex flex-wrap items-center gap-2">
+        {canManage && (
+          <Button asChild>
+            <Link href={`${base}/purchases/new${filter.project ? `?project=${encodeURIComponent(filter.project)}` : ""}`}>
+              <Camera /> {t("new")}
+            </Link>
+          </Button>
+        )}
+        <span className="flex flex-wrap gap-1.5" data-testid="purchase-filters">
+          <Button asChild size="sm" variant={filter.unpaid ? "ghost" : "secondary"}>
+            <Link href={href({ project: filter.project })}>{t("filterAll")}</Link>
+          </Button>
+          <Button asChild size="sm" variant={filter.unpaid ? "secondary" : "ghost"}>
+            <Link href={href({ unpaid: true, project: filter.project })}>
+              {t("filterUnpaid", { n: fmt.number(unpaidCount) })}
+            </Link>
+          </Button>
+        </span>
+      </div>
+      {filter.project && (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[14px]" data-testid="purchase-project-filter">
+          <span>{t("filterProject", { n: ltr(filter.project) })}</span>
+          <Link href={href({ unpaid: filter.unpaid })} className="text-[13px] font-bold text-primary hover:underline">
+            {t("filterClear")}
           </Link>
-        </Button>
+        </p>
+      )}
+      {filter.unpaid && unpaidCount > 0 && (
+        <p className="rounded-2xl bg-warning-soft px-4 py-3 text-[14px]" data-testid="unpaid-total">
+          {t("unpaidTotal", { total: fmt.money(unpaidTotal) })}
+        </p>
       )}
       {purchases.length === 0 ? (
         <EmptyState icon={<ShoppingCart />} title={t("emptyTitle")} description={t("emptyBody")} />
@@ -67,6 +112,7 @@ export function PurchasesList({ purchases, canManage, base = "" }: { purchases: 
                 <p className="flex flex-wrap items-center gap-2 font-bold">
                   <DocNo>{p.number}</DocNo>
                   <Badge tone={TONE[p.status]}>{t(`status_${p.status}`)}</Badge>
+                  {p.unpaid && <Badge tone="warning">{t("unpaidBadge")}</Badge>}
                 </p>
                 <p className="font-latin text-end text-[15px] font-bold tabular-nums">{fmt.money(p.total)}</p>
                 <p className="col-span-full text-[13px] text-muted-foreground">

@@ -19,6 +19,8 @@ export type PurchaseListItem = {
   project: ProjectRef | null; total: number; created_at: string;
   /** what it is charged to, as this viewer may see and open it (never "general stock" for a project purchase) */
   charge: PurchaseCharge;
+  /** recorded but the supplier isn't paid yet (record_purchase_payment) */
+  unpaid?: boolean;
 };
 export type PurchaseLineView = { seq: number; kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; amount: number };
 export type ItemRef = { id: string; name: string; unit: string; is_general: boolean; product_id?: string | null };
@@ -70,11 +72,11 @@ export async function loadPurchases(session: SessionContext): Promise<PurchaseLi
   const orgId = session.organization.id;
   const links = projectLinks(session);
   const [{ data }, projects] = await Promise.all([
-    supabase.from("purchases").select("id, number, status, supplier_name, invoice_number, invoice_date, contract_id, total, created_at").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(500),
+    supabase.from("purchases").select("id, number, status, supplier_name, invoice_number, invoice_date, contract_id, total, created_at, paid_on").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(500),
     projectsMap(supabase, orgId, links.contracts || links.projects),
   ]);
-  return (data ?? []).map((p) => ({
-    ...p, supplier: p.supplier_name, total: n(p.total),
+  return (data ?? []).map(({ paid_on, ...p }) => ({
+    ...p, supplier: p.supplier_name, total: n(p.total), unpaid: p.status === "recorded" && !paid_on,
     project: p.contract_id ? (projects.get(p.contract_id) ?? { id: p.contract_id, number: "—", client: "—", status: "" }) : null,
     charge: purchaseCharge(p.contract_id, projects, links),
   }));

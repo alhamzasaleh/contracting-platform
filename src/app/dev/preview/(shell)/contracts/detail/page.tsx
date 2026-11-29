@@ -40,6 +40,7 @@ export default function P() {
       addendaActions={{ save: previewNoop, send: previewNoop, cancel: previewNoop, decide: previewNoop, paid: previewNoop, saveCost: previewNoop }}
       termsSave={previewNoop}
       requestPayment={previewNoop}
+      recordPayment={previewNoop}
     />
   );
 }

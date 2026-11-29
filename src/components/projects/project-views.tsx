@@ -459,6 +459,13 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
           )}
 
           <div className="flex flex-wrap gap-2">
+            {data.canSeePurchases && (
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`${base}/purchases?project=${data.contract.number}`}>
+                  <ShoppingCart /> {t("projectPurchases")}
+                </Link>
+              </Button>
+            )}
             {data.canSchedule && (
               <Button asChild variant="secondary" size="sm">
                 <Link href={`${base}/schedule?contract=${data.contract.number}${data.bookTeam ? `&team=${data.bookTeam}` : ""}`}>

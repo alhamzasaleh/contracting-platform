@@ -132,6 +132,8 @@ export type ProjectDetail = {
   canViewContract: boolean;
   /** may open the project costs page (costs.view + purchases.view: it sits in the purchases section) */
   canOpenCosts: boolean;
+  /** purchases.view: «مشتريات المشروع» (/purchases?project=C-…) */
+  canSeePurchases?: boolean;
   aiEnabled: boolean;
 };
 
@@ -221,6 +223,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     canPurchase: can(session, "purchases.manage") && can(session, "quotes.view"),
     canViewContract: can(session, "quotes.view"),
     canOpenCosts: can(session, "costs.view") && can(session, "purchases.view"),
+    canSeePurchases: can(session, "purchases.view"),
     aiEnabled: aiConfigured(),
   };
 }

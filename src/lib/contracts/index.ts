@@ -99,3 +99,53 @@ export function scheduleSaveError(error: { code?: string; message?: string } | n
   if (error.code === "22023") return "scheduleInvalid";
   return null;
 }
+
+// --- The contract page's payments card (owner, Nov 2026) ---------------------------------
+
+export type PaymentRowIn = {
+  seq: number;
+  id?: string;
+  label: string;
+  amount: number;
+  status: string;
+  paid_amount?: number;
+  kind?: "schedule" | "measurement";
+  requestable?: boolean;
+  late_days?: number | null;
+};
+
+/**
+ * Every payment with what was received and what's left (record_client_payment's rule: any
+ * payment not yet paid, on an accepted contract), whether staff can ask for it now
+ * (requestable_payments) and the totals. A settlement payment shows only once it carries an amount.
+ */
+export function contractPaymentRows(payments: readonly PaymentRowIn[], o: { accepted: boolean }) {
+  const r2c = (x: number) => Math.round(x * 100) / 100;
+  const rows = payments
+    .filter((p) => !(p.kind === "measurement" && !(p.amount > 0)))
+    .map((p) => {
+      const paid = r2c(p.paid_amount ?? 0);
+      const left = p.status === "paid" ? 0 : Math.max(0, r2c(p.amount - paid));
+      return { ...p, paid, left, canRecord: o.accepted && p.status !== "paid" && left > 0 && !!p.id, canRequest: o.accepted && !!p.requestable && !!p.id };
+    });
+  const totals = { amount: r2c(rows.reduce((s, p) => s + p.amount, 0)), paid: r2c(rows.reduce((s, p) => s + p.paid, 0)), left: r2c(rows.reduce((s, p) => s + p.left, 0)) };
+  return { rows, totals };
+}
+
+/**
+ * The client page's headline (owner, Nov 2026): the value after accepted additional works and
+ * signed measurement sheets (as the receipt vouchers count it) and the expected delivery after
+ * the accepted works' days (deliveryDate — as the project page). The contract text keeps the
+ * agreed figures.
+ */
+export function portalHeadline(
+  c: { total: number; start_date: string; duration_days: number },
+  addenda: readonly { status: string; total: number; extra_days: number }[],
+  measurements: readonly { status: string; diff_total: number }[],
+) {
+  const r2h = (x: number) => Math.round(x * 100) / 100;
+  const accepted = addenda.filter((a) => a.status === "accepted");
+  const extraDays = accepted.reduce((s, a) => s + (a.extra_days || 0), 0);
+  const value = r2h(c.total + accepted.reduce((s, a) => s + a.total, 0) + measurements.filter((m) => m.status === "approved").reduce((s, m) => s + m.diff_total, 0));
+  return { value, original: c.total, changed: Math.abs(value - c.total) >= 0.01, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays };
+}
