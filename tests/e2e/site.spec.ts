@@ -72,7 +72,7 @@ test("confirming on a time another visitor holds nearby warns (never blocks)", a
 
 test("the site lists only the services shown; with none, booking turns into WhatsApp", async ({ page }) => {
   await page.goto("/dev/preview/site");
-  await expect(page.locator("#services")).not.toContainText("بلاط وسيراميك");
+  await expect(page.locator("[data-section=services]")).not.toContainText("بلاط وسيراميك");
   await page.goto("/dev/preview/site/no-services");
   await expect(page.locator("#book form")).toHaveCount(0);
   await expect(page.locator("#book").getByRole("link", { name: "كلّمنا واتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/966552972200/);
@@ -126,7 +126,11 @@ test("the top sections stack: each next one slides up over the one before; the r
   await expect(page.locator("#book")).toHaveCSS("z-index", "1");
   // a link to a section still lands on it, right under the header
   await page.evaluate(() => document.getElementById("book")!.scrollIntoView());
-  await expect.poll(async () => Math.round((await page.locator("#book").boundingBox())!.y)).toBe(64);
+  await expect.poll(async () => Math.round((await page.locator("#book").boundingBox())!.y)).toBe(57);
+  // from far below, the «services» link brings the services back (not just a few pixels)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="#services"]')!.click());
+  await expect.poll(() => page.evaluate(() => !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("[data-section=services]"))).toBe(true);
   // a card far below starts hidden and shows once scrolled to
   const card = page.locator("#how [data-reveal]").first();
   await expect(card).toHaveCSS("opacity", "0");
@@ -145,4 +149,16 @@ test.describe("with reduced motion", () => {
     await expect(page.locator("[data-stack]").nth(1)).toHaveCSS("position", "static");
     await expect(page.locator("#how [data-reveal]").first()).toHaveCSS("opacity", "1");
   });
+});
+
+test("phones: a stacked section taller than the screen holds with its end above the booking bar", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 768, "the bar shows on phones only (under md)");
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("html")).toHaveClass(/site-stack/);
+  const [top, height, bar, vh] = await page.evaluate(() => {
+    const s = document.querySelector<HTMLElement>("[data-section=services]")!;
+    return [parseFloat(s.style.getPropertyValue("--stack-top")), s.offsetHeight, document.querySelector<HTMLElement>("[data-site-bar]")!.offsetHeight, innerHeight];
+  });
+  expect(bar).toBeGreaterThan(40);
+  expect(top).toBe(Math.min(57, vh - bar - height));
 });

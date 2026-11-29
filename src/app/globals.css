@@ -392,7 +392,7 @@
 
 /* Public site motion (SiteMotion): the top sections stack — each next one slides up over the one
    before, like coats of paint — and the rest fades in. Off with «reduce motion». */
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   html.site-stack [data-stack] {
     position: sticky;
     /* a section taller than the screen scrolls to its end first, then holds (set by SiteMotion) */

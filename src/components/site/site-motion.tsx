@@ -29,12 +29,29 @@ export function SiteMotion() {
     // where each stacked section holds: under the header, or — when taller than the screen — with
     // its end at the bottom (above the phones' booking bar)
     const place = () => {
-      const bottomBar = bar && bar.offsetParent !== null ? bar.offsetHeight : 0;
+      // the phones' fixed booking bar (0 where it is hidden: display none)
+      const bottomBar = bar?.offsetHeight ?? 0;
       for (const el of stack) el.style.setProperty("--stack-top", `${Math.min(HEADER, window.innerHeight - bottomBar - el.offsetHeight)}px`);
     };
     place();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     stack.forEach((el) => ro?.observe(el));
+    if (bar) ro?.observe(bar);
+    // a control reached by keyboard inside a section now covered by a later one: bring the page to
+    // where that section really is (a stuck section reports its stuck place, so measure unstuck)
+    const onFocus = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      const sec = target?.closest<HTMLElement>("[data-stack]");
+      if (!target || !sec) return;
+      const r = target.getBoundingClientRect();
+      const top = document.elementFromPoint(Math.max(0, Math.min(window.innerWidth - 1, r.left + r.width / 2)), Math.max(0, Math.min(window.innerHeight - 1, r.top + r.height / 2)));
+      if (top && (target === top || target.contains(top))) return;
+      root.classList.remove("site-stack");
+      const y = target.getBoundingClientRect().top + window.scrollY;
+      root.classList.add("site-stack");
+      window.scrollTo({ top: Math.max(0, y - window.innerHeight / 2) });
+    };
+    document.addEventListener("focusin", onFocus);
     window.addEventListener("resize", place);
     root.classList.add("site-stack", "site-motion");
 
@@ -57,6 +74,7 @@ export function SiteMotion() {
       io?.disconnect();
       ro?.disconnect();
       window.removeEventListener("resize", place);
+      document.removeEventListener("focusin", onFocus);
       stack.forEach((el) => el.style.removeProperty("--stack-top"));
       root.classList.remove("site-stack", "site-motion");
     };

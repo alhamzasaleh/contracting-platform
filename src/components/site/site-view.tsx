@@ -208,7 +208,8 @@ export function SiteView({
         </section>
 
         {/* Services */}
-        <section id="services" data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] scroll-mt-20 flex-col justify-center bg-[color-mix(in_oklab,var(--surface-2)_60%,var(--background))] py-20 sm:py-24">
+        <span id="services" aria-hidden className="block scroll-mt-[57px]" />
+        <section data-section="services" data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-[color-mix(in_oklab,var(--surface-2)_60%,var(--background))] py-20 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("servicesEyebrow")}</p>
             <h2 className="mt-3 max-w-xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
@@ -243,7 +244,7 @@ export function SiteView({
         </section>
 
         {/* Booking */}
-        <section id="book" data-layer className="scroll-mt-16 bg-[color-mix(in_oklab,var(--sand)_30%,var(--background))] py-20 sm:py-24 dark:bg-surface-2">
+        <section id="book" data-layer className="scroll-mt-[57px] bg-[color-mix(in_oklab,var(--sand)_30%,var(--background))] py-20 sm:py-24 dark:bg-surface-2">
           <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
             <div className="lg:sticky lg:top-24 lg:self-start">
               <p className="text-[13px] font-bold tracking-wide text-primary">{t("bookEyebrow")}</p>
