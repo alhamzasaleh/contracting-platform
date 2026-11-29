@@ -49,10 +49,13 @@ export function ProductLinesView({
   suppliers,
   canManage,
   canSeeCosts,
+  canDelete = false,
   actions,
   datasheetSample,
   base = "",
 }: {
+  /** catalogue.delete: the pack's trash button */
+  canDelete?: boolean;
   /** link prefix (design preview: /dev/preview) */
   base?: string;
   /** design preview only */
@@ -261,7 +264,7 @@ export function ProductLinesView({
           {kind === "board" && (
             <div className="field-row grid gap-4 sm:grid-cols-3">
               <Field id="ln-thick" label={t("thickness")} error={fieldText(errors.thickness_mm)}>
-                <NumberInput name="thickness_mm" defaultValue={l?.thickness_mm ?? 12.5} suffix="mm" />
+                <NumberInput name="thickness_mm" defaultValue={l ? (l.thickness_mm ?? "") : 12.5} suffix="mm" />
               </Field>
               <Field id="ln-btype" label={t("boardType")}>
                 <NativeSelect name="board_type" defaultValue={l?.board_type ?? ""}>
@@ -274,7 +277,7 @@ export function ProductLinesView({
                 </NativeSelect>
               </Field>
               <Field id="ln-sheet" label={t("sheetSize")}>
-                <NativeSelect name="sheet_size" defaultValue={l?.sheet_size ?? "120x240"}>
+                <NativeSelect name="sheet_size" defaultValue={l ? (l.sheet_size ?? "") : "120x240"}>
                   <option value="">{t("noSpec")}</option>
                   {["120x240", "120x300"].map((x) => (
                     <option key={x} value={x}>
@@ -414,13 +417,13 @@ export function ProductLinesView({
             actions &&
               (() =>
                 actions.addPrice({
-                  product_id: brand.id,
                   pack_id: pack.id,
-                  unit_price: str(fd, "unit_price"),
+                  price: str(fd, "unit_price"),
                   supplier_id: str(fd, "supplier_id"),
-                  source: str(fd, "source") || null,
+                  vat_included: bool(fd, "vat_included"),
+                  note: str(fd, "source") || null,
                 })),
-            { onFieldErrors: setErrors, onSuccess: () => setPriceFor(null) },
+            { onFieldErrors: (e) => setErrors(e.price ? { ...e, unit_price: e.price } : e), onSuccess: () => setPriceFor(null) },
           )
         }
       >
@@ -440,8 +443,11 @@ export function ProductLinesView({
           </Field>
           {supplierSelect("supplier_id", "pp-sup")}
         </div>
-        <Field id="pp-src" label={t("priceSource")} optional={tc("optional")}>
-          <Input name="source" placeholder={t("priceSourcePh")} />
+        <Field id="pp-vat" label={tCat("vatIncluded")} hint={tCat("vatIncludedHint")}>
+          <SwitchField name="vat_included" defaultChecked />
+        </Field>
+        <Field id="pp-src" label={tCat("priceNote")} optional={tc("optional")}>
+          <Input name="source" placeholder={t("priceSourcePh")} maxLength={500} />
         </Field>
       </FormDialog>
     );
@@ -646,7 +652,7 @@ export function ProductLinesView({
                                 {k.best == null ? t("noPrice") : fmt.money(k.best)}
                               </button>
                             )}
-                            {canManage && b.packs.length > 1 && (
+                            {canDelete && b.packs.length > 1 && (
                               <button type="button" aria-label={t("deletePack")} className="rounded-full p-1 text-subtle-foreground hover:text-danger" onClick={() => run(actions && (() => actions.deletePack({ id: k.id })))}>
                                 <Trash2 className="size-3.5" />
                               </button>

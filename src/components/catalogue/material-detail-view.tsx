@@ -92,7 +92,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         <Field id="mp-supplier" label={t("supplier")}>
           <NativeSelect name="supplier_id" defaultValue="">
             <option value="">{t("noSupplier")}</option>
-            {data.suppliers.map((s) => (
+            {data.suppliers.filter((s) => s.is_active !== false).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
@@ -125,7 +125,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         {rows.map((h) => (
           <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
             <span className="min-w-0">
-              <span className="font-latin">{fmt.date(h.since)}</span> · {h.supplier ?? t("noSupplier")} · <SourceText row={h} />
+              <span className="font-latin">{fmt.date(h.since)}</span> · {h.supplier ?? t("noSupplier")} · <SourceText row={h} base={base} />
             </span>
             <span className="font-latin tabular-nums">
               {fmt.money(h.gross)} <span className="text-muted-foreground">({t("beforeVat", { v: fmt.money(h.net) })})</span>
@@ -300,13 +300,16 @@ function SupplierLink({ id, name, suppliers, base }: { id: string; name: string;
   );
 }
 
-/** «كتبته» / «فاتورة PO-…» / «عرض أسعار المورد» */
-export function SourceText({ row }: { row: Pick<PriceHistoryRow, "source" | "purchase"> }) {
+/** «كتبته» / «فاتورة PO-…» (links to the purchase) / «عرض أسعار المورد» */
+export function SourceText({ row, base = "" }: { row: Pick<PriceHistoryRow, "source" | "purchase">; base?: string }) {
   const t = useTranslations("catalogue");
   if (row.source === "invoice" && row.purchase)
     return (
       <>
-        {t("priceSource_invoice")} <DocNo>{row.purchase}</DocNo>
+        {t("priceSource_invoice")}{" "}
+        <Link href={`${base}/purchases/${encodeURIComponent(row.purchase)}`} className="hover:text-primary hover:underline">
+          <DocNo>{row.purchase}</DocNo>
+        </Link>
       </>
     );
   return <>{t(`priceSource_${row.source}`)}</>;

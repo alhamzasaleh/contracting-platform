@@ -10,6 +10,7 @@ export default function P() {
       suppliers={SAMPLE_SUPPLIERS}
       canManage
       canSeeCosts
+      canDelete
       datasheetSample={{
         product_name: "Fenomastic My Home Smooth", brand: "Jotun", category: "finish_paint", unit: "L", coverage_m2_per_unit: 10,
         coverage_text: "10–12 م²/لتر للوجه", pack_sizes: [18, 3.6, 1], recommended_coats: 2, drying_time: "جاف باللمس ساعة، الوجه الثاني بعد ٤ ساعات",

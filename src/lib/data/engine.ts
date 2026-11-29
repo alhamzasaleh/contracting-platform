@@ -45,6 +45,7 @@ export async function loadProducts(session: SessionContext) {
   const brandName = new Map((brands ?? []).map((b) => [b.id, b.name]));
   const group = new Map((groups ?? []).map((g) => [g.id, g]));
   const supplierName = new Map((suppliers ?? []).map((s) => [s.id, s.name]));
+  const activeSupplier = new Set((suppliers ?? []).filter((s) => s.is_active).map((s) => s.id));
 
   const items: ProductItem[] = (products ?? []).map((p) => {
     const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
@@ -86,8 +87,9 @@ export async function loadProducts(session: SessionContext) {
             }))
             .sort((a, b) => a.unit_price - b.unit_price);
           const preferredId = preferredOf.get(k.id) ?? null;
+          // a supplier the owner stopped (inactive) is listed but never used for pricing
           const pick = pickPrice(
-            list.map((x) => ({ supplierId: x.supplier_id, supplierName: x.supplier_name, gross: x.unit_price, net: x.price_net ?? x.unit_price, since: x.since })),
+            list.filter((x) => !x.supplier_id || activeSupplier.has(x.supplier_id)).map((x) => ({ supplierId: x.supplier_id, supplierName: x.supplier_name, gross: x.unit_price, net: x.price_net ?? x.unit_price, since: x.since })),
             preferredId,
             vatRegistered,
           );

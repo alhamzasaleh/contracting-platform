@@ -300,7 +300,13 @@
       "credit_notes": "Credit note",
       "clients": "Clients",
       "contracts": "Contracts",
-      "quotes": "Quotes"
+      "quotes": "Quotes",
+      "product_prices": "Supplier prices",
+      "pack_preferred_suppliers": "Preferred supplier",
+      "equivalence_groups": "Materials",
+      "products": "Brands",
+      "product_packs": "Packs",
+      "suppliers": "Suppliers"
     },
     "fields": {
       "marketer_id": "Success partner",
@@ -315,7 +321,22 @@
       "location_url": "Location link",
       "number": "Number",
       "id_number": "ID number",
-      "client_id_number": "ID number on the contract"
+      "client_id_number": "ID number on the contract",
+      "price_net": "Price before VAT",
+      "unit_price": "Price with VAT",
+      "vat_included": "VAT included",
+      "vat_percent": "VAT %",
+      "source_kind": "Price source",
+      "purchase_id": "Purchase invoice",
+      "document_path": "Quote file",
+      "note": "Note",
+      "thickness_mm": "Thickness",
+      "gauge_mm": "Steel gauge",
+      "board_type": "Board type",
+      "sheet_size": "Sheet size",
+      "supplier_id": "Supplier",
+      "pack_id": "Pack",
+      "effective_from": "Price date"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -763,7 +784,8 @@
     "measureEmpty": "Enter the actual size of at least one item",
     "measureNothingToRefund": "Nothing is owed to the client on this sheet",
     "measurePending": "A measurement sheet is waiting for your answer — answer it first",
-    "materialBought": "Stock was bought for this brand, so it can't be deleted — hide it instead."
+    "materialBought": "Stock was bought for this brand, so it can't be deleted — hide it instead.",
+    "materialInContract": "A sent or accepted contract still buys this brand, so it can't be deleted — hide it instead."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",

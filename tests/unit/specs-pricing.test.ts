@@ -20,21 +20,21 @@ const products = [
   { ...cLine, id: "c-04", lineId: "line-c-04", name: "قطاع C 0.4", specs: { gaugeMm: 0.4 }, packs: cLine.packs.map((k) => ({ ...k, price: (k.price ?? 0) * 0.8 })) },
 ];
 const ctx: PricingContext = { catalogue: { products, rates: seededRates() }, external: [], crew: [], vatPercent: 15 };
-const q = { ...EMPTY_QUANTITIES, ceilings: 100 };
+const q = { ...EMPTY_QUANTITIES, ceilings: 100, ceilNormal: 100 };
 const metal = STEPS.gypsum.find((s) => s.key === "metal")!;
 
 describe("steel gauge in pricing", () => {
   it("the metal step offers the gauges the catalogue has", () => {
     expect(stepGauges(ctx.catalogue, metal)).toEqual([0.4, 0.5]);
   });
-  it("picking 0.4 mm uses the 0.4 mm C channel (and keeps the omega that has no 0.4)", () => {
+  it("picking 0.4 mm uses the 0.4 mm C channel (the omega with no 0.4 line is then a problem — see #3)", () => {
     const sel = defaultSelection("gypsum", ctx.catalogue);
     const at = (g: number | null) => {
       const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: g } } };
       return priceSelection(s, q, ctx).steps.find((x) => x.key === "metal")!.used;
     };
     expect(at(0.4).find((u) => u.role === "c_channel")?.product?.id).toBe("c-04");
-    expect(at(0.4).find((u) => u.role === "omega")?.product?.id).toBe(omega.id);
+    expect(at(0.4).find((u) => u.role === "omega")?.product).toBeNull();
     expect(at(0.5).find((u) => u.role === "c_channel")?.product?.id).toBe(cLine.id);
   });
 });
@@ -47,5 +47,22 @@ describe("the client's quote names the specs", () => {
     const inc = (k: string) => snap.clientView.included.find((i) => i.step === k);
     expect(inc("board_normal")?.spec).toEqual({ thicknessMm: 12.5, boardType: "normal" });
     expect(inc("metal")?.spec).toEqual({ gaugeMm: 0.5 });
+  });
+});
+
+describe("review fixes", () => {
+  it("#2 a template keeps the chosen steel gauge", () => {
+    const sel = defaultSelection("gypsum", ctx.catalogue, { steps: { metal: { lineId: null, brand: null, coats: {}, on: true, gaugeMm: 0.5 } } });
+    expect(sel.steps.metal.gaugeMm).toBe(0.5);
+  });
+  it("#3 a part that doesn't come in the chosen gauge is a problem, never silently another gauge", () => {
+    const sel = defaultSelection("gypsum", ctx.catalogue);
+    // the omega only exists in 0.5 → choosing 0.4 leaves it without a product
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.4 } } };
+    const o = priceSelection(s, q, ctx);
+    expect(o.steps.find((x) => x.key === "metal")!.used.find((u) => u.role === "omega")?.product).toBeNull();
+    expect(o.problems.some((p) => p.role === "omega")).toBe(true);
+    // parts without a gauge (rods, hangers…) are unaffected
+    expect(o.steps.find((x) => x.key === "metal")!.used.find((u) => u.role === "rod")?.product).not.toBeNull();
   });
 });

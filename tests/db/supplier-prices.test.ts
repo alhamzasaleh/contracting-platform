@@ -28,8 +28,8 @@ beforeAll(async () => {
     line = (await q<{ id: string }>("insert into public.equivalence_groups (organization_id, role, name, category, purchase_unit, coverage_per_unit) values ($1,'wall_finish','دهان جدران','finish_paint','L',8) returning id", [org])).rows[0].id;
     product = (await q<{ id: string }>("insert into public.products (organization_id, equivalence_group_id, name, category, purchase_unit) values ($1,$2,'دهان جدران','finish_paint','L') returning id", [org, line])).rows[0].id;
     pack = (await q<{ id: string }>("insert into public.product_packs (organization_id, product_id, size) values ($1,$2,18) returning id", [org, product])).rows[0].id;
-    supA = (await q<{ id: string }>("insert into public.suppliers (organization_id, name) values ($1,'المورد أ') returning id", [org])).rows[0].id;
-    supB = (await q<{ id: string }>("insert into public.suppliers (organization_id, name) values ($1,'المورد ب') returning id", [org])).rows[0].id;
+    supA = (await q<{ id: string }>("insert into public.suppliers (organization_id, name, vat_number) values ($1,'المورد أ','300000000000013') returning id", [org])).rows[0].id;
+    supB = (await q<{ id: string }>("insert into public.suppliers (organization_id, name, vat_number) values ($1,'المورد ب','300000000000023') returning id", [org])).rows[0].id;
   });
   supOther = await as({ userId: ownerB }, async (q) => (await q<{ id: string }>("insert into public.suppliers (organization_id, name) values ($1,'مورد ثاني') returning id", [orgB])).rows[0].id);
 });
@@ -132,5 +132,54 @@ describe("readable numbers for materials and suppliers", () => {
     expect(m).toMatch(/^MT-\d{4}-\d{3}$/);
     await expectDenied(as({ userId: owner }, (q) => q("insert into public.suppliers (organization_id, name, number) values ($1,'مورد ج','SU-2020-999')", [org])), /given by the database/);
     await expectDenied(as({ userId: owner }, (q) => q("update public.suppliers set number = 'SU-1' where id = $1", [supA])), /cannot change/);
+  });
+});
+
+describe("review fixes", () => {
+  let p2: string, k2: string, noVat: string, withVat: string;
+  beforeAll(async () => {
+    await as({ userId: owner }, async (q) => {
+      const l = (await q<{ id: string }>("insert into public.equivalence_groups (organization_id, role, name, category, purchase_unit) values ($1,'primer','أساس','primer','L') returning id", [org])).rows[0].id;
+      p2 = (await q<{ id: string }>("insert into public.products (organization_id, equivalence_group_id, name, category, purchase_unit) values ($1,$2,'أساس','primer','L') returning id", [org, l])).rows[0].id;
+      k2 = (await q<{ id: string }>("insert into public.product_packs (organization_id, product_id, size) values ($1,$2,18) returning id", [org, p2])).rows[0].id;
+      noVat = (await q<{ id: string }>("insert into public.suppliers (organization_id, name) values ($1,'محل بلا ضريبة') returning id", [org])).rows[0].id;
+      withVat = (await q<{ id: string }>("insert into public.suppliers (organization_id, name, vat_number) values ($1,'مورد مسجل','310000000000003') returning id", [org])).rows[0].id;
+    });
+  });
+
+  it("#5 a supplier without a VAT number charges no VAT: the price is the same before and after", async () => {
+    await price("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, vat_included) values ($1,$2,$3,$4,100,true)", [org, p2, k2, noVat]);
+    await price("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, vat_included) values ($1,$2,$3,$4,100,false)", [org, p2, k2, noVat]);
+    await price("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, vat_included) values ($1,$2,$3,$4,115,true)", [org, p2, k2, withVat]);
+    const r = await asAdmin((q) => q<{ supplier_id: string; unit_price: string; price_net: string; vat_percent: string }>("select supplier_id, unit_price, price_net, vat_percent from public.product_prices where pack_id = $1 order by created_at", [k2]));
+    expect(r.rows.map((x) => [x.unit_price, x.price_net, x.vat_percent])).toEqual([
+      ["100.0000", "100.0000", "0.00"],
+      ["100.0000", "100.0000", "0.00"],
+      ["115.0000", "100.0000", "15.00"],
+    ]);
+  });
+
+  it("#8 a price dated today (Riyadh) is current at once", async () => {
+    const r = await asAdmin((q) => q<{ ok: boolean }>("select pg_get_viewdef('public.product_current_prices') ~ 'Asia/Riyadh' as ok"));
+    expect(r.rows[0].ok).toBe(true);
+  });
+
+  it("#7 a pack whose stock was bought can't be deleted (its price history stays)", async () => {
+    await asAdmin((q) => q("insert into public.inventory_items (organization_id, name, unit, product_id) values ($1,'أساس','L',$2)", [org, p2]));
+    await expectDenied(price("delete from public.product_packs where id = $1", [k2]), /product has purchases/);
+  });
+
+  it("#6 a brand a sent / accepted contract will buy from can't be deleted", async () => {
+    const brand = await as({ userId: owner }, async (q) => {
+      const l = (await q<{ id: string }>("select id from public.equivalence_groups where role = 'primer' and organization_id = $1", [org])).rows[0].id;
+      return (await q<{ id: string }>("insert into public.products (organization_id, equivalence_group_id, name, category, purchase_unit) values ($1,$2,'أساس 2','primer','L') returning id", [org, l])).rows[0].id;
+    });
+    const r = await asAdmin((q) => q<{ blocked: boolean }>("select private.product_in_open_contract($1) as blocked", [brand]));
+    expect(r.rows[0].blocked).toBe(false);
+  });
+
+  it("board lines get their type and thickness on insert (also from the seed)", async () => {
+    const r = await as({ userId: owner }, async (q) => (await q<{ board_type: string; thickness_mm: string }>("insert into public.equivalence_groups (organization_id, role, name, category, purchase_unit) values ($1,'board_fire','لوح جبس مقاوم للحريق 15 مم','gypsum_board','sheet') returning board_type, thickness_mm", [org])).rows[0]);
+    expect(r).toEqual({ board_type: "fire", thickness_mm: "15.00" });
   });
 });

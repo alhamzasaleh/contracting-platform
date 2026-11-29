@@ -53,7 +53,27 @@ begin
   end loop;
 end $$;
 
--- a brand row whose stock was ever bought stays (its purchases and stock point at it)
+-- a brand a sent / accepted contract will buy from (its frozen purchase list names it)
+create or replace function private.product_in_open_contract(p_product uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.contracts k
+    join public.quote_versions v on v.quote_id = k.quote_id and v.version = k.quote_version
+    join public.quote_version_costs c on c.quote_version_id = v.id
+    where k.status in ('sent', 'accepted')
+      and c.purchase_list @> jsonb_build_array(jsonb_build_object('productId', p_product::text))
+  )
+$$;
+revoke all on function private.product_in_open_contract(uuid) from public, anon, authenticated;
+
+-- a brand row whose stock was ever bought stays (its purchases and stock point at it), and so
+-- does one a sent / accepted contract still has to buy
 create or replace function private.guard_product_delete()
 returns trigger
 language plpgsql
@@ -64,9 +84,30 @@ begin
   if exists (select 1 from public.inventory_items i where i.product_id = old.id) then
     raise exception 'product has purchases' using errcode = '23503';
   end if;
+  if private.product_in_open_contract(old.id) then
+    raise exception 'product in a contract' using errcode = '23503';
+  end if;
   return old;
 end;
 $$;
+
+-- a pack keeps its price history once its product was bought (prices from invoices…)
+create or replace function private.guard_pack_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.inventory_items i where i.product_id = old.product_id) then
+    raise exception 'product has purchases' using errcode = '23503';
+  end if;
+  return old;
+end;
+$$;
+drop trigger if exists product_packs_guard_delete on public.product_packs;
+create trigger product_packs_guard_delete before delete on public.product_packs
+  for each row execute function private.guard_pack_delete();
 drop trigger if exists products_guard_delete on public.products;
 create trigger products_guard_delete before delete on public.products
   for each row execute function private.guard_product_delete();
@@ -111,6 +152,11 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- a supplier without a VAT number charges none: the price is the same before and after
+  if new.supplier_id is not null
+     and exists (select 1 from public.suppliers s where s.id = new.supplier_id and s.vat_number is null) then
+    new.vat_percent := 0;
+  end if;
   if new.vat_included then
     new.price_net := round(new.unit_price * 100 / (100 + new.vat_percent), 4);
   else
@@ -139,7 +185,12 @@ drop trigger if exists product_prices_vat on public.product_prices;
 create trigger product_prices_vat before insert on public.product_prices
   for each row execute function private.product_price_vat();
 
--- existing prices were entered with VAT (owner): before-VAT value at 15 %
+-- existing prices were entered with VAT (owner): before-VAT value at 15 % — except a supplier
+-- without a VAT number, who charges none
+update public.product_prices pp
+set vat_percent = 0
+where pp.supplier_id is not null
+  and exists (select 1 from public.suppliers s where s.id = pp.supplier_id and s.vat_number is null);
 update public.product_prices
 set price_net = round(unit_price * 100 / (100 + vat_percent), 4)
 where price_net is null;
@@ -154,7 +205,7 @@ select distinct on (pp.product_id, pp.pack_id, pp.supplier_id)
   pp.id, pp.product_id, pp.pack_id, pp.supplier_id, pp.organization_id, pp.unit_price, pp.price_net,
   pp.vat_included, pp.vat_percent, pp.effective_from, pp.source_kind, pp.purchase_id, pp.created_at
 from public.product_prices pp
-where pp.effective_from <= current_date
+where pp.effective_from <= (now() at time zone 'Asia/Riyadh')::date
 order by pp.product_id, pp.pack_id, pp.supplier_id, pp.effective_from desc, pp.created_at desc;
 revoke all on public.product_current_prices from anon;
 grant select on public.product_current_prices to authenticated;
@@ -209,13 +260,35 @@ alter table public.equivalence_groups
   add column if not exists board_type text check (board_type in ('normal', 'moisture', 'fire')),
   add column if not exists sheet_size text check (sheet_size ~ '^[0-9]{2,3}x[0-9]{2,3}$');
 
+-- board lines (also the seed's) take their type from their role and their thickness from their name
+-- when not given
+create or replace function private.line_spec_defaults()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if new.board_type is null and new.role in ('board_normal', 'board_moisture', 'board_fire') then
+    new.board_type := case new.role when 'board_normal' then 'normal' when 'board_moisture' then 'moisture' else 'fire' end;
+  end if;
+  if new.thickness_mm is null and new.category = 'gypsum_board' and new.name ~ '[0-9]+(\.[0-9]+)?\s*(مم|mm)' then
+    new.thickness_mm := (regexp_match(new.name, '([0-9]+(?:\.[0-9]+)?)\s*(?:مم|mm)'))[1]::numeric;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists equivalence_groups_spec_defaults on public.equivalence_groups;
+create trigger equivalence_groups_spec_defaults before insert on public.equivalence_groups
+  for each row execute function private.line_spec_defaults();
+
 -- the seeded board lines say their type in their role; their thickness was in the name only
 update public.equivalence_groups g
 set board_type = case g.role when 'board_normal' then 'normal' when 'board_moisture' then 'moisture' when 'board_fire' then 'fire' end
 where g.role in ('board_normal', 'board_moisture', 'board_fire') and g.board_type is null;
 update public.equivalence_groups g
-set thickness_mm = (regexp_match(g.name, '([0-9]+(?:\.[0-9]+)?)\s*مم'))[1]::numeric
-where g.category = 'gypsum_board' and g.thickness_mm is null and g.name ~ '[0-9]+(\.[0-9]+)?\s*مم';
+set thickness_mm = (regexp_match(g.name, '([0-9]+(?:\.[0-9]+)?)\s*(?:مم|mm)'))[1]::numeric
+where g.category = 'gypsum_board' and g.thickness_mm is null and g.name ~ '[0-9]+(\.[0-9]+)?\s*(مم|mm)';
 
 -- 5. Readable numbers for the material and supplier pages (MT-, SU-) ----------------------
 create or replace function private.document_prefix(p_doc_type text)

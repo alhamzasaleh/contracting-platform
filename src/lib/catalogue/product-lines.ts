@@ -113,7 +113,7 @@ export function linesToCatalogue(lines: ProductLine[]): CatalogueProduct[] {
         colourSpecific: line.colour_specific,
         wastePercent: line.waste_percent,
         // which supplier a pack's price is from, only when it has one (internal; frozen in the version)
-        packs: b.packs.map((k) => ({ size: k.size, price: k.best, ...(k.pick?.source ? { supplier: k.pick.supplierName, source: k.pick.source } : {}) })),
+        packs: b.packs.map((k) => ({ size: k.size, price: k.best, ...(k.pick?.source ? { supplierId: k.pick.supplierId, supplier: k.pick.supplierName, source: k.pick.source } : {}) })),
         specs: { thicknessMm: line.thickness_mm ?? null, gaugeMm: line.gauge_mm ?? null, boardType: line.board_type ?? null, sheetSize: line.sheet_size ?? null },
       });
     }

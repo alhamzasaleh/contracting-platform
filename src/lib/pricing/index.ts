@@ -228,6 +228,7 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
       brand: saved?.brand !== undefined ? saved.brand : (best?.brand ?? null),
       coats: Object.fromEntries((s.coats ?? []).map((k) => [k.key, saved?.coats?.[k.key] ?? (k.rateKey ? (c.rates[k.rateKey] ?? k.fallback) : k.fallback)])),
       on: saved?.on ?? (s.toggle ? (s.defaultOn ?? true) : true),
+      ...(s.brandOnly && saved?.gaugeMm != null ? { gaugeMm: saved.gaugeMm } : {}),
     };
   }
   return {
@@ -245,10 +246,11 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
 function choose(c: CatalogueData, role: string, step: StepDef, choice: StepChoice): CatalogueProduct | undefined {
   let list = productsFor(c, role);
   if (!step.brandOnly && choice.lineId) list = list.filter((p) => p.lineId === choice.lineId);
-  // the chosen steel gauge, for the parts that come in that gauge (rods, hangers… have none)
+  // the chosen steel gauge: parts that come in gauges must be that gauge (none → a problem,
+  // never silently another gauge); parts without a gauge (rods, hangers…) stay as they are
   if (step.brandOnly && choice.gaugeMm != null) {
-    const same = list.filter((p) => p.specs?.gaugeMm === choice.gaugeMm);
-    if (same.length) list = same;
+    list = list.filter((p) => p.specs?.gaugeMm == null || p.specs.gaugeMm === choice.gaugeMm);
+    if (!list.length) return undefined;
   }
   return (
     list.find((p) => p.brand === choice.brand && priced(p)) ??

@@ -125,7 +125,9 @@ export function SupplierDetailView({ data, actions, base = "" }: { data: Supplie
           )}
         </CardHeader>
         <CardContent className="px-0 sm:px-0">
-          {data.items.length === 0 ? (
+          {data.canSeeCosts === false ? (
+            <p className="px-5 text-[13px] text-muted-foreground">{t("pricesHidden")}</p>
+          ) : data.items.length === 0 ? (
             <EmptyState title={t("supplierNoItems")} description={t("supplierNoItemsHint")} />
           ) : (
             <ul className="divide-y divide-border">
@@ -179,7 +181,7 @@ export function SupplierDetailView({ data, actions, base = "" }: { data: Supplie
                         .map((h) => (
                           <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-2">
                             <span>
-                              <span className="font-latin">{fmt.date(h.since)}</span> · <SourceText row={h} />
+                              <span className="font-latin">{fmt.date(h.since)}</span> · <SourceText row={h} base={base} />
                             </span>
                             <span className="font-latin tabular-nums">{fmt.money(h.gross)}</span>
                           </li>

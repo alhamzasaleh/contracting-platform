@@ -153,14 +153,27 @@ export const SAMPLE_SYSTEMS: SystemItem[] = [
   },
 ];
 
-export const SAMPLE_ENGINE_DATA: CatalogueData = {
-  products: SAMPLE_PRODUCTS.map((p) => ({
-    id: p.id, role: p.role, brand: p.brand, name: p.name, unit: p.purchase_unit, refPackSize: p.ref_pack_size, coveragePerPack: p.coverage_per_pack,
-    surfaceFactor: p.surface_factor, lengthM: p.length_m, contentsPerPack: p.contents_per_pack, areaM2: p.area_m2, colourSpecific: p.colour_specific,
-    wastePercent: p.waste_percent, packs: p.packs.map((k) => ({ size: k.size, price: k.best })),
-  })),
-  rates,
+/** specs shown to the client (board thickness / type, steel gauge) — sample values */
+const SAMPLE_SPECS: Record<string, CatalogueData["products"][number]["specs"]> = {
+  board_normal: { thicknessMm: 12.5, boardType: "normal" },
+  board_moisture: { thicknessMm: 12.5, boardType: "moisture" },
+  board_fire: { thicknessMm: 15, boardType: "fire" },
+  c_channel: { gaugeMm: 0.5 },
+  omega: { gaugeMm: 0.5 },
 };
+const engineProducts: CatalogueData["products"] = SAMPLE_PRODUCTS.map((p) => ({
+  id: p.id, role: p.role, brand: p.brand, name: p.name, unit: p.purchase_unit, refPackSize: p.ref_pack_size, coveragePerPack: p.coverage_per_pack,
+  surfaceFactor: p.surface_factor, lengthM: p.length_m, contentsPerPack: p.contents_per_pack, areaM2: p.area_m2, colourSpecific: p.colour_specific,
+  wastePercent: p.waste_percent,
+  // which supplier each price is from (pricing screen «السعر من: …»; internal only)
+  packs: p.packs.map((k) => ({ size: k.size, price: k.best, ...(k.best != null ? { supplier: k.prices[0]?.supplier_name ?? null, source: "only" as const } : {}) })),
+  ...(p.role && SAMPLE_SPECS[p.role] ? { specs: SAMPLE_SPECS[p.role] } : {}),
+}));
+// a cheaper 0.4 mm C channel: the pricing screen then offers the steel gauge
+const cSample = engineProducts.find((p) => p.role === "c_channel");
+if (cSample) engineProducts.push({ ...cSample, id: `${cSample.id}-04`, name: `${cSample.name} 0.4`, specs: { gaugeMm: 0.4 }, packs: cSample.packs.map((k) => ({ ...k, price: k.price == null ? null : Math.round(k.price * 0.85 * 100) / 100 })) });
+
+export const SAMPLE_ENGINE_DATA: CatalogueData = { products: engineProducts, rates };
 
 /** The same sample catalogue in the owner's model: product (coverage once) → brands → packs. */
 export const SAMPLE_LINES: ProductLine[] = SAMPLE_GROUPS.map((g) => {

@@ -53,7 +53,7 @@ export type PurchaseItem = {
   colour: string | null;
   /** supplier / source: which supplier's price each pack was costed at (internal, costs.view —
    * never in the client's view; quote_version_quantities keeps only size and count) */
-  packs: { size: number; count: number; supplier?: string | null; source?: "preferred" | "cheapest" | "only" | null }[];
+  packs: { size: number; count: number; supplierId?: string | null; supplier?: string | null; source?: "preferred" | "cheapest" | "only" | null }[];
   qty: number;
   unit: string;
   leftover: number | null;
@@ -107,7 +107,7 @@ export function buildSnapshot(
   // the supplier a pack size was priced from (frozen with the version)
   const supplierOf = (productId: string | undefined, size: number) => {
     const k = productId ? productOf.get(productId)?.packs.find((x) => x.size === size) : undefined;
-    return k && (k.supplier !== undefined || k.source !== undefined) ? { supplier: k.supplier ?? null, source: k.source ?? null } : {};
+    return k && (k.supplier !== undefined || k.source !== undefined) ? { supplierId: k.supplierId ?? null, supplier: k.supplier ?? null, source: k.source ?? null } : {};
   };
   const purchaseList: PurchaseItem[] = o.result.lines
     // things to buy: materials and maintenance hatches with a quantity (also a product without a

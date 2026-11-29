@@ -300,7 +300,13 @@
       "credit_notes": "إشعار دائن",
       "clients": "العملاء",
       "contracts": "العقود",
-      "quotes": "عروض الأسعار"
+      "quotes": "عروض الأسعار",
+      "product_prices": "أسعار الموردين",
+      "pack_preferred_suppliers": "المورد المفضّل",
+      "equivalence_groups": "المواد",
+      "products": "الماركات",
+      "product_packs": "العبوات",
+      "suppliers": "الموردين"
     },
     "fields": {
       "marketer_id": "شريك النجاح",
@@ -315,7 +321,22 @@
       "location_url": "رابط الموقع",
       "number": "الرقم",
       "id_number": "رقم الهوية",
-      "client_id_number": "رقم الهوية في العقد"
+      "client_id_number": "رقم الهوية في العقد",
+      "price_net": "السعر قبل الضريبة",
+      "unit_price": "السعر شامل الضريبة",
+      "vat_included": "شامل الضريبة",
+      "vat_percent": "نسبة الضريبة",
+      "source_kind": "مصدر السعر",
+      "purchase_id": "فاتورة الشراء",
+      "document_path": "ملف العرض",
+      "note": "ملاحظة",
+      "thickness_mm": "السماكة",
+      "gauge_mm": "سماكة الحديد",
+      "board_type": "نوع اللوح",
+      "sheet_size": "مقاس اللوح",
+      "supplier_id": "المورد",
+      "pack_id": "العبوة",
+      "effective_from": "تاريخ السعر"
     },
     "client_accept": "وافق العميل على العقد",
     "client_accept_quote": "وافق العميل على العرض",
@@ -763,7 +784,8 @@
     "measureEmpty": "اكتب المقاس الفعلي لبند واحد على الأقل",
     "measureNothingToRefund": "ما فيه مبلغ مستحق للعميل في هذا الكشف",
     "measurePending": "فيه كشف قياس ينتظر ردك — رد عليه أول",
-    "materialBought": "انشرت مواد من هذي الماركة قبل، فما تنحذف — أخفها بدل."
+    "materialBought": "انشرت مواد من هذي الماركة قبل، فما تنحذف — أخفها بدل.",
+    "materialInContract": "عقد مرسل أو مقبول بيشتري من هذي الماركة، فما تنحذف — أخفها بدل."
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",

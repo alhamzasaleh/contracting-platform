@@ -27,7 +27,8 @@ export type PriceHistoryRow = {
 export type MaterialPageData = {
   line: ProductLine & { number: string; thickness_mm: number | null; gauge_mm: number | null; board_type: "normal" | "moisture" | "fire" | null; sheet_size: string | null };
   history: PriceHistoryRow[];
-  suppliers: { id: string; number: string; name: string }[];
+  /** every supplier (links); only active ones are offered when adding a price */
+  suppliers: { id: string; number: string; name: string; is_active?: boolean }[];
   canManage: boolean;
   canDelete: boolean;
   canSeeCosts: boolean;
@@ -57,6 +58,8 @@ export type SupplierPageData = {
   /** every pack, to add a price for one he doesn't sell yet */
   packs: { pack_id: string; product_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null }[];
   canManage: boolean;
+  /** without costs.view his prices are hidden (said, not shown as «sells nothing») */
+  canSeeCosts?: boolean;
 };
 
 type RawHistory = {
@@ -136,7 +139,7 @@ export async function loadMaterialPage(session: SessionContext, number: string):
       sheet_size: g.sheet_size ?? null,
     },
     history,
-    suppliers: (suppliers ?? []).filter((s) => s.is_active).map((s) => ({ id: s.id, number: s.number, name: s.name })),
+    suppliers: (suppliers ?? []).map((s) => ({ id: s.id, number: s.number, name: s.name, is_active: s.is_active })),
     canManage: can(session, "catalogue.manage"),
     canDelete: can(session, "catalogue.delete"),
     canSeeCosts: seeCosts,
@@ -154,7 +157,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
     .eq("number", number)
     .maybeSingle();
   if (!s) notFound();
-  if (!can(session, "costs.view")) return { supplier: s, items: [], history: [], packs: [], canManage: false };
+  if (!can(session, "costs.view")) return { supplier: s, items: [], history: [], packs: [], canManage: false, canSeeCosts: false };
   const [{ lines }, history, { data: groups }] = await Promise.all([
     loadProductLines(session),
     historyRows(supabase, orgId, { supplier: s.id }),
@@ -188,5 +191,5 @@ export async function loadSupplierPage(session: SessionContext, number: string):
       }
     }
   }
-  return { supplier: s, items, history, packs, canManage: can(session, "catalogue.manage") };
+  return { supplier: s, items, history, packs, canManage: can(session, "catalogue.manage"), canSeeCosts: true };
 }

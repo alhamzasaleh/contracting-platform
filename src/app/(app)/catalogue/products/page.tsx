@@ -1,7 +1,7 @@
 import { ProductLinesView } from "@/components/catalogue/product-lines-view";
 import { can, getSession } from "@/lib/auth/session";
 import { loadProductLines } from "@/lib/data/engine";
-import { addBrandToLine, addProductPack, addProductPrice, deleteProductPack, readDatasheetAi, saveLine, seedPricingEngine, updateBrandRow } from "../engine-actions";
+import { addBrandToLine, addPackPrice, addProductPack, deleteProductPack, readDatasheetAi, saveLine, seedPricingEngine, updateBrandRow } from "../engine-actions";
 
 export default async function ProductsPage() {
   const session = await getSession();
@@ -14,6 +14,7 @@ export default async function ProductsPage() {
       suppliers={suppliers}
       canManage={can(session, "catalogue.manage")}
       canSeeCosts={can(session, "costs.view")}
+      canDelete={can(session, "catalogue.delete")}
       actions={{
         seed: seedPricingEngine,
         saveLine,
@@ -21,7 +22,7 @@ export default async function ProductsPage() {
         updateBrand: updateBrandRow,
         addPack: addProductPack,
         deletePack: deleteProductPack,
-        addPrice: addProductPrice,
+        addPrice: addPackPrice,
         readDatasheet: readDatasheetAi,
       }}
     />

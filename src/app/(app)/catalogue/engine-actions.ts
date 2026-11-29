@@ -28,7 +28,8 @@ function dbError(error: { code?: string; message: string } | null): ActionResult
   if (!error) return null;
   if (error.code === "23505") return { ok: false, error: "duplicate" };
   if (error.code === "42501") return { ok: false, error: "noAccess" };
-  if (error.code === "23503") return { ok: false, error: /product has purchases/.test(error.message) ? "materialBought" : "inUse" };
+  if (error.code === "23503")
+    return { ok: false, error: /product has purchases/.test(error.message) ? "materialBought" : /product in a contract/.test(error.message) ? "materialInContract" : "inUse" };
   console.error("[engine-catalogue] db error", { code: error.code, message: error.message });
   return { ok: false, error: "error" };
 }

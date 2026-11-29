@@ -38,7 +38,10 @@ export function comparable(p: SupplierPrice, vatRegistered: boolean): number {
   return vatRegistered ? p.net : p.gross;
 }
 
-export function pickPrice(prices: readonly SupplierPrice[], preferredSupplierId: string | null, vatRegistered: boolean): PickedPrice {
+export function pickPrice(all: readonly SupplierPrice[], preferredSupplierId: string | null, vatRegistered: boolean): PickedPrice {
+  // a price without a supplier (entered before suppliers were linked) counts only while no
+  // supplier has priced the pack — else an old, lower figure would stay «the cheapest» forever
+  const prices = all.some((x) => x.supplierId) ? all.filter((x) => x.supplierId) : all;
   if (!prices.length) return { price: null, supplierId: null, supplierName: null, source: null, cheapest: null, saving: 0 };
   const sorted = [...prices].sort((a, b) => comparable(a, vatRegistered) - comparable(b, vatRegistered));
   const cheapest = sorted[0];

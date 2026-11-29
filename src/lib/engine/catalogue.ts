@@ -32,7 +32,7 @@ export type CatalogueProduct = {
   colourSpecific: boolean;
   wastePercent: number | null;
   /** Pack sizes with the price to use (preferred supplier or cheapest); null = no price yet. */
-  packs: { size: number; price: number | null; supplier?: string | null; source?: "preferred" | "cheapest" | "only" | null }[];
+  packs: { size: number; price: number | null; supplierId?: string | null; supplier?: string | null; source?: "preferred" | "cheapest" | "only" | null }[];
   /** technical specs of its product line (owner, Nov 2026) — named in the client's quote */
   specs?: ProductSpecs;
 };

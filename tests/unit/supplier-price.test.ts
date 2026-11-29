@@ -78,3 +78,12 @@ describe("which supplier a priced line came from (pricing screen)", () => {
     expect(frozenSuppliers({ packs: [{}] })).toEqual([]);
   });
 });
+
+describe("review fixes", () => {
+  it("#1 a price without a supplier no longer counts once a supplier has priced the pack", () => {
+    const r = pickPrice([p(null, 180), p("a", 200)], null, false);
+    expect(r).toMatchObject({ price: 200, supplierId: "a", source: "only" });
+    // still the price when it's the only one
+    expect(pickPrice([p(null, 180)], null, false)).toMatchObject({ price: 180, source: "only" });
+  });
+});
