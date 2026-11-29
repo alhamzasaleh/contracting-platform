@@ -103,8 +103,14 @@ export async function saveBookingSettings(input: unknown): Promise<ActionResult>
   const parsed = bookingSettingsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { error } = await supabase.from("booking_settings").upsert({ organization_id: session.organization.id, ...parsed.data }, { onConflict: "organization_id" });
+  // the row exists for every organization (a trigger makes it); update it, insert only if missing —
+  // never an upsert: its UPDATE would set organization_id, which users can't write
+  const { data, error } = await supabase.from("booking_settings").update(parsed.data).eq("organization_id", session.organization.id).select("organization_id");
   if (error) return { ok: false, error: "error" };
+  if (!data?.length) {
+    const { error: insertError } = await supabase.from("booking_settings").insert({ organization_id: session.organization.id, ...parsed.data });
+    if (insertError) return { ok: false, error: "error" };
+  }
   revalidatePath("/settings/booking");
   return { ok: true };
 }

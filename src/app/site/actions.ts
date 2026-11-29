@@ -4,7 +4,7 @@ import { after } from "next/server";
 import type { ActionResult } from "@/lib/actions";
 import { runBackground } from "@/lib/background";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { serviceRequestSchema, siteRequestError, slotAvailable } from "@/lib/site";
+import { serviceRequestSchema, siteRequestError } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSiteBooking, loadSiteProfile } from "@/lib/site-server";
 
@@ -23,13 +23,15 @@ export async function submitServiceRequest(input: unknown): Promise<ActionResult
 
   const ip = await clientIp();
   if ((await rateLimit(`site:request:${ip}`, 5, 3600)) !== "ok") return { ok: false, error: "rateLimited" };
+  if ((await rateLimit(`site:request:day:${ip}`, 8, 86400)) !== "ok") return { ok: false, error: "rateLimited" };
 
   const profile = await loadSiteProfile();
   if (!profile) return { ok: false, error: "error" };
   // the same rules the database applies (it checks again, under a lock)
   const booking = await loadSiteBooking(profile.id);
   if (booking.cities.length && !booking.cities.includes(v.city)) return { ok: false, error: "invalid", fieldErrors: { city: "cityInvalid" } };
-  if (!slotAvailable(booking, v.date, v.time)) return { ok: false, error: "slotTaken" };
+  // the slot itself is decided by the database only, under a lock — it knows the visitor's own
+  // open request (sending again, or after a dropped connection, keeps his time)
   const { data, error } = await createAdminClient().rpc("submit_service_request", {
     p_org: profile.id,
     p_name: v.name,

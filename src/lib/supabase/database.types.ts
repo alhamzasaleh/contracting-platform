@@ -891,7 +891,7 @@ export type QoyodJobRow = {
 };
 
 export type BookingSettingsRow = {
-  organization_id: string; cities: string[]; work_days: number[]; day_start: string; day_end: string; slot_minutes: number; days_ahead: number; updated_at: string; updated_by: string | null;
+  organization_id: string; cities: string[]; work_days: number[]; day_start: string; day_end: string; slot_minutes: number; days_ahead: number; updated_at: string;
 };
 export type ServiceRequestRow = {
   id: string; organization_id: string; number: string; name: string; phone: string; city: string; district: string | null; services: string[];

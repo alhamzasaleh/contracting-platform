@@ -210,6 +210,13 @@ describe("confirming a request", () => {
     expect(out.client).toBe(mine.number);
   });
 
+  it("the request keeps the time it was finally booked for", async () => {
+    const id = await idOf(await submit({ phone: "966537000925" }));
+    await as({ userId: owner }, (q) => q("select public.confirm_service_request($1, null, $2, '17:15')", [id, workday(5)]));
+    const r = await asAdmin((q) => q<{ d: string; t: string }>("select visit_date::text d, visit_time::text t from public.service_requests where id = $1", [id]));
+    expect(r.rows[0]).toEqual({ d: workday(5), t: "17:15:00" });
+  });
+
   it("needs clients.manage, a request still new, and a day that isn't past", async () => {
     const id = await idOf(await submit({ phone: "966537000916" }));
     await expectDenied(as({ userId: viewer }, (q) => q("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(1)])), /not allowed/);
@@ -264,13 +271,20 @@ describe("rejecting a request", () => {
 });
 
 describe("limits", () => {
-  it("one number can't hold more than 3 open requests", async () => {
-    // the open one is updated in place for a day; older open ones count toward the cap
-    for (let i = 0; i < 3; i++) {
-      await submit({ phone: "966537000930" });
-      await asAdmin((q) => q("update public.service_requests set created_at = now() - interval '2 days' where phone = '966537000930'"));
-    }
-    await expectDenied(submit({ phone: "966537000930" }), /too many requests/);
+  it("an open request of any age is updated in place: a number holds one slot at most", async () => {
+    const n = await submit({ phone: "966537000930" });
+    await asAdmin((q) => q("update public.service_requests set created_at = now() - interval '5 days' where number = $1", [n]));
+    expect(await submit({ phone: "966537000930" })).toBe(n);
+    const c = await asAdmin((q) => q<{ c: string }>("select count(*)::text c from public.service_requests where phone = '966537000930' and status = 'new'"));
+    expect(c.rows[0].c).toBe("1");
+  });
+  it("the organization takes at most 40 new requests a day (made-up numbers can't lock every slot)", async () => {
+    await asAdmin(async (q) => {
+      const have = Number((await q<{ c: string }>("select count(*)::text c from public.service_requests where organization_id = $1 and created_at > now() - interval '1 day'", [org])).rows[0].c);
+      for (let i = have; i < 40; i++) await q("insert into public.service_requests (organization_id, name, phone, city, services) values ($1,'زائر',$2,'الرياض','{gypsum}')", [org, `96653800${String(i).padStart(4, "0")}`]);
+    });
+    await expectDenied(submit({ phone: "966537000931" }), /too many requests/);
+    await asAdmin((q) => q("update public.service_requests set created_at = now() - interval '2 days' where organization_id = $1 and phone like '96653800%'", [org]));
   });
 });
 
@@ -311,6 +325,14 @@ describe("survey slots", () => {
     await expectDenied(submit({ phone: "966537000948", date: d, time: "14:30" }), /slot taken/);
     await as({ userId: owner }, (q) => q("select public.reject_service_request($1, null)", [id]));
     await submit({ phone: "966537000948", date: d, time: "14:30" });
+  });
+  it("moving the time tells staff again; keeping it doesn't", async () => {
+    const d = workday(25);
+    const n = await submit({ phone: "966537000952", date: d, time: "10:00" });
+    await submit({ phone: "966537000952", date: d, time: "10:00", notes: "تصحيح" });
+    await submit({ phone: "966537000952", date: d, time: "13:00" });
+    const k = await asAdmin((q) => q<{ moved: boolean | null }>("select (params->>'moved')::boolean moved from public.notifications where kind = 'service_request' and params->>'number' = $1 order by created_at", [n]));
+    expect(k.rows.map((x) => !!x.moved)).toEqual([false, true]);
   });
   it("the visitor changing his own open request may keep or move his slot", async () => {
     const d = workday(24);

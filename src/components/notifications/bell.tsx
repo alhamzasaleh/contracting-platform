@@ -112,7 +112,7 @@ export function NotificationBell({ data, base, preview }: { data: Data; base: st
       case "quote_price_rise":
         return t("quote_price_rise", { number, material: s("material"), size: packSize(p), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
       case "service_request":
-        return t("service_request", { number, name: s("name"), city: s("city") });
+        return t(p.moved ? "service_request_moved" : "service_request", { number, name: s("name"), city: s("city"), when: s("date") ? `${fmt.dayMonth(s("date"))} ${s("time")}`.trim() : "" });
       case "measurement_waiting":
         return t("measurement_waiting", { number, measurement: ltr(s("measurement")), days: fmt.number(Number(p.days ?? 0)) });
       case "measurement_credit":

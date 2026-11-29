@@ -49,3 +49,16 @@ test("staff confirm a website request and open the booked survey", async ({ page
   await page.getByRole("radio", { name: "الكل" }).click();
   await expect(page.locator("#req-R-2026-001")).toContainText("أبو محمد العتيبي");
 });
+
+test("confirming on a time another visitor holds nearby warns (never blocks)", async ({ page }) => {
+  await page.goto("/dev/preview/clients/requests");
+  await page.locator("#req-R-2026-003").getByRole("button", { name: "تأكيد وحجز المعاينة" }).click();
+  const dialog = page.getByRole("dialog");
+  // R-2026-002 holds 10:00 three days from now in the sample
+  const d = new Date();
+  d.setDate(d.getDate() + 3);
+  await dialog.getByLabel("يوم المعاينة").fill(d.toISOString().slice(0, 10));
+  await dialog.getByLabel("الساعة").fill("10:30");
+  await expect(dialog.getByRole("alert")).toContainText("R-2026-002");
+  await expect(dialog.getByRole("button", { name: "تأكيد", exact: true })).toBeEnabled();
+});

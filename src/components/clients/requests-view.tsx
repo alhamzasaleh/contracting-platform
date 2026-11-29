@@ -66,8 +66,11 @@ export function RequestsView({
   onReject,
   onDelete,
   onFindPhone,
+  slotMinutes = 90,
   base = "",
 }: {
+  /** the gap between visits (booking settings) — the confirm dialog warns about held times closer than it */
+  slotMinutes?: number;
   /** «يرتبط بالعميل فلان»: the client already holding this number (same rule as the database) */
   onFindPhone?: FindPhone;
   /** /dev/preview prefix for links */
@@ -149,7 +152,7 @@ export function RequestsView({
                     <dd>{r.services.map((s) => serviceNames[s] ?? s).join(sep)}</dd>
                   </div>
                   <div className="flex flex-wrap gap-x-2">
-                    <dt className="text-muted-foreground">{t("preferred")}:</dt>
+                    <dt className="text-muted-foreground">{r.status === "rejected" ? t("askedTime") : t("preferred")}:</dt>
                     <dd className={r.status === "new" ? "font-semibold" : undefined}>{r.visit_date ? `${day(r.visit_date)}${r.visit_time ? ` — ${clock(r.visit_time)}` : ""}` : t("noDate")}</dd>
                   </div>
                   {r.notes && <p className="rounded-xl bg-surface-2 px-3 py-2 text-[14px] leading-relaxed whitespace-pre-line">{r.notes}</p>}
@@ -202,7 +205,7 @@ export function RequestsView({
         </ul>
       )}
 
-      {confirming && <ConfirmDialog row={confirming} base={base} orgName={orgName} onClose={() => setConfirming(null)} onConfirm={onConfirm} onFindPhone={onFindPhone} />}
+      {confirming && <ConfirmDialog row={confirming} others={rows} slotMinutes={slotMinutes} base={base} orgName={orgName} onClose={() => setConfirming(null)} onConfirm={onConfirm} onFindPhone={onFindPhone} />}
       {rejecting && <RejectDialog row={rejecting} onClose={() => setRejecting(null)} onReject={onReject} />}
     </div>
   );
@@ -210,6 +213,8 @@ export function RequestsView({
 
 function ConfirmDialog({
   row,
+  others,
+  slotMinutes,
   base,
   orgName,
   onClose,
@@ -217,6 +222,8 @@ function ConfirmDialog({
   onFindPhone,
 }: {
   row: ServiceRequestRow;
+  others: ServiceRequestRow[];
+  slotMinutes: number;
   base: string;
   orgName: string;
   onFindPhone?: FindPhone;
@@ -250,6 +257,11 @@ function ConfirmDialog({
     });
   const [date, setDate] = React.useState(row.visit_date && row.visit_date >= today ? row.visit_date : today);
   const [time, setTime] = React.useState(row.visit_time ?? "");
+  // warn, don't block: another visitor's held time closer than the gap on that day
+  const mins = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  const clash = time
+    ? others.find((o) => o.id !== row.id && o.status === "new" && o.visit_date === date && o.visit_time && Math.abs(mins(o.visit_time) - mins(time)) < slotMinutes)
+    : undefined;
   const [pending, startTransition] = React.useTransition();
   const [done, setDone] = React.useState<{ client: string; survey: string } | null>(null);
 
@@ -272,6 +284,13 @@ function ConfirmDialog({
           <DialogTitle>{done ? t("confirmedTitle") : t("confirmTitle", { name: row.name })}</DialogTitle>
           <DialogDescription>{done ? t("confirmedBody") : t("confirmHint")}</DialogDescription>
         </DialogHeader>
+        {!done && clash && (
+          <DialogBody className="pb-0">
+            <p role="alert" className="rounded-xl bg-warning-soft px-3 py-2 text-[14px]">
+              {t("clash", { number: ltr(clash.number), when: clock(clash.visit_time!) })}
+            </p>
+          </DialogBody>
+        )}
         {!done && existing !== undefined && (
           <DialogBody className="pb-0">
             <p className="rounded-xl bg-surface-2 px-3 py-2 text-[14px]">

@@ -21,7 +21,6 @@ function Layers() {
   const layers = ["bg-sand/25", "bg-sand/40", "bg-sand/60", "bg-sand/80"];
   return (
     <div aria-hidden className="relative mx-auto w-full max-w-[26rem]">
-      <div className="absolute -inset-6 rounded-[3rem] bg-gypsum/[0.04]" />
       <div className="relative grid gap-2.5">
         {layers.map((c, i) => (
           <div key={c} className={`h-12 rounded-2xl ${c}`} style={{ marginInlineStart: `${(3 - i) * 1.25}rem` }} />
@@ -169,7 +168,7 @@ export function SiteView({
               {services.map((s, i) => {
                 const Icon = ICONS[s.code] ?? PaintRoller;
                 return (
-                  <li key={s.code} className={`group relative overflow-hidden rounded-[1.75rem] p-7 ring-1 ring-border transition-shadow hover:shadow-lg ${i === 0 ? "flex flex-col justify-end bg-ink text-ink-foreground ring-0 sm:col-span-2 lg:col-span-1 lg:row-span-2 lg:min-h-80" : "bg-surface"}`}>
+                  <li key={s.code} className={`group relative overflow-hidden rounded-[1.75rem] p-7 ring-1 ring-border transition-shadow hover:shadow-lg ${i === 0 ? "bg-ink text-ink-foreground ring-0" : "bg-surface"}`}>
                     <span className={`flex size-12 items-center justify-center rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
                       <Icon className="size-6" strokeWidth={1.75} />
                     </span>
@@ -178,6 +177,19 @@ export function SiteView({
                   </li>
                 );
               })}
+              <li className="flex flex-col justify-between gap-6 rounded-[1.75rem] border-2 border-dashed border-border-strong p-7">
+                <div>
+                  <h3 className="text-[20px] font-extrabold">{t("svcOtherTitle")}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("svcOtherBody")}</p>
+                </div>
+                {whatsappHref && (
+                  <Button asChild variant="secondary" className="self-start">
+                    <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle /> {t("whatsapp")}
+                    </a>
+                  </Button>
+                )}
+              </li>
             </ul>
           </div>
         </section>

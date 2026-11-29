@@ -76,7 +76,9 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "quote_price_rise":
       return `عرض السعر ${s("number")} محسوب على ${money(p.from)} لـ ${s("material")} (${packSize(p)}) والسعر الحين ${money(p.to)} — ${s("percent")}%`;
     case "service_request":
-      return `طلب خدمة جديد من الموقع ${s("number")}: ${s("name")} — ${s("city")}`;
+      return p.moved
+        ? `${s("name")} غيّر موعد المعاينة في الطلب ${s("number")} إلى ${s("date")} ${s("time")}`
+        : `طلب خدمة جديد من الموقع ${s("number")}: ${s("name")} — ${s("city")} — ${s("date")} ${s("time")}`;
     case "measurement_waiting":
       return `كشف القياس ${s("measurement")} على ${s("number")} ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":

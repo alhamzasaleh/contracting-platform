@@ -361,7 +361,8 @@
       "day_end": "Surveys until",
       "slot_minutes": "Gap between visits",
       "days_ahead": "Booking window",
-      "visit_time": "Visit time"
+      "visit_time": "Visit time",
+      "visit_date": "Visit day"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -2969,8 +2970,9 @@
     "k_price_drop": "Cheaper than preferred or usual",
     "k_price_stale": "Prices not updated",
     "k_quote_price_rise": "Quote costed at a lower price",
-    "service_request": "New service request from the website {number}: {name} — {city}",
-    "k_service_request": "Service request from the website"
+    "service_request": "New website request {number}: {name} — {city} — {when}",
+    "k_service_request": "Service request from the website",
+    "service_request_moved": "{name} moved the survey time of request {number} to {when}"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -3792,11 +3794,13 @@
     "finalTitle": "Ready to start? Book your survey now.",
     "err_slotRequired": "Choose a day and time",
     "err_slotTaken": "That time was just booked. Please pick another.",
-    "err_cityInvalid": "Choose a city from the list"
+    "err_cityInvalid": "Choose a city from the list",
+    "svcOtherTitle": "Need something else?",
+    "svcOtherBody": "Tell us about your project and we'll tell you if we can help."
   },
   "requests": {
     "title": "Website requests",
-    "subtitle": "Requests sent from the company's website. Confirm one once you've agreed the visit with the client: it becomes a client and a booked survey.",
+    "subtitle": "Requests visitors booked on the company website. The time they booked is held for them until you confirm or reject it.",
     "open": "Website requests",
     "filterNew": "New ({n})",
     "filterAll": "All",
@@ -3821,7 +3825,7 @@
     "delete": "Delete",
     "waText": "Hello {name}, this is {company} about your request from our website.",
     "confirmTitle": "Confirm {name}'s request",
-    "confirmHint": "Choose the survey day you agreed with them. If their number is already a client we link it to that client and keep the client's saved location; the location they sent is kept on the survey. Otherwise a new client is created.",
+    "confirmHint": "The time the client booked is filled in; change it if you agreed another. If their number is already a client we link it and keep the client's saved location (the one they sent goes on the survey); otherwise a new client is created.",
     "visitDate": "Survey day",
     "visitTime": "Time",
     "optional": "optional",
@@ -3845,7 +3849,10 @@
     "err_error": "Couldn't save. Please try again.",
     "linksTo": "This number belongs to client «{name}»; the survey is added to them.",
     "newClient": "This number isn't a client yet; a new client will be created.",
-    "sendBooking": "Send the appointment on WhatsApp"
+    "sendBooking": "Send the appointment on WhatsApp",
+    "askedTime": "Time asked for",
+    "clash": "Heads-up: request {number} holds a nearby time ({when}) that day.",
+    "bookingSettings": "Booking settings"
   },
   "booking": {
     "citiesTitle": "Service cities",
