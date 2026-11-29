@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   "clients.manage",
   "catalogue.view",
   "catalogue.manage",
+  "catalogue.delete",
   "costs.view",
   "quotes.view",
   "quotes.manage",
@@ -76,7 +77,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
 export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
   { key: "administration", permissions: ["settings.manage", "members.manage", "audit.view"] },
   { key: "sales", permissions: ["clients.view", "clients.manage", "quotes.view", "quotes.manage", "marketers.manage"] },
-  { key: "catalogue", permissions: ["catalogue.view", "catalogue.manage", "costs.view"] },
+  { key: "catalogue", permissions: ["catalogue.view", "catalogue.manage", "catalogue.delete", "costs.view"] },
   { key: "hr", permissions: ["hr.view", "hr.manage"] },
   {
     key: "operations",

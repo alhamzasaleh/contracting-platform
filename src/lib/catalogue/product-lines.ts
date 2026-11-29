@@ -1,6 +1,7 @@
 import type { CatalogueProduct } from "@/lib/engine";
 import type { ProductCategory, PurchaseUnit } from "@/lib/supabase/database.types";
 import { CATEGORY_SPEC } from "./product-kinds";
+import type { PickedPrice } from "./supplier-price";
 
 /**
  * The owner's product model:
@@ -10,12 +11,31 @@ import { CATEGORY_SPEC } from "./product-kinds";
  * size. A brand may override the coverage only if it really differs.
  */
 
+/** One supplier's current price for a pack (costs.view): with VAT (unit_price) and before VAT. */
+export type PackPrice = {
+  id?: string;
+  supplier_id: string | null;
+  supplier_name: string | null;
+  /** with VAT */
+  unit_price: number;
+  /** before VAT */
+  price_net?: number;
+  /** typed with VAT (true) or before VAT */
+  vat_included?: boolean;
+  source_kind?: "manual" | "invoice" | "supplier_quote";
+  since: string;
+};
+
 export type LinePack = {
   id: string;
   size: number;
   label: string | null;
-  prices: { supplier_id: string | null; supplier_name: string | null; unit_price: number; since: string }[];
+  prices: PackPrice[];
+  /** the price pricing uses: the preferred supplier's, else the cheapest (pickPrice) */
   best: number | null;
+  /** which supplier and why (internal — costs.view) */
+  pick?: PickedPrice;
+  preferred_supplier_id?: string | null;
 };
 
 export type LineBrand = {
@@ -33,6 +53,8 @@ export type LineBrand = {
 export type ProductLine = {
   /** equivalence_groups.id (null = brand rows not linked to any product yet). */
   id: string | null;
+  /** MT- (its page /catalogue/products/<number>) */
+  number?: string | null;
   role: string | null;
   name: string;
   category: ProductCategory;
@@ -43,6 +65,11 @@ export type ProductLine = {
   area_m2: number | null;
   colour_specific: boolean;
   waste_percent: number | null;
+  /** technical specs (owner, Nov 2026) */
+  thickness_mm?: number | null;
+  gauge_mm?: number | null;
+  board_type?: "normal" | "moisture" | "fire" | null;
+  sheet_size?: string | null;
   brands: LineBrand[];
 };
 
@@ -85,7 +112,9 @@ export function linesToCatalogue(lines: ProductLine[]): CatalogueProduct[] {
         areaM2: line.area_m2,
         colourSpecific: line.colour_specific,
         wastePercent: line.waste_percent,
-        packs: b.packs.map((k) => ({ size: k.size, price: k.best })),
+        // which supplier a pack's price is from, only when it has one (internal; frozen in the version)
+        packs: b.packs.map((k) => ({ size: k.size, price: k.best, ...(k.pick?.source ? { supplier: k.pick.supplierName, source: k.pick.source } : {}) })),
+        specs: { thicknessMm: line.thickness_mm ?? null, gaugeMm: line.gauge_mm ?? null, boardType: line.board_type ?? null, sheetSize: line.sheet_size ?? null },
       });
     }
   }

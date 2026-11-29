@@ -227,6 +227,14 @@ export function IncludedList({ view }: { view: ClientView }) {
   const steps = STEPS[view.service];
   const stepDef = (k: string) => steps.find((s) => s.key === k);
   const hatches = Object.entries(view.features.hatches ?? {}).filter(([, c]) => c > 0);
+  const n = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : Number.isInteger(x * 10) ? 1 : 2);
+  /** «لوح 12.5 مم · مقاوم للرطوبة» / «حديد 0.5 مم» — the material the client pays for */
+  const specParts = (sp: NonNullable<ClientView["included"][number]["spec"]>) =>
+    [
+      sp.thicknessMm != null ? t("specThickness", { n: n(sp.thicknessMm) }) : null,
+      sp.boardType ? t(`specBoard_${sp.boardType}`) : null,
+      sp.gaugeMm != null ? t("specGauge", { n: n(sp.gaugeMm) }) : null,
+    ].filter((x): x is string => !!x);
   return (
     <ul className="grid gap-x-6 gap-y-1 text-[13px] leading-6 grid-cols-2">
       {view.included.map((i) => {
@@ -238,6 +246,7 @@ export function IncludedList({ view }: { view: ClientView }) {
           <li key={i.step}>
             • {tp(`step_${i.step}`)}
             {i.brand && ` — ${i.brand}`}
+            {i.spec && specParts(i.spec).length > 0 && <span> · {specParts(i.spec).join(sep)}</span>}
             {coats.length > 0 && <span className="text-doc-muted"> ({coats.join(sep)})</span>}
           </li>
         );

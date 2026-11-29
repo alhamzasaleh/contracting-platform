@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { defaultSelection, EMPTY_QUANTITIES, priceSelection, stepGauges, STEPS, type PricingContext } from "@/lib/pricing";
+import { buildSnapshot } from "@/lib/quotes";
+import { seededProducts, seededRates } from "./helpers/seed";
+
+/**
+ * Technical specs (owner, Nov 2026): each thickness / gauge is its own product line with its own
+ * prices; pricing picks the steel gauge, and the client's quote names board thickness / type and
+ * the steel gauge (never the supplier).
+ */
+const base = seededProducts();
+const cLine = base.find((p) => p.role === "c_channel")!;
+const omega = base.find((p) => p.role === "omega")!;
+const board = base.find((p) => p.role === "board_normal")!;
+// the seeded C channel / omega are 0.5 mm; a 0.4 mm C line exists too, cheaper
+const products = [
+  ...base.map((p) =>
+    p.id === cLine.id || p.id === omega.id ? { ...p, specs: { gaugeMm: 0.5 } } : p.id === board.id ? { ...p, specs: { thicknessMm: 12.5, boardType: "normal" as const } } : p,
+  ),
+  { ...cLine, id: "c-04", lineId: "line-c-04", name: "قطاع C 0.4", specs: { gaugeMm: 0.4 }, packs: cLine.packs.map((k) => ({ ...k, price: (k.price ?? 0) * 0.8 })) },
+];
+const ctx: PricingContext = { catalogue: { products, rates: seededRates() }, external: [], crew: [], vatPercent: 15 };
+const q = { ...EMPTY_QUANTITIES, ceilings: 100 };
+const metal = STEPS.gypsum.find((s) => s.key === "metal")!;
+
+describe("steel gauge in pricing", () => {
+  it("the metal step offers the gauges the catalogue has", () => {
+    expect(stepGauges(ctx.catalogue, metal)).toEqual([0.4, 0.5]);
+  });
+  it("picking 0.4 mm uses the 0.4 mm C channel (and keeps the omega that has no 0.4)", () => {
+    const sel = defaultSelection("gypsum", ctx.catalogue);
+    const at = (g: number | null) => {
+      const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: g } } };
+      return priceSelection(s, q, ctx).steps.find((x) => x.key === "metal")!.used;
+    };
+    expect(at(0.4).find((u) => u.role === "c_channel")?.product?.id).toBe("c-04");
+    expect(at(0.4).find((u) => u.role === "omega")?.product?.id).toBe(omega.id);
+    expect(at(0.5).find((u) => u.role === "c_channel")?.product?.id).toBe(cLine.id);
+  });
+});
+
+describe("the client's quote names the specs", () => {
+  it("board thickness and type, and the steel gauge, travel with the included steps", () => {
+    const sel = defaultSelection("gypsum", ctx.catalogue);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
+    const snap = buildSnapshot(s, q, priceSelection(s, q, ctx), { discountPercent: 0, method: "unit", estimated: false, vatPercent: 15, catalogue: ctx.catalogue });
+    const inc = (k: string) => snap.clientView.included.find((i) => i.step === k);
+    expect(inc("board_normal")?.spec).toEqual({ thicknessMm: 12.5, boardType: "normal" });
+    expect(inc("metal")?.spec).toEqual({ gaugeMm: 0.5 });
+  });
+});

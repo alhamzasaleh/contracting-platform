@@ -5,25 +5,43 @@ import type { SystemItem } from "@/components/catalogue/systems-view";
 import { can, type SessionContext } from "@/lib/auth/session";
 import type { CatalogueData } from "@/lib/engine";
 import { CATEGORY_SPEC } from "@/lib/catalogue/product-kinds";
-import { linesToCatalogue, type LineBrand, type ProductLine } from "@/lib/catalogue/product-lines";
+import { linesToCatalogue, type LineBrand, type PackPrice, type ProductLine } from "@/lib/catalogue/product-lines";
+import { pickPrice } from "@/lib/catalogue/supplier-price";
 import { createClient } from "@/lib/supabase/server";
 
 const n = (v: unknown) => (v == null ? null : Number(v));
+
+type CurrentPriceRow = {
+  id: string | null;
+  product_id: string;
+  pack_id: string | null;
+  supplier_id: string | null;
+  unit_price: number;
+  price_net: number | null;
+  vat_included: boolean | null;
+  source_kind: PackPrice["source_kind"] | null;
+  effective_from: string;
+};
 
 export async function loadProducts(session: SessionContext) {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const seeCosts = can(session, "costs.view");
-  const [{ data: products }, { data: packs }, { data: brands }, { data: groups }, { data: suppliers }, { data: prices }] = await Promise.all([
+  const vatRegistered = !!session.organization.vat_number;
+  const [{ data: products }, { data: packs }, { data: brands }, { data: groups }, { data: suppliers }, { data: prices }, { data: preferred }] = await Promise.all([
     supabase.from("products").select("*").eq("organization_id", orgId).order("is_active", { ascending: false }).order("name"),
     supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId).order("size", { ascending: false }),
     supabase.from("brands").select("id, name, is_active, families").eq("organization_id", orgId).order("name"),
     supabase.from("equivalence_groups").select("id, role, name").eq("organization_id", orgId).order("name"),
     supabase.from("suppliers").select("id, name, is_active").eq("organization_id", orgId).order("name"),
     seeCosts
-      ? supabase.from("product_current_prices").select("product_id, pack_id, supplier_id, unit_price, effective_from").eq("organization_id", orgId)
-      : Promise.resolve({ data: [] as { product_id: string; pack_id: string | null; supplier_id: string | null; unit_price: number; effective_from: string }[] }),
+      ? supabase.from("product_current_prices").select("id, product_id, pack_id, supplier_id, unit_price, price_net, vat_included, source_kind, effective_from").eq("organization_id", orgId)
+      : Promise.resolve({ data: [] as CurrentPriceRow[] }),
+    seeCosts
+      ? supabase.from("pack_preferred_suppliers").select("pack_id, supplier_id").eq("organization_id", orgId)
+      : Promise.resolve({ data: [] as { pack_id: string; supplier_id: string }[] }),
   ]);
+  const preferredOf = new Map((preferred ?? []).map((x) => [x.pack_id, x.supplier_id]));
   const brandName = new Map((brands ?? []).map((b) => [b.id, b.name]));
   const group = new Map((groups ?? []).map((g) => [g.id, g]));
   const supplierName = new Map((suppliers ?? []).map((s) => [s.id, s.name]));
@@ -54,16 +72,26 @@ export async function loadProducts(session: SessionContext) {
       packs: (packs ?? [])
         .filter((k) => k.product_id === p.id)
         .map((k) => {
-          const list = (prices ?? [])
+          const list: PackPrice[] = (prices ?? [])
             .filter((x) => x.pack_id === k.id)
             .map((x) => ({
+              id: x.id ?? undefined,
               supplier_id: x.supplier_id,
               supplier_name: x.supplier_id ? (supplierName.get(x.supplier_id) ?? "—") : null,
               unit_price: Number(x.unit_price),
+              price_net: Number(x.price_net ?? x.unit_price),
+              vat_included: x.vat_included ?? true,
+              source_kind: x.source_kind ?? "manual",
               since: x.effective_from,
             }))
             .sort((a, b) => a.unit_price - b.unit_price);
-          return { id: k.id, size: Number(k.size), label: k.label, prices: list, best: list[0]?.unit_price ?? null };
+          const preferredId = preferredOf.get(k.id) ?? null;
+          const pick = pickPrice(
+            list.map((x) => ({ supplierId: x.supplier_id, supplierName: x.supplier_name, gross: x.unit_price, net: x.price_net ?? x.unit_price, since: x.since })),
+            preferredId,
+            vatRegistered,
+          );
+          return { id: k.id, size: Number(k.size), label: k.label, prices: list, best: pick.price, pick, preferred_supplier_id: preferredId };
         }),
     };
   });
@@ -100,6 +128,7 @@ export async function loadProductLines(session: SessionContext) {
     const category = g.category ?? first?.category ?? "other";
     return {
       id: g.id,
+      number: g.number ?? null,
       role: g.role,
       name: g.name,
       category,
@@ -110,6 +139,10 @@ export async function loadProductLines(session: SessionContext) {
       area_m2: n(g.area_m2),
       colour_specific: g.colour_specific,
       waste_percent: n(g.waste_percent),
+      thickness_mm: n(g.thickness_mm),
+      gauge_mm: n(g.gauge_mm),
+      board_type: g.board_type ?? null,
+      sheet_size: g.sheet_size ?? null,
       brands: products.filter((p) => p.group_id === g.id).map(brandOf),
     };
   });

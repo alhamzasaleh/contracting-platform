@@ -1,0 +1,157 @@
+import type { LinePack, ProductLine } from "@/lib/catalogue/product-lines";
+import { pickPrice } from "@/lib/catalogue/supplier-price";
+import type { MaterialPageData, PriceHistoryRow, SupplierPageData } from "@/lib/data/supplier-prices";
+
+/** Supplier prices for the design preview: one paint line, two brands, three suppliers. */
+
+const SUP = [
+  { id: "sp1", number: "SU-2026-001", name: "مؤسسة الدهانات الحديثة" },
+  { id: "sp2", number: "SU-2026-002", name: "مستودع مواد البناء" },
+  { id: "sp3", number: "SU-2026-003", name: "شركة الألوان المتحدة" },
+];
+const name = (id: string | null) => SUP.find((s) => s.id === id)?.name ?? null;
+
+const price = (supplier_id: string | null, gross: number, since: string, source_kind: "manual" | "invoice" | "supplier_quote" = "manual") => ({
+  supplier_id,
+  supplier_name: name(supplier_id),
+  unit_price: gross,
+  price_net: Math.round((gross / 1.15) * 100) / 100,
+  vat_included: true,
+  source_kind,
+  since,
+});
+
+function pack(id: string, size: number, label: string, prices: ReturnType<typeof price>[], preferred: string | null): LinePack {
+  const pick = pickPrice(
+    prices.map((p) => ({ supplierId: p.supplier_id, supplierName: p.supplier_name, gross: p.unit_price, net: p.price_net, since: p.since })),
+    preferred,
+    false,
+  );
+  return { id, size, label, prices: [...prices].sort((a, b) => a.unit_price - b.unit_price), best: pick.price, pick, preferred_supplier_id: preferred };
+}
+
+const LINE: ProductLine = {
+  id: "g-wall",
+  role: "wall_finish",
+  name: "دهان جدران داخلي مطفي",
+  category: "finish_paint",
+  unit: "L",
+  coverage_per_unit: 8,
+  length_m: null,
+  contents_per_pack: null,
+  area_m2: null,
+  colour_specific: true,
+  waste_percent: 5,
+  brands: [
+    {
+      id: "p-jotun",
+      brand_id: "b-jotun",
+      brand: "جوتن Jotun",
+      name: "فينوماستيك مطفي",
+      coverage_per_unit: null,
+      is_active: true,
+      packs: [
+        pack("k-j18", 18, "18 لتر", [price("sp1", 185, "2026-11-20", "invoice"), price("sp2", 176, "2026-11-12", "supplier_quote"), price("sp3", 181, "2026-10-30")], "sp1"),
+        pack("k-j4", 4, "4 لتر", [price("sp1", 48, "2026-11-20")], null),
+      ],
+    },
+    {
+      id: "p-jazeera",
+      brand_id: "b-jazeera",
+      brand: "الجزيرة Al-Jazeera",
+      name: "دهان جدران مطفي",
+      coverage_per_unit: 7,
+      is_active: true,
+      packs: [pack("k-z18", 18, "18 لتر", [price("sp2", 165, "2026-11-12"), price(null, 170, "2026-09-01")], null)],
+    },
+  ],
+};
+
+const hist = (id: string, pack_id: string, supplier_id: string | null, gross: number, since: string, source: PriceHistoryRow["source"] = "manual", purchase: string | null = null): PriceHistoryRow => ({
+  id,
+  pack_id,
+  supplier_id,
+  supplier: name(supplier_id),
+  gross,
+  net: Math.round((gross / 1.15) * 100) / 100,
+  vat_included: true,
+  since,
+  source,
+  purchase,
+  note: null,
+  created_at: `${since}T10:00:00Z`,
+});
+
+export const SAMPLE_PRICE_HISTORY: PriceHistoryRow[] = [
+  hist("h1", "k-j18", "sp1", 185, "2026-11-20", "invoice", "PO-2026-014"),
+  hist("h2", "k-j18", "sp2", 176, "2026-11-12", "supplier_quote"),
+  hist("h3", "k-j18", "sp3", 181, "2026-10-30"),
+  hist("h4", "k-j18", "sp1", 180, "2026-09-15"),
+  hist("h5", "k-j18", "sp2", 172, "2026-08-01"),
+  hist("h6", "k-j18", "sp1", 175, "2026-06-10"),
+  hist("h7", "k-j4", "sp1", 48, "2026-11-20"),
+  hist("h8", "k-z18", "sp2", 165, "2026-11-12"),
+  hist("h9", "k-z18", null, 170, "2026-09-01"),
+];
+
+export const SAMPLE_MATERIAL_PAGE: MaterialPageData = {
+  line: { ...LINE, number: "MT-2026-004", thickness_mm: null, gauge_mm: null, board_type: null, sheet_size: null },
+  history: SAMPLE_PRICE_HISTORY,
+  suppliers: SUP,
+  canManage: true,
+  canDelete: true,
+  canSeeCosts: true,
+};
+
+/** a board line: its specs show as chips */
+export const SAMPLE_BOARD_PAGE: MaterialPageData = {
+  line: {
+    id: "g-board-m",
+    role: "board_moisture",
+    name: "لوح جبس مقاوم للرطوبة",
+    category: "gypsum_board",
+    unit: "sheet",
+    coverage_per_unit: null,
+    length_m: null,
+    contents_per_pack: null,
+    area_m2: 2.88,
+    colour_specific: false,
+    waste_percent: 5,
+    brands: [
+      {
+        id: "p-knauf-m",
+        brand_id: "b-knauf",
+        brand: "كناوف Knauf",
+        name: "لوح مقاوم للرطوبة",
+        coverage_per_unit: null,
+        is_active: true,
+        packs: [pack("k-km", 1, "لوح", [price("sp2", 30, "2026-11-10"), price("sp3", 31.5, "2026-11-01")], null)],
+      },
+    ],
+    number: "MT-2026-011",
+    thickness_mm: 12.5,
+    gauge_mm: null,
+    board_type: "moisture",
+    sheet_size: "120x240",
+  },
+  history: [],
+  suppliers: SUP,
+  canManage: true,
+  canDelete: false,
+  canSeeCosts: true,
+};
+
+export const SAMPLE_SUPPLIER_PAGE: SupplierPageData = {
+  supplier: { id: "sp1", number: "SU-2026-001", name: "مؤسسة الدهانات الحديثة", contact_name: "أبو خالد", phone: "966551112233", vat_number: "310000000000003", city: "الرياض", notes: null, is_active: true },
+  items: [
+    { pack_id: "k-j18", product_id: "p-jotun", line_number: "MT-2026-004", line: LINE.name, brand: "جوتن Jotun", size: 18, unit: "L", label: "18 لتر", gross: 185, net: 160.87, since: "2026-11-20", source: "invoice", preferred: true, cheapest: 176 },
+    { pack_id: "k-j4", product_id: "p-jotun", line_number: "MT-2026-004", line: LINE.name, brand: "جوتن Jotun", size: 4, unit: "L", label: "4 لتر", gross: 48, net: 41.74, since: "2026-11-20", source: "manual", preferred: false, cheapest: 48 },
+  ],
+  history: SAMPLE_PRICE_HISTORY.filter((h) => h.supplier_id === "sp1"),
+  packs: [
+    { pack_id: "k-j18", product_id: "p-jotun", line: LINE.name, brand: "جوتن Jotun", size: 18, unit: "L", label: "18 لتر" },
+    { pack_id: "k-j4", product_id: "p-jotun", line: LINE.name, brand: "جوتن Jotun", size: 4, unit: "L", label: "4 لتر" },
+    { pack_id: "k-z18", product_id: "p-jazeera", line: LINE.name, brand: "الجزيرة Al-Jazeera", size: 18, unit: "L", label: "18 لتر" },
+  ],
+  canManage: true,
+};

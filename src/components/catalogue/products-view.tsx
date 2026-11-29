@@ -40,20 +40,10 @@ import {
   type PurchaseUnit,
 } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
+import type { LinePack } from "@/lib/catalogue/product-lines";
 import { SwitchField } from "./services-view";
 
-export type ProductPack = {
-  id: string;
-  size: number;
-  label: string | null;
-  prices: {
-    supplier_id: string | null;
-    supplier_name: string | null;
-    unit_price: number;
-    since: string;
-  }[];
-  best: number | null;
-};
+export type ProductPack = LinePack;
 
 export type ProductItem = {
   id: string;

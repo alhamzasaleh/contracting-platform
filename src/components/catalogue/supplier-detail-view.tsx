@@ -1,0 +1,198 @@
+"use client";
+import { ArrowRight, History, Plus, Star } from "lucide-react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { DocNo } from "@/components/doc-no";
+import { useFormatter } from "@/components/formatter-provider";
+import { FormDialog, NumberInput, bool, str, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { ActionResult } from "@/lib/actions";
+import type { SupplierPageData } from "@/lib/data/supplier-prices";
+import { displayPhone } from "@/components/clients/clients-view";
+import { SourceText } from "./material-detail-view";
+import { SwitchField } from "./services-view";
+
+type Act = (i: Record<string, unknown>) => Promise<ActionResult>;
+
+/** /catalogue/suppliers/<SU-…>: what he sells now and at what price, his price history, and adding / updating a price. */
+export function SupplierDetailView({ data, actions, base = "" }: { data: SupplierPageData; actions?: { addPrice?: Act; setPreferred?: Act }; base?: string }) {
+  const t = useTranslations("catalogue");
+  const tc = useTranslations("common");
+  const { fmt } = useFormatter();
+  const unitText = useUnitText();
+  const { run, pending, fieldText } = useActionRunner();
+  const { supplier: s } = data;
+  const [adding, setAdding] = React.useState<string | "pick" | null>(null);
+  const [historyOf, setHistoryOf] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const qn = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
+  const packText = (k: { line: string; brand: string | null; size: number; unit: string; label: string | null }) =>
+    `${k.line} — ${k.brand ?? t("genericBrand")} · ${k.label ?? `${qn(k.size)} ${unitText(k.unit)}`}`;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+
+  function dialog() {
+    if (!adding) return null;
+    const fixed = adding !== "pick" ? data.packs.find((k) => k.pack_id === adding) : undefined;
+    return (
+      <FormDialog
+        open
+        onOpenChange={(v) => !v && (setAdding(null), setErrors({}))}
+        title={fixed ? t("updateSupplierPrice") : t("addSupplierPrice")}
+        description={fixed ? packText(fixed) : s.name}
+        pending={pending}
+        onSubmit={(fd) =>
+          run(
+            actions?.addPrice &&
+              (() =>
+                actions.addPrice!({
+                  pack_id: fixed?.pack_id ?? str(fd, "pack_id"),
+                  supplier_id: s.id,
+                  price: str(fd, "price"),
+                  vat_included: bool(fd, "vat_included"),
+                  effective_from: str(fd, "effective_from") || undefined,
+                  note: str(fd, "note") || null,
+                })),
+            { onSuccess: () => (setAdding(null), setErrors({})), onFieldErrors: setErrors },
+          )
+        }
+      >
+        {!fixed && (
+          <Field id="sp-pack" label={t("material")} error={errors.pack_id ? tc("required") : undefined}>
+            <NativeSelect name="pack_id" defaultValue="" required>
+              <option value="" disabled>
+                {t("pickPack")}
+              </option>
+              {data.packs.map((k) => (
+                <option key={k.pack_id} value={k.pack_id}>
+                  {packText(k)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
+        <div className="field-row grid gap-4 sm:grid-cols-2">
+          <Field id="sp-price" label={t("price")} error={fieldText(errors.price)}>
+            <NumberInput name="price" suffix={t("sar")} required />
+          </Field>
+          <Field id="sp-date" label={t("priceDate")} error={errors.effective_from ? t("futureDate") : undefined}>
+            <Input type="date" name="effective_from" defaultValue={today} max={today} dir="ltr" />
+          </Field>
+        </div>
+        <Field id="sp-vat" label={t("vatIncluded")} hint={t("vatIncludedHint")}>
+          <SwitchField name="vat_included" defaultChecked />
+        </Field>
+        <Field id="sp-note" label={t("priceNote")} optional={tc("optional")}>
+          <Input name="note" maxLength={500} />
+        </Field>
+      </FormDialog>
+    );
+  }
+
+  return (
+    <div className="grid gap-6">
+      <section className="grid gap-1.5 rounded-3xl border border-border bg-surface p-5">
+        <Link href={`${base}/catalogue/suppliers`} className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-primary">
+          <ArrowRight className="size-4 ltr:rotate-180" /> {t("tabSuppliers")}
+        </Link>
+        <p className="text-[12px] text-muted-foreground">
+          <DocNo>{s.number}</DocNo>
+        </p>
+        <h2 className="flex flex-wrap items-center gap-2 text-[22px] font-bold">
+          {s.name} {!s.is_active && <Badge tone="warning">{t("inactive")}</Badge>}
+        </h2>
+        <p className="flex flex-wrap gap-x-3 text-[14px] text-muted-foreground">
+          {s.contact_name && <span>{s.contact_name}</span>}
+          {s.phone && <span className="ltr-inline font-latin">{displayPhone(s.phone)}</span>}
+          {s.city && <span>{s.city}</span>}
+          {s.vat_number && <span className="font-latin">{t("vatNo", { n: s.vat_number })}</span>}
+        </p>
+      </section>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <CardTitle>{t("supplierItems")}</CardTitle>
+          {data.canManage && data.packs.length > 0 && (
+            <Button size="sm" onClick={() => setAdding("pick")}>
+              <Plus /> {t("addSupplierPrice")}
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="px-0 sm:px-0">
+          {data.items.length === 0 ? (
+            <EmptyState title={t("supplierNoItems")} description={t("supplierNoItemsHint")} />
+          ) : (
+            <ul className="divide-y divide-border">
+              {data.items.map((it) => (
+                <li key={it.pack_id} className="grid gap-1 px-5 py-3" data-testid="supplier-item">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="min-w-0">
+                      {it.line_number ? (
+                        <Link href={`${base}/catalogue/products/${encodeURIComponent(it.line_number)}`} className="font-medium hover:text-primary hover:underline">
+                          {packText(it)}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{packText(it)}</span>
+                      )}
+                      {it.preferred && (
+                        <Badge tone="primary" className="ms-2">
+                          <Star className="size-3" /> {t("preferredTag")}
+                        </Badge>
+                      )}
+                    </span>
+                    <span className="font-latin tabular-nums">
+                      {fmt.money(it.gross)} <span className="text-[12px] text-muted-foreground">({t("beforeVat", { v: fmt.money(it.net) })})</span>
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                    <span>
+                      {fmt.date(it.since)} · {t(`priceSource_${it.source}`)}
+                      {it.gross > it.cheapest && <> · {t("cheaperElsewhere", { v: fmt.money(it.gross - it.cheapest) })}</>}
+                      {it.gross <= it.cheapest && <> · {t("cheapestNow")}</>}
+                    </span>
+                    <span className="flex flex-wrap gap-1">
+                      <Button size="sm" variant="ghost" aria-expanded={historyOf === it.pack_id} onClick={() => setHistoryOf(historyOf === it.pack_id ? null : it.pack_id)}>
+                        <History /> {t("priceHistory")}
+                      </Button>
+                      {data.canManage && (
+                        <Button size="sm" variant="secondary" onClick={() => setAdding(it.pack_id)}>
+                          {t("updateSupplierPrice")}
+                        </Button>
+                      )}
+                      {data.canManage && !it.preferred && (
+                        <Button size="sm" variant="ghost" onClick={() => run(actions?.setPreferred && (() => actions.setPreferred!({ pack_id: it.pack_id, supplier_id: s.id })))}>
+                          <Star /> {t("makePreferred")}
+                        </Button>
+                      )}
+                    </span>
+                  </div>
+                  {historyOf === it.pack_id && (
+                    <ul className="mt-1 divide-y divide-border rounded-xl bg-surface-sunken/40 text-[13px]" data-testid="price-history">
+                      {data.history
+                        .filter((h) => h.pack_id === it.pack_id)
+                        .map((h) => (
+                          <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-2">
+                            <span>
+                              <span className="font-latin">{fmt.date(h.since)}</span> · <SourceText row={h} />
+                            </span>
+                            <span className="font-latin tabular-nums">{fmt.money(h.gross)}</span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+      {dialog()}
+    </div>
+  );
+}

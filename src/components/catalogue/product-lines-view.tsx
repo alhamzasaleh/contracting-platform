@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { useSpecText } from "./material-detail-view";
 import { AlertTriangle, Boxes, EyeOff, PaintBucket, Pencil, Plus, Search, Sparkles, Tag, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -49,7 +51,10 @@ export function ProductLinesView({
   canSeeCosts,
   actions,
   datasheetSample,
+  base = "",
 }: {
+  /** link prefix (design preview: /dev/preview) */
+  base?: string;
   /** design preview only */
   datasheetSample?: DatasheetResult;
   lines: ProductLine[];
@@ -62,6 +67,8 @@ export function ProductLinesView({
 }) {
   const t = useTranslations("engine");
   const tc = useTranslations("common");
+  const tCat = useTranslations("catalogue");
+  const specText = useSpecText();
   const { fmt } = useFormatter();
   const { run, pending, fieldText } = useActionRunner();
   const [family, setFamily] = React.useState<ProductFamily>("paint");
@@ -173,6 +180,10 @@ export function ProductLinesView({
                   colour_specific: kind === "coverage" ? bool(fd, "colour_specific") : false,
                   waste_percent: str(fd, "waste_percent"),
                   ...(l ? {} : { role: str(fd, "role") || null }),
+                  ...(kind === "board"
+                    ? { thickness_mm: str(fd, "thickness_mm"), board_type: str(fd, "board_type") || null, sheet_size: str(fd, "sheet_size") || null }
+                    : {}),
+                  ...(kind === "bar" ? { gauge_mm: str(fd, "gauge_mm") } : {}),
                 })),
             {
               onFieldErrors: (e) => setErrors(e.coverage_per_unit ? { ...e, ref_area: e.coverage_per_unit } : e),
@@ -238,9 +249,41 @@ export function ProductLinesView({
             </Field>
           )}
           {kind === "bar" && (
-            <Field id="ln-len" label={t("length")} error={fieldText(errors.length_m)}>
-              <NumberInput name="length_m" defaultValue={l?.length_m ?? 3} suffix="m" />
-            </Field>
+            <div className="field-row grid gap-4 sm:grid-cols-2">
+              <Field id="ln-len" label={t("length")} error={fieldText(errors.length_m)}>
+                <NumberInput name="length_m" defaultValue={l?.length_m ?? 3} suffix="m" />
+              </Field>
+              <Field id="ln-gauge" label={t("gauge")} error={fieldText(errors.gauge_mm)}>
+                <NumberInput name="gauge_mm" defaultValue={l?.gauge_mm ?? ""} suffix="mm" />
+              </Field>
+            </div>
+          )}
+          {kind === "board" && (
+            <div className="field-row grid gap-4 sm:grid-cols-3">
+              <Field id="ln-thick" label={t("thickness")} error={fieldText(errors.thickness_mm)}>
+                <NumberInput name="thickness_mm" defaultValue={l?.thickness_mm ?? 12.5} suffix="mm" />
+              </Field>
+              <Field id="ln-btype" label={t("boardType")}>
+                <NativeSelect name="board_type" defaultValue={l?.board_type ?? ""}>
+                  <option value="">{t("noSpec")}</option>
+                  {(["normal", "moisture", "fire"] as const).map((b) => (
+                    <option key={b} value={b}>
+                      {tCat(`boardType_${b}`)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field id="ln-sheet" label={t("sheetSize")}>
+                <NativeSelect name="sheet_size" defaultValue={l?.sheet_size ?? "120x240"}>
+                  <option value="">{t("noSpec")}</option>
+                  {["120x240", "120x300"].map((x) => (
+                    <option key={x} value={x}>
+                      {x.replace("x", "×")}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+            </div>
           )}
           {kind === "contents" && (
             <Field id="ln-cont" label={t(`contents_${CATEGORY_SPEC[cat].contents}`)} error={fieldText(errors.contents_per_pack)}>
@@ -511,9 +554,20 @@ export function ProductLinesView({
             <section key={l.id ?? l.name} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
               <header className="flex items-start justify-between gap-3 border-b border-border bg-surface-sunken/50 px-5 py-3">
                 <div className="min-w-0">
-                  <h3 className="text-[16px] font-bold">{l.name}</h3>
+                  <h3 className="text-[16px] font-bold">
+                    {l.number ? (
+                      <Link href={`${base}/catalogue/products/${encodeURIComponent(l.number)}`} className="hover:text-primary hover:underline">
+                        {l.name}
+                      </Link>
+                    ) : (
+                      l.name
+                    )}
+                  </h3>
                   <p className="text-[13px] text-muted-foreground">{spec(l) ?? t("specMissing")}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {specText(l).map((x) => (
+                      <Badge key={x}>{x}</Badge>
+                    ))}
                     {l.colour_specific && <Badge tone="info">{t("perColour")}</Badge>}
                     {l.waste_percent != null && <Badge tone="warning">{t("wasteBadge", { n: qn(l.waste_percent) })}</Badge>}
                     {missing.map((m) => (

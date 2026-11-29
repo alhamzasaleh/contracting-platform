@@ -98,7 +98,8 @@ export const STEPS: Record<ServiceKind, StepDef[]> = {
   ],
 };
 
-export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean };
+/** gaugeMm: the steel gauge for the metal step (lines of other gauges are left out; parts with no gauge stay) */
+export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null };
 
 export type Labour =
   | { source: "rates" }
@@ -192,6 +193,13 @@ export function stepLines(c: CatalogueData, step: StepDef): { lineId: string; na
   return [...seen].map(([lineId, name]) => ({ lineId, name }));
 }
 
+/** Steel gauges the catalogue offers for a step's parts (the metal step), smallest first. */
+export function stepGauges(c: CatalogueData, step: StepDef): number[] {
+  const set = new Set<number>();
+  for (const role of step.roles) for (const p of productsFor(c, role)) if (p.specs?.gaugeMm != null) set.add(p.specs.gaugeMm);
+  return [...set].sort((a, b) => a - b);
+}
+
 /** Brands available for a step (in its chosen product line). */
 export function stepBrands(c: CatalogueData, step: StepDef, lineId: string | null): (string | null)[] {
   const roles = step.brandOnly ? step.roles : [step.roles[0]];
@@ -237,6 +245,11 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
 function choose(c: CatalogueData, role: string, step: StepDef, choice: StepChoice): CatalogueProduct | undefined {
   let list = productsFor(c, role);
   if (!step.brandOnly && choice.lineId) list = list.filter((p) => p.lineId === choice.lineId);
+  // the chosen steel gauge, for the parts that come in that gauge (rods, hangers… have none)
+  if (step.brandOnly && choice.gaugeMm != null) {
+    const same = list.filter((p) => p.specs?.gaugeMm === choice.gaugeMm);
+    if (same.length) list = same;
+  }
   return (
     list.find((p) => p.brand === choice.brand && priced(p)) ??
     list.find((p) => p.brand === choice.brand) ??

@@ -1,5 +1,6 @@
 "use client";
 import { Pencil, Plus, Store } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { FormDialog, bool, str, useActionRunner } from "@/components/forms/form-kit";
@@ -13,6 +14,8 @@ import { SwitchField } from "./services-view";
 
 export type Supplier = {
   id: string;
+  /** SU- (its page /catalogue/suppliers/<number>) */
+  number?: string;
   name: string;
   contact_name: string | null;
   phone: string | null;
@@ -25,10 +28,15 @@ export type Supplier = {
 export function SuppliersView({
   suppliers,
   canManage,
+  canSeeCosts = false,
+  base = "",
   onSave,
 }: {
   suppliers: Supplier[];
   canManage: boolean;
+  /** his page (prices) needs costs.view */
+  canSeeCosts?: boolean;
+  base?: string;
   onSave?: (i: Record<string, unknown>) => Promise<ActionResult>;
 }) {
   const t = useTranslations();
@@ -129,7 +137,15 @@ export function SuppliersView({
                 <Store className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold">{s.name}</p>
+                <p className="truncate text-[15px] font-bold">
+                  {s.number && canSeeCosts ? (
+                    <Link href={`${base}/catalogue/suppliers/${encodeURIComponent(s.number)}`} className="hover:text-primary hover:underline">
+                      {s.name}
+                    </Link>
+                  ) : (
+                    s.name
+                  )}
+                </p>
                 <p className="flex flex-wrap gap-1.5 text-[13px] text-muted-foreground">
                   {s.contact_name && <span>{s.contact_name}</span>}
                   {s.phone && <span className="ltr-inline">{s.phone}</span>}

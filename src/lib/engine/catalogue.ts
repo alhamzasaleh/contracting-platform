@@ -32,8 +32,12 @@ export type CatalogueProduct = {
   colourSpecific: boolean;
   wastePercent: number | null;
   /** Pack sizes with the price to use (preferred supplier or cheapest); null = no price yet. */
-  packs: { size: number; price: number | null }[];
+  packs: { size: number; price: number | null; supplier?: string | null; source?: "preferred" | "cheapest" | "only" | null }[];
+  /** technical specs of its product line (owner, Nov 2026) — named in the client's quote */
+  specs?: ProductSpecs;
 };
+
+export type ProductSpecs = { thicknessMm?: number | null; gaugeMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null; sheetSize?: string | null };
 
 export type CatalogueData = {
   products: CatalogueProduct[];

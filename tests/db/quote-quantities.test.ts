@@ -8,7 +8,7 @@ import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDataba
 let owner: string, buyer: string, nobody: string, ownerB: string, org: string, version: string;
 
 const LIST = [
-  { key: "ext_finish_لون 1", label: "بروفايل / تكسير — جوتن (لون 1)", brand: "جوتن", colour: "لون 1", packs: [{ size: 18, count: 2 }, { size: 4, count: 1 }], qty: 3, unit: "pack", leftover: 2.5, cost: 405, productId: "p1" },
+  { key: "ext_finish_لون 1", label: "بروفايل / تكسير — جوتن (لون 1)", brand: "جوتن", colour: "لون 1", packs: [{ size: 18, count: 2, supplier: "مورد سري", source: "preferred" }, { size: 4, count: 1, supplier: "مورد سري", source: "cheapest" }], qty: 3, unit: "pack", leftover: 2.5, cost: 405, productId: "p1" },
   { key: "screws", label: "براغي", brand: null, colour: null, packs: [], qty: 7, unit: "box", leftover: null, cost: 245, productId: "p2" },
 ];
 const LINES = [
@@ -52,6 +52,8 @@ describe("quote_version_quantities", () => {
     const out = r.rows[0].r;
     const text = JSON.stringify(out);
     expect(text).not.toMatch(/cost|price|unitPrice|inputs|405|245|180|220|110|"35"/i);
+    // which supplier a pack was priced from is purchasing information (costs.view) — never here
+    expect(text).not.toMatch(/supplier|source|مورد سري/);
     expect(out.items).toEqual([
       { key: "ext_finish_لون 1", label: "بروفايل / تكسير — جوتن (لون 1)", brand: "جوتن", colour: "لون 1", packs: [{ size: 18, count: 2 }, { size: 4, count: 1 }], qty: 3, unit: "pack", leftover: 2.5, productId: "p1" },
       { key: "screws", label: "براغي", brand: null, colour: null, packs: [], qty: 7, unit: "box", leftover: null, productId: "p2" },

@@ -8,6 +8,7 @@ import type { Line } from "@/lib/engine";
 import { FORMULA_KEYS } from "@/lib/engine/formula-keys";
 import { buyParts } from "@/lib/quotes/materials";
 import { useUnitText } from "@/components/forms/form-kit";
+import type { LineSupplier } from "@/lib/catalogue/supplier-price";
 import { useBuyText } from "@/components/quotes/buy-text";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +57,16 @@ export function Kpi({
   );
 }
 
-export function LinesTable({ lines, explain }: { lines: Line[]; explain: (role: string) => string[] }) {
+export function LinesTable({
+  lines,
+  explain,
+  suppliers,
+}: {
+  lines: Line[];
+  explain: (role: string) => string[];
+  /** the supplier(s) each material line was priced from (costs.view screens only) */
+  suppliers?: (l: Line) => LineSupplier[];
+}) {
   const t = useTranslations("engine");
   const { fmt } = useFormatter();
   const tf = useTranslations("formulas");
@@ -76,6 +86,14 @@ export function LinesTable({ lines, explain }: { lines: Line[]; explain: (role: 
     fmt.number(x, Number.isInteger(x) ? 0 : Number.isInteger(x * 10) ? 1 : 2);
 
   const buyText = useBuyText();
+  const tc = useTranslations("catalogue");
+  /** «المورد: فلان (مفضّل) · فلان (الأرخص)» — internal only */
+  const supplierLabel = (list: LineSupplier[]) =>
+    list.length
+      ? tc("lineSupplier", {
+          list: list.map((x) => `${x.supplier ?? tc("noSupplier")} (${tc(`source_${x.source}`)})`).join(" · "),
+        })
+      : null;
   const unitText = useUnitText();
   /** materials: «2 عبوة × 18 لتر + 1 عبوة × 4 لتر» (count per pack size, with units); labour: quantity */
   function purchase(l: Line) {
@@ -127,6 +145,11 @@ export function LinesTable({ lines, explain }: { lines: Line[]; explain: (role: 
                             <span> · {t("needShort", { n: trim(l.need), unit: unitText(l.needUnit) })}</span>
                           )}
                           {l.zone && <Badge className="ms-2">{zoneName(l.zone)}</Badge>}
+                          {l.group === "material" && suppliers && supplierLabel(suppliers(l)) && (
+                            <span className="block" data-testid="line-supplier">
+                              {supplierLabel(suppliers(l))}
+                            </span>
+                          )}
                           {l.cost === 0 && !l.key.startsWith("missing_") && (
                             <Badge tone="warning" className="ms-2">
                               {t("noPriceLine")}

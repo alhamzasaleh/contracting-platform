@@ -152,6 +152,8 @@ export type MaterialRow = OrgRow & Upd & {
 };
 
 export type SupplierRow = OrgRow & Upd & {
+  /** SU- (given by the database) */
+  number: string;
   name: string;
   contact_name: string | null;
   phone: string | null;
@@ -269,6 +271,8 @@ export type PurchaseUnit = (typeof PURCHASE_UNITS)[number];
 
 export type BrandRow = OrgRow & Upd & { name: string; is_active: boolean; families: ProductFamily[] };
 export type EquivalenceGroupRow = OrgRow & Upd & {
+  /** MT- (given by the database) */
+  number: string;
   role: string;
   name: string;
   description: string | null;
@@ -280,6 +284,11 @@ export type EquivalenceGroupRow = OrgRow & Upd & {
   area_m2: number | null;
   colour_specific: boolean;
   waste_percent: number | null;
+  /** technical specs (owner, Nov 2026): each thickness / size is its own line */
+  thickness_mm?: number | null;
+  gauge_mm?: number | null;
+  board_type?: "normal" | "moisture" | "fire" | null;
+  sheet_size?: string | null;
 };
 export type ProductRow = OrgRow & Upd & {
   brand_id: string | null;
@@ -306,21 +315,46 @@ export type ProductRow = OrgRow & Upd & {
   coverage_per_unit: number | null;
 };
 export type ProductPackRow = OrgRow & { product_id: string; size: number; label: string | null };
+export type PriceSourceKind = "manual" | "invoice" | "supplier_quote";
 export type ProductPriceRow = OrgRow & {
   product_id: string;
   pack_id: string | null;
   supplier_id: string | null;
+  /** with VAT (the database converts a price typed before VAT) */
   unit_price: number;
   effective_from: string;
   source: string | null;
+  vat_included?: boolean;
+  vat_percent?: number;
+  /** before VAT — set by the database */
+  price_net?: number;
+  source_kind?: PriceSourceKind;
+  purchase_id?: string | null;
+  document_path?: string | null;
+  note?: string | null;
 };
 export type ProductCurrentPriceRow = {
+  id: string;
   product_id: string;
   pack_id: string | null;
   supplier_id: string | null;
   organization_id: string;
   unit_price: number;
+  price_net: number;
+  vat_included: boolean;
+  vat_percent: number;
   effective_from: string;
+  source_kind: PriceSourceKind;
+  purchase_id: string | null;
+  created_at: string;
+};
+export type PackPreferredSupplierRow = {
+  pack_id: string;
+  organization_id: string;
+  supplier_id: string;
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
 };
 export type SystemKind = "gypsum_ceiling" | "gypsum_partition" | "interior_paint" | "exterior_paint";
 export type SystemRow = OrgRow & Upd & {
@@ -869,6 +903,7 @@ export type Database = {
       products: Table<ProductRow>;
       product_packs: Table<ProductPackRow>;
       product_prices: Table<ProductPriceRow>;
+      pack_preferred_suppliers: Table<PackPreferredSupplierRow>;
       systems: Table<SystemRow>;
       system_variants: Table<SystemVariantRow>;
       system_components: Table<SystemComponentRow>;

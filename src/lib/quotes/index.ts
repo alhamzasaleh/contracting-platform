@@ -21,18 +21,39 @@ export type ClientView = {
   vat: number;
   total: number;
   /** Steps included / not included (keys; labels rendered in the user's language). */
-  included: { step: string; brand: string | null; coats: Record<string, number> }[];
+  /** spec: what the client is told about the material — board thickness / type, steel gauge (never the supplier) */
+  included: { step: string; brand: string | null; coats: Record<string, number>; spec?: IncludedSpec }[];
   excluded: string[];
   options: Selection["options"];
   features: { troughM: number; shadowM: number; hatches: Record<string, number> };
 };
+
+export type IncludedSpec = { thicknessMm?: number; gaugeMm?: number; boardType?: "normal" | "moisture" | "fire" };
+
+/** the spec the client sees for a step: from the products it uses (one value each, or none) */
+export function stepSpec(used: readonly { product: { specs?: { thicknessMm?: number | null; gaugeMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null } } | null }[]): IncludedSpec | undefined {
+  const one = <T,>(vals: (T | null | undefined)[]) => {
+    const set = [...new Set(vals.filter((v): v is T => v != null))];
+    return set.length === 1 ? set[0] : undefined;
+  };
+  const spec: IncludedSpec = {};
+  const t = one(used.map((u) => u.product?.specs?.thicknessMm));
+  const g = one(used.map((u) => u.product?.specs?.gaugeMm));
+  const b = one(used.map((u) => u.product?.specs?.boardType));
+  if (t != null) spec.thicknessMm = t;
+  if (g != null) spec.gaugeMm = g;
+  if (b != null) spec.boardType = b;
+  return Object.keys(spec).length ? spec : undefined;
+}
 
 export type PurchaseItem = {
   key: string;
   label: string;
   brand: string | null;
   colour: string | null;
-  packs: { size: number; count: number }[];
+  /** supplier / source: which supplier's price each pack was costed at (internal, costs.view —
+   * never in the client's view; quote_version_quantities keeps only size and count) */
+  packs: { size: number; count: number; supplier?: string | null; source?: "preferred" | "cheapest" | "only" | null }[];
   qty: number;
   unit: string;
   leftover: number | null;
@@ -75,10 +96,19 @@ export function buildSnapshot(
   for (const s of visible) {
     const c = sel.steps[s.key];
     // parts the client supplies (excluded) aren't priced, so they're never promised as included
-    if (stepIncluded(s, c, sel.excluded)) included.push({ step: s.key, brand: s.brandOnly || s.roles.length ? c.brand : null, coats: c.coats });
+    if (stepIncluded(s, c, sel.excluded)) {
+      const spec = stepSpec(o.steps.find((x) => x.key === s.key)?.used ?? []);
+      included.push({ step: s.key, brand: s.brandOnly || s.roles.length ? c.brand : null, coats: c.coats, ...(spec ? { spec } : {}) });
+    }
     else excluded.push(s.key);
   }
   const brandOf = new Map(opts.catalogue.products.map((x) => [x.id, x.brand]));
+  const productOf = new Map(opts.catalogue.products.map((x) => [x.id, x]));
+  // the supplier a pack size was priced from (frozen with the version)
+  const supplierOf = (productId: string | undefined, size: number) => {
+    const k = productId ? productOf.get(productId)?.packs.find((x) => x.size === size) : undefined;
+    return k && (k.supplier !== undefined || k.source !== undefined) ? { supplier: k.supplier ?? null, source: k.source ?? null } : {};
+  };
   const purchaseList: PurchaseItem[] = o.result.lines
     // things to buy: materials and maintenance hatches with a quantity (also a product without a
     // price yet — its packs still have to be bought); not lines with no product and not the per-m²
@@ -89,7 +119,12 @@ export function buildSnapshot(
       label: l.label,
       brand: l.productId ? (brandOf.get(l.productId) ?? null) : null,
       colour: l.colour ?? null,
-      packs: l.purchase.kind === "packs" ? l.purchase.packs.map((k) => ({ size: k.size, count: k.count })) : l.purchase.kind === "bars" ? [{ size: l.purchase.stockLength, count: l.purchase.bars }] : [],
+      packs:
+        l.purchase.kind === "packs"
+          ? l.purchase.packs.map((k) => ({ size: k.size, count: k.count, ...supplierOf(l.productId, k.size) }))
+          : l.purchase.kind === "bars"
+            ? [{ size: l.purchase.stockLength, count: l.purchase.bars, ...supplierOf(l.productId, l.purchase.stockLength) }]
+            : [],
       qty: l.qty,
       unit: l.unit,
       leftover: l.purchase.kind === "packs" ? r2(l.purchase.leftover) : null,

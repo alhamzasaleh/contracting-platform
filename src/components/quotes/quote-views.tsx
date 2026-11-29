@@ -25,6 +25,7 @@ import { lastValidDay } from "@/lib/contracts";
 import { DECISION_TONE, portalWaKey } from "@/lib/portal-flow";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { LinesTable } from "@/components/pricing/results";
+import { frozenSuppliers } from "@/lib/catalogue/supplier-price";
 import { useBuyText } from "./buy-text";
 import { itemParts, needsFromLines } from "@/lib/quotes/materials";
 import { QuoteDocument, type DocOrg } from "./quote-document";
@@ -503,7 +504,7 @@ export function QuoteView({
         <details className="rounded-2xl border border-border bg-surface p-4">
           <summary className="cursor-pointer text-[14px] font-bold">{t("pricedLines")}</summary>
           <div className="mt-3">
-            <LinesTable lines={internal.lines} explain={() => []} />
+            <LinesTable lines={internal.lines} explain={() => []} suppliers={(l) => frozenSuppliers(internal.purchaseList.find((x) => x.key === l.key))} />
           </div>
         </details>
       )}

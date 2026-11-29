@@ -4,7 +4,8 @@ import { SAMPLE_BRANDS, SAMPLE_LINES } from "../../../sample-engine";
 
 export default function P() {
   return <ProductLinesView
-      lines={SAMPLE_LINES}
+      lines={SAMPLE_LINES.map((l, i) => ({ ...l, number: `MT-2026-${String(i + 1).padStart(3, "0")}` }))}
+      base="/dev/preview"
       brands={SAMPLE_BRANDS}
       suppliers={SAMPLE_SUPPLIERS}
       canManage

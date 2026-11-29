@@ -32,6 +32,7 @@ import {
   stepBrands,
   stepIncluded,
   stepLines,
+  stepGauges,
   type Labour,
   type Options,
   type PricingContext,
@@ -45,6 +46,7 @@ import {
 import { toNumber } from "@/lib/validation/numbers";
 import { cn } from "@/lib/utils";
 import { Kpi, LinesTable } from "./results";
+import { lineSuppliers } from "@/lib/catalogue/supplier-price";
 
 /** Small pill buttons for a set of standard choices. */
 function Chips<T extends string | number>({
@@ -220,6 +222,7 @@ export function PricingView({
     const tplChoice = tpl.steps[s.key];
     const lines = stepLines(c, s);
     const brands = stepBrands(c, s, choice.lineId);
+    const gauges = s.brandOnly ? stepGauges(c, s) : [];
     const problems = outcome.problems.filter((p) => p.step === s.key);
     const off = s.toggle
       ? !choice.on
@@ -282,6 +285,20 @@ export function PricingView({
               render={(b) => brandName(b || null)}
               onChange={(b) => setStep(s.key, { brand: b || null })}
               modified={changed(choice.brand, tplChoice.brand)}
+            />
+          </div>
+        )}
+
+        {!off && s.brandOnly && gauges.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-14 shrink-0 text-[12px] text-muted-foreground">{t("gauge")}</span>
+            <Chips
+              label={t("gauge")}
+              value={choice.gaugeMm == null ? "" : String(choice.gaugeMm)}
+              options={["", ...gauges.map(String)]}
+              render={(g) => (g ? t("gaugeMm", { n: fmt.number(Number(g), Number.isInteger(Number(g) * 10) ? 1 : 2) }) : t("gaugeAny"))}
+              onChange={(g) => setStep(s.key, { gaugeMm: g ? Number(g) : null })}
+              modified={changed(choice.gaugeMm ?? null, tplChoice.gaugeMm ?? null)}
             />
           </div>
         )}
@@ -917,6 +934,7 @@ export function PricingView({
         <ScopeSummary sel={sel} visible={visibleSteps} />
         <LinesTable
           lines={outcome.result.lines}
+          suppliers={(l) => lineSuppliers(ctx.catalogue.products, l)}
           explain={(role) => [
             t("problem_no_product", {
               product: te.has(`role_${role}`) ? te(`role_${role}`) : role,

@@ -27,6 +27,7 @@ export const selectionSchema = z
           brand: z.string().max(80).nullable(),
           coats: z.record(key, z.number().int().min(0).max(6)),
           on: z.boolean(),
+          gaugeMm: z.number().min(0.1).max(10).nullable().optional(),
         })
         .strict(),
     ),

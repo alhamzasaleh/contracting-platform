@@ -28,7 +28,7 @@ function dbError(error: { code?: string; message: string } | null): ActionResult
   if (!error) return null;
   if (error.code === "23505") return { ok: false, error: "duplicate" };
   if (error.code === "42501") return { ok: false, error: "noAccess" };
-  if (error.code === "23503") return { ok: false, error: "inUse" };
+  if (error.code === "23503") return { ok: false, error: /product has purchases/.test(error.message) ? "materialBought" : "inUse" };
   console.error("[engine-catalogue] db error", { code: error.code, message: error.message });
   return { ok: false, error: "error" };
 }
@@ -177,6 +177,11 @@ const lineSchema = z
     colour_specific: z.boolean(),
     waste_percent: optionalNum({ min: 0, max: 100 }),
     role: z.string().regex(/^[a-z0-9_]{2,40}$/).nullable().optional(),
+    // technical specs (owner, Nov 2026): each thickness / size is its own product line
+    thickness_mm: optionalNum({ min: 0.1, max: 100 }).optional(),
+    gauge_mm: optionalNum({ min: 0.1, max: 10 }).optional(),
+    board_type: z.enum(["normal", "moisture", "fire"]).nullable().optional(),
+    sheet_size: z.string().regex(/^[0-9]{2,3}x[0-9]{2,3}$/).nullable().optional(),
   })
   .strict()
   .superRefine((v, c) => {
@@ -203,6 +208,11 @@ export async function saveLine(input: unknown): Promise<ActionResult> {
     area_m2: kind === "board" ? v.area_m2 : null,
     colour_specific: kind === "coverage" ? v.colour_specific : false,
     waste_percent: v.waste_percent,
+    // a spec only where it means something: board thickness / type / size for boards, gauge for metal
+    ...(v.thickness_mm !== undefined ? { thickness_mm: kind === "board" ? v.thickness_mm : null } : {}),
+    ...(v.gauge_mm !== undefined ? { gauge_mm: kind === "bar" ? v.gauge_mm : null } : {}),
+    ...(v.board_type !== undefined ? { board_type: kind === "board" ? v.board_type : null } : {}),
+    ...(v.sheet_size !== undefined ? { sheet_size: kind === "board" ? v.sheet_size : null } : {}),
   };
   if (lineId) {
     const { error } = await ctx.supabase.from("equivalence_groups").update(data).eq("id", lineId).eq("organization_id", ctx.orgId);
@@ -350,7 +360,7 @@ export async function addProductPack(input: unknown): Promise<ActionResult> {
 }
 
 export async function deleteProductPack(input: unknown): Promise<ActionResult> {
-  const ctx = await authorize("catalogue.manage");
+  const ctx = await authorize("catalogue.delete");
   if (!isCtx(ctx)) return ctx;
   const parsed = z.object({ id }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
@@ -508,4 +518,85 @@ export async function applyCalibration(input: unknown): Promise<ActionResult> {
   if (bad) return bad;
   revalidatePath("/catalogue", "layout");
   return { ok: true };
+}
+
+// --- Supplier prices (owner, Nov 2026) ------------------------------------------------------
+
+const packPriceSchema = z
+  .object({
+    pack_id: id,
+    supplier_id: optionalId,
+    price: num({ min: 0, max: 10_000_000 }),
+    /** typed with VAT (the database keeps both values) */
+    vat_included: z.boolean(),
+    effective_from: z.iso.date().optional(),
+    note: optionalText(500),
+  })
+  .strict();
+
+/** A supplier's new price for a pack — a new row; the old one stays in the history. */
+export async function addPackPrice(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize("catalogue.manage", "costs.view");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = packPriceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const v = parsed.data;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  if (v.effective_from && v.effective_from > today) return { ok: false, error: "invalid", fieldErrors: { effective_from: "futureDate" } };
+  const { data: pack } = await ctx.supabase.from("product_packs").select("id, product_id").eq("id", v.pack_id).eq("organization_id", ctx.orgId).maybeSingle();
+  if (!pack) return { ok: false, error: "invalid" };
+  const { error } = await ctx.supabase.from("product_prices").insert({
+    organization_id: ctx.orgId,
+    product_id: pack.product_id,
+    pack_id: pack.id,
+    supplier_id: v.supplier_id,
+    unit_price: v.price,
+    vat_included: v.vat_included,
+    effective_from: v.effective_from ?? today,
+    source_kind: "manual",
+    note: v.note ?? null,
+  });
+  return dbError(error) ?? done();
+}
+
+/** The supplier pricing uses for a pack (null = the cheapest). */
+export async function setPreferredSupplier(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize("catalogue.manage", "costs.view");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ pack_id: id, supplier_id: optionalId }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { pack_id, supplier_id } = parsed.data;
+  if (!supplier_id) {
+    const { error } = await ctx.supabase.from("pack_preferred_suppliers").delete().eq("pack_id", pack_id).eq("organization_id", ctx.orgId);
+    return dbError(error) ?? done();
+  }
+  const { error } = await ctx.supabase
+    .from("pack_preferred_suppliers")
+    .upsert({ organization_id: ctx.orgId, pack_id, supplier_id }, { onConflict: "pack_id" });
+  return dbError(error) ?? done();
+}
+
+/** Deletes a product line with its brands, packs and prices (catalogue.delete; refused once bought). */
+export async function deleteLine(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize("catalogue.delete");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ id }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { data, error } = await ctx.supabase.from("equivalence_groups").delete().eq("id", parsed.data.id).eq("organization_id", ctx.orgId).select("id");
+  if (error) return dbError(error)!;
+  if (!data?.length) return { ok: false, error: "noAccess" };
+  revalidatePath("/catalogue", "layout");
+  return { ok: true };
+}
+
+/** Deletes one brand under a product with its packs and prices (catalogue.delete; refused once bought). */
+export async function deleteBrandRow(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize("catalogue.delete");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ id }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { data, error } = await ctx.supabase.from("products").delete().eq("id", parsed.data.id).eq("organization_id", ctx.orgId).select("id");
+  if (error) return dbError(error)!;
+  if (!data?.length) return { ok: false, error: "noAccess" };
+  return done();
 }

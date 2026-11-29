@@ -1,0 +1,313 @@
+"use client";
+import { ArrowRight, History, Plus, Star } from "lucide-react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { DocNo } from "@/components/doc-no";
+import { useFormatter } from "@/components/formatter-provider";
+import { DeleteRecord } from "@/components/forms/delete-record";
+import { FormDialog, NumberInput, bool, str, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { ActionResult } from "@/lib/actions";
+import type { LineBrand, LinePack } from "@/lib/catalogue/product-lines";
+import { brandCoverage } from "@/lib/catalogue/product-lines";
+import { costPerM2, priceOfUnit } from "@/lib/catalogue/supplier-price";
+import type { MaterialPageData, PriceHistoryRow } from "@/lib/data/supplier-prices";
+import { SwitchField } from "./services-view";
+
+type Act = (i: Record<string, unknown>) => Promise<ActionResult>;
+export type MaterialActions = {
+  addPrice?: Act;
+  setPreferred?: Act;
+  deleteLine?: Act;
+  deleteBrand?: Act;
+  deletePack?: Act;
+};
+
+/** The spec chips of a product line: board thickness / type / sheet size, metal gauge, bar length. */
+export function useSpecText() {
+  const t = useTranslations("catalogue");
+  const { fmt } = useFormatter();
+  // 12.5 → «12.5», 0.45 → «0.45», 3 → «3» (never padded: «12.50»)
+  const n = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : Number.isInteger(x * 10) ? 1 : 2);
+  return (l: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null; sheet_size?: string | null; length_m?: number | null; category?: string }) =>
+    [
+      l.thickness_mm ? t("specThickness", { n: n(l.thickness_mm) }) : null,
+      l.board_type ? t(`boardType_${l.board_type}`) : null,
+      l.sheet_size ? t("specSheet", { size: l.sheet_size.replace("x", "×") }) : null,
+      l.gauge_mm ? t("specGauge", { n: n(l.gauge_mm) }) : null,
+      l.length_m && l.category !== "gypsum_board" ? t("specLength", { n: n(l.length_m) }) : null,
+    ].filter((x): x is string => !!x);
+}
+
+/** /catalogue/products/<MT-…>: one material — its brands, packs and every supplier's price, the preferred one, the history. */
+export function MaterialDetailView({ data, actions, base = "" }: { data: MaterialPageData; actions?: MaterialActions; base?: string }) {
+  const t = useTranslations("catalogue");
+  const tc = useTranslations("common");
+  const { fmt } = useFormatter();
+  const unitText = useUnitText();
+  const specText = useSpecText();
+  const { run, pending, fieldText } = useActionRunner();
+  const { line } = data;
+  const [adding, setAdding] = React.useState<{ brand: LineBrand; pack: LinePack } | null>(null);
+  const [historyOf, setHistoryOf] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const qn = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
+  const packLabel = (k: LinePack) => k.label ?? `${qn(k.size)} ${unitText(line.unit)}`;
+  const brandName = (b: LineBrand) => b.brand ?? t("genericBrand");
+  const specs = specText(line);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+
+  function priceDialog() {
+    if (!adding) return null;
+    const { brand, pack } = adding;
+    return (
+      <FormDialog
+        open
+        onOpenChange={(v) => !v && (setAdding(null), setErrors({}))}
+        title={t("addSupplierPrice")}
+        description={`${line.name} — ${brandName(brand)} · ${packLabel(pack)}`}
+        pending={pending}
+        onSubmit={(fd) =>
+          run(
+            actions?.addPrice &&
+              (() =>
+                actions.addPrice!({
+                  pack_id: pack.id,
+                  supplier_id: str(fd, "supplier_id") || null,
+                  price: str(fd, "price"),
+                  vat_included: bool(fd, "vat_included"),
+                  effective_from: str(fd, "effective_from") || undefined,
+                  note: str(fd, "note") || null,
+                })),
+            { onSuccess: () => (setAdding(null), setErrors({})), onFieldErrors: setErrors },
+          )
+        }
+      >
+        <Field id="mp-supplier" label={t("supplier")}>
+          <NativeSelect name="supplier_id" defaultValue="">
+            <option value="">{t("noSupplier")}</option>
+            {data.suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <div className="field-row grid gap-4 sm:grid-cols-2">
+          <Field id="mp-price" label={t("price")} error={fieldText(errors.price)}>
+            <NumberInput name="price" suffix={t("sar")} required />
+          </Field>
+          <Field id="mp-date" label={t("priceDate")} error={errors.effective_from ? t("futureDate") : undefined}>
+            <Input type="date" name="effective_from" defaultValue={today} max={today} dir="ltr" />
+          </Field>
+        </div>
+        <Field id="mp-vat" label={t("vatIncluded")} hint={t("vatIncludedHint")}>
+          <SwitchField name="vat_included" defaultChecked />
+        </Field>
+        <Field id="mp-note" label={t("priceNote")} optional={tc("optional")}>
+          <Input name="note" maxLength={500} />
+        </Field>
+      </FormDialog>
+    );
+  }
+
+  function history(pack: LinePack) {
+    const rows = data.history.filter((h) => h.pack_id === pack.id);
+    if (!rows.length) return <p className="px-4 py-3 text-[13px] text-muted-foreground">{t("noHistory")}</p>;
+    return (
+      <ul className="divide-y divide-border bg-surface-sunken/40 text-[13px]" data-testid="price-history">
+        {rows.map((h) => (
+          <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
+            <span className="min-w-0">
+              <span className="font-latin">{fmt.date(h.since)}</span> · {h.supplier ?? t("noSupplier")} · <SourceText row={h} />
+            </span>
+            <span className="font-latin tabular-nums">
+              {fmt.money(h.gross)} <span className="text-muted-foreground">({t("beforeVat", { v: fmt.money(h.net) })})</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div className="grid gap-6">
+      <section className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-surface p-5">
+        <div className="grid gap-1.5">
+          <Link href={`${base}/catalogue/products`} className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-primary">
+            <ArrowRight className="size-4 rtl:rotate-0 ltr:rotate-180" /> {t("tabProducts")}
+          </Link>
+          <p className="text-[12px] text-muted-foreground">
+            <DocNo>{line.number}</DocNo>
+          </p>
+          <h2 className="text-[22px] font-bold">{line.name}</h2>
+          {specs.length > 0 && (
+            <p className="flex flex-wrap gap-1.5">
+              {specs.map((s) => (
+                <Badge key={s}>{s}</Badge>
+              ))}
+            </p>
+          )}
+        </div>
+        {data.canDelete && line.id && (
+          <DeleteRecord
+            label={t("deleteMaterial")}
+            title={t("deleteMaterialTitle", { name: line.name })}
+            body={t("deleteMaterialBody")}
+            block={null}
+            action={actions?.deleteLine && (() => actions.deleteLine!({ id: line.id }))}
+            to={`${base}/catalogue/products`}
+          />
+        )}
+      </section>
+
+      {!data.canSeeCosts && <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[13px] text-muted-foreground">{t("pricesHidden")}</p>}
+
+      {line.brands.map((b) => (
+        <Card key={b.id} data-testid="material-brand">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+            <CardTitle className="flex items-center gap-2">
+              {brandName(b)} {!b.is_active && <Badge tone="warning">{t("hidden")}</Badge>}
+            </CardTitle>
+            {data.canDelete && (
+              <DeleteRecord
+                compact
+                label={t("deleteBrand")}
+                title={t("deleteBrandTitle", { name: brandName(b) })}
+                body={t("deleteBrandBody")}
+                block={null}
+                action={actions?.deleteBrand && (() => actions.deleteBrand!({ id: b.id }))}
+                to={`${base}/catalogue/products/${encodeURIComponent(line.number)}`}
+              />
+            )}
+          </CardHeader>
+          <CardContent className="grid gap-4 px-0 sm:px-0">
+            {b.packs.length === 0 && <p className="px-5 text-[13px] text-muted-foreground">{t("noPacks")}</p>}
+            {b.packs.map((k) => {
+              const cov = brandCoverage(line, b);
+              return (
+                <div key={k.id} className="grid gap-2 border-t border-border pt-3 first:border-0 first:pt-0" data-testid="material-pack">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-5">
+                    <p className="font-bold">
+                      {packLabel(k)}
+                      {data.canSeeCosts && k.best != null && (
+                        <span className="ms-2 text-[12px] font-normal text-muted-foreground">
+                          {t("perUnit", { v: fmt.money(priceOfUnit(k.best, k.size) ?? 0), unit: unitText(line.unit) })}
+                          {cov != null && costPerM2(k.best, k.size, cov) != null && <> · {t("perM2Coat", { v: fmt.money(costPerM2(k.best, k.size, cov)!) })}</>}
+                        </span>
+                      )}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {data.canSeeCosts && (
+                        <Button size="sm" variant="ghost" aria-expanded={historyOf === k.id} onClick={() => setHistoryOf(historyOf === k.id ? null : k.id)}>
+                          <History /> {t("priceHistory")}
+                        </Button>
+                      )}
+                      {data.canSeeCosts && data.canManage && (
+                        <Button size="sm" variant="secondary" onClick={() => setAdding({ brand: b, pack: k })}>
+                          <Plus /> {t("addSupplierPrice")}
+                        </Button>
+                      )}
+                      {data.canDelete && (
+                        <DeleteRecord
+                          compact
+                          label={t("deletePack")}
+                          title={t("deletePackTitle", { pack: packLabel(k) })}
+                          body={t("deletePackBody")}
+                          block={null}
+                          action={actions?.deletePack && (() => actions.deletePack!({ id: k.id }))}
+                          to={`${base}/catalogue/products/${encodeURIComponent(line.number)}`}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  {data.canSeeCosts &&
+                    (k.prices.length === 0 ? (
+                      <p className="px-5 text-[13px] text-warning">{t("noPrice")}</p>
+                    ) : (
+                      <ul className="divide-y divide-border">
+                        {k.prices.map((p) => {
+                          const used = k.pick?.supplierId === p.supplier_id;
+                          const preferred = !!p.supplier_id && k.preferred_supplier_id === p.supplier_id;
+                          return (
+                            <li key={`${p.supplier_id ?? "none"}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2.5" data-testid="supplier-price">
+                              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                                {p.supplier_id ? (
+                                  <SupplierLink id={p.supplier_id} name={p.supplier_name ?? "—"} suppliers={data.suppliers} base={base} />
+                                ) : (
+                                  <span className="text-muted-foreground">{t("noSupplier")}</span>
+                                )}
+                                {preferred && (
+                                  <Badge tone="primary">
+                                    <Star className="size-3" /> {t("preferredTag")}
+                                  </Badge>
+                                )}
+                                {used && !preferred && <Badge tone="success">{t(`source_${k.pick?.source ?? "cheapest"}`)}</Badge>}
+                                <span className="text-[12px] text-muted-foreground">
+                                  {fmt.date(p.since)} · {t(`priceSource_${p.source_kind ?? "manual"}`)}
+                                </span>
+                              </span>
+                              <span className="flex items-center gap-2">
+                                <span className="font-latin tabular-nums">
+                                  {fmt.money(p.unit_price)}{" "}
+                                  <span className="text-[12px] text-muted-foreground">({t("beforeVat", { v: fmt.money(p.price_net ?? p.unit_price) })})</span>
+                                </span>
+                                {data.canManage && p.supplier_id && !preferred && (
+                                  <Button size="sm" variant="ghost" onClick={() => run(actions?.setPreferred && (() => actions.setPreferred!({ pack_id: k.id, supplier_id: p.supplier_id })))}>
+                                    <Star /> {t("makePreferred")}
+                                  </Button>
+                                )}
+                                {data.canManage && preferred && (
+                                  <Button size="sm" variant="ghost" onClick={() => run(actions?.setPreferred && (() => actions.setPreferred!({ pack_id: k.id, supplier_id: null })))}>
+                                    {t("clearPreferred")}
+                                  </Button>
+                                )}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ))}
+                  {k.pick && k.pick.saving > 0 && (
+                    <p className="px-5 text-[12px] text-muted-foreground">{t("preferredCostsMore", { v: fmt.money(k.pick.saving) })}</p>
+                  )}
+                  {historyOf === k.id && history(k)}
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ))}
+      {priceDialog()}
+    </div>
+  );
+}
+
+function SupplierLink({ id, name, suppliers, base }: { id: string; name: string; suppliers: { id: string; number: string }[]; base: string }) {
+  const s = suppliers.find((x) => x.id === id);
+  return s ? (
+    <Link href={`${base}/catalogue/suppliers/${encodeURIComponent(s.number)}`} className="font-medium hover:text-primary hover:underline">
+      {name}
+    </Link>
+  ) : (
+    <span className="font-medium">{name}</span>
+  );
+}
+
+/** «كتبته» / «فاتورة PO-…» / «عرض أسعار المورد» */
+export function SourceText({ row }: { row: Pick<PriceHistoryRow, "source" | "purchase"> }) {
+  const t = useTranslations("catalogue");
+  if (row.source === "invoice" && row.purchase)
+    return (
+      <>
+        {t("priceSource_invoice")} <DocNo>{row.purchase}</DocNo>
+      </>
+    );
+  return <>{t(`priceSource_${row.source}`)}</>;
+}
