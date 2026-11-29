@@ -57,3 +57,9 @@ export async function previewConfirmRequest(_input?: unknown): Promise<ActionRes
   void _input;
   return { ok: true, data: { client: "CL-2026-003", survey: "SV-2026-004" } };
 }
+
+/** Design preview only: a city's centre for the site's map (fixed: Riyadh). */
+export async function previewCityCenter(_input?: unknown): Promise<ActionResult<{ lat: number; lng: number } | null>> {
+  void _input;
+  return { ok: true, data: { lat: 24.7136, lng: 46.6753 } };
+}

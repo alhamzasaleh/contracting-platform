@@ -46,8 +46,10 @@ export function SiteView({
   whatsappHref,
   followHref,
   onSubmit,
+  onCityCenter,
   base = "",
 }: {
+  onCityCenter?: (input: { name: string }) => Promise<ActionResult<{ lat: number; lng: number } | null>>;
   name: string;
   logoUrl: string | null;
   services: SiteService[];
@@ -242,7 +244,7 @@ export function SiteView({
               </ul>
             </div>
             {canBook ? (
-              <RequestForm services={services} booking={booking} whatsappHref={whatsappHref} onSubmit={onSubmit} />
+              <RequestForm services={services} booking={booking} whatsappHref={whatsappHref} onSubmit={onSubmit} onCityCenter={onCityCenter} />
             ) : (
               <div className="flex flex-col items-start gap-5 rounded-[2rem] bg-surface p-8 ring-1 ring-border">
                 <p className="text-[16px] leading-relaxed">{t("bookByWhatsapp")}</p>

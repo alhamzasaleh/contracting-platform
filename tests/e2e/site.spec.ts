@@ -20,6 +20,11 @@ test("a visitor books an open survey time", async ({ page }) => {
   await form.getByRole("button", { name: "دهانات داخلية" }).click();
   // service cities come from the settings as a list
   await form.getByLabel("المدينة").selectOption("الخرج");
+  // the map opens on the chosen city; a tap sets the survey's exact spot
+  const map = form.getByRole("region", { name: "خريطة لتحديد موقع المعاينة" });
+  await expect(map).toBeVisible();
+  await map.click({ position: { x: 120, y: 120 } });
+  await expect(form.getByText("تم تحديد الموقع على الخريطة")).toBeVisible();
   // only open times: tomorrow's 10:00 and 1:00 are held in the sample
   const days = form.getByRole("radiogroup", { name: "اليوم" }).getByRole("radio");
   await days.first().click();

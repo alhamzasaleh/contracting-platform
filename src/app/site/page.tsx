@@ -5,7 +5,7 @@ import { publicIdentity } from "@/lib/org";
 import { siteUrl, siteWhatsApp } from "@/lib/site";
 import { loadSiteBooking, loadSiteProfile } from "@/lib/site-server";
 import { DEFAULT_BOOKING } from "@/lib/site";
-import { submitServiceRequest } from "./actions";
+import { cityCenter, submitServiceRequest } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   // the brand (Last Coat) is the public name; the establishment's legal name stays on documents
@@ -37,6 +37,7 @@ export default async function SitePage() {
       whatsappHref={siteWhatsApp(profile, t("waHello"))}
       followHref={siteWhatsApp(profile, t("waFollow"))}
       onSubmit={submitServiceRequest}
+      onCityCenter={cityCenter}
     />
   );
 }

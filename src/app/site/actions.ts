@@ -5,6 +5,8 @@ import type { ActionResult } from "@/lib/actions";
 import { runBackground } from "@/lib/background";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { serviceRequestSchema, siteRequestError } from "@/lib/site";
+import { knownCityCenter, searchCityCenter } from "@/lib/saudi-cities";
+import type { LatLng } from "@/lib/geo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSiteBooking, loadSiteProfile } from "@/lib/site-server";
 
@@ -53,4 +55,25 @@ export async function submitServiceRequest(input: unknown): Promise<ActionResult
   }
   after(runBackground);
   return { ok: true, data: { number: String(data) } };
+}
+
+const cityCache = new Map<string, LatLng | null>();
+
+/**
+ * Where the site's map opens for a city (owner, Nov 2026): a known Saudi city from the list,
+ * else one OpenStreetMap search on the server (per-IP 20 an hour, remembered while the server
+ * runs). Only the city name is sent — nothing about the visitor.
+ */
+export async function cityCenter(input: unknown): Promise<ActionResult<LatLng | null>> {
+  const name = typeof input === "object" && input && "name" in input && typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
+  if (name.length < 2) return { ok: true, data: null };
+  const known = knownCityCenter(name);
+  if (known) return { ok: true, data: known };
+  if (cityCache.has(name)) return { ok: true, data: cityCache.get(name) ?? null };
+  const ip = await clientIp();
+  if ((await rateLimit(`site:city:${ip}`, 20, 3600)) !== "ok") return { ok: true, data: null };
+  const found = await searchCityCenter(name, fetch);
+  if (cityCache.size > 500) cityCache.clear();
+  cityCache.set(name, found);
+  return { ok: true, data: found };
 }

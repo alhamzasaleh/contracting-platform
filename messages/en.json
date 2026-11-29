@@ -3743,8 +3743,7 @@
     "district": "District",
     "optional": "optional",
     "pinMine": "Use my current location",
-    "pinAgain": "Locate me again",
-    "pinHint": "If you're on site now, tap the button so we know exactly where it is.",
+    "pinHint": "Tap the map where the project is, or use your current location if you're there. You can drag the pin to adjust it.",
     "pinSet": "Location set (accurate to about {m} m).",
     "pinDenied": "We couldn't get your location. You can send the request without it; we'll ask on WhatsApp.",
     "pinUnsupported": "Your device doesn't support location. You can send the request without it.",
@@ -3809,7 +3808,10 @@
     "why4Title": "Written warranty and care",
     "why4Body": "After handover our work is guaranteed; raise anything from your project page and we follow it up.",
     "servicesEyebrow": "Our services",
-    "bookByWhatsapp": "Online booking is paused right now. Message us on WhatsApp and we'll arrange your survey."
+    "bookByWhatsapp": "Online booking is paused right now. Message us on WhatsApp and we'll arrange your survey.",
+    "location": "Exact survey location",
+    "pinPicked": "Location set on the map. You can drag the pin to adjust it.",
+    "mapLabel": "Map to pick the survey location"
   },
   "requests": {
     "title": "Website requests",

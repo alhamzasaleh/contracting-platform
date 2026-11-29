@@ -1,5 +1,6 @@
 "use client";
 import { CalendarCheck, Check, LocateFixed, MapPin, MessageCircle } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { useClock } from "@/components/clients/requests-view";
@@ -12,10 +13,14 @@ import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
+import type { LatLng } from "@/lib/geo";
+import { knownCityCenter } from "@/lib/saudi-cities";
 import { availableSlots, serviceRequestSchema, type BookingConfig, type ServiceRequestInput, type SiteService } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-type Pin = { lat: number; lng: number; accuracy: number };
+type Pin = { lat: number; lng: number; accuracy: number | null };
+
+const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /> });
 
 /** One numbered step of the form — a component of its own (never defined inside the form, or its fields would be re-created on every change). */
 function Step({ n, title, children, error }: { n: string; title: string; children: React.ReactNode; error?: string }) {
@@ -43,7 +48,10 @@ export function RequestForm({
   booking,
   whatsappHref,
   onSubmit,
+  onCityCenter,
 }: {
+  /** where the map opens for a city not in the built-in list (server lookup) */
+  onCityCenter?: (input: { name: string }) => Promise<ActionResult<LatLng | null>>;
   services: SiteService[];
   booking: BookingConfig;
   whatsappHref: string | null;
@@ -65,6 +73,25 @@ export function RequestForm({
   const [pinError, setPinError] = React.useState<string | null>(null);
   const [sent, setSent] = React.useState<{ number: string; date: string; time: string } | null>(null);
   const [taken, setTaken] = React.useState<{ date: string; time: string }[]>([]);
+  const [city, setCity] = React.useState("");
+  // the map opens on the city the visitor picked: the built-in list, else one lookup on the server
+  const [lookedUp, setLookedUp] = React.useState<{ name: string; center: LatLng | null } | null>(null);
+  const known = knownCityCenter(city);
+  const center = known ?? (lookedUp && lookedUp.name === city.trim() ? lookedUp.center : null);
+  React.useEffect(() => {
+    const name = city.trim();
+    if (knownCityCenter(name) || name.length < 2 || !onCityCenter) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      void settle(() => onCityCenter({ name })).then((r) => {
+        if (live && r.ok) setLookedUp({ name, center: r.data ?? null });
+      });
+    }, 600);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [city, onCityCenter]);
 
   // computed in the browser from the settings + busy times; the server checks again
   const days = React.useMemo(() => availableSlots({ ...booking, busy: [...booking.busy, ...taken] }), [booking, taken]);
@@ -211,7 +238,7 @@ export function RequestForm({
         <div className="field-row gap-x-4 gap-y-4 @xl:grid-cols-2">
           <Field id="site-city" label={t("city")} error={msg(errors.city)}>
             {booking.cities.length ? (
-              <NativeSelect name="city" defaultValue="" required>
+              <NativeSelect name="city" value={city} onChange={(e) => setCity(e.target.value)} required>
                 <option value="" disabled>
                   {t("cityPick")}
                 </option>
@@ -222,22 +249,35 @@ export function RequestForm({
                 ))}
               </NativeSelect>
             ) : (
-              <Input name="city" autoComplete="address-level2" maxLength={80} required />
+              <Input name="city" value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" maxLength={80} required />
             )}
           </Field>
           <Field id="site-district" label={t("district")} optional={t("optional")} error={msg(errors.district)}>
             <Input name="district" maxLength={80} />
           </Field>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
-          <p className="flex min-w-0 items-center gap-2 text-[14px]" aria-live="polite">
-            <MapPin className="size-4 shrink-0 text-primary" />
-            {pinError ?? (pin ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinHint"))}
-          </p>
-          <Button type="button" variant="secondary" size="sm" onClick={locate} loading={locating}>
-            <LocateFixed /> {pin ? t("pinAgain") : t("pinMine")}
-          </Button>
-        </div>
+        {city.trim().length >= 2 && (
+          <div className="grid gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
+                <MapPin className="size-4 shrink-0 text-primary" /> {t("location")} <span className="font-normal text-subtle-foreground">({t("optional")})</span>
+              </p>
+              <Button type="button" variant="secondary" size="sm" onClick={locate} loading={locating}>
+                <LocateFixed /> {t("pinMine")}
+              </Button>
+            </div>
+            <SiteMap
+              pins={[]}
+              center={center ? { ...center, zoom: 12 } : undefined}
+              pick={{ value: pin, onChange: (p) => (setPin({ ...p, accuracy: null }), setPinError(null)) }}
+              label={t("mapLabel")}
+              className="h-64 sm:h-72"
+            />
+            <p className="text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">
+              {pinError ?? (pin ? (pin.accuracy != null ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinPicked")) : t("pinHint"))}
+            </p>
+          </div>
+        )}
       </Step>
 
       <Step n={fmt.number(3)} title={t("stepTime")} error={errors.slot ? t("err_slotRequired") : undefined}>

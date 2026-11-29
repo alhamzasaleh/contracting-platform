@@ -23,10 +23,13 @@ export function SiteMap({
   pins,
   circle,
   pick,
+  center,
   className,
   label,
   openLabel,
 }: {
+  /** where to look when there is nothing to show yet (e.g. the city the visitor picked) */
+  center?: LatLng & { zoom?: number };
   pins: MapPin[];
   circle?: LatLng & { radius: number };
   /** picker: the chosen point (draggable) and what to do when it moves */
@@ -137,7 +140,7 @@ export function SiteMap({
   }, [ready, bg, vectorDown, locale]);
 
   // draw pins / circle / picker, and fit the view
-  const key = JSON.stringify([pins, circle, pick?.value ?? null]);
+  const key = JSON.stringify([pins, circle, pick?.value ?? null, center ?? null]);
   React.useEffect(() => {
     const L = lib.current;
     const m = map.current;
@@ -176,6 +179,7 @@ export function SiteMap({
     if (ring) m.fitBounds(ring.getBounds().extend(L.latLngBounds(points.length ? points : [ring.getLatLng()])), { padding: [20, 20], maxZoom: 17 });
     else if (points.length === 1) m.setView(points[0], Math.max(m.getZoom(), 16));
     else if (points.length > 1) m.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 17 });
+    else if (center) m.setView([center.lat, center.lng], center.zoom ?? 12);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` holds every input
   }, [ready, key, openLabel]);
 
