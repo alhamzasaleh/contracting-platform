@@ -75,15 +75,22 @@ const projectLinks = (session: SessionContext) => ({ contracts: can(session, "qu
 
 /** The list (newest 500); «unpaid» and «project» filter in the database, so nothing older is cut off. */
 export async function loadPurchases(session: SessionContext, filter: { unpaid?: boolean; project?: string | null; supplier?: string | null } = {}): Promise<PurchaseListItem[]> {
+  return (await loadPurchaseList(session, filter)).rows;
+}
+
+/** The list + the filtered supplier's current name (from his record, also when he has no purchases here). */
+export async function loadPurchaseList(
+  session: SessionContext,
+  filter: { unpaid?: boolean; project?: string | null; supplier?: string | null } = {},
+): Promise<{ rows: PurchaseListItem[]; supplierName: string | null }> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const links = projectLinks(session);
   const contractId = filter.project
     ? ((await supabase.from("contracts").select("id").eq("organization_id", orgId).eq("number", filter.project).maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000")
     : null;
-  const supplierId = filter.supplier
-    ? ((await supabase.from("suppliers").select("id").eq("organization_id", orgId).eq("number", filter.supplier).maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000")
-    : null;
+  const sup = filter.supplier ? (await supabase.from("suppliers").select("id, name").eq("organization_id", orgId).eq("number", filter.supplier).maybeSingle()).data : null;
+  const supplierId = filter.supplier ? (sup?.id ?? "00000000-0000-0000-0000-000000000000") : null;
   let q = supabase.from("purchases").select("id, number, status, supplier_name, supplier_id, invoice_number, invoice_date, contract_id, total, created_at, paid_on").eq("organization_id", orgId);
   if (filter.unpaid) q = q.eq("status", "recorded").is("paid_on", null);
   if (contractId) q = q.eq("contract_id", contractId);
@@ -94,11 +101,12 @@ export async function loadPurchases(session: SessionContext, filter: { unpaid?: 
     supabase.from("suppliers").select("id, number").eq("organization_id", orgId),
   ]);
   const supNo = new Map((sups ?? []).map((x) => [x.id, x.number as string]));
-  return (data ?? []).map(({ paid_on, supplier_id, ...p }) => ({
+  const rows = (data ?? []).map(({ paid_on, supplier_id, ...p }) => ({
     ...p, supplier: p.supplier_name, supplierNumber: supplier_id ? (supNo.get(supplier_id) ?? null) : null, total: n(p.total), unpaid: p.status === "recorded" && !paid_on,
     project: p.contract_id ? (projects.get(p.contract_id) ?? { id: p.contract_id, number: "—", client: "—", status: "" }) : null,
     charge: purchaseCharge(p.contract_id, projects, links),
   }));
+  return { rows, supplierName: sup?.name ?? null };
 }
 
 async function detail(session: SessionContext, number: string): Promise<PurchaseDetail> {

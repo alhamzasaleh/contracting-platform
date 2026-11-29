@@ -181,6 +181,8 @@ export type ContractDetail = {
   today?: string;
   /** the success partner's reward (internal: costs.view / finance.view) */
   reward?: ContractCommission;
+  /** the survey it was priced from (clients.view): /clients/<CL>/surveys/<SV> */
+  surveyHref?: string | null;
 };
 
 /**
@@ -240,7 +242,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes },
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
-    supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name").eq("id", c.quote_id).maybeSingle(),
+    supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id").eq("id", c.quote_id).maybeSingle(),
     verP,
     supabase.from("contract_payments").select("id, seq, label, percent, amount, due_event, status, paid_amount, requested_at, kind, measure_adjust").eq("contract_id", c.id).order("seq"),
     supabase.from("client_portal_links").select("expires_at, revoked_at, last_opened_at, open_count").eq("contract_id", c.id).order("created_at", { ascending: false }),
@@ -284,11 +286,15 @@ export async function loadContract(session: SessionContext, number: string): Pro
       ? supabase.from("credit_notes").select("number, description, total, issue_date").eq("contract_id", c.id).order("created_at")
       : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string }[] }),
   ]);
+  // the survey the quote was priced from (clients.view: the survey page's guard)
+  const survey = q?.survey_id && client && can(session, "clients.view") ? (await supabase.from("surveys").select("number").eq("id", q.survey_id).maybeSingle()).data : null;
+  const surveyHref = survey && client ? `/clients/${client.number}/surveys/${survey.number}` : null;
   const measureSheets = (sheets ?? []).map((m) => ({ id: m.id, number: m.number, status: m.status, diff_subtotal: n(m.diff_subtotal), diff_total: n(m.diff_total), credit_amount: n(m.credit_amount), refunded_at: m.refunded_at }));
   const settlementLabel = (await getTranslations("measure"))("settlementLabel");
   const active = (links ?? []).find((l) => !l.revoked_at && new Date(l.expires_at) > new Date());
   const requestable = new Set((requestableRows ?? []).map((r) => r.payment_id));
   return {
+    surveyHref,
     reward,
     options: c.options?.length ? c.options.map((o) => ({ ...o, total: n(optRows?.find((r) => r.version === o.version)?.total) })) : null,
     contract: {

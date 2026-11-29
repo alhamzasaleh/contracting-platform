@@ -108,7 +108,7 @@ export function PurchasesList({
             )}
           </span>
           <Link href={href({ unpaid: filter.unpaid, project: filter.project })} className="text-[13px] font-bold text-primary hover:underline">
-            {t("filterClear")}
+            {t("filterClearSupplier")}
           </Link>
         </p>
       )}

@@ -13,6 +13,7 @@ const events = ["signing", "material_supply", "primer_done", "handover"] as cons
 export const SAMPLE_PAYMENTS = pct.map((p, i) => ({ seq: i + 1, label: labels[i], percent: p, amount: amounts[i], due_event: events[i], status: "pending" }));
 
 export const SAMPLE_CONTRACT: ContractDetail = {
+  surveyHref: "/clients/CL-2026-003/surveys/SV-2026-004",
   contract: {
     id: "k1", number: "C-2026-004", status: "sent", service: "interior", project_type: "full", start_date: "2026-12-01", duration_days: 9,
     warranty_months: 6, total, notes: null, created_at: "2026-11-22T12:00:00Z", accepted_at: null, accepted_name: null, accepted_ip: null, accepted_user_agent: null, signed: false,

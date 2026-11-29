@@ -124,6 +124,8 @@ function useProjectLink(data: ScheduleData, base: string) {
   };
 }
 
+export { Timeline as ScheduleTimeline };
+
 function Timeline({ data, today, base, onEntry, onNeedTeams }: { data: ScheduleData; today: Day; base: string; onEntry?: (e: Partial<ScheduleEntry>) => void; onNeedTeams: () => void }) {
   const linkOf = useProjectLink(data, base);
   const t = useTranslations("schedule");
@@ -155,7 +157,7 @@ function Timeline({ data, today, base, onEntry, onNeedTeams }: { data: ScheduleD
           <ul className="flex flex-wrap gap-2">
             {unassigned.map((p) => (
               <li key={p.id}>
-                {!onEntry && linkOf(p.number) ? (
+                {(!onEntry || !data.teams.length) && linkOf(p.number) ? (
                   // a viewer who can't book opens the project instead
                   <Link href={linkOf(p.number)!} className="block rounded-full bg-surface px-3 py-1.5 text-[13px] ring-1 ring-border hover:ring-primary">
                     <DocNo>{p.number}</DocNo> · {p.client} · {fmt.dayMonth(p.start)} · {t("deliveryShort", { date: fmt.dayMonth(p.delivery) })}
@@ -237,7 +239,7 @@ function Timeline({ data, today, base, onEntry, onNeedTeams }: { data: ScheduleD
                     {p.client} · {tp(`kind_${p.service}`)}
                   </span>
                 );
-                const href = !onEntry ? linkOf(p.number) : null;
+                const href = !onEntry || !data.teams.length ? linkOf(p.number) : null;
                 return href ? (
                   <Link key={p.id} href={href} title={title} style={{ ...place(p), top: lane * LANE + 4 }} className={cls}>
                     {body}

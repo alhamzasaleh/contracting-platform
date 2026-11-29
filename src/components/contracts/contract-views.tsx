@@ -376,6 +376,13 @@ export function ContractView({
               </Link>
             </Button>
           )}
+          {detail.surveyHref && (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}${detail.surveyHref}`} data-testid="contract-survey">
+                <Ruler /> {t("openSurvey")}
+              </Link>
+            </Button>
+          )}
           {/* every status: the contract's version quantities; bought columns once accepted */}
           <Button asChild variant="secondary" size="sm">
             <Link href={`${base}/print/contracts/${c.number}/materials`} target="_blank">

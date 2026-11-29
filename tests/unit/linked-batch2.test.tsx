@@ -7,7 +7,7 @@ import { SurveyView } from "@/components/clients/survey-view";
 import { SupplierDetailView } from "@/components/catalogue/supplier-detail-view";
 import { PurchaseView, PurchasesList } from "@/components/purchases/purchase-views";
 import { SupplierComparisonCard } from "@/components/purchases/supplier-comparison";
-import { ScheduleView } from "@/components/schedule/schedule-view";
+import { ScheduleTimeline, ScheduleView } from "@/components/schedule/schedule-view";
 import { supplierComparison } from "@/lib/catalogue/price-analysis";
 import { filterPurchases } from "@/lib/purchases";
 import { SAMPLE_SURVEY } from "@/app/dev/preview/sample-clients";
@@ -23,6 +23,9 @@ describe("schedule → project", () => {
     const projectsOnly = render(<ScheduleView data={{ ...SAMPLE_SCHEDULE, canManage: false, links: { contracts: false, projects: true } }} today={SAMPLE_TODAY} />);
     expect(hrefs(projectsOnly)).toContain("/projects/C-2026-003");
     expect(hrefs(projectsOnly).some((h) => h.startsWith("/contracts/"))).toBe(false);
+    // a manager with no teams yet can't book either: the bars open the project
+    const noTeams = render(<ScheduleTimeline data={{ ...SAMPLE_SCHEDULE, teams: [], entries: [], canManage: true, links: { contracts: true, projects: true } }} today={SAMPLE_TODAY} base="" onEntry={() => {}} onNeedTeams={() => {}} />);
+    expect(hrefs(noTeams)).toContain("/contracts/C-2026-003");
     const none = render(<ScheduleView data={{ ...SAMPLE_SCHEDULE, canManage: false, links: { contracts: false, projects: false } }} today={SAMPLE_TODAY} />);
     expect(hrefs(none).some((h) => /\/(contracts|projects)\/C-/.test(h))).toBe(false);
   });
@@ -37,10 +40,7 @@ describe("survey ↔ quotes", () => {
     expect(hrefs(html)).toContain("/quotations/Q-2026-009");
     expect(html).toContain("data-testid=\"survey-quotes-gypsum\"");
   });
-  it("shows nothing when the viewer can't see quotes", () => {
-    const html = render(<SurveyView detail={{ ...base }} canManage canQuote={false} />);
-    expect(html).not.toContain("survey-quotes-");
-  });
+  // (quotes.view is checked by the loader: tests/unit/linked-batch2-loaders.test.ts)
 });
 
 describe("supplier ↔ purchases", () => {
@@ -61,6 +61,8 @@ describe("supplier ↔ purchases", () => {
     expect(html).toContain("data-testid=\"purchase-supplier-filter\"");
     expect(hrefs(html)).toContain("/purchases?unpaid=1&supplier=SU-2026-001");
     expect(hrefs(html)).toContain("/catalogue/suppliers/SU-2026-001");
+    // clearing the supplier filter says so (not «all projects»)
+    expect(html).toContain("كل الموردين");
     // without catalogue.view his name is plain text (the supplier page would refuse him)
     const plain = render(<PurchasesList purchases={SAMPLE_PURCHASES} canManage filter={{ supplier: "SU-2026-001", supplierName: "مؤسسة الجبس الحديث" }} />);
     expect(hrefs(plain).some((h) => h.startsWith("/catalogue/suppliers/"))).toBe(false);
@@ -77,6 +79,8 @@ describe("supplier ↔ purchases", () => {
     const html = render(<SupplierDetailView data={{ ...SAMPLE_SUPPLIER_PAGE, purchases: { count: 4, unpaidCount: 1, unpaidTotal: 1200 } }} />);
     expect(hrefs(html)).toContain(`/purchases?supplier=${SAMPLE_SUPPLIER_PAGE.supplier.number}`);
     expect(hrefs(html)).toContain(`/purchases?unpaid=1&supplier=${SAMPLE_SUPPLIER_PAGE.supplier.number}`);
+    // no purchases yet: no link to an empty list
+    expect(hrefs(render(<SupplierDetailView data={{ ...SAMPLE_SUPPLIER_PAGE, purchases: { count: 0, unpaidCount: 0, unpaidTotal: 0 } }} />)).some((h) => h.startsWith("/purchases"))).toBe(false);
     const none = render(<SupplierDetailView data={{ ...SAMPLE_SUPPLIER_PAGE, purchases: null }} />);
     expect(hrefs(none).some((h) => h.startsWith("/purchases"))).toBe(false);
   });
@@ -101,5 +105,16 @@ describe("project → its survey", () => {
     const { SAMPLE_PROJECT } = await import("@/app/dev/preview/sample-projects");
     expect(hrefs(render(<ProjectView data={SAMPLE_PROJECT} />))).toContain("/clients/CL-2026-003/surveys/SV-2026-004");
     expect(hrefs(render(<ProjectView data={{ ...SAMPLE_PROJECT, surveyHref: null }} />)).some((h) => h.includes("/surveys/"))).toBe(false);
+  });
+});
+
+describe("contract → its survey", () => {
+  it("the contract page opens the survey it was priced from, only when the loader gave it", async () => {
+    const { ContractView } = await import("@/components/contracts/contract-views");
+    const { SAMPLE_CONTRACT } = await import("@/app/dev/preview/sample-contracts");
+    const { SAMPLE_ORG } = await import("@/app/dev/preview/sample-quotes");
+    const href = "/clients/CL-2026-003/surveys/SV-2026-004";
+    expect(hrefs(render(<ContractView org={SAMPLE_ORG} detail={{ ...SAMPLE_CONTRACT, surveyHref: href }} />))).toContain(href);
+    expect(hrefs(render(<ContractView org={SAMPLE_ORG} detail={{ ...SAMPLE_CONTRACT, surveyHref: null }} />)).some((h) => h.includes("/surveys/"))).toBe(false);
   });
 });
