@@ -28,10 +28,10 @@ const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m
 /** One numbered step of the form — a component of its own (never defined inside the form, or its fields would be re-created on every change). */
 function Step({ n, title, children, error }: { n: string; title: string; children: React.ReactNode; error?: string }) {
   return (
-    <fieldset className="grid gap-4 border-b border-border/70 py-7 first:pt-0 last:border-0 last:pb-0">
+    <fieldset className="grid gap-3 border-b border-border/70 py-5 first:pt-0 last:border-0 last:pb-0 sm:gap-4 sm:py-7">
       <legend className="contents">
-        <span className="flex items-center gap-3 text-[17px] font-extrabold">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-basalt font-latin text-[14px] text-gypsum dark:bg-gypsum dark:text-basalt">{n}</span>
+        <span className="flex items-center gap-2.5 text-[15px] font-extrabold sm:gap-3 sm:text-[17px]">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-basalt font-latin text-[13px] text-gypsum sm:size-8 sm:text-[14px] dark:bg-gypsum dark:text-basalt">{n}</span>
           {title}
         </span>
       </legend>
@@ -220,7 +220,7 @@ export function RequestForm({
         submit(new FormData(e.currentTarget));
       }}
       noValidate
-      className="@container relative rounded-[2rem] bg-surface p-5 shadow-[0_30px_60px_-30px_rgb(34_38_42/0.35)] ring-1 ring-border sm:p-9"
+      className="@container relative rounded-3xl bg-surface p-4 max-sm:[&_input:not([type=checkbox])]:h-11 max-sm:[&_select]:h-11 max-sm:[&_input]:text-[14px] max-sm:[&_select]:text-[14px] shadow-[0_30px_60px_-30px_rgb(34_38_42/0.35)] ring-1 ring-border sm:rounded-[2rem] sm:p-9"
     >
       <Step n={fmt.number(1)} title={t("stepService")} error={msg(errors.services)}>
         <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
@@ -233,7 +233,7 @@ export function RequestForm({
                 aria-pressed={on}
                 onClick={() => toggle(s.code)}
                 className={cn(
-                  "flex min-h-14 items-center justify-between gap-3 rounded-2xl border px-4 text-start text-[15px] font-bold transition-colors",
+                  "flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3.5 text-start text-[14px] font-bold transition-colors sm:min-h-14 sm:rounded-2xl sm:px-4 sm:text-[15px]",
                   on ? "border-primary bg-primary-soft text-foreground" : "border-border-strong bg-surface hover:bg-surface-2",
                 )}
               >
@@ -284,7 +284,8 @@ export function RequestForm({
               center={center ? { ...center, zoom: 12 } : SAUDI_VIEW}
               pick={{ value: pin, onChange: (p) => ((locating.current += 1), setLocatingNow(false), setPin({ ...p, accuracy: null }), setPinError(null)) }}
               label={t("mapLabel")}
-              className="h-64 sm:h-72"
+              layer="light"
+              className="h-56 sm:h-72"
             />
             <p className="text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">
               {(pinError && t(pinError)) ?? (!pin && !known && lookedUp?.name === city.trim() && !lookedUp.center ? t("cityNotFound") : pin ? (pin.accuracy != null ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinPicked")) : t("pinHint"))}
@@ -298,7 +299,7 @@ export function RequestForm({
           <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[14px]">{t("noSlots")}</p>
         ) : (
           <>
-            <div role="radiogroup" aria-label={t("pickDay")} className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-2 [mask-image:linear-gradient(to_left,transparent,#000_20px,#000_calc(100%-20px),transparent)] sm:-mx-9 sm:scroll-px-9 sm:px-9">
+            <div role="radiogroup" aria-label={t("pickDay")} className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-2 [mask-image:linear-gradient(to_left,transparent,#000_20px,#000_calc(100%-20px),transparent)] sm:-mx-9 sm:scroll-px-9 sm:px-9">
               {days.map((d) => {
                 const on = d.date === day;
                 return (
@@ -309,13 +310,13 @@ export function RequestForm({
                     aria-checked={on}
                     onClick={() => (setDay(d.date), setTime(null))}
                     className={cn(
-                      "flex min-w-[4.75rem] shrink-0 snap-start flex-col items-center gap-0.5 rounded-2xl border px-3 py-2.5 transition-colors",
+                      "flex min-w-[3.75rem] shrink-0 snap-start flex-col items-center rounded-xl border px-2.5 py-1.5 transition-colors sm:min-w-[4.75rem] sm:gap-0.5 sm:rounded-2xl sm:px-3 sm:py-2.5",
                       on ? "border-basalt bg-basalt text-gypsum dark:border-gypsum dark:bg-gypsum dark:text-basalt" : "border-border-strong bg-surface hover:bg-surface-2",
                     )}
                   >
-                    <span className="text-[12px] font-semibold opacity-80">{dayLabel(d.date, { weekday: "short" })}</span>
-                    <span className="font-latin text-[20px] leading-tight font-extrabold">{fmt.number(Number(d.date.slice(8)))}</span>
-                    <span className="text-[12px] opacity-80">{dayLabel(d.date, { month: "short" })}</span>
+                    <span className="text-[11px] font-semibold opacity-80 sm:text-[12px]">{dayLabel(d.date, { weekday: "short" })}</span>
+                    <span className="font-latin text-[17px] leading-tight font-extrabold sm:text-[20px]">{fmt.number(Number(d.date.slice(8)))}</span>
+                    <span className="text-[11px] opacity-80 sm:text-[12px]">{dayLabel(d.date, { month: "short" })}</span>
                   </button>
                 );
               })}
@@ -332,7 +333,7 @@ export function RequestForm({
                       aria-checked={on}
                       onClick={() => setTime(tm)}
                       className={cn(
-                        "min-h-12 rounded-2xl border text-[15px] font-bold transition-colors",
+                        "min-h-10 rounded-xl border text-[14px] font-bold transition-colors sm:min-h-12 sm:rounded-2xl sm:text-[15px]",
                         on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-surface hover:bg-surface-2",
                       )}
                     >
@@ -377,7 +378,7 @@ export function RequestForm({
       )}
 
       <div className="mt-7 grid gap-3">
-        <Button type="submit" size="xl" loading={pending} className="w-full">
+        <Button type="submit" size="lg" loading={pending} className="w-full sm:min-h-14 sm:text-base">
           <CalendarCheck />
           {pending ? t("sending") : day && time ? t("sendAt", { day: dayLabel(day, { weekday: "long", day: "numeric", month: "long" }), time: clock(time) }) : t("send")}
         </Button>

@@ -27,7 +27,10 @@ export function SiteMap({
   className,
   label,
   openLabel,
+  layer: fixedLayer,
 }: {
+  /** open on this background and don't remember switches (the public site's booking map: «هادئة») */
+  layer?: MapLayer;
   /** where to look when there is nothing to show yet (e.g. the city the visitor picked) */
   center?: LatLng & { zoom?: number };
   pins: MapPin[];
@@ -57,6 +60,7 @@ export function SiteMap({
   const [vectorDown, setVectorDown] = React.useState(false);
   // the chosen background is remembered on this device (a convenience only)
   const [bg, setBg] = React.useState<MapLayer>(() => {
+    if (fixedLayer) return fixedLayer;
     try {
       return typeof window !== "undefined" ? storedLayer(window.localStorage.getItem("map-layer")) : "map";
     } catch {
@@ -130,14 +134,14 @@ export function SiteMap({
         () => !stop && setVectorDown(true),
       );
     try {
-      window.localStorage.setItem("map-layer", bg);
+      if (!fixedLayer) window.localStorage.setItem("map-layer", bg);
     } catch {
       /* private mode */
     }
     return () => {
       stop = true;
     };
-  }, [ready, bg, vectorDown, locale]);
+  }, [ready, bg, vectorDown, locale, fixedLayer]);
 
   // draw pins / circle / picker, and fit the view
   const key = JSON.stringify([pins, circle, pick?.value ?? null, center ?? null]);

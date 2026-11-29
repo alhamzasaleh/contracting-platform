@@ -144,32 +144,19 @@ export function SiteView({
           <span aria-hidden className="absolute end-0 top-0 size-20 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] sm:size-28" />
           <div className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
             <div>
-              <p data-reveal className="inline-flex max-w-full items-start gap-2 rounded-2xl bg-gypsum/10 px-3.5 py-1.5 text-[13px] leading-6 font-semibold text-balance text-gypsum sm:items-center sm:rounded-full">
-                <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-clay sm:mt-0" />
-                <span>
-                  {services.length
-                    ? services.map((s, i) => (
-                        <React.Fragment key={s.code}>
-                          {i > 0 && " · "}
-                          <span className="whitespace-nowrap">{locale === "en" && s.name_en ? s.name_en : s.name_ar}</span>
-                        </React.Fragment>
-                      ))
-                    : t("heroEyebrow")}
-                </span>
-              </p>
-              <h1 data-reveal style={{ "--reveal-i": 1 } as React.CSSProperties} className="mt-6 text-[clamp(1.75rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
+              <h1 data-reveal style={{ "--reveal-i": 1 } as React.CSSProperties} className="text-[clamp(1.6rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
                 {t("heroTitle1")}
                 <span className="mt-1 block text-clay">{t("heroTitle2")}</span>
               </h1>
-              <p data-reveal style={{ "--reveal-i": 2 } as React.CSSProperties} className="mt-6 max-w-xl text-[clamp(1.05rem,2.3vw,1.25rem)] leading-relaxed text-ink-muted">{t("heroBody")}</p>
-              <div data-reveal style={{ "--reveal-i": 3 } as React.CSSProperties} className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="xl">
+              <p data-reveal style={{ "--reveal-i": 2 } as React.CSSProperties} className="mt-4 max-w-xl text-[clamp(0.95rem,2.3vw,1.25rem)] sm:mt-6 leading-relaxed text-ink-muted">{t("heroBody")}</p>
+              <div data-reveal style={{ "--reveal-i": 3 } as React.CSSProperties} className="mt-7 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:gap-3">
+                <Button asChild size="lg" className="sm:min-h-14 sm:px-7 sm:text-base">
                   <a href={bookHref}>
                     <CalendarCheck /> {t("ctaBook")}
                   </a>
                 </Button>
                 {whatsappHref && (
-                  <Button asChild size="xl" variant="secondary" className="border-gypsum/20 bg-transparent text-gypsum hover:bg-gypsum/10">
+                  <Button asChild size="lg" variant="secondary" className="sm:min-h-14 sm:px-7 sm:text-base border-gypsum/20 bg-transparent text-gypsum hover:bg-gypsum/10">
                     <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
                       <MessageCircle /> {t("whatsapp")}
                     </a>
@@ -193,19 +180,19 @@ export function SiteView({
         </section>
 
         {/* Why us — what a Saudi homeowner weighs before he lets anyone into his house */}
-        <section data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-background py-20 sm:py-24">
+        <section data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-background py-14 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow", { name })}</p>
-            <h2 className="mt-3 max-w-2xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("whyTitle")}</h2>
-            <ul className="mt-12 grid gap-4 sm:grid-cols-2">
+            <h2 className="mt-3 max-w-2xl text-[clamp(1.45rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("whyTitle")}</h2>
+            <ul className="mt-7 grid gap-3 sm:mt-12 sm:grid-cols-2 sm:gap-4">
               {whys.map(({ icon: Icon, key }, i) => (
-                <li key={key} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className={`flex gap-5 rounded-[1.75rem] p-7 ring-1 ring-border ${i === 0 ? "bg-ink text-gypsum ring-0" : "bg-surface"}`}>
-                  <span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
-                    <Icon className="size-6" strokeWidth={1.75} />
+                <li key={key} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className={`flex gap-4 rounded-3xl p-5 ring-1 sm:gap-5 sm:rounded-[1.75rem] sm:p-7 ring-border ${i === 0 ? "bg-ink text-gypsum ring-0" : "bg-surface"}`}>
+                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-12 sm:rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
+                    <Icon className="size-5 sm:size-6" strokeWidth={1.75} />
                   </span>
                   <div>
-                    <h3 className="text-[19px] font-extrabold text-balance">{t(`${key}Title`)}</h3>
-                    <p className={`mt-2 text-[15px] leading-relaxed ${i === 0 ? "text-ink-muted" : "text-muted-foreground"}`}>{t(`${key}Body`)}</p>
+                    <h3 className="text-[16px] font-extrabold text-balance sm:text-[19px]">{t(`${key}Title`)}</h3>
+                    <p className={`mt-1.5 text-[14px] leading-relaxed sm:mt-2 sm:text-[15px] ${i === 0 ? "text-ink-muted" : "text-muted-foreground"}`}>{t(`${key}Body`)}</p>
                   </div>
                 </li>
               ))}
@@ -215,27 +202,27 @@ export function SiteView({
 
         {/* Services */}
         <span id="services" aria-hidden className="block scroll-mt-[57px]" />
-        <section data-section="services" data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-[color-mix(in_oklab,var(--surface-2)_60%,var(--background))] py-20 sm:py-24">
+        <section data-section="services" data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-[color-mix(in_oklab,var(--surface-2)_60%,var(--background))] py-14 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("servicesEyebrow")}</p>
-            <h2 className="mt-3 max-w-xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
-            <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <h2 className="mt-3 max-w-xl text-[clamp(1.45rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
+            <ul className="mt-7 grid gap-3 sm:mt-12 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {services.map((s, i) => {
                 const Icon = ICONS[s.code] ?? PaintRoller;
                 return (
-                  <li key={s.code} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className={`group relative overflow-hidden rounded-[1.75rem] p-7 ring-1 ring-border transition-shadow hover:shadow-lg ${i === 0 ? "bg-ink text-ink-foreground ring-0" : "bg-surface"}`}>
-                    <span className={`flex size-12 items-center justify-center rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
-                      <Icon className="size-6" strokeWidth={1.75} />
+                  <li key={s.code} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className={`group relative overflow-hidden rounded-3xl p-5 ring-1 ring-border transition-shadow sm:rounded-[1.75rem] sm:p-7 hover:shadow-lg ${i === 0 ? "bg-ink text-ink-foreground ring-0" : "bg-surface"}`}>
+                    <span className={`flex size-10 items-center justify-center rounded-xl sm:size-12 sm:rounded-2xl ${i === 0 ? "bg-clay text-gypsum" : "bg-primary-soft text-primary"}`}>
+                      <Icon className="size-5 sm:size-6" strokeWidth={1.75} />
                     </span>
-                    <h3 className={`mt-6 text-[20px] font-extrabold ${i === 0 ? "text-gypsum" : ""}`}>{locale === "en" && s.name_en ? s.name_en : s.name_ar}</h3>
-                    {KNOWN.has(s.code) && <p className={`mt-2 text-[15px] leading-relaxed ${i === 0 ? "text-ink-muted" : "text-muted-foreground"}`}>{t(`svc_${s.code.replace("-", "_")}`)}</p>}
+                    <h3 className={`mt-4 text-[17px] font-extrabold sm:mt-6 sm:text-[20px] ${i === 0 ? "text-gypsum" : ""}`}>{locale === "en" && s.name_en ? s.name_en : s.name_ar}</h3>
+                    {KNOWN.has(s.code) && <p className={`mt-1.5 text-[14px] leading-relaxed sm:mt-2 sm:text-[15px] ${i === 0 ? "text-ink-muted" : "text-muted-foreground"}`}>{t(`svc_${s.code.replace("-", "_")}`)}</p>}
                   </li>
                 );
               })}
-              <li className={`flex flex-col justify-between gap-6 rounded-[1.75rem] border-2 border-dashed border-border-strong p-7 ${otherSpan}`}>
+              <li className={`flex flex-col justify-between gap-4 rounded-3xl border-2 border-dashed border-border-strong p-5 sm:rounded-[1.75rem] sm:p-7 ${otherSpan}`}>
                 <div>
-                  <h3 className="text-[20px] font-extrabold">{t("svcOtherTitle")}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("svcOtherBody")}</p>
+                  <h3 className="text-[17px] font-extrabold sm:text-[20px]">{t("svcOtherTitle")}</h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed sm:mt-2 sm:text-[15px] text-muted-foreground">{t("svcOtherBody")}</p>
                 </div>
                 {whatsappHref && (
                   <Button asChild variant="secondary" className="self-start">
@@ -250,11 +237,11 @@ export function SiteView({
         </section>
 
         {/* Booking */}
-        <section id="book" data-layer className="scroll-mt-[57px] bg-[color-mix(in_oklab,var(--sand)_30%,var(--background))] py-20 sm:py-24 dark:bg-surface-2">
+        <section id="book" data-layer className="scroll-mt-[57px] bg-[color-mix(in_oklab,var(--sand)_30%,var(--background))] py-14 sm:py-24 dark:bg-surface-2">
           <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
             <div className="lg:sticky lg:top-24 lg:self-start">
               <p className="text-[13px] font-bold tracking-wide text-primary">{t("bookEyebrow")}</p>
-              <h2 className="mt-3 text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("bookTitle")}</h2>
+              <h2 className="mt-3 text-[clamp(1.45rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("bookTitle")}</h2>
               <p className="mt-4 text-[16px] leading-relaxed text-muted-foreground">{t("bookBody")}</p>
               <ul className="mt-8 grid gap-3 text-[15px]">
                 {(["bookPoint1", "bookPoint2", "bookPoint3"] as const).map((k) => (
@@ -283,20 +270,20 @@ export function SiteView({
         </section>
 
         {/* How we work */}
-        <section id="how" className="scroll-mt-20 bg-background py-20 sm:py-24">
+        <section id="how" className="scroll-mt-20 bg-background py-14 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 className="text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold">{t("howTitle")}</h2>
-            <ol className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            <h2 className="text-[clamp(1.45rem,4.5vw,2.75rem)] leading-tight font-extrabold">{t("howTitle")}</h2>
+            <ol className="mt-7 grid gap-6 sm:mt-12 sm:grid-cols-2 sm:gap-8 lg:grid-cols-4 lg:gap-6">
               {steps.map(({ icon: Icon, key }, i) => (
                 <li key={key} data-reveal style={{ "--reveal-i": i } as React.CSSProperties} className="relative">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-12 items-center justify-center rounded-full bg-ink text-gypsum">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-ink text-gypsum sm:size-12">
                       <Icon className="size-5" />
                     </span>
                     <span aria-hidden className="h-px flex-1 bg-border-strong max-lg:hidden" style={{ visibility: i === steps.length - 1 ? "hidden" : undefined }} />
                   </div>
-                  <h3 className="mt-5 text-[18px] font-extrabold">{t(`${key}Title`)}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t(`${key}Body`)}</p>
+                  <h3 className="mt-3 text-[16px] font-extrabold sm:mt-5 sm:text-[18px]">{t(`${key}Title`)}</h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed sm:mt-2 sm:text-[15px] text-muted-foreground">{t(`${key}Body`)}</p>
                 </li>
               ))}
             </ol>
@@ -304,18 +291,18 @@ export function SiteView({
         </section>
 
         {/* Final call */}
-        <section className="bg-background px-4 pb-20 sm:px-6 sm:pb-24">
-          <div data-reveal className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-clay px-6 py-12 text-center sm:px-12 sm:py-16">
+        <section className="bg-background px-4 pb-14 sm:px-6 sm:pb-24">
+          <div data-reveal className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-3xl bg-clay px-5 py-9 text-center sm:rounded-[2rem] sm:px-12 sm:py-16">
             <span aria-hidden className="absolute start-0 bottom-0 -z-10 size-14 sm:size-24 bg-basalt/15 [clip-path:polygon(0_100%,100%_100%,0_0)] rtl:[clip-path:polygon(100%_100%,0_100%,100%_0)]" />
-            <h2 className="mx-auto max-w-2xl text-[clamp(1.7rem,4.5vw,2.6rem)] leading-tight font-extrabold text-balance text-gypsum">{t("finalTitle")}</h2>
+            <h2 className="mx-auto max-w-2xl text-[clamp(1.4rem,4.5vw,2.6rem)] leading-tight font-extrabold text-balance text-gypsum">{t("finalTitle")}</h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button asChild size="xl" className="bg-basalt text-gypsum hover:bg-basalt/90">
+              <Button asChild size="lg" className="sm:min-h-14 sm:px-7 sm:text-base bg-basalt text-gypsum hover:bg-basalt/90">
                 <a href={bookHref}>
                   <CalendarCheck /> {t("ctaBook")}
                 </a>
               </Button>
               {followHref && (
-                <Button asChild size="xl" variant="secondary" className="border-gypsum/40 bg-transparent text-gypsum hover:bg-gypsum/10">
+                <Button asChild size="lg" variant="secondary" className="sm:min-h-14 sm:px-7 sm:text-base border-gypsum/40 bg-transparent text-gypsum hover:bg-gypsum/10">
                   <a href={followHref} target="_blank" rel="noopener noreferrer">
                     <MessageCircle /> {t("ctaFollow")}
                   </a>

@@ -115,6 +115,9 @@ test("once the company has a VAT number the footer shows it", async ({ page }) =
 test("the top sections stack: each next one slides up over the one before; the rest fade in", async ({ page }) => {
   await page.goto("/dev/preview/site");
   await expect(page.locator("html")).toHaveClass(/site-stack/);
+  // a card far below starts hidden (checked first, before any scrolling brings it near)
+  const card = page.locator("#how [data-reveal]").first();
+  await expect(card).toHaveCSS("opacity", "0");
   const stack = page.locator("[data-stack]");
   await expect(stack).toHaveCount(3);
   await expect(stack.first()).toHaveCSS("position", "sticky");
@@ -131,9 +134,7 @@ test("the top sections stack: each next one slides up over the one before; the r
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="#services"]')!.click());
   await expect.poll(() => page.evaluate(() => !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("[data-section=services]"))).toBe(true);
-  // a card far below starts hidden and shows once scrolled to
-  const card = page.locator("#how [data-reveal]").first();
-  await expect(card).toHaveCSS("opacity", "0");
+  // … and shows once scrolled to
   await card.scrollIntoViewIfNeeded();
   await expect(card).toHaveAttribute("data-shown", "");
   await expect(card).toHaveCSS("opacity", "1");
@@ -188,4 +189,21 @@ test("a message shown before switching the language follows the new language", a
   // the city list reads in English too (the value stays the company's)
   await expect(page.locator("#book form").getByLabel("City").locator("option:checked")).toHaveText("Al Kharj");
   await page.getByRole("button", { name: "العربية" }).click();
+});
+
+test("the booking map opens on the quiet background, whatever staff chose on this device", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("map-layer", "satellite"));
+  await page.goto("/dev/preview/site");
+  const form = page.locator("#book form");
+  await form.getByLabel("المدينة").selectOption("الخرج");
+  await expect(form.getByRole("button", { name: "هادئة" })).toHaveAttribute("aria-pressed", "true");
+  // the visitor may switch; it isn't saved over the staff's choice
+  await form.getByRole("button", { name: "خريطة", exact: true }).click();
+  expect(await page.evaluate(() => localStorage.getItem("map-layer"))).toBe("satellite");
+});
+
+test("the hero has no services line above the headline (owner, Nov 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/site");
+  const hero = page.locator("[data-stack]").first();
+  await expect(hero.getByText("دهانات داخلية")).toHaveCount(0);
 });
