@@ -175,3 +175,17 @@ test("visitors switch the site between Arabic and English (same page, same addre
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("link", { name: "دخول الموظفين" }).first()).toBeVisible();
 });
+
+test("a message shown before switching the language follows the new language", async ({ page, context }) => {
+  await context.clearPermissions();
+  await page.goto("/dev/preview/site");
+  const form = page.locator("#book form");
+  await form.getByLabel("المدينة").selectOption("الخرج");
+  await form.getByRole("button", { name: "استخدم موقعي الحالي" }).click();
+  await expect(form.getByText("ما قدرنا نحدد موقعك", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("#book form").getByText("We couldn't get your location", { exact: false })).toBeVisible();
+  // the city list reads in English too (the value stays the company's)
+  await expect(page.locator("#book form").getByLabel("City").locator("option:checked")).toHaveText("Al Kharj");
+  await page.getByRole("button", { name: "العربية" }).click();
+});

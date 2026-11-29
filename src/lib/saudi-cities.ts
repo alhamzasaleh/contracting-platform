@@ -25,7 +25,7 @@ const CITIES: [string[], number, number][] = [
   [["رابغ", "rabigh"], 22.7986, 39.0349],
   [["ينبع", "yanbu"], 24.0895, 38.0618],
   [["القنفذة", "qunfudhah"], 19.1264, 41.0789],
-  [["الخرج", "kharj", "al kharj"], 24.1556, 47.3346],
+  [["الخرج", "al kharj", "kharj"], 24.1556, 47.3346],
   [["الدرعية", "diriyah"], 24.7341, 46.5752],
   [["الدلم", "dilam"], 23.9915, 47.1617],
   [["المزاحمية", "muzahmiyah"], 24.4723, 46.2622],
@@ -102,4 +102,23 @@ export async function searchCityCenter(name: string, fetchFn: (u: string, init: 
   } catch {
     return undefined;
   }
+}
+
+const EN = new Map<string, string>();
+for (const [names] of CITIES) {
+  const latin = names.find((n) => /^[a-z]/.test(n));
+  if (!latin) continue;
+  const label = latin.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  for (const n of names) EN.set(foldCity(n), label);
+}
+
+/**
+ * How a city reads on the site in the visitor's language: a known Saudi city in English on the
+ * English site, otherwise as the company wrote it. Only the label changes — the value sent with
+ * the request stays the company's own spelling (the database checks it against its list).
+ */
+export function cityLabel(name: string, locale: string): string {
+  if (locale !== "en") return name;
+  const k = foldCity(name);
+  return EN.get(k) ?? EN.get(`ال${k}`) ?? (k.startsWith("ال") ? EN.get(k.slice(2)) : undefined) ?? name;
 }

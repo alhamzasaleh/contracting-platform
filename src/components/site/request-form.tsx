@@ -14,7 +14,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import type { LatLng } from "@/lib/geo";
-import { knownCityCenter } from "@/lib/saudi-cities";
+import { cityLabel, knownCityCenter } from "@/lib/saudi-cities";
 import { availableSlots, serviceRequestSchema, type BookingConfig, type ServiceRequestInput, type SiteService } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +67,7 @@ export function RequestForm({
   const failure = useFailureText();
   const [pending, startTransition] = React.useTransition();
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  // kept as codes / keys and turned into text when drawn, so switching the language changes them too
   const [formError, setFormError] = React.useState<string | null>(null);
   const [chosen, setChosen] = React.useState<string[]>([]);
   const [day, setDay] = React.useState<string | null>(null);
@@ -75,7 +76,9 @@ export function RequestForm({
   const [locatingNow, setLocatingNow] = React.useState(false);
   // each locate / map pick bumps it: an answer from an older «my location» never overrides a later pick
   const locating = React.useRef(0);
-  const [pinError, setPinError] = React.useState<string | null>(null);
+  const [pinError, setPinError] = React.useState<"pinUnsupported" | "pinDenied" | null>(null);
+  const formText = (code: string) =>
+    code === "slotTaken" ? t("err_slotTaken") : (failure(code) ?? (code === "rateLimited" || code === "tooMany" ? t(`err_${code}`) : t("err_error")));
   const [sent, setSent] = React.useState<{ number: string; date: string; time: string } | null>(null);
   const [taken, setTaken] = React.useState<{ date: string; time: string }[]>([]);
   const [city, setCity] = React.useState("");
@@ -112,7 +115,7 @@ export function RequestForm({
   const locate = () => {
     setPinError(null);
     if (!("geolocation" in navigator)) {
-      setPinError(t("pinUnsupported"));
+      setPinError("pinUnsupported");
       return;
     }
     const ask = ++locating.current;
@@ -126,7 +129,7 @@ export function RequestForm({
       () => {
         if (ask !== locating.current) return;
         setLocatingNow(false);
-        setPinError(t("pinDenied"));
+        setPinError("pinDenied");
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
     );
@@ -173,10 +176,10 @@ export function RequestForm({
         // someone took it a moment ago: take it off the list and ask for another
         setTaken((x) => [...x, { date: input.date, time: input.time }]);
         setTime(null);
-        setFormError(t("err_slotTaken"));
+        setFormError("slotTaken");
         return;
       }
-      if (!r.fieldErrors) setFormError(failure(r.error) ?? (r.error === "rateLimited" || r.error === "tooMany" ? t(`err_${r.error}`) : t("err_error")));
+      if (!r.fieldErrors) setFormError(r.error);
     });
   };
 
@@ -254,7 +257,7 @@ export function RequestForm({
                 </option>
                 {booking.cities.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {cityLabel(c, locale)}
                   </option>
                 ))}
               </NativeSelect>
@@ -284,7 +287,7 @@ export function RequestForm({
               className="h-64 sm:h-72"
             />
             <p className="text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">
-              {pinError ?? (!pin && !known && lookedUp?.name === city.trim() && !lookedUp.center ? t("cityNotFound") : pin ? (pin.accuracy != null ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinPicked")) : t("pinHint"))}
+              {(pinError && t(pinError)) ?? (!pin && !known && lookedUp?.name === city.trim() && !lookedUp.center ? t("cityNotFound") : pin ? (pin.accuracy != null ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinPicked")) : t("pinHint"))}
             </p>
           </div>
         )}
@@ -369,7 +372,7 @@ export function RequestForm({
 
       {formError && (
         <p role="alert" className="mt-6 rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
-          {formError}
+          {formText(formError)}
         </p>
       )}
 

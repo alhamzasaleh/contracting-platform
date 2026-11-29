@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { updatePreferences } from "@/app/actions/preferences";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { SiteView } from "@/components/site/site-view";
 import { publicIdentity } from "@/lib/org";
 import { siteCompany, siteUrl, siteWhatsApp } from "@/lib/site";
@@ -10,7 +10,7 @@ import { cityCenter, submitServiceRequest } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   // the brand (Last Coat) is the public name; the establishment's legal name stays on documents
-  const [t, tApp] = await Promise.all([getTranslations("site"), getTranslations("app")]);
+  const [t, tApp, locale] = await Promise.all([getTranslations("site"), getTranslations("app"), getLocale()]);
   const name = tApp("name");
   const site = siteUrl();
   // the only page search engines may index (the app's root layout says noindex for everything else)
@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t("metaDescription"),
     robots: { index: true, follow: true },
     alternates: { canonical: "/" },
-    openGraph: { title: `${name} — ${t("metaTitle")}`, description: t("metaDescription"), type: "website", url: "/" },
+    openGraph: { title: `${name} — ${t("metaTitle")}`, description: t("metaDescription"), type: "website", url: "/", locale: locale === "en" ? "en_US" : "ar_SA" },
   };
 }
 

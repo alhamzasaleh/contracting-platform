@@ -28,3 +28,15 @@ describe("city centres", () => {
     expect(await searchCityCenter("x", down)).toBeUndefined();
   });
 });
+
+describe("city names in the visitor's language", () => {
+  it("a known city reads in English on the English site; the value sent stays as the company typed it", async () => {
+    const { cityLabel } = await import("@/lib/saudi-cities");
+    expect(cityLabel("الرياض", "en")).toBe("Riyadh");
+    expect(cityLabel("الخرج", "en")).toBe("Al Kharj");
+    expect(cityLabel("مكة المكرمة", "en")).toBe("Makkah");
+    expect(cityLabel("الرياض", "ar")).toBe("الرياض");
+    // an unknown city stays as written
+    expect(cityLabel("الحريق", "en")).toBe("الحريق");
+  });
+});
