@@ -2,51 +2,78 @@
 import { CalendarCheck, Check, LocateFixed, MapPin, MessageCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
+import { useClock } from "@/components/clients/requests-view";
+import { DocNo } from "@/components/doc-no";
+import { useFormatter } from "@/components/formatter-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
-import { Segmented } from "@/components/ui/segmented";
-import { DocNo } from "@/components/doc-no";
-import { useFormatter } from "@/components/formatter-provider";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
-import { dateAllowed, dateRange, PERIODS, serviceRequestSchema, type Period, type ServiceRequestInput, type SiteService } from "@/lib/site";
+import { availableSlots, serviceRequestSchema, type BookingConfig, type ServiceRequestInput, type SiteService } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 type Pin = { lat: number; lng: number; accuracy: number };
 
+/** One numbered step of the form — a component of its own (never defined inside the form, or its fields would be re-created on every change). */
+function Step({ n, title, children, error }: { n: string; title: string; children: React.ReactNode; error?: string }) {
+  return (
+    <fieldset className="grid gap-4 border-b border-border/70 py-7 first:pt-0 last:border-0 last:pb-0">
+      <legend className="contents">
+        <span className="flex items-center gap-3 text-[17px] font-extrabold">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-basalt font-latin text-[14px] text-gypsum dark:bg-gypsum dark:text-basalt">{n}</span>
+          {title}
+        </span>
+      </legend>
+      {children}
+      {error && <p className="text-[13px] font-medium text-danger">{error}</p>}
+    </fieldset>
+  );
+}
+
 /**
- * «طلب خدمة»: who, where, which services, and a suggested day for the survey visit.
- * Everything a visitor types stays in the form when sending fails.
+ * «احجز معاينة» in four short steps: the service, where, an open day and time (only free
+ * times are offered — a held or booked time is gone), then name and mobile. Checked with the
+ * server's own rules before sending; everything typed stays when sending fails.
  */
 export function RequestForm({
   services,
+  booking,
   whatsappHref,
   onSubmit,
 }: {
   services: SiteService[];
+  booking: BookingConfig;
   whatsappHref: string | null;
   onSubmit?: (input: ServiceRequestInput) => Promise<ActionResult<{ number: string }>>;
 }) {
   const t = useTranslations("site");
   const locale = useLocale();
   const { fmt } = useFormatter();
+  const clock = useClock();
   const failure = useFailureText();
   const [pending, startTransition] = React.useTransition();
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [chosen, setChosen] = React.useState<string[]>([]);
-  const [period, setPeriod] = React.useState<Period | "any">("any");
+  const [day, setDay] = React.useState<string | null>(null);
+  const [time, setTime] = React.useState<string | null>(null);
   const [pin, setPin] = React.useState<Pin | null>(null);
   const [locating, setLocating] = React.useState(false);
   const [pinError, setPinError] = React.useState<string | null>(null);
-  const [sent, setSent] = React.useState<string | null>(null);
-  const range = React.useMemo(() => dateRange(), []);
+  const [sent, setSent] = React.useState<{ number: string; date: string; time: string } | null>(null);
+  const [taken, setTaken] = React.useState<{ date: string; time: string }[]>([]);
+
+  // computed in the browser from the settings + busy times; the server checks again
+  const days = React.useMemo(() => availableSlots({ ...booking, busy: [...booking.busy, ...taken] }), [booking, taken]);
+  const dayTimes = days.find((d) => d.date === day)?.times ?? [];
 
   const msg = (key?: string) => (key ? (t.has(`err_${key}`) ? t(`err_${key}`) : t("err_invalid")) : undefined);
-
   const toggle = (code: string) => setChosen((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code]));
+  const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { ...opts, timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 
   const locate = () => {
     setPinError(null);
@@ -77,22 +104,23 @@ export function RequestForm({
       services: chosen,
       latitude: pin?.lat ?? null,
       longitude: pin?.lng ?? null,
-      date: String(fd.get("date") ?? ""),
-      period: period === "any" ? null : period,
+      date: day ?? "",
+      time: time ?? "",
       notes: String(fd.get("notes") ?? ""),
       website: String(fd.get("website") ?? ""),
     };
     // the same rules as the server (which checks again)
     const check = serviceRequestSchema.safeParse(input);
     const issues: Record<string, string> = check.success ? {} : Object.fromEntries([...check.error.issues].reverse().map((i) => [String(i.path[0]), i.message]));
-    if (check.success && !dateAllowed(check.data.date)) issues.date = "dateInvalid";
+    if (booking.cities.length && input.city && !booking.cities.includes(input.city)) issues.city = "cityInvalid";
+    if (issues.date || issues.time) issues.slot = "slotRequired";
     if (Object.keys(issues).length) {
       setErrors(issues);
       setFormError(null);
       return;
     }
     if (!onSubmit) {
-      setSent("R-2026-001");
+      setSent({ number: "R-2026-001", date: input.date, time: input.time });
       return;
     }
     setFormError(null);
@@ -100,27 +128,37 @@ export function RequestForm({
       const r = await settle(() => onSubmit(input));
       if (r.ok) {
         setErrors({});
-        setSent(r.data?.number ?? "");
+        setSent({ number: r.data?.number ?? "", date: input.date, time: input.time });
         return;
       }
       setErrors(r.fieldErrors ?? {});
+      if (r.error === "slotTaken") {
+        // someone took it a moment ago: take it off the list and ask for another
+        setTaken((x) => [...x, { date: input.date, time: input.time }]);
+        setTime(null);
+        setFormError(t("err_slotTaken"));
+        return;
+      }
       if (!r.fieldErrors) setFormError(failure(r.error) ?? (r.error === "rateLimited" || r.error === "tooMany" ? t(`err_${r.error}`) : t("err_error")));
     });
   };
 
-  if (sent !== null) {
+  if (sent) {
     return (
-      <div role="status" className="flex flex-col items-center gap-4 rounded-3xl bg-surface p-8 text-center shadow-sm ring-1 ring-border">
-        <span className="flex size-14 items-center justify-center rounded-full bg-primary-soft text-primary">
-          <Check className="size-7" />
+      <div role="status" className="flex flex-col items-center gap-4 rounded-[2rem] bg-surface p-8 text-center shadow-sm ring-1 ring-border sm:p-12">
+        <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Check className="size-8" />
         </span>
-        <h3 className="text-xl font-extrabold">{t("sentTitle")}</h3>
+        <h3 className="text-2xl font-extrabold">{t("sentTitle")}</h3>
+        <p className="text-[17px] font-semibold">
+          {dayLabel(sent.date, { weekday: "long", day: "numeric", month: "long" })} — {clock(sent.time)}
+        </p>
         <p className="max-w-md text-[15px] leading-relaxed text-muted-foreground">
           {t("sentBody")}
-          {sent && (
+          {sent.number && (
             <>
               {" "}
-              {t("sentNumber")} <DocNo className="font-bold text-foreground">{sent}</DocNo>
+              {t("sentNumber")} <DocNo className="font-bold text-foreground">{sent.number}</DocNo>
             </>
           )}
         </p>
@@ -142,26 +180,10 @@ export function RequestForm({
         submit(new FormData(e.currentTarget));
       }}
       noValidate
-      className="@container relative rounded-3xl bg-surface p-5 shadow-sm ring-1 ring-border sm:p-8"
+      className="@container relative rounded-[2rem] bg-surface p-5 shadow-[0_30px_60px_-30px_rgb(34_38_42/0.35)] ring-1 ring-border sm:p-9"
     >
-      <div className="field-row gap-x-5 gap-y-5 @xl:grid-cols-2">
-        <Field id="site-name" label={t("name")} error={msg(errors.name)}>
-          <Input name="name" autoComplete="name" maxLength={120} required />
-        </Field>
-        <Field id="site-phone" label={t("phone")} hint={t("phoneHint")} error={msg(errors.phone)}>
-          <Input name="phone" inputMode="tel" autoComplete="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" maxLength={20} required />
-        </Field>
-        <Field id="site-city" label={t("city")} error={msg(errors.city)}>
-          <Input name="city" autoComplete="address-level2" maxLength={80} required />
-        </Field>
-        <Field id="site-district" label={t("district")} optional={t("optional")} error={msg(errors.district)}>
-          <Input name="district" maxLength={80} />
-        </Field>
-      </div>
-
-      <fieldset className="mt-6">
-        <legend className="mb-3 text-sm font-semibold">{t("services")}</legend>
-        <div className="flex flex-wrap gap-2">
+      <Step n={fmt.number(1)} title={t("stepService")} error={msg(errors.services)}>
+        <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
           {services.map((s) => {
             const on = chosen.includes(s.code);
             return (
@@ -171,54 +193,121 @@ export function RequestForm({
                 aria-pressed={on}
                 onClick={() => toggle(s.code)}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold transition-colors",
-                  on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-surface hover:bg-surface-2",
+                  "flex min-h-14 items-center justify-between gap-3 rounded-2xl border px-4 text-start text-[15px] font-bold transition-colors",
+                  on ? "border-primary bg-primary-soft text-foreground" : "border-border-strong bg-surface hover:bg-surface-2",
                 )}
               >
-                {on && <Check className="size-4" />}
                 {locale === "en" && s.name_en ? s.name_en : s.name_ar}
+                <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border", on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong")}>
+                  {on && <Check className="size-4" />}
+                </span>
               </button>
             );
           })}
         </div>
-        {errors.services && <p className="mt-2 text-[13px] font-medium text-danger">{msg(errors.services)}</p>}
-      </fieldset>
+      </Step>
 
-      <div className="mt-6 rounded-2xl bg-surface-2 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <MapPin className="size-4 text-primary" /> {t("location")} <span className="font-normal text-subtle-foreground">({t("optional")})</span>
+      <Step n={fmt.number(2)} title={t("stepPlace")}>
+        <div className="field-row gap-x-4 gap-y-4 @xl:grid-cols-2">
+          <Field id="site-city" label={t("city")} error={msg(errors.city)}>
+            {booking.cities.length ? (
+              <NativeSelect name="city" defaultValue="" required>
+                <option value="" disabled>
+                  {t("cityPick")}
+                </option>
+                {booking.cities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <Input name="city" autoComplete="address-level2" maxLength={80} required />
+            )}
+          </Field>
+          <Field id="site-district" label={t("district")} optional={t("optional")} error={msg(errors.district)}>
+            <Input name="district" maxLength={80} />
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
+          <p className="flex min-w-0 items-center gap-2 text-[14px]" aria-live="polite">
+            <MapPin className="size-4 shrink-0 text-primary" />
+            {pinError ?? (pin ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinHint"))}
           </p>
           <Button type="button" variant="secondary" size="sm" onClick={locate} loading={locating}>
             <LocateFixed /> {pin ? t("pinAgain") : t("pinMine")}
           </Button>
         </div>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">
-          {pinError ?? (pin ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinHint"))}
-        </p>
-      </div>
+      </Step>
 
-      <div className="mt-6 field-row gap-x-5 gap-y-5 @xl:grid-cols-2">
-        <Field id="site-date" label={t("date")} hint={t("dateHint")} optional={t("optional")} error={msg(errors.date)}>
-          <Input name="date" type="date" min={range.min} max={range.max} dir="ltr" className="font-latin rtl:text-right" />
-        </Field>
-        <Field id="site-period" label={t("period")} className="@xl:col-span-2">
-          <div role="group" aria-label={t("period")}>
-            <Segmented
-              name="site-period"
-              value={period}
-              onChange={setPeriod}
-              options={[{ value: "any" as const, label: t("periodAny") }, ...PERIODS.map((p) => ({ value: p, label: t(`period_${p}`) }))]}
-            />
-          </div>
-        </Field>
-      </div>
+      <Step n={fmt.number(3)} title={t("stepTime")} error={errors.slot ? t("err_slotRequired") : undefined}>
+        {days.length === 0 ? (
+          <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[14px]">{t("noSlots")}</p>
+        ) : (
+          <>
+            <div role="radiogroup" aria-label={t("pickDay")} className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
+              {days.map((d) => {
+                const on = d.date === day;
+                return (
+                  <button
+                    key={d.date}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => (setDay(d.date), setTime(null))}
+                    className={cn(
+                      "flex min-w-[4.75rem] shrink-0 snap-start flex-col items-center gap-0.5 rounded-2xl border px-3 py-2.5 transition-colors",
+                      on ? "border-basalt bg-basalt text-gypsum dark:border-gypsum dark:bg-gypsum dark:text-basalt" : "border-border-strong bg-surface hover:bg-surface-2",
+                    )}
+                  >
+                    <span className="text-[12px] font-semibold opacity-80">{dayLabel(d.date, { weekday: "short" })}</span>
+                    <span className="font-latin text-[20px] leading-tight font-extrabold">{fmt.number(Number(d.date.slice(8)))}</span>
+                    <span className="text-[12px] opacity-80">{dayLabel(d.date, { month: "short" })}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {day ? (
+              <div role="radiogroup" aria-label={t("pickTime")} className="grid grid-cols-2 gap-2 @md:grid-cols-4">
+                {dayTimes.map((tm) => {
+                  const on = tm === time;
+                  return (
+                    <button
+                      key={tm}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setTime(tm)}
+                      className={cn(
+                        "min-h-12 rounded-2xl border text-[15px] font-bold transition-colors",
+                        on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-surface hover:bg-surface-2",
+                      )}
+                    >
+                      {clock(tm)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[14px] text-muted-foreground">{t("pickDayFirst")}</p>
+            )}
+          </>
+        )}
+      </Step>
 
-      <div className="mt-6">
-        <Field id="site-notes" label={t("notes")} optional={t("optional")} hint={t("notesHint")} error={msg(errors.notes)}>
-          <Textarea name="notes" rows={3} maxLength={1000} />
+      <Step n={fmt.number(4)} title={t("stepYou")}>
+        <div className="field-row gap-x-4 gap-y-4 @xl:grid-cols-2">
+          <Field id="site-name" label={t("name")} error={msg(errors.name)}>
+            <Input name="name" autoComplete="name" maxLength={120} required />
+          </Field>
+          <Field id="site-phone" label={t("phone")} hint={t("phoneHint")} error={msg(errors.phone)}>
+            <Input name="phone" inputMode="tel" autoComplete="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" maxLength={20} required />
+          </Field>
+        </div>
+        <Field id="site-notes" label={t("notes")} optional={t("optional")} error={msg(errors.notes)}>
+          <Textarea name="notes" rows={2} maxLength={1000} placeholder={t("notesHint")} />
         </Field>
-      </div>
+      </Step>
 
       {/* people never see this field; automated senders fill it */}
       <div aria-hidden className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
@@ -229,16 +318,17 @@ export function RequestForm({
       </div>
 
       {formError && (
-        <p role="alert" className="mt-5 rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+        <p role="alert" className="mt-6 rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
           {formError}
         </p>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[12px] leading-relaxed text-subtle-foreground">{t("privacy")}</p>
-        <Button type="submit" size="lg" loading={pending} className="shrink-0">
-          <CalendarCheck /> {pending ? t("sending") : t("send")}
+      <div className="mt-7 grid gap-3">
+        <Button type="submit" size="xl" loading={pending} className="w-full">
+          <CalendarCheck />
+          {pending ? t("sending") : day && time ? t("sendAt", { day: dayLabel(day, { weekday: "long", day: "numeric", month: "long" }), time: clock(time) }) : t("send")}
         </Button>
+        <p className="text-center text-[12px] leading-relaxed text-subtle-foreground">{t("privacy")}</p>
       </div>
     </form>
   );

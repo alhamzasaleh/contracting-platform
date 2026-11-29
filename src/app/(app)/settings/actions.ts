@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { bookingSettingsSchema } from "@/lib/site";
 import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
@@ -92,5 +93,18 @@ export async function removeLogo(input: z.input<typeof removeLogoSchema> = {}): 
   const { error } = await supabase.from("organizations").update({ logo_path: null }).eq("id", session.organization.id);
   if (error) return { ok: false, error: "error" };
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Settings → «الحجز من الموقع» (settings.manage; RLS checks again). */
+export async function saveBookingSettings(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "settings.manage")) return { ok: false, error: "noAccess" };
+  const parsed = bookingSettingsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("booking_settings").upsert({ organization_id: session.organization.id, ...parsed.data }, { onConflict: "organization_id" });
+  if (error) return { ok: false, error: "error" };
+  revalidatePath("/settings/booking");
   return { ok: true };
 }

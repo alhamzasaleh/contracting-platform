@@ -154,8 +154,8 @@ export type SurveyDetail = {
   canOpenContract?: boolean;
   /** the project page opens (projects.view) — else the number is plain text */
   canOpenProject?: boolean;
-  /** the website request it was booked from (/clients/requests) — services and the visitor's preferred time */
-  request?: { number: string; services: string[]; preferred_period: "morning" | "afternoon" | "evening" | null; serviceNames: Record<string, string> } | null;
+  /** the website request it was booked from (/clients/requests) — its services */
+  request?: { number: string; services: string[]; serviceNames: Record<string, string> } | null;
   /** the owner may delete it (public.delete_survey) — not while quotes are built on it */
   canDelete?: boolean;
   quotes?: number;
@@ -164,7 +164,7 @@ export type SurveyDetail = {
 /** The website request a survey was booked from, with the org's service names (clients.view, RLS). */
 async function loadSurveyRequest(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, surveyId: string, en: boolean): Promise<SurveyDetail["request"]> {
   const [{ data: req }, { data: services }] = await Promise.all([
-    supabase.from("service_requests").select("number, services, preferred_period").eq("organization_id", orgId).eq("survey_id", surveyId).maybeSingle(),
+    supabase.from("service_requests").select("number, services").eq("organization_id", orgId).eq("survey_id", surveyId).maybeSingle(),
     supabase.from("services").select("code, name_ar, name_en").eq("organization_id", orgId),
   ]);
   if (!req) return null;

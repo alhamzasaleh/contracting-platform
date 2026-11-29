@@ -284,7 +284,6 @@ export function SurveyView({
           </Link>
           {" — "}
           {detail.request.services.map((s) => detail.request!.serviceNames[s] ?? s).join(listSep)}
-          {detail.request.preferred_period && ` · ${t("prefers", { period: t(`period_${detail.request.preferred_period}`) })}`}
         </p>
       )}
 

@@ -3,7 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { SiteView } from "@/components/site/site-view";
 import { publicIdentity } from "@/lib/org";
 import { siteUrl, siteWhatsApp } from "@/lib/site";
-import { loadSiteProfile } from "@/lib/site-server";
+import { loadSiteBooking, loadSiteProfile } from "@/lib/site-server";
+import { DEFAULT_BOOKING } from "@/lib/site";
 import { submitServiceRequest } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,11 +27,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SitePage() {
   const [t, profile, identity] = await Promise.all([getTranslations("site"), loadSiteProfile(), publicIdentity()]);
   const tApp = await getTranslations("app");
+  const booking = profile ? await loadSiteBooking(profile.id) : { ...DEFAULT_BOOKING, busy: [] };
   return (
     <SiteView
       name={tApp("name")}
       logoUrl={identity?.logoUrl ?? null}
       services={profile?.services ?? []}
+      booking={booking}
       whatsappHref={siteWhatsApp(profile, t("waHello"))}
       followHref={siteWhatsApp(profile, t("waFollow"))}
       onSubmit={submitServiceRequest}

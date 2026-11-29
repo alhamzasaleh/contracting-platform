@@ -12,7 +12,7 @@ export async function loadServiceRequests(session: SessionContext): Promise<{ ro
   const [{ data: rows, error }, { data: services }] = await Promise.all([
     supabase
       .from("service_requests")
-      .select("id, number, name, phone, city, district, services, latitude, longitude, preferred_date, preferred_period, notes, status, reject_reason, created_at, decided_at, client_id, survey_id")
+      .select("id, number, name, phone, city, district, services, latitude, longitude, visit_date, visit_time, notes, status, reject_reason, created_at, decided_at, client_id, survey_id")
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(500),
@@ -30,6 +30,7 @@ export async function loadServiceRequests(session: SessionContext): Promise<{ ro
   const serviceNames = Object.fromEntries((services ?? []).map((s) => [s.code, (en && s.name_en) || s.name_ar]));
   const list: ServiceRequestRow[] = (rows ?? []).map(({ client_id, survey_id, ...r }) => ({
     ...r,
+    visit_time: r.visit_time ? r.visit_time.slice(0, 5) : null,
     latitude: r.latitude == null ? null : Number(r.latitude),
     longitude: r.longitude == null ? null : Number(r.longitude),
     client: (client_id && clientById.get(client_id)) || null,

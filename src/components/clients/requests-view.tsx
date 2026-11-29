@@ -20,7 +20,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { mapLink } from "@/lib/geo";
-import { riyadhToday, type Period } from "@/lib/site";
+import { riyadhToday } from "@/lib/site";
 import { waHref } from "@/lib/whatsapp-link";
 import { cn, ltr } from "@/lib/utils";
 
@@ -36,8 +36,9 @@ export type ServiceRequestRow = {
   services: string[];
   latitude: number | null;
   longitude: number | null;
-  preferred_date: string | null;
-  preferred_period: Period | null;
+  /** the slot the visitor booked (held while new) */
+  visit_date: string | null;
+  visit_time: string | null;
   notes: string | null;
   status: "new" | "confirmed" | "rejected";
   reject_reason: string | null;
@@ -97,6 +98,7 @@ export function RequestsView({
     document.getElementById(`req-${focus}`)?.scrollIntoView({ block: "center" });
   }, [focus]);
 
+  const clock = useClock();
   const day = (d: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 
   return (
@@ -148,7 +150,7 @@ export function RequestsView({
                   </div>
                   <div className="flex flex-wrap gap-x-2">
                     <dt className="text-muted-foreground">{t("preferred")}:</dt>
-                    <dd>{r.preferred_date ? `${day(r.preferred_date)}${r.preferred_period ? ` — ${t(`period_${r.preferred_period}`)}` : ""}` : t("noDate")}</dd>
+                    <dd className={r.status === "new" ? "font-semibold" : undefined}>{r.visit_date ? `${day(r.visit_date)}${r.visit_time ? ` — ${clock(r.visit_time)}` : ""}` : t("noDate")}</dd>
                   </div>
                   {r.notes && <p className="rounded-xl bg-surface-2 px-3 py-2 text-[14px] leading-relaxed whitespace-pre-line">{r.notes}</p>}
                   {r.status === "rejected" && r.reject_reason && <p className="text-[13px] text-muted-foreground">{t("rejectedBecause", { reason: r.reject_reason })}</p>}
@@ -223,7 +225,8 @@ function ConfirmDialog({
 }) {
   const t = useTranslations("requests");
   const tw = useTranslations("wa");
-  const { fmt, locale } = useFormatter();
+  const { locale } = useFormatter();
+  const clock = useClock();
   const failure = useFailureText();
   const today = riyadhToday();
   // undefined = still looking (or no lookup), null = a new client will be created
@@ -243,10 +246,10 @@ function ConfirmDialog({
       name: row.name,
       org: orgName,
       day: new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`)),
-      time: tm ? ` ${tw("atTime", { time: fmt.number(Number(tm.slice(0, 2)) % 12 || 12) + ":" + tm.slice(3, 5) + " " + (Number(tm.slice(0, 2)) < 12 ? tw("am") : tw("pm")) })}` : "",
+      time: tm ? ` ${tw("atTime", { time: clock(tm) })}` : "",
     });
-  const [date, setDate] = React.useState(row.preferred_date && row.preferred_date >= today ? row.preferred_date : today);
-  const [time, setTime] = React.useState("");
+  const [date, setDate] = React.useState(row.visit_date && row.visit_date >= today ? row.visit_date : today);
+  const [time, setTime] = React.useState(row.visit_time ?? "");
   const [pending, startTransition] = React.useTransition();
   const [done, setDone] = React.useState<{ client: string; survey: string } | null>(null);
 
@@ -380,3 +383,13 @@ function DeleteButton({ row, onDelete }: { row: ServiceRequestRow; onDelete: (in
   );
 }
 
+
+/** «2:30 م» / «2:30 pm» from "14:30", digits through the formatter. */
+export function useClock(): (hhmm: string) => string {
+  const { fmt } = useFormatter();
+  const tw = useTranslations("wa");
+  return (hhmm) => {
+    const h = Number(hhmm.slice(0, 2));
+    return `${fmt.number(h % 12 || 12)}:${hhmm.slice(3, 5)} ${h < 12 ? tw("am") : tw("pm")}`;
+  };
+}

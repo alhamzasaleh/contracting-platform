@@ -16,9 +16,25 @@ const plusDays = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-type Req = { name?: string; phone?: string; city?: string | null; district?: string | null; services?: string[]; lat?: number | null; lng?: number | null; date?: string | null; period?: string | null; notes?: string | null; org?: string };
-const submit = (r: Req = {}) =>
-  as("service_role", async (q) =>
+/** the next open slot on the default grid (10:00, 11:30, 13:00, 14:30; no Fridays), one per call */
+const TIMES = ["10:00", "11:30", "13:00", "14:30"];
+let slotN = 0;
+const isFriday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() === 5;
+function nextSlot(): { date: string; time: string } {
+  for (;;) {
+    const day = plusDays(1 + Math.floor(slotN / TIMES.length));
+    const time = TIMES[slotN % TIMES.length];
+    slotN++;
+    if (!isFriday(day)) return { date: day, time };
+  }
+}
+/** a working day n days ahead (or later) */
+const workday = (n: number) => (isFriday(plusDays(n)) ? plusDays(n + 1) : plusDays(n));
+
+type Req = { name?: string; phone?: string; city?: string | null; district?: string | null; services?: string[]; lat?: number | null; lng?: number | null; date?: string | null; time?: string | null; notes?: string | null; org?: string };
+const submit = (r: Req = {}) => {
+  const slot = r.date === undefined && r.time === undefined ? nextSlot() : { date: r.date ?? null, time: r.time ?? null };
+  return as("service_role", async (q) =>
     (
       await q<{ n: string }>("select public.submit_service_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) as n", [
         r.org ?? org,
@@ -29,12 +45,13 @@ const submit = (r: Req = {}) =>
         r.services ?? ["interior-paint"],
         r.lat === undefined ? 24.8 : r.lat,
         r.lng === undefined ? 46.6 : r.lng,
-        r.date === undefined ? plusDays(2) : r.date,
-        r.period === undefined ? "evening" : r.period,
+        slot.date,
+        slot.time,
         r.notes === undefined ? "فيلا دورين" : r.notes,
       ])
     ).rows[0].n,
   );
+};
 const idOf = async (n: string) => (await asAdmin((q) => q<{ id: string }>("select id from public.service_requests where number = $1", [n]))).rows[0].id;
 
 beforeAll(async () => {
@@ -68,8 +85,9 @@ describe("submitting a request (public site, server only)", () => {
   it("is numbered R-, stored as new, and notifies who can manage clients — not viewers", async () => {
     const n = await submit();
     expect(n).toMatch(/^R-\d{4}-\d{3}$/);
-    const row = await asAdmin((q) => q<{ status: string; services: string[]; preferred_period: string }>("select status, services, preferred_period from public.service_requests where number = $1", [n]));
-    expect(row.rows[0]).toEqual({ status: "new", services: ["interior-paint"], preferred_period: "evening" });
+    const row = await asAdmin((q) => q<{ status: string; services: string[]; visit_time: string }>("select status, services, visit_time::text from public.service_requests where number = $1", [n]));
+    expect(row.rows[0]).toMatchObject({ status: "new", services: ["interior-paint"] });
+    expect(TIMES.map((x) => `${x}:00`)).toContain(row.rows[0].visit_time);
     const notes = await asAdmin((q) => q<{ user_id: string; kind: string; link: string }>("select user_id, kind, link from public.notifications where kind = 'service_request'"));
     expect(notes.rows.map((x) => x.user_id)).toEqual([owner]);
     expect(notes.rows[0].link).toBe(`/clients/requests?r=${n}`);
@@ -86,20 +104,19 @@ describe("submitting a request (public site, server only)", () => {
   it("refuses unknown services, a day in the past or too far ahead, and a half pin", async () => {
     await expectDenied(submit({ phone: "966537000903", services: ["pool"] }), /invalid service/);
     await expectDenied(submit({ phone: "966537000903", services: [] }), /invalid service/);
-    await expectDenied(submit({ phone: "966537000903", date: plusDays(-1) }), /invalid date/);
-    await expectDenied(submit({ phone: "966537000903", date: plusDays(61) }), /invalid date/);
+    await expectDenied(submit({ phone: "966537000903", date: workday(-2), time: "10:00" }), /slot taken/);
+    await expectDenied(submit({ phone: "966537000903", date: workday(40), time: "10:00" }), /slot taken/);
     await expectDenied(submit({ phone: "966537000903", lng: null }), /pin/);
     await expectDenied(submit({ phone: "12" }), /phone/);
   });
 
-  it("a request needs no day (the company calls to set it)", async () => {
-    const n = await submit({ phone: "966537000904", date: null, period: null });
-    expect(n).toMatch(/^R-/);
+  it("a request needs a booked slot", async () => {
+    await expectDenied(submit({ phone: "966537000904", date: null, time: null }), /invalid date/);
   });
 
   it("only the server can submit: visitors and signed-in users can't call it or write the table", async () => {
-    await expectDenied(as("anon", (q) => q("select public.submit_service_request($1,'x','966537000905','a',null,array['gypsum'],null,null,null,null,null)", [org])), /permission denied/);
-    await expectDenied(as({ userId: owner }, (q) => q("select public.submit_service_request($1,'x','966537000905','a',null,array['gypsum'],null,null,null,null,null)", [org])), /permission denied/);
+    await expectDenied(as("anon", (q) => q("select public.submit_service_request($1,'x','966537000905','a',null,array['gypsum'],null,null,null,null::time,null)", [org])), /permission denied/);
+    await expectDenied(as({ userId: owner }, (q) => q("select public.submit_service_request($1,'x','966537000905','a',null,array['gypsum'],null,null,null,null::time,null)", [org])), /permission denied/);
     await expectDenied(as({ userId: owner }, (q) => q("insert into public.service_requests (organization_id, name, phone, services) values ($1,'x','966537000905',array['gypsum'])", [org])), /permission denied|row-level security/);
     await expectDenied(as("anon", (q) => q("select * from public.service_requests")), /permission denied/);
   });
@@ -254,5 +271,80 @@ describe("limits", () => {
       await asAdmin((q) => q("update public.service_requests set created_at = now() - interval '2 days' where phone = '966537000930'"));
     }
     await expectDenied(submit({ phone: "966537000930" }), /too many requests/);
+  });
+});
+
+/* Booking from the site (owner, Nov 2026): only open slots, held while the request is new. */
+describe("survey slots", () => {
+  const day = () => workday(20);
+  it("a held slot is taken for everyone else, and so is anything closer than the gap (90 min)", async () => {
+    const d = day();
+    await submit({ phone: "966537000940", date: d, time: "11:30" });
+    await expectDenied(submit({ phone: "966537000941", date: d, time: "11:30" }), /slot taken/);
+    // 10:00 and 13:00 are exactly 90 minutes away: open
+    await submit({ phone: "966537000942", date: d, time: "10:00" });
+    await submit({ phone: "966537000943", date: d, time: "13:00" });
+  });
+  it("refuses a time off the grid, after hours, a Friday or a day beyond the window", async () => {
+    const d = workday(21);
+    await expectDenied(submit({ phone: "966537000944", date: d, time: "10:30" }), /slot taken/);
+    await expectDenied(submit({ phone: "966537000944", date: d, time: "16:00" }), /slot taken/);
+    let f = plusDays(1);
+    while (!isFriday(f)) f = new Date(new Date(`${f}T12:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10);
+    await expectDenied(submit({ phone: "966537000944", date: f, time: "10:00" }), /slot taken/);
+    await expectDenied(submit({ phone: "966537000944", date: workday(31), time: "10:00" }), /slot taken/);
+  });
+  it("a survey booked by staff blocks its time too", async () => {
+    const d = workday(22);
+    await as({ userId: owner }, async (q) => {
+      const c = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone) values ($1,'حجز','966537000945') returning id", [org])).rows[0].id;
+      // staff book at any time, off the grid too: 12:15 is within 90 minutes of 11:30 and 13:00
+      await q("insert into public.surveys (organization_id, client_id, visit_date, visit_time) values ($1,$2,$3,'12:15')", [org, c, d]);
+    });
+    await expectDenied(submit({ phone: "966537000946", date: d, time: "11:30" }), /slot taken/);
+    await expectDenied(submit({ phone: "966537000946", date: d, time: "13:00" }), /slot taken/);
+    await submit({ phone: "966537000946", date: d, time: "14:30" });
+  });
+  it("rejecting a request frees its slot", async () => {
+    const d = workday(23);
+    const id = await idOf(await submit({ phone: "966537000947", date: d, time: "14:30" }));
+    await expectDenied(submit({ phone: "966537000948", date: d, time: "14:30" }), /slot taken/);
+    await as({ userId: owner }, (q) => q("select public.reject_service_request($1, null)", [id]));
+    await submit({ phone: "966537000948", date: d, time: "14:30" });
+  });
+  it("the visitor changing his own open request may keep or move his slot", async () => {
+    const d = workday(24);
+    const n = await submit({ phone: "966537000949", date: d, time: "10:00" });
+    expect(await submit({ phone: "966537000949", date: d, time: "10:00", notes: "تعديل" })).toBe(n);
+    expect(await submit({ phone: "966537000949", date: d, time: "11:30" })).toBe(n);
+    // 10:00 is free again
+    await submit({ phone: "966537000950", date: d, time: "10:00" });
+  });
+  it("the page reads the settings and busy times only — no names or phones", async () => {
+    const r = await as("service_role", async (q) => (await q<{ b: Record<string, unknown> }>("select public.site_booking($1) as b", [org])).rows[0].b);
+    expect(r).toMatchObject({ day_start: "10:00", day_end: "16:00", slot_minutes: 90, days_ahead: 30, work_days: [6, 0, 1, 2, 3, 4] });
+    expect(JSON.stringify(r)).not.toMatch(/9665|أبو فهد/);
+    expect((r.busy as { date: string; time: string }[]).some((x) => x.time === "11:30")).toBe(true);
+    await expectDenied(as({ userId: owner }, (q) => q("select public.site_booking($1)", [org])), /permission denied/);
+  });
+});
+
+describe("booking settings", () => {
+  it("settings.manage edits them; a viewer only reads", async () => {
+    await expectDenied(as({ userId: viewer }, (q) => q("update public.booking_settings set slot_minutes = 60 where organization_id = $1", [org])).then((r) => {
+      if (!r.rowCount) throw new Error("denied by RLS");
+    }), /denied|permission/);
+    const read = await as({ userId: viewer }, (q) => q("select slot_minutes from public.booking_settings where organization_id = $1", [org]));
+    expect(read.rows).toHaveLength(1);
+  });
+  it("with service cities set, a request from another city is refused", async () => {
+    await as({ userId: owner }, (q) => q("update public.booking_settings set cities = '{الرياض,الخرج}' where organization_id = $1", [org]));
+    await expectDenied(submit({ phone: "966537000951", city: "جدة" }), /invalid city/);
+    await submit({ phone: "966537000951", city: "الخرج" });
+    await as({ userId: owner }, (q) => q("update public.booking_settings set cities = '{}' where organization_id = $1", [org]));
+  });
+  it("refuses an end before the start and a gap outside 30–300 minutes", async () => {
+    await expectDenied(as({ userId: owner }, (q) => q("update public.booking_settings set day_end = '09:00' where organization_id = $1", [org])), /booking_settings_hours/);
+    await expectDenied(as({ userId: owner }, (q) => q("update public.booking_settings set slot_minutes = 10 where organization_id = $1", [org])), /slot_minutes/);
   });
 });

@@ -890,9 +890,12 @@ export type QoyodJobRow = {
   cash_account_id: number | null; from_account_id: number | null; to_account_id: number | null;
 };
 
+export type BookingSettingsRow = {
+  organization_id: string; cities: string[]; work_days: number[]; day_start: string; day_end: string; slot_minutes: number; days_ahead: number; updated_at: string; updated_by: string | null;
+};
 export type ServiceRequestRow = {
   id: string; organization_id: string; number: string; name: string; phone: string; city: string; district: string | null; services: string[];
-  latitude: number | null; longitude: number | null; preferred_date: string | null; preferred_period: "morning" | "afternoon" | "evening" | null; notes: string | null;
+  latitude: number | null; longitude: number | null; visit_date: string | null; visit_time: string | null; notes: string | null;
   status: "new" | "confirmed" | "rejected"; client_id: string | null; survey_id: string | null; reject_reason: string | null;
   decided_by: string | null; decided_at: string | null; created_at: string; created_by: string | null; updated_at: string;
 };
@@ -935,6 +938,7 @@ export type Database = {
       clients: Table<ClientRow>;
       surveys: Table<SurveyRow>;
       service_requests: Table<ServiceRequestRow>;
+      booking_settings: Table<BookingSettingsRow>;
       survey_rooms: Table<SurveyRoomRow>;
       quotes: Table<QuoteRow>;
       quote_versions: Table<QuoteVersionRow>;
@@ -994,12 +998,13 @@ export type Database = {
     };
     Functions: {
       submit_service_request: {
-        Args: { p_org: string; p_name: string; p_phone: string; p_city: string; p_district: string | null; p_services: string[]; p_latitude: number | null; p_longitude: number | null; p_date: string | null; p_period: string | null; p_notes: string | null };
+        Args: { p_org: string; p_name: string; p_phone: string; p_city: string; p_district: string | null; p_services: string[]; p_latitude: number | null; p_longitude: number | null; p_date: string; p_time: string; p_notes: string | null };
         Returns: string;
       };
       confirm_service_request: { Args: { p_id: string; p_client: string | null; p_visit_date: string; p_visit_time: string | null }; Returns: Json };
       reject_service_request: { Args: { p_id: string; p_reason: string | null }; Returns: undefined };
       site_profile: { Args: Record<string, never>; Returns: Json | null };
+      site_booking: { Args: { p_org: string }; Returns: Json };
       create_organization: { Args: { p_name: string }; Returns: string };
       can_create_organization: { Args: Record<string, never>; Returns: boolean };
       accept_pending_invitations: { Args: Record<string, never>; Returns: number };

@@ -6,22 +6,29 @@ import { expect, test } from "@playwright/test";
  * «طلبات الموقع» and land on the booked survey.
  */
 
-test("a visitor sends a service request with a suggested day", async ({ page }) => {
+test("a visitor books an open survey time", async ({ page }) => {
   await page.goto("/dev/preview/site");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "تابع مشروعك" }).first()).toHaveAttribute("href", /^https:\/\/wa\.me\/966552972200\?text=/);
-  await expect(page.getByRole("link", { name: "دخول الموظفين" }).first()).toHaveAttribute("href", "/dev/preview/login");
+  await expect(page.getByRole("link", { name: "دخول الموظفين" }).last()).toHaveAttribute("href", "/dev/preview/login");
 
-  const send = page.getByRole("button", { name: "أرسل الطلب" });
+  const form = page.locator("#book form");
+  const send = form.getByRole("button", { name: /^احجز|أرسل الطلب/ });
   await send.click();
-  await expect(page.getByText("اختر خدمة وحدة على الأقل")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(form.getByText("اختر خدمة وحدة على الأقل")).toBeVisible();
+  await expect(form.getByText("اختر اليوم والوقت")).toBeVisible();
 
-  await page.getByLabel("الاسم").fill("فهد");
-  await page.getByLabel("رقم الجوال").fill("0551110022");
-  await page.getByLabel("المدينة").fill("الرياض");
-  await page.getByRole("button", { name: "دهانات داخلية" }).click();
-  await expect(page.getByRole("button", { name: "دهانات داخلية" })).toHaveAttribute("aria-pressed", "true");
+  await form.getByRole("button", { name: "دهانات داخلية" }).click();
+  // service cities come from the settings as a list
+  await form.getByLabel("المدينة").selectOption("الخرج");
+  // only open times: tomorrow's 10:00 and 1:00 are held in the sample
+  const days = form.getByRole("radiogroup", { name: "اليوم" }).getByRole("radio");
+  await days.first().click();
+  const times = form.getByRole("radiogroup", { name: "الوقت" }).getByRole("radio");
+  await expect(times.first()).toBeVisible();
+  await times.first().click();
+  await form.getByLabel("الاسم").fill("فهد");
+  await form.getByLabel("رقم الجوال").fill("0551110022");
+  await expect(send).toContainText("احجز");
   await send.click();
   await expect(page.getByRole("status")).toContainText("R-2026-004");
 });

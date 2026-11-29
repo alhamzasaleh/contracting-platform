@@ -29,8 +29,9 @@ create table if not exists public.service_requests (
   services text[] not null check (cardinality(services) between 1 and 10),
   latitude numeric(9, 6) check (latitude between -90 and 90),
   longitude numeric(9, 6) check (longitude between -180 and 180),
-  preferred_date date,
-  preferred_period text check (preferred_period in ('morning', 'afternoon', 'evening')),
+  -- the survey slot the visitor booked: held (blocks it for others) while the request is new
+  visit_date date,
+  visit_time time,
   notes text check (char_length(notes) <= 1000),
   status text not null default 'new' check (status in ('new', 'confirmed', 'rejected')),
   -- deleting a client (owner, on his request — PDPL) deletes the requests that made him
@@ -43,10 +44,12 @@ create table if not exists public.service_requests (
   created_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now(),
   constraint service_requests_pin_pair check ((latitude is null) = (longitude is null)),
+  constraint service_requests_slot_pair check ((visit_date is null) = (visit_time is null)),
   constraint service_requests_number_unique unique (organization_id, number)
 );
 create index if not exists service_requests_org_status on public.service_requests (organization_id, status, created_at desc);
 create index if not exists service_requests_phone on public.service_requests (organization_id, phone, status);
+create index if not exists service_requests_slot on public.service_requests (organization_id, visit_date) where status = 'new';
 
 create trigger service_requests_number before insert on public.service_requests
   for each row execute function private.assign_document_number('request');
@@ -83,11 +86,145 @@ alter table public.notification_preferences add constraint notification_preferen
   'measurement_approved', 'measurement_objected', 'measurement_waiting', 'measurement_credit', 'commission_overpaid',
   'price_rise', 'price_drop', 'price_stale', 'quote_price_rise', 'service_request'));
 
+-- 3. Booking from the site (owner, Nov 2026) --------------------------------------------------
+-- Cities served (a drop-down for visitors), survey days and hours, and the gap between two
+-- visits. A visitor sees only open slots: a slot is open when it is on the day's grid
+-- (day_start + n × slot_minutes, ending by day_end), on a working day, at least an hour ahead,
+-- within days_ahead, and no held request (status new) or booked survey of that day lies
+-- closer than slot_minutes to it. Mirrored by availableSlots() in src/lib/site.ts.
+create table if not exists public.booking_settings (
+  organization_id uuid primary key references public.organizations (id) on delete cascade,
+  cities text[] not null default '{}' check (cardinality(cities) <= 60),
+  -- 0 = Sunday … 6 = Saturday (JavaScript's getDay); default Saturday–Thursday
+  work_days smallint[] not null default '{6,0,1,2,3,4}' check (work_days <@ '{0,1,2,3,4,5,6}'::smallint[]),
+  day_start time not null default '10:00',
+  day_end time not null default '16:00',
+  slot_minutes integer not null default 90 check (slot_minutes between 30 and 300),
+  days_ahead integer not null default 30 check (days_ahead between 1 and 90),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users (id) on delete set null,
+  constraint booking_settings_hours check (day_end > day_start),
+  constraint booking_settings_city_names check (coalesce(array_position(cities, ''), 0) = 0)
+);
+alter table public.booking_settings enable row level security;
+revoke all on public.booking_settings from anon, authenticated;
+grant select on public.booking_settings to authenticated;
+grant insert (organization_id, cities, work_days, day_start, day_end, slot_minutes, days_ahead),
+      update (cities, work_days, day_start, day_end, slot_minutes, days_ahead) on public.booking_settings to authenticated;
+create policy booking_settings_select on public.booking_settings for select to authenticated using (private.is_member(organization_id));
+create policy booking_settings_insert on public.booking_settings for insert to authenticated
+  with check (private.is_member(organization_id) and private.has_permission(organization_id, 'settings.manage'));
+create policy booking_settings_update on public.booking_settings for update to authenticated
+  using (private.is_member(organization_id) and private.has_permission(organization_id, 'settings.manage'))
+  with check (private.is_member(organization_id) and private.has_permission(organization_id, 'settings.manage'));
+create trigger booking_settings_updated_at before update on public.booking_settings
+  for each row execute function private.set_updated_at();
+select private.enable_audit('public.booking_settings');
+
+-- the owner's choices (Nov 2026): 10:00–16:00, 90 minutes apart, Saturday–Thursday
+insert into public.booking_settings (organization_id) select o.id from public.organizations o on conflict do nothing;
+create or replace function private.org_booking_settings()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.booking_settings (organization_id) values (new.id) on conflict do nothing;
+  return new;
+end;
+$$;
+revoke all on function private.org_booking_settings() from public, anon, authenticated;
+create trigger organizations_booking_settings after insert on public.organizations
+  for each row execute function private.org_booking_settings();
+
+create or replace function private.booking_of(p_org uuid)
+returns public.booking_settings
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select b from public.booking_settings b where b.organization_id = p_org),
+    row(p_org, '{}'::text[], '{6,0,1,2,3,4}'::smallint[], '10:00'::time, '16:00'::time, 90, 30, now(), null)::public.booking_settings)
+$$;
+revoke all on function private.booking_of(uuid) from public, anon, authenticated;
+
+-- Is this slot open for a visitor? (p_except = the visitor's own open request being updated)
+create or replace function private.slot_open(p_org uuid, p_date date, p_time time, p_except uuid default null)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  b public.booking_settings := private.booking_of(p_org);
+  v_now timestamp := now() at time zone 'Asia/Riyadh';
+  v_offset integer;
+begin
+  if p_date is null or p_time is null then
+    return false;
+  end if;
+  v_offset := (extract(epoch from (p_time - b.day_start)) / 60)::integer;
+  if v_offset < 0 or v_offset % b.slot_minutes <> 0 or p_time + make_interval(mins => b.slot_minutes) > b.day_end
+     or p_time + make_interval(mins => b.slot_minutes) < p_time then
+    return false;
+  end if;
+  if not (extract(dow from p_date)::smallint = any (b.work_days)) then
+    return false;
+  end if;
+  if p_date + p_time < v_now + interval '1 hour' or p_date > v_now::date + b.days_ahead then
+    return false;
+  end if;
+  return not exists (
+    select 1 from public.service_requests r
+     where r.organization_id = p_org and r.status = 'new' and r.visit_date = p_date
+       and r.id is distinct from p_except
+       and abs(extract(epoch from (r.visit_time - p_time))) < b.slot_minutes * 60
+  ) and not exists (
+    select 1 from public.surveys s
+     where s.organization_id = p_org and s.visit_date = p_date and s.visit_time is not null
+       and abs(extract(epoch from (s.visit_time - p_time))) < b.slot_minutes * 60
+  );
+end;
+$$;
+revoke all on function private.slot_open(uuid, date, time, uuid) from public, anon, authenticated;
+
+-- What the public page needs to offer slots (server only): the settings and the busy times
+-- (date + time only — nothing about who holds them).
+create or replace function public.site_booking(p_org uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with b as (select * from private.booking_of(p_org)),
+  d as (select (now() at time zone 'Asia/Riyadh')::date as today)
+  select jsonb_build_object(
+    'cities', b.cities, 'work_days', b.work_days, 'day_start', to_char(b.day_start, 'HH24:MI'), 'day_end', to_char(b.day_end, 'HH24:MI'),
+    'slot_minutes', b.slot_minutes, 'days_ahead', b.days_ahead,
+    'busy', coalesce((
+      select jsonb_agg(jsonb_build_object('date', x.visit_date, 'time', to_char(x.visit_time, 'HH24:MI')) order by x.visit_date, x.visit_time)
+      from (
+        select r.visit_date, r.visit_time from public.service_requests r
+         where r.organization_id = p_org and r.status = 'new' and r.visit_date between d.today and d.today + b.days_ahead
+        union
+        select s.visit_date, s.visit_time from public.surveys s
+         where s.organization_id = p_org and s.visit_time is not null and s.visit_date between d.today and d.today + b.days_ahead
+      ) x), '[]'::jsonb))
+  from b, d
+$$;
+revoke all on function public.site_booking(uuid) from public, anon, authenticated;
+grant execute on function public.site_booking(uuid) to service_role;
+
 -- The public form (server only). Returns the request number. A second request from the same
 -- number while one is open (< 1 day old) updates that one instead of adding a duplicate.
 create or replace function public.submit_service_request(
   p_org uuid, p_name text, p_phone text, p_city text, p_district text, p_services text[],
-  p_latitude numeric, p_longitude numeric, p_date date, p_period text, p_notes text
+  p_latitude numeric, p_longitude numeric, p_date date, p_time time, p_notes text
 )
 returns text
 language plpgsql
@@ -115,27 +252,32 @@ begin
                 where not exists (select 1 from public.services sv where sv.organization_id = p_org and sv.code = s and sv.is_active)) then
     raise exception 'invalid service' using errcode = '22023';
   end if;
-  if p_date is not null and (p_date < v_today or p_date > v_today + 60) then
-    raise exception 'invalid date' using errcode = '22023';
-  end if;
   if (p_latitude is null) <> (p_longitude is null) then
     raise exception 'invalid pin' using errcode = '22023';
   end if;
-  if p_date is null then
-    p_period := null;
+  if cardinality((private.booking_of(p_org)).cities) > 0 and not (v_city = any ((private.booking_of(p_org)).cities)) then
+    raise exception 'invalid city' using errcode = '22023';
+  end if;
+  if p_date is null or p_time is null then
+    raise exception 'invalid date' using errcode = '22023';
   end if;
 
-  -- one open request per number per day (serialised per number)
+  -- one open request per number per day (serialised per number), and one holder per slot
+  -- (serialised per organization and day: two visitors can't take the same time)
   perform pg_advisory_xact_lock(hashtextextended(p_org::text || ':' || p_phone, 0));
+  perform pg_advisory_xact_lock(hashtextextended(p_org::text || ':slot:' || p_date::text, 0));
   select r.id, r.number into v_open from public.service_requests r
    where r.organization_id = p_org and r.phone = p_phone and r.status = 'new' and r.created_at > now() - interval '1 day'
    order by r.created_at desc limit 1
    for update;
+  if not private.slot_open(p_org, p_date, p_time, v_open.id) then
+    raise exception 'slot taken' using errcode = '22023';
+  end if;
   if v_open.id is not null then
     -- still new after the lock (a confirm / reject that won the row leaves it alone: a fresh request follows)
     update public.service_requests
        set name = v_name, city = v_city, district = nullif(btrim(p_district), ''), services = v_services,
-           latitude = p_latitude, longitude = p_longitude, preferred_date = p_date, preferred_period = p_period,
+           latitude = p_latitude, longitude = p_longitude, visit_date = p_date, visit_time = p_time,
            notes = nullif(btrim(p_notes), '')
      where id = v_open.id and status = 'new';
     v_updated := found;
@@ -147,18 +289,18 @@ begin
     raise exception 'too many requests' using errcode = '22023';
   end if;
 
-  insert into public.service_requests (organization_id, name, phone, city, district, services, latitude, longitude, preferred_date, preferred_period, notes)
-  values (p_org, v_name, p_phone, v_city, nullif(btrim(p_district), ''), v_services, p_latitude, p_longitude, p_date, p_period, nullif(btrim(p_notes), ''))
+  insert into public.service_requests (organization_id, name, phone, city, district, services, latitude, longitude, visit_date, visit_time, notes)
+  values (p_org, v_name, p_phone, v_city, nullif(btrim(p_district), ''), v_services, p_latitude, p_longitude, p_date, p_time, nullif(btrim(p_notes), ''))
   returning number into v_number;
 
   perform private.notify(p_org, 'clients.manage', 'service_request',
-    jsonb_build_object('number', v_number, 'name', v_name, 'city', v_city, 'date', p_date),
+    jsonb_build_object('number', v_number, 'name', v_name, 'city', v_city, 'date', p_date, 'time', to_char(p_time, 'HH24:MI')),
     '/clients/requests?r=' || v_number, 'service_request:' || v_number);
   return v_number;
 end;
 $$;
-revoke all on function public.submit_service_request(uuid, text, text, text, text, text[], numeric, numeric, date, text, text) from public, anon, authenticated;
-grant execute on function public.submit_service_request(uuid, text, text, text, text, text[], numeric, numeric, date, text, text) to service_role;
+revoke all on function public.submit_service_request(uuid, text, text, text, text, text[], numeric, numeric, date, time, text) from public, anon, authenticated;
+grant execute on function public.submit_service_request(uuid, text, text, text, text, text[], numeric, numeric, date, time, text) to service_role;
 
 -- Confirm: the request becomes a client (the one chosen, else the one with that number, else a
 -- new one) and a survey booked on the day staff settle with the visitor.

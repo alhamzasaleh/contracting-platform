@@ -11,11 +11,85 @@ import { waHref } from "@/lib/whatsapp-link";
 export type SiteService = { code: string; name_ar: string; name_en: string | null };
 export type SiteProfile = { id: string; name: string; whatsapp: string | null; phone: string | null; email: string | null; city: string | null; services: SiteService[] };
 
-export const PERIODS = ["morning", "afternoon", "evening"] as const;
-export type Period = (typeof PERIODS)[number];
+/** Booking from the site: the settings and the busy times (date + time only) — public.site_booking(). */
+export type BookingConfig = {
+  cities: string[];
+  /** 0 = Sunday … 6 = Saturday */
+  work_days: number[];
+  day_start: string;
+  day_end: string;
+  slot_minutes: number;
+  days_ahead: number;
+  busy: { date: string; time: string }[];
+};
 
-/** How far ahead a visitor may suggest the survey day (the database allows the same). */
-export const MAX_DAYS_AHEAD = 60;
+export const DEFAULT_BOOKING: Omit<BookingConfig, "busy"> = { cities: [], work_days: [6, 0, 1, 2, 3, 4], day_start: "10:00", day_end: "16:00", slot_minutes: 90, days_ahead: 30 };
+
+const minutes = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const addDays = (date: string, n: number) => {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+/** Riyadh's wall clock now, in minutes since midnight, and today's date */
+function riyadhNow(now: Date): { date: string; minutes: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+  return { date: riyadhToday(now), minutes: minutes(parts) };
+}
+
+/** The day's grid: day_start, + slot_minutes …, each ending by day_end. */
+export function daySlots(cfg: Pick<BookingConfig, "day_start" | "day_end" | "slot_minutes">): string[] {
+  const out: string[] = [];
+  for (let m = minutes(cfg.day_start); m + cfg.slot_minutes <= minutes(cfg.day_end); m += cfg.slot_minutes) out.push(hhmm(m));
+  return out;
+}
+
+/**
+ * The open slots per day, as the database decides (private.slot_open): working days only,
+ * from an hour from now to days_ahead, and nothing busy (a held request or a booked survey)
+ * closer than slot_minutes on the same day.
+ */
+export function availableSlots(cfg: BookingConfig, now = new Date()): { date: string; times: string[] }[] {
+  const { date: today, minutes: nowMin } = riyadhNow(now);
+  const grid = daySlots(cfg);
+  const out: { date: string; times: string[] }[] = [];
+  for (let i = 0; i <= cfg.days_ahead; i++) {
+    const date = addDays(today, i);
+    if (!cfg.work_days.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) continue;
+    const busy = cfg.busy.filter((b) => b.date === date).map((b) => minutes(b.time));
+    const times = grid.filter((t) => {
+      const m = minutes(t);
+      if (i === 0 && m < nowMin + 60) return false;
+      return busy.every((b) => Math.abs(b - m) >= cfg.slot_minutes);
+    });
+    if (times.length) out.push({ date, times });
+  }
+  return out;
+}
+
+export function slotAvailable(cfg: BookingConfig, date: string | null, time: string | null, now = new Date()): boolean {
+  if (!date || !time) return false;
+  return availableSlots(cfg, now).some((d) => d.date === date && d.times.includes(time));
+}
+
+/** Settings → «الحجز من الموقع» (settings.manage). */
+export const bookingSettingsSchema = z
+  .object({
+    cities: z.array(z.string().trim().min(2).max(80)).max(60),
+    work_days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    day_start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    day_end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    slot_minutes: z.number().int().min(30).max(300),
+    days_ahead: z.number().int().min(1).max(90),
+  })
+  .strict()
+  .refine((v) => minutes(v.day_end) > minutes(v.day_start), { path: ["day_end"], message: "endBeforeStart" })
+  .refine((v) => minutes(v.day_end) - minutes(v.day_start) >= v.slot_minutes, { path: ["slot_minutes"], message: "noSlot" })
+  .transform((v) => ({ ...v, cities: [...new Set(v.cities)], work_days: [...new Set(v.work_days)].sort() }));
 
 const optionalText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(max).nullable());
 
@@ -28,8 +102,8 @@ export const serviceRequestSchema = z
     services: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).min(1, "servicesRequired").max(10),
     latitude: z.number().min(-90).max(90).nullable(),
     longitude: z.number().min(-180).max(180).nullable(),
-    date: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "dateInvalid").nullable()),
-    period: z.preprocess((v) => (v === "" ? null : v), z.enum(PERIODS).nullable()),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "slotRequired"),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "slotRequired"),
     notes: optionalText(1000),
     /** honeypot: a hidden field people never see; bots fill it */
     website: z.string().max(200).optional(),
@@ -54,24 +128,11 @@ export function riyadhToday(now = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 }
 
-/** Days the visitor may pick: today … today + MAX_DAYS_AHEAD (Riyadh). */
-export function dateRange(now = new Date()): { min: string; max: string } {
-  const min = riyadhToday(now);
-  const d = new Date(`${min}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + MAX_DAYS_AHEAD);
-  return { min, max: d.toISOString().slice(0, 10) };
-}
-
-export function dateAllowed(date: string | null, now = new Date()): boolean {
-  if (!date) return true;
-  const { min, max } = dateRange(now);
-  return date >= min && date <= max;
-}
-
 /** The database's refusals → the form's messages (keys under "site"). */
-export function siteRequestError(message: string): "tooMany" | "dateInvalid" | "servicesRequired" | "phoneInvalid" | "error" {
+export function siteRequestError(message: string): "tooMany" | "slotTaken" | "cityInvalid" | "servicesRequired" | "phoneInvalid" | "error" {
   if (/too many requests/.test(message)) return "tooMany";
-  if (/invalid date/.test(message)) return "dateInvalid";
+  if (/slot taken|invalid date/.test(message)) return "slotTaken";
+  if (/invalid city/.test(message)) return "cityInvalid";
   if (/invalid service/.test(message)) return "servicesRequired";
   if (/invalid phone/.test(message)) return "phoneInvalid";
   return "error";

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { dateAllowed, dateRange, siteUrl, serviceRequestSchema, siteRequestError, siteWhatsApp, sortRequests } from "@/lib/site";
+import { availableSlots, bookingSettingsSchema, daySlots, slotAvailable, siteUrl, type BookingConfig, serviceRequestSchema, siteRequestError, siteWhatsApp, sortRequests } from "@/lib/site";
 import { companySchema, whatsappDigits } from "@/lib/validation/company";
 
 /* The public site (owner, Nov 2026): «طلب خدمة», «تابع مشروعك» and the company's WhatsApp. */
 
-const base = { name: "فهد", phone: "0551110022", city: "الرياض", district: "", services: ["gypsum"], latitude: null, longitude: null, date: "", period: "", notes: "", website: "" };
+const base = { name: "فهد", phone: "0551110022", city: "الرياض", district: "", services: ["gypsum"], latitude: null, longitude: null, date: "2026-11-30", time: "10:00", notes: "", website: "" };
 
 describe("service request form", () => {
   it("normalises the phone and empties to null", () => {
     const r = serviceRequestSchema.parse(base);
-    expect(r).toMatchObject({ phone: "966551110022", district: null, date: null, period: null, notes: null });
+    expect(r).toMatchObject({ phone: "966551110022", district: null, date: "2026-11-30", time: "10:00", notes: null });
   });
   it("needs a name, a city and at least one service", () => {
     const r = serviceRequestSchema.safeParse({ ...base, name: " ", city: "", services: [] });
@@ -27,23 +27,45 @@ describe("service request form", () => {
   });
 });
 
-describe("survey day", () => {
-  const now = new Date("2026-11-29T21:30:00Z"); // 00:30 on 30 Nov in Riyadh
-  it("runs from today in Riyadh to 60 days ahead", () => {
-    expect(dateRange(now)).toEqual({ min: "2026-11-30", max: "2027-01-29" });
+describe("survey slots (mirror of private.slot_open)", () => {
+  const cfg: BookingConfig = { cities: [], work_days: [6, 0, 1, 2, 3, 4], day_start: "10:00", day_end: "16:00", slot_minutes: 90, days_ahead: 30, busy: [] };
+  // Sunday 29 Nov 2026, 12:20 in Riyadh
+  const now = new Date("2026-11-29T09:20:00Z");
+  it("the day's grid: 10:00, 11:30, 13:00, 14:30 (the last ends by 16:00)", () => {
+    expect(daySlots(cfg)).toEqual(["10:00", "11:30", "13:00", "14:30"]);
+    expect(daySlots({ ...cfg, slot_minutes: 120 })).toEqual(["10:00", "12:00", "14:00"]);
   });
-  it("allows no day, refuses yesterday and beyond the range", () => {
-    expect(dateAllowed(null, now)).toBe(true);
-    expect(dateAllowed("2026-11-30", now)).toBe(true);
-    expect(dateAllowed("2026-11-29", now)).toBe(false);
-    expect(dateAllowed("2027-01-30", now)).toBe(false);
+  it("today only from an hour ahead; no Fridays; up to days_ahead", () => {
+    const s = availableSlots(cfg, now);
+    expect(s[0]).toEqual({ date: "2026-11-29", times: ["14:30"] });
+    expect(s.some((d) => d.date === "2026-12-04")).toBe(false); // Friday
+    expect(s.at(-1)!.date <= "2026-12-29").toBe(true);
+  });
+  it("a busy time closes every slot closer than the gap; exactly the gap stays open", () => {
+    const s = availableSlots({ ...cfg, busy: [{ date: "2026-11-30", time: "11:30" }, { date: "2026-12-01", time: "12:15" }] }, now);
+    expect(s.find((d) => d.date === "2026-11-30")!.times).toEqual(["10:00", "13:00", "14:30"]);
+    expect(s.find((d) => d.date === "2026-12-01")!.times).toEqual(["10:00", "14:30"]);
+  });
+  it("a full day disappears from the list", () => {
+    const busy = ["10:00", "11:30", "13:00", "14:30"].map((time) => ({ date: "2026-11-30", time }));
+    expect(availableSlots({ ...cfg, busy }, now).some((d) => d.date === "2026-11-30")).toBe(false);
+    expect(slotAvailable({ ...cfg, busy }, "2026-11-30", "10:00", now)).toBe(false);
+    expect(slotAvailable(cfg, "2026-11-30", "10:00", now)).toBe(true);
+    expect(slotAvailable(cfg, "2026-11-30", "10:30", now)).toBe(false);
+  });
+  it("settings: end after start, room for one visit, cities without repeats", () => {
+    const ok = { cities: ["الرياض", "الرياض", "الخرج"], work_days: [0, 6, 6], day_start: "10:00", day_end: "16:00", slot_minutes: 90, days_ahead: 30 };
+    expect(bookingSettingsSchema.parse(ok)).toMatchObject({ cities: ["الرياض", "الخرج"], work_days: [0, 6] });
+    expect(bookingSettingsSchema.safeParse({ ...ok, day_end: "09:00" }).success).toBe(false);
+    expect(bookingSettingsSchema.safeParse({ ...ok, day_end: "10:30" }).success).toBe(false);
   });
 });
 
 describe("database refusals", () => {
   it("map to the form's messages", () => {
     expect(siteRequestError("too many requests")).toBe("tooMany");
-    expect(siteRequestError("invalid date")).toBe("dateInvalid");
+    expect(siteRequestError("slot taken")).toBe("slotTaken");
+    expect(siteRequestError("invalid city")).toBe("cityInvalid");
     expect(siteRequestError("invalid service")).toBe("servicesRequired");
     expect(siteRequestError("invalid phone")).toBe("phoneInvalid");
     expect(siteRequestError("connection reset")).toBe("error");
