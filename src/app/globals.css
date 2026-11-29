@@ -390,14 +390,23 @@
   .paper-sheet { width: auto !important; zoom: 1 !important; }
 }
 
-/* Public site motion (SiteMotion): top sections snap, the rest fades in. Off with «reduce motion». */
-html.site-snap {
-  scroll-snap-type: y proximity;
-}
-/* stops right under the sticky header (57px) — replaces the sections' own scroll-mt, never added to it */
-html.site-snap [data-snap] {
-  scroll-snap-align: start;
-  scroll-margin-top: 57px;
+/* Public site motion (SiteMotion): the top sections stack — each next one slides up over the one
+   before, like coats of paint — and the rest fades in. Off with «reduce motion». */
+@media (prefers-reduced-motion: no-preference) {
+  html.site-stack [data-stack] {
+    position: sticky;
+    /* a section taller than the screen scrolls to its end first, then holds (set by SiteMotion) */
+    top: var(--stack-top, 57px);
+  }
+  html.site-stack [data-layer] {
+    border-radius: 2rem 2rem 0 0;
+    box-shadow: 0 -28px 48px -28px rgb(34 38 42 / 0.45);
+  }
+  /* everything after the stack covers it */
+  html.site-stack main > section:not([data-stack]) {
+    position: relative;
+    z-index: 1;
+  }
 }
 [data-reveal] {
   transition:
@@ -410,9 +419,6 @@ html.site-motion [data-reveal]:not([data-shown]) {
   transform: translateY(28px);
 }
 @media (prefers-reduced-motion: reduce) {
-  html.site-snap {
-    scroll-snap-type: none;
-  }
   html.site-motion [data-reveal]:not([data-shown]) {
     opacity: 1;
     transform: none;

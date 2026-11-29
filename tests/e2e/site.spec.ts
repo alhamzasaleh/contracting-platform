@@ -112,15 +112,21 @@ test("once the company has a VAT number the footer shows it", async ({ page }) =
   await expect(page.getByTestId("site-company")).toContainText("الرقم الضريبي: 310123456700003");
 });
 
-test("the top sections snap one screen at a time and the rest fade in as they come into view", async ({ page }) => {
+test("the top sections stack: each next one slides up over the one before; the rest fade in", async ({ page }) => {
   await page.goto("/dev/preview/site");
-  // snapping (proximity — never traps the booking form) on the page itself
-  await expect(page.locator("html")).toHaveCSS("scroll-snap-type", "y"); // = "y proximity" (proximity is the default)
-  await expect(page.locator("[data-snap]")).toHaveCount(3);
-  // a section link stops right under the sticky header (its offset counted once)
-  await expect(page.locator("html")).toHaveClass(/site-snap/);
-  await page.evaluate(() => document.getElementById("services")!.scrollIntoView());
-  await expect.poll(async () => Math.round((await page.locator("#services").boundingBox())!.y)).toBe(57);
+  await expect(page.locator("html")).toHaveClass(/site-stack/);
+  const stack = page.locator("[data-stack]");
+  await expect(stack).toHaveCount(3);
+  await expect(stack.first()).toHaveCSS("position", "sticky");
+  // scrolled into «why us»: the hero holds (it doesn't scroll away) while «why us» covers it
+  await page.evaluate(() => window.scrollTo(0, document.querySelectorAll<HTMLElement>("[data-stack]")[1].offsetTop - 200));
+  await expect.poll(async () => Math.round((await stack.first().boundingBox())!.y + (await stack.first().boundingBox())!.height)).toBeGreaterThan(200);
+  // the booking section scrolls normally, over the stack
+  await expect(page.locator("#book")).toHaveCSS("position", "relative");
+  await expect(page.locator("#book")).toHaveCSS("z-index", "1");
+  // a link to a section still lands on it, right under the header
+  await page.evaluate(() => document.getElementById("book")!.scrollIntoView());
+  await expect.poll(async () => Math.round((await page.locator("#book").boundingBox())!.y)).toBe(64);
   // a card far below starts hidden and shows once scrolled to
   const card = page.locator("#how [data-reveal]").first();
   await expect(card).toHaveCSS("opacity", "0");
@@ -131,11 +137,12 @@ test("the top sections snap one screen at a time and the rest fade in as they co
 
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
-  test("nothing snaps and nothing is hidden", async ({ page }) => {
+  test("nothing sticks and nothing is hidden", async ({ page }) => {
     await page.goto("/dev/preview/site");
-    // only once the motion script ran (before it, nothing snaps or hides anyway)
+    // only once the motion script ran (before it, nothing sticks or hides anyway)
     await expect(page.locator("html")).toHaveClass(/site-motion/);
-    await expect(page.locator("html")).toHaveCSS("scroll-snap-type", "none");
+    await expect(page.locator("[data-stack]").first()).toHaveCSS("position", "relative");
+    await expect(page.locator("[data-stack]").nth(1)).toHaveCSS("position", "static");
     await expect(page.locator("#how [data-reveal]").first()).toHaveCSS("opacity", "1");
   });
 });

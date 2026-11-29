@@ -134,7 +134,7 @@ export function SiteView({
       <SiteMotion />
       <main id="top">
         {/* Hero */}
-        <section data-snap className="relative flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col overflow-hidden bg-ink text-ink-foreground">
+        <section data-stack className="relative flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col overflow-hidden bg-ink text-ink-foreground">
           <span aria-hidden className="absolute end-0 top-0 size-20 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] sm:size-28" />
           <div className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
             <div>
@@ -187,7 +187,7 @@ export function SiteView({
         </section>
 
         {/* Why us — what a Saudi homeowner weighs before he lets anyone into his house */}
-        <section data-snap className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center py-20 sm:py-24">
+        <section data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-background py-20 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow", { name })}</p>
             <h2 className="mt-3 max-w-2xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("whyTitle")}</h2>
@@ -208,7 +208,7 @@ export function SiteView({
         </section>
 
         {/* Services */}
-        <section id="services" data-snap className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] scroll-mt-20 flex-col justify-center bg-surface-2/60 py-20 sm:py-24">
+        <section id="services" data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] scroll-mt-20 flex-col justify-center bg-[color-mix(in_oklab,var(--surface-2)_60%,var(--background))] py-20 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("servicesEyebrow")}</p>
             <h2 className="mt-3 max-w-xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
@@ -243,7 +243,7 @@ export function SiteView({
         </section>
 
         {/* Booking */}
-        <section id="book" className="scroll-mt-16 bg-sand/30 py-20 sm:py-24 dark:bg-surface-2">
+        <section id="book" data-layer className="scroll-mt-16 bg-[color-mix(in_oklab,var(--sand)_30%,var(--background))] py-20 sm:py-24 dark:bg-surface-2">
           <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
             <div className="lg:sticky lg:top-24 lg:self-start">
               <p className="text-[13px] font-bold tracking-wide text-primary">{t("bookEyebrow")}</p>
@@ -276,7 +276,7 @@ export function SiteView({
         </section>
 
         {/* How we work */}
-        <section id="how" className="scroll-mt-20 py-20 sm:py-24">
+        <section id="how" className="scroll-mt-20 bg-background py-20 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <h2 className="text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold">{t("howTitle")}</h2>
             <ol className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
@@ -297,7 +297,7 @@ export function SiteView({
         </section>
 
         {/* Final call */}
-        <section className="px-4 pb-20 sm:px-6 sm:pb-24">
+        <section className="bg-background px-4 pb-20 sm:px-6 sm:pb-24">
           <div data-reveal className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-clay px-6 py-12 text-center sm:px-12 sm:py-16">
             <span aria-hidden className="absolute start-0 bottom-0 -z-10 size-14 sm:size-24 bg-basalt/15 [clip-path:polygon(0_100%,100%_100%,0_0)] rtl:[clip-path:polygon(100%_100%,0_100%,100%_0)]" />
             <h2 className="mx-auto max-w-2xl text-[clamp(1.7rem,4.5vw,2.6rem)] leading-tight font-extrabold text-balance text-gypsum">{t("finalTitle")}</h2>
@@ -359,7 +359,7 @@ export function SiteView({
       </footer>
 
       {/* phones: booking always one tap away */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden">
+      <div data-site-bar className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden">
         <div className="flex gap-2">
           <Button asChild size="lg" className="flex-1">
             <a href={bookHref}>
