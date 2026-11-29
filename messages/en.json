@@ -3853,7 +3853,9 @@
     "mapLabel": "Map to pick the survey location",
     "cityNotFound": "We couldn't find your city on the map — zoom to the spot and tap it, or continue without a location.",
     "companyCr": "Unified number",
-    "companyVat": "VAT number"
+    "companyVat": "VAT number",
+    "langSwitch": "العربية",
+    "langSwitchHint": "حوّل الموقع للعربية"
   },
   "requests": {
     "title": "Website requests",

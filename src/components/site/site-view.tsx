@@ -3,6 +3,7 @@ import { Rights } from "@/components/rights";
 import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { SiteMotion } from "./site-motion";
+import { SiteLanguage } from "./site-language";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { RequestForm } from "@/components/site/request-form";
@@ -50,9 +51,12 @@ export function SiteView({
   followHref,
   onSubmit,
   onCityCenter,
+  onLanguage,
   company = null,
   base = "",
 }: {
+  /** «English / العربية» in the header (the same language cookie as the system) */
+  onLanguage?: (input: { locale: "ar" | "en" }) => Promise<ActionResult>;
   /** footer: legal name, unified number and VAT number (only when set) */
   company?: SiteCompany | null;
   onCityCenter?: (input: { name: string }) => Promise<ActionResult<{ lat: number; lng: number } | null>>;
@@ -120,6 +124,7 @@ export function SiteView({
             )}
           </nav>
           <div className="flex items-center gap-1">
+            {onLanguage && <SiteLanguage onSwitch={onLanguage} />}
             <Button asChild variant="ghost" size="sm">
               <Link href={`${base}/login`}>
                 <LogIn /> <span className="max-sm:sr-only">{t("staffLogin")}</span>

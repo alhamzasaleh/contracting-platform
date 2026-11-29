@@ -3853,7 +3853,9 @@
     "mapLabel": "خريطة لتحديد موقع المعاينة",
     "cityNotFound": "ما لقينا مدينتك على الخريطة — قرّب للمكان بنفسك واضغط عليه، أو كمّل بدون موقع.",
     "companyCr": "الرقم الموحد",
-    "companyVat": "الرقم الضريبي"
+    "companyVat": "الرقم الضريبي",
+    "langSwitch": "English",
+    "langSwitchHint": "Switch the site to English"
   },
   "requests": {
     "title": "طلبات الموقع",

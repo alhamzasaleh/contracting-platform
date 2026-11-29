@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { updatePreferences } from "@/app/actions/preferences";
 import { getTranslations } from "next-intl/server";
 import { SiteView } from "@/components/site/site-view";
 import { publicIdentity } from "@/lib/org";
@@ -38,6 +39,7 @@ export default async function SitePage() {
       followHref={siteWhatsApp(profile, t("waFollow"))}
       company={siteCompany(profile)}
       onSubmit={submitServiceRequest}
+      onLanguage={updatePreferences}
       onCityCenter={cityCenter}
     />
   );

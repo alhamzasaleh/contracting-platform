@@ -162,3 +162,16 @@ test("phones: a stacked section taller than the screen holds with its end above 
   expect(bar).toBeGreaterThan(40);
   expect(top).toBe(Math.min(57, vh - bar - height));
 });
+
+test("visitors switch the site between Arabic and English (same page, same address)", async ({ page }) => {
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.getByRole("link", { name: "Staff sign-in" }).first()).toBeVisible();
+  // and back
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("link", { name: "دخول الموظفين" }).first()).toBeVisible();
+});

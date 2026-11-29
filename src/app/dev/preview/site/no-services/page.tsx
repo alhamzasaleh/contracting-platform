@@ -1,4 +1,5 @@
 import { SiteView } from "@/components/site/site-view";
+import { updatePreferences } from "@/app/actions/preferences";
 import { waHref } from "@/lib/whatsapp-link";
 import { SAMPLE_BOOKING } from "../../sample-requests";
 import { SAMPLE_LOGO } from "../../sample-logo";
@@ -10,6 +11,7 @@ export default function PreviewSiteNoServices() {
       base="/dev/preview"
       name="Last Coat"
       logoUrl={SAMPLE_LOGO}
+      onLanguage={updatePreferences}
       company={{ name: "مؤسسة لاست كوت", cr: "7012345678", vat: null }}
       services={[]}
       booking={SAMPLE_BOOKING}

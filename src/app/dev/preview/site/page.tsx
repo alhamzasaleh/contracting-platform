@@ -1,4 +1,5 @@
 import { SiteView } from "@/components/site/site-view";
+import { updatePreferences } from "@/app/actions/preferences";
 import { waHref } from "@/lib/whatsapp-link";
 import { previewCityCenter, previewSiteRequest } from "../preview-actions";
 import { SAMPLE_BOOKING, SAMPLE_SITE_SERVICES } from "../sample-requests";
@@ -17,6 +18,7 @@ export default function PreviewSite() {
       whatsappHref={waHref("966552972200", "السلام عليكم، أبي أستفسر عن خدماتكم")}
       followHref={waHref("966552972200", "السلام عليكم، أبي رابط متابعة مشروعي")}
       onSubmit={previewSiteRequest}
+      onLanguage={updatePreferences}
       onCityCenter={previewCityCenter}
     />
   );
