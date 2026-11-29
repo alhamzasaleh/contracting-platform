@@ -23,6 +23,8 @@ test("a visitor books an open survey time", async ({ page }) => {
   // the map opens on the chosen city; a tap sets the survey's exact spot
   const map = form.getByRole("region", { name: "خريطة لتحديد موقع المعاينة" });
   await expect(map).toBeVisible();
+  // the box shows before Leaflet has loaded: tap once the map is live
+  await expect(map).toHaveClass(/leaflet-container/);
   await map.click({ position: { x: 120, y: 120 } });
   await expect(form.getByText("تم تحديد الموقع على الخريطة")).toBeVisible();
   // only open times: tomorrow's 10:00 and 1:00 are held in the sample
@@ -81,6 +83,8 @@ test("a pin belongs to its city: changing the city clears it", async ({ page }) 
   const form = page.locator("#book form");
   await form.getByLabel("المدينة").selectOption("الخرج");
   const map = form.getByRole("region", { name: "خريطة لتحديد موقع المعاينة" });
+  // the box shows before Leaflet has loaded: tap once the map is live
+  await expect(map).toHaveClass(/leaflet-container/);
   await map.click({ position: { x: 120, y: 120 } });
   await expect(form.getByText("تم تحديد الموقع على الخريطة")).toBeVisible();
   await form.getByLabel("المدينة").selectOption("الرياض");
@@ -93,4 +97,17 @@ test("a typed city opens the map after leaving the field", async ({ page }) => {
   await form.getByLabel("المدينة").fill("الحريق");
   await form.getByLabel("الحي").click();
   await expect(form.getByRole("region", { name: "خريطة لتحديد موقع المعاينة" })).toBeVisible();
+});
+
+test("the footer names the company with its unified number (VAT number only once set)", async ({ page }) => {
+  await page.goto("/dev/preview/site");
+  const company = page.getByTestId("site-company");
+  await expect(company).toContainText("مؤسسة لاست كوت");
+  await expect(company).toContainText("الرقم الموحد: 7012345678");
+  await expect(company).not.toContainText("الرقم الضريبي");
+});
+
+test("once the company has a VAT number the footer shows it", async ({ page }) => {
+  await page.goto("/dev/preview/site/vat");
+  await expect(page.getByTestId("site-company")).toContainText("الرقم الضريبي: 310123456700003");
 });

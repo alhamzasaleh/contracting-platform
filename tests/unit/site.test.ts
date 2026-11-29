@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableSlots, bookingSettingsSchema, daySlots, slotAvailable, siteUrl, type BookingConfig, serviceRequestSchema, siteRequestError, siteWhatsApp, sortRequests } from "@/lib/site";
+import { availableSlots, bookingSettingsSchema, daySlots, slotAvailable, siteUrl, type BookingConfig, serviceRequestSchema, siteRequestError, siteWhatsApp, sortRequests, siteCompany } from "@/lib/site";
 import { companySchema, whatsappDigits } from "@/lib/validation/company";
 
 /* The public site (owner, Nov 2026): «طلب خدمة», «تابع مشروعك» and the company's WhatsApp. */
@@ -113,5 +113,13 @@ describe("public address", () => {
     expect(siteUrl("http://lastcoat.sa")).toBeNull();
     expect(siteUrl("not a url")).toBeNull();
     expect(siteUrl(undefined)).toBeNull();
+  });
+});
+
+describe("company details in the footer", () => {
+  it("legal name first, else the trade name; numbers only when set", () => {
+    expect(siteCompany({ name: "Last Coat", legal_name: "مؤسسة لاست كوت", cr_number: "7012345678", vat_number: null })).toEqual({ name: "مؤسسة لاست كوت", cr: "7012345678", vat: null });
+    expect(siteCompany({ name: "Last Coat", legal_name: "  ", cr_number: null, vat_number: "310123456700003" })).toEqual({ name: "Last Coat", cr: null, vat: "310123456700003" });
+    expect(siteCompany(null)).toBeNull();
   });
 });

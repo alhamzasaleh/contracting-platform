@@ -462,7 +462,7 @@ set search_path = ''
 as $$
   select case when (select count(*) from public.organizations) = 1 then (
     select jsonb_build_object(
-      'id', o.id, 'name', o.name, 'whatsapp', o.whatsapp, 'phone', o.phone, 'email', o.email, 'city', o.city,
+      'id', o.id, 'name', o.name, 'legal_name', o.legal_name, 'cr_number', o.cr_number, 'vat_number', o.vat_number, 'whatsapp', o.whatsapp, 'phone', o.phone, 'email', o.email, 'city', o.city,
       'services', coalesce((select jsonb_agg(jsonb_build_object('code', s.code, 'name_ar', s.name_ar, 'name_en', s.name_en) order by s.sort_order nulls last, s.code)
                             from public.services s where s.organization_id = o.id and s.is_active and s.show_on_site), '[]'::jsonb))
     from public.organizations o limit 1) end

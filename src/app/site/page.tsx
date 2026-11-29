@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SiteView } from "@/components/site/site-view";
 import { publicIdentity } from "@/lib/org";
-import { siteUrl, siteWhatsApp } from "@/lib/site";
+import { siteCompany, siteUrl, siteWhatsApp } from "@/lib/site";
 import { loadSiteBooking, loadSiteProfile } from "@/lib/site-server";
 import { DEFAULT_BOOKING } from "@/lib/site";
 import { cityCenter, submitServiceRequest } from "./actions";
@@ -36,6 +36,7 @@ export default async function SitePage() {
       booking={booking}
       whatsappHref={siteWhatsApp(profile, t("waHello"))}
       followHref={siteWhatsApp(profile, t("waFollow"))}
+      company={siteCompany(profile)}
       onSubmit={submitServiceRequest}
       onCityCenter={cityCenter}
     />

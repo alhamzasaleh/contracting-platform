@@ -5,7 +5,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { RequestForm } from "@/components/site/request-form";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/actions";
-import type { BookingConfig, ServiceRequestInput, SiteService } from "@/lib/site";
+import type { BookingConfig, ServiceRequestInput, SiteCompany, SiteService } from "@/lib/site";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   gypsum: LayoutPanelTop,
@@ -47,8 +47,11 @@ export function SiteView({
   followHref,
   onSubmit,
   onCityCenter,
+  company = null,
   base = "",
 }: {
+  /** footer: legal name, unified number and VAT number (only when set) */
+  company?: SiteCompany | null;
   onCityCenter?: (input: { name: string }) => Promise<ActionResult<{ lat: number; lng: number } | null>>;
   name: string;
   logoUrl: string | null;
@@ -323,6 +326,21 @@ export function SiteView({
             </Link>
           </div>
         </div>
+        {company && (
+          <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-1 border-t border-gypsum/10 px-4 py-4 text-[13px] text-gypsum/80 sm:px-6" data-testid="site-company">
+            <span className="font-semibold text-gypsum">{company.name}</span>
+            {company.cr && (
+              <span>
+                {t("companyCr")}: <bdi dir="ltr">{company.cr}</bdi>
+              </span>
+            )}
+            {company.vat && (
+              <span>
+                {t("companyVat")}: <bdi dir="ltr">{company.vat}</bdi>
+              </span>
+            )}
+          </div>
+        )}
         <p className="border-t border-gypsum/10 px-4 py-4 text-center text-[12px] text-ink-muted">{t("rights", { year, name })}</p>
       </footer>
 

@@ -15,7 +15,6 @@ import { SurveyAiDraft } from "./survey-ai-draft";
 import { SurveyBulkRooms } from "./survey-bulk-rooms";
 import { SurveyPlanImport, type PlanReading } from "./survey-plan-import";
 import { Badge } from "@/components/ui/badge";
-import { DocNo } from "@/components/doc-no";
 import { DECISION_TONE } from "@/lib/portal-flow";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";

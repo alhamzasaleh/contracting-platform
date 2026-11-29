@@ -9,7 +9,7 @@ import { waHref } from "@/lib/whatsapp-link";
  */
 
 export type SiteService = { code: string; name_ar: string; name_en: string | null };
-export type SiteProfile = { id: string; name: string; whatsapp: string | null; phone: string | null; email: string | null; city: string | null; services: SiteService[] };
+export type SiteProfile = { id: string; name: string; legal_name: string | null; cr_number: string | null; vat_number: string | null; whatsapp: string | null; phone: string | null; email: string | null; city: string | null; services: SiteService[] };
 
 /** Booking from the site: the settings and the busy times (date + time only) — public.site_booking(). */
 export type BookingConfig = {
@@ -147,4 +147,11 @@ export function siteWhatsApp(profile: Pick<SiteProfile, "whatsapp" | "phone"> | 
 export function sortRequests<T extends { status: string; created_at: string }>(rows: T[]): T[] {
   const rank = (s: string) => (s === "new" ? 0 : 1);
   return [...rows].sort((a, b) => rank(a.status) - rank(b.status) || b.created_at.localeCompare(a.created_at));
+}
+
+/** The footer's company line (owner, Nov 2026): legal name, else the trade name; unified number and VAT number only when set. */
+export type SiteCompany = { name: string; cr: string | null; vat: string | null };
+export function siteCompany(p: Pick<SiteProfile, "name" | "legal_name" | "cr_number" | "vat_number"> | null): SiteCompany | null {
+  if (!p) return null;
+  return { name: p.legal_name?.trim() || p.name, cr: p.cr_number || null, vat: p.vat_number || null };
 }
