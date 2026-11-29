@@ -85,6 +85,26 @@ alter table public.notification_preferences add constraint notification_preferen
   'measurement_approved', 'measurement_objected', 'measurement_waiting', 'measurement_credit', 'commission_overpaid',
   'price_rise', 'price_drop', 'price_stale', 'quote_price_rise', 'service_request'));
 
+-- 2b. Which services the site shows (owner, Nov 2026: chosen in Settings → Company) ----------
+alter table public.services add column if not exists show_on_site boolean not null default true;
+
+create or replace function public.set_site_services(p_org uuid, p_codes text[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not private.is_member(p_org) or not private.has_permission(p_org, 'settings.manage') then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  update public.services s set show_on_site = (s.code = any (coalesce(p_codes, '{}')))
+   where s.organization_id = p_org and s.show_on_site is distinct from (s.code = any (coalesce(p_codes, '{}')));
+end;
+$$;
+revoke all on function public.set_site_services(uuid, text[]) from public, anon;
+grant execute on function public.set_site_services(uuid, text[]) to authenticated;
+
 -- 3. Booking from the site (owner, Nov 2026) --------------------------------------------------
 -- Cities served (a drop-down for visitors), survey days and hours, and the gap between two
 -- visits. A visitor sees only open slots: a slot is open when it is on the day's grid
@@ -251,7 +271,7 @@ begin
   select array_agg(distinct s order by s) into v_services from unnest(coalesce(p_services, '{}')) s;
   if coalesce(cardinality(v_services), 0) = 0 or cardinality(v_services) > 10
      or exists (select 1 from unnest(v_services) s
-                where not exists (select 1 from public.services sv where sv.organization_id = p_org and sv.code = s and sv.is_active)) then
+                where not exists (select 1 from public.services sv where sv.organization_id = p_org and sv.code = s and sv.is_active and sv.show_on_site)) then
     raise exception 'invalid service' using errcode = '22023';
   end if;
   if (p_latitude is null) <> (p_longitude is null) then
@@ -423,7 +443,7 @@ as $$
     select jsonb_build_object(
       'id', o.id, 'name', o.name, 'whatsapp', o.whatsapp, 'phone', o.phone, 'email', o.email, 'city', o.city,
       'services', coalesce((select jsonb_agg(jsonb_build_object('code', s.code, 'name_ar', s.name_ar, 'name_en', s.name_en) order by s.sort_order nulls last, s.code)
-                            from public.services s where s.organization_id = o.id and s.is_active), '[]'::jsonb))
+                            from public.services s where s.organization_id = o.id and s.is_active and s.show_on_site), '[]'::jsonb))
     from public.organizations o limit 1) end
 $$;
 revoke all on function public.site_profile() from public, anon, authenticated;

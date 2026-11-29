@@ -1,4 +1,4 @@
-import { BrickWall, CalendarCheck, FileSignature, Grid3x3, Hammer, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
+import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
@@ -70,10 +70,16 @@ export function SiteView({
       <span className={tone === "dark" ? "font-latin text-xl font-extrabold tracking-[0.2em] text-gypsum" : "font-latin text-lg font-extrabold tracking-[0.2em]"}>{name}</span>
     );
   const proofs = [
-    { icon: FileSignature, key: "proof1" },
+    { icon: Palette, key: "proof1" },
     { icon: Wallet, key: "proof2" },
     { icon: Smartphone, key: "proof3" },
     { icon: ShieldCheck, key: "proof4" },
+  ] as const;
+  const whys = [
+    { icon: Palette, key: "why1" },
+    { icon: Sparkles, key: "why2" },
+    { icon: CalendarCheck, key: "why3" },
+    { icon: ShieldCheck, key: "why4" },
   ] as const;
   const steps = [
     { icon: CalendarCheck, key: "step1" },
@@ -122,9 +128,9 @@ export function SiteView({
                 <span className="size-1.5 rounded-full bg-clay" />
                 {t("heroEyebrow")}
               </p>
-              <h1 className="mt-6 text-[clamp(2.4rem,7.5vw,4.6rem)] leading-[1.05] font-extrabold tracking-tight text-balance text-gypsum">
+              <h1 className="mt-6 text-[clamp(1.75rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
                 {t("heroTitle1")}
-                <span className="block text-clay">{t("heroTitle2")}</span>
+                <span className="mt-1 block text-clay">{t("heroTitle2")}</span>
               </h1>
               <p className="mt-6 max-w-xl text-[clamp(1.05rem,2.3vw,1.25rem)] leading-relaxed text-ink-muted">{t("heroBody")}</p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -157,13 +163,32 @@ export function SiteView({
           </div>
         </section>
 
-        {/* Services */}
-        <section id="services" className="scroll-mt-20 py-20 sm:py-24">
+        {/* Why us — what a Saudi homeowner weighs before he lets anyone into his house */}
+        <section className="py-20 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <h2 className="max-w-xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
-              <p className="max-w-sm text-[15px] leading-relaxed text-muted-foreground">{t("servicesBody")}</p>
-            </div>
+            <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow")}</p>
+            <h2 className="mt-3 max-w-2xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("whyTitle")}</h2>
+            <ul className="mt-12 grid gap-4 sm:grid-cols-2">
+              {whys.map(({ icon: Icon, key }, i) => (
+                <li key={key} className={`flex gap-5 rounded-[1.75rem] p-7 ring-1 ring-border ${i === 0 ? "bg-clay text-gypsum ring-0" : "bg-surface"}`}>
+                  <span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${i === 0 ? "bg-gypsum/15 text-gypsum" : "bg-primary-soft text-primary"}`}>
+                    <Icon className="size-6" strokeWidth={1.75} />
+                  </span>
+                  <div>
+                    <h3 className="text-[19px] font-extrabold">{t(`${key}Title`)}</h3>
+                    <p className={`mt-2 text-[15px] leading-relaxed ${i === 0 ? "text-gypsum/85" : "text-muted-foreground"}`}>{t(`${key}Body`)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Services */}
+        <section id="services" className="scroll-mt-20 bg-surface-2/60 py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <p className="text-[13px] font-bold tracking-wide text-primary">{t("servicesEyebrow")}</p>
+            <h2 className="mt-3 max-w-xl text-[clamp(1.8rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
             <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {services.map((s, i) => {
                 const Icon = ICONS[s.code] ?? PaintRoller;

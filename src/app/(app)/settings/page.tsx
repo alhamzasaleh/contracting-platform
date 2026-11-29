@@ -1,27 +1,50 @@
 import { CompanyForm } from "@/components/settings/company-form";
+import { SiteServicesCard } from "@/components/settings/site-services";
+import { createClient } from "@/lib/supabase/server";
 import { can, getSession } from "@/lib/auth/session";
-import { updateCompany } from "./actions";
+import { saveSiteServices, updateCompany } from "./actions";
 
 export default async function CompanySettingsPage() {
   const session = await getSession();
   const o = session.organization;
+  const { data: services } = await (
+    await createClient()
+  )
+    .from("services")
+    .select("code, name_ar, name_en, show_on_site")
+    .eq("organization_id", o.id)
+    .eq("is_active", true)
+    .order("sort_order");
+  const canEdit = can(session, "settings.manage");
   return (
-    <CompanyForm
-      canEdit={can(session, "settings.manage")}
-      onSave={updateCompany}
-      values={{
-        name: o.name,
-        legal_name: o.legal_name,
-        cr_number: o.cr_number,
-        vat_number: o.vat_number,
-        phone: o.phone,
-        whatsapp: o.whatsapp ? `+${o.whatsapp}` : null,
-        email: o.email,
-        city: o.city,
-        address: o.address,
-        signatory_name: o.signatory_name,
-        signatory_title: o.signatory_title,
-      }}
-    />
+    <div className="grid gap-5">
+      <CompanyForm
+        canEdit={can(session, "settings.manage")}
+        onSave={updateCompany}
+        values={{
+          name: o.name,
+          legal_name: o.legal_name,
+          cr_number: o.cr_number,
+          vat_number: o.vat_number,
+          phone: o.phone,
+          whatsapp: o.whatsapp ? `+${o.whatsapp}` : null,
+          email: o.email,
+          city: o.city,
+          address: o.address,
+          signatory_name: o.signatory_name,
+          signatory_title: o.signatory_title,
+        }}
+      />
+      {(services ?? []).length > 0 && (
+        <SiteServicesCard
+          services={(services ?? []).map((s) => ({
+            ...s,
+            show_on_site: s.show_on_site !== false,
+          }))}
+          canEdit={canEdit}
+          onSave={canEdit ? saveSiteServices : undefined}
+        />
+      )}
+    </div>
   );
 }

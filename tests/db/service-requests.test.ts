@@ -370,3 +370,15 @@ describe("booking settings", () => {
     await expectDenied(as({ userId: owner }, (q) => q("update public.booking_settings set slot_minutes = 10 where organization_id = $1", [org])), /slot_minutes/);
   });
 });
+
+describe("services on the site", () => {
+  it("settings.manage picks which services the site shows; a hidden one can't be requested", async () => {
+    await expectDenied(as({ userId: viewer }, (q) => q("select public.set_site_services($1, array['gypsum'])", [org])), /not allowed/);
+    await as({ userId: owner }, (q) => q("select public.set_site_services($1, array['gypsum'])", [org]));
+    const shown = await asAdmin((q) => q<{ code: string; show_on_site: boolean }>("select code, show_on_site from public.services where organization_id = $1 order by code", [org]));
+    expect(shown.rows).toEqual([{ code: "gypsum", show_on_site: true }, { code: "interior-paint", show_on_site: false }]);
+    await expectDenied(submit({ phone: "966537000960", services: ["interior-paint"] }), /invalid service/);
+    await submit({ phone: "966537000960", services: ["gypsum"] });
+    await as({ userId: owner }, (q) => q("select public.set_site_services($1, array['gypsum','interior-paint'])", [org]));
+  });
+});

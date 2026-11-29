@@ -118,6 +118,8 @@ export type ServiceRow = OrgRow & Upd & {
   waste_percent: number | null;
   is_active: boolean;
   sort_order: number;
+  /** shown on the company website (Settings → Company) */
+  show_on_site?: boolean;
 };
 
 export type ServiceStageRow = OrgRow & Upd & {
@@ -1005,6 +1007,7 @@ export type Database = {
       reject_service_request: { Args: { p_id: string; p_reason: string | null }; Returns: undefined };
       site_profile: { Args: Record<string, never>; Returns: Json | null };
       site_booking: { Args: { p_org: string }; Returns: Json };
+      set_site_services: { Args: { p_org: string; p_codes: string[] }; Returns: undefined };
       create_organization: { Args: { p_name: string }; Returns: string };
       can_create_organization: { Args: Record<string, never>; Returns: boolean };
       accept_pending_invitations: { Args: Record<string, never>; Returns: number };

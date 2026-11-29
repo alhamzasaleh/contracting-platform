@@ -114,3 +114,15 @@ export async function saveBookingSettings(input: unknown): Promise<ActionResult>
   revalidatePath("/settings/booking");
   return { ok: true };
 }
+
+/** Settings → Company: the services the website shows (public.set_site_services checks settings.manage). */
+export async function saveSiteServices(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "settings.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ codes: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(50) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { error } = await (await createClient()).rpc("set_site_services", { p_org: session.organization.id, p_codes: parsed.data.codes });
+  if (error) return { ok: false, error: error.code === "42501" ? "noAccess" : "error" };
+  revalidatePath("/settings");
+  return { ok: true };
+}
