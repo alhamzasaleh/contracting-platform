@@ -1,4 +1,6 @@
 import "server-only";
+import { supplierComparison, type SupplierComparison } from "@/lib/catalogue/price-analysis";
+import { loadPackOffers } from "@/lib/data/supplier-prices";
 import { notFound } from "next/navigation";
 import { aiConfigured } from "@/lib/ai/invoice";
 import { can, type SessionContext } from "@/lib/auth/session";
@@ -45,6 +47,8 @@ export type PurchaseForm = {
   quoteLists?: Record<string, QuoteListLine[]>;
   /** purchase drafts per project (contract id → PO numbers): not subtracted from what's left, so the form warns */
   drafts?: Record<string, string[]>;
+  /** each project's purchase list against today's supplier prices (costs.view), keyed by contract id */
+  comparisons?: Record<string, SupplierComparison>;
 };
 export type QuoteListLine = ListLine & { bought: number; remaining: number };
 
@@ -227,11 +231,24 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
       quoteLists[c.id] = markBought(linesFromPurchaseList(list, items), projectBoughtRows(held, c.id, items));
     }
   }
+  const comparisons: Record<string, SupplierComparison> = {};
+  if (lists) {
+    const { cons, vid, costs } = lists;
+    const listOf = new Map((costs ?? []).map((c) => [c.quote_version_id, (c.purchase_list ?? []) as unknown as PurchaseItem[]]));
+    const byContract = cons.map((c) => [c.id, listOf.get(vid.get(`${c.quote_id}|${c.quote_version}`) ?? "") ?? []] as const).filter(([, l]) => l.length);
+    const ids = [...new Set(byContract.flatMap(([, l]) => l.map((it) => it.productId).filter((x): x is string => !!x)))];
+    const offers = await loadPackOffers(supabase, orgId, ids);
+    for (const [cid, list] of byContract) {
+      const r = supplierComparison(list.map((it) => ({ key: it.key, label: it.colour ? `${it.label} (${it.colour})` : it.label, productId: it.productId, packs: it.packs })), offers, !!session.organization.vat_number);
+      if (r.items.some((x) => x.cheapest)) comparisons[cid] = r;
+    }
+  }
   if (qtyList?.listItems.length) quoteLists[qtyList.id] = markBought(linesFromPurchaseList(qtyList.listItems, items), projectBoughtRows(qtyList.held, qtyList.id, items));
   const drafts: Record<string, string[]> = {};
   for (const d of draftRows as { number: string; contract_id: string }[]) (drafts[d.contract_id] ??= []).push(d.number);
   return {
     drafts,
+    comparisons,
     quoteLists,
     products,
     purchase,

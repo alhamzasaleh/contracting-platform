@@ -5,7 +5,8 @@ import type { ProductLine } from "@/lib/catalogue/product-lines";
 import { loadProductLines } from "@/lib/data/engine";
 import { createClient } from "@/lib/supabase/server";
 import type { PriceSourceKind } from "@/lib/supabase/database.types";
-import { invoicePriceOffers, type PriceOffer } from "@/lib/catalogue/price-analysis";
+import { invoicePriceOffers, supplierComparison, type PackOffers, type PriceOffer, type SupplierComparison } from "@/lib/catalogue/price-analysis";
+import type { PurchaseItem } from "@/lib/quotes";
 
 /** One row of a pack's price history (costs.view). */
 export type PriceHistoryRow = {
@@ -267,4 +268,43 @@ export async function loadInvoicePrices(session: SessionContext, purchaseId: str
   if (!rows.length) return null;
   const date = p.invoice_date ?? (p.recorded_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(p.recorded_at)) : "");
   return { purchaseId: p.id, supplier: supplier?.name ?? "", vatOnInvoice, date, rows };
+}
+
+// --- Comparing suppliers for a purchase list (costs.view) -------------------------------
+
+type Sb = Awaited<ReturnType<typeof createClient>>;
+
+/** every active supplier's current price per pack of these products, with the preferred one */
+export async function loadPackOffers(supabase: Sb, orgId: string, productIds: string[]): Promise<Record<string, PackOffers[]>> {
+  if (!productIds.length) return {};
+  const [{ data: packs }, { data: prices }, { data: suppliers }, { data: preferred }] = await Promise.all([
+    supabase.from("product_packs").select("id, product_id, size").eq("organization_id", orgId).in("product_id", productIds),
+    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").eq("organization_id", orgId).in("product_id", productIds),
+    supabase.from("suppliers").select("id, name, is_active").eq("organization_id", orgId),
+    supabase.from("pack_preferred_suppliers").select("pack_id, supplier_id").eq("organization_id", orgId),
+  ]);
+  const sup = new Map((suppliers ?? []).map((x) => [x.id, x]));
+  const pref = new Map((preferred ?? []).map((x) => [x.pack_id, x.supplier_id]));
+  const out: Record<string, PackOffers[]> = {};
+  for (const k of packs ?? []) {
+    const list = (prices ?? [])
+      .filter((p) => p.pack_id === k.id && (!p.supplier_id || sup.get(p.supplier_id)?.is_active))
+      .map((p) => ({ supplierId: p.supplier_id, supplier: p.supplier_id ? (sup.get(p.supplier_id)?.name ?? null) : null, gross: Number(p.unit_price), net: Number(p.price_net) }));
+    if (!list.length) continue;
+    (out[k.product_id] ??= []).push({ size: Number(k.size), preferredId: pref.get(k.id) ?? null, prices: list });
+  }
+  return out;
+}
+
+/** a frozen purchase list against today's supplier prices (null when nothing to compare) */
+export async function compareSuppliers(supabase: Sb, orgId: string, list: PurchaseItem[], vatRegistered: boolean): Promise<SupplierComparison | null> {
+  const ids = [...new Set(list.map((it) => it.productId).filter((x): x is string => !!x))];
+  if (!ids.length) return null;
+  const offers = await loadPackOffers(supabase, orgId, ids);
+  const r = supplierComparison(
+    list.map((it) => ({ key: it.key, label: it.colour ? `${it.label} (${it.colour})` : it.label, productId: it.productId, packs: it.packs })),
+    offers,
+    vatRegistered,
+  );
+  return r.items.some((x) => x.cheapest) ? r : null;
 }

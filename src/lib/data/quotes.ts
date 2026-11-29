@@ -1,4 +1,6 @@
 import "server-only";
+import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
+import { compareSuppliers } from "@/lib/data/supplier-prices";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { defaultPartner } from "@/lib/marketers";
 import { notFound } from "next/navigation";
@@ -190,7 +192,11 @@ export type QuoteDetail = {
   /** 2–3 versions offered side by side (null = a single quote) */
   options: { version: number; label: string }[] | null;
   /** reward = the success partner's frozen reward on this version (internal) */
-  internal: { cost: number; costWithContingency: number; marginPercent: number; lines: Line[]; purchaseList: PurchaseItem[]; reward?: { name: string; percent: number; amount: number } | null } | null;
+  internal: {
+    cost: number; costWithContingency: number; marginPercent: number; lines: Line[]; purchaseList: PurchaseItem[]; reward?: { name: string; percent: number; amount: number } | null;
+    /** the purchase list against today's supplier prices */
+    suppliers?: SupplierComparison | null;
+  } | null;
   approvals: { id: string; kind: string; status: string; details: Record<string, unknown>; decided_at: string | null; decision_note: string | null }[];
   canManage: boolean;
   /** may record purchases (purchases.manage) — «create a purchase» from the list once the contract is accepted */
@@ -226,11 +232,15 @@ export async function loadQuote(session: SessionContext, number: string): Promis
   let internal: QuoteDetail["internal"] = null;
   if (cur && can(session, "costs.view")) {
     const { data: c } = await supabase.from("quote_version_costs").select("*").eq("quote_version_id", cur.id).maybeSingle();
-    const partner = c?.marketer_id ? (await loadMarketerChoices(supabase, orgId)).find((m) => m.id === c.marketer_id) : null;
+    const [partner, suppliers] = await Promise.all([
+      c?.marketer_id ? loadMarketerChoices(supabase, orgId).then((ms) => ms.find((m) => m.id === c.marketer_id)) : Promise.resolve(null),
+      c ? compareSuppliers(supabase, orgId, (c.purchase_list ?? []) as unknown as PurchaseItem[], !!session.organization.vat_number) : Promise.resolve(null),
+    ]);
     if (c)
       internal = {
         cost: n(c.cost), costWithContingency: n(c.cost_with_contingency), marginPercent: n(c.margin_percent), lines: c.lines as unknown as Line[], purchaseList: c.purchase_list as unknown as PurchaseItem[],
         reward: c.marketer_id && n(c.commission_percent) > 0 ? { name: partner?.name ?? "—", percent: n(c.commission_percent), amount: n(c.commission_amount) } : null,
+        suppliers,
       };
   }
   return {

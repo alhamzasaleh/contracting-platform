@@ -1,3 +1,4 @@
+import { SAMPLE_SUPPLIER_COMPARISON } from "./sample-supplier-prices";
 import type { InventoryData, ProjectCost, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
 
 const projects = [
@@ -46,6 +47,7 @@ export const SAMPLE_PURCHASE_FORM: PurchaseForm = {
     ],
   },
 };
+SAMPLE_PURCHASE_FORM.comparisons = { k0: SAMPLE_SUPPLIER_COMPARISON };
 export const SAMPLE_PURCHASE_DETAIL = { ...SAMPLE_PURCHASE_FORM, purchase: detail };
 /** A draft of project C-2026-003 being edited: one line of its bill of quantities, one outside it, another draft warned. */
 export const SAMPLE_PURCHASE_DRAFT_FORM: PurchaseForm = {

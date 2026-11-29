@@ -16,6 +16,7 @@ import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
+import { SupplierComparisonCard } from "@/components/purchases/supplier-comparison";
 import type { QuoteDetail, QuoteListItem } from "@/lib/data/quotes";
 import type { PricingContext, Quantities, Selection, ServiceKind } from "@/lib/pricing";
 import type { QuoteStatus } from "@/lib/supabase/database.types";
@@ -483,6 +484,7 @@ export function QuoteView({
               </ul>
             </section>
           )}
+          {internal?.suppliers && <SupplierComparisonCard data={internal.suppliers} compact />}
           <QuoteOptionsPanel detail={detail} save={actions?.options} preview={!actions} />
           <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4">
             <p className="text-[14px] font-bold">{t("versions")}</p>

@@ -190,7 +190,7 @@ export type PackOffers = { size: number; preferredId: string | null; prices: { s
  * cheapest supplier would save against the price pricing uses (preferred, else cheapest).
  */
 export function supplierComparison(
-  items: readonly { key: string; productId?: string | null; packs: readonly { size: number; count: number }[] }[],
+  items: readonly { key: string; label?: string; productId?: string | null; packs: readonly { size: number; count: number }[] }[],
   offers: Record<string, readonly PackOffers[]>,
   vatRegistered: boolean,
 ) {
@@ -210,11 +210,12 @@ export function supplierComparison(
       cheapest ??= { supplier: low.supplier, price: val(low, vatRegistered) };
       if (pref) preferred ??= { supplier: pref.supplier, price: val(pref, vatRegistered) };
     }
-    return { key: it.key, preferred, cheapest, saving: r2(saving) };
+    return { key: it.key, label: it.label ?? it.key, preferred, cheapest, saving: r2(saving) };
   });
   const suppliers = [...new Set(rows.map((r) => r.cheapest?.supplier).filter((x): x is string => !!x))];
   return { items: rows, splitSaving: r2(rows.reduce((s, r) => s + r.saving, 0)), suppliers };
 }
+export type SupplierComparison = ReturnType<typeof supplierComparison>;
 
 // --- Prices nobody updated ---------------------------------------------------------------
 

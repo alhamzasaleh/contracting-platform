@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import type { ActionResult } from "@/lib/actions";
 import type { InvoicePricesData } from "@/lib/data/supplier-prices";
 import { InvoicePricesCard } from "./invoice-prices";
+import { SupplierComparisonCard } from "./supplier-comparison";
 import { shrinkImage } from "@/lib/client/image";
 import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
 import { applyInvoiceToRows, costStatus, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
@@ -372,6 +373,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
               ))}
             </p>
           )}
+          {project && form.comparisons?.[project] && <SupplierComparisonCard data={form.comparisons[project]} compact />}
           {quoteList && (
             <div className="grid gap-1 text-[12px] text-muted-foreground">
               {rows.some((r) => r.suggested) && <p>{t("fromQuoteListHint")}</p>}

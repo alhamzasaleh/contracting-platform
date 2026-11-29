@@ -168,3 +168,14 @@ export const SAMPLE_INVOICE_PRICES: import("@/lib/data/supplier-prices").Invoice
     { lineId: "l3", productId: "b-zz", packId: "k-z18", choices: ["k-z18"], price: 143.48, vatIncluded: false, old: 143.48, diff: 0, changed: false, description: "دهان الجزيرة 18 لتر", unit: "pack", packs: [{ id: "k-z18", size: 18, label: null }], applied: false },
   ],
 };
+
+/** A project's purchase list against today's supplier prices (quote page + new purchase). */
+export const SAMPLE_SUPPLIER_COMPARISON: import("@/lib/catalogue/price-analysis").SupplierComparison = {
+  items: [
+    { key: "wall", label: "دهان جدران — Jotun (بيج)", preferred: { supplier: "مؤسسة الدهانات الحديثة", price: 185 }, cheapest: { supplier: "مستودع مواد البناء", price: 176 }, saving: 36 },
+    { key: "board", label: "لوح جبس عادي — Knauf", preferred: null, cheapest: { supplier: "مستودع مواد البناء", price: 22 }, saving: 0 },
+    { key: "putty", label: "معجون — الجزيرة", preferred: { supplier: "شركة الألوان المتحدة", price: 45 }, cheapest: { supplier: "شركة الألوان المتحدة", price: 45 }, saving: 0 },
+  ],
+  splitSaving: 36,
+  suppliers: ["مستودع مواد البناء", "شركة الألوان المتحدة"],
+};

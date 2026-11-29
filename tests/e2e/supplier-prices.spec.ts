@@ -47,3 +47,51 @@ test("the materials list and the suppliers list open these pages", async ({ page
   await page.goto("/dev/preview/catalogue/products");
   await expect(page.locator('a[href^="/dev/preview/catalogue/products/MT-"]').first()).toBeVisible();
 });
+
+/** Batch 2: invoices update prices, supplier comparison, price analysis, old prices. */
+test("a recorded purchase offers its invoice's prices; only ticked lines are taken", async ({ page }) => {
+  await page.goto("/dev/preview/purchases/recorded");
+  const card = page.getByTestId("invoice-prices");
+  await expect(card.getByText("تحديث أسعار مؤسسة الدهانات الحديثة من هذه الفاتورة")).toBeVisible();
+  await expect(card.getByText(/أعلى بـ/)).toBeVisible();
+  await expect(card.getByText("أول سعر لهذا المورد")).toBeVisible();
+  await expect(card.getByText("نفس السعر المسجّل")).toBeVisible();
+  const boxes = card.getByRole("checkbox");
+  // the changed line with a known pack is ticked; the line without a pack waits for one; the unchanged isn't
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(boxes.nth(1)).toBeDisabled();
+  await expect(boxes.nth(2)).not.toBeChecked();
+  await card.getByLabel("أي عبوة؟").nth(1).selectOption({ index: 2 });
+  await expect(boxes.nth(1)).toBeChecked();
+  await card.getByRole("button", { name: "اعتماد الأسعار المختارة" }).click();
+});
+
+test("the quote page and a new purchase compare suppliers at today's prices", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/detail");
+  const q = page.getByTestId("supplier-comparison");
+  await expect(q.getByText("مقارنة الموردين")).toBeVisible();
+  await expect(q.getByText(/أرخص عند مستودع مواد البناء/)).toBeVisible();
+  await expect(q.getByTestId("split-saving")).toContainText("لو اشتريت كل مادة من أرخص مورد");
+  await page.goto("/dev/preview/purchases/new");
+  await expect(page.getByTestId("supplier-comparison")).toBeVisible();
+});
+
+test("material page: the price analysis per pack (period, lowest / highest / average, changes)", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/products/MT-2026-004");
+  const pack18 = page.getByTestId("material-pack").first();
+  await pack18.getByRole("button", { name: "سجل الأسعار" }).click();
+  const a = pack18.getByTestId("price-analysis");
+  await expect(a.getByText("تحليل السعر")).toBeVisible();
+  for (const s of ["أقل سعر", "أعلى سعر", "المتوسط"]) await expect(a.getByText(s, { exact: true })).toBeVisible();
+  await a.getByText("الكل", { exact: true }).click();
+  await expect(a.getByTestId("price-changes").locator("li").first()).toBeVisible();
+  await expect(a.getByText(/الأرخص أغلب الفترة/)).toBeVisible();
+});
+
+test("the old-prices reminder opens the list filtered to them", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/products?stale=1");
+  await expect(page.getByTestId("stale-filter")).toContainText("ما تحدّث سعرها من أكثر من 90 يوم");
+  await page.getByRole("link", { name: "عرض كل المواد" }).click();
+  await expect(page).toHaveURL(/\/catalogue\/products$/);
+  await expect(page.getByTestId("stale-filter")).toHaveCount(0);
+});
