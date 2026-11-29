@@ -198,8 +198,18 @@ test("the booking map opens on the quiet background, whatever staff chose on thi
   await form.getByLabel("المدينة").selectOption("الخرج");
   await expect(form.getByRole("button", { name: "هادئة" })).toHaveAttribute("aria-pressed", "true");
   // the visitor may switch; it isn't saved over the staff's choice
+  await expect(form.locator(".leaflet-container")).toBeVisible();
   await form.getByRole("button", { name: "خريطة", exact: true }).click();
+  await expect(form.getByRole("button", { name: "خريطة", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // give the map's save effect its chance, then check nothing was written over the staff's choice
+  await page.waitForTimeout(300);
   expect(await page.evaluate(() => localStorage.getItem("map-layer"))).toBe("satellite");
+});
+
+test("phones: booking fields are typed at 16px (iPhone zooms the page into smaller fields)", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 640, "phones only");
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("#book form").getByLabel("الاسم")).toHaveCSS("font-size", "16px");
 });
 
 test("the hero has no services line above the headline (owner, Nov 2026)", async ({ page }) => {

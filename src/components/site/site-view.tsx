@@ -144,12 +144,12 @@ export function SiteView({
           <span aria-hidden className="absolute end-0 top-0 size-20 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] sm:size-28" />
           <div className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
             <div>
-              <h1 data-reveal style={{ "--reveal-i": 1 } as React.CSSProperties} className="text-[clamp(1.6rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
+              <h1 data-reveal style={{ "--reveal-i": 0 } as React.CSSProperties} className="text-[clamp(1.6rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
                 {t("heroTitle1")}
                 <span className="mt-1 block text-clay">{t("heroTitle2")}</span>
               </h1>
-              <p data-reveal style={{ "--reveal-i": 2 } as React.CSSProperties} className="mt-4 max-w-xl text-[clamp(0.95rem,2.3vw,1.25rem)] sm:mt-6 leading-relaxed text-ink-muted">{t("heroBody")}</p>
-              <div data-reveal style={{ "--reveal-i": 3 } as React.CSSProperties} className="mt-7 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:gap-3">
+              <p data-reveal style={{ "--reveal-i": 1 } as React.CSSProperties} className="mt-4 max-w-xl text-[clamp(0.95rem,2.3vw,1.25rem)] sm:mt-6 leading-relaxed text-ink-muted">{t("heroBody")}</p>
+              <div data-reveal style={{ "--reveal-i": 2 } as React.CSSProperties} className="mt-7 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:gap-3">
                 <Button asChild size="lg" className="sm:min-h-14 sm:px-7 sm:text-base">
                   <a href={bookHref}>
                     <CalendarCheck /> {t("ctaBook")}

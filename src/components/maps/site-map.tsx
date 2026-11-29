@@ -7,7 +7,7 @@ import type { LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
 import { PIN_TONE, type PinTone } from "./map-tones";
-import { localStyle, MAP_LAYERS, storedLayer, TILE_LAYERS, VECTOR_STYLES, type MapLayer } from "./tiles";
+import { localStyle, MAP_LAYERS, shownLayer, storedLayer, TILE_LAYERS, VECTOR_STYLES, type MapLayer } from "./tiles";
 
 /**
  * Map (owner, Nov 2026): OpenFreeMap street / quiet maps or satellite (`tiles.ts`) drawn with Leaflet (+ MapLibre
@@ -195,12 +195,13 @@ export function SiteMap({
           <button
             key={l}
             type="button"
-            aria-pressed={bg === l}
+            // a quiet map that can't load here is drawn as the plain map: say so on the switch
+            aria-pressed={shownLayer(bg, vectorDown) === l}
             // «هادئة» exists only as a vector map: when those can't load here it's off, with the reason
             disabled={l === "light" && vectorDown}
             title={l === "light" && vectorDown ? t("layerLightDown") : undefined}
             onClick={() => setBg(l)}
-            className={cn("min-h-8 px-3 disabled:opacity-50", bg === l ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-sunken")}
+            className={cn("min-h-8 px-3 disabled:opacity-50", shownLayer(bg, vectorDown) === l ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-sunken")}
           >
             {l === "map" ? t("layerMap") : l === "light" ? t("layerLight") : t("layerSatellite")}
           </button>

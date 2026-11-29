@@ -37,6 +37,11 @@ export const TILE_HOSTS = ["https://tile.openstreetmap.org", "https://server.arc
 export const VECTOR_HOSTS = [OPENFREEMAP];
 
 /** the remembered background (a per-device convenience; anything unknown → «خريطة») */
+/** The background really drawn: «هادئة» exists only as a vector map, so without one it's the plain map. */
+export function shownLayer(bg: MapLayer, vectorDown: boolean): MapLayer {
+  return vectorDown && bg === "light" ? "map" : bg;
+}
+
 export function storedLayer(v: string | null): MapLayer {
   return MAP_LAYERS.includes(v as MapLayer) ? (v as MapLayer) : "map";
 }

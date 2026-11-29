@@ -220,7 +220,7 @@ export function RequestForm({
         submit(new FormData(e.currentTarget));
       }}
       noValidate
-      className="@container relative rounded-3xl bg-surface p-4 max-sm:[&_input:not([type=checkbox])]:h-11 max-sm:[&_select]:h-11 max-sm:[&_input]:text-[14px] max-sm:[&_select]:text-[14px] shadow-[0_30px_60px_-30px_rgb(34_38_42/0.35)] ring-1 ring-border sm:rounded-[2rem] sm:p-9"
+      className="@container relative rounded-3xl bg-surface p-4 max-sm:[&_input:not([type=checkbox])]:h-11 max-sm:[&_select]:h-11 max-sm:[&_input]:text-[16px] max-sm:[&_select]:text-[16px] max-sm:[&_textarea]:text-[16px] shadow-[0_30px_60px_-30px_rgb(34_38_42/0.35)] ring-1 ring-border sm:rounded-[2rem] sm:p-9"
     >
       <Step n={fmt.number(1)} title={t("stepService")} error={msg(errors.services)}>
         <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
