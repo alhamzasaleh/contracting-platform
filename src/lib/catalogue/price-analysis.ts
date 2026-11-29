@@ -208,7 +208,7 @@ export function invoicePriceOffers(
 
 // --- Comparing suppliers for what a project buys ---------------------------------------
 
-export type PackOffers = { size: number; preferredId: string | null; prices: { supplierId: string | null; supplier: string | null; gross: number; net: number }[] };
+export type PackOffers = { size: number; preferredId: string | null; prices: { supplierId: string | null; supplier: string | null; gross: number; net: number; validUntil?: string | null }[] };
 
 /**
  * Per item: the preferred supplier's price vs the cheapest, and what buying each item from its
@@ -224,8 +224,8 @@ export function supplierComparison(
     const own = it.productId ? offers[it.productId] : undefined;
     const packs = it.packs.length ? it.packs : own?.length === 1 && (it.qty ?? 0) > 0 ? [{ size: own[0].size, count: it.qty! }] : [];
     let saving = 0;
-    let preferred: { supplier: string | null; price: number } | null = null;
-    let cheapest: { supplier: string | null; price: number } | null = null;
+    let preferred: { supplier: string | null; price: number; validUntil?: string | null } | null = null;
+    let cheapest: { supplier: string | null; price: number; validUntil?: string | null } | null = null;
     for (const k of packs) {
       const o = own?.find((x) => x.size === k.size);
       if (!o) continue;
@@ -235,8 +235,8 @@ export function supplierComparison(
       const pref = o.preferredId ? withSupplier.find((p) => p.supplierId === o.preferredId) : undefined;
       const used = pref ?? low;
       saving += (val(used, vatRegistered) - val(low, vatRegistered)) * k.count;
-      cheapest ??= { supplier: low.supplier, price: val(low, vatRegistered) };
-      if (pref) preferred ??= { supplier: pref.supplier, price: val(pref, vatRegistered) };
+      cheapest ??= { supplier: low.supplier, price: val(low, vatRegistered), ...(low.validUntil ? { validUntil: low.validUntil } : {}) };
+      if (pref) preferred ??= { supplier: pref.supplier, price: val(pref, vatRegistered), ...(pref.validUntil ? { validUntil: pref.validUntil } : {}) };
     }
     return { key: it.key, label: it.label ?? it.key, preferred, cheapest, saving: r2(saving) };
   });
@@ -247,17 +247,26 @@ export type SupplierComparison = ReturnType<typeof supplierComparison>;
 
 // --- Prices nobody updated ---------------------------------------------------------------
 
-/** a pack whose newest price (any supplier) is older than `days`, or is a quote past its validity — the reminder's list */
-export function packIsStale(prices: readonly { since: string; valid_until?: string | null }[], days: number, today: string): boolean {
+/**
+ * A pack whose price in use is old: the price pricing uses (its `pick` supplier's), else — when
+ * no pick is given — the newest price; old = dated more than `days` ago, or a supplier quote past
+ * its last valid day. The same rule as run_price_reminders() (pack_used_price in SQL).
+ */
+export function packIsStale(prices: readonly { since: string; valid_until?: string | null; supplier_id?: string | null }[], days: number, today: string, pick?: { supplierId: string | null; price: number | null } | null): boolean {
   if (!prices.length) return false;
-  const newest = prices.reduce((m, p) => (p.since > m.since ? p : m), prices[0]);
-  return newest.since < addDays(today, -days) || (!!newest.valid_until && newest.valid_until < today);
+  const used = pick !== undefined ? (pick?.price != null ? prices.find((p) => (p.supplier_id ?? null) === pick.supplierId) : undefined) : prices.reduce((m, p) => (p.since > m.since ? p : m), prices[0]);
+  if (!used) return false;
+  return used.since < addDays(today, -days) || (!!used.valid_until && used.valid_until < today);
 }
 
 /** a supplier quote's price after its last valid day (warned, still usable) */
 export const quoteExpired = (p: { valid_until?: string | null }, today: string) => !!p.valid_until && p.valid_until < today;
 
 /** lines with at least one stale pack */
-export function staleLineIds(lines: readonly { id: string | null; brands: readonly { packs: readonly { prices: readonly { since: string; valid_until?: string | null }[] }[] }[] }[], days: number, today: string): Set<string> {
-  return new Set(lines.filter((l) => l.id && l.brands.some((b) => b.packs.some((k) => packIsStale(k.prices, days, today)))).map((l) => l.id!));
+export function staleLineIds(
+  lines: readonly { id: string | null; brands: readonly { packs: readonly { prices: readonly { since: string; valid_until?: string | null; supplier_id?: string | null }[]; pick?: { supplierId: string | null; price: number | null } | null }[] }[] }[],
+  days: number,
+  today: string,
+): Set<string> {
+  return new Set(lines.filter((l) => l.id && l.brands.some((b) => b.packs.some((k) => packIsStale(k.prices, days, today, k.pick)))).map((l) => l.id!));
 }

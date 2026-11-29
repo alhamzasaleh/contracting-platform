@@ -11,7 +11,8 @@ const SUP = [
 ];
 const name = (id: string | null) => SUP.find((s) => s.id === id)?.name ?? null;
 
-const price = (supplier_id: string | null, gross: number, since: string, source_kind: "manual" | "invoice" | "supplier_quote" = "manual") => ({
+const price = (supplier_id: string | null, gross: number, since: string, source_kind: "manual" | "invoice" | "supplier_quote" = "manual", valid_until: string | null = null) => ({
+  valid_until,
   supplier_id,
   supplier_name: name(supplier_id),
   unit_price: gross,
@@ -51,7 +52,7 @@ const LINE: ProductLine = {
       coverage_per_unit: null,
       is_active: true,
       packs: [
-        pack("k-j18", 18, "18 لتر", [price("sp1", 185, "2026-11-20", "invoice"), price("sp2", 176, "2026-11-12", "supplier_quote"), price("sp3", 181, "2026-10-30")], "sp1"),
+        pack("k-j18", 18, "18 لتر", [price("sp1", 185, "2026-11-20", "invoice"), price("sp2", 176, "2026-11-12", "supplier_quote", "2026-11-26"), price("sp3", 181, "2026-10-30")], "sp1"),
         pack("k-j4", 4, "4 لتر", [price("sp1", 48, "2026-11-20")], null),
       ],
     },
@@ -84,7 +85,7 @@ const hist = (id: string, pack_id: string, supplier_id: string | null, gross: nu
 
 export const SAMPLE_PRICE_HISTORY: PriceHistoryRow[] = [
   hist("h1", "k-j18", "sp1", 185, "2026-11-20", "invoice", "PO-2026-014"),
-  hist("h2", "k-j18", "sp2", 176, "2026-11-12", "supplier_quote"),
+  { ...hist("h2", "k-j18", "sp2", 176, "2026-11-12", "supplier_quote"), valid_until: "2026-11-26" },
   hist("h3", "k-j18", "sp3", 181, "2026-10-30"),
   hist("h4", "k-j18", "sp1", 180, "2026-09-15"),
   hist("h5", "k-j18", "sp2", 172, "2026-08-01"),

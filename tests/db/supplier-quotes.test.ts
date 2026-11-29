@@ -49,6 +49,18 @@ describe("prices from a supplier's quote", () => {
     await expectDenied(ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, document_path) values ($1,$2,$3,$4,10,'supplier_quote',$5)", [org, product, pack, sup, `${org}/../x.pdf`]), /bad document path/);
   });
 
+  it("an already-expired quote raises no price alert", async () => {
+    await asAdmin((q) => q("delete from public.notifications"));
+    // a new supplier's first price, far below the usual 170 → «cheaper than usual» — unless his quote has ended
+    const sup2 = (await ins("insert into public.suppliers (organization_id, name, vat_number) values ($1,'مورد ثاني','300000000000023') returning id", [org])).rows[0].id as string;
+    await ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, effective_from, valid_until) values ($1,$2,$3,$4,90,'supplier_quote',current_date - 40, current_date - 30)", [org, product, pack, sup2]);
+    expect((await asAdmin((q) => q("select kind from public.notifications"))).rows).toEqual([]);
+    // the same price still valid does alert (the rule above is what stopped it)
+    await ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, effective_from, valid_until) values ($1,$2,$3,$4,90,'supplier_quote',current_date, current_date + 10)", [org, product, pack, sup2]);
+    expect((await asAdmin((q) => q<{ kind: string }>("select distinct kind from public.notifications"))).rows.map((r) => r.kind)).toEqual(["price_drop"]);
+    await asAdmin((q) => q("delete from public.product_prices where supplier_id = $1", [sup2]));
+  });
+
   it("an expired quote counts in the monthly old-prices reminder", async () => {
     await asAdmin((q) => q("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, effective_from, valid_until) values ($1,$2,$3,$4,175,'supplier_quote',current_date - 20, current_date - 1)", [org, product, pack, sup]));
     // the newest price in force is still the one above (dated today) — not expired
@@ -68,6 +80,10 @@ describe("the supplier's own names for our packs", () => {
     await expectDenied(ins("insert into public.supplier_aliases (organization_id, supplier_id, alias, alias_key, pack_id) values ($1,$2,'x','x',$3)", [org, sup, pack], viewer));
     // another organization's pack is refused
     await expectDenied(ins("insert into public.supplier_aliases (organization_id, supplier_id, alias, alias_key, pack_id) values ($1,$2,'y','y',$3)", [org, sup, packB]));
+    // one price per quote file and pack
+    const path = `${org}/00000000-0000-4000-8000-000000000009.pdf`;
+    await ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, document_path) values ($1,$2,$3,$4,170,'supplier_quote',$5)", [org, product, pack, sup, path]);
+    await expectDenied(ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, document_path) values ($1,$2,$3,$4,171,'supplier_quote',$5)", [org, product, pack, sup, path]), /duplicate|unique/);
     const audit = await asAdmin((q) => q<{ n: number }>("select count(*)::int n from public.audit_log where table_name = 'supplier_aliases'"));
     expect(audit.rows[0].n).toBe(1);
   });

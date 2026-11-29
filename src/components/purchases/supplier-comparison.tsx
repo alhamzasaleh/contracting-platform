@@ -16,6 +16,8 @@ export function SupplierComparisonCard({ data, compact = false, remaining = fals
   const rows = data.items.filter((r) => r.cheapest);
   if (!rows.length) return null;
   const dearer = rows.filter((r) => r.saving > 0);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const over = (x: { validUntil?: string | null } | null) => (x?.validUntil && x.validUntil < today ? ` (${t("compareQuoteOver")})` : "");
   return (
     <section className={`grid gap-2 rounded-2xl border border-border bg-surface ${compact ? "p-4" : "p-5"}`} data-testid="supplier-comparison">
       <p className="flex items-center gap-2 text-[14px] font-bold">
@@ -28,12 +30,12 @@ export function SupplierComparisonCard({ data, compact = false, remaining = fals
             <span className="min-w-0 truncate font-medium">{r.label}</span>
             <span className="flex flex-wrap justify-between gap-x-3 text-[12px] text-muted-foreground">
               <span>
-                {r.preferred ? t("comparePreferred", { name: r.preferred.supplier ?? "—", v: fmt.money(r.preferred.price) }) : t("compareNoPreferred")}
+                {r.preferred ? t("comparePreferred", { name: r.preferred.supplier ?? "—", v: fmt.money(r.preferred.price) }) + over(r.preferred) : t("compareNoPreferred")}
               </span>
               <span className={r.saving > 0 ? "font-bold text-success" : undefined}>
                 {r.saving > 0
-                  ? t("compareCheaper", { name: r.cheapest!.supplier ?? "—", v: fmt.money(r.cheapest!.price), saving: fmt.money(r.saving) })
-                  : t("compareIsCheapest", { name: r.cheapest!.supplier ?? "—", v: fmt.money(r.cheapest!.price) })}
+                  ? t("compareCheaper", { name: r.cheapest!.supplier ?? "—", v: fmt.money(r.cheapest!.price), saving: fmt.money(r.saving) }) + over(r.cheapest)
+                  : t("compareIsCheapest", { name: r.cheapest!.supplier ?? "—", v: fmt.money(r.cheapest!.price) }) + over(r.cheapest)}
               </span>
             </span>
           </li>

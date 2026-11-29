@@ -7,6 +7,7 @@ import {
   priceSeries,
   priceStats,
   seasonality,
+  packIsStale,
   staleLineIds,
   supplierComparison,
   type HistoryPoint,
@@ -187,5 +188,18 @@ describe("a supplier quote past its validity", () => {
     const lines = [{ id: "q", brands: [{ packs: [{ prices: [{ since: "2026-11-20", valid_until: "2026-11-27" }] }] }] }];
     expect([...staleLineIds(lines, 90, "2026-11-29")]).toEqual(["q"]);
     expect([...staleLineIds(lines, 90, "2026-11-27")]).toEqual([]);
+  });
+});
+
+describe("the old-prices rule reads the price pricing uses", () => {
+  it("an expired quote of the preferred supplier counts even when another supplier priced later", () => {
+    const prices = [
+      { supplier_id: "pref", since: "2026-11-01", valid_until: "2026-11-15" },
+      { supplier_id: "other", since: "2026-11-25" },
+    ];
+    expect(packIsStale(prices, 90, "2026-11-29", { supplierId: "pref", price: 100 })).toBe(true);
+    expect(packIsStale(prices, 90, "2026-11-29", { supplierId: "other", price: 90 })).toBe(false);
+    // no price in use (nothing priced) → nothing to remind
+    expect(packIsStale(prices, 90, "2026-11-29", null)).toBe(false);
   });
 });

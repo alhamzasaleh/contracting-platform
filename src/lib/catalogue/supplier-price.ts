@@ -15,6 +15,8 @@ export type SupplierPrice = {
   /** before VAT */
   net: number;
   since: string;
+  /** a supplier quote's last valid day */
+  validUntil?: string | null;
 };
 
 export type PriceSource = "preferred" | "cheapest" | "only";
@@ -28,6 +30,8 @@ export type PickedPrice = {
   cheapest: number | null;
   /** preferred − cheapest, when the preferred supplier isn't the cheapest */
   saving: number;
+  /** the used price is a supplier quote valid until this day (warned once past) */
+  validUntil?: string | null;
 };
 
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
@@ -56,6 +60,7 @@ export function pickPrice(all: readonly SupplierPrice[], preferredSupplierId: st
     source: preferred ? "preferred" : prices.length === 1 ? "only" : "cheapest",
     cheapest: low,
     saving: r2(Math.max(0, price - low)),
+    validUntil: use.validUntil ?? null,
   };
 }
 
@@ -71,11 +76,13 @@ export function costPerM2(price: number | null, packSize: number, coveragePerUni
   return r2(price / (packSize * coveragePerUnit));
 }
 
-export type LineSupplier = { supplier: string | null; source: PriceSource | null };
+/** expired = the price is a supplier quote past its last valid day (warned, still used) */
+export type LineSupplier = { supplier: string | null; source: PriceSource | null; expired?: boolean };
+const riyadhToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
 
 /** which supplier(s) a priced line's packs come from, by pack size (live catalogue) */
 export function lineSuppliers(
-  products: readonly { id: string; packs: readonly { size: number; supplier?: string | null; source?: PriceSource | null }[] }[],
+  products: readonly { id: string; packs: readonly { size: number; supplier?: string | null; source?: PriceSource | null; validUntil?: string | null }[] }[],
   line: { productId?: string; purchase: { kind: string; packs?: readonly { size: number }[]; stockLength?: number } },
 ): LineSupplier[] {
   const p = line.productId ? products.find((x) => x.id === line.productId) : undefined;
@@ -85,15 +92,19 @@ export function lineSuppliers(
 }
 
 /** the same from a saved version's purchase list (frozen when it was priced) */
-export function frozenSuppliers(item: { packs: readonly { supplier?: string | null; source?: PriceSource | null }[] } | undefined): LineSupplier[] {
+export function frozenSuppliers(item: { packs: readonly { supplier?: string | null; source?: PriceSource | null; validUntil?: string | null }[] } | undefined): LineSupplier[] {
   return uniqueSuppliers((item?.packs ?? []).filter((k) => k.source != null));
 }
 
-function uniqueSuppliers(list: readonly { supplier?: string | null; source?: PriceSource | null }[]): LineSupplier[] {
+function uniqueSuppliers(list: readonly { supplier?: string | null; source?: PriceSource | null; validUntil?: string | null }[]): LineSupplier[] {
   const seen = new Map<string, LineSupplier>();
+  const today = riyadhToday();
   for (const k of list) {
     const key = `${k.supplier ?? ""}|${k.source ?? ""}`;
-    if (!seen.has(key)) seen.set(key, { supplier: k.supplier ?? null, source: k.source ?? null });
+    const expired = !!k.validUntil && k.validUntil < today;
+    const was = seen.get(key);
+    if (!was) seen.set(key, { supplier: k.supplier ?? null, source: k.source ?? null, ...(expired ? { expired } : {}) });
+    else if (expired) was.expired = true;
   }
   return [...seen.values()];
 }

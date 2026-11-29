@@ -93,7 +93,7 @@ export async function loadProducts(session: SessionContext) {
           const preferredId = preferredOf.get(k.id) ?? null;
           // a supplier the owner stopped (inactive) is listed but never used for pricing
           const pick = pickPrice(
-            list.filter((x) => !x.supplier_id || activeSupplier.has(x.supplier_id)).map((x) => ({ supplierId: x.supplier_id, supplierName: x.supplier_name, gross: x.unit_price, net: x.price_net ?? x.unit_price, since: x.since })),
+            list.filter((x) => !x.supplier_id || activeSupplier.has(x.supplier_id)).map((x) => ({ supplierId: x.supplier_id, supplierName: x.supplier_name, gross: x.unit_price, net: x.price_net ?? x.unit_price, since: x.since, validUntil: x.valid_until ?? null })),
             preferredId,
             vatRegistered,
           );

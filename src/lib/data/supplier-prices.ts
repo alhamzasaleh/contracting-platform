@@ -316,7 +316,7 @@ export async function loadPackOffers(supabase: Sb, orgId: string, productIds: st
   if (!productIds.length) return {};
   const [{ data: packs }, { data: prices }, { data: suppliers }, { data: preferred }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size").eq("organization_id", orgId).in("product_id", productIds),
-    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").eq("organization_id", orgId).in("product_id", productIds).limit(10000),
+    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net, valid_until").eq("organization_id", orgId).in("product_id", productIds).limit(10000),
     supabase.from("suppliers").select("id, name, is_active").eq("organization_id", orgId),
     supabase.from("pack_preferred_suppliers").select("pack_id, supplier_id").eq("organization_id", orgId),
   ]);
@@ -326,7 +326,7 @@ export async function loadPackOffers(supabase: Sb, orgId: string, productIds: st
   for (const k of packs ?? []) {
     const list = (prices ?? [])
       .filter((p) => p.pack_id === k.id && (!p.supplier_id || sup.get(p.supplier_id)?.is_active))
-      .map((p) => ({ supplierId: p.supplier_id, supplier: p.supplier_id ? (sup.get(p.supplier_id)?.name ?? null) : null, gross: Number(p.unit_price), net: Number(p.price_net) }));
+      .map((p) => ({ supplierId: p.supplier_id, supplier: p.supplier_id ? (sup.get(p.supplier_id)?.name ?? null) : null, gross: Number(p.unit_price), net: Number(p.price_net), validUntil: p.valid_until ?? null }));
     if (!list.length) continue;
     (out[k.product_id] ??= []).push({ size: Number(k.size), preferredId: pref.get(k.id) ?? null, prices: list });
   }

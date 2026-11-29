@@ -77,6 +77,8 @@ export function SupplierDetailView({
                   vat_included: bool(fd, "vat_included"),
                   effective_from: str(fd, "effective_from") || undefined,
                   note: str(fd, "note") || null,
+                  from_quote: bool(fd, "from_quote"),
+                  valid_until: bool(fd, "from_quote") ? str(fd, "valid_until") || null : null,
                 })),
             { onSuccess: () => (setAdding(null), setErrors({})), onFieldErrors: setErrors },
           )
@@ -107,6 +109,14 @@ export function SupplierDetailView({
         <Field id="sp-vat" label={t("vatIncluded")} hint={t("vatIncludedHint")}>
           <SwitchField name="vat_included" defaultChecked />
         </Field>
+        <div className="field-row grid gap-4 sm:grid-cols-2">
+          <Field id="sp-quote" label={t("fromQuote")} hint={t("fromQuoteHint")}>
+            <SwitchField name="from_quote" />
+          </Field>
+          <Field id="sp-valid" label={t("sqValid")} optional={tc("optional")} error={errors.valid_until ? t("sqValidBefore") : undefined}>
+            <Input type="date" name="valid_until" dir="ltr" />
+          </Field>
+        </div>
         <Field id="sp-note" label={t("priceNote")} optional={tc("optional")}>
           <Input name="note" maxLength={500} />
         </Field>
@@ -133,13 +143,13 @@ export function SupplierDetailView({
               label={t("waAskPrices")}
               text={
                 data.items.length
-                  ? t("waPriceRequest", { name: s.contact_name || s.name, items: data.items.slice(0, 25).map((it) => `- ${packText(it)}`).join("\n") })
+                  ? t("waPriceRequest", { name: s.contact_name || s.name, items: [...data.items.slice(0, 25).map((it) => `- ${packText(it)}`), ...(data.items.length > 25 ? [t("waAndMore", { n: data.items.length - 25 })] : [])].join("\n") })
                   : t("waPriceRequestAny", { name: s.contact_name || s.name })
               }
             />
           )}
-          {data.canManage && data.packs.length > 0 && (data.aiEnabled || quoteSample) && (
-            <SupplierQuoteImport supplierId={s.id} supplierName={s.name} packs={data.packs} read={actions?.readQuote} apply={actions?.applyQuote} sample={quoteSample} />
+          {data.canManage && s.is_active && data.packs.length > 0 && (data.aiEnabled || quoteSample) && (
+            <SupplierQuoteImport supplierId={s.id} supplierName={s.name} supplierVat={s.vat_number} packs={data.packs} read={actions?.readQuote} apply={actions?.applyQuote} sample={quoteSample} />
           )}
         </div>
         <p className="flex flex-wrap gap-x-3 text-[14px] text-muted-foreground">

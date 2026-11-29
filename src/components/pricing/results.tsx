@@ -91,7 +91,7 @@ export function LinesTable({
   const supplierLabel = (list: LineSupplier[]) =>
     list.length
       ? tc("lineSupplier", {
-          list: list.map((x) => `${x.supplier ?? tc("noSupplier")} (${tc(`source_${x.source}`)})`).join(" · "),
+          list: list.map((x) => `${x.supplier ?? tc("noSupplier")} (${tc(`source_${x.source}`)}${x.expired ? ` — ${tc("quoteOver")}` : ""})`).join(" · "),
         })
       : null;
   const unitText = useUnitText();

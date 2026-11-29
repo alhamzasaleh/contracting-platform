@@ -5,6 +5,7 @@
  * reviews every line, and only ticked ones become prices.
  */
 import { z } from "zod";
+import { lineUnitKind, packsForUnit } from "@/lib/catalogue/price-analysis";
 import { nameKey } from "@/lib/purchases";
 
 export const supplierQuoteSchema = z.object({
@@ -29,7 +30,8 @@ export type SupplierQuoteDraft = z.infer<typeof supplierQuoteSchema>;
 export const aliasKey = (s: string) => nameKey(s).slice(0, 300);
 
 export type PackRef = { id: string; line: string; brand: string | null; size: number; label: string | null };
-export type QuoteMatch = { packId: string | null; how: "saved" | "guess" | null; choices: string[] };
+/** perMeasure = the line is priced per litre / kg / m / m² — never a pack price */
+export type QuoteMatch = { packId: string | null; how: "saved" | "guess" | null; choices: string[]; perMeasure?: boolean };
 
 const numbersIn = (s: string) =>
   [...s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) =>
@@ -37,34 +39,41 @@ const numbersIn = (s: string) =>
   );
 
 /**
- * One match per quote line: a saved name of this supplier → that pack; else the packs whose
- * brand or line name appears in the line, of a size the line names (or the product's only pack) —
- * a guess only when exactly one pack fits. Brand words shorter than 3 letters never count.
+ * One match per quote line. A line priced per litre / kg / m / m² is never matched (not a pack
+ * price). A saved name of this supplier → that pack. Otherwise a guess only when the line names
+ * OUR line (its product name) and its brand (when it has one) — and a size it names, or the
+ * product's only pack; a brand + size alone (another product of the same brand: a primer, a
+ * moisture board…) is only offered as a choice, never picked.
  */
-export function matchQuoteLines(lines: readonly { description: string }[], o: { aliases: readonly { alias_key: string; pack_id: string }[]; packs: readonly PackRef[] }): QuoteMatch[] {
+export function matchQuoteLines(
+  lines: readonly { description: string; unit?: string | null }[],
+  o: { aliases: readonly { alias_key: string; pack_id: string }[]; packs: readonly PackRef[] },
+): QuoteMatch[] {
   const saved = new Map(o.aliases.map((a) => [a.alias_key, a.pack_id]));
-  const known = new Set(o.packs.map((k) => k.id));
   return lines.map((l) => {
+    const kind = lineUnitKind(l.unit ?? undefined);
+    if (kind === null) return { packId: null, how: null, choices: [], perMeasure: true };
+    const packs = packsForUnit(l.unit ?? undefined, o.packs);
     const key = aliasKey(l.description);
     const hit = saved.get(key);
-    if (hit && known.has(hit)) return { packId: hit, how: "saved", choices: [hit] };
+    if (hit && packs.some((k) => k.id === hit)) return { packId: hit, how: "saved", choices: [hit] };
     const nums = numbersIn(l.description);
-    const scored = o.packs
-      .map((k) => {
-        const brand = k.brand ? nameKey(k.brand) : "";
-        const line = nameKey(k.line);
-        const byBrand = brand.length >= 3 && key.includes(brand);
-        const byLine = line.length >= 3 && (key.includes(line) || line.includes(key));
-        return { k, named: byBrand || byLine, both: byBrand && byLine, sized: nums.includes(k.size) };
-      })
-      .filter((x) => x.named);
-    const sized = scored.filter((x) => x.sized);
-    const pool = sized.length ? sized : scored;
-    const best = pool.some((x) => x.both) ? pool.filter((x) => x.both) : pool;
-    const choices = best.map((x) => x.k.id);
-    // without a size on the line, only a single-pack product is a safe guess
-    const one = best.length === 1 && (best[0].sized || o.packs.filter((k) => k.line === best[0].k.line && k.brand === best[0].k.brand).length === 1);
-    return { packId: one ? best[0].k.id : null, how: one ? "guess" : null, choices };
+    const scored = packs.map((k) => {
+      const brand = k.brand ? nameKey(k.brand) : "";
+      const line = nameKey(k.line);
+      const byBrand = brand.length >= 3 && key.includes(brand);
+      const byLine = line.length >= 3 && key.includes(line);
+      return { k, byBrand, byLine, sized: nums.includes(k.size) };
+    });
+    const named = scored.filter((x) => x.byBrand || x.byLine);
+    const both = named.filter((x) => x.byBrand && x.byLine);
+    const shown = (both.length ? both : named).filter((x, _, all) => !all.some((y) => y.sized) || x.sized);
+    // a guess: our line's name + its brand (a brandless line: the name alone)
+    const sure = scored.filter((x) => x.byLine && (x.byBrand || !x.k.brand));
+    const sized = sure.filter((x) => x.sized);
+    const onlyPack = (x: (typeof sure)[number]) => o.packs.filter((k) => k.line === x.k.line && k.brand === x.k.brand).length === 1;
+    const pick = sized.length === 1 ? sized[0] : sized.length === 0 && sure.length === 1 && onlyPack(sure[0]) ? sure[0] : null;
+    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: shown.map((x) => x.k.id) };
   });
 }
 
@@ -75,11 +84,16 @@ export function cleanQuoteDraft(d: SupplierQuoteDraft): SupplierQuoteDraft {
   const quote = day(d.quote_date);
   let valid = day(d.valid_until);
   if (valid && quote && valid < quote) valid = null;
-  return {
-    ...d,
-    quote_date: quote,
-    valid_until: valid,
-    lines: d.lines.filter((l) => l.description.trim() && Number.isFinite(l.price) && l.price > 0 && l.price < 1_000_000).slice(0, 200),
-    unclear_fields: d.unclear_fields.slice(0, 50),
-  };
+  // keep plausible lines, and renumber «lines[i]…» marks to the kept lines (a dropped line's go)
+  const kept: number[] = [];
+  d.lines.forEach((l, i) => {
+    if (kept.length < 200 && l.description.trim() && Number.isFinite(l.price) && l.price > 0 && l.price < 1_000_000) kept.push(i);
+  });
+  const unclear = d.unclear_fields.slice(0, 50).flatMap((f) => {
+    const m = /^lines\[(\d+)\](.*)$/.exec(f);
+    if (!m) return [f];
+    const at = kept.indexOf(Number(m[1]));
+    return at < 0 ? [] : [`lines[${at}]${m[2]}`];
+  });
+  return { ...d, quote_date: quote, valid_until: valid, lines: kept.map((i) => d.lines[i]), unclear_fields: unclear };
 }

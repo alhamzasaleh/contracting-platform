@@ -534,6 +534,9 @@ const packPriceSchema = z
     vat_included: z.boolean(),
     effective_from: z.iso.date().optional(),
     note: optionalText(500),
+    /** a price a supplier quoted (by message / phone) with how long it holds */
+    from_quote: z.boolean().optional(),
+    valid_until: z.iso.date().nullable().optional(),
   })
   .strict();
 
@@ -546,6 +549,7 @@ export async function addPackPrice(input: unknown): Promise<ActionResult> {
   const v = parsed.data;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
   if (v.effective_from && v.effective_from > today) return { ok: false, error: "invalid", fieldErrors: { effective_from: "futureDate" } };
+  if (v.from_quote && v.valid_until && v.valid_until < (v.effective_from ?? today)) return { ok: false, error: "invalid", fieldErrors: { valid_until: "beforeQuote" } };
   const { data: pack } = await ctx.supabase.from("product_packs").select("id, product_id").eq("id", v.pack_id).eq("organization_id", ctx.orgId).maybeSingle();
   if (!pack) return { ok: false, error: "invalid" };
   const { error } = await ctx.supabase.from("product_prices").insert({
@@ -556,7 +560,8 @@ export async function addPackPrice(input: unknown): Promise<ActionResult> {
     unit_price: v.price,
     vat_included: v.vat_included,
     effective_from: v.effective_from ?? today,
-    source_kind: "manual",
+    source_kind: v.from_quote && v.supplier_id ? "supplier_quote" : "manual",
+    valid_until: v.from_quote && v.supplier_id ? (v.valid_until ?? null) : null,
     note: v.note ?? null,
   });
   return dbError(error) ?? done();
@@ -641,7 +646,11 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     return { ok: false, error: "error" };
   }
   const r = await readSupplierQuote(bytes, type);
-  if (!r.ok) return { ok: false, error: r.error };
+  if (!r.ok) {
+    // nothing will point at a file the AI couldn't read: take it away again
+    await ctx.supabase.storage.from("supplier-docs").remove([path]);
+    return { ok: false, error: r.error };
+  }
   const draft = cleanQuoteDraft(r.draft);
   const [{ data: aliases }, packs] = await Promise.all([
     ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id),
@@ -654,7 +663,8 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
 async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string): Promise<PackRef[]> {
   const [{ data: packs }, { data: products }, { data: groups }, { data: brands }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId),
-    supabase.from("products").select("id, name, equivalence_group_id, brand_id").eq("organization_id", orgId),
+    // only products under a product line — the review's pick list holds exactly these
+    supabase.from("products").select("id, name, equivalence_group_id, brand_id").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
     supabase.from("equivalence_groups").select("id, name").eq("organization_id", orgId),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
@@ -675,8 +685,10 @@ const quoteApplySchema = z
     quote_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
     vat_included: z.boolean(),
+    /** the VAT number read from his quote, saved on his record when it had none (so his prices carry VAT) */
+    set_vat_number: z.string().regex(/^3\d{13}3$/).nullable().optional(),
     lines: z
-      .array(z.object({ pack_id: z.uuid(), price: z.number().positive().max(1_000_000), alias: z.string().trim().min(1).max(300).nullable() }).strict())
+      .array(z.object({ pack_id: z.uuid(), price: z.number().positive().max(1_000_000), alias: z.string().trim().min(1).max(2000).nullable() }).strict())
       .min(1)
       .max(200),
   })
@@ -699,11 +711,16 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   const packIds = [...new Set(v.lines.map((l) => l.pack_id))];
   if (packIds.length !== v.lines.length) return { ok: false, error: "quotePackTwice" };
   const [{ data: supplier }, { data: packs }] = await Promise.all([
-    ctx.supabase.from("suppliers").select("id").eq("organization_id", ctx.orgId).eq("id", v.supplier_id).maybeSingle(),
+    ctx.supabase.from("suppliers").select("id, vat_number").eq("organization_id", ctx.orgId).eq("id", v.supplier_id).maybeSingle(),
     ctx.supabase.from("product_packs").select("id, product_id").eq("organization_id", ctx.orgId).in("id", packIds),
   ]);
   if (!supplier || (packs ?? []).length !== packIds.length) return { ok: false, error: "invalid" };
   const productOf = new Map((packs ?? []).map((k) => [k.id, k.product_id]));
+  if (v.set_vat_number && !supplier.vat_number) {
+    const { error: vErr } = await ctx.supabase.from("suppliers").update({ vat_number: v.set_vat_number }).eq("id", supplier.id).eq("organization_id", ctx.orgId);
+    const vBad = dbError(vErr);
+    if (vBad) return vBad;
+  }
   const { error } = await ctx.supabase.from("product_prices").insert(
     v.lines.map((l) => ({
       organization_id: ctx.orgId,
@@ -718,9 +735,11 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
       valid_until: v.valid_until,
     })),
   );
+  if (error?.code === "23505") return { ok: false, error: "quoteAlreadyTaken" };
   const bad = dbError(error);
   if (bad) return bad;
-  const aliases = v.lines.filter((l) => l.alias).map((l) => ({ organization_id: ctx.orgId, supplier_id: v.supplier_id, alias: l.alias!, alias_key: aliasKey(l.alias!), pack_id: l.pack_id }));
+  // the key comes from the whole name (as matching reads it); the shown name is kept short
+  const aliases = v.lines.filter((l) => l.alias).map((l) => ({ organization_id: ctx.orgId, supplier_id: v.supplier_id, alias: l.alias!.slice(0, 300), alias_key: aliasKey(l.alias!), pack_id: l.pack_id }));
   const unique = [...new Map(aliases.filter((a) => a.alias_key).map((a) => [a.alias_key, a])).values()];
   if (unique.length) {
     const { error: aErr } = await ctx.supabase.from("supplier_aliases").upsert(unique, { onConflict: "supplier_id,alias_key" });
