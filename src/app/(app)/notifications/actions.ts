@@ -31,7 +31,7 @@ export async function markNotificationsRead(input: unknown): Promise<ActionResul
 export async function saveNotificationPrefs(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   const parsed = z
-    .object({ prefs: z.array(z.object({ kind: z.enum(NOTIFICATION_KINDS as [string, ...string[]]), in_app: z.boolean(), whatsapp: z.boolean(), push: z.boolean() }).strict()).max(30) })
+    .object({ prefs: z.array(z.object({ kind: z.enum(NOTIFICATION_KINDS as [string, ...string[]]), in_app: z.boolean(), whatsapp: z.boolean(), push: z.boolean() }).strict()).max(NOTIFICATION_KINDS.length) })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };

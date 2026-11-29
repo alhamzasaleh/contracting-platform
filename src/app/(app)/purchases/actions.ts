@@ -11,7 +11,7 @@ import { runBackground } from "@/lib/background";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { readInvoice, type InvoiceMedia } from "@/lib/ai/invoice";
 import { can, getSession } from "@/lib/auth/session";
-import { perPackUnit } from "@/lib/catalogue/price-analysis";
+import { invoicePriceDate, packsForUnit } from "@/lib/catalogue/price-analysis";
 import { invoiceFlags, itemsToLink, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
 import { rateLimit } from "@/lib/rate-limit";
 import { subWorkError } from "@/lib/subcontractors";
@@ -461,7 +461,7 @@ const invoicePricesSchema = z
  * The price is the line's own price, read again here (never the browser's): before VAT when the
  * invoice carries VAT, else as paid. Dated the invoice date. Each pack once per invoice.
  */
-export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{ count: number }>> {
+export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{ count: number; skipped: number }>> {
   const session = await getSession();
   if (!can(session, "catalogue.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
   const parsed = invoicePricesSchema.safeParse(input);
@@ -476,29 +476,36 @@ export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{
     .maybeSingle();
   if (!p || p.status !== "recorded" || !p.supplier_id) return { ok: false, error: "invalid" };
   const lineIds = [...new Set(parsed.data.lines.map((l) => l.line_id))];
-  const { data: lines } = await supabase.from("purchase_lines").select("id, kind, item_id, unit, unit_price").eq("purchase_id", p.id).in("id", lineIds);
-  const itemIds = [...new Set((lines ?? []).map((l) => l.item_id).filter((x): x is string => !!x))];
   const packIds = [...new Set(parsed.data.lines.map((l) => l.pack_id))];
-  const [{ data: items }, { data: packs }] = await Promise.all([
-    itemIds.length ? supabase.from("inventory_items").select("id, product_id").in("id", itemIds) : Promise.resolve({ data: [] as { id: string; product_id: string | null }[] }),
-    supabase.from("product_packs").select("id, product_id").eq("organization_id", orgId).in("id", packIds),
+  const [{ data: lines }, { data: packs }, { data: taken }] = await Promise.all([
+    supabase.from("purchase_lines").select("id, kind, item_id, unit, unit_price").eq("purchase_id", p.id).in("id", lineIds),
+    supabase.from("product_packs").select("id, product_id, size").eq("organization_id", orgId).in("id", packIds),
+    supabase.from("product_prices").select("pack_id, purchase_line_id").eq("purchase_id", p.id).eq("source_kind", "invoice"),
   ]);
+  const itemIds = [...new Set((lines ?? []).map((l) => l.item_id).filter((x): x is string => !!x))];
+  const { data: items } = itemIds.length ? await supabase.from("inventory_items").select("id, product_id").in("id", itemIds) : { data: [] as { id: string; product_id: string | null }[] };
   const lineOf = new Map((lines ?? []).map((l) => [l.id, l]));
   const productOfItem = new Map((items ?? []).map((i) => [i.id, i.product_id]));
-  const productOfPack = new Map((packs ?? []).map((k) => [k.id, k.product_id]));
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
-  const recorded = p.recorded_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(p.recorded_at)) : today;
-  const date = p.invoice_date && p.invoice_date <= today ? p.invoice_date : recorded;
-  const seen = new Set<string>();
+  const packOf = new Map((packs ?? []).map((k) => [k.id, { product: k.product_id, size: Number(k.size) }]));
+  const date = invoicePriceDate(p.invoice_date, p.recorded_at);
+  // a pack (or a line) already taken from this invoice is skipped, never failing the rest
+  const seenPacks = new Set((taken ?? []).map((t) => t.pack_id));
+  const seenLines = new Set((taken ?? []).map((t) => t.purchase_line_id).filter(Boolean));
+  let skipped = 0;
   const rows = [];
   for (const c of parsed.data.lines) {
     const l = lineOf.get(c.line_id);
     const product = l?.item_id ? productOfItem.get(l.item_id) : null;
-    if (!l || l.kind !== "material" || !product || productOfPack.get(c.pack_id) !== product || !perPackUnit(l.unit) || !(Number(l.unit_price) > 0)) {
+    const k = packOf.get(c.pack_id);
+    if (!l || l.kind !== "material" || !product || !k || k.product !== product || !packsForUnit(l.unit, [k]).length || !(Number(l.unit_price) > 0)) {
       return { ok: false, error: "invalid" };
     }
-    if (seen.has(c.pack_id)) continue;
-    seen.add(c.pack_id);
+    if (seenPacks.has(c.pack_id) || seenLines.has(c.line_id)) {
+      skipped++;
+      continue;
+    }
+    seenPacks.add(c.pack_id);
+    seenLines.add(c.line_id);
     rows.push({
       organization_id: orgId,
       product_id: product,
@@ -509,14 +516,17 @@ export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{
       effective_from: date,
       source_kind: "invoice" as const,
       purchase_id: p.id,
+      purchase_line_id: l.id,
     });
   }
-  const { error } = await supabase.from("product_prices").insert(rows);
-  if (error) {
-    if (error.code === "23505") return { ok: false, error: "pricesAlreadyTaken" };
-    return fail(error, "invoice prices");
+  if (rows.length) {
+    const { error } = await supabase.from("product_prices").insert(rows);
+    if (error) {
+      if (error.code === "23505") return { ok: false, error: "pricesAlreadyTaken" };
+      return fail(error, "invoice prices");
+    }
   }
   revalidatePath(`/purchases/${p.number}`);
   revalidatePath("/catalogue", "layout");
-  return { ok: true, data: { count: rows.length } };
+  return { ok: true, data: { count: rows.length, skipped } };
 }

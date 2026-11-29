@@ -32,9 +32,10 @@ beforeAll(async () => {
     const client = (await q<{ id: string }>("insert into public.clients (organization_id, phone, name) values ($1,'966500008811','أبو فهد') returning id", [org])).rows[0].id;
     quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'interior') returning id", [org, client])).rows[0].id;
     const v = (await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,'{}','{}','{}',1000,0,0,1000) returning id", [org, quote])).rows[0].id;
-    // costed at 100 per 18 L pack (2 packs = 200)
+    // costed at 100 per 18 L pack (2 packs = 200) — the frozen line keeps each pack size's own price
     const list = [{ key: "wall", label: "دهان", brand: null, colour: "لون 1", packs: [{ size: 18, count: 2 }], qty: 2, unit: "pack", leftover: 0, cost: 200, productId: product }];
-    await asServer(q, "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines, purchase_list) values ($1,$2,200,210,30,'[]',$3::jsonb)", [v, org, JSON.stringify(list)]);
+    const lines = [{ key: "wall", group: "material", label: "دهان", productId: product, purchase: { kind: "packs", packs: [{ size: 18, count: 2, price: 100 }], volume: 36, leftover: 0 }, qty: 2, unit: "pack", unitPrice: 0, cost: 200 }];
+    await asServer(q, "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines, purchase_list) values ($1,$2,200,210,30,$4::jsonb,$3::jsonb)", [v, org, JSON.stringify(list), JSON.stringify(lines)]);
   });
 });
 afterAll(closePool);
@@ -70,6 +71,43 @@ describe("open quotes costed lower than a new price", () => {
     expect(await notes("quote_price_rise", viewer)).toEqual([]);
   });
 
+  it("a mixed list (18 L + 4 L) compares each size with its own frozen price — an unchanged 4 L price is no rise", async () => {
+    const [mixedQuote, p3] = await as({ userId: owner }, async (q) => {
+      const client = (await q<{ id: string }>("select id from public.clients where organization_id = $1 limit 1", [org])).rows[0].id;
+      const prod = (await q<{ id: string }>("insert into public.products (organization_id, name, category, purchase_unit) values ($1,'دهان مختلط','finish_paint','L') returning id", [org])).rows[0].id;
+      const k18 = (await q<{ id: string }>("insert into public.product_packs (organization_id, product_id, size) values ($1,$2,18) returning id", [org, prod])).rows[0].id;
+      const k4 = (await q<{ id: string }>("insert into public.product_packs (organization_id, product_id, size) values ($1,$2,4) returning id", [org, prod])).rows[0].id;
+      const qid = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'interior') returning id", [org, client])).rows[0].id;
+      const v = (await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,'{}','{}','{}',1000,0,0,1000) returning id", [org, qid])).rows[0].id;
+      const lines = [{ key: "mix", group: "material", label: "دهان", productId: prod, purchase: { kind: "packs", packs: [{ size: 18, count: 2, price: 180 }, { size: 4, count: 1, price: 50 }] }, qty: 3, unit: "pack", unitPrice: 0, cost: 410 }];
+      await asServer(q, "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines, purchase_list) values ($1,$2,410,430,30,$3::jsonb,'[]')", [v, org, JSON.stringify(lines)]);
+      return [qid, { prod, k18, k4 }] as const;
+    });
+    await asAdmin((q) => q("delete from public.notifications where kind = 'quote_price_rise'"));
+    const ins4 = (price: number, k: string) => ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price) values ($1,$2,$3,$4,$5)", [org, p3.prod, k, supA, price]);
+    await ins4(50, p3.k4); // same as quoted
+    expect(await notes("quote_price_rise")).toEqual([]);
+    await ins4(198, p3.k18); // +10 % on the 18 L pack's own 180
+    const n = await notes("quote_price_rise");
+    expect(n).toHaveLength(1);
+    expect(n[0].params).toMatchObject({ from: 180, to: 198, percent: 10 });
+    void mixedQuote;
+  });
+
+  it("a dearer price from a supplier pricing doesn't use is no rise for the quote", async () => {
+    await asAdmin((q) => q("delete from public.notifications where kind = 'quote_price_rise'"));
+    // pack: supA's 135 is the cheapest and used; supB at 150 is not what the quote would be priced on
+    await priceRow(supB, 150, 0);
+    expect(await notes("quote_price_rise")).toEqual([]);
+  });
+
+  it("an older-dated price (an old invoice) is history: no rise alert", async () => {
+    await asAdmin((q) => q("delete from public.notifications where kind in ('price_rise', 'quote_price_rise')"));
+    await priceRow(supA, 300, 10); // supA's current is today's 135
+    expect(await notes("price_rise")).toEqual([]);
+    expect(await notes("quote_price_rise")).toEqual([]);
+  });
+
   it("a quote whose contract is accepted, or another pack size, is not alerted", async () => {
     await asAdmin((q) => q("delete from public.notifications where kind = 'quote_price_rise'"));
     await priceRow(supB, 60, 0, pack2); // the quote bought 18 L packs only
@@ -90,15 +128,22 @@ describe("a supplier clearly cheaper", () => {
     expect(n[0].params).toMatchObject({ basis: "preferred", from: 200, to: 180, percent: 10, supplier: "المورد أ" });
   });
 
+  it("a preferred supplier who is cheaper means no «below the usual price» alert either", async () => {
+    await asAdmin((q) => q("delete from public.notifications where kind = 'price_drop'"));
+    await priceRow(supB, 120, 0); // preferred supB now 120 (stays preferred)
+    await priceRow(supA, 125, 0); // dearer than the preferred one, though below the year's average
+    expect(await notes("price_drop")).toEqual([]);
+  });
+
   it("than the usual price when there is no preferred supplier", async () => {
     await ins("delete from public.pack_preferred_suppliers where pack_id = $1", [pack]);
     await asAdmin((q) => q("delete from public.notifications where kind = 'price_drop'"));
-    // usual = average of the 12 months' prices (100, 105, 118, 135, 200, 180) = 139.67
-    await priceRow(supB, 120, 0);
+    const avg = await asAdmin((q) => q<{ a: string }>("select avg(unit_price) a from public.product_prices where pack_id = $1 and effective_from > current_date - 365", [pack]));
+    await priceRow(supB, 100, 0);
     const n = await notes("price_drop");
     expect(n).toHaveLength(1);
-    expect(n[0].params).toMatchObject({ basis: "usual", to: 120 });
-    expect(Number(n[0].params.from)).toBeCloseTo(139.67, 2);
+    expect(n[0].params).toMatchObject({ basis: "usual", to: 100 });
+    expect(Number(n[0].params.from)).toBeCloseTo(Number(avg.rows[0].a), 2);
   });
 });
 
@@ -117,6 +162,18 @@ describe("prices nobody updated", () => {
 });
 
 describe("an invoice updates a pack once", () => {
+  it("takes the invoice's own VAT rate, and refuses another supplier's or an unrecorded purchase", async () => {
+    const noVat = (await ins("insert into public.suppliers (organization_id, name) values ($1,'مورد بلا رقم') returning id", [org])).rows[0].id as string;
+    const pu = (await asAdmin((q) => q("insert into public.purchases (organization_id, supplier_id, status, subtotal, vat, total, recorded_at) values ($1,$2,'recorded',100,15,115,now()) returning id", [org, noVat]))).rows[0].id as string;
+    // line price before VAT on an invoice with 15 % → saved with its 15 %, though his record has no VAT number
+    await ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, vat_included, source_kind, purchase_id) values ($1,$2,$3,$4,40,false,'invoice',$5)", [org, product, pack2, noVat, pu]);
+    const r = await asAdmin((q) => q<{ unit_price: string; price_net: string; vat_percent: string }>("select unit_price, price_net, vat_percent from public.product_prices where purchase_id = $1", [pu]));
+    expect(r.rows[0]).toEqual({ unit_price: "46.0000", price_net: "40.0000", vat_percent: "15.00" });
+    await expectDenied(ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, purchase_id) values ($1,$2,$3,$4,40,'invoice',$5)", [org, product, pack, supA, pu]), /recorded purchase from that supplier/);
+    const draft = (await ins("insert into public.purchases (organization_id, supplier_id) values ($1,$2) returning id", [org, noVat])).rows[0].id as string;
+    await expectDenied(ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, purchase_id) values ($1,$2,$3,$4,40,'invoice',$5)", [org, product, pack, noVat, draft]), /recorded purchase from that supplier/);
+  });
+
   it("a second price from the same purchase and pack is refused", async () => {
     const purchase = (await asAdmin((q) => q("insert into public.purchases (organization_id, supplier_id, status, subtotal, total, recorded_at) values ($1,$2,'recorded',100,100,now()) returning id", [org, supA]))).rows[0].id as string;
     await ins("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, source_kind, purchase_id) values ($1,$2,$3,$4,99,'invoice',$5)", [org, product, pack2, supA, purchase]);

@@ -80,6 +80,8 @@ export function stockBalances<M extends { item_id: string; contract_id: string |
 type ListItem = { label: string; brand: string | null; colour: string | null; packs: { size: number; count: number }[]; qty: number; unit: string; cost: number; productId?: string | null };
 export type ListLine = {
   description: string; colour: string; quantity: number; unit: string; unit_price: number;
+  /** the pack size (or bar length) this line buys — compares suppliers per pack */
+  size?: number;
   /** existing stock item id, or "new" */
   item: string; product_id: string | null;
   /** general stock (returns to the store) unless it's a colour chosen for this client */
@@ -112,7 +114,7 @@ export function linesFromPurchaseList(list: ListItem[], items: { id: string; nam
       const description = `${base} (${p.size})`.slice(0, 200);
       const share = (it.cost * p.size * p.count) / volume;
       const match = items.find((x) => (product && x.product_id === product && x.unit === unit && (packs.length === 1 || x.name === description)) || (x.name === description && x.unit === unit));
-      out.push({ description, colour, quantity: p.count, unit, unit_price: r2(share / p.count), item: match?.id ?? "new", product_id: product, general });
+      out.push({ description, colour, quantity: p.count, unit, unit_price: r2(share / p.count), item: match?.id ?? "new", product_id: product, general, size: p.size });
     }
   }
   return out;
@@ -512,7 +514,7 @@ const UNIT_GROUPS = [
   ["kg", "كجم", "كيلو"],
   ["l", "لتر", "litre", "liter"],
 ];
-const unitKey = (u: string) => {
+export const unitKey = (u: string) => {
   const k = nameKey(u);
   return UNIT_GROUPS.find((g) => g.some((x) => nameKey(x) === k))?.[0] ?? k;
 };

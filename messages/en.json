@@ -302,6 +302,7 @@
       "contracts": "Contracts",
       "quotes": "Quotes",
       "product_prices": "Supplier prices",
+      "pricing_settings": "Pricing settings",
       "pack_preferred_suppliers": "Preferred supplier",
       "equivalence_groups": "Materials",
       "products": "Brands",
@@ -309,6 +310,10 @@
       "suppliers": "Suppliers"
     },
     "fields": {
+      "price_rise_percent": "Price rise alert %",
+      "price_drop_percent": "Cheaper price alert %",
+      "price_stale_days": "Old prices reminder (days)",
+      "purchase_line_id": "Invoice line",
       "marketer_id": "Success partner",
       "marketer_set": "Partner chosen",
       "commission_percent": "Reward rate",
@@ -2245,6 +2250,8 @@
     "compareIsCheapest": "Cheapest {name}: {v}",
     "compareSplit": "Buying each material from its cheapest supplier saves {saving} ({suppliers})",
     "compareAllBest": "Every material is at today's cheapest price",
+    "compareHintLeft": "For what the project still has to buy, at today's price per pack",
+    "compareUncompared": "{n} materials have no supplier prices to compare",
     "attached": "File attached",
     "aiDraft": "This is an automatic reading — check it before saving.",
     "unclearHint": "Fields outlined in yellow weren't clear in the photo.",

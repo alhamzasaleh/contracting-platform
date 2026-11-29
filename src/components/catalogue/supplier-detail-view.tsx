@@ -154,7 +154,7 @@ export function SupplierDetailView({ data, actions, base = "" }: { data: Supplie
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
                     <span>
-                      {fmt.date(it.since)} · {t(`priceSource_${it.source}`)}
+                      {fmt.date(it.since)} · <SourceText row={{ source: it.source, purchase: it.purchase ?? null }} base={base} />
                       {it.gross > it.cheapest && <> · {t("cheaperElsewhere", { v: fmt.money(it.gross - it.cheapest) })}</>}
                       {it.gross <= it.cheapest && <> · {t("cheapestNow")}</>}
                     </span>

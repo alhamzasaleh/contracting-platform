@@ -5,7 +5,7 @@ import type { ProductLine } from "@/lib/catalogue/product-lines";
 import { loadProductLines } from "@/lib/data/engine";
 import { createClient } from "@/lib/supabase/server";
 import type { PriceSourceKind } from "@/lib/supabase/database.types";
-import { invoicePriceOffers, supplierComparison, type PackOffers, type PriceOffer, type SupplierComparison } from "@/lib/catalogue/price-analysis";
+import { invoicePriceDate, invoicePriceOffers, packsForUnit, supplierComparison, type PackOffers, type PriceOffer, type SupplierComparison } from "@/lib/catalogue/price-analysis";
 import type { PurchaseItem } from "@/lib/quotes";
 
 /** One row of a pack's price history (costs.view). */
@@ -54,6 +54,8 @@ export type SupplierPageData = {
     net: number;
     since: string;
     source: PriceSourceKind;
+    /** the purchase (PO-) an invoice price came from */
+    purchase?: string | null;
     preferred: boolean;
     /** the cheapest current price of this pack among all suppliers (to compare) */
     cheapest: number;
@@ -190,6 +192,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
           net: mine.price_net ?? mine.unit_price,
           since: mine.since,
           source: mine.source_kind ?? "manual",
+          purchase: history.find((h) => h.pack_id === k.id && h.since === mine.since && h.source === (mine.source_kind ?? "manual"))?.purchase ?? null,
           preferred: k.preferred_supplier_id === s.id,
           cheapest: Math.min(...k.prices.map((p) => p.unit_price)),
         });
@@ -203,20 +206,22 @@ export async function loadSupplierPage(session: SessionContext, number: string):
 
 export type InvoicePriceRow = PriceOffer & {
   description: string;
-  /** the product's packs: label / size + unit, to pick one when the line doesn't say */
+  /** the product's packs this line's price can be for: label / size + unit, to pick one when the line doesn't say */
   packs: { id: string; size: number; label: string | null }[];
   unit: string;
-  /** already taken from this invoice */
+  /** already taken from this invoice (this line, or its pack by another line) */
   applied: boolean;
+  /** the material page (MT-…) */
+  lineNumber: string | null;
 };
-export type InvoicePricesData = { purchaseId: string; supplier: string; vatOnInvoice: boolean; date: string; rows: InvoicePriceRow[] };
+export type InvoicePricesData = { purchaseId: string; supplier: string; supplierNumber: string | null; vatOnInvoice: boolean; date: string; rows: InvoicePriceRow[] };
 
 /**
  * The new prices a recorded purchase's invoice offers (catalogue.manage + costs.view): lines on a
  * stock item linked to a catalogue product, priced per pack. Nothing is saved here — the owner
  * picks what to take (applyInvoicePrices).
  */
-export async function loadInvoicePrices(session: SessionContext, purchaseId: string): Promise<InvoicePricesData | null> {
+export async function loadInvoicePrices(session: SessionContext, purchaseNumber: string): Promise<InvoicePricesData | null> {
   if (!can(session, "catalogue.manage") || !can(session, "costs.view")) return null;
   const supabase = await createClient();
   const orgId = session.organization.id;
@@ -224,30 +229,35 @@ export async function loadInvoicePrices(session: SessionContext, purchaseId: str
     .from("purchases")
     .select("id, status, supplier_id, vat, invoice_date, recorded_at")
     .eq("organization_id", orgId)
-    .eq("id", purchaseId)
+    .eq("number", purchaseNumber)
     .maybeSingle();
   if (!p || p.status !== "recorded" || !p.supplier_id) return null;
   const [{ data: lines }, { data: supplier }, { data: applied }] = await Promise.all([
     supabase.from("purchase_lines").select("id, seq, kind, item_id, description, unit, unit_price").eq("purchase_id", p.id).order("seq"),
-    supabase.from("suppliers").select("name").eq("id", p.supplier_id).maybeSingle(),
-    supabase.from("product_prices").select("pack_id").eq("purchase_id", p.id).eq("source_kind", "invoice"),
+    supabase.from("suppliers").select("name, number").eq("id", p.supplier_id).maybeSingle(),
+    supabase.from("product_prices").select("pack_id, purchase_line_id").eq("purchase_id", p.id).eq("source_kind", "invoice"),
   ]);
   const itemIds = [...new Set((lines ?? []).map((l) => l.item_id).filter((x): x is string => !!x))];
   const { data: items } = itemIds.length ? await supabase.from("inventory_items").select("id, name, product_id").in("id", itemIds) : { data: [] as { id: string; name: string; product_id: string | null }[] };
   const itemOf = new Map((items ?? []).map((i) => [i.id, i]));
   const productIds = [...new Set((items ?? []).map((i) => i.product_id).filter((x): x is string => !!x))];
   if (!productIds.length) return null;
-  const [{ data: packs }, { data: current }] = await Promise.all([
+  const [{ data: packs }, { data: current }, { data: products }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size, label").in("product_id", productIds).order("size", { ascending: false }),
     supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").in("product_id", productIds).eq("supplier_id", p.supplier_id),
+    supabase.from("products").select("id, equivalence_group_id").in("id", productIds),
   ]);
+  const groupIds = [...new Set((products ?? []).map((x) => x.equivalence_group_id).filter((x): x is string => !!x))];
+  const { data: groups } = groupIds.length ? await supabase.from("equivalence_groups").select("id, number").in("id", groupIds) : { data: [] as { id: string; number: string }[] };
+  const groupNumber = new Map((groups ?? []).map((g) => [g.id, g.number]));
+  const lineNumberOf = new Map((products ?? []).map((x) => [x.id, x.equivalence_group_id ? (groupNumber.get(x.equivalence_group_id) ?? null) : null]));
   const packsOf: Record<string, { id: string; size: number; label: string | null }[]> = {};
   for (const k of packs ?? []) (packsOf[k.product_id] ??= []).push({ id: k.id, size: Number(k.size), label: k.label });
   const ins = (lines ?? [])
     .filter((l) => l.kind === "material" && l.item_id && itemOf.get(l.item_id)?.product_id)
     .map((l) => {
       const it = itemOf.get(l.item_id!)!;
-      return { id: l.id, productId: it.product_id, description: `${it.name} ${l.description}`, unitPrice: Number(l.unit_price), unit: l.unit, shown: l.description, lineUnit: l.unit };
+      return { id: l.id, productId: it.product_id, description: `${it.name} ${l.description}`, unitPrice: Number(l.unit_price), unit: l.unit, shown: l.description };
     });
   const vatOnInvoice = Number(p.vat) > 0;
   const offers = invoicePriceOffers(ins, {
@@ -256,18 +266,24 @@ export async function loadInvoicePrices(session: SessionContext, purchaseId: str
     packs: packsOf,
     current: (current ?? []).filter((c) => c.pack_id).map((c) => ({ packId: c.pack_id!, supplierId: c.supplier_id, gross: Number(c.unit_price), net: Number(c.price_net) })),
   });
-  const done = new Set((applied ?? []).map((a) => a.pack_id));
+  const takenPacks = new Set((applied ?? []).map((a) => a.pack_id));
+  const takenByLine = new Map((applied ?? []).filter((a) => a.purchase_line_id).map((a) => [a.purchase_line_id!, a.pack_id]));
   const byId = new Map(ins.map((l) => [l.id, l]));
-  const rows = offers.map<InvoicePriceRow>((o) => ({
-    ...o,
-    description: byId.get(o.lineId)!.shown,
-    unit: byId.get(o.lineId)!.lineUnit,
-    packs: packsOf[o.productId] ?? [],
-    applied: !!o.packId && done.has(o.packId),
-  }));
+  const rows = offers.map<InvoicePriceRow>((o) => {
+    const mine = takenByLine.get(o.lineId);
+    const packId = mine ?? o.packId;
+    return {
+      ...o,
+      packId,
+      description: byId.get(o.lineId)!.shown,
+      unit: byId.get(o.lineId)!.unit,
+      packs: packsForUnit(byId.get(o.lineId)!.unit, packsOf[o.productId] ?? []),
+      applied: !!mine || (!!packId && takenPacks.has(packId)),
+      lineNumber: lineNumberOf.get(o.productId) ?? null,
+    };
+  });
   if (!rows.length) return null;
-  const date = p.invoice_date ?? (p.recorded_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(p.recorded_at)) : "");
-  return { purchaseId: p.id, supplier: supplier?.name ?? "", vatOnInvoice, date, rows };
+  return { purchaseId: p.id, supplier: supplier?.name ?? "", supplierNumber: supplier?.number ?? null, vatOnInvoice, date: invoicePriceDate(p.invoice_date, p.recorded_at), rows };
 }
 
 // --- Comparing suppliers for a purchase list (costs.view) -------------------------------
@@ -279,7 +295,7 @@ export async function loadPackOffers(supabase: Sb, orgId: string, productIds: st
   if (!productIds.length) return {};
   const [{ data: packs }, { data: prices }, { data: suppliers }, { data: preferred }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size").eq("organization_id", orgId).in("product_id", productIds),
-    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").eq("organization_id", orgId).in("product_id", productIds),
+    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").eq("organization_id", orgId).in("product_id", productIds).limit(10000),
     supabase.from("suppliers").select("id, name, is_active").eq("organization_id", orgId),
     supabase.from("pack_preferred_suppliers").select("pack_id, supplier_id").eq("organization_id", orgId),
   ]);
@@ -302,7 +318,25 @@ export async function compareSuppliers(supabase: Sb, orgId: string, list: Purcha
   if (!ids.length) return null;
   const offers = await loadPackOffers(supabase, orgId, ids);
   const r = supplierComparison(
-    list.map((it) => ({ key: it.key, label: it.colour ? `${it.label} (${it.colour})` : it.label, productId: it.productId, packs: it.packs })),
+    list.map((it) => ({ key: it.key, label: it.colour ? `${it.label} (${it.colour})` : it.label, productId: it.productId, packs: it.packs, qty: it.qty })),
+    offers,
+    vatRegistered,
+  );
+  return r.items.some((x) => x.cheapest) ? r : null;
+}
+
+/** what a project still has to buy (its ready purchase lines' remaining) against today's prices */
+export function remainingComparison(lines: readonly { description: string; colour: string; product_id: string | null; size?: number; remaining: number }[], offers: Record<string, PackOffers[]>, vatRegistered: boolean): SupplierComparison | null {
+  const left = lines.filter((l) => l.remaining > 0);
+  if (!left.length) return null;
+  const r = supplierComparison(
+    left.map((l, i) => ({
+      key: `${i}`,
+      label: l.colour ? `${l.description} (${l.colour})` : l.description,
+      productId: l.product_id,
+      packs: l.size ? [{ size: l.size, count: l.remaining }] : [],
+      qty: l.remaining,
+    })),
     offers,
     vatRegistered,
   );

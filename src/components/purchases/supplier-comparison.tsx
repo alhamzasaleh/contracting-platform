@@ -9,7 +9,7 @@ import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
  * What a project buys, against today's supplier prices (costs.view): per material the preferred
  * supplier vs the cheapest, and what buying each from its cheapest supplier would save.
  */
-export function SupplierComparisonCard({ data, compact = false }: { data: SupplierComparison; compact?: boolean }) {
+export function SupplierComparisonCard({ data, compact = false, remaining = false }: { data: SupplierComparison; compact?: boolean; remaining?: boolean }) {
   const t = useTranslations("purchases");
   const { fmt } = useFormatter();
   const sep = useListSep();
@@ -21,7 +21,7 @@ export function SupplierComparisonCard({ data, compact = false }: { data: Suppli
       <p className="flex items-center gap-2 text-[14px] font-bold">
         <Scale className="size-4 text-primary" /> {t("compareTitle")}
       </p>
-      <p className="text-[12px] text-muted-foreground">{t("compareHint")}</p>
+      <p className="text-[12px] text-muted-foreground">{remaining ? t("compareHintLeft") : t("compareHint")}</p>
       <ul className="grid gap-1.5 text-[13px]">
         {rows.map((r) => (
           <li key={r.key} className="grid gap-0.5 border-b border-border pb-1.5 last:border-0">
@@ -46,6 +46,7 @@ export function SupplierComparisonCard({ data, compact = false }: { data: Suppli
       ) : (
         <p className="text-[12px] text-muted-foreground">{t("compareAllBest")}</p>
       )}
+      {data.uncompared > 0 && <p className="text-[12px] text-muted-foreground">{t("compareUncompared", { n: fmt.number(data.uncompared) })}</p>}
     </section>
   );
 }

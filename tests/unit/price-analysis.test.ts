@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cheapestOverPeriod,
+  invoicePriceDate,
   invoicePriceOffers,
   priceChanges,
   priceSeries,
@@ -107,6 +108,19 @@ describe("a purchase invoice offers the supplier's new prices (nothing changes w
     );
     expect(o.map((x) => x.lineId)).toEqual(["c"]);
   });
+  it("units are read through their synonyms: سطل / كيس / كرتون = a pack; حبة / pcs only for a pack of one piece", () => {
+    const one = { p3: [{ id: "sheet", size: 1 }], p4: [{ id: "box1000", size: 1000 }] };
+    const o = invoicePriceOffers(
+      [
+        { id: "a", productId: "p2", description: "معجون", unitPrice: 44, unit: "كيس" },
+        { id: "b", productId: "p3", description: "لوح جبس", unitPrice: 22, unit: "pcs" },
+        { id: "c", productId: "p4", description: "براغي", unitPrice: 0.04, unit: "حبه" },
+        { id: "d", productId: "p2", description: "معجون", unitPrice: 2, unit: "كجم" },
+      ],
+      { supplierId: "s1", vatOnInvoice: false, packs: { ...packs, ...one }, current },
+    );
+    expect(o.map((x) => [x.lineId, x.packId])).toEqual([["a", "only"], ["b", "sheet"]]);
+  });
   it("an invoice without VAT gives the price as paid", () => {
     const [o] = invoicePriceOffers([{ id: "l2", productId: "p2", description: "معجون", unitPrice: 45 }], { supplierId: "s1", vatOnInvoice: false, packs, current });
     expect(o).toMatchObject({ vatIncluded: true, old: 45, diff: 0, changed: false });
@@ -131,6 +145,19 @@ describe("comparing suppliers for what a project has to buy", () => {
     // buying the paint from ب too saves 27; the putty is already priced at the cheapest
     expect(r.splitSaving).toBe(27);
     expect(r.suppliers).toEqual(["ب", "ج"]);
+    expect(r.uncompared).toBe(0);
+  });
+  it("a line counted in units (boards, boxes) compares through its product's single pack; one without prices is counted apart", () => {
+    const r = supplierComparison(
+      [
+        { key: "boards", productId: "b", packs: [], qty: 100 },
+        { key: "hatch", productId: null, packs: [], qty: 4 },
+      ],
+      { b: [{ size: 1, preferredId: "a", prices: [{ supplierId: "a", supplier: "أ", gross: 24, net: 24 }, { supplierId: "b", supplier: "ب", gross: 22, net: 22 }] }] },
+      false,
+    );
+    expect(r.items[0]).toMatchObject({ preferred: { price: 24 }, cheapest: { price: 22 }, saving: 200 });
+    expect(r.uncompared).toBe(1);
   });
 });
 
@@ -143,5 +170,14 @@ describe("prices nobody updated (the monthly reminder's list)", () => {
     ];
     expect([...staleLineIds(lines, 90, "2026-11-29")]).toEqual(["a"]);
     expect([...staleLineIds(lines, 10, "2026-11-29")].sort()).toEqual(["a", "b"]);
+  });
+});
+
+describe("the date an invoice's prices take", () => {
+  it("the invoice date; never a future one (then the day it was recorded, Riyadh)", () => {
+    const now = new Date("2026-11-29T10:00:00Z");
+    expect(invoicePriceDate("2026-11-20", "2026-11-25T08:00:00Z", now)).toBe("2026-11-20");
+    expect(invoicePriceDate("2026-12-05", "2026-11-25T22:30:00Z", now)).toBe("2026-11-26");
+    expect(invoicePriceDate(null, null, now)).toBe("2026-11-29");
   });
 });

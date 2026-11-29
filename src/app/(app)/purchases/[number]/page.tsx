@@ -7,8 +7,8 @@ import { applyInvoicePrices, cancelPurchase, decidePurchase, recordPurchasePayme
 export default async function PurchasePage({ params }: { params: Promise<{ number: string }> }) {
   const session = await requirePermission("purchases.view");
   const { number } = await params;
-  const form = await loadPurchaseForm(session, decodeURIComponent(number));
-  const invoicePrices = form.purchase ? await loadInvoicePrices(session, form.purchase.id) : null;
+  const n = decodeURIComponent(number);
+  const [form, invoicePrices] = await Promise.all([loadPurchaseForm(session, n), loadInvoicePrices(session, n)]);
   return (
     <PurchaseView
       detail={form.purchase!}

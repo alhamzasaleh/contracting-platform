@@ -1,6 +1,6 @@
 import "server-only";
-import { supplierComparison, type SupplierComparison } from "@/lib/catalogue/price-analysis";
-import { loadPackOffers } from "@/lib/data/supplier-prices";
+import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
+import { loadPackOffers, remainingComparison } from "@/lib/data/supplier-prices";
 import { notFound } from "next/navigation";
 import { aiConfigured } from "@/lib/ai/invoice";
 import { can, type SessionContext } from "@/lib/auth/session";
@@ -183,17 +183,22 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
         const projectIds = cons.map((c) => c.id);
         // "already bought" = what the project holds now (its stock movements: recorded purchases,
         // issues / transfers in, minus returns — the same movements as its cost) + waiting purchases
-        const [{ vid, costs }, held] = await Promise.all([
+        const [{ vid, costs, offers }, held] = await Promise.all([
           (async () => {
             const versions = cons.length ? await rows(supabase.from("quote_versions").select("id, quote_id, version").in("quote_id", [...new Set(cons.map((c) => c.quote_id))])) : [];
             const vid = new Map(versions.map((v) => [`${v.quote_id}|${v.version}`, v.id]));
             const ids = cons.map((c) => vid.get(`${c.quote_id}|${c.quote_version}`)).filter(Boolean) as string[];
             const costs = ids.length ? await rows(supabase.from("quote_version_costs").select("quote_version_id, purchase_list").in("quote_version_id", ids)) : [];
-            return { vid, costs };
+            // supplier comparison only on the form (a new purchase): a purchase's own page doesn't show it
+            const productIds = number
+              ? []
+              : [...new Set(costs.flatMap((c) => ((c.purchase_list ?? []) as unknown as PurchaseItem[]).map((it) => it.productId).filter((x): x is string => !!x)))];
+            const offers = productIds.length ? await loadPackOffers(supabase, orgId, productIds) : {};
+            return { vid, costs, offers };
           })(),
           loadProjectHoldings(supabase, orgId, projectIds),
         ]);
-        return { cons, vid, costs, held };
+        return { cons, vid, costs, held, offers };
       })()
     : Promise.resolve(null);
   // without costs.view: the linked project's list as quantities only (no price), as the bill of quantities shows it
@@ -231,16 +236,12 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
       quoteLists[c.id] = markBought(linesFromPurchaseList(list, items), projectBoughtRows(held, c.id, items));
     }
   }
+  // what each project still has to buy (the form's ready lines) against today's supplier prices
   const comparisons: Record<string, SupplierComparison> = {};
-  if (lists) {
-    const { cons, vid, costs } = lists;
-    const listOf = new Map((costs ?? []).map((c) => [c.quote_version_id, (c.purchase_list ?? []) as unknown as PurchaseItem[]]));
-    const byContract = cons.map((c) => [c.id, listOf.get(vid.get(`${c.quote_id}|${c.quote_version}`) ?? "") ?? []] as const).filter(([, l]) => l.length);
-    const ids = [...new Set(byContract.flatMap(([, l]) => l.map((it) => it.productId).filter((x): x is string => !!x)))];
-    const offers = await loadPackOffers(supabase, orgId, ids);
-    for (const [cid, list] of byContract) {
-      const r = supplierComparison(list.map((it) => ({ key: it.key, label: it.colour ? `${it.label} (${it.colour})` : it.label, productId: it.productId, packs: it.packs })), offers, !!session.organization.vat_number);
-      if (r.items.some((x) => x.cheapest)) comparisons[cid] = r;
+  if (lists && !number) {
+    for (const [cid, lines] of Object.entries(quoteLists)) {
+      const r = remainingComparison(lines, lists.offers, !!session.organization.vat_number);
+      if (r) comparisons[cid] = r;
     }
   }
   if (qtyList?.listItems.length) quoteLists[qtyList.id] = markBought(linesFromPurchaseList(qtyList.listItems, items), projectBoughtRows(qtyList.held, qtyList.id, items));

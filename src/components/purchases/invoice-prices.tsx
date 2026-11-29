@@ -1,5 +1,6 @@
 "use client";
 import { ArrowDown, ArrowUp, Check, Tags } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -11,13 +12,13 @@ import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
 import type { InvoicePricesData } from "@/lib/data/supplier-prices";
 
-type Apply = (i: { purchase_id: string; lines: { line_id: string; pack_id: string }[] }) => Promise<ActionResult<{ count: number }>>;
+type Apply = (i: { purchase_id: string; lines: { line_id: string; pack_id: string }[] }) => Promise<ActionResult<{ count: number; skipped?: number }>>;
 
 /**
  * A recorded purchase's invoice offers its supplier's new prices (owner, Nov 2026): one row per
  * line on a catalogue product, old vs new; the owner ticks what to take — nothing changes alone.
  */
-export function InvoicePricesCard({ data, apply }: { data: InvoicePricesData; apply?: Apply }) {
+export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePricesData; apply?: Apply; base?: string }) {
   const t = useTranslations("purchases");
   const { fmt } = useFormatter();
   const unitText = useUnitText();
@@ -32,7 +33,14 @@ export function InvoicePricesCard({ data, apply }: { data: InvoicePricesData; ap
     <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="invoice-prices">
       <div className="grid gap-1">
         <p className="flex items-center gap-2 font-bold">
-          <Tags className="size-4 text-primary" /> {t("invPricesTitle", { supplier: data.supplier })}
+          <Tags className="size-4 text-primary" />{" "}
+          {data.supplierNumber ? (
+            <Link href={`${base}/catalogue/suppliers/${encodeURIComponent(data.supplierNumber)}`} className="hover:text-primary hover:underline">
+              {t("invPricesTitle", { supplier: data.supplier })}
+            </Link>
+          ) : (
+            t("invPricesTitle", { supplier: data.supplier })
+          )}
         </p>
         <p className="text-[13px] text-muted-foreground">{t("invPricesHint", { date: data.date ? fmt.date(data.date) : "—" })}</p>
         <p className="text-[12px] text-muted-foreground">{data.vatOnInvoice ? t("invPricesBeforeVat") : t("invPricesWithVat")}</p>
@@ -57,7 +65,13 @@ export function InvoicePricesCard({ data, apply }: { data: InvoicePricesData; ap
                   />
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="font-medium">{r.description}</span>
+                  {r.lineNumber ? (
+                    <Link href={`${base}/catalogue/products/${encodeURIComponent(r.lineNumber)}`} className="font-medium hover:text-primary hover:underline">
+                      {r.description}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{r.description}</span>
+                  )}
                   {r.applied && (
                     <Badge tone="success" className="ms-2">
                       {t("invPriceApplied")}
@@ -110,7 +124,7 @@ export function InvoicePricesCard({ data, apply }: { data: InvoicePricesData; ap
             onClick={() =>
               run(apply && (() => apply({ purchase_id: data.purchaseId, lines: chosen.map((r) => ({ line_id: r.lineId, pack_id: packOf[r.lineId] })) })), {
                 silent: true,
-                onSuccess: (res) => toast.success(t("invPricesDone", { count: fmt.number((res.ok && res.data?.count) || chosen.length) })),
+                onSuccess: (res) => toast.success(t("invPricesDone", { count: fmt.number(res.ok && res.data ? res.data.count : chosen.length) })),
               })
             }
           >

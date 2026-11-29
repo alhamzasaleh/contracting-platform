@@ -373,7 +373,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
               ))}
             </p>
           )}
-          {project && form.comparisons?.[project] && <SupplierComparisonCard data={form.comparisons[project]} compact />}
+          {project && form.comparisons?.[project] && <SupplierComparisonCard data={form.comparisons[project]} compact remaining />}
           {quoteList && (
             <div className="grid gap-1 text-[12px] text-muted-foreground">
               {rows.some((r) => r.suggested) && <p>{t("fromQuoteListHint")}</p>}
@@ -553,7 +553,7 @@ export function PurchaseView({
     cancel: (i: { id: string }) => Promise<ActionResult>;
     decide: (i: Record<string, unknown>) => Promise<ActionResult>;
     pay?: (i: Record<string, unknown>) => Promise<ActionResult>;
-    applyPrices?: (i: { purchase_id: string; lines: { line_id: string; pack_id: string }[] }) => Promise<ActionResult<{ count: number }>>;
+    applyPrices?: (i: { purchase_id: string; lines: { line_id: string; pack_id: string }[] }) => Promise<ActionResult<{ count: number; skipped?: number }>>;
   };
   /** the supplier's new prices from this invoice (catalogue.manage + costs.view) */
   invoicePrices?: InvoicePricesData | null;
@@ -619,7 +619,7 @@ export function PurchaseView({
       </section>
 
       {d.status === "recorded" && (d.paid || d.canPay) && <SupplierPayment d={d} pay={actions?.pay} />}
-      {d.status === "recorded" && invoicePrices && <InvoicePricesCard data={invoicePrices} apply={actions?.applyPrices} />}
+      {d.status === "recorded" && invoicePrices && <InvoicePricesCard data={invoicePrices} apply={actions?.applyPrices} base={base} />}
 
       {d.status === "pending_approval" && (
         <section className="grid gap-3 rounded-3xl border border-warning/40 bg-warning-soft/60 p-5">

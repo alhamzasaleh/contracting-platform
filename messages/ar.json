@@ -302,6 +302,7 @@
       "contracts": "العقود",
       "quotes": "عروض الأسعار",
       "product_prices": "أسعار الموردين",
+      "pricing_settings": "إعدادات التسعير",
       "pack_preferred_suppliers": "المورد المفضّل",
       "equivalence_groups": "المواد",
       "products": "الماركات",
@@ -309,6 +310,10 @@
       "suppliers": "الموردين"
     },
     "fields": {
+      "price_rise_percent": "تنبيه ارتفاع السعر %",
+      "price_drop_percent": "تنبيه السعر الأرخص %",
+      "price_stale_days": "تذكير الأسعار القديمة (يوم)",
+      "purchase_line_id": "سطر الفاتورة",
       "marketer_id": "شريك النجاح",
       "marketer_set": "اختيار شريك النجاح",
       "commission_percent": "نسبة المكافأة",
@@ -2245,6 +2250,8 @@
     "compareIsCheapest": "الأرخص {name}: {v}",
     "compareSplit": "لو اشتريت كل مادة من أرخص مورد توفّر {saving} ({suppliers})",
     "compareAllBest": "كل المواد محسوبة على أرخص سعر اليوم",
+    "compareHintLeft": "للي باقي تشتريه للمشروع، بأسعار اليوم لكل عبوة",
+    "compareUncompared": "{n} من المواد ما لها أسعار موردين للمقارنة",
     "attached": "تم إرفاق الملف",
     "aiDraft": "هذي قراءة آلية — راجع البيانات قبل الحفظ.",
     "unclearHint": "الحقول المحاطة بالأصفر ما كانت واضحة في الصورة.",

@@ -334,6 +334,8 @@ export type ProductPriceRow = OrgRow & {
   price_net?: number;
   source_kind?: PriceSourceKind;
   purchase_id?: string | null;
+  /** the invoice line a price was taken from */
+  purchase_line_id?: string | null;
   document_path?: string | null;
   note?: string | null;
 };

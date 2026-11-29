@@ -7,6 +7,8 @@
 
 export type HistoryPoint = { supplierId: string | null; supplier: string | null; gross: number; net: number; since: string };
 
+import { unitKey } from "@/lib/purchases";
+
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const val = (p: { gross: number; net: number }, vatRegistered: boolean) => (vatRegistered ? p.net : p.gross);
 const byDate = (a: HistoryPoint, b: HistoryPoint) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0);
@@ -128,9 +130,24 @@ export function seasonality(history: readonly HistoryPoint[], vatRegistered: boo
 
 export type InvoiceLineIn = { id: string; productId: string | null; description: string; unitPrice: number; unit?: string };
 
-/** units where one line unit = one pack (a price per litre / kg / m² is not a pack price) */
-export const PER_PACK_UNITS = ["pack", "bar", "piece", "sheet", "box", "roll", "bag"] as const;
-export const perPackUnit = (u: string | undefined) => u == null || (PER_PACK_UNITS as readonly string[]).includes(u);
+/**
+ * What one unit of an invoice line is, against a catalogue pack (Arabic / English synonyms through
+ * the purchases' unit groups): "pack" = a pack (عبوة، سطل، كيس، كرتون، صندوق، لفة، عود…) — its
+ * price is a pack price; "piece" = a piece (حبة، لوح، pcs) — a pack price only for a pack of
+ * one piece; null = a measure (litre, kg, m, m²) — never a pack price.
+ */
+export function lineUnitKind(u: string | undefined): "pack" | "piece" | null {
+  if (u == null || !u.trim()) return "pack";
+  const k = unitKey(u);
+  if (["pack", "bar", "box", "roll", "bag"].includes(k)) return "pack";
+  if (["pcs", "sheet"].includes(k)) return "piece";
+  return null;
+}
+/** the packs a line's price can be the price of */
+export function packsForUnit<T extends { size: number }>(u: string | undefined, packs: readonly T[]): T[] {
+  const kind = lineUnitKind(u);
+  return kind === "pack" ? [...packs] : kind === "piece" ? packs.filter((k) => k.size === 1) : [];
+}
 export type PriceOffer = {
   lineId: string;
   productId: string;
@@ -156,6 +173,14 @@ function packFromText(text: string, packs: readonly { id: string; size: number }
   return hits.length === 1 ? hits[0].id : null;
 }
 
+const riyadhDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d);
+/** the date an invoice's prices take: the invoice date, never in the future, else the day it was recorded */
+export function invoicePriceDate(invoiceDate: string | null, recordedAt: string | null, now = new Date()): string {
+  const today = riyadhDay(now);
+  const recorded = recordedAt ? riyadhDay(new Date(recordedAt)) : today;
+  return invoiceDate && invoiceDate <= today ? invoiceDate : recorded;
+}
+
 export function invoicePriceOffers(
   lines: readonly InvoiceLineIn[],
   o: {
@@ -168,8 +193,8 @@ export function invoicePriceOffers(
 ): PriceOffer[] {
   const out: PriceOffer[] = [];
   for (const l of lines) {
-    if (!l.productId || !perPackUnit(l.unit) || !(l.unitPrice > 0)) continue;
-    const packs = o.packs[l.productId] ?? [];
+    if (!l.productId || !(l.unitPrice > 0)) continue;
+    const packs = packsForUnit(l.unit, o.packs[l.productId] ?? []);
     if (!packs.length) continue;
     const packId = packs.length === 1 ? packs[0].id : packFromText(l.description, packs);
     const cur = packId ? o.current.find((c) => c.packId === packId && c.supplierId === o.supplierId) : undefined;
@@ -190,16 +215,19 @@ export type PackOffers = { size: number; preferredId: string | null; prices: { s
  * cheapest supplier would save against the price pricing uses (preferred, else cheapest).
  */
 export function supplierComparison(
-  items: readonly { key: string; label?: string; productId?: string | null; packs: readonly { size: number; count: number }[] }[],
+  items: readonly { key: string; label?: string; productId?: string | null; packs: readonly { size: number; count: number }[]; qty?: number }[],
   offers: Record<string, readonly PackOffers[]>,
   vatRegistered: boolean,
 ) {
   const rows = items.map((it) => {
+    // a list line counted in units (boards, boxes, rolls) has no pack sizes: its product's single pack is the unit
+    const own = it.productId ? offers[it.productId] : undefined;
+    const packs = it.packs.length ? it.packs : own?.length === 1 && (it.qty ?? 0) > 0 ? [{ size: own[0].size, count: it.qty! }] : [];
     let saving = 0;
     let preferred: { supplier: string | null; price: number } | null = null;
     let cheapest: { supplier: string | null; price: number } | null = null;
-    for (const k of it.packs) {
-      const o = it.productId ? offers[it.productId]?.find((x) => x.size === k.size) : undefined;
+    for (const k of packs) {
+      const o = own?.find((x) => x.size === k.size);
       if (!o) continue;
       const withSupplier = o.prices.some((p) => p.supplierId) ? o.prices.filter((p) => p.supplierId) : o.prices;
       if (!withSupplier.length) continue;
@@ -213,7 +241,7 @@ export function supplierComparison(
     return { key: it.key, label: it.label ?? it.key, preferred, cheapest, saving: r2(saving) };
   });
   const suppliers = [...new Set(rows.map((r) => r.cheapest?.supplier).filter((x): x is string => !!x))];
-  return { items: rows, splitSaving: r2(rows.reduce((s, r) => s + r.saving, 0)), suppliers };
+  return { items: rows, splitSaving: r2(rows.reduce((s, r) => s + r.saving, 0)), suppliers, uncompared: rows.filter((r) => !r.cheapest).length };
 }
 export type SupplierComparison = ReturnType<typeof supplierComparison>;
 
