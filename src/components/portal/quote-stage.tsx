@@ -1,5 +1,4 @@
 "use client";
-import { rightsName } from "@/lib/rights";
 import { Rights } from "@/components/rights";
 import { Check, Clock, Download, FileSignature, MessageSquare, PenLine, Printer, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -131,7 +130,7 @@ export function QuoteStageView({
           </div>
         )}
         <p className="text-center text-[12px] text-subtle-foreground">{t("footer", { date: fmt.date(lastValidDay(data.expires_at)) })}</p>
-        <Rights name={rightsName(org)} className="text-subtle-foreground" />
+        <Rights className="text-subtle-foreground" />
       </main>
     </div>
   );

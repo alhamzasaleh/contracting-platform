@@ -49,18 +49,17 @@ export function orgCompactLogoUrl(org: OrgLogoSource): string | null {
  * serves a single company, its name and logo (nothing else). With several
  * companies (SaaS) the page stays neutral.
  */
-export const publicIdentity = cache(async (): Promise<{ name: string; legalName: string | null; logoUrl: string | null } | null> => {
+export const publicIdentity = cache(async (): Promise<{ name: string; logoUrl: string | null } | null> => {
   try {
     const { createAdminClient } = await import("@/lib/supabase/admin");
     const admin = createAdminClient();
-    const { data } = await admin.from("organizations").select("name, legal_name, logo_path, logo_svg").limit(2);
+    const { data } = await admin.from("organizations").select("name, logo_path, logo_svg").limit(2);
     if (!data || data.length !== 1) return null;
     const org = data[0];
-    const base = { name: org.name, legalName: org.legal_name };
-    if (org.logo_svg) return { ...base, logoUrl: svgDataUrl(org.logo_svg) };
-    if (!org.logo_path) return { ...base, logoUrl: null };
+    if (org.logo_svg) return { name: org.name, logoUrl: svgDataUrl(org.logo_svg) };
+    if (!org.logo_path) return { name: org.name, logoUrl: null };
     const { data: file } = await admin.storage.from("org-assets").download(org.logo_path);
-    return { ...base, logoUrl: await blobToDataUrl(file) };
+    return { name: org.name, logoUrl: await blobToDataUrl(file) };
   } catch {
     return null;
   }

@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AppShell
         data={{
           user: { name: session.profile.full_name, phone: session.phone },
-          org: { name: session.organization.name, legalName: session.organization.legal_name, logoUrl, compactLogoUrl: orgCompactLogoUrl(session.organization) },
+          org: { name: session.organization.name, logoUrl, compactLogoUrl: orgCompactLogoUrl(session.organization) },
           role: session.role,
           permissions: session.permissions,
           notifications,

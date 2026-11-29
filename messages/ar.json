@@ -26,7 +26,7 @@
     "copy": "نسخ",
     "copied": "تم النسخ",
     "required": "هذا الحقل مطلوب",
-    "rights": "جميع الحقوق محفوظة لـ<n>{name}</n> © {year}",
+    "rights": "جميع الحقوق محفوظة لـ <n>{name}</n> © {year}",
     "listSep": "، "
   },
   "nav": {

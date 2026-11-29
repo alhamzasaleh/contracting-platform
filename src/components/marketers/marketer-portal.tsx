@@ -1,5 +1,4 @@
 "use client";
-import { rightsName } from "@/lib/rights";
 import { Rights } from "@/components/rights";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -66,7 +65,7 @@ export function MarketerPortalView({ data, logoUrl, token }: { data: MarketerPor
           </ul>
         )}
         <p className="text-center text-[12px] text-subtle-foreground">{t("validUntil", { date: fmt.date(lastValidDay(data.expires_at)) })}</p>
-        <Rights name={rightsName(data.org)} className="text-subtle-foreground" />
+        <Rights className="text-subtle-foreground" />
       </div>
     </main>
   );

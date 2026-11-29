@@ -357,7 +357,7 @@ export function SiteView({
           </div>
           </div>
         )}
-        <Rights name={company?.name ?? name} year={year} className="border-t border-gypsum/10 px-4 py-4 text-ink-muted" />
+        <Rights year={year} className="border-t border-gypsum/10 px-4 py-4 text-ink-muted" />
       </footer>
 
       {/* phones: booking always one tap away */}

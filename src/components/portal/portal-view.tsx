@@ -1,5 +1,4 @@
 "use client";
-import { rightsName } from "@/lib/rights";
 import { Rights } from "@/components/rights";
 import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
@@ -336,7 +335,7 @@ export function PortalView({
                       </div>
         )}
         <p className="text-center text-[12px] text-subtle-foreground">{t("footer", { date: fmt.date(lastValidDay(data.expires_at)) })}</p>
-        <Rights name={rightsName(org)} className="text-subtle-foreground" />
+        <Rights className="text-subtle-foreground" />
       </main>
     </div>
   );
