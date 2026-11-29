@@ -4,7 +4,8 @@ import { after } from "next/server";
 import type { ActionResult } from "@/lib/actions";
 import { runBackground } from "@/lib/background";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { serviceRequestSchema, siteRequestError } from "@/lib/site";
+import { serviceRequestSchema, siteRequestError, siteUrl } from "@/lib/site";
+import { z } from "zod";
 import { knownCityCenter, searchCityCenter } from "@/lib/saudi-cities";
 import type { LatLng } from "@/lib/geo";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -58,21 +59,30 @@ export async function submitServiceRequest(input: unknown): Promise<ActionResult
 }
 
 const cityCache = new Map<string, LatLng | null>();
+const cityInput = z.object({ name: z.string().trim().min(2).max(80) }).strict();
 
 /**
  * Where the site's map opens for a city (owner, Nov 2026): a known Saudi city from the list,
- * else one OpenStreetMap search on the server (per-IP 20 an hour, remembered while the server
- * runs). Only the city name is sent — nothing about the visitor.
+ * else one OpenStreetMap search on the server — only for a city the company lists when it lists
+ * any, per IP 20 an hour and at most one a second for the whole site (OpenStreetMap's policy),
+ * answers remembered while the server runs (failures are not). Only the city name is sent.
  */
 export async function cityCenter(input: unknown): Promise<ActionResult<LatLng | null>> {
-  const name = typeof input === "object" && input && "name" in input && typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
-  if (name.length < 2) return { ok: true, data: null };
+  const parsed = cityInput.safeParse(input);
+  if (!parsed.success) return { ok: true, data: null };
+  const name = parsed.data.name;
   const known = knownCityCenter(name);
   if (known) return { ok: true, data: known };
   if (cityCache.has(name)) return { ok: true, data: cityCache.get(name) ?? null };
+  const profile = await loadSiteProfile();
+  if (!profile) return { ok: true, data: null };
+  const booking = await loadSiteBooking(profile.id);
+  if (booking.cities.length && !booking.cities.includes(name)) return { ok: true, data: null };
   const ip = await clientIp();
   if ((await rateLimit(`site:city:${ip}`, 20, 3600)) !== "ok") return { ok: true, data: null };
-  const found = await searchCityCenter(name, fetch);
+  if ((await rateLimit("site:city:all", 1, 1)) !== "ok") return { ok: true, data: null };
+  const found = await searchCityCenter(name, fetch, siteUrl());
+  if (found === undefined) return { ok: true, data: null };
   if (cityCache.size > 500) cityCache.clear();
   cityCache.set(name, found);
   return { ok: true, data: found };

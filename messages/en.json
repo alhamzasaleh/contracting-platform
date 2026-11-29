@@ -3811,7 +3811,8 @@
     "bookByWhatsapp": "Online booking is paused right now. Message us on WhatsApp and we'll arrange your survey.",
     "location": "Exact survey location",
     "pinPicked": "Location set on the map. You can drag the pin to adjust it.",
-    "mapLabel": "Map to pick the survey location"
+    "mapLabel": "Map to pick the survey location",
+    "cityNotFound": "We couldn't find your city on the map — zoom to the spot and tap it, or continue without a location."
   },
   "requests": {
     "title": "Website requests",

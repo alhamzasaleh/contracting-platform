@@ -21,7 +21,10 @@ describe("city centres", () => {
     expect(url).toContain(encodeURIComponent("الحريق"));
     const abroad = vi.fn(async () => new Response(JSON.stringify([{ lat: "48.8", lon: "2.3" }])));
     expect(await searchCityCenter("Paris", abroad)).toBeNull();
+    // «not found» is an answer (remembered); busy / down is not (asked again later)
+    const none = vi.fn(async () => new Response("[]"));
+    expect(await searchCityCenter("x", none)).toBeNull();
     const down = vi.fn(async () => new Response("", { status: 503 }));
-    expect(await searchCityCenter("x", down)).toBeNull();
+    expect(await searchCityCenter("x", down)).toBeUndefined();
   });
 });

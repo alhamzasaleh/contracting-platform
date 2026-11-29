@@ -75,3 +75,22 @@ test("the site lists only the services shown; with none, booking turns into What
   await expect(page.locator("#book form")).toHaveCount(0);
   await expect(page.locator("#book").getByRole("link", { name: "كلّمنا واتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/966552972200/);
 });
+
+test("a pin belongs to its city: changing the city clears it", async ({ page }) => {
+  await page.goto("/dev/preview/site");
+  const form = page.locator("#book form");
+  await form.getByLabel("المدينة").selectOption("الخرج");
+  const map = form.getByRole("region", { name: "خريطة لتحديد موقع المعاينة" });
+  await map.click({ position: { x: 120, y: 120 } });
+  await expect(form.getByText("تم تحديد الموقع على الخريطة")).toBeVisible();
+  await form.getByLabel("المدينة").selectOption("الرياض");
+  await expect(form.getByText("تم تحديد الموقع على الخريطة")).toHaveCount(0);
+});
+
+test("a typed city opens the map after leaving the field", async ({ page }) => {
+  await page.goto("/dev/preview/site/free-city");
+  const form = page.locator("#book form");
+  await form.getByLabel("المدينة").fill("الحريق");
+  await form.getByLabel("الحي").click();
+  await expect(form.getByRole("region", { name: "خريطة لتحديد موقع المعاينة" })).toBeVisible();
+});

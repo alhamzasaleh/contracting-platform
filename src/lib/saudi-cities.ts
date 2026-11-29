@@ -83,18 +83,23 @@ export function knownCityCenter(name: string | null | undefined): LatLng | null 
   return INDEX.get(k) ?? INDEX.get(`ال${k}`) ?? (k.startsWith("ال") ? INDEX.get(k.slice(2)) : undefined) ?? null;
 }
 
-/** A city's centre from OpenStreetMap's search (server side; Saudi Arabia only). Any failure is null. */
-export async function searchCityCenter(name: string, fetchFn: (u: string, init: RequestInit) => Promise<Response>): Promise<LatLng | null> {
+/**
+ * A city's centre from OpenStreetMap's search (server side; Saudi Arabia only): the centre, null
+ * when OpenStreetMap answered «not found», undefined when it couldn't answer (busy, limited, down —
+ * never remembered as «not found»).
+ */
+export async function searchCityCenter(name: string, fetchFn: (u: string, init: RequestInit) => Promise<Response>, contact?: string | null): Promise<LatLng | null | undefined> {
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=sa&accept-language=ar&q=${encodeURIComponent(name)}`;
   try {
-    const res = await fetchFn(url, { headers: { "user-agent": "lastcoat-site-pin/1.0", accept: "application/json" }, signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return null;
+    const res = await fetchFn(url, { headers: { "user-agent": `lastcoat-site/1.0${contact ? ` (+${contact})` : ""}`, accept: "application/json" }, signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return undefined;
     const rows = (await res.json()) as { lat?: string; lon?: string }[];
-    const lat = Number(rows?.[0]?.lat);
-    const lng = Number(rows?.[0]?.lon);
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const lat = Number(rows[0]?.lat);
+    const lng = Number(rows[0]?.lon);
     // inside Saudi Arabia's box
     return lat >= 16 && lat <= 33 && lng >= 34 && lng <= 56 ? { lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4 } : null;
   } catch {
-    return null;
+    return undefined;
   }
 }

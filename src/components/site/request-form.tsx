@@ -20,6 +20,9 @@ import { cn } from "@/lib/utils";
 
 type Pin = { lat: number; lng: number; accuracy: number | null };
 
+/** the whole country, when the city's centre isn't known (the visitor zooms to the spot) */
+const SAUDI_VIEW = { lat: 23.9, lng: 45.1, zoom: 5 };
+
 const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /> });
 
 /** One numbered step of the form — a component of its own (never defined inside the form, or its fields would be re-created on every change). */
@@ -69,29 +72,33 @@ export function RequestForm({
   const [day, setDay] = React.useState<string | null>(null);
   const [time, setTime] = React.useState<string | null>(null);
   const [pin, setPin] = React.useState<Pin | null>(null);
-  const [locating, setLocating] = React.useState(false);
+  const [locatingNow, setLocatingNow] = React.useState(false);
+  // each locate / map pick bumps it: an answer from an older «my location» never overrides a later pick
+  const locating = React.useRef(0);
   const [pinError, setPinError] = React.useState<string | null>(null);
   const [sent, setSent] = React.useState<{ number: string; date: string; time: string } | null>(null);
   const [taken, setTaken] = React.useState<{ date: string; time: string }[]>([]);
   const [city, setCity] = React.useState("");
-  // the map opens on the city the visitor picked: the built-in list, else one lookup on the server
+  // the map opens on the city the visitor picked: the built-in list, else one lookup on the server —
+  // asked when the city is settled (picked from the list, or the typing field left), never per key
   const [lookedUp, setLookedUp] = React.useState<{ name: string; center: LatLng | null } | null>(null);
   const known = knownCityCenter(city);
   const center = known ?? (lookedUp && lookedUp.name === city.trim() ? lookedUp.center : null);
-  React.useEffect(() => {
-    const name = city.trim();
-    if (knownCityCenter(name) || name.length < 2 || !onCityCenter) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      void settle(() => onCityCenter({ name })).then((r) => {
-        if (live && r.ok) setLookedUp({ name, center: r.data ?? null });
-      });
-    }, 600);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [city, onCityCenter]);
+  const lookUp = (name: string) => {
+    const n = name.trim();
+    if (n.length < 2 || knownCityCenter(n) || !onCityCenter || lookedUp?.name === n) return;
+    void settle(() => onCityCenter({ name: n })).then((r) => {
+      if (r.ok) setLookedUp({ name: n, center: r.data ?? null });
+    });
+  };
+  // a pin belongs to the city it was set in: another city starts without one
+  const changeCity = (next: string) => {
+    setCity(next);
+    setPin(null);
+    setPinError(null);
+    locating.current += 1;
+    setLocatingNow(false);
+  };
 
   // computed in the browser from the settings + busy times; the server checks again
   const days = React.useMemo(() => availableSlots({ ...booking, busy: [...booking.busy, ...taken] }), [booking, taken]);
@@ -108,14 +115,17 @@ export function RequestForm({
       setPinError(t("pinUnsupported"));
       return;
     }
-    setLocating(true);
+    const ask = ++locating.current;
+    setLocatingNow(true);
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        setLocating(false);
+        if (ask !== locating.current) return;
+        setLocatingNow(false);
         setPin({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
       },
       () => {
-        setLocating(false);
+        if (ask !== locating.current) return;
+        setLocatingNow(false);
         setPinError(t("pinDenied"));
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
@@ -238,7 +248,7 @@ export function RequestForm({
         <div className="field-row gap-x-4 gap-y-4 @xl:grid-cols-2">
           <Field id="site-city" label={t("city")} error={msg(errors.city)}>
             {booking.cities.length ? (
-              <NativeSelect name="city" value={city} onChange={(e) => setCity(e.target.value)} required>
+              <NativeSelect name="city" value={city} onChange={(e) => (changeCity(e.target.value), lookUp(e.target.value))} required>
                 <option value="" disabled>
                   {t("cityPick")}
                 </option>
@@ -249,7 +259,7 @@ export function RequestForm({
                 ))}
               </NativeSelect>
             ) : (
-              <Input name="city" value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" maxLength={80} required />
+              <Input name="city" value={city} onChange={(e) => changeCity(e.target.value)} onBlur={(e) => lookUp(e.target.value)} autoComplete="address-level2" maxLength={80} required />
             )}
           </Field>
           <Field id="site-district" label={t("district")} optional={t("optional")} error={msg(errors.district)}>
@@ -262,19 +272,19 @@ export function RequestForm({
               <p className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
                 <MapPin className="size-4 shrink-0 text-primary" /> {t("location")} <span className="font-normal text-subtle-foreground">({t("optional")})</span>
               </p>
-              <Button type="button" variant="secondary" size="sm" onClick={locate} loading={locating}>
+              <Button type="button" variant="secondary" size="sm" onClick={locate} loading={locatingNow}>
                 <LocateFixed /> {t("pinMine")}
               </Button>
             </div>
             <SiteMap
               pins={[]}
-              center={center ? { ...center, zoom: 12 } : undefined}
-              pick={{ value: pin, onChange: (p) => (setPin({ ...p, accuracy: null }), setPinError(null)) }}
+              center={center ? { ...center, zoom: 12 } : SAUDI_VIEW}
+              pick={{ value: pin, onChange: (p) => ((locating.current += 1), setLocatingNow(false), setPin({ ...p, accuracy: null }), setPinError(null)) }}
               label={t("mapLabel")}
               className="h-64 sm:h-72"
             />
             <p className="text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">
-              {pinError ?? (pin ? (pin.accuracy != null ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinPicked")) : t("pinHint"))}
+              {pinError ?? (!pin && !known && lookedUp?.name === city.trim() && !lookedUp.center ? t("cityNotFound") : pin ? (pin.accuracy != null ? t("pinSet", { m: fmt.number(Math.round(pin.accuracy)) }) : t("pinPicked")) : t("pinHint"))}
             </p>
           </div>
         )}
