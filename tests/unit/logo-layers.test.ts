@@ -15,6 +15,10 @@ describe("logo layers", () => {
     expect(dec(l.accent!)).toMatch(/d="M0 0" fill="none"/);
     expect(dec(l.accent!)).toContain('fill="#B5653E"');
   });
+  it("an uploaded SVG the split would get wrong stays one layer (shapes without a fill, outlines)", () => {
+    expect(logoLayers(enc('<svg><path d="L"/><path d="A" fill="#22262A"/><path d="T" fill="#B5653E"/></svg>')).accent).toBeNull();
+    expect(logoLayers(enc('<svg><path d="L" fill="none" stroke="#22262A"/><path d="A" fill="#22262A"/><path d="T" fill="#B5653E"/></svg>')).accent).toBeNull();
+  });
   it("a one-colour logo or an uploaded image stays a single layer", () => {
     expect(logoLayers(enc('<svg><path fill="#22262A"/></svg>')).accent).toBeNull();
     expect(logoLayers("data:image/png;base64,AAAA")).toEqual({ base: "data:image/png;base64,AAAA", accent: null });
