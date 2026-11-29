@@ -202,7 +202,7 @@ export function RequestForm({
         <Field id="site-date" label={t("date")} hint={t("dateHint")} optional={t("optional")} error={msg(errors.date)}>
           <Input name="date" type="date" min={range.min} max={range.max} dir="ltr" className="font-latin rtl:text-right" />
         </Field>
-        <Field id="site-period" label={t("period")}>
+        <Field id="site-period" label={t("period")} className="@xl:col-span-2">
           <div role="group" aria-label={t("period")}>
             <Segmented
               name="site-period"

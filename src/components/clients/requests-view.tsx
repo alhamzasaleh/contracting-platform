@@ -153,20 +153,17 @@ export function RequestsView({
                   {r.notes && <p className="rounded-xl bg-surface-2 px-3 py-2 text-[14px] leading-relaxed whitespace-pre-line">{r.notes}</p>}
                   {r.status === "rejected" && r.reject_reason && <p className="text-[13px] text-muted-foreground">{t("rejectedBecause", { reason: r.reject_reason })}</p>}
                   {r.status === "confirmed" && r.client && (
-                    <p className="text-[14px]">
-                      {t("became")}{" "}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+                      <span>{t("became")}</span>
                       <Link className="font-semibold text-primary hover:underline" href={`${base}/clients/${r.client.number}`}>
                         {r.client.name}
                       </Link>
                       {r.survey && (
-                        <>
-                          {" · "}
-                          <Link className="font-semibold text-primary hover:underline" href={`${base}/clients/${r.client.number}/surveys/${r.survey.number}`}>
-                            {t("survey")} <DocNo>{r.survey.number}</DocNo>
-                          </Link>
-                        </>
+                        <Link className="font-semibold text-primary hover:underline" href={`${base}/clients/${r.client.number}/surveys/${r.survey.number}`}>
+                          {t("survey")} <DocNo>{r.survey.number}</DocNo>
+                        </Link>
                       )}
-                    </p>
+                    </div>
                   )}
                 </dl>
 
