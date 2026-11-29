@@ -10,7 +10,7 @@
 -- 1. Company WhatsApp ---------------------------------------------------------------------
 alter table public.organizations add column if not exists whatsapp text;
 alter table public.organizations drop constraint if exists organizations_whatsapp_check;
-alter table public.organizations add constraint organizations_whatsapp_check check (whatsapp is null or whatsapp ~ '^[0-9]{8,15}$');
+alter table public.organizations add constraint organizations_whatsapp_check check (whatsapp is null or whatsapp ~ '^[1-9][0-9]{7,14}$');
 grant update (whatsapp) on public.organizations to authenticated;
 
 -- the owner's number (owner, Nov 2026) for the single organization that exists today
@@ -98,6 +98,7 @@ declare
   v_services text[];
   v_open record;
   v_number text;
+  v_updated boolean := false;
   v_name text := nullif(btrim(p_name), '');
   v_city text := nullif(btrim(p_city), '');
 begin
@@ -127,14 +128,19 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(p_org::text || ':' || p_phone, 0));
   select r.id, r.number into v_open from public.service_requests r
    where r.organization_id = p_org and r.phone = p_phone and r.status = 'new' and r.created_at > now() - interval '1 day'
-   order by r.created_at desc limit 1;
+   order by r.created_at desc limit 1
+   for update;
   if v_open.id is not null then
+    -- still new after the lock (a confirm / reject that won the row leaves it alone: a fresh request follows)
     update public.service_requests
        set name = v_name, city = v_city, district = nullif(btrim(p_district), ''), services = v_services,
            latitude = p_latitude, longitude = p_longitude, preferred_date = p_date, preferred_period = p_period,
            notes = nullif(btrim(p_notes), '')
-     where id = v_open.id;
-    return v_open.number;
+     where id = v_open.id and status = 'new';
+    v_updated := found;
+    if v_updated then
+      return v_open.number;
+    end if;
   end if;
   if (select count(*) from public.service_requests r where r.organization_id = p_org and r.phone = p_phone and r.status = 'new') >= 3 then
     raise exception 'too many requests' using errcode = '22023';
@@ -197,12 +203,10 @@ begin
     insert into public.clients (organization_id, name, phone, city, district, latitude, longitude, notes, created_by)
     values (r.organization_id, r.name, r.phone, r.city, r.district, r.latitude, r.longitude, r.notes, v_uid)
     returning * into c;
-  elsif r.latitude is not null then
-    if c.latitude is null then
-      update public.clients set latitude = r.latitude, longitude = r.longitude where id = c.id;
-    elsif private.distance_m(c.latitude, c.longitude, r.latitude, r.longitude) > 300 then
-      v_site := true; -- another site of the same client: the survey keeps its own pin and place
-    end if;
+  elsif r.latitude is not null and (c.latitude is null or private.distance_m(c.latitude, c.longitude, r.latitude, r.longitude) > 300) then
+    -- an existing client's own pin is never changed from a visitor's phone position (it may be his
+    -- home, and a pending map link would stop being read): the survey keeps it as its own site
+    v_site := true;
   end if;
 
   insert into public.surveys (organization_id, client_id, mode, visit_date, visit_time, notes, latitude, longitude, site_city, site_district, created_by)

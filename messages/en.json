@@ -3795,7 +3795,7 @@
     "delete": "Delete",
     "waText": "Hello {name}, this is {company} about your request from our website.",
     "confirmTitle": "Confirm {name}'s request",
-    "confirmHint": "Choose the survey day you agreed with them. If their number is already a client we link it to that client, otherwise a new client is created.",
+    "confirmHint": "Choose the survey day you agreed with them. If their number is already a client we link it to that client and keep the client's saved location; the location they sent is kept on the survey. Otherwise a new client is created.",
     "visitDate": "Survey day",
     "visitTime": "Time",
     "optional": "optional",

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, asAdmin, closePool, createUser, expectDenied, resetDatabase } from "./db";
+import { as, asAdmin, closePool, createUser, expectDenied, getPool, resetDatabase } from "./db";
 
 /*
  * Service requests from the public site (owner, Nov 2026): a visitor asks for a service and
@@ -57,6 +57,8 @@ describe("company WhatsApp number", () => {
   it("the owner sets it from settings; anything but digits is refused", async () => {
     await as({ userId: owner }, (q) => q("update public.organizations set whatsapp = '966552972200' where id = $1", [org]));
     await expectDenied(as({ userId: owner }, (q) => q("update public.organizations set whatsapp = '+966 55' where id = $1", [org])), /whatsapp/);
+    // a landline (0…) can't receive WhatsApp: wa.me/0112345678 opens nothing
+    await expectDenied(as({ userId: owner }, (q) => q("update public.organizations set whatsapp = '0112345678' where id = $1", [org])), /whatsapp/);
     const r = await asAdmin((q) => q<{ whatsapp: string }>("select whatsapp from public.organizations where id = $1", [org]));
     expect(r.rows[0].whatsapp).toBe("966552972200");
   });
@@ -150,13 +152,36 @@ describe("confirming a request", () => {
     expect(count.rows[0].c).toBe("1");
   });
 
-  it("an existing client without a pin gets the request's pin", async () => {
-    const existing = (await as({ userId: owner }, (q) => q<{ number: string }>("insert into public.clients (organization_id, name, phone) values ($1,'ماجد','966537000912') returning number", [org]))).rows[0];
+  it("an existing client's pin is never changed from the visitor's phone: the survey keeps it", async () => {
+    const existing = (await as({ userId: owner }, (q) => q<{ number: string }>("insert into public.clients (organization_id, name, phone, location_url, pin_pending) values ($1,'ماجد','966537000912','https://maps.app.goo.gl/x',true) returning number", [org]))).rows[0];
     const id = await idOf(await submit({ phone: "966537000912" }));
     const out = await as({ userId: owner }, async (q) => (await q<{ r: { client: string; survey: string } }>("select public.confirm_service_request($1, null, $2, null) as r", [id, plusDays(1)])).rows[0].r);
     expect(out.client).toBe(existing.number);
-    const c = await asAdmin((q) => q<{ latitude: string }>("select latitude::text from public.clients where number = $1", [existing.number]));
-    expect(c.rows[0].latitude).toBe("24.800000");
+    const c = await asAdmin((q) => q<{ latitude: string | null; pin_pending: boolean }>("select latitude::text, pin_pending from public.clients where number = $1", [existing.number]));
+    expect(c.rows[0]).toEqual({ latitude: null, pin_pending: true });
+    const s = await asAdmin((q) => q<{ latitude: string; site_city: string }>("select latitude::text, site_city from public.surveys where number = $1", [out.survey]));
+    expect(s.rows[0]).toEqual({ latitude: "24.800000", site_city: "الرياض" });
+  });
+
+  it("a request confirmed while the visitor sends again is never overwritten: a new request follows", async () => {
+    const n = await submit({ phone: "966537000917", name: "الأول", notes: "أول" });
+    const id = await idOf(n);
+    const a = await getPool().connect();
+    try {
+      await a.query("begin");
+      await a.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: owner, role: "authenticated" })]);
+      await a.query("set local role authenticated");
+      await a.query("select public.confirm_service_request($1, null, $2, null)", [id, plusDays(1)]);
+      // the visitor's second send waits on the confirmed row, then must not touch it
+      const second = submit({ phone: "966537000917", name: "تغيّر", notes: "تغيّر" });
+      await new Promise((r) => setTimeout(r, 300));
+      await a.query("commit");
+      expect(await second).not.toBe(n);
+    } finally {
+      a.release();
+    }
+    const row = await asAdmin((q) => q<{ status: string; name: string; notes: string }>("select status, name, notes from public.service_requests where id = $1", [id]));
+    expect(row.rows[0]).toEqual({ status: "confirmed", name: "الأول", notes: "أول" });
   });
 
   it("staff may pick the client themselves (same organization only)", async () => {

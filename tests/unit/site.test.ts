@@ -63,6 +63,8 @@ describe("company WhatsApp", () => {
     expect(companySchema.parse({ ...ok, whatsapp: "" }).whatsapp).toBeNull();
     expect(companySchema.parse({ ...ok, whatsapp: "+966552972200" }).whatsapp).toBe("966552972200");
     expect(companySchema.safeParse({ ...ok, whatsapp: "12" }).success).toBe(false);
+    // a landline can't receive WhatsApp
+    expect(companySchema.safeParse({ ...ok, whatsapp: "0112345678" }).success).toBe(false);
   });
   it("makes the site's WhatsApp links only when a number is set", () => {
     expect(siteWhatsApp({ whatsapp: "966552972200", phone: null }, "مرحبا")).toBe(`https://wa.me/966552972200?text=${encodeURIComponent("مرحبا")}`);

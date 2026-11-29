@@ -25,7 +25,7 @@ export const companySchema = z
     vat_number: optional(z.preprocess(toAscii, z.string().regex(/^3\d{13}3$/, "vatInvalid"))),
     phone: optional(z.preprocess((v) => (typeof v === "string" ? (toAscii(v) as string).replace(/\D/g, "") : v), z.string().regex(/^\d{8,15}$/, "phoneInvalid"))),
     /** WhatsApp shown on the public site and to clients — a Saudi mobile (05…) or an international number */
-    whatsapp: optional(z.preprocess(whatsappDigits, z.string().regex(/^\d{8,15}$/, "phoneInvalid"))),
+    whatsapp: optional(z.preprocess(whatsappDigits, z.string().regex(/^[1-9]\d{7,14}$/, "phoneInvalid"))),
     email: optional(z.string().trim().max(254).pipe(z.email("emailInvalid"))),
     city: optional(z.string().trim().max(80)),
     address: optional(z.string().trim().max(300)),
