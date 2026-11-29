@@ -145,7 +145,7 @@ export const SAMPLE_SUPPLIER_PAGE: SupplierPageData = {
   supplier: { id: "sp1", number: "SU-2026-001", name: "مؤسسة الدهانات الحديثة", contact_name: "أبو خالد", phone: "966551112233", vat_number: "310000000000003", city: "الرياض", notes: null, is_active: true },
   items: [
     { pack_id: "k-j18", product_id: "p-jotun", line_number: "MT-2026-004", line: LINE.name, brand: "جوتن Jotun", size: 18, unit: "L", label: "18 لتر", gross: 185, net: 160.87, since: "2026-11-20", source: "invoice", preferred: true, cheapest: 176 },
-    { pack_id: "k-j4", product_id: "p-jotun", line_number: "MT-2026-004", line: LINE.name, brand: "جوتن Jotun", size: 4, unit: "L", label: "4 لتر", gross: 48, net: 41.74, since: "2026-11-20", source: "manual", preferred: false, cheapest: 48 },
+    { pack_id: "k-j4", product_id: "p-jotun", line_number: "MT-2026-004", line: LINE.name, brand: "جوتن Jotun", size: 4, unit: "L", label: "4 لتر", gross: 48, net: 41.74, since: "2026-11-01", source: "supplier_quote", valid_until: "2026-11-15", preferred: false, cheapest: 48 },
   ],
   history: SAMPLE_PRICE_HISTORY.filter((h) => h.supplier_id === "sp1"),
   packs: [
@@ -154,6 +154,31 @@ export const SAMPLE_SUPPLIER_PAGE: SupplierPageData = {
     { pack_id: "k-z18", product_id: "p-jazeera", line: LINE.name, brand: "الجزيرة Al-Jazeera", size: 18, unit: "L", label: "18 لتر" },
   ],
   canManage: true,
+  aliases: [{ id: "al1", alias: "فينوماستيك مطفي سطل كبير", pack_id: "k-j18" }],
+  aiEnabled: false,
+};
+
+/** His price quote "read" (the preview's review dialog): a saved name, a guess, one to pick. */
+export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quote-import").QuoteRead = {
+  path: "00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000001.pdf",
+  draft: {
+    supplier_name: "مؤسسة الدهانات الحديثة",
+    supplier_vat: "310000000000003",
+    quote_date: "2026-11-25",
+    valid_until: "2026-12-10",
+    prices_include_vat: false,
+    lines: [
+      { description: "فينوماستيك مطفي سطل كبير", unit: "سطل", price: 158 },
+      { description: "الجزيرة دهان جدران 18 لتر", unit: "سطل", price: 150 },
+      { description: "فينوماستيك جالون", unit: "جالون", price: 42 },
+    ],
+    unclear_fields: ["lines[2].price"],
+  },
+  matches: [
+    { packId: "k-j18", how: "saved", choices: ["k-j18"] },
+    { packId: "k-z18", how: "guess", choices: ["k-z18"] },
+    { packId: null, how: null, choices: ["k-j18", "k-j4"] },
+  ],
 };
 
 /** A recorded purchase's invoice offering the supplier's new prices (the purchase preview). */

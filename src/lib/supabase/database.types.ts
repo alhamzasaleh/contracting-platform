@@ -336,6 +336,8 @@ export type ProductPriceRow = OrgRow & {
   purchase_id?: string | null;
   /** the invoice line a price was taken from */
   purchase_line_id?: string | null;
+  /** a supplier quote's last valid day */
+  valid_until?: string | null;
   document_path?: string | null;
   note?: string | null;
 };
@@ -353,7 +355,11 @@ export type ProductCurrentPriceRow = {
   source_kind: PriceSourceKind;
   purchase_id: string | null;
   created_at: string;
+  /** a supplier quote's last valid day */
+  valid_until?: string | null;
+  document_path?: string | null;
 };
+export type SupplierAliasRow = { id: string; organization_id: string; supplier_id: string; alias: string; alias_key: string; pack_id: string; created_at: string; created_by: string | null; updated_at: string };
 export type PackPreferredSupplierRow = {
   pack_id: string;
   organization_id: string;
@@ -911,6 +917,7 @@ export type Database = {
       product_packs: Table<ProductPackRow>;
       product_prices: Table<ProductPriceRow>;
       pack_preferred_suppliers: Table<PackPreferredSupplierRow>;
+      supplier_aliases: Table<SupplierAliasRow>;
       systems: Table<SystemRow>;
       system_variants: Table<SystemVariantRow>;
       system_components: Table<SystemComponentRow>;

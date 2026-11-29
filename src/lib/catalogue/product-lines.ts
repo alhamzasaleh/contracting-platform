@@ -24,6 +24,10 @@ export type PackPrice = {
   vat_included?: boolean;
   source_kind?: "manual" | "invoice" | "supplier_quote";
   since: string;
+  /** a supplier quote's last valid day (warn after it, never block) */
+  valid_until?: string | null;
+  /** the quote's file is kept (opens through /api/supplier-docs/<price id>) */
+  has_doc?: boolean;
 };
 
 export type LinePack = {

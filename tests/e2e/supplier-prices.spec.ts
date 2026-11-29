@@ -90,8 +90,37 @@ test("material page: the price analysis per pack (period, lowest / highest / ave
 
 test("the old-prices reminder opens the list filtered to them", async ({ page }) => {
   await page.goto("/dev/preview/catalogue/products?stale=1");
-  await expect(page.getByTestId("stale-filter")).toContainText("ما تحدّث سعرها من أكثر من 90 يوم");
+  await expect(page.getByTestId("stale-filter")).toContainText("مواد سعرها أقدم من 90 يوم أو انتهى عرض المورد");
   await page.getByRole("link", { name: "عرض كل المواد" }).click();
   await expect(page).toHaveURL(/\/catalogue\/products$/);
   await expect(page.getByTestId("stale-filter")).toHaveCount(0);
+});
+
+/** Batch 3: a supplier's quote read by AI, his saved names, validity, asking for prices. */
+test("supplier page: read his quote, review each line, remember his names", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/suppliers/SU-2026-001");
+  // ask for prices from the owner's own WhatsApp, listing what he sells
+  const wa = page.getByRole("link", { name: "اطلب أسعار بالواتساب" });
+  await expect(wa).toHaveAttribute("href", /^https:\/\/wa\.me\/966551112233\?text=/);
+  expect(decodeURIComponent((await wa.getAttribute("href"))!)).toContain("دهان جدران داخلي مطفي");
+  // a quote price past its validity is warned, not hidden
+  await expect(page.getByText(/انتهى العرض/)).toBeVisible();
+  // his saved names
+  await expect(page.getByTestId("supplier-aliases")).toContainText("فينوماستيك مطفي سطل كبير");
+  await page.getByRole("button", { name: "قراءة عرض سعر" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  const lines = dialog.getByTestId("quote-lines").locator("li");
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0).getByText("اسم محفوظ")).toBeVisible();
+  await expect(lines.nth(1).getByText("اقتراح")).toBeVisible();
+  // the third line has no pack yet: not ticked until the owner picks one
+  await expect(lines.nth(2).getByRole("checkbox").first()).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "اعتماد 2 من الأسعار" })).toBeEnabled();
+  await lines.nth(2).getByRole("combobox").selectOption("k-j4");
+  await expect(dialog.getByRole("button", { name: "اعتماد 3 من الأسعار" })).toBeEnabled();
+  // the same material twice is refused before sending
+  await lines.nth(2).getByRole("combobox").selectOption("k-j18");
+  await expect(dialog.getByText("نفس المادة مختارة لسطرين")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /اعتماد/ })).toBeDisabled();
 });

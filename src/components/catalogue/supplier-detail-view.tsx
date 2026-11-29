@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, History, Plus, Star } from "lucide-react";
+import { ArrowRight, History, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -18,11 +18,30 @@ import type { SupplierPageData } from "@/lib/data/supplier-prices";
 import { displayPhone } from "@/components/clients/clients-view";
 import { SourceText } from "./material-detail-view";
 import { SwitchField } from "./services-view";
+import { SupplierQuoteImport, type QuoteRead } from "./supplier-quote-import";
+import { WhatsAppButton } from "@/components/whatsapp-button";
 
 type Act = (i: Record<string, unknown>) => Promise<ActionResult>;
 
 /** /catalogue/suppliers/<SU-…>: what he sells now and at what price, his price history, and adding / updating a price. */
-export function SupplierDetailView({ data, actions, base = "" }: { data: SupplierPageData; actions?: { addPrice?: Act; setPreferred?: Act }; base?: string }) {
+export function SupplierDetailView({
+  data,
+  actions,
+  base = "",
+  quoteSample,
+}: {
+  data: SupplierPageData;
+  actions?: {
+    addPrice?: Act;
+    setPreferred?: Act;
+    readQuote?: (fd: FormData) => Promise<ActionResult<QuoteRead>>;
+    applyQuote?: (i: Record<string, unknown>) => Promise<ActionResult<{ count: number }>>;
+    deleteAlias?: Act;
+  };
+  base?: string;
+  /** design preview only: the quote "read" without the AI */
+  quoteSample?: QuoteRead;
+}) {
   const t = useTranslations("catalogue");
   const tc = useTranslations("common");
   const { fmt } = useFormatter();
@@ -107,6 +126,22 @@ export function SupplierDetailView({ data, actions, base = "" }: { data: Supplie
         <h2 className="flex flex-wrap items-center gap-2 text-[22px] font-bold">
           {s.name} {!s.is_active && <Badge tone="warning">{t("inactive")}</Badge>}
         </h2>
+        <div className="mt-1 flex flex-wrap gap-2 print:hidden">
+          {s.phone && (
+            <WhatsAppButton
+              phone={s.phone}
+              label={t("waAskPrices")}
+              text={
+                data.items.length
+                  ? t("waPriceRequest", { name: s.contact_name || s.name, items: data.items.slice(0, 25).map((it) => `- ${packText(it)}`).join("\n") })
+                  : t("waPriceRequestAny", { name: s.contact_name || s.name })
+              }
+            />
+          )}
+          {data.canManage && data.packs.length > 0 && (data.aiEnabled || quoteSample) && (
+            <SupplierQuoteImport supplierId={s.id} supplierName={s.name} packs={data.packs} read={actions?.readQuote} apply={actions?.applyQuote} sample={quoteSample} />
+          )}
+        </div>
         <p className="flex flex-wrap gap-x-3 text-[14px] text-muted-foreground">
           {s.contact_name && <span>{s.contact_name}</span>}
           {s.phone && <span className="ltr-inline font-latin">{displayPhone(s.phone)}</span>}
@@ -154,7 +189,7 @@ export function SupplierDetailView({ data, actions, base = "" }: { data: Supplie
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
                     <span>
-                      {fmt.date(it.since)} · <SourceText row={{ source: it.source, purchase: it.purchase ?? null }} base={base} />
+                      {fmt.date(it.since)} · <SourceText row={{ source: it.source, purchase: it.purchase ?? null, id: it.price_id, has_doc: it.has_doc, valid_until: it.valid_until }} base={base} />
                       {it.gross > it.cheapest && <> · {t("cheaperElsewhere", { v: fmt.money(it.gross - it.cheapest) })}</>}
                       {it.gross <= it.cheapest && <> · {t("cheapestNow")}</>}
                     </span>
@@ -194,6 +229,33 @@ export function SupplierDetailView({ data, actions, base = "" }: { data: Supplie
           )}
         </CardContent>
       </Card>
+      {data.canSeeCosts !== false && (data.aliases?.length ?? 0) > 0 && (
+        <Card data-testid="supplier-aliases">
+          <CardHeader>
+            <CardTitle>{t("aliasesTitle")}</CardTitle>
+            <p className="text-[13px] text-muted-foreground">{t("aliasesHint")}</p>
+          </CardHeader>
+          <CardContent className="px-0 sm:px-0">
+            <ul className="divide-y divide-border text-[14px]">
+              {data.aliases!.map((a) => {
+                const k = data.packs.find((x) => x.pack_id === a.pack_id);
+                return (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2.5">
+                    <span className="min-w-0">
+                      {t("aliasRow", { alias: a.alias, pack: k ? packText(k) : "—" })}
+                    </span>
+                    {data.canManage && (
+                      <Button size="sm" variant="ghost" className="text-danger" aria-label={t("aliasForget")} onClick={() => run(actions?.deleteAlias && (() => actions.deleteAlias!({ id: a.id })))}>
+                        <Trash2 /> {t("aliasForget")}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
       {dialog()}
     </div>
   );

@@ -486,7 +486,7 @@ export function draftRows(
 }
 
 /** Loose name key: spaces/punctuation out, Arabic letter variants and Latin case folded. */
-const nameKey = (s: string) =>
+export const nameKey = (s: string) =>
   s
     .toLowerCase()
     .replace(/[أإآٱ]/g, "ا")

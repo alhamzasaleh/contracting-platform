@@ -15,6 +15,8 @@ type CurrentPriceRow = {
   id: string | null;
   product_id: string;
   pack_id: string | null;
+  valid_until?: string | null;
+  document_path?: string | null;
   supplier_id: string | null;
   unit_price: number;
   price_net: number | null;
@@ -35,7 +37,7 @@ export async function loadProducts(session: SessionContext) {
     supabase.from("equivalence_groups").select("id, role, name").eq("organization_id", orgId).order("name"),
     supabase.from("suppliers").select("id, name, is_active").eq("organization_id", orgId).order("name"),
     seeCosts
-      ? supabase.from("product_current_prices").select("id, product_id, pack_id, supplier_id, unit_price, price_net, vat_included, source_kind, effective_from").eq("organization_id", orgId)
+      ? supabase.from("product_current_prices").select("id, product_id, pack_id, supplier_id, unit_price, price_net, vat_included, source_kind, effective_from, valid_until, document_path").eq("organization_id", orgId)
       : Promise.resolve({ data: [] as CurrentPriceRow[] }),
     seeCosts
       ? supabase.from("pack_preferred_suppliers").select("pack_id, supplier_id").eq("organization_id", orgId)
@@ -84,6 +86,8 @@ export async function loadProducts(session: SessionContext) {
               vat_included: x.vat_included ?? true,
               source_kind: x.source_kind ?? "manual",
               since: x.effective_from,
+              valid_until: x.valid_until ?? null,
+              has_doc: !!x.document_path,
             }))
             .sort((a, b) => a.unit_price - b.unit_price);
           const preferredId = preferredOf.get(k.id) ?? null;

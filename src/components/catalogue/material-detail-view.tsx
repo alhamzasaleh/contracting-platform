@@ -18,6 +18,7 @@ import type { ActionResult } from "@/lib/actions";
 import type { LineBrand, LinePack } from "@/lib/catalogue/product-lines";
 import { brandCoverage } from "@/lib/catalogue/product-lines";
 import { costPerM2, priceOfUnit } from "@/lib/catalogue/supplier-price";
+import { quoteExpired } from "@/lib/catalogue/price-analysis";
 import type { MaterialPageData, PriceHistoryRow } from "@/lib/data/supplier-prices";
 import { SwitchField } from "./services-view";
 
@@ -258,7 +259,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
                                 )}
                                 {used && !preferred && <Badge tone="success">{t(`source_${k.pick?.source ?? "cheapest"}`)}</Badge>}
                                 <span className="text-[12px] text-muted-foreground">
-                                  {fmt.date(p.since)} · {t(`priceSource_${p.source_kind ?? "manual"}`)}
+                                  {fmt.date(p.since)} · <SourceText row={{ source: p.source_kind ?? "manual", purchase: null, id: p.id, has_doc: p.has_doc, valid_until: p.valid_until }} base={base} />
                                 </span>
                               </span>
                               <span className="flex items-center gap-2">
@@ -297,6 +298,19 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
   );
 }
 
+/** «صالح حتى …» / «انتهى عرضه» (a warning — the price still counts) */
+export function QuoteValidity({ until, fmt }: { until: string; fmt: ReturnType<typeof useFormatter>["fmt"] }) {
+  const t = useTranslations("catalogue");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  return quoteExpired({ valid_until: until }, today) ? (
+    <Badge tone="warning" className="ms-1">
+      {t("quoteExpired", { d: fmt.date(until) })}
+    </Badge>
+  ) : (
+    <span> · {t("quoteValidUntil", { d: fmt.date(until) })}</span>
+  );
+}
+
 function SupplierLink({ id, name, suppliers, base }: { id: string; name: string; suppliers: { id: string; number: string }[]; base: string }) {
   const s = suppliers.find((x) => x.id === id);
   return s ? (
@@ -308,9 +322,23 @@ function SupplierLink({ id, name, suppliers, base }: { id: string; name: string;
   );
 }
 
-/** «كتبته» / «فاتورة PO-…» (links to the purchase) / «عرض أسعار المورد» */
-export function SourceText({ row, base = "" }: { row: Pick<PriceHistoryRow, "source" | "purchase">; base?: string }) {
+/** «كتبته» / «فاتورة PO-…» (links to the purchase) / «عرض أسعار المورد» (+ its file and validity) */
+export function SourceText({ row, base = "" }: { row: Pick<PriceHistoryRow, "source" | "purchase"> & { id?: string | null; has_doc?: boolean; valid_until?: string | null }; base?: string }) {
   const t = useTranslations("catalogue");
+  const { fmt } = useFormatter();
+  if (row.source === "supplier_quote")
+    return (
+      <>
+        {row.id && row.has_doc && !base ? (
+          <a href={`/api/supplier-docs/${row.id}`} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:underline">
+            {t("priceSource_supplier_quote")}
+          </a>
+        ) : (
+          t("priceSource_supplier_quote")
+        )}
+        {row.valid_until && <QuoteValidity until={row.valid_until} fmt={fmt} />}
+      </>
+    );
   if (row.source === "invoice" && row.purchase)
     return (
       <>

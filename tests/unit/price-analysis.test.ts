@@ -181,3 +181,11 @@ describe("the date an invoice's prices take", () => {
     expect(invoicePriceDate(null, null, now)).toBe("2026-11-29");
   });
 });
+
+describe("a supplier quote past its validity", () => {
+  it("counts as an old price when it's the newest", () => {
+    const lines = [{ id: "q", brands: [{ packs: [{ prices: [{ since: "2026-11-20", valid_until: "2026-11-27" }] }] }] }];
+    expect([...staleLineIds(lines, 90, "2026-11-29")]).toEqual(["q"]);
+    expect([...staleLineIds(lines, 90, "2026-11-27")]).toEqual([]);
+  });
+});

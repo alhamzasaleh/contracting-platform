@@ -247,14 +247,17 @@ export type SupplierComparison = ReturnType<typeof supplierComparison>;
 
 // --- Prices nobody updated ---------------------------------------------------------------
 
-/** a pack whose newest price (any supplier) is older than `days` — the reminder's list */
-export function packIsStale(prices: readonly { since: string }[], days: number, today: string): boolean {
+/** a pack whose newest price (any supplier) is older than `days`, or is a quote past its validity — the reminder's list */
+export function packIsStale(prices: readonly { since: string; valid_until?: string | null }[], days: number, today: string): boolean {
   if (!prices.length) return false;
-  const newest = prices.reduce((m, p) => (p.since > m ? p.since : m), prices[0].since);
-  return newest < addDays(today, -days);
+  const newest = prices.reduce((m, p) => (p.since > m.since ? p : m), prices[0]);
+  return newest.since < addDays(today, -days) || (!!newest.valid_until && newest.valid_until < today);
 }
 
+/** a supplier quote's price after its last valid day (warned, still usable) */
+export const quoteExpired = (p: { valid_until?: string | null }, today: string) => !!p.valid_until && p.valid_until < today;
+
 /** lines with at least one stale pack */
-export function staleLineIds(lines: readonly { id: string | null; brands: readonly { packs: readonly { prices: readonly { since: string }[] }[] }[] }[], days: number, today: string): Set<string> {
+export function staleLineIds(lines: readonly { id: string | null; brands: readonly { packs: readonly { prices: readonly { since: string; valid_until?: string | null }[] }[] }[] }[], days: number, today: string): Set<string> {
   return new Set(lines.filter((l) => l.id && l.brands.some((b) => b.packs.some((k) => packIsStale(k.prices, days, today)))).map((l) => l.id!));
 }

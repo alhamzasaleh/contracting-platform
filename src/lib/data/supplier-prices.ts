@@ -1,4 +1,5 @@
 import "server-only";
+import { aiConfigured } from "@/lib/ai/invoice";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import type { ProductLine } from "@/lib/catalogue/product-lines";
@@ -24,6 +25,10 @@ export type PriceHistoryRow = {
   purchase: string | null;
   note: string | null;
   created_at: string;
+  /** a supplier quote's last valid day */
+  valid_until?: string | null;
+  /** the quote's file is kept (/api/supplier-docs/<id>) */
+  has_doc?: boolean;
 };
 
 export type MaterialPageData = {
@@ -56,6 +61,10 @@ export type SupplierPageData = {
     source: PriceSourceKind;
     /** the purchase (PO-) an invoice price came from */
     purchase?: string | null;
+    /** the price row (opens its quote file) */
+    price_id?: string | null;
+    valid_until?: string | null;
+    has_doc?: boolean;
     preferred: boolean;
     /** the cheapest current price of this pack among all suppliers (to compare) */
     cheapest: number;
@@ -66,6 +75,10 @@ export type SupplierPageData = {
   canManage: boolean;
   /** without costs.view his prices are hidden (said, not shown as «sells nothing») */
   canSeeCosts?: boolean;
+  /** his own names for our packs, remembered from his quotes (costs.view) */
+  aliases?: { id: string; alias: string; pack_id: string }[];
+  /** the AI can read a quote (the key is set) */
+  aiEnabled?: boolean;
 };
 
 type RawHistory = {
@@ -80,12 +93,14 @@ type RawHistory = {
   purchase_id: string | null;
   note: string | null;
   created_at: string;
+  valid_until: string | null;
+  document_path: string | null;
 };
 
 async function historyRows(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, filter: { packs?: string[]; supplier?: string }) {
   let q = supabase
     .from("product_prices")
-    .select("id, pack_id, supplier_id, unit_price, price_net, vat_included, effective_from, source_kind, purchase_id, note, created_at")
+    .select("id, pack_id, supplier_id, unit_price, price_net, vat_included, effective_from, source_kind, purchase_id, note, created_at, valid_until, document_path")
     .eq("organization_id", orgId)
     .order("effective_from", { ascending: false })
     .order("created_at", { ascending: false })
@@ -117,6 +132,8 @@ async function historyRows(supabase: Awaited<ReturnType<typeof createClient>>, o
       purchase: r.purchase_id ? (pn.get(r.purchase_id) ?? null) : null,
       note: r.note,
       created_at: r.created_at,
+      valid_until: r.valid_until,
+      has_doc: !!r.document_path,
     }));
 }
 
@@ -165,10 +182,11 @@ export async function loadSupplierPage(session: SessionContext, number: string):
     .maybeSingle();
   if (!s) notFound();
   if (!can(session, "costs.view")) return { supplier: s, items: [], history: [], packs: [], canManage: false, canSeeCosts: false };
-  const [{ lines }, history, { data: groups }] = await Promise.all([
+  const [{ lines }, history, { data: groups }, { data: aliases }] = await Promise.all([
     loadProductLines(session),
     historyRows(supabase, orgId, { supplier: s.id }),
     supabase.from("equivalence_groups").select("id, number").eq("organization_id", orgId),
+    supabase.from("supplier_aliases").select("id, alias, pack_id").eq("supplier_id", s.id).order("alias"),
   ]);
   const lineNumber = new Map((groups ?? []).map((x) => [x.id, x.number]));
   const items: SupplierPageData["items"] = [];
@@ -193,13 +211,16 @@ export async function loadSupplierPage(session: SessionContext, number: string):
           since: mine.since,
           source: mine.source_kind ?? "manual",
           purchase: history.find((h) => h.pack_id === k.id && h.since === mine.since && h.source === (mine.source_kind ?? "manual"))?.purchase ?? null,
+          price_id: mine.id ?? null,
+          valid_until: mine.valid_until ?? null,
+          has_doc: !!mine.has_doc,
           preferred: k.preferred_supplier_id === s.id,
           cheapest: Math.min(...k.prices.map((p) => p.unit_price)),
         });
       }
     }
   }
-  return { supplier: s, items, history, packs, canManage: can(session, "catalogue.manage"), canSeeCosts: true };
+  return { supplier: s, items, history, packs, canManage: can(session, "catalogue.manage"), canSeeCosts: true, aliases: aliases ?? [], aiEnabled: aiConfigured() };
 }
 
 // --- A purchase invoice → price-update offers (owner, Nov 2026) --------------------------

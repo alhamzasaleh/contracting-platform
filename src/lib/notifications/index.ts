@@ -72,7 +72,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
         ? `${s("supplier")} أرخص من المورد المفضّل في ${s("material")} (${packSize(p)}): ${money(p.to)} بدل ${money(p.from)} — ${s("percent")}%`
         : `${s("supplier")} سعره أقل من المعتاد في ${s("material")} (${packSize(p)}): ${money(p.to)} والمعتاد ${money(p.from)}`;
     case "price_stale":
-      return `${s("count")} من أسعار المواد ما تحدّثت من أكثر من ${s("days")} يوم — راجعها`;
+      return `${s("count")} من المواد أسعارها قديمة (أكثر من ${s("days")} يوم) أو انتهى عرض المورد — راجعها`;
     case "quote_price_rise":
       return `عرض السعر ${s("number")} محسوب على ${money(p.from)} لـ ${s("material")} (${packSize(p)}) والسعر الحين ${money(p.to)} — ${s("percent")}%`;
     case "measurement_waiting":

@@ -12,15 +12,17 @@ import { num, optionalNum, optionalText } from "@/lib/validation/numbers";
 import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
+import { readSupplierQuote } from "@/lib/ai/supplier-quote";
+import { aliasKey, cleanQuoteDraft, matchQuoteLines, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
 
-type Ctx = { orgId: string; supabase: Awaited<ReturnType<typeof createClient>> };
+type Ctx = { orgId: string; userId: string; supabase: Awaited<ReturnType<typeof createClient>> };
 
 async function authorize(...perms: Permission[]): Promise<Ctx | ActionResult> {
   const session = await getSession();
   if (!perms.every((p) => can(session, p))) return { ok: false, error: "noAccess" };
-  return { orgId: session.organization.id, supabase: await createClient() };
+  return { orgId: session.organization.id, userId: session.userId, supabase: await createClient() };
 }
 const isCtx = (x: Ctx | ActionResult): x is Ctx => "orgId" in x;
 
@@ -600,4 +602,140 @@ export async function deleteBrandRow(input: unknown): Promise<ActionResult> {
   if (error) return dbError(error)!;
   if (!data?.length) return { ok: false, error: "noAccess" };
   return done();
+}
+
+// --- Supplier quotes read by AI, and the supplier's saved names (batch 3) --------------------
+
+export type SupplierQuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[] };
+
+/**
+ * A supplier's price quote (PDF / photo, ≤ 4 MB): kept in the private supplier-docs folder and
+ * read into a draft with each line matched to one of our packs (catalogue.manage + costs.view).
+ * Nothing becomes a price here.
+ */
+export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<SupplierQuoteRead>> {
+  const ctx = await authorize("catalogue.manage", "costs.view");
+  if (!isCtx(ctx)) return ctx;
+  const supplierId = z.uuid().safeParse(fd.get("supplier_id"));
+  if (!supplierId.success) return { ok: false, error: "invalid" };
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "fileMissing" };
+  if (file.size > 4 * 1024 * 1024) return { ok: false, error: "fileTooLarge" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const at = (sig: number[], o = 0) => sig.every((x, i) => bytes[o + i] === x);
+  const type = at([0x25, 0x50, 0x44, 0x46]) ? "application/pdf"
+    : at([0xff, 0xd8, 0xff]) ? "image/jpeg"
+    : at([0x89, 0x50, 0x4e, 0x47]) ? "image/png"
+    : at([0x52, 0x49, 0x46, 0x46]) && at([0x57, 0x45, 0x42, 0x50], 8) ? "image/webp"
+    : null;
+  if (!type) return { ok: false, error: "fileType" };
+  const { data: supplier } = await ctx.supabase.from("suppliers").select("id").eq("organization_id", ctx.orgId).eq("id", supplierId.data).maybeSingle();
+  if (!supplier) return { ok: false, error: "invalid" };
+  const limit = await rateLimit(`ai:supplier-quote:${ctx.userId}`, 30, 3600);
+  if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "aiFailed" };
+  const ext = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[type];
+  const path = `${ctx.orgId}/${crypto.randomUUID()}.${ext}`;
+  const { error: upErr } = await ctx.supabase.storage.from("supplier-docs").upload(path, bytes, { contentType: type, upsert: false });
+  if (upErr) {
+    console.error("[catalogue] supplier quote upload failed");
+    return { ok: false, error: "error" };
+  }
+  const r = await readSupplierQuote(bytes, type);
+  if (!r.ok) return { ok: false, error: r.error };
+  const draft = cleanQuoteDraft(r.draft);
+  const [{ data: aliases }, packs] = await Promise.all([
+    ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id),
+    loadPackRefs(ctx.supabase, ctx.orgId),
+  ]);
+  return { ok: true, data: { path, draft, matches: matchQuoteLines(draft.lines, { aliases: aliases ?? [], packs }) } };
+}
+
+/** every pack with its line / brand names (matching and the review's pick list) */
+async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string): Promise<PackRef[]> {
+  const [{ data: packs }, { data: products }, { data: groups }, { data: brands }] = await Promise.all([
+    supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId),
+    supabase.from("products").select("id, name, equivalence_group_id, brand_id").eq("organization_id", orgId),
+    supabase.from("equivalence_groups").select("id, name").eq("organization_id", orgId),
+    supabase.from("brands").select("id, name").eq("organization_id", orgId),
+  ]);
+  const product = new Map((products ?? []).map((p) => [p.id, p]));
+  const group = new Map((groups ?? []).map((g) => [g.id, g.name]));
+  const brand = new Map((brands ?? []).map((b) => [b.id, b.name]));
+  return (packs ?? []).flatMap((k) => {
+    const p = product.get(k.product_id);
+    if (!p) return [];
+    return [{ id: k.id, line: (p.equivalence_group_id && group.get(p.equivalence_group_id)) || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, size: Number(k.size), label: k.label }];
+  });
+}
+
+const quoteApplySchema = z
+  .object({
+    supplier_id: z.uuid(),
+    path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/).nullable(),
+    quote_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+    vat_included: z.boolean(),
+    lines: z
+      .array(z.object({ pack_id: z.uuid(), price: z.number().positive().max(1_000_000), alias: z.string().trim().min(1).max(300).nullable() }).strict())
+      .min(1)
+      .max(200),
+  })
+  .strict();
+
+/**
+ * The ticked lines of a supplier's quote become his prices (source «عرض سعر مورد», with the
+ * document and validity), and each line's name is remembered for this supplier when asked.
+ */
+export async function applySupplierQuote(input: unknown): Promise<ActionResult<{ count: number }>> {
+  const ctx = await authorize("catalogue.manage", "costs.view");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = quoteApplySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const v = parsed.data;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  if (v.quote_date > today) return { ok: false, error: "invalid", fieldErrors: { quote_date: "futureDate" } };
+  if (v.valid_until && v.valid_until < v.quote_date) return { ok: false, error: "invalid", fieldErrors: { valid_until: "beforeQuote" } };
+  if (v.path && !v.path.startsWith(`${ctx.orgId}/`)) return { ok: false, error: "invalid" };
+  const packIds = [...new Set(v.lines.map((l) => l.pack_id))];
+  if (packIds.length !== v.lines.length) return { ok: false, error: "quotePackTwice" };
+  const [{ data: supplier }, { data: packs }] = await Promise.all([
+    ctx.supabase.from("suppliers").select("id").eq("organization_id", ctx.orgId).eq("id", v.supplier_id).maybeSingle(),
+    ctx.supabase.from("product_packs").select("id, product_id").eq("organization_id", ctx.orgId).in("id", packIds),
+  ]);
+  if (!supplier || (packs ?? []).length !== packIds.length) return { ok: false, error: "invalid" };
+  const productOf = new Map((packs ?? []).map((k) => [k.id, k.product_id]));
+  const { error } = await ctx.supabase.from("product_prices").insert(
+    v.lines.map((l) => ({
+      organization_id: ctx.orgId,
+      product_id: productOf.get(l.pack_id)!,
+      pack_id: l.pack_id,
+      supplier_id: v.supplier_id,
+      unit_price: l.price,
+      vat_included: v.vat_included,
+      effective_from: v.quote_date,
+      source_kind: "supplier_quote" as const,
+      document_path: v.path,
+      valid_until: v.valid_until,
+    })),
+  );
+  const bad = dbError(error);
+  if (bad) return bad;
+  const aliases = v.lines.filter((l) => l.alias).map((l) => ({ organization_id: ctx.orgId, supplier_id: v.supplier_id, alias: l.alias!, alias_key: aliasKey(l.alias!), pack_id: l.pack_id }));
+  const unique = [...new Map(aliases.filter((a) => a.alias_key).map((a) => [a.alias_key, a])).values()];
+  if (unique.length) {
+    const { error: aErr } = await ctx.supabase.from("supplier_aliases").upsert(unique, { onConflict: "supplier_id,alias_key" });
+    if (aErr) console.error("[catalogue] supplier aliases failed", { code: aErr.code });
+  }
+  revalidatePath("/catalogue", "layout");
+  return { ok: true, data: { count: v.lines.length } };
+}
+
+/** Forgets one of the supplier's saved names. */
+export async function deleteSupplierAlias(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize("catalogue.manage", "costs.view");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ id: z.uuid() }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { error } = await ctx.supabase.from("supplier_aliases").delete().eq("id", parsed.data.id).eq("organization_id", ctx.orgId);
+  return dbError(error) ?? done();
 }
