@@ -196,6 +196,8 @@ export type QuoteDetail = {
     cost: number; costWithContingency: number; marginPercent: number; lines: Line[]; purchaseList: PurchaseItem[]; reward?: { name: string; percent: number; amount: number } | null;
     /** the purchase list against today's supplier prices */
     suppliers?: SupplierComparison | null;
+    /** catalogue.view: supplier names in the comparison open their pages */
+    supplierLinks?: boolean;
   } | null;
   approvals: { id: string; kind: string; status: string; details: Record<string, unknown>; decided_at: string | null; decision_note: string | null }[];
   canManage: boolean;
@@ -206,7 +208,7 @@ export type QuoteDetail = {
   /** the client's answer on his page (one link for every stage) */
   clientDecision?: { decision: QuoteDecision; at: string; name: string | null; note: string | null; version: number | null; ip: string | null } | null;
   /** the quote's client-page link (issued from the quote; then it follows the contract made from it) */
-  link?: { active: boolean; expires_at: string | null; open_count: number; last_opened_at: string | null; onContract: boolean };
+  link?: { active: boolean; expires_at: string | null; open_count: number; last_opened_at: string | null; first_seen_at?: string | null; onContract: boolean };
   /** the owner may delete it (public.delete_quote); anyContract = a contract of any status, cancelled included */
   canDelete?: boolean;
   anyContract?: boolean;
@@ -224,7 +226,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     supabase.from("quote_versions").select("id, version, total, created_at, client_view, notes, estimated, quantities").eq("quote_id", q.id).order("version", { ascending: false }),
     supabase.from("approvals").select("id, kind, status, details, decided_at, decision_note").eq("entity", "quote").eq("entity_id", q.id).order("created_at", { ascending: false }),
     supabase.from("contracts").select("number, status").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle(),
-    supabase.from("client_portal_links").select("contract_id, expires_at, revoked_at, open_count, last_opened_at").eq("quote_id", q.id).order("created_at", { ascending: false }),
+    supabase.from("client_portal_links").select("contract_id, expires_at, revoked_at, open_count, last_opened_at, first_seen_at").eq("quote_id", q.id).order("created_at", { ascending: false }),
     owner ? rows(supabase.from("contracts").select("id").eq("quote_id", q.id).limit(1)) : Promise.resolve([] as { id: string }[]),
   ]);
   const activeLink = (links ?? []).find((l) => !l.revoked_at && new Date(l.expires_at) > new Date());
@@ -241,6 +243,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
         cost: n(c.cost), costWithContingency: n(c.cost_with_contingency), marginPercent: n(c.margin_percent), lines: c.lines as unknown as Line[], purchaseList: c.purchase_list as unknown as PurchaseItem[],
         reward: c.marketer_id && n(c.commission_percent) > 0 ? { name: partner?.name ?? "—", percent: n(c.commission_percent), amount: n(c.commission_amount) } : null,
         suppliers,
+        supplierLinks: can(session, "catalogue.view"),
       };
   }
   return {
@@ -265,7 +268,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     clientDecision: q.client_decision && q.client_decided_at
       ? { decision: q.client_decision, at: q.client_decided_at, name: q.client_name ?? null, note: q.client_note ?? null, version: q.client_version ?? null, ip: q.client_ip ?? null }
       : null,
-    link: { active: !!activeLink, expires_at: activeLink?.expires_at ?? null, open_count: activeLink?.open_count ?? 0, last_opened_at: activeLink?.last_opened_at ?? null, onContract: !!activeLink?.contract_id },
+    link: { active: !!activeLink, expires_at: activeLink?.expires_at ?? null, open_count: activeLink?.open_count ?? 0, last_opened_at: activeLink?.last_opened_at ?? null, first_seen_at: activeLink?.first_seen_at ?? null, onContract: !!activeLink?.contract_id },
     canDelete: owner,
     ...(owner ? { anyContract: allContracts.length > 0 } : {}),
   };

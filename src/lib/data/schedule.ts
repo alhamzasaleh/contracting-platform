@@ -16,6 +16,8 @@ export type ScheduleData = {
   entries: ScheduleEntry[];
   projects: ScheduleProject[];
   canManage: boolean;
+  /** where a project opens for this viewer (projectHref): contract (quotes.view), else project page (projects.view) */
+  links?: { contracts: boolean; projects: boolean };
 };
 
 /** Teams, bookings and active projects (contracts) for the schedule. */
@@ -53,6 +55,7 @@ export async function loadSchedule(session: SessionContext): Promise<ScheduleDat
       })
       .filter((p) => p.end >= since),
     canManage: can(session, "schedule.manage"),
+    links: { contracts: can(session, "quotes.view"), projects: can(session, "projects.view") },
   };
 }
 

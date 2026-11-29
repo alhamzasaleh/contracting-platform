@@ -2,7 +2,7 @@
 import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
-import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
+import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -221,6 +221,13 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                 </Link>
               </Button>
             )}
+            {data.surveyHref && (
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`${base}${data.surveyHref}`} data-testid="project-survey">
+                  <Ruler /> {t("openSurvey")}
+                </Link>
+              </Button>
+            )}
             {data.canViewContract && (
               <Button asChild variant="secondary" size="sm">
                 <Link href={`${base}/print/contracts/${data.contract.number}/materials`} target="_blank">
@@ -426,6 +433,24 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
               </section>
             );
           })()}
+
+          {/* the accepted additional works: their documents (the print page needs quotes.view) */}
+          {data.canViewContract && (data.addenda ?? []).length > 0 && (
+            <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="project-addenda">
+              <p className="text-[15px] font-bold">{t("addendaDocs")}</p>
+              <ul className="grid gap-1.5">
+                {data.addenda!.map((a) => (
+                  <li key={a.number}>
+                    <Link href={`${base}/print/addenda/${a.number}`} target="_blank" className="flex flex-wrap items-center gap-2 hover:text-primary">
+                      <DocNo className="font-bold">{a.number}</DocNo>
+                      <span>{a.title}</span>
+                      <span className="text-muted-foreground">{t("addendumDays", { n: a.extra_days })}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* subcontractors on this project (purchases.view) */}
           {!!data.subcontractors?.length && (

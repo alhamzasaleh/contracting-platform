@@ -79,6 +79,8 @@ export type SupplierPageData = {
   aliases?: { id: string; alias: string; pack_id: string }[];
   /** the AI can read a quote (the key is set) */
   aiEnabled?: boolean;
+  /** purchases.view: his purchases and what is still owed to him (recorded, not paid) */
+  purchases?: { count: number; unpaidCount: number; unpaidTotal: number } | null;
 };
 
 type RawHistory = {
@@ -181,12 +183,25 @@ export async function loadSupplierPage(session: SessionContext, number: string):
     .eq("number", number)
     .maybeSingle();
   if (!s) notFound();
-  if (!can(session, "costs.view")) return { supplier: s, items: [], history: [], packs: [], canManage: false, canSeeCosts: false };
-  const [{ lines }, history, { data: groups }, { data: aliases }] = await Promise.all([
+  // his purchases (purchases.view): how many, and what is recorded but not paid to him yet
+  // the count matches the list it opens (every status, like /purchases?supplier=); counted in the database, never cut at a row limit
+  const purchasesP = can(session, "purchases.view")
+    ? Promise.all([
+        supabase.from("purchases").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("supplier_id", s.id),
+        supabase.from("purchases").select("total").eq("organization_id", orgId).eq("supplier_id", s.id).eq("status", "recorded").is("paid_on", null).limit(10000),
+      ]).then(([all, unpaid]) => {
+        if (all.error || unpaid.error) return null;
+        const rows = unpaid.data ?? [];
+        return { count: all.count ?? 0, unpaidCount: rows.length, unpaidTotal: Math.round(rows.reduce((t, p) => t + Number(p.total ?? 0), 0) * 100) / 100 };
+      })
+    : Promise.resolve(null);
+  if (!can(session, "costs.view")) return { supplier: s, items: [], history: [], packs: [], canManage: false, canSeeCosts: false, purchases: await purchasesP };
+  const [{ lines }, history, { data: groups }, { data: aliases }, purchases] = await Promise.all([
     loadProductLines(session),
     historyRows(supabase, orgId, { supplier: s.id }),
     supabase.from("equivalence_groups").select("id, number").eq("organization_id", orgId),
     supabase.from("supplier_aliases").select("id, alias, pack_id").eq("supplier_id", s.id).order("alias"),
+    purchasesP,
   ]);
   const lineNumber = new Map((groups ?? []).map((x) => [x.id, x.number]));
   const items: SupplierPageData["items"] = [];
@@ -220,7 +235,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
       }
     }
   }
-  return { supplier: s, items, history, packs, canManage: can(session, "catalogue.manage"), canSeeCosts: true, aliases: aliases ?? [], aiEnabled: aiConfigured() };
+  return { supplier: s, items, history, packs, canManage: can(session, "catalogue.manage"), canSeeCosts: true, aliases: aliases ?? [], aiEnabled: aiConfigured(), purchases };
 }
 
 // --- A purchase invoice → price-update offers (owner, Nov 2026) --------------------------
@@ -317,7 +332,7 @@ export async function loadPackOffers(supabase: Sb, orgId: string, productIds: st
   const [{ data: packs }, { data: prices }, { data: suppliers }, { data: preferred }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size").eq("organization_id", orgId).in("product_id", productIds),
     supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net, valid_until").eq("organization_id", orgId).in("product_id", productIds).limit(10000),
-    supabase.from("suppliers").select("id, name, is_active").eq("organization_id", orgId),
+    supabase.from("suppliers").select("id, number, name, is_active").eq("organization_id", orgId),
     supabase.from("pack_preferred_suppliers").select("pack_id, supplier_id").eq("organization_id", orgId),
   ]);
   const sup = new Map((suppliers ?? []).map((x) => [x.id, x]));
@@ -326,7 +341,7 @@ export async function loadPackOffers(supabase: Sb, orgId: string, productIds: st
   for (const k of packs ?? []) {
     const list = (prices ?? [])
       .filter((p) => p.pack_id === k.id && (!p.supplier_id || sup.get(p.supplier_id)?.is_active))
-      .map((p) => ({ supplierId: p.supplier_id, supplier: p.supplier_id ? (sup.get(p.supplier_id)?.name ?? null) : null, gross: Number(p.unit_price), net: Number(p.price_net), validUntil: p.valid_until ?? null }));
+      .map((p) => ({ supplierId: p.supplier_id, supplierNumber: p.supplier_id ? (sup.get(p.supplier_id)?.number ?? null) : null, supplier: p.supplier_id ? (sup.get(p.supplier_id)?.name ?? null) : null, gross: Number(p.unit_price), net: Number(p.price_net), validUntil: p.valid_until ?? null }));
     if (!list.length) continue;
     (out[k.product_id] ??= []).push({ size: Number(k.size), preferredId: pref.get(k.id) ?? null, prices: list });
   }

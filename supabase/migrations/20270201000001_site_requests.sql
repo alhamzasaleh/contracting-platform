@@ -76,14 +76,14 @@ alter table public.notifications add constraint notifications_kind_check check (
   'doc_expiry', 'approval_reminder', 'maintenance_request', 'project_delay', 'project_over_budget', 'project_losing', 'missed_visit',
   'agreement_review', 'quote_accepted', 'quote_changes_requested', 'quote_rejected', 'commission_due',
   'measurement_approved', 'measurement_objected', 'measurement_waiting', 'measurement_credit', 'commission_overpaid',
-  'price_rise', 'price_drop', 'price_stale', 'quote_price_rise', 'service_request'));
+  'price_rise', 'price_drop', 'price_stale', 'quote_price_rise', 'quote_opened', 'contract_opened', 'service_request'));
 alter table public.notification_preferences drop constraint notification_preferences_kind_check;
 alter table public.notification_preferences add constraint notification_preferences_kind_check check (kind in (
   'approval', 'client_note', 'stage_confirmed', 'contract_accepted', 'addendum_accepted', 'payment_received', 'payment_late',
   'doc_expiry', 'approval_reminder', 'maintenance_request', 'project_delay', 'project_over_budget', 'project_losing', 'missed_visit',
   'agreement_review', 'quote_accepted', 'quote_changes_requested', 'quote_rejected', 'commission_due',
   'measurement_approved', 'measurement_objected', 'measurement_waiting', 'measurement_credit', 'commission_overpaid',
-  'price_rise', 'price_drop', 'price_stale', 'quote_price_rise', 'service_request'));
+  'price_rise', 'price_drop', 'price_stale', 'quote_price_rise', 'quote_opened', 'contract_opened', 'service_request'));
 
 -- 2b. Which services the site shows (owner, Nov 2026: chosen in Settings → Company) ----------
 alter table public.services add column if not exists show_on_site boolean not null default true;

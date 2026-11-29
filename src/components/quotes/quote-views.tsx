@@ -484,7 +484,7 @@ export function QuoteView({
               </ul>
             </section>
           )}
-          {internal?.suppliers && <SupplierComparisonCard data={internal.suppliers} compact />}
+          {internal?.suppliers && <SupplierComparisonCard data={internal.suppliers} compact supplierLinks={internal.supplierLinks} base={base} />}
           <QuoteOptionsPanel detail={detail} save={actions?.options} preview={!actions} />
           <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4">
             <p className="text-[14px] font-bold">{t("versions")}</p>
@@ -574,6 +574,7 @@ function QuoteClientPage({
       </p>
       <p className="text-[13px] text-muted-foreground">{t("sendToClientHint")}</p>
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
+      {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
       {!issued && !answered && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}
       {url && (
         <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">

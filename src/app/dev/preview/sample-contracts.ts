@@ -13,6 +13,7 @@ const events = ["signing", "material_supply", "primer_done", "handover"] as cons
 export const SAMPLE_PAYMENTS = pct.map((p, i) => ({ seq: i + 1, label: labels[i], percent: p, amount: amounts[i], due_event: events[i], status: "pending" }));
 
 export const SAMPLE_CONTRACT: ContractDetail = {
+  surveyHref: "/clients/CL-2026-003/surveys/SV-2026-004",
   contract: {
     id: "k1", number: "C-2026-004", status: "sent", service: "interior", project_type: "full", start_date: "2026-12-01", duration_days: 9,
     warranty_months: 6, total, notes: null, created_at: "2026-11-22T12:00:00Z", accepted_at: null, accepted_name: null, accepted_ip: null, accepted_user_agent: null, signed: false,
@@ -21,7 +22,7 @@ export const SAMPLE_CONTRACT: ContractDetail = {
   client: { ...SAMPLE_QUOTE.client, district: "العليا", id_number: "1012345678" },
   quote: { number: SAMPLE_QUOTE.quote.number, version: 2, date: "2026-11-22T09:00:00Z", valid_until: "2026-11-29", view, notes: SAMPLE_QUOTE.current!.notes },
   payments: SAMPLE_PAYMENTS,
-  link: { active: true, expires_at: "2027-07-10T00:00:00Z", last_opened_at: "2026-11-22T18:00:00Z", open_count: 3 },
+  link: { active: true, expires_at: "2027-07-10T00:00:00Z", last_opened_at: "2026-11-22T18:00:00Z", open_count: 3, first_seen_at: "2026-11-21T09:15:00Z" },
   materialCost: 7200,
   reward: { id: "k3", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 2300, status: "paid", voucher: "PV-2026-001", canOpenPartners: true, canOpenVoucher: true },
   canManage: true,

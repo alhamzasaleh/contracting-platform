@@ -136,6 +136,8 @@ export type ProjectDetail = {
   canOpenCosts: boolean;
   /** purchases.view: «مشتريات المشروع» (/purchases?project=C-…) */
   canSeePurchases?: boolean;
+  /** the survey the project was priced from (clients.view + quotes.view): /clients/<CL>/surveys/<SV> */
+  surveyHref?: string | null;
   aiEnabled: boolean;
 };
 
@@ -144,6 +146,18 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const orgId = session.organization.id;
   const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, duration_days, warranty_months, accepted_at, client_id, status, quote_id, quote_version").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c || c.status !== "accepted") notFound();
+  // the survey it was priced from: contract → quote → survey (+ its client's number for the address)
+  const surveyP: Promise<string | null> =
+    can(session, "clients.view") && can(session, "quotes.view") && c.quote_id
+      ? (async () => {
+          const { data: q } = await supabase.from("quotes").select("survey_id").eq("id", c.quote_id).maybeSingle();
+          if (!q?.survey_id) return null;
+          const { data: sv } = await supabase.from("surveys").select("number, client_id").eq("id", q.survey_id).maybeSingle();
+          if (!sv) return null;
+          const { data: cl } = await supabase.from("clients").select("number").eq("id", sv.client_id).maybeSingle();
+          return cl ? `/clients/${cl.number}/surveys/${sv.number}` : null;
+        })()
+      : Promise.resolve(null);
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
   const updatesP = Promise.resolve(supabase.from("progress_updates").select("id, stage_id, progress, note, photos, created_at, visible_to_client").eq("contract_id", c.id).order("created_at", { ascending: false }).limit(300));
   const visitsP = Promise.resolve(supabase.from("site_visits").select("id, checked_in_at, latitude, longitude, accuracy_m, note, created_by").eq("contract_id", c.id).order("checked_in_at", { ascending: false }).limit(30));
@@ -183,6 +197,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // subcontractors on this project: their agreements, work and payments (purchases.view under RLS)
     can(session, "purchases.view") ? loadProjectSubs(supabase, c.id) : Promise.resolve([]),
   ]);
+  const surveyHref = await surveyP;
   const extraDays = (addenda ?? []).reduce((s, a) => s + a.extra_days, 0);
   const own = costs?.find((x) => x.id === c.id);
   const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
@@ -227,6 +242,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     canSeeMoney: can(session, "finance.view"),
     canOpenCosts: can(session, "costs.view") && can(session, "purchases.view"),
     canSeePurchases: can(session, "purchases.view"),
+    surveyHref,
     aiEnabled: aiConfigured(),
   };
 }

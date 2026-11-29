@@ -83,7 +83,8 @@ test.describe("clients, survey and quotes (design preview)", () => {
   test("survey shows quantities per service from the rooms", async ({ page }) => {
     await page.goto("/dev/preview/clients/survey");
     await expect(page.getByRole("heading", { name: "الكميات لكل خدمة" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "سعّر جبس" })).toBeVisible();
+    // gypsum already has a quote from this survey: the button offers another one
+    await expect(page.getByRole("button", { name: "عرض سعر جديد لـجبس" })).toBeVisible();
   });
 
   test("quote shows the client document, approval and purchase list", async ({ page }) => {

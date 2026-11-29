@@ -157,6 +157,7 @@ export const SAMPLE_SUPPLIER_PAGE: SupplierPageData = {
   canManage: true,
   aliases: [{ id: "al1", alias: "فينوماستيك مطفي سطل كبير", pack_id: "k-j18" }],
   aiEnabled: false,
+  purchases: { count: 4, unpaidCount: 1, unpaidTotal: 2070 },
 };
 
 /** His price quote "read" (the preview's review dialog): a saved name, a guess, one to pick. */
@@ -199,7 +200,7 @@ export const SAMPLE_INVOICE_PRICES: import("@/lib/data/supplier-prices").Invoice
 /** A project's purchase list against today's supplier prices (quote page + new purchase). */
 export const SAMPLE_SUPPLIER_COMPARISON: import("@/lib/catalogue/price-analysis").SupplierComparison = {
   items: [
-    { key: "wall", label: "دهان جدران — Jotun (بيج)", preferred: { supplier: "مؤسسة الدهانات الحديثة", price: 185 }, cheapest: { supplier: "مستودع مواد البناء", price: 176 }, saving: 36 },
+    { key: "wall", label: "دهان جدران — Jotun (بيج)", preferred: { supplier: "مؤسسة الدهانات الحديثة", number: "SU-2026-001", price: 185 }, cheapest: { supplier: "مستودع مواد البناء", price: 176 }, saving: 36 },
     { key: "board", label: "لوح جبس عادي — Knauf", preferred: null, cheapest: { supplier: "مستودع مواد البناء", price: 22 }, saving: 0 },
     { key: "putty", label: "معجون — الجزيرة", preferred: { supplier: "شركة الألوان المتحدة", price: 45 }, cheapest: { supplier: "شركة الألوان المتحدة", price: 45 }, saving: 0 },
   ],

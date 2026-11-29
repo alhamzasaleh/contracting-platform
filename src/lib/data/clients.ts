@@ -159,6 +159,8 @@ export type SurveyDetail = {
   /** the owner may delete it (public.delete_survey) — not while quotes are built on it */
   canDelete?: boolean;
   quotes?: number;
+  /** quotes.view: the quotes priced from this survey, per service (newest first) */
+  builtQuotes?: { number: string; service: "gypsum" | "interior" | "exterior"; status: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null }[];
 };
 
 /** The website request a survey was booked from, with the org's service names (clients.view, RLS). */
@@ -182,12 +184,15 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
     .maybeSingle();
   if (!survey) notFound();
   const owner = session.role === "owner";
-  const [{ data: found }, { data: rooms }, onSurvey, project, request] = await Promise.all([
+  const [{ data: found }, { data: rooms }, onSurvey, project, built, request] = await Promise.all([
     supabase.from("clients").select("id, number, name, latitude, longitude, city, district, location_url, pin_pending").eq("id", survey.client_id).maybeSingle(),
     supabase.from("survey_rooms").select("*").eq("survey_id", survey.id).order("sort_order").order("created_at"),
     owner ? rows(supabase.from("quotes").select("id").eq("survey_id", survey.id)) : Promise.resolve([] as { id: string }[]),
     // contracts made from this survey (sent / accepted) — clients.view is enough (number + status only)
     supabase.rpc("survey_contracts", { p_survey: survey.id }).then(({ data }) => (data ?? []) as { number: string; status: string }[]),
+    can(session, "quotes.view")
+      ? rows(supabase.from("quotes").select("number, service, status, client_decision").eq("organization_id", orgId).eq("survey_id", survey.id).order("created_at", { ascending: false }))
+      : Promise.resolve(null),
     loadSurveyRequest(supabase, orgId, survey.id, session.profile.locale === "en"),
   ]);
   if (!found || found.number !== clientNumber) notFound();
@@ -222,6 +227,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
     canOpenProject: can(session, "projects.view"),
     canOpenContract: can(session, "quotes.view"),
     ...(owner ? { quotes: onSurvey.length } : {}),
+    ...(built ? { builtQuotes: built.map((q) => ({ number: q.number, service: q.service, status: q.status, clientDecision: q.client_decision ?? null })) } : {}),
   };
 }
 

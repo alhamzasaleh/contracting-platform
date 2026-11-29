@@ -568,8 +568,12 @@ export function applyInvoiceToRows(
 }
 
 /** The purchases list's filters (owner, Nov 2026): supplier not paid yet, one project (its C- number). */
-export function filterPurchases<T extends { unpaid?: boolean; total: number; project: { number: string } | null }>(list: readonly T[], f: { unpaid?: boolean; project?: string | null }) {
-  const rows = list.filter((p) => (!f.unpaid || p.unpaid) && (!f.project || p.project?.number === f.project));
-  const unpaid = list.filter((p) => p.unpaid && (!f.project || p.project?.number === f.project));
+export function filterPurchases<T extends { unpaid?: boolean; total: number; project: { number: string } | null; supplierNumber?: string | null }>(
+  list: readonly T[],
+  f: { unpaid?: boolean; project?: string | null; supplier?: string | null },
+) {
+  const scope = (p: T) => (!f.project || p.project?.number === f.project) && (!f.supplier || p.supplierNumber === f.supplier);
+  const rows = list.filter((p) => (!f.unpaid || p.unpaid) && scope(p));
+  const unpaid = list.filter((p) => p.unpaid && scope(p));
   return { rows, unpaidCount: unpaid.length, unpaidTotal: Math.round(unpaid.reduce((s, p) => s + p.total, 0) * 100) / 100 };
 }

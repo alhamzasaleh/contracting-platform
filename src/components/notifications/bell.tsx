@@ -25,8 +25,6 @@ export function NotificationBell({ data, base, preview }: { data: Data; base: st
   const failure = useFailureText();
   const router = useRouter();
   const { fmt } = useFormatter();
-  const unitText = useUnitText();
-  const packSize = (p: Record<string, unknown>) => `${fmt.number(Number(p.size ?? 0), Number(p.size ?? 0) % 1 ? 2 : 0)} ${unitText(String(p.unit ?? ""))}`.trim();
   const [items, setItems] = React.useState(data.items);
   const [unread, setUnread] = React.useState(data.unread);
   const [pending, startTransition] = React.useTransition();
@@ -57,72 +55,7 @@ export function NotificationBell({ data, base, preview }: { data: Data; base: st
     });
   };
 
-  const text = (n: NotificationItem) => {
-    const p = n.params;
-    const s = (k: string) => (p[k] == null ? "" : String(p[k]));
-    const number = ltr(s("number"));
-    switch (n.kind) {
-      case "approval":
-      case "approval_reminder":
-        return t(n.kind, { what: t.has(`ap_${s("kind")}`) ? t(`ap_${s("kind")}`) : "", number });
-      case "client_note":
-        return t("client_note", { number, body: s("body") });
-      case "stage_confirmed":
-        return p.final ? t("stage_final", { number }) : t("stage_confirmed", { number, stage: s("stage") });
-      case "contract_accepted":
-        return t("contract_accepted", { number, name: s("name") });
-      case "addendum_accepted":
-        return t("addendum_accepted", { number, title: s("title") });
-      case "payment_received":
-        return t("payment_received", { amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number });
-      case "payment_late":
-        return t("payment_late", { days: fmt.number(Number(p.days ?? 0)), amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number });
-      case "maintenance_request":
-        return t("maintenance_request", { number: ltr(s("number")), contract: ltr(s("contract")), body: s("body") });
-      case "project_delay":
-        return t("project_delay", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
-      case "project_over_budget":
-        return t("project_over_budget", { number, client: s("client"), percent: fmt.number(Number(p.percent ?? 0)) });
-      case "project_losing":
-        return t(Number(p.profit) < 0 ? "project_losing" : "project_low", { number, client: s("client"), profit: fmt.money(Number(p.profit ?? 0)) });
-      case "missed_visit":
-        return t("missed_visit", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
-      case "agreement_review":
-        return t(s("addendum").startsWith("MS-") ? "agreement_review_measure" : "agreement_review", { number, addendum: ltr(s("addendum")), count: fmt.number(Number(p.count ?? 0)) });
-      case "quote_accepted":
-        return t("quote_accepted", { number, name: s("name") });
-      case "quote_changes_requested":
-        return t("quote_changes_requested", { number, note: s("note") });
-      case "quote_rejected":
-        return s("note") ? t("quote_rejected_reason", { number, note: s("note") }) : t("quote_rejected", { number });
-      case "commission_due":
-        return t("commission_due", { number, name: s("marketer"), amount: fmt.money(Number(p.amount ?? 0)) });
-      case "measurement_approved":
-        return t("measurement_approved", { number, measurement: ltr(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
-      case "measurement_objected":
-        return t("measurement_objected", { number, measurement: ltr(s("measurement")) });
-      case "commission_overpaid":
-        return t("commission_overpaid", { number, name: s("marketer"), amount: fmt.money(Number(p.amount ?? 0)) });
-      case "price_rise":
-        return t("price_rise", { supplier: s("supplier"), material: s("material"), size: packSize(p), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
-      case "price_drop":
-        return t(p.basis === "preferred" ? "price_drop_preferred" : "price_drop_usual", { supplier: s("supplier"), material: s("material"), size: packSize(p), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
-      case "price_stale":
-        return t("price_stale", { count: fmt.number(Number(p.count ?? 0)), days: fmt.number(Number(p.days ?? 0)) });
-      case "quote_price_rise":
-        return t("quote_price_rise", { number, material: s("material"), size: packSize(p), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
-      case "service_request":
-        return t(p.moved ? "service_request_moved" : "service_request", { number, name: s("name"), city: s("city"), when: s("date") ? `${fmt.dayMonth(s("date"))} ${s("time")}`.trim() : "" });
-      case "measurement_waiting":
-        return t("measurement_waiting", { number, measurement: ltr(s("measurement")), days: fmt.number(Number(p.days ?? 0)) });
-      case "measurement_credit":
-        return t("measurement_credit", { number, measurement: ltr(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
-      case "doc_expiry":
-        return Number(p.days) <= 0
-          ? t("doc_expired", { doc: t(`doc_${s("doc")}`), name: s("name") })
-          : t("doc_expiry", { doc: t(`doc_${s("doc")}`), name: s("name"), days: fmt.number(Number(p.days)) });
-    }
-  };
+  const text = useNotificationText();
 
   return (
     <DropdownMenu>
@@ -186,4 +119,86 @@ export function NotificationBell({ data, base, preview }: { data: Data; base: st
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** The bell's text for one notification (every kind has one — a type check and a unit test keep it so). */
+export function useNotificationText() {
+  const t = useTranslations("notify");
+  const { fmt } = useFormatter();
+  const unitText = useUnitText();
+  const packSize = (p: Record<string, unknown>) => `${fmt.number(Number(p.size ?? 0), Number(p.size ?? 0) % 1 ? 2 : 0)} ${unitText(String(p.unit ?? ""))}`.trim();
+  return (n: NotificationItem): string => {
+    const p = n.params;
+    const s = (k: string) => (p[k] == null ? "" : String(p[k]));
+    const number = ltr(s("number"));
+    switch (n.kind) {
+      case "approval":
+      case "approval_reminder":
+        return t(n.kind, { what: t.has(`ap_${s("kind")}`) ? t(`ap_${s("kind")}`) : "", number });
+      case "client_note":
+        return t("client_note", { number, body: s("body") });
+      case "stage_confirmed":
+        return p.final ? t("stage_final", { number }) : t("stage_confirmed", { number, stage: s("stage") });
+      case "contract_accepted":
+        return t("contract_accepted", { number, name: s("name") });
+      case "addendum_accepted":
+        return t("addendum_accepted", { number, title: s("title") });
+      case "payment_received":
+        return t("payment_received", { amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number });
+      case "payment_late":
+        return t("payment_late", { days: fmt.number(Number(p.days ?? 0)), amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number });
+      case "maintenance_request":
+        return t("maintenance_request", { number: ltr(s("number")), contract: ltr(s("contract")), body: s("body") });
+      case "project_delay":
+        return t("project_delay", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
+      case "project_over_budget":
+        return t("project_over_budget", { number, client: s("client"), percent: fmt.number(Number(p.percent ?? 0)) });
+      case "project_losing":
+        return t(Number(p.profit) < 0 ? "project_losing" : "project_low", { number, client: s("client"), profit: fmt.money(Number(p.profit ?? 0)) });
+      case "missed_visit":
+        return t("missed_visit", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
+      case "agreement_review":
+        return t(s("addendum").startsWith("MS-") ? "agreement_review_measure" : "agreement_review", { number, addendum: ltr(s("addendum")), count: fmt.number(Number(p.count ?? 0)) });
+      case "quote_accepted":
+        return t("quote_accepted", { number, name: s("name") });
+      case "quote_opened":
+      case "contract_opened":
+        return t(n.kind, { number, name: s("name") });
+      case "quote_changes_requested":
+        return t("quote_changes_requested", { number, note: s("note") });
+      case "quote_rejected":
+        return s("note") ? t("quote_rejected_reason", { number, note: s("note") }) : t("quote_rejected", { number });
+      case "commission_due":
+        return t("commission_due", { number, name: s("marketer"), amount: fmt.money(Number(p.amount ?? 0)) });
+      case "measurement_approved":
+        return t("measurement_approved", { number, measurement: ltr(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
+      case "measurement_objected":
+        return t("measurement_objected", { number, measurement: ltr(s("measurement")) });
+      case "commission_overpaid":
+        return t("commission_overpaid", { number, name: s("marketer"), amount: fmt.money(Number(p.amount ?? 0)) });
+      case "price_rise":
+        return t("price_rise", { supplier: s("supplier"), material: s("material"), size: packSize(p), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
+      case "price_drop":
+        return t(p.basis === "preferred" ? "price_drop_preferred" : "price_drop_usual", { supplier: s("supplier"), material: s("material"), size: packSize(p), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
+      case "price_stale":
+        return t("price_stale", { count: fmt.number(Number(p.count ?? 0)), days: fmt.number(Number(p.days ?? 0)) });
+      case "quote_price_rise":
+        return t("quote_price_rise", { number, material: s("material"), size: packSize(p), from: fmt.money(Number(p.from ?? 0)), to: fmt.money(Number(p.to ?? 0)), percent: fmt.number(Number(p.percent ?? 0)) });
+      case "service_request":
+        return t(p.moved ? "service_request_moved" : "service_request", { number, name: s("name"), city: s("city"), when: s("date") ? `${fmt.dayMonth(s("date"))} ${s("time")}`.trim() : "" });
+      case "measurement_waiting":
+        return t("measurement_waiting", { number, measurement: ltr(s("measurement")), days: fmt.number(Number(p.days ?? 0)) });
+      case "measurement_credit":
+        return t("measurement_credit", { number, measurement: ltr(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
+      case "doc_expiry":
+        return Number(p.days) <= 0
+          ? t("doc_expired", { doc: t(`doc_${s("doc")}`), name: s("name") })
+          : t("doc_expiry", { doc: t(`doc_${s("doc")}`), name: s("name"), days: fmt.number(Number(p.days)) });
+      default: {
+        // every kind needs its text here: a new kind without one fails the type check
+        const missing: never = n.kind;
+        return missing && "";
+      }
+    }
+  };
 }

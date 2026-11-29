@@ -9,7 +9,7 @@ const SENT: QuoteDetail = {
   quote: { ...SAMPLE_QUOTE.quote, status: "issued", valid_until: "2026-11-30" },
   approvals: [],
   clientDecision: { decision: "changes_requested", at: "2026-11-23T10:15:00Z", name: null, note: "نبي لون الصالة أفتح، ونشيل دهان السقف في المجلس.", version: null, ip: "188.48.10.7" },
-  link: { active: true, expires_at: "2026-12-31T21:00:00Z", open_count: 3, last_opened_at: "2026-11-23T10:00:00Z", onContract: false },
+  link: { active: true, expires_at: "2026-12-31T21:00:00Z", open_count: 3, last_opened_at: "2026-11-23T10:00:00Z", first_seen_at: "2026-11-22T19:40:00Z", onContract: false },
 };
 
 export default function P() {

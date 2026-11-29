@@ -15,6 +15,8 @@ import { SurveyAiDraft } from "./survey-ai-draft";
 import { SurveyBulkRooms } from "./survey-bulk-rooms";
 import { SurveyPlanImport, type PlanReading } from "./survey-plan-import";
 import { Badge } from "@/components/ui/badge";
+import { DocNo } from "@/components/doc-no";
+import { DECISION_TONE } from "@/lib/portal-flow";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
@@ -67,6 +69,7 @@ export function SurveyView({
   const listSep = useListSep();
   const td = useTranslations("deletion");
   const tc = useTranslations("common");
+  const tq = useTranslations("quotes");
   const { fmt } = useFormatter();
   const router = useRouter();
   const { run, pending, fieldText } = useActionRunner();
@@ -474,12 +477,13 @@ export function SurveyView({
                 {canQuote && !gaps.length && (
                   <Button
                     size="sm"
+                    variant={(detail.builtQuotes ?? []).some((q) => q.service === kind) ? "secondary" : "primary"}
                     className="mt-1"
                     disabled={dirty}
                     title={dirty ? t("saveFirst") : undefined}
                     onClick={() => router.push(`${base}/quotations/new?survey=${survey.number}&service=${kind}`)}
                   >
-                    {t("priceIt", { service: t(`svc_${kind}`) })}
+                    {(detail.builtQuotes ?? []).some((q) => q.service === kind) ? t("priceAgain", { service: t(`svc_${kind}`) }) : t("priceIt", { service: t(`svc_${kind}`) })}
                   </Button>
                 )}
                 {gaps.length > 0 && <p className="text-[12px] text-muted-foreground">{t(`gap_${gaps[0]}`)}</p>}
@@ -487,6 +491,24 @@ export function SurveyView({
             );
           })}
         </div>
+        {(detail.builtQuotes ?? []).length > 0 && (
+          // quotes already priced from this survey (quotes.view): open them before making another
+          <div className="grid gap-1.5 rounded-2xl border border-border bg-surface p-4 text-[13px]">
+            <p className="text-[12px] text-muted-foreground">{t("builtQuotes")}</p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1.5">
+              {detail.builtQuotes!.map((q) => (
+                <li key={q.number} data-testid={`survey-quotes-${q.service}`}>
+                  <Link href={`${base}/quotations/${q.number}`} className="flex flex-wrap items-center gap-1.5 hover:text-primary">
+                    <span className="font-bold">{t(`svc_${q.service}`)}</span>
+                    <DocNo>{q.number}</DocNo>
+                    <span className="text-muted-foreground">{tq(`status_${q.status}`)}</span>
+                    {q.clientDecision && <Badge tone={DECISION_TONE[q.clientDecision]}>{tq(`decision_${q.clientDecision}`)}</Badge>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       {room && roomDialog()}

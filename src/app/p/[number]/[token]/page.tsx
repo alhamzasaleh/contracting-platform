@@ -4,6 +4,7 @@ import { BrandStyle } from "@/components/brand-style";
 import { PortalView } from "@/components/portal/portal-view";
 import { loadPortal } from "@/lib/portal";
 import { QuoteStageView } from "@/components/portal/quote-stage";
+import { PortalSeen } from "@/components/portal/portal-seen";
 import { acceptAddendumPortal, acceptPortal, answerMeasurementPortal, acceptQuotePortal, addMaintenancePortal, addNotePortal, confirmMaintenancePortal, confirmStagePortal, rejectQuotePortal, requestQuoteChangesPortal } from "../../actions";
 
 // Private link: never indexed, never leaked to other sites through the Referer header.
@@ -19,6 +20,7 @@ export default async function ClientPage({ params }: { params: Promise<{ number:
     return (
       <>
         <BrandStyle primary={quoteStage.org.brand.primary} accent={quoteStage.org.brand.accent} />
+        <PortalSeen number={n} token={token} />
         <QuoteStageView data={quoteStage} logoUrl={logoUrl} number={n} token={token} onAccept={acceptQuotePortal} onRequestChanges={requestQuoteChangesPortal} onReject={rejectQuotePortal} />
       </>
     );
@@ -36,6 +38,7 @@ export default async function ClientPage({ params }: { params: Promise<{ number:
   return (
     <>
       <BrandStyle primary={data.org.brand.primary} accent={data.org.brand.accent} />
+      <PortalSeen number={n} token={token} />
       <PortalView data={data} logoUrl={logoUrl} number={n} token={token} onAccept={acceptPortal} onConfirmStage={confirmStagePortal} onAddNote={addNotePortal} onAcceptAddendum={acceptAddendumPortal} onAddMaintenance={addMaintenancePortal} onConfirmMaintenance={confirmMaintenancePortal} onAnswerMeasurement={answerMeasurementPortal} />
     </>
   );

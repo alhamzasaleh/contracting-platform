@@ -376,6 +376,13 @@ export function ContractView({
               </Link>
             </Button>
           )}
+          {detail.surveyHref && (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}${detail.surveyHref}`} data-testid="contract-survey">
+                <Ruler /> {t("openSurvey")}
+              </Link>
+            </Button>
+          )}
           {/* every status: the contract's version quantities; bought columns once accepted */}
           <Button asChild variant="secondary" size="sm">
             <Link href={`${base}/print/contracts/${c.number}/materials`} target="_blank">
@@ -473,6 +480,7 @@ export function ContractView({
               ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count })
               : t("linkNone")}
           </p>
+          {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
           {url && (
             <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">
               <p className="text-[12px] text-warning">{t("linkOnce")}</p>
@@ -547,7 +555,7 @@ export function ContractView({
 
       <ContractPayments detail={detail} request={requestPayment} record={recordPayment} />
       {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} />}
-      <AddendaSection detail={detail} actions={addendaActions} />
+      <AddendaSection detail={detail} actions={addendaActions} base={base} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
       <ReceiptsList items={detail.invoices ?? []} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
