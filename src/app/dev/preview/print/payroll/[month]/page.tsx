@@ -17,7 +17,7 @@ export default async function PreviewPayslips({ params }: { params: Promise<{ mo
       <div className="mx-auto mb-4 flex max-w-[720px] justify-end px-4 print:hidden">
         <PrintButton />
       </div>
-      <Payslips org={{ name: "مؤسسة ملمس", legal_name: null, logoUrl: SAMPLE_LOGO }} month={/^\d{4}-\d{2}$/.test(month) ? month : SAMPLE_PAYROLL.month} lines={SAMPLE_PAYROLL.lines} />
+      <Payslips org={{ name: "مؤسسة لاست كوت", legal_name: null, logoUrl: SAMPLE_LOGO }} month={/^\d{4}-\d{2}$/.test(month) ? month : SAMPLE_PAYROLL.month} lines={SAMPLE_PAYROLL.lines} />
     </main>
   );
 }

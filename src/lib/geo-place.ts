@@ -57,7 +57,7 @@ export function fillPlace(current: { city: string; district: string }, found: Pl
 export async function reversePlace(p: LatLng, fetchFn: (u: string, init: RequestInit) => Promise<Response>): Promise<Place | null> {
   const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&accept-language=ar&lat=${encodeURIComponent(p.lat)}&lon=${encodeURIComponent(p.lng)}`;
   try {
-    const res = await fetchFn(url, { headers: { "user-agent": "malmas-site-pin/1.0", accept: "application/json" }, signal: AbortSignal.timeout(5000) });
+    const res = await fetchFn(url, { headers: { "user-agent": "lastcoat-site-pin/1.0", accept: "application/json" }, signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;
     return placeFromReverse(await res.json());
   } catch {

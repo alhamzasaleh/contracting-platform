@@ -1,6 +1,6 @@
 import type { InvoicesPageData } from "@/lib/data/invoices";
 
-const seller = { name: "مؤسسة ملمس", legal_name: "مؤسسة ملمس للمقاولات", cr_number: "1010123456", vat_number: null, address: "حي العليا، طريق الملك فهد", city: "الرياض", phone: "966500000001" };
+const seller = { name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت للمقاولات", cr_number: "1010123456", vat_number: null, address: "حي العليا، طريق الملك فهد", city: "الرياض", phone: "966500000001" };
 const buyer = (name: string) => ({ name, id_number: "1012345678", phone: "966551234567", city: "الرياض", district: "النرجس" });
 
 /** Preview only: illustrative invoices. */

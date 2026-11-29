@@ -20,7 +20,7 @@ const outflows = [
 
 export const SAMPLE_FINANCE: OwnerFinance = {
   today,
-  orgName: "مؤسسة ملمس",
+  orgName: "مؤسسة لاست كوت",
   cash: { balance: 24000, on: today, payday: 27 },
   kpis: { outstanding: 12000, collectedMonth: 17000, dueSoon: 21000, activeProjects: 2, payroll: 28500 },
   forecast: weeklyForecast(24000, inflows, outflows, today, 12),

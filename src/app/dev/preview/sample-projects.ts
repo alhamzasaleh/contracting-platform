@@ -98,7 +98,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
       { id: "mr0", number: "MR-2026-000", body: "صوت طقطقة في السقف المعلّق.", photos: [], status: "closed", reply: "تمت المعاينة: تمدد حراري طبيعي، لا يحتاج إصلاح.", created_at: "2026-11-20T12:00:00Z", resolved_at: null, client_confirmed_at: null, closed_at: "2026-11-21T08:00:00Z", closed_by_staff: true },
       { id: "mr-1", number: "MR-2026-002", body: "خدش في دهان الصالة بعد نقل الأثاث.", photos: [], status: "rejected", reply: "الخدش من نقل الأثاث وليس عيباً في التنفيذ.", created_at: "2026-11-22T12:00:00Z", resolved_at: null, client_confirmed_at: null, closed_at: "2026-11-22T16:00:00Z", closed_by_staff: true }],
   },
-  invoiceDocs: [{ id: "iv1", number: "INV-2026-001", kind: "simple", issue_date: "2026-11-20", due_date: "2026-11-20", description: "عند توقيع العقد", seller: { name: "مؤسسة ملمس" }, buyer: { name: "أبو محمد" }, subtotal: 18400, vat_percent: 0, vat: 0, total: 18400, paid: 18400, official: "p1", has_official: false }],
+  invoiceDocs: [{ id: "iv1", number: "INV-2026-001", kind: "simple", issue_date: "2026-11-20", due_date: "2026-11-20", description: "عند توقيع العقد", seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 18400, vat_percent: 0, vat: 0, total: 18400, paid: 18400, official: "p1", has_official: false }],
   receipts: [{ number: "RV-2026-007", label: "عند توقيع العقد", amount: 18400, paid_on: "2026-11-20", method: "transfer", reference: null, created_at: "2026-11-20T09:00:00Z" }],
   execution: {
     stages: SAMPLE_PROJECT.stages.map((s) => ({
@@ -111,7 +111,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   measurements: [...SAMPLE_MEASUREMENTS, { ...SAMPLE_MEASUREMENTS[0], id: "ms0", number: "MS-2026-000", lines: [line("partitions", 40, 39, 95)], diff_subtotal: -95, diff_vat: -14.25, diff_total: -109.25, credit_amount: 109.25 }].map((m): PortalMeasurement => ({ ...m, photos: m.photos.map((p) => p.url!) })),
   // the ceilings sheet added a settlement payment, requested with the final handover
   payments: [...SAMPLE_PORTAL.payments, { seq: SAMPLE_PORTAL.payments.length + 1, label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", kind: "measurement", adjust: 0 }],
-  creditNotes: [{ ...{ number: "CN-2026-001", kind: "simple" as const, issue_date: "2026-11-24", description: "MS-2026-000 — تسوية الأمتار", seller: { name: "مؤسسة ملمس" }, buyer: { name: "أبو محمد" }, subtotal: 109.25, vat_percent: 0, vat: 0, total: 109.25, invoice: "INV-2026-001", contract: "C-2026-004" } }],
+  creditNotes: [{ ...{ number: "CN-2026-001", kind: "simple" as const, issue_date: "2026-11-24", description: "MS-2026-000 — تسوية الأمتار", seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 109.25, vat_percent: 0, vat: 0, total: 109.25, invoice: "INV-2026-001", contract: "C-2026-004" } }],
   addenda: [
     { id: "ad3", number: "AD-2026-003", title: "دهان سقف الملحق", description: "معجون وجهين ودهان وجهين لسقف الملحق الخارجي 35 م²، بنفس مواصفات العقد.", amount: 1400, vat_percent: 0, vat: 0, total: 1400, extra_days: 2, status: "sent", payment_status: "pending", accepted_at: null, accepted_name: null },
   ],
@@ -131,7 +131,7 @@ export const SAMPLE_PROJECT_CREDIT: ProjectDetail = {
 
 export const SAMPLE_CREDIT_NOTE: CreditNoteDoc = {
   number: "CN-2026-001", kind: "tax", issue_date: "2026-11-24", description: "MS-2026-003 — تسوية الأمتار",
-  seller: { name: "مؤسسة ملمس", legal_name: "مؤسسة ملمس للمقاولات", cr_number: "1010123456", vat_number: "310123456700003", city: "الرياض" },
+  seller: { name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت للمقاولات", cr_number: "1010123456", vat_number: "310123456700003", city: "الرياض" },
   buyer: { name: "شركة البناء المتقن", city: "الرياض", district: "الملقا" },
   subtotal: 450, vat_percent: 15, vat: 67.5, total: 517.5, invoice: "INV-2026-009", contract: "C-2026-003",
 };

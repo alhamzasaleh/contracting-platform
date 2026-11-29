@@ -66,7 +66,7 @@ export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
 };
 
 export const SAMPLE_SUB_PAGE: SubPortalData = {
-  org: { name: "مؤسسة ملمس", legal_name: null, phone: "966500000000", brand: { primary: "#B5653E" } },
+  org: { name: "مؤسسة لاست كوت", legal_name: null, phone: "966500000000", brand: { primary: "#B5653E" } },
   subcontractor: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس" },
   expires_at: "2027-11-20T10:00:00Z",
   agreements: [{

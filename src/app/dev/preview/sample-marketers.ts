@@ -3,7 +3,7 @@ import type { MarketerPortalData } from "@/lib/marketer-portal";
 
 /** Design preview: success partners («شركاء النجاح») and their rewards. */
 export const SAMPLE_MARKETERS: MarketersData = {
-  orgName: "ملمس",
+  orgName: "لاست كوت",
   canManage: true,
   canDelete: true,
   canPay: true,
@@ -42,7 +42,7 @@ export const SAMPLE_MARKETERS: MarketersData = {
 };
 
 export const SAMPLE_PARTNER_PAGE: MarketerPortalData = {
-  org: { name: "ملمس", legal_name: "مؤسسة ملمس للمقاولات", phone: "966500000000", brand: { primary: "#B5653E" } },
+  org: { name: "لاست كوت", legal_name: "مؤسسة لاست كوت للمقاولات", phone: "966500000000", brand: { primary: "#B5653E" } },
   marketer: { number: "MK-2026-001", name: "سعد بن فهد الدوسري", commission_percent: 5 },
   expires_at: "2027-11-20T09:00:00Z",
   items: [

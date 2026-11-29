@@ -7,7 +7,7 @@ export default function P() {
     <SubcontractorsView
       data={SAMPLE_SUBS}
       base="/dev/preview"
-      orgName="مؤسسة ملمس"
+      orgName="مؤسسة لاست كوت"
       actions={{ saveSub: previewNoop as never, saveAgreement: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, issueLink: previewSubLink, revokeLinks: previewNoop }}
     />
   );

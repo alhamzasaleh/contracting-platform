@@ -17,7 +17,7 @@ export default async function PreviewSubStatement({ params }: { params: Promise<
       <div className="mx-auto mb-4 flex max-w-[820px] justify-end px-4 print:hidden">
         <PrintButton />
       </div>
-      <SubStatementDocument org={{ name: "مؤسسة ملمس", legal_name: null, cr_number: "1010123456", city: "الرياض", logoUrl: SAMPLE_LOGO }} data={SAMPLE_SUB_STATEMENT} />
+      <SubStatementDocument org={{ name: "مؤسسة لاست كوت", legal_name: null, cr_number: "1010123456", city: "الرياض", logoUrl: SAMPLE_LOGO }} data={SAMPLE_SUB_STATEMENT} />
     </main>
   );
 }

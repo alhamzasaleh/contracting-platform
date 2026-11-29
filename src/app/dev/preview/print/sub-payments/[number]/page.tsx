@@ -17,7 +17,7 @@ export default async function PreviewSubVoucher({ params }: { params: Promise<{ 
       <div className="mx-auto mb-4 flex max-w-[820px] justify-end px-4 print:hidden">
         <PrintButton />
       </div>
-      <SubVoucherDocument org={{ name: "مؤسسة ملمس", legal_name: null, cr_number: "1010123456", city: "الرياض", signatory_name: "صالح", signatory_title: "المدير", logoUrl: SAMPLE_LOGO }} data={SAMPLE_SUB_VOUCHER} />
+      <SubVoucherDocument org={{ name: "مؤسسة لاست كوت", legal_name: null, cr_number: "1010123456", city: "الرياض", signatory_name: "صالح", signatory_title: "المدير", logoUrl: SAMPLE_LOGO }} data={SAMPLE_SUB_VOUCHER} />
     </main>
   );
 }

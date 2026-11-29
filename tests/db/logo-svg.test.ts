@@ -17,6 +17,15 @@ describe("logo SVG", () => {
     await expectDenied(asAdmin((q) => q("update public.organizations set logo_compact_svg = '<svg><a href=\"javascript:x\"/></svg>' where id = $1", [org])));
   });
 
+  it("the approved Last Coat files pass the check (one line + stacked)", async () => {
+    const fs = await import("node:fs");
+    const logo = fs.readFileSync("public/brand/lastcoat-logo-basalt.svg", "utf8").trim();
+    const stacked = fs.readFileSync("public/brand/lastcoat-stacked-basalt.svg", "utf8").trim();
+    await asAdmin((q) => q("update public.organizations set logo_svg = $1, logo_compact_svg = $2 where id = $3", [logo, stacked, org]));
+    const r = await asAdmin((q) => q<{ ok: boolean }>("select logo_svg like '%#B5653E%' as ok from public.organizations where id = $1", [org]));
+    expect(r.rows[0].ok).toBe(true);
+  });
+
   it("users can't write it directly; uploading a new logo replaces it", async () => {
     await expectDenied(as({ userId: owner }, (q) => q("update public.organizations set logo_svg = '<svg></svg>' where id = $1", [org])));
     await as({ userId: owner }, (q) => q("update public.organizations set logo_path = $1 where id = $2", [`${org}/logo-new.png`, org]));
