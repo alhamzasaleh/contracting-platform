@@ -38,7 +38,7 @@ export const SAMPLE_FINANCE: OwnerFinance = {
   delayed: [{ number: "C-2026-005", client: "فيلا الياسمين", due: "2026-11-11", days: 12, progress: 92 }],
   overBudget: [{ number: "C-2026-003", client: "شركة البناء المتقن", ratio: 1.09 }],
   approvals: [
-    { id: "ap1", kind: "purchase_limit", entity: "purchase", entity_id: "x", details: { number: "PO-2026-003", total: 7245 }, created_at: "2026-11-22T10:00:00Z", link: "/purchases/detail" },
+    { id: "ap1", kind: "purchase_limit", entity: "purchase", entity_id: "x", details: { number: "PO-2026-003", total: 7245, pay_now_on: "2026-11-22", pay_now_from: "cash" }, created_at: "2026-11-22T10:00:00Z", link: "/purchases/detail" },
     { id: "ap2", kind: "quote_discount", entity: "quote", entity_id: "y", details: { number: "Q-2026-009", discountPercent: 7 }, created_at: "2026-11-22T12:00:00Z", link: null },
     { id: "ap3", kind: "addendum", entity: "addendum", entity_id: "z", details: { number: "AD-2026-002", title: "دهان سقف الملحق", total: 1400 }, created_at: "2026-11-22T13:00:00Z", link: null },
   ],

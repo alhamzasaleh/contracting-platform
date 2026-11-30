@@ -615,6 +615,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                 </Field>
               </>
             )}
+            {payNow && !invoiceDate && <p className="text-[12px] text-warning-foreground">{t("payNeedsInvoiceDateHint")}</p>}
             <p className="text-[12px] text-muted-foreground">{t("payNowHint")}</p>
           </div>
         )}

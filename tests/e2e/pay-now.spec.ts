@@ -15,3 +15,14 @@ test("above the approval limit the purchase page says the payment is recorded on
   await page.goto("/dev/preview/purchases/detail-pay-pending");
   await expect(page.getByRole("status").filter({ hasText: "أول ما تنقبل الفاتورة" })).toBeVisible();
 });
+
+test("the approvals card says approving also records the supplier's payment", async ({ page }) => {
+  await page.goto("/dev/preview");
+  await expect(page.getByText(/الموافقة تسجّل دفعها للمورد نقداً/).first()).toBeVisible();
+});
+
+test("paid now without an invoice date asks for it", async ({ page }) => {
+  await page.goto("/dev/preview/purchases/new-blank");
+  await page.getByRole("switch", { name: "مدفوعة الآن للمورد" }).click();
+  await expect(page.getByText(/اكتب تاريخ الفاتورة فوق/)).toBeVisible();
+});

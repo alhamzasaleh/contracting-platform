@@ -64,14 +64,16 @@ set search_path = ''
 as $$
 declare
   p public.purchases;
+  v_status text;
 begin
   select * into p from public.purchases where id = p_id for update;
   if p.id is null or not private.has_permission(p.organization_id, 'finance.manage')
      or (p.contract_id is not null and not private.can_access_contract(p.organization_id, p.contract_id)) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
+  -- an invoice date is needed: Qoyod dates the bill by it, and the payment can't come before its bill
   if p_date is null or p_date > (now() at time zone 'Asia/Riyadh')::date or p_from is null or p_from not in ('bank', 'cash')
-     or (p.invoice_date is not null and p_date < p.invoice_date) then
+     or p.invoice_date is null or p_date < p.invoice_date then
     raise exception 'invalid payment' using errcode = '22023';
   end if;
   if p.status not in ('draft', 'rejected') then
@@ -79,7 +81,13 @@ begin
   end if;
   -- the choice first: recording (now, or on approval) pays it
   update public.purchases set pay_now_on = p_date, pay_now_from = p_from where id = p_id;
-  return public.submit_purchase(p_id);
+  v_status := public.submit_purchase(p_id);
+  -- the approver sees that approving also records the supplier's payment
+  if v_status = 'pending_approval' then
+    update public.approvals set details = details || jsonb_build_object('pay_now_on', p_date, 'pay_now_from', p_from)
+    where entity = 'purchase' and entity_id = p_id and status = 'pending';
+  end if;
+  return v_status;
 end;
 $$;
 revoke all on function public.submit_purchase_paid(uuid, date, text) from public, anon;

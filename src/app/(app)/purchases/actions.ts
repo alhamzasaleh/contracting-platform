@@ -142,6 +142,12 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
   const d = parsed.data;
   // paying the supplier is finance's (the same rule as record_purchase_payment): refused before anything is saved
   if (d.paid_now && !can(ctx.session, "finance.manage")) return { ok: false, error: "noAccess" };
+  // the day is checked before anything is written (a refusal after saving would leave a draft the form doesn't know)
+  if (d.paid_now) {
+    if (!d.invoice_date) return { ok: false, error: "payNeedsInvoiceDate" };
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+    if (d.paid_now.date > today || d.paid_now.date < d.invoice_date) return { ok: false, error: "payDateInvalid" };
+  }
   // the attachment must be one of this organization's files
   if (d.attachment_path && !new RegExp(`^${ctx.orgId}/[0-9a-f-]{36}\\.(jpg|png|webp|pdf)$`).test(d.attachment_path)) return { ok: false, error: "invalid" };
 
@@ -200,7 +206,6 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
     : await ctx.supabase.rpc("submit_purchase", { p_id: saved.id });
   if (subErr) {
     // the draft stays saved; the day is the only thing the user can get wrong here
-    if (d.paid_now && /invalid payment/.test(subErr.message ?? "")) return { ok: false, error: "payDateInvalid" };
     return fail(subErr, "submit");
   }
   after(runBackground);

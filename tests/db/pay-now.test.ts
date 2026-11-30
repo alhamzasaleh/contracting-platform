@@ -39,25 +39,28 @@ afterAll(closePool);
 
 describe("submit_purchase_paid", () => {
   it("under the limit: recorded and paid at once (bank / cash, the chosen day)", async () => {
-    const p = await draft(fin, 300);
     const d = await today();
+    const p = await draft(fin, 300, d);
     const r = await as({ userId: fin }, (q) => q<{ s: string }>("select public.submit_purchase_paid($1,$2,'cash') as s", [p.id, d]));
     expect(r.rows[0].s).toBe("recorded");
     expect(await row(p.id)).toMatchObject({ status: "recorded", paid_on: d, paid_from: "cash", pay_now_on: null });
   });
 
   it("above the limit: the choice waits on the purchase and is paid by the approval", async () => {
-    const p = await draft(fin, 9000);
     const d = await today();
+    const p = await draft(fin, 9000, d);
     const r = await as({ userId: fin }, (q) => q<{ s: string }>("select public.submit_purchase_paid($1,$2,'bank') as s", [p.id, d]));
     expect(r.rows[0].s).toBe("pending_approval");
     expect(await row(p.id)).toMatchObject({ status: "pending_approval", paid_on: null, pay_now_on: d, pay_now_from: "bank" });
+    // the approver sees on the approval that approving records the payment
+    const ap = await asAdmin((q) => q<{ details: Record<string, unknown> }>("select details from public.approvals where entity_id = $1 and status = 'pending'", [p.id]));
+    expect(ap.rows[0].details).toMatchObject({ pay_now_on: d, pay_now_from: "bank" });
     await as({ userId: owner }, (q) => q("update public.approvals set status = 'approved' where entity_id = $1 and status = 'pending'", [p.id]));
     expect(await row(p.id)).toMatchObject({ status: "recorded", paid_on: d, paid_from: "bank", pay_now_on: null, pay_now_from: null });
   });
 
   it("rejected: the waiting choice goes (never paid by a later submit)", async () => {
-    const p = await draft(fin, 8000);
+    const p = await draft(fin, 8000, await today());
     await as({ userId: fin }, async (q) => q("select public.submit_purchase_paid($1,$2,'bank')", [p.id, await today()]));
     await as({ userId: owner }, (q) => q("update public.approvals set status = 'rejected' where entity_id = $1 and status = 'pending'", [p.id]));
     expect(await row(p.id)).toMatchObject({ status: "rejected", pay_now_on: null });
@@ -67,7 +70,7 @@ describe("submit_purchase_paid", () => {
     expect(await row(p.id)).toMatchObject({ status: "recorded", paid_on: null });
   });
   it("finance only; nobody writes the choice or the payment by hand", async () => {
-    const p = await draft(buyer, 200);
+    const p = await draft(buyer, 200, await today());
     await expectDenied(as({ userId: buyer }, async (q) => q("select public.submit_purchase_paid($1,$2,'bank')", [p.id, await today()])), /not allowed|permission/);
     expect((await row(p.id)).status).toBe("draft");
     await expectDenied(as({ userId: fin }, async (q) => q("update public.purchases set pay_now_on = $2, pay_now_from = 'bank' where id = $1", [p.id, await today()])), /submit_purchase_paid/);
@@ -78,6 +81,9 @@ describe("submit_purchase_paid", () => {
     await expectDenied(as({ userId: fin }, (q) => q("select public.submit_purchase_paid($1,'2026-11-19','bank')", [p.id])), /invalid payment/);
     await expectDenied(as({ userId: fin }, (q) => q("select public.submit_purchase_paid($1, (now() at time zone 'Asia/Riyadh')::date + 2,'bank')", [p.id])), /invalid payment/);
     await expectDenied(as({ userId: fin }, (q) => q("select public.submit_purchase_paid($1,'2026-11-21','cheque')", [p.id])), /invalid payment/);
+    // without an invoice date (Qoyod dates the bill by it; a payment can't come before its bill)
+    const noDate = await draft(fin, 200);
+    await expectDenied(as({ userId: fin }, async (q) => q("select public.submit_purchase_paid($1,$2,'bank')", [noDate.id, await today()])), /invalid payment/);
     expect((await row(p.id)).status).toBe("draft");
   });
 });

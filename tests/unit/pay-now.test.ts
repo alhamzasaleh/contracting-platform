@@ -77,10 +77,13 @@ describe("savePurchase with «مدفوعة الآن»", () => {
     const { savePurchase } = await import("@/app/(app)/purchases/actions");
     expect(await savePurchase({ ...base, submit: true, paid_now: { date: "2026-11-29", from: "bank" } })).toEqual({ ok: true, data: { number: "PO-2026-009", status: "pending_approval" } });
   });
-  it("a refused day says so (the draft stays saved)", async () => {
-    submitError = { code: "22023", message: "invalid payment" };
+  it("a day after today, before the invoice, or without an invoice date is refused before anything is saved (no orphan draft)", async () => {
     const { savePurchase } = await import("@/app/(app)/purchases/actions");
-    expect(await savePurchase({ ...base, submit: true, paid_now: { date: "2026-11-29", from: "bank" } })).toEqual({ ok: false, error: "payDateInvalid" });
+    for (const [date, invoice] of [["2099-01-01", "2026-11-01"], ["2026-11-01", "2026-11-20"], ["2026-11-20", null]] as const) {
+      const r = await savePurchase({ ...base, invoice_date: invoice, submit: true, paid_now: { date, from: "bank" } });
+      expect(r).toEqual({ ok: false, error: invoice ? "payDateInvalid" : "payNeedsInvoiceDate" });
+    }
+    expect(calls).toEqual([]);
   });
   it("without it, the usual submit", async () => {
     const { savePurchase } = await import("@/app/(app)/purchases/actions");
