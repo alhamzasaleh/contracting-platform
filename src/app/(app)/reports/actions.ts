@@ -73,8 +73,16 @@ export async function setExpectedDate(input: unknown): Promise<ActionResult> {
 export async function saveCashSettings(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
-  const parsed = z.object({ cash_balance: z.number().min(-100_000_000).max(1_000_000_000), cash_balance_on: day, payday: z.number().int().min(1).max(28) }).strict().safeParse(input);
+  const money = z.number().min(-100_000_000).max(1_000_000_000);
+  const parsed = z
+    .object({ cash_balance: money, cash_balance_on: day, box_balance: money.nullable().optional(), box_balance_on: day.nullable().optional(), payday: z.number().int().min(1).max(28) })
+    .strict()
+    // the box: both or neither; a balance's day can't be in the future (it's the end of that day)
+    .refine((v) => (v.box_balance == null) === (v.box_balance_on == null), { message: "boxPair" })
+    .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  if (parsed.data.cash_balance_on > today || (parsed.data.box_balance_on ?? "") > today) return { ok: false, error: "balanceFuture" };
   const supabase = await createClient();
   const { error } = await supabase.from("finance_settings").upsert({ organization_id: session.organization.id, ...parsed.data });
   return error ? fail(error, "cash settings") : done();

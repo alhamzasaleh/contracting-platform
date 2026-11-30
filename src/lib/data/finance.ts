@@ -9,6 +9,7 @@ import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPayment
 import type { ServiceKind } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
+import { cashPosition, moveHref, type CashMove, type CashSide } from "@/lib/finance/cash";
 import { once, rows as rowsOf } from "@/lib/data/query";
 import { createClient } from "@/lib/supabase/server";
 import { ltr } from "@/lib/utils";
@@ -31,11 +32,14 @@ export type ProfitRow = {
   expected: number | null; actual: number; expectedMargin: number | null; actualMargin: number | null; losing: boolean; progress: number; month: string;
 };
 export type ApprovalRow = { id: string; kind: string; entity: string; entity_id: string; details: Record<string, unknown>; created_at: string; link: string | null };
+/** one balance with its latest movements, each opening its document for this viewer */
+export type CashView = Omit<CashSide, "moves"> & { moves: (CashMove & { href: string | null })[]; more: number };
 export type OwnerFinance = {
   today: string;
   /** signs the ready WhatsApp messages */
   orgName?: string;
-  cash: { balance: number; on: string; payday: number };
+  /** bank and box: the typed balance + what came in − what went out after its day (`cashPosition`) */
+  cash: { payday: number; total: number; bank: CashView; box: CashView | null };
   kpis: { outstanding: number; collectedMonth: number; dueSoon: number; activeProjects: number; payroll: number };
   forecast: ForecastWeek[];
   receivables: { client: string; outstanding: number; paid: number; total: number }[];
@@ -94,14 +98,23 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   );
   const seeHr = can(session, "hr.view");
   const seeEstimates = can(session, "costs.view");
+  const settingsP = once(supabase.from("finance_settings").select("cash_balance, cash_balance_on, box_balance, box_balance_on, payday").eq("organization_id", orgId).maybeSingle());
+  // every amount recorded after the earlier of the two balance days (each side then counts only after its own)
+  const movesP = settingsP.then(async ({ data: st }) => {
+    if (!st) return [] as CashMove[];
+    const since = st.box_balance_on && st.box_balance_on < st.cash_balance_on ? st.box_balance_on : st.cash_balance_on;
+    const { data, error } = await supabase.rpc("cash_movements", { p_org: orgId, p_since: since });
+    if (error) throw new Error("cash movements failed");
+    return (data ?? []).map((m) => ({ day: m.day, account: m.account, amount: Number(m.amount), kind: m.kind, number: m.number }) as CashMove);
+  });
   const [
     { data: contracts }, { data: clients }, { data: settings }, { data: addenda }, { data: approvals }, { data: stages },
     payments, versions, requestableRows,
-    hr, spend, costs, estimatedTotals, { data: tc }, { data: monthReceipts }, rewardRows, measureRows,
+    hr, spend, costs, estimatedTotals, { data: tc }, { data: monthReceipts }, rewardRows, measureRows, cashMoves,
   ] = await Promise.all([
     contractsP,
     supabase.from("clients").select("id, name, phone").eq("organization_id", orgId),
-    supabase.from("finance_settings").select("cash_balance, cash_balance_on, payday").eq("organization_id", orgId).maybeSingle(),
+    settingsP,
     addendaP,
     supabase.from("approvals").select("id, kind, entity, entity_id, details, created_at").eq("organization_id", orgId).eq("status", "pending").order("created_at"),
     supabase.from("project_stages").select("contract_id, status, progress, is_final").eq("organization_id", orgId),
@@ -156,6 +169,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     rowsOf(supabase.from("marketer_commissions").select("contract_id, amount, paid_amount, status").eq("organization_id", orgId).in("status", ["expected", "due", "paid"])),
     // quantity settlement the client signed (measurement sheets): changes the project's revenue (before VAT)
     rowsOf(supabase.from("contract_measurements").select("contract_id, diff_subtotal, credit_amount, refunded_at").eq("organization_id", orgId).eq("status", "approved")),
+    movesP,
   ]);
   const measured = new Map<string, number>();
   for (const m of measureRows) measured.set(m.contract_id, (measured.get(m.contract_id) ?? 0) + n(m.diff_subtotal));
@@ -244,7 +258,17 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const refunds = measureRows.filter((m) => !m.refunded_at).reduce((s, m) => s + n(m.credit_amount), 0);
   if (refunds > 0.005) outflows.push({ date: today, amount: r2(refunds), label: "refund", kind: "refund" });
   const inflows: Flow[] = rows.filter((r) => r.outstanding > 0).map((r) => ({ date: r.expected, amount: r.outstanding, label: `${r.client} · ${r.label}`, kind: "client" }));
-  const opening = n(settings?.cash_balance);
+  // bank and box today: the typed balances + every amount recorded after their own days
+  const position = cashPosition(
+    {
+      bank: { amount: n(settings?.cash_balance), on: settings?.cash_balance_on ?? today },
+      box: settings?.box_balance_on ? { amount: n(settings.box_balance), on: settings.box_balance_on } : null,
+    },
+    cashMoves,
+  );
+  const canSee = { purchases: can(session, "purchases.view"), finance: can(session, "finance.view"), hr: seeHr, projects: can(session, "projects.view") };
+  const view = (x: CashSide): CashView => ({ ...x, moves: x.moves.slice(0, 60).map((m) => ({ ...m, href: moveHref(m, canSee) })), more: Math.max(0, x.moves.length - 60) });
+  const opening = position.total;
 
   // --- receivables ----------------------------------------------------------------------
   const due = rows.filter((r) => r.status !== "pending" || r.paid > 0);
@@ -305,7 +329,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   return {
     today,
     orgName: session.organization.name,
-    cash: { balance: opening, on: settings?.cash_balance_on ?? today, payday },
+    cash: { payday, total: position.total, bank: view(position.bank), box: position.box ? view(position.box) : null },
     kpis: {
       outstanding: r2([...byClient.values()].reduce((s, x) => s + x.outstanding, 0)),
       collectedMonth: r2((monthReceipts ?? []).reduce((s, r) => s + n(r.amount), 0)),

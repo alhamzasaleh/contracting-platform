@@ -790,7 +790,7 @@ export type PettyEntryRow = OrgRow & {
   ai_extracted: boolean;
 };
 
-export type FinanceSettingsRow = { organization_id: string; cash_balance: number; cash_balance_on: string; payday: number; created_at: string; created_by: string | null; updated_at: string };
+export type FinanceSettingsRow = { organization_id: string; cash_balance: number; cash_balance_on: string; box_balance: number | null; box_balance_on: string | null; payday: number; created_at: string; created_by: string | null; updated_at: string };
 
 export type EmployeeAdvanceRow = OrgRow & { employee_id: string; given_on: string; amount: number; note: string | null; deducted_in_run: string | null; /** settled by payroll runs so far (set by approve_payroll_run) */ deducted_amount: number };
 export type PayrollRunRow = OrgRow & Upd & { month: string; status: "draft" | "approved" | "paid"; approved_at: string | null; approved_by: string | null; paid_on: string | null };
@@ -1027,6 +1027,7 @@ export type Database = {
       run_daily_reminders: { Args: Record<string, never>; Returns: number };
       run_price_reminders: { Args: Record<string, never>; Returns: number };
       submit_purchase_paid: { Args: { p_id: string; p_date: string; p_from: "bank" | "cash" }; Returns: string };
+      cash_movements: { Args: { p_org: string; p_since: string }; Returns: { day: string; account: "bank" | "cash"; amount: number; kind: import("@/lib/finance/cash").CashMoveKind; number: string | null }[] };
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };
       auth_hook_secret: { Args: { p_name: string }; Returns: string | null };
       qoyod_defer_job: { Args: { p_job: string; p_minutes: number; p_reason: string }; Returns: undefined };
