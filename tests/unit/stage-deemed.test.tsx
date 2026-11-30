@@ -13,6 +13,7 @@ import { render } from "./helpers/render";
 const strip = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("the remark period", () => {
+  const s = { id: "s1", status: "awaiting_client", is_final: false, sent_at: "2026-12-10T08:00:00Z" };
   it("is 24 hours, 72 for contracts accepted before the change", () => {
     expect(stageAckHours(null)).toBe(24);
     expect(stageAckHours("2026-12-05T10:00:00Z")).toBe(24);
@@ -25,12 +26,27 @@ describe("the remark period", () => {
   });
 
   it("an awaiting stage is taken as received at notice + period; never the final handover", () => {
-    const s = { status: "awaiting_client", is_final: false, sent_at: "2026-12-10T08:00:00Z" };
     expect(deemedAt(s, "2026-12-01T00:00:00Z")).toBe("2026-12-11T08:00:00.000Z");
     expect(deemedAt(s, "2026-11-01T00:00:00Z")).toBe("2026-12-13T08:00:00.000Z");
     expect(deemedAt({ ...s, is_final: true }, null)).toBeNull();
     expect(deemedAt({ ...s, status: "confirmed" }, null)).toBeNull();
     expect(deemedAt({ ...s, sent_at: null }, null)).toBeNull();
+  });
+
+  it("a stage sent before the change counts from the change, never all at once", () => {
+    expect(deemedAt({ ...s, sent_at: "2026-11-20T08:00:00Z" }, "2026-11-10T00:00:00Z")).toBe(new Date(Date.parse(STAGE_ACK_CUTOFF) + 72 * 3_600_000).toISOString());
+  });
+
+  it("the client's remarks stop it: a note after the notice (this stage or general), or one still open on it", async () => {
+    const { stageRemarked } = await import("@/lib/execution");
+    const after = "2026-12-10T09:00:00Z", before = "2026-12-09T09:00:00Z";
+    expect(stageRemarked(s, [{ stage_id: "s1", created_at: after, status: "resolved" }])).toBe(true);
+    expect(stageRemarked(s, [{ stage_id: null, created_at: after, status: "new" }])).toBe(true);
+    expect(stageRemarked(s, [{ stage_id: "s1", created_at: before, status: "seen" }])).toBe(true);
+    expect(stageRemarked(s, [{ stage_id: "s1", created_at: before, status: "resolved" }])).toBe(false);
+    expect(stageRemarked(s, [{ stage_id: null, created_at: before, status: "new" }])).toBe(false);
+    expect(stageRemarked(s, [{ stage_id: "other", created_at: after, status: "new" }])).toBe(false);
+    expect(deemedAt(s, null, [{ stage_id: null, created_at: after, status: "new" }])).toBeNull();
   });
 });
 

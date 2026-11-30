@@ -11,10 +11,21 @@
 --     confirmed (confirmed_name null = automatic) and its payment is requested, as when the client
 --     confirms. The final handover always needs the client's signature.
 --   * period = 24 hours; contracts the client accepted before this change keep the 3 days
---     (72 hours) their text said — private.stage_ack_hours(accepted_at), same cutoff as
---     STAGE_ACK_CUTOFF in src/lib/execution (a unit test keeps them equal).
+--     (72 hours) their text said — private.stage_ack_hours(accepted_at), cutoff
+--     private.stage_ack_cutoff() = STAGE_ACK_CUTOFF in src/lib/execution (a unit test keeps them
+--     equal). Stages already waiting count their period from the cutoff, never all at once.
+--   * remarks stop it: a note after the notice (on the stage or general), or an unresolved note on it.
 -- Non-destructive: functions and one trigger.
 -- =============================================================================
+
+create or replace function private.stage_ack_cutoff()
+returns timestamptz
+language sql
+immutable
+set search_path = ''
+as $$
+  select '2026-11-30T20:00:00Z'::timestamptz;
+$$;
 
 create or replace function private.stage_ack_hours(p_accepted_at timestamptz)
 returns int
@@ -22,7 +33,7 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select case when p_accepted_at is not null and p_accepted_at < '2026-11-30T20:00:00Z'::timestamptz then 72 else 24 end;
+  select case when p_accepted_at is not null and p_accepted_at < private.stage_ack_cutoff() then 72 else 24 end;
 $$;
 
 -- the notice time is the database's clock (signed-in users only; the server functions set their own)
@@ -64,18 +75,27 @@ begin
     join public.contracts c on c.id = st.contract_id
     where st.status = 'awaiting_client' and not st.is_final and st.sent_at is not null
       and c.status = 'accepted'
-      and st.sent_at <= now() - make_interval(hours => private.stage_ack_hours(c.accepted_at))
-      -- a note the client wrote on this stage after the notice = his remarks: no deemed receipt
-      and not exists (select 1 from public.client_notes cn where cn.stage_id = st.id and cn.created_at >= st.sent_at)
+      -- the period runs from the notice, never from before this change (stages already waiting start now)
+      and greatest(st.sent_at, private.stage_ack_cutoff()) <= now() - make_interval(hours => private.stage_ack_hours(c.accepted_at))
+      -- his remarks stop it: any note on this contract after the notice (on this stage or general),
+      -- or a note on this stage still not resolved (sending again doesn't erase it)
+      and not exists (
+        select 1 from public.client_notes cn
+        where cn.contract_id = st.contract_id
+          and ((cn.created_at >= st.sent_at and (cn.stage_id = st.id or cn.stage_id is null))
+               or (cn.stage_id = st.id and cn.status <> 'resolved')))
     for update of st skip locked
   loop
-    update public.project_stages
-    set status = 'confirmed', progress = 100, confirmed_at = now(), confirmed_name = null
-    where id = s.id;
+    -- its payment first, so the team's notification says whether one was requested
     if s.payment_event is not null then
       update public.contract_payments set status = 'requested'
       where contract_id = s.contract_id and due_event = s.payment_event and status = 'pending';
     end if;
+    perform set_config('app.stage_payment_requested', case when s.payment_event is not null and found then 'on' else 'off' end, true);
+    update public.project_stages
+    set status = 'confirmed', progress = 100, confirmed_at = now(), confirmed_name = null
+    where id = s.id;
+    perform set_config('app.stage_payment_requested', 'off', true);
     n := n + 1;
   end loop;
   return n;
@@ -97,7 +117,8 @@ begin
   if new.status = 'confirmed' and old.status <> 'confirmed' then
     select number into v_number from public.contracts where id = new.contract_id;
     perform private.notify(new.organization_id, 'projects.view', 'stage_confirmed',
-      jsonb_build_object('number', v_number, 'stage', new.name, 'final', new.is_final, 'auto', new.confirmed_name is null),
+      jsonb_build_object('number', v_number, 'stage', new.name, 'final', new.is_final, 'auto', new.confirmed_name is null,
+        'payment', coalesce(current_setting('app.stage_payment_requested', true), 'off') = 'on'),
       '/projects/' || v_number, 'stage:' || new.id, new.contract_id);
   end if;
   return null;

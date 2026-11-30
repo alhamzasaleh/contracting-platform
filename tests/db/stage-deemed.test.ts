@@ -18,6 +18,8 @@ const num = () => `C-${year}-001`;
 
 const send = (id: string) => as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, sent_at = now() where id = $1", [id]));
 const sentAgo = (id: string, hours: number) => asAdmin((q) => q(`update public.project_stages set sent_at = now() - interval '${hours} hours' where id = $1`, [id]));
+// the change's moment, fixed for the tests (production: the deploy time)
+const setCutoff = (at: string) => asAdmin((q) => q(`create or replace function private.stage_ack_cutoff() returns timestamptz language sql immutable set search_path = '' as $f$ select '${at}'::timestamptz $f$`));
 const run = () => as("service_role", async (q) => (await q<{ n: number }>("select public.auto_confirm_stages() as n")).rows[0].n);
 const stage = (id: string) => asAdmin(async (q) => (await q<{ status: string; confirmed_name: string | null; confirmed_at: string | null }>("select status, confirmed_name, confirmed_at from public.project_stages where id = $1", [id])).rows[0]);
 const payment = (event: string) => asAdmin(async (q) => (await q<{ status: string }>("select status from public.contract_payments where contract_id = $1 and due_event = $2", [contract, event])).rows[0].status);
@@ -38,6 +40,7 @@ beforeAll(async () => {
   });
   await as("service_role", (q) => q("select public.portal_accept($1,$2,'محمد',null,'1.1.1.1','x')", [num(), TOKEN]));
   // accepted after the change (24 hours) whatever the test machine's clock says
+  await setCutoff("2026-06-01T00:00:00Z");
   await asAdmin((q) => q("update public.contracts set accepted_at = '2026-12-15' where id = $1", [contract]));
   stages = (await asAdmin((q) => q<{ id: string; seq: number; is_final: boolean; payment_event: string | null }>("select id, seq, is_final, payment_event from public.project_stages where contract_id = $1 order by seq", [contract]))).rows;
 });
@@ -76,8 +79,8 @@ describe("a stage is taken as received 24 hours after the notice", () => {
     expect(s.confirmed_name).toBeNull();
     expect(s.confirmed_at).not.toBeNull();
     expect(await payment("board_closing")).toBe("requested");
-    const n = await asAdmin((q) => q<{ params: { auto?: boolean } }>("select params from public.notifications where kind = 'stage_confirmed' and organization_id = $1", [org]));
-    expect(n.rows[0].params.auto).toBe(true);
+    const n = await asAdmin((q) => q<{ params: { auto?: boolean; payment?: boolean } }>("select params from public.notifications where kind = 'stage_confirmed' and organization_id = $1", [org]));
+    expect(n.rows[0].params).toMatchObject({ auto: true, payment: true });
     expect(await run()).toBe(0);
   });
 
@@ -90,6 +93,34 @@ describe("a stage is taken as received 24 hours after the notice", () => {
     expect((await stage(s.id)).status).toBe("awaiting_client");
   });
 
+  it("a general note after the notice stops it too; an unresolved note on the stage survives sending again", async () => {
+    const s = stages.filter((x) => !x.is_final && x.payment_event !== "board_closing")[1];
+    await send(s.id);
+    await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body) values ($1,$2,null,'الدهان فيه بقع')", [org, contract]));
+    await sentAgo(s.id, 30);
+    expect(await run()).toBe(0);
+    // the general note goes; an older note on this stage, still open, keeps it waiting
+    await asAdmin((q) => q("delete from public.client_notes where stage_id is null and contract_id = $1", [contract]));
+    const note = (await asAdmin((q) => q<{ id: string }>("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,$3,'زاوية مكسورة', now() - interval '40 hours') returning id", [org, contract, s.id]))).rows[0].id;
+    expect(await run()).toBe(0);
+    await asAdmin((q) => q("update public.client_notes set status = 'resolved' where id = $1", [note]));
+    expect(await run()).toBe(1);
+    // no payment on this stage: the team isn't told one was requested
+    const n = await asAdmin((q) => q<{ params: { payment?: boolean } }>("select params from public.notifications where kind = 'stage_confirmed' and dedupe_key = $1", [`stage:${s.id}`]));
+    expect(n.rows[0].params.payment).toBe(false);
+  });
+
+  it("stages already waiting when the change lands count their period from it", async () => {
+    const s = stages.filter((x) => !x.is_final && x.payment_event !== "board_closing")[2];
+    await setCutoff(new Date(Date.now() - 10 * 3_600_000).toISOString());
+    await send(s.id);
+    await sentAgo(s.id, 30);
+    expect(await run()).toBe(0);
+    await setCutoff(new Date(Date.now() - 25 * 3_600_000).toISOString());
+    expect(await run()).toBe(1);
+    await setCutoff("2026-06-01T00:00:00Z");
+  });
+
   it("the final handover is never automatic", async () => {
     const fin = stages.find((s) => s.is_final)!;
     await send(fin.id);
@@ -100,9 +131,10 @@ describe("a stage is taken as received 24 hours after the notice", () => {
   });
 
   it("a contract accepted before the change keeps its 3 days", async () => {
-    await asAdmin((q) => q("update public.contracts set accepted_at = '2026-11-01' where id = $1", [contract]));
-    // another ordinary stage than the one with the note
-    const s = stages.filter((x) => !x.is_final && x.payment_event !== "board_closing")[1];
+    await asAdmin((q) => q("update public.contracts set accepted_at = '2026-05-01' where id = $1", [contract]));
+    // the stage with the note: once answered and sent again, its own period runs
+    const s = stages.filter((x) => !x.is_final && x.payment_event !== "board_closing")[0];
+    await asAdmin((q) => q("update public.client_notes set status = 'resolved', created_at = now() - interval '100 hours' where stage_id = $1", [s.id]));
     await send(s.id);
     await sentAgo(s.id, 50);
     expect(await run()).toBe(0);
