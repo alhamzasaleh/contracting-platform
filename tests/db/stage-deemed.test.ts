@@ -3,10 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
 
 /**
- * Owner, Nov 2026: a stage sent to the client is taken as received 24 hours after the notice
- * unless he confirmed it or wrote a note on it — then its payment is requested like a confirmation.
- * The final handover always needs his signature. Contracts the client accepted before the change
- * keep the 3 days their text said.
+ * Owner, Nov 2026: a stage sent to the client is taken as received two working days after the
+ * notice (the company's working days; first 24 hours, then «يومين عمل أكثر احترافية») unless he
+ * confirmed it or wrote a note on it — then its payment is requested like a confirmation. The
+ * deadline is fixed when the stage is sent (no hourly checks); the receipt is dated at the deadline.
+ * The final handover always needs his signature. Contracts accepted before the change keep 3 days.
  */
 let owner: string;
 let org: string, contract: string;
@@ -46,7 +47,26 @@ beforeAll(async () => {
 });
 afterAll(closePool);
 
-describe("a stage is taken as received 24 hours after the notice", () => {
+describe("the deadline: two working days after the notice, at the same hour (Riyadh)", () => {
+  const deadline = (sent: string, accepted = "2026-12-15T00:00:00Z") =>
+    asAdmin(async (q) => (await q<{ d: string }>("select to_char(private.stage_deadline($1, $2::timestamptz, $3::timestamptz) at time zone 'Asia/Riyadh', 'YYYY-MM-DD HH24:MI') as d", [org, sent, accepted])).rows[0].d);
+  it("skips the company's day off (Friday by default)", async () => {
+    expect(await deadline("2026-12-06T10:00:00+03:00")).toBe("2026-12-08 10:00"); // Sunday → Tuesday
+    expect(await deadline("2026-12-03T15:00:00+03:00")).toBe("2026-12-06 15:00"); // Thursday → Sunday
+    expect(await deadline("2026-12-04T15:00:00+03:00")).toBe("2026-12-06 15:00"); // sent on Friday → Sunday
+  });
+  it("follows the company's working days", async () => {
+    await asAdmin((q) => q("update public.booking_settings set work_days = '{0,1,2,3,4}' where organization_id = $1", [org]));
+    expect(await deadline("2026-12-03T15:00:00+03:00")).toBe("2026-12-07 15:00"); // Thursday → Monday (Fri + Sat off)
+    await asAdmin((q) => q("update public.booking_settings set work_days = '{6,0,1,2,3,4}' where organization_id = $1", [org]));
+  });
+  it("contracts accepted before the change keep 72 hours", async () => {
+    expect(await deadline("2026-12-03T15:00:00+03:00", "2026-05-01T00:00:00Z")).toBe("2026-12-06 15:00");
+    expect(await deadline("2026-12-06T10:00:00+03:00", "2026-05-01T00:00:00Z")).toBe("2026-12-09 10:00");
+  });
+});
+
+describe("a stage is taken as received two working days after the notice", () => {
   it("staff can't backdate the notice: sending stamps the database clock", async () => {
     const boards = stages.find((s) => s.payment_event === "board_closing")!;
     await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, sent_at = '2020-01-01' where id = $1", [boards.id]));
@@ -61,7 +81,7 @@ describe("a stage is taken as received 24 hours after the notice", () => {
 
   it("before 24 hours nothing happens", async () => {
     const boards = stages.find((s) => s.payment_event === "board_closing")!;
-    await sentAgo(boards.id, 23);
+    await sentAgo(boards.id, 1);
     expect(await run()).toBe(0);
     expect((await stage(boards.id)).status).toBe("awaiting_client");
   });
@@ -72,10 +92,13 @@ describe("a stage is taken as received 24 hours after the notice", () => {
 
   it("after 24 hours without a note: received, its payment requested, the team told it was automatic", async () => {
     const boards = stages.find((s) => s.payment_event === "board_closing")!;
-    await sentAgo(boards.id, 25);
+    await sentAgo(boards.id, 96);
     expect(await run()).toBe(1);
     const s = await stage(boards.id);
     expect(s.status).toBe("confirmed");
+    // dated at the deadline, not when it was noticed
+    const r = await asAdmin((q) => q<{ at_deadline: boolean }>("select confirmed_at = private.stage_deadline(organization_id, sent_at, '2026-12-15') as at_deadline from public.project_stages where id = $1", [boards.id]));
+    expect(r.rows[0].at_deadline).toBe(true);
     expect(s.confirmed_name).toBeNull();
     expect(s.confirmed_at).not.toBeNull();
     expect(await payment("board_closing")).toBe("requested");
@@ -88,7 +111,7 @@ describe("a stage is taken as received 24 hours after the notice", () => {
     const s = stages.find((x) => !x.is_final && x.payment_event !== "board_closing")!;
     await send(s.id);
     await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body) values ($1,$2,$3,'فيه شق بالزاوية')", [org, contract, s.id]));
-    await sentAgo(s.id, 30);
+    await sentAgo(s.id, 96);
     expect(await run()).toBe(0);
     expect((await stage(s.id)).status).toBe("awaiting_client");
   });
@@ -97,11 +120,11 @@ describe("a stage is taken as received 24 hours after the notice", () => {
     const s = stages.filter((x) => !x.is_final && x.payment_event !== "board_closing")[1];
     await send(s.id);
     await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body) values ($1,$2,null,'الدهان فيه بقع')", [org, contract]));
-    await sentAgo(s.id, 30);
+    await sentAgo(s.id, 96);
     expect(await run()).toBe(0);
     // the general note goes; an older note on this stage, still open, keeps it waiting
     await asAdmin((q) => q("delete from public.client_notes where stage_id is null and contract_id = $1", [contract]));
-    const note = (await asAdmin((q) => q<{ id: string }>("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,$3,'زاوية مكسورة', now() - interval '40 hours') returning id", [org, contract, s.id]))).rows[0].id;
+    const note = (await asAdmin((q) => q<{ id: string }>("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,$3,'زاوية مكسورة', now() - interval '120 hours') returning id", [org, contract, s.id]))).rows[0].id;
     expect(await run()).toBe(0);
     await asAdmin((q) => q("update public.client_notes set status = 'resolved' where id = $1", [note]));
     expect(await run()).toBe(1);
@@ -114,9 +137,12 @@ describe("a stage is taken as received 24 hours after the notice", () => {
     const s = stages.filter((x) => !x.is_final && x.payment_event !== "board_closing")[2];
     await setCutoff(new Date(Date.now() - 10 * 3_600_000).toISOString());
     await send(s.id);
-    await sentAgo(s.id, 30);
+    await sentAgo(s.id, 96);
     expect(await run()).toBe(0);
-    await setCutoff(new Date(Date.now() - 25 * 3_600_000).toISOString());
+    // the deadline is fixed when the stage is sent: recomputed only when it is sent again
+    await setCutoff(new Date(Date.now() - 100 * 3_600_000).toISOString());
+    expect(await run()).toBe(0);
+    await sentAgo(s.id, 200);
     expect(await run()).toBe(1);
     await setCutoff("2026-06-01T00:00:00Z");
   });
@@ -124,7 +150,7 @@ describe("a stage is taken as received 24 hours after the notice", () => {
   it("the final handover is never automatic", async () => {
     const fin = stages.find((s) => s.is_final)!;
     await send(fin.id);
-    await sentAgo(fin.id, 100);
+    await sentAgo(fin.id, 300);
     expect(await run()).toBe(0);
     expect((await stage(fin.id)).status).toBe("awaiting_client");
     expect(await payment("handover")).toBe("pending");

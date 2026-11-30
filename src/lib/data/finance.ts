@@ -1,4 +1,5 @@
 import "server-only";
+import { autoConfirmStages } from "@/lib/background";
 import { getTranslations } from "next-intl/server";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { loadProjectCosts } from "@/lib/data/purchases";
@@ -88,6 +89,8 @@ export async function loadPendingApprovals(session: SessionContext): Promise<App
 
 /** Everything the owner's home needs (§3.16). finance.view; each part follows its own permission via RLS. */
 export async function loadOwnerFinance(session: SessionContext, today: string): Promise<OwnerFinance> {
+  // stages whose remark period passed are received (payments requested) before the figures are read
+  await autoConfirmStages();
   const settlementLabel = (await getTranslations("measure"))("settlementLabel");
   const supabase = await createClient();
   const orgId = session.organization.id;

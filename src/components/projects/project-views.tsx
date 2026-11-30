@@ -22,7 +22,7 @@ import { shrinkImage } from "@/lib/client/image";
 import { isNetworkError, outboxAdd } from "@/lib/client/outbox";
 import { toast } from "sonner";
 import type { ProjectDetail, ProjectListItem, StageView } from "@/lib/data/projects";
-import { currentStage, deemedAt, overallProgress, stageAckHours, stageRemarked } from "@/lib/execution";
+import { currentStage, deemedAt, overallProgress, stagePeriod, stageRemarked } from "@/lib/execution";
 import { FAR_METERS, mapLink, visitPins, type LatLng } from "@/lib/geo";
 import { SitePinField } from "@/components/maps/site-pin-field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -620,11 +620,11 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
         {s.status === "confirmed" && s.confirmed_at && (
           <p className="text-[12px] text-success">
             {/* no name = taken as received when the period passed without remarks */}
-            {s.confirmed_name ? t("confirmedBy", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("confirmedAuto", { date: fmt.dateTime(s.confirmed_at), period: tk(`period_${stageAckHours(data.contract.accepted_at)}`) })}
+            {s.confirmed_name ? t("confirmedBy", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("confirmedAuto", { date: fmt.dateTime(s.confirmed_at), period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}
           </p>
         )}
         {s.status === "awaiting_client" && !s.is_final && stageRemarked(s, data.notes) && <p className="text-[12px] text-warning-foreground">{t("autoStopped")}</p>}
-        {deemedAt(s, data.contract.accepted_at, data.notes) && <p className="text-[12px] text-muted-foreground">{t("autoAt", { date: fmt.dateTime(deemedAt(s, data.contract.accepted_at, data.notes)!) })}</p>}
+        {deemedAt(s, data.notes) && <p className="text-[12px] text-muted-foreground">{t("autoAt", { date: fmt.dateTime(deemedAt(s, data.notes)!) })}</p>}
       </button>
 
       {open && (
@@ -733,7 +733,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                       // the notice states the remark period (the final handover needs his signature instead)
                       s.is_final
                         ? tw("stageFinal", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })
-                        : tw("stage", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "", period: tk(`period_${stageAckHours(data.contract.accepted_at)}`) })
+                        : tw("stage", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "", period: tk(`period_${stagePeriod(data.contract.accepted_at)}`), until: s.deemed_at ? tw("stageUntil", { date: fmt.dateTime(s.deemed_at) }) : "" })
                     }
                   />
                 )}

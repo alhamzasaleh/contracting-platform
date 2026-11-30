@@ -22,7 +22,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { shrinkImage } from "@/lib/client/image";
 import { lastValidDay } from "@/lib/contracts";
-import { deemedAt, portalStep, stageAckHours } from "@/lib/execution";
+import { deemedAt, portalStep, stagePeriod } from "@/lib/execution";
 import { PortalMeasurements } from "@/components/portal/measurements";
 import { portalHeadline } from "@/lib/contracts";
 import type { PortalData, PortalNote, PortalOption, PortalStage } from "@/lib/portal";
@@ -440,10 +440,10 @@ function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, toke
             {s.status === "confirmed" && s.confirmed_at && (
               <p className="text-[12px] text-success">
                 {/* no name = the period passed without remarks (only the client confirms by name) */}
-                {s.confirmed_name ? t("stageConfirmed", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("stageDeemed", { date: fmt.dateTime(s.confirmed_at), period: tc(`period_${stageAckHours(acceptedAt)}`) })}
+                {s.confirmed_name ? t("stageConfirmed", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("stageDeemed", { date: fmt.dateTime(s.confirmed_at), period: tc(`period_${stagePeriod(acceptedAt)}`) })}
               </p>
             )}
-            {deemedAt(s, acceptedAt, notes) && <p className="text-[12px] text-muted-foreground">{t("stageDeemedAt", { date: fmt.dateTime(deemedAt(s, acceptedAt, notes)!) })}</p>}
+            {deemedAt(s, notes) && <p className="text-[12px] text-muted-foreground">{t("stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes)!) })}</p>}
             {s.status === "awaiting_client" && <ConfirmStage stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
           </li>
         ))}

@@ -26,6 +26,7 @@ const AUTHENTICATED_DEFINER = [
 const AUTHENTICATED_PRIVATE_DEFINER = [
   "agreement_contract", "can_access_contract", "contract_site", "has_permission", "is_member", "is_owner", "member_permissions",
   "purchase_contract", "quote_has_open_approvals", "quote_status", "quote_version_total", "shares_organization",
+  "stage_deadline_for",
 ];
 
 describe("security invariants", () => {

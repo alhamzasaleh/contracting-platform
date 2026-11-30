@@ -99,7 +99,7 @@ export type PortalAddendum = {
 
 export type PortalStage = {
   id: string; seq: number; name: string; status: "pending" | "in_progress" | "awaiting_client" | "confirmed"; progress: number; is_final: boolean;
-  report: string | null; sent_at: string | null; confirmed_at: string | null; confirmed_name: string | null; photos: string[];
+  report: string | null; sent_at: string | null; deemed_at?: string | null; confirmed_at: string | null; confirmed_name: string | null; photos: string[];
 };
 export type PortalNote = { id: string; body: string; photos: string[]; status: string; reply: string | null; stage_id: string | null; created_at: string };
 /** Stages, notes and short-lived photo URLs (paths are replaced by signed URLs before reaching the page). */

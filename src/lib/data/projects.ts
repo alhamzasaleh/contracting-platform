@@ -84,7 +84,7 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
 
 export type StageView = {
   id: string; seq: number; name: string; status: StageStatus; progress: number; is_final: boolean; payment_event: string | null;
-  report: string | null; report_ai: boolean; sent_at: string | null; confirmed_at: string | null; confirmed_name: string | null; signed: boolean;
+  report: string | null; report_ai: boolean; sent_at: string | null; deemed_at?: string | null; confirmed_at: string | null; confirmed_name: string | null; signed: boolean;
   updates: { id: string; progress: number; note: string | null; photos: { path: string; url: string | null }[]; created_at: string; visible: boolean }[];
 };
 export type ProjectDetail = {
@@ -224,7 +224,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     orgName: session.organization.name,
     stages: (stages ?? []).map((s) => ({
       id: s.id, seq: s.seq, name: s.name, status: s.status, progress: s.progress, is_final: s.is_final, payment_event: s.payment_event,
-      report: s.report, report_ai: s.report_ai, sent_at: s.sent_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name, signed: !!s.confirmed_signature,
+      report: s.report, report_ai: s.report_ai, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name, signed: !!s.confirmed_signature,
       updates: (updates ?? []).filter((u) => u.stage_id === s.id).map((u) => ({ id: u.id, progress: u.progress, note: u.note, photos: u.photos.map(photo), created_at: u.created_at, visible: u.visible_to_client })),
     })),
     visits: (visits ?? []).map((v) => ({ ...v, latitude: v.latitude == null ? null : Number(v.latitude), longitude: v.longitude == null ? null : Number(v.longitude), accuracy_m: v.accuracy_m == null ? null : Number(v.accuracy_m), by: v.created_by ? (who.get(v.created_by) ?? null) : null })),

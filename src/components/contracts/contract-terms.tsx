@@ -9,7 +9,7 @@ import { IncludedList, workItemLabel } from "@/components/quotes/quote-document"
 import type { ServiceKind } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
 import { paymentDue } from "@/lib/contracts";
-import { stageAckHours } from "@/lib/execution";
+import { stagePeriod } from "@/lib/execution";
 import { fillPlaceholders, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { useListSep, useUnitText } from "@/components/forms/form-kit";
 
@@ -103,8 +103,8 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
   // edits (hide / rename / replace text / extra clauses) come from `terms`
   const clauses: { title: string; body: React.ReactNode }[] = [];
   const overrides = terms?.overrides ?? {};
-  // the period to remark on a stage: 24 hours, or the 3 days of contracts accepted before (owner, Nov 2026)
-  const period = t(`period_${stageAckHours(data.accepted?.at)}`);
+  // the period to remark on a stage: two working days, or the 3 days of contracts accepted before (owner, Nov 2026)
+  const period = t(`periodClause_${stagePeriod(data.accepted?.at)}`);
   const values = {
     client: client.name, contract: data.number, quote: data.quoteNumber, total: fmt.money(data.total), start: fmt.date(data.start_date),
     end: fmt.date(end.toISOString()), days: String(data.duration_days), warranty: String(data.warranty_months), city: org.city ?? "",

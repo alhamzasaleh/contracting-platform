@@ -1,3 +1,4 @@
+import { autoConfirmStages } from "@/lib/background";
 import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import type { TransferProofItem } from "@/lib/transfers";
@@ -232,6 +233,8 @@ const parseTerms = (v: unknown): ContractTermsConfig => {
 };
 
 export async function loadContract(session: SessionContext, number: string): Promise<ContractDetail> {
+  // stages whose remark period passed are received (payments requested) before the figures are read
+  await autoConfirmStages();
   const supabase = await createClient();
   const orgId = session.organization.id;
   const { data: c } = await supabase.from("contracts").select("*").eq("organization_id", orgId).eq("number", number).maybeSingle();
