@@ -155,3 +155,6 @@ export function siteCompany(p: Pick<SiteProfile, "name" | "legal_name" | "cr_num
   if (!p) return null;
   return { name: p.legal_name?.trim() || p.name, cr: p.cr_number || null, vat: p.vat_number || null };
 }
+
+/** Meta's domain verification for lastcoat.sa (owner, Nov 2026): public/<code>.html holds it, and the site page carries it as a meta tag. */
+export const META_DOMAIN_CODE = "e1x7dq67abuwdmhp48jfyp696fv8g6";
