@@ -115,6 +115,9 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   // the ceilings sheet added a settlement payment, requested with the final handover
   // the materials payment is asked for; 2,000 of it already received (the bank card shows what is left)
   payments: [...SAMPLE_PORTAL.payments.map((p) => (p.seq === 2 ? { ...p, status: "requested" } : p)), { seq: SAMPLE_PORTAL.payments.length + 1, label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", kind: "measurement", adjust: 0 }],
+  // the company changed its bank after the contract was sent: the contract text keeps the account it was
+  // sent with, the transfer card says where to transfer today
+  transferBank: { bank_name: "البنك الأهلي السعودي", bank_account_name: "مؤسسة لاست كوت", bank_iban: "SA9210000001400039096906" },
   bankDue: [{ label: "بعد توريد المواد", amount: 2877.49, target: "p2" }],
   // a receipt finance couldn't find in the bank (the client sees why), and the signing one confirmed
   transferProofs: [

@@ -30,7 +30,8 @@ export default async function PortalAddendumPage({ params }: { params: Promise<{
       </div>
       <AddendumDocument
         data={{
-          org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, bank_name: o.bank_name, bank_account_name: o.bank_account_name, bank_iban: o.bank_iban, logoUrl },
+          // the account it was sent with (none when the company had none then)
+          org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, ...(data.docBanks?.addenda[adNumber] ?? { bank_name: null, bank_account_name: null, bank_iban: null }), logoUrl },
           client: { name: data.client.name },
           contract: { number: data.contract.number },
           addendum: { ...a, amount: Number(a.amount), vat_percent: Number(a.vat_percent), vat: Number(a.vat), total: Number(a.total) },

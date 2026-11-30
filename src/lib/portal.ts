@@ -13,6 +13,7 @@ import { TOKEN_RE } from "@/lib/portal-token";
 import type { QuoteDecision } from "@/lib/portal-flow";
 import type { QuoteStatus } from "@/lib/supabase/database.types";
 import type { PortalTransferProof } from "@/lib/transfers";
+import { snapshotBank, type BankFields } from "@/lib/bank";
 
 /**
  * The public client page. Reads go through the server only: rate limited
@@ -47,6 +48,10 @@ export type PortalData = {
   creditNotes?: CreditNoteDoc[];
   /** what is left to pay on each payment / additional work asked for (public.portal_bank) */
   bankDue?: { label: string; amount: number; kind?: "schedule" | "measurement" | "addendum"; target?: string }[];
+  /** where to transfer today (the company's current account — the documents keep their own, in org / docBanks) */
+  transferBank?: { bank_name: string | null; bank_account_name: string | null; bank_iban: string | null };
+  /** the account each addendum / invoice was issued with, by its number */
+  docBanks?: { addenda: Record<string, BankFields>; invoices: Record<string, BankFields> };
   /** the transfer receipts the client sent (latest 20) and where each stands */
   transferProofs?: PortalTransferProof[];
 };
@@ -158,13 +163,13 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
   // Everything below needs only the token-checked view: one parallel round, each part chained only
   // where it needs another's answer (the warranty call is shared: logo + warranty section).
   const accepted = d.contract.status === "accepted";
-  type PortalFn = "portal_credit_notes" | "portal_measurements" | "portal_warranty" | "portal_execution" | "portal_addenda" | "portal_invoices" | "portal_receipts" | "portal_options" | "portal_contract_terms" | "portal_invoice_docs" | "portal_bank";
+  type PortalFn = "portal_credit_notes" | "portal_measurements" | "portal_warranty" | "portal_execution" | "portal_addenda" | "portal_invoices" | "portal_receipts" | "portal_options" | "portal_contract_terms" | "portal_invoice_docs" | "portal_bank" | "portal_doc_banks";
   const call = async <T,>(fn: PortalFn): Promise<T | null> => {
     const { data: x } = await admin.rpc(fn, { p_number: number, p_token: token });
     return x as unknown as T | null;
   };
   const warrantyP = call<PortalWarranty & { org_id?: string; contract_id: string }>("portal_warranty");
-  const [logoUrl, execution, addenda, invoices, receipts, options, rawTerms, invoiceDocs, warranty, measurements, creditNotes, bank] = await Promise.all([
+  const [logoUrl, execution, addenda, invoices, receipts, options, rawTerms, invoiceDocs, warranty, measurements, creditNotes, bank, docBanks] = await Promise.all([
     warrantyP.then((w) => portalLogo(admin, w?.org_id, d.org.logo_path)),
     // execution: stages, the client's notes, and 10-minute signed photo URLs (this contract's files only)
     (async (): Promise<PortalExecution | null> => {
@@ -228,14 +233,23 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
       : Promise.resolve([] as CreditNoteDoc[]),
     // the company's account for transfers (contract links only; never on the quote stage)
     call<{ bank_name: string | null; account_name: string | null; iban: string | null; due?: { label: string; amount: number | string; kind?: "schedule" | "measurement" | "addendum"; target?: string }[]; proofs?: (Omit<PortalTransferProof, "amount"> & { amount: number | string })[] }>("portal_bank"),
+    // the account each document was issued with (contract, addenda, invoices)
+    // a failed read is the error page (try again) — never a contract / invoice / PDF without its account
+    admin.rpc("portal_doc_banks", { p_number: number, p_token: token }).then(({ data: x, error }) => {
+      if (error) throw new Error(`portal_doc_banks failed: ${error.code}`);
+      return x as unknown as { contract: unknown; addenda?: Record<string, unknown>; invoices?: Record<string, unknown> } | null;
+    }),
   ]);
   // an invoice's remaining part excludes what credit notes took off it
   const creditedOn = new Map<string, number>();
   for (const c of creditNotes) creditedOn.set(c.invoice, (creditedOn.get(c.invoice) ?? 0) + c.total);
   const parsedTerms = termsSchema.safeParse(rawTerms ?? {});
   const terms = parsedTerms.success ? parsedTerms.data : null;
-  const org = { ...d.org, bank_name: bank?.bank_name ?? null, bank_account_name: bank?.account_name ?? null, bank_iban: bank?.iban ?? null };
+  // the contract text shows the account it was sent with; the transfer card says where to transfer today
+  const org = { ...d.org, ...snapshotBank(docBanks?.contract) };
+  const transferBank = { bank_name: bank?.bank_name ?? null, bank_account_name: bank?.account_name ?? null, bank_iban: bank?.iban ?? null };
+  const keptBanks = (m: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [k, snapshotBank(v)]));
   const bankDue = (bank?.due ?? []).map((x) => ({ label: x.label, amount: Number(x.amount), kind: x.kind, target: x.target }));
   const transferProofs = (bank?.proofs ?? []).map((x) => ({ ...x, amount: Number(x.amount) }));
-  return { data: { ...d, org, bankDue, transferProofs, options, execution, addenda, measurements, creditNotes, invoices, receipts, warranty, invoiceDocs: invoiceDocs.map((i) => ({ ...i, credited: creditedOn.get(i.number) ?? 0 })), terms, contract: { ...d.contract, total: Number(d.contract.total) }, payments: d.payments.map((p) => ({ ...p, percent: Number(p.percent), amount: Number(p.amount), adjust: Number(p.adjust ?? 0) })) }, logoUrl, limited: false };
+  return { data: { ...d, org, transferBank, docBanks: { addenda: keptBanks(docBanks?.addenda), invoices: keptBanks(docBanks?.invoices) }, bankDue, transferProofs, options, execution, addenda, measurements, creditNotes, invoices, receipts, warranty, invoiceDocs: invoiceDocs.map((i) => ({ ...i, credited: creditedOn.get(i.number) ?? 0 })), terms, contract: { ...d.contract, total: Number(d.contract.total) }, payments: d.payments.map((p) => ({ ...p, percent: Number(p.percent), amount: Number(p.amount), adjust: Number(p.adjust ?? 0) })) }, logoUrl, limited: false };
 }

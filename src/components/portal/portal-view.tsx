@@ -194,7 +194,7 @@ export function PortalView({
         </section>
 
         {/* a payment asked for: where to transfer, right under the headline */}
-        {accepted && <PortalBank org={org} due={data.bankDue ?? []} proofs={data.transferProofs ?? []} number={number} token={token} transfer={transfer} />}
+        {accepted && <PortalBank org={data.transferBank ?? org} due={data.bankDue ?? []} proofs={data.transferProofs ?? []} number={number} token={token} transfer={transfer} />}
         {finalStage && (
           <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/handover`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
             <Download className="size-4" /> {t("handoverPdf")}

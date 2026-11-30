@@ -23,7 +23,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
       <div className="mx-auto mb-4 flex max-w-[820px] justify-end px-4 print:hidden">
         <PrintButton pdfHref={`/p/${encodeURIComponent(n)}/${token}/pdf/${encodeURIComponent(invNumber)}`} />
       </div>
-      <InvoiceDocument data={{ ...doc, contract: data.contract.number }} logoUrl={logoUrl} qr={await invoiceQr(doc)} bank={data.org} />
+      <InvoiceDocument data={{ ...doc, contract: data.contract.number }} logoUrl={logoUrl} qr={await invoiceQr(doc)} bank={data.docBanks?.invoices[invNumber] ?? null} />
     </main>
   );
 }
