@@ -96,6 +96,8 @@
     "passkey_touchid": "Sign in with Touch ID",
     "passkey_fingerprint": "Sign in with fingerprint",
     "passkeyFailed": "Biometric sign-in didn't complete. Try again or use a code.",
+    "passkeyCancelled": "Biometric sign-in didn't finish — the prompt closed or timed out. Tap again, or use a code.",
+    "passkeyCode": "code: {code}",
     "passkeyNone": "No biometric sign-in is set up on this device. Sign in with a code, then turn it on.",
     "enrollTitle": "Turn on biometric sign-in?",
     "enrollBody": "Next time sign in with a touch or a glance — no code needed. The text code always stays available as a backup.",

@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { finishPasskeySignIn, requestOtp, verifyOtp } from "@/app/(auth)/login/actions";
+import { finishPasskeySignIn, reportPasskeyFailure, requestOtp, verifyOtp } from "@/app/(auth)/login/actions";
+import { passkeyFailure } from "@/lib/client/passkey-error";
 import { useFormatter } from "@/components/formatter-provider";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -115,11 +116,7 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
       const { error: err } = await createClient()
         .auth.signInWithPasskey()
         .catch((e: unknown) => ({ error: e instanceof Error ? e : new Error(String(e)) }));
-      if (err) {
-        const code = (err as { code?: string }).code ?? "";
-        if (code === "ERROR_CEREMONY_ABORTED" || /NotAllowed|abort/i.test(err.message)) return; // the user cancelled
-        return setError(t(/not.?found|credential/i.test(`${code} ${err.message}`) ? "auth.passkeyNone" : "auth.passkeyFailed"));
-      }
+      if (err) return failed(err, "signin");
       markOffered();
       const r = await settle(() => finishPasskeySignIn({ next }));
       if (!r.ok) return setError(errorText(r.error));
@@ -127,12 +124,22 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
     });
   };
 
+  // every Face ID / fingerprint failure says why (never silent), and its technical code reaches the server log
+  const failed = (err: unknown, stage: "signin" | "enroll") => {
+    const f = passkeyFailure(err);
+    setError(`${t(f.key)} (${t("auth.passkeyCode", { code: f.detail })})`);
+    void settle(() => reportPasskeyFailure({ stage, detail: f.detail }));
+  };
+
   const enroll = () => {
+    setError(null);
     startTransition(async () => {
       const supabase = createClient();
-      const { data, error: err } = await supabase.auth.registerPasskey().catch(() => ({ data: null, error: true as const }));
+      const { data, error: err } = await supabase.auth.registerPasskey().catch((e: unknown) => ({ data: null, error: e instanceof Error ? e : new Error(String(e)) }));
+      // a failed enrolment stays on this step with the reason: try again or «later» (never a silent skip)
+      if (err || !data?.id) return failed(err ?? new Error("no passkey"), "enroll");
       markOffered();
-      if (!err && data?.id) await supabase.auth.passkey.update({ passkeyId: data.id, friendlyName: deviceName() }).catch(() => undefined);
+      await supabase.auth.passkey.update({ passkeyId: data.id, friendlyName: deviceName() }).catch(() => undefined);
       go(target);
     });
   };
@@ -217,6 +224,11 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
               <h1 className="text-[28px] font-extrabold">{t("auth.enrollTitle")}</h1>
               <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("auth.enrollBody")}</p>
             </div>
+            {error && (
+              <p className="text-[13px] text-danger" role="alert">
+                {error}
+              </p>
+            )}
             <Button size="xl" className="w-full" loading={pending} onClick={enroll}>
               {t("auth.enroll")}
             </Button>

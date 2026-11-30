@@ -95,3 +95,15 @@ language sql immutable as $$
 $$;
 
 grant execute on all functions in schema storage to anon, authenticated, service_role;
+
+-- pg_net stand-in: records the calls the database would make (tests/db/background-wake.test.ts).
+create schema if not exists net;
+create table if not exists net._test_calls (
+  id bigserial primary key,
+  url text,
+  headers jsonb,
+  body jsonb,
+  at timestamptz not null default now()
+);
+create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+returns bigint language sql as $$ insert into net._test_calls (url, headers, body) values (url, headers, body) returning id $$;

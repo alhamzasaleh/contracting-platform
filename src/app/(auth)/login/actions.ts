@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { LOCALE_COOKIE, NUMERALS_COOKIE } from "@/i18n/config";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -91,4 +91,21 @@ export async function finishPasskeySignIn(input: z.input<typeof finishSchema>): 
   if (error || !data.user) return { ok: false, error: "error" };
   await afterSignIn(supabase, data.user.id);
   return { ok: true, next: safeNext(parsed.data.next) };
+}
+
+const passkeyReportSchema = z.object({ stage: z.enum(["signin", "enroll"]), detail: z.string().regex(/^[A-Za-z_ ·]{1,80}$/) }).strict();
+
+/**
+ * A Face ID / fingerprint failure's technical code, for the server log (no phone, no message text):
+ * how we find out why it failed on a device we can't reach.
+ */
+export async function reportPasskeyFailure(input: z.input<typeof passkeyReportSchema>): Promise<{ ok: boolean }> {
+  const parsed = passkeyReportSchema.safeParse(input);
+  if (!parsed.success) return { ok: false };
+  if ((await rateLimit(`passkey:report:${await clientIp()}`, 20, 600)) === "limited") return { ok: false };
+  const ua = (await headers()).get("user-agent") ?? "";
+  const device = /iPad|Macintosh.*Mobile/.test(ua) ? "ipad" : /iPhone/.test(ua) ? "iphone" : /Android/.test(ua) ? "android" : "other";
+  const standalone = (await headers()).get("sec-fetch-dest") ?? "";
+  console.error("[passkey] failed", { stage: parsed.data.stage, detail: parsed.data.detail, device, host: (await headers()).get("host"), dest: standalone });
+  return { ok: true };
 }
