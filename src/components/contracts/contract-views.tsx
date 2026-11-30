@@ -31,7 +31,7 @@ import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ClausesPanel } from "./clauses-panel";
 import type { ContractTermsConfig } from "@/lib/contracts/terms";
 import { AddendaSection, type AddendaActions } from "./addenda-section";
-import { ContractTerms, type ContractOrg } from "./contract-terms";
+import { ContractTerms, usePaymentDue, type ContractOrg } from "./contract-terms";
 
 const TONE: Record<ContractStatus, "neutral" | "primary" | "success" | "danger"> = { draft: "neutral", sent: "primary", accepted: "success", cancelled: "danger" };
 const EVENTS: DueEvent[] = ["signing", "material_supply", "board_closing", "primer_done", "handover", "custom"];
@@ -209,6 +209,7 @@ export function ContractEditor({
                   <NumberInput value={r.text ?? (r.percent ?? "")} onChange={(e) => setPercent(i, e.target.value)} suffix="%" />
                 </Field>
                 <p className="self-center text-end font-latin text-[12px] text-muted-foreground tabular-nums @2xl:col-span-full @2xl:self-auto">{fmt.money(amounts[i] ?? 0)}</p>
+                {r.due_event === "custom" && <p className="col-span-full text-[12px] text-muted-foreground">{t("customDueHint")}</p>}
               </li>
             ))}
           </ul>
@@ -669,6 +670,9 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
+  const dueOf = usePaymentDue();
+  // a stage payment says when it falls due, as in the contract (an «other» one already says it in its name)
+  const dueText = (p: { label: string; kind?: string; due_event?: string | null }) => (p.kind === "measurement" ? null : dueOf(p).event ? dueOf(p).dueText : null);
   const c = detail.contract;
   // the contract's own payments, then each accepted additional work's (the same totals as the receipt vouchers)
   const { rows, totals } = contractPaymentRows([...detail.payments, ...addendumPaymentRows(detail.addenda)], { accepted: c.status === "accepted" });
@@ -692,8 +696,11 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
         {rows.map((p) => (
           <li key={p.seq} className="grid gap-1.5 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0 font-medium">
-                {p.label} · <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
+              <span className="grid min-w-0 gap-0.5">
+                <span className="font-medium">
+                  {p.label} · <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
+                </span>
+                {dueText(p) && <span className="text-[12px] text-muted-foreground">{t("dueAt", { when: dueText(p)! })}</span>}
               </span>
               <span className="flex flex-wrap items-center gap-1.5">
                 {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: fmt.number(p.late_days) })}</Badge> : null}

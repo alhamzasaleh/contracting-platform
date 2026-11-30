@@ -6,6 +6,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { IncludedList, workItemLabel } from "@/components/quotes/quote-document";
 import type { ServiceKind } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
+import { paymentDue } from "@/lib/contracts";
 import { fillPlaceholders, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { useListSep, useUnitText } from "@/components/forms/form-kit";
 
@@ -23,7 +24,7 @@ export type ContractTermsData = {
   method: "unit" | "lump";
   quoteNumber: string;
   view: ClientView | null;
-  payments: { seq: number; label: string; percent: number; amount: number; status?: string; kind?: "schedule" | "measurement"; adjust?: number }[];
+  payments: { seq: number; label: string; percent: number; amount: number; due_event?: string | null; status?: string; kind?: "schedule" | "measurement"; adjust?: number }[];
   accepted?: { at: string; name: string } | null;
 };
 
@@ -53,6 +54,15 @@ export type ContractClient = {
 
 const localPhone = (p: string | null) => (p ? (p.startsWith("966") ? `0${p.slice(3)}` : p) : null);
 
+/** When a payment falls due, in the contract's words (event → «عند استلام مرحلة …»; «أخرى» → its own wording). */
+export function usePaymentDue() {
+  const t = useTranslations("contract");
+  return (p: { label: string; due_event?: string | null }) => {
+    const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"));
+    return { ...d, dueText: d.event ? t(`due_${d.event}`) : d.text };
+  };
+}
+
 /** One contract title for one or several services (owner: «عقد أعمال دهانات خارجية» / «عقد أعمال تشطيبات»). */
 export function useContractWork() {
   const t = useTranslations("contract");
@@ -68,6 +78,7 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
   const sep = useListSep();
   const t = useTranslations("contract");
   const td = useTranslations("doc");
+  const dueOf = usePaymentDue();
   const { fmt } = useFormatter();
   const work = useContractWork()([data.service]);
   const end = new Date(`${data.start_date}T00:00:00Z`);
@@ -163,21 +174,25 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
         <thead>
           <tr className="bg-sand/35">
             <th className="rounded-s-lg px-3 py-2 text-start">{t("payment")}</th>
+            <th className="px-3 py-2 text-start">{t("dueWhen")}</th>
             <th className="px-3 py-2 text-end">{t("percent")}</th>
             <th className="rounded-e-lg px-3 py-2 text-end">{t("amount")}</th>
           </tr>
         </thead>
         <tbody className="font-latin tabular-nums">
           {/* the agreed schedule: a quantity settlement isn't part of the contract text, and a payment shows its agreed amount */}
-          {data.payments.filter((p) => p.kind !== "measurement").map((p) => (
-            <tr key={p.seq} className="border-b border-sand">
-              <td className="px-3 py-2 font-sans">
-                {p.seq}. {p.label}
-              </td>
+          {data.payments.filter((p) => p.kind !== "measurement").map((p) => {
+            // when it falls due, never just «الأولى» (owner, Nov 2026)
+            const due = dueOf(p);
+            return (
+            <tr key={p.seq} className="border-b border-sand align-top">
+              <td className="px-3 py-2 font-sans">{due.name ? `${p.seq}. ${due.name}` : t("paymentN", { n: p.seq })}</td>
+              <td className="px-3 py-2 font-sans font-bold">{due.dueText}</td>
               <td className="px-3 py-2 text-end">{fmt.number(p.percent, p.percent % 1 ? 2 : 0)}%</td>
               <td className="px-3 py-2 text-end">{fmt.money(Math.round((p.amount - (p.adjust ?? 0)) * 100) / 100)}</td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>,

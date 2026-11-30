@@ -7,6 +7,25 @@ import type { ServiceKind } from "@/lib/pricing";
 export type DueEvent = "signing" | "material_supply" | "board_closing" | "primer_done" | "handover" | "custom";
 export type PaymentDraft = { label: string; percent: number; due_event: DueEvent };
 
+const DUE_EVENTS: readonly string[] = ["signing", "material_supply", "board_closing", "primer_done", "handover"];
+
+/**
+ * When a payment falls due, as the contract says it (owner, Nov 2026: «الأولى 40%» alone misleads
+ * the client). A stage event names the stage (`event`); its own name is shown only when it adds
+ * something (not when it merely repeats the event). «Other» (custom) — and older rows without an
+ * event — are due as their own wording says (`text`).
+ */
+export function paymentDue(
+  p: { label: string; due_event?: string | null },
+  eventName: (e: string) => string,
+): { name: string | null; event: DueEvent | null; text: string | null } {
+  const label = p.label.trim();
+  if (p.due_event && DUE_EVENTS.includes(p.due_event)) {
+    return { name: label && label !== eventName(p.due_event).trim() ? label : null, event: p.due_event as DueEvent, text: null };
+  }
+  return { name: null, event: null, text: label || null };
+}
+
 /** Default stages (A.6 for gypsum); the owner enters the percentages. */
 export function defaultStages(service: ServiceKind): { key: DueEvent }[] {
   return service === "gypsum"

@@ -2,6 +2,7 @@
 import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -132,6 +133,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
   const tm = useTranslations("maps");
   const tms = useTranslations("measure");
   const tk = useTranslations("contract");
+  const dueOf = usePaymentDue();
   const pins = visitPins(site, data.visits);
   const progress = overallProgress(data.stages);
   const final = data.stages.find((s) => s.is_final && s.status === "confirmed");
@@ -422,6 +424,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                         <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{t(`pay_${p.status}` as "pay_pending")}</Badge>
                       </span>
                     </p>
+                    {p.kind !== "measurement" && "due_event" in p && dueOf(p).event && <p className="text-[12px] text-muted-foreground">{tk("dueAt", { when: dueOf(p).dueText! })}</p>}
                     {data.canSeeMoney && p.paid > 0 && p.left > 0 && <p className="text-[12px] text-muted-foreground">{tk("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</p>}
                   </div>
                 ))}
