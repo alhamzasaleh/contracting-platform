@@ -151,6 +151,42 @@ export function creditAllocationBody(a: { creditNoteId: number; amount: number; 
   return { invoice: { allocations_attributes: [{ source_type: "CreditNote", source_id: a.creditNoteId, amount: r2(a.amount).toFixed(2), date: a.date }] } };
 }
 
+/**
+ * The receipts an invoice payment job stands for (owner, Nov 2026): receipts are never edited, so by
+ * running total (by time) they are those ending in (cumulative − amount, cumulative] — one when the
+ * payment was recorded live, possibly several when «استدراك» queued it later. Their method when they
+ * all share one (else null → the bank, as before) and the last one's day.
+ */
+export function receiptsForJob(
+  receipts: readonly { amount: number; method: "transfer" | "cash" | "cheque" | "card" | null; created_at: string; paid_on: string | null }[],
+  cumulative: number,
+  amount: number,
+): { method: "transfer" | "cash" | "cheque" | "card" | null; day: string | null } {
+  const start = Math.round((cumulative - amount) * 100) / 100;
+  let total = 0;
+  let covered: typeof receipts[number][] = [];
+  let ended = false;
+  for (const r of [...receipts].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0))) {
+    const before = total;
+    total = Math.round((total + Number(r.amount)) * 100) / 100;
+    if (before >= start - 0.005 && total <= cumulative + 0.005) covered = [...covered, r];
+    if (Math.abs(total - cumulative) < 0.005) {
+      ended = true;
+      break;
+    }
+  }
+  // the span must start on a receipt boundary and end exactly at the job's cumulative amount
+  const sum = Math.round(covered.reduce((s, r) => s + Number(r.amount), 0) * 100) / 100;
+  if (!ended || !covered.length || Math.abs(sum - amount) >= 0.005) return { method: null, day: null };
+  const methods = new Set(covered.map((r) => r.method));
+  return { method: methods.size === 1 ? covered[0].method : null, day: covered[covered.length - 1].paid_on };
+}
+
+/** A client receipt's Qoyod account: cash → the cash account when one is set (the app's box), else the bank. */
+export function receiptAccount(method: string | null, accounts: { receive: number; cash: number | null }): number {
+  return method === "cash" && accounts.cash ? accounts.cash : accounts.receive;
+}
+
 export function invoicePaymentBody(p: { reference: string; invoiceId: number; accountId: number; date: string; amount: number }) {
   return { invoice_payment: { reference: p.reference, invoice_id: p.invoiceId, account_id: p.accountId, date: p.date, amount: r2(p.amount) } };
 }

@@ -4,7 +4,7 @@ import type { QoyodJobRow, QoyodSettingsRow } from "@/lib/supabase/database.type
 import { qoyod, QoyodError } from "./client";
 import { qoyodAutoSetup } from "./setup";
 import { effectiveVatPercent } from "@/lib/costing";
-import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, simpleBillBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subcontractorBillAmounts, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
+import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, simpleBillBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subcontractorBillAmounts, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Ctx = { admin: Admin; key: string; s: QoyodSettingsRow };
@@ -343,7 +343,7 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
       return createOrFind(ctx, "/invoices", "invoices", src.reference, body, (r) => (r.invoice as { id?: number } | undefined)?.id);
     }
     case "invoice_payment": {
-      const accountId = need(s.receive_account_id, "receive_account");
+      const bankId = need(s.receive_account_id, "receive_account");
       const invoiceJobRef = job.entity_type === "contract_payment" ? `cp:${job.entity_id}` : `ad:${job.entity_id}`;
       const invoiceId = await doneId(ctx, "invoice", invoiceJobRef);
       if (!invoiceId) throw new Blocked("waiting:invoice");
@@ -356,7 +356,18 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
       const table = job.entity_type === "contract_payment" ? "contract_payments" : "addenda";
       const { data: row } = await ctx.admin.from(table).select("paid_at").eq("id", job.entity_id).maybeSingle();
       const reference = paymentRef(src.reference, paidSoFar);
-      const body = invoicePaymentBody({ reference, invoiceId, accountId, date: day(row?.paid_at ?? null), amount: Number(job.amount ?? 0) });
+      // a receipt taken in cash goes to the cash account, like the app's box (its receipt voucher says how it was paid)
+      // a read failure throws (retried later): never booked to the bank by mistake, then found again by its reference forever
+      const { data: receipts, error: rErr } = await ctx.admin
+        .from("client_receipts")
+        .select("amount, method, created_at, paid_on")
+        .eq(job.entity_type === "contract_payment" ? "payment_id" : "addendum_id", job.entity_id);
+      if (rErr) throw new Error("receipts read failed");
+      const amount = Number(job.amount ?? 0);
+      const paid = receiptsForJob(receipts ?? [], paidSoFar, amount);
+      const accountId = receiptAccount(paid.method, { receive: bankId, cash: s.cash_account_id ?? null });
+      // dated by its own receipt (a later partial payment never re-dates an earlier one)
+      const body = invoicePaymentBody({ reference, invoiceId, accountId, date: paid.day ?? day(row?.paid_at ?? null), amount });
       return createOrFind(ctx, "/invoice_payments", "invoice_payments", reference, body, (r) => r.id ?? (r.invoice_payment as { id?: number } | undefined)?.id);
     }
     case "credit_note": {
