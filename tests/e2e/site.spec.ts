@@ -192,6 +192,9 @@ test("a message shown before switching the language follows the new language", a
 });
 
 test("the booking map opens on the quiet background, whatever staff chose on this device", async ({ page }) => {
+  // the quiet (vector) map's host isn't reachable from the test machine: its style is answered here
+  await page.route("https://tiles.openfreemap.org/styles/**", (r) => r.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#d9cbb5" } }] } }));
+  await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
   await page.addInitScript(() => localStorage.setItem("map-layer", "satellite"));
   await page.goto("/dev/preview/site");
   const form = page.locator("#book form");
@@ -217,3 +220,65 @@ test("the hero has no services line above the headline (owner, Nov 2026)", async
   const hero = page.locator("[data-stack]").first();
   await expect(hero.getByText("دهانات داخلية")).toHaveCount(0);
 });
+
+for (const [w, h] of [[412, 760], [390, 664], [360, 640]] as const) {
+  test(`phones ${w}×${h}: the first screen ends above the booking bar (nothing hidden behind it)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/dev/preview/site");
+    await expect(page.locator("html")).toHaveClass(/site-stack/);
+    const bar = (await page.locator("[data-site-bar]").boundingBox())!;
+    const hero = (await page.locator("[data-stack]").first().boundingBox())!;
+    // the hero (headline, buttons and the four promises) fills exactly the space between the header
+    // and the bar — measured, not a fixed guess
+    expect(Math.abs(hero.y + hero.height - bar.y)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--site-bar"))).toBe(`${Math.round(bar.height)}px`);
+  });
+}
+
+test("phones: a field typed into is never hidden under the booking bar", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 768, "the bar shows on phones only");
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("html")).toHaveClass(/site-motion/);
+  const field = page.locator("#book form").getByLabel("رقم الجوال");
+  await field.focus();
+  await page.evaluate(() => (document.activeElement as HTMLElement).scrollIntoView({ block: "end" }));
+  const bar = (await page.locator("[data-site-bar]").boundingBox())!;
+  const f = (await field.boundingBox())!;
+  expect(f.y + f.height).toBeLessThanOrEqual(bar.y + 1);
+});
+
+test("tablets: the first screen starts right under the header, whatever its height", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("html")).toHaveClass(/site-stack/);
+  const header = (await page.locator("[data-site-header]").boundingBox())!;
+  const hero = (await page.locator("[data-stack]").first().boundingBox())!;
+  // the hero fills the screen under the header exactly (nothing hidden under a taller header)
+  expect(Math.abs(header.height + hero.height - 1180)).toBeLessThanOrEqual(1);
+});
+
+for (const lang of ["ar", "en"] as const) {
+  for (const w of [412, 390, 360, 320] as const) {
+    test(`phones ${w}px (${lang}): the four promises stay inside their own boxes, one line each from 360px`, async ({ page, context }) => {
+      await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: "http://localhost" }]);
+      await page.setViewportSize({ width: w, height: 760 });
+      await page.goto("/dev/preview/site");
+      const items = page.locator("[data-stack]").first().locator("ul li");
+      await expect(items).toHaveCount(4);
+      const boxes = await items.evaluateAll((els) =>
+        els.map((el) => {
+          const li = el.getBoundingClientRect();
+          const text = el.querySelector("span:last-child")!;
+          const t = text.getBoundingClientRect();
+          return { li: { left: li.left, right: li.right }, text: { left: t.left, right: t.right }, lines: Math.round(t.height / parseFloat(getComputedStyle(text).lineHeight)) };
+        }),
+      );
+      for (const b of boxes) {
+        // the words never run out of their own box (into the next column or off the screen)
+        expect(b.text.left).toBeGreaterThanOrEqual(b.li.left - 1);
+        expect(b.text.right).toBeLessThanOrEqual(b.li.right + 1);
+        if (w >= 360) expect(b.lines).toBe(1);
+      }
+    });
+  }
+}
