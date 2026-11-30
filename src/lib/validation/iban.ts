@@ -8,7 +8,8 @@ export function normalizeIban(v: string): string {
   return v
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[\s-]+/g, "")
+    // spaces, dashes and the hidden direction marks a bank app's copy carries (LRM / RLM / embeddings / isolates)
+    .replace(/[\s\u200e\u200f\u202a-\u202e\u2066-\u2069-]+/g, "")
     .toUpperCase();
 }
 

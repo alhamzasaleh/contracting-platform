@@ -21,7 +21,7 @@ async function issuedQuote(q: Q): Promise<{ id: string; number: string }> {
   return r.rows[0];
 }
 const bank = (n: string, t: string) =>
-  as("service_role", (q) => q<{ b: { bank_name: string; account_name: string; iban: string } | null }>("select public.portal_bank($1,$2) as b", [n, t])).then((r) => r.rows[0].b);
+  as("service_role", (q) => q<{ b: { bank_name: string; account_name: string; iban: string; due: { label: string; amount: number }[] } | null }>("select public.portal_bank($1,$2) as b", [n, t])).then((r) => r.rows[0].b);
 
 beforeAll(async () => {
   await resetDatabase();
@@ -50,8 +50,8 @@ describe("the company's bank account", () => {
     for (const bad of ["SA03800000006080101675", "GB0380000000608010167519", "sa0380000000608010167519", "SA0380000000608010167518"]) {
       await expectDenied(as({ userId: owner }, (q) => q("update public.organizations set bank_iban = $2 where id = $1", [org, bad])));
     }
-    await as({ userId: owner }, (q) => q("update public.organizations set bank_iban = null where id = $1", [org]));
-    await as({ userId: owner }, (q) => q("update public.organizations set bank_iban = $2 where id = $1", [org, IBAN]));
+    await as({ userId: owner }, (q) => q("update public.organizations set bank_name = null, bank_account_name = null, bank_iban = null where id = $1", [org]));
+    await as({ userId: owner }, (q) => q("update public.organizations set bank_name = 'مصرف الراجحي', bank_account_name = 'مؤسسة لاست كوت', bank_iban = $2 where id = $1", [org, IBAN]));
   });
 
   it("the client page of a contract reads it; a quote-only link, a wrong token and signed-in users don't", async () => {
@@ -61,18 +61,42 @@ describe("the company's bank account", () => {
     expect(await bank(qt.number, tok("a"))).toBeNull();
     const c = await as({ userId: owner }, (q) => q<{ r: { id: string; number: string } }>("select public.create_contract($1, current_date + 5, 20, 6, null, $2::jsonb) as r", [qt.id, PAY])).then((r) => r.rows[0].r);
     await as({ userId: owner }, (q) => q("update public.contracts set status = 'sent' where id = $1", [c.id]));
-    expect(await bank(c.number, tok("a"))).toEqual({ bank_name: "مصرف الراجحي", account_name: "مؤسسة لاست كوت", iban: IBAN });
+    expect(await bank(c.number, tok("a"))).toEqual({ bank_name: "مصرف الراجحي", account_name: "مؤسسة لاست كوت", iban: IBAN, due: [] });
     expect(await bank(c.number, tok("x"))).toBeNull();
     await expectDenied(as({ userId: owner }, (q) => q("select public.portal_bank($1,$2)", [c.number, tok("a")])), /permission denied/);
     await expectDenied(as("anon", (q) => q("select public.portal_bank($1,$2)", [c.number, tok("a")])), /permission denied/);
   });
 
   it("no account saved → nothing to show", async () => {
-    await as({ userId: owner }, (q) => q("update public.organizations set bank_iban = null where id = $1", [org]));
+    await as({ userId: owner }, (q) => q("update public.organizations set bank_name = null, bank_account_name = null, bank_iban = null where id = $1", [org]));
     const qt = await as({ userId: owner }, issuedQuote);
     await as({ userId: owner }, (q) => q("select public.issue_quote_link($1,$2)", [qt.id, hash(tok("b"))]));
     const c = await as({ userId: owner }, (q) => q<{ r: { id: string; number: string } }>("select public.create_contract($1, current_date + 5, 20, 6, null, $2::jsonb) as r", [qt.id, PAY])).then((r) => r.rows[0].r);
     await as({ userId: owner }, (q) => q("update public.contracts set status = 'sent' where id = $1", [c.id]));
     expect(await bank(c.number, tok("b"))).toBeNull();
+  });
+});
+
+describe("what the client page asks him to transfer", () => {
+  it("is what is left of each payment asked for (a partial payment counts), from the database", async () => {
+    await as({ userId: owner }, (q) => q("update public.organizations set bank_name = 'مصرف الراجحي', bank_account_name = 'مؤسسة لاست كوت', bank_iban = $2 where id = $1", [org, IBAN]));
+    const qt = await as({ userId: owner }, issuedQuote);
+    await as({ userId: owner }, (q) => q("select public.issue_quote_link($1,$2)", [qt.id, hash(tok("d"))]));
+    const c = await as({ userId: owner }, (q) => q<{ r: { id: string; number: string } }>("select public.create_contract($1, current_date + 5, 20, 6, null, $2::jsonb) as r", [qt.id, PAY])).then((r) => r.rows[0].r);
+    await as({ userId: owner }, (q) => q("update public.contracts set status = 'sent' where id = $1", [c.id]));
+    // before acceptance nothing is asked for yet
+    expect((await bank(c.number, tok("d")))?.due ?? []).toEqual([]);
+    await as("service_role", (q) => q("select public.portal_accept($1,$2,'أبو فهد',null,'1.1.1.1','ua')", [c.number, tok("d")]));
+    const due1 = (await bank(c.number, tok("d")))!.due;
+    expect(due1).toEqual([{ label: "عند التوقيع", amount: 10000 }]);
+    const pay = await asAdmin((q) => q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and seq = 1", [c.id])).then((r) => r.rows[0].id);
+    await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 4000, 'transfer', null)", [pay]));
+    expect((await bank(c.number, tok("d")))!.due).toEqual([{ label: "عند التوقيع", amount: 6000 }]);
+    await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 6000, 'transfer', null)", [pay]));
+    expect((await bank(c.number, tok("d")))!.due).toEqual([]);
+  });
+
+  it("the three account fields go together in the database too", async () => {
+    await expectDenied(as({ userId: owner }, (q) => q("update public.organizations set bank_name = null where id = $1", [org])));
   });
 });

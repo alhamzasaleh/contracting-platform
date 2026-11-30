@@ -44,6 +44,8 @@ export type PortalData = {
   measurements?: PortalMeasurement[];
   /** credit notes (a signed measurement reduced what was invoiced) */
   creditNotes?: CreditNoteDoc[];
+  /** what is left to pay on each payment / additional work asked for (public.portal_bank) */
+  bankDue?: { label: string; amount: number }[];
 };
 
 export type PortalMeasurement = Omit<Measurement, "photos"> & { photos: string[]; client_signature?: string | null };
@@ -222,7 +224,7 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
         )
       : Promise.resolve([] as CreditNoteDoc[]),
     // the company's account for transfers (contract links only; never on the quote stage)
-    call<{ bank_name: string | null; account_name: string | null; iban: string | null }>("portal_bank"),
+    call<{ bank_name: string | null; account_name: string | null; iban: string | null; due?: { label: string; amount: number | string }[] }>("portal_bank"),
   ]);
   // an invoice's remaining part excludes what credit notes took off it
   const creditedOn = new Map<string, number>();
@@ -230,5 +232,6 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
   const parsedTerms = termsSchema.safeParse(rawTerms ?? {});
   const terms = parsedTerms.success ? parsedTerms.data : null;
   const org = { ...d.org, bank_name: bank?.bank_name ?? null, bank_account_name: bank?.account_name ?? null, bank_iban: bank?.iban ?? null };
-  return { data: { ...d, org, options, execution, addenda, measurements, creditNotes, invoices, receipts, warranty, invoiceDocs: invoiceDocs.map((i) => ({ ...i, credited: creditedOn.get(i.number) ?? 0 })), terms, contract: { ...d.contract, total: Number(d.contract.total) }, payments: d.payments.map((p) => ({ ...p, percent: Number(p.percent), amount: Number(p.amount), adjust: Number(p.adjust ?? 0) })) }, logoUrl, limited: false };
+  const bankDue = (bank?.due ?? []).map((x) => ({ label: x.label, amount: Number(x.amount) }));
+  return { data: { ...d, org, bankDue, options, execution, addenda, measurements, creditNotes, invoices, receipts, warranty, invoiceDocs: invoiceDocs.map((i) => ({ ...i, credited: creditedOn.get(i.number) ?? 0 })), terms, contract: { ...d.contract, total: Number(d.contract.total) }, payments: d.payments.map((p) => ({ ...p, percent: Number(p.percent), amount: Number(p.amount), adjust: Number(p.adjust ?? 0) })) }, logoUrl, limited: false };
 }

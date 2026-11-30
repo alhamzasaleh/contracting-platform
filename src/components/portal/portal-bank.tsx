@@ -5,30 +5,18 @@ import { useFormatter } from "@/components/formatter-provider";
 import * as React from "react";
 import { formatIban } from "@/lib/validation/iban";
 
-type Payment = { seq: number; label: string; amount: number; status: string; adjust?: number };
-type AddendumDue = { number: string; title: string; total: number; payment_status: string };
 type Bank = { bank_name?: string | null; bank_account_name?: string | null; bank_iban?: string | null };
-
-/** The payments asked for now (requested, not paid), at their amount after measurement adjustments. */
-export function bankDue(payments: Payment[]): { seq: number; label: string; amount: number }[] {
-  return payments
-    .filter((p) => p.status === "requested")
-    .map((p) => ({ seq: p.seq, label: p.label, amount: Math.round((p.amount + (p.adjust ?? 0)) * 100) / 100 }))
-    .filter((p) => p.amount > 0);
-}
+/** what is left to pay on each payment / additional work asked for — computed by the database (public.portal_bank) */
+export type BankDue = { label: string; amount: number };
 
 /**
- * Where to transfer (owner, Nov 2026): the company's account, next to the payments asked for, with a
- * copy button and a line against fraud (only this account counts). Nothing without an account or a payment due.
+ * Where to transfer (owner, Nov 2026): the company's account, next to what is left to pay, with a
+ * copy button and a line against fraud (only this account counts). Nothing without an account or anything due.
  */
-export function PortalBank({ org, payments, addenda = [] }: { org: Bank; payments: Payment[]; addenda?: AddendumDue[] }) {
+export function PortalBank({ org, due }: { org: Bank; due: BankDue[] }) {
   const t = useTranslations("portal");
   const { fmt } = useFormatter();
   const [copied, setCopied] = React.useState(false);
-  const due = [
-    ...bankDue(payments).map((d) => ({ key: `p${d.seq}`, label: d.label, amount: d.amount })),
-    ...addenda.filter((a) => a.payment_status === "requested" && a.total > 0).map((a) => ({ key: a.number, label: a.title, amount: a.total })),
-  ];
   if (!org.bank_name || !org.bank_account_name || !org.bank_iban || !due.length) return null;
   const iban = org.bank_iban;
   return (
@@ -38,8 +26,8 @@ export function PortalBank({ org, payments, addenda = [] }: { org: Bank; payment
         <h2 className="text-[17px] font-bold">{t("bankTitle")}</h2>
       </div>
       <ul className="grid gap-1 text-[14px]">
-        {due.map((d) => (
-          <li key={d.key} className="flex flex-wrap items-baseline justify-between gap-2">
+        {due.map((d, i) => (
+          <li key={i} className="flex flex-wrap items-baseline justify-between gap-2">
             <span>{d.label}</span>
             <span className="font-latin font-bold tabular-nums">{fmt.money(d.amount)}</span>
           </li>

@@ -31,3 +31,11 @@ describe("Saudi IBAN", () => {
     expect(companySchema.safeParse(base).success).toBe(true);
   });
 });
+
+describe("an IBAN copied from a bank app", () => {
+  it("drops the hidden direction marks that come with it", () => {
+    for (const mark of ["‎", "‏", "‪", "‬", "⁦", "⁩"]) {
+      expect(normalizeIban(`${mark}SA03${mark}8000 0000 6080 1016 7519${mark}`)).toBe("SA0380000000608010167519");
+    }
+  });
+});
