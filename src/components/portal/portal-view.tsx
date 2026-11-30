@@ -1,4 +1,5 @@
 "use client";
+import { Rights } from "@/components/rights";
 import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
 import { WarrantySection } from "./warranty-section";
@@ -123,7 +124,6 @@ export function PortalView({
   const t = useTranslations("portal");
   const tms = useTranslations("measure");
   const failure = useFailureText({ clientPage: true });
-  const tc = useTranslations("common");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
   const router = useRouter();
@@ -335,7 +335,7 @@ export function PortalView({
                       </div>
         )}
         <p className="text-center text-[12px] text-subtle-foreground">{t("footer", { date: fmt.date(lastValidDay(data.expires_at)) })}</p>
-        <p className="text-center text-[12px] text-subtle-foreground">{tc("rights", { year: new Date().getFullYear(), name: org.legal_name ?? org.name })}</p>
+        <Rights className="text-subtle-foreground" />
       </main>
     </div>
   );

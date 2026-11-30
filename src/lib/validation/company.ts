@@ -6,6 +6,16 @@ const optional = <T extends z.ZodType>(schema: T) =>
 const toAscii = (v: unknown) =>
   typeof v === "string" ? v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\s+/g, "") : v;
 
+/** 05xxxxxxxx / 5xxxxxxxx / +966 5… / 00966 5… → 9665xxxxxxxx; other numbers as digits */
+export function whatsappDigits(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  let d = (toAscii(v) as string).replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (/^9660?5\d{8}$/.test(d)) return `9665${d.slice(-8)}`;
+  if (/^0?5\d{8}$/.test(d)) return `9665${d.slice(-8)}`;
+  return d;
+}
+
 /** Company profile. Error messages are i18n keys under "settings". */
 export const companySchema = z
   .object({
@@ -14,6 +24,8 @@ export const companySchema = z
     cr_number: optional(z.preprocess(toAscii, z.string().regex(/^\d{10}$/, "crInvalid"))),
     vat_number: optional(z.preprocess(toAscii, z.string().regex(/^3\d{13}3$/, "vatInvalid"))),
     phone: optional(z.preprocess((v) => (typeof v === "string" ? (toAscii(v) as string).replace(/\D/g, "") : v), z.string().regex(/^\d{8,15}$/, "phoneInvalid"))),
+    /** WhatsApp shown on the public site and to clients — a Saudi mobile (05…) or an international number */
+    whatsapp: optional(z.preprocess(whatsappDigits, z.string().regex(/^[1-9]\d{7,14}$/, "phoneInvalid"))),
     email: optional(z.string().trim().max(254).pipe(z.email("emailInvalid"))),
     city: optional(z.string().trim().max(80)),
     address: optional(z.string().trim().max(300)),

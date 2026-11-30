@@ -36,9 +36,9 @@ export async function updatePreferences(input: z.input<typeof prefsSchema>): Pro
     if (data.user && Object.keys(prefs).length > 0) {
       const { error } = await supabase.from("profiles").update(prefs).eq("id", data.user.id);
       if (error) return { ok: false, error: "save_failed" };
+      revalidatePath("/", "layout");
     }
   }
-
-  revalidatePath("/", "layout");
+  // a visitor (public site) only has the cookie: his page refreshes itself, nothing to revalidate
   return { ok: true };
 }

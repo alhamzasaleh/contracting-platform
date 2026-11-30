@@ -8,13 +8,13 @@ import { SurveySiteCard, type ReadMapLink, type ReadPlace } from "@/components/c
 import { SurveyFacadeImport, useFacadeName } from "@/components/clients/survey-facade-import";
 import { facadeArea, facadesTotal, type Facade } from "@/lib/survey/facade";
 import { useFormatter } from "@/components/formatter-provider";
-import { FormDialog, NumberInput, str, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { FormDialog, NumberInput, str, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
+import { DocNo } from "@/components/doc-no";
 import { Pills } from "./pills";
 import { SurveyAiDraft } from "./survey-ai-draft";
 import { SurveyBulkRooms } from "./survey-bulk-rooms";
 import { SurveyPlanImport, type PlanReading } from "./survey-plan-import";
 import { Badge } from "@/components/ui/badge";
-import { DocNo } from "@/components/doc-no";
 import { DECISION_TONE } from "@/lib/portal-flow";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -65,6 +65,7 @@ export function SurveyView({
 }) {
   const unitText = useUnitText();
   const t = useTranslations("survey");
+  const listSep = useListSep();
   const td = useTranslations("deletion");
   const tc = useTranslations("common");
   const tq = useTranslations("quotes");
@@ -276,6 +277,17 @@ export function SurveyView({
           </Field>
         </div>
       </section>
+
+      {detail.request && (
+        <p className="rounded-2xl bg-primary-soft/60 px-4 py-3 text-[14px] leading-relaxed">
+          {t("fromRequest")}{" "}
+          <Link href={`${base}/clients/requests?r=${detail.request.number}`} className="font-semibold text-primary hover:underline">
+            <DocNo>{detail.request.number}</DocNo>
+          </Link>
+          {" — "}
+          {detail.request.services.map((s) => detail.request!.serviceNames[s] ?? s).join(listSep)}
+        </p>
+      )}
 
       <SurveySiteCard survey={survey} client={client} project={detail.project} canOpenProject={detail.canOpenProject} sentContract={detail.sentContract} canOpenContract={detail.canOpenContract} base={base} canManage={canManage} save={(actions ?? siteActions)?.saveSite} readLink={(actions ?? siteActions)?.readLink} readPlace={(actions ?? siteActions)?.readPlace} />
 

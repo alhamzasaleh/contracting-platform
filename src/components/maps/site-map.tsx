@@ -7,7 +7,7 @@ import type { LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
 import { PIN_TONE, type PinTone } from "./map-tones";
-import { localStyle, MAP_LAYERS, storedLayer, TILE_LAYERS, VECTOR_STYLES, type MapLayer } from "./tiles";
+import { localStyle, MAP_LAYERS, shownLayer, storedLayer, TILE_LAYERS, VECTOR_STYLES, type MapLayer } from "./tiles";
 
 /**
  * Map (owner, Nov 2026): OpenFreeMap street / quiet maps or satellite (`tiles.ts`) drawn with Leaflet (+ MapLibre
@@ -23,10 +23,16 @@ export function SiteMap({
   pins,
   circle,
   pick,
+  center,
   className,
   label,
   openLabel,
+  layer: fixedLayer,
 }: {
+  /** open on this background and don't remember switches (the public site's booking map: «هادئة») */
+  layer?: MapLayer;
+  /** where to look when there is nothing to show yet (e.g. the city the visitor picked) */
+  center?: LatLng & { zoom?: number };
   pins: MapPin[];
   circle?: LatLng & { radius: number };
   /** picker: the chosen point (draggable) and what to do when it moves */
@@ -54,6 +60,7 @@ export function SiteMap({
   const [vectorDown, setVectorDown] = React.useState(false);
   // the chosen background is remembered on this device (a convenience only)
   const [bg, setBg] = React.useState<MapLayer>(() => {
+    if (fixedLayer) return fixedLayer;
     try {
       return typeof window !== "undefined" ? storedLayer(window.localStorage.getItem("map-layer")) : "map";
     } catch {
@@ -127,17 +134,17 @@ export function SiteMap({
         () => !stop && setVectorDown(true),
       );
     try {
-      window.localStorage.setItem("map-layer", bg);
+      if (!fixedLayer) window.localStorage.setItem("map-layer", bg);
     } catch {
       /* private mode */
     }
     return () => {
       stop = true;
     };
-  }, [ready, bg, vectorDown, locale]);
+  }, [ready, bg, vectorDown, locale, fixedLayer]);
 
   // draw pins / circle / picker, and fit the view
-  const key = JSON.stringify([pins, circle, pick?.value ?? null]);
+  const key = JSON.stringify([pins, circle, pick?.value ?? null, center ?? null]);
   React.useEffect(() => {
     const L = lib.current;
     const m = map.current;
@@ -176,6 +183,7 @@ export function SiteMap({
     if (ring) m.fitBounds(ring.getBounds().extend(L.latLngBounds(points.length ? points : [ring.getLatLng()])), { padding: [20, 20], maxZoom: 17 });
     else if (points.length === 1) m.setView(points[0], Math.max(m.getZoom(), 16));
     else if (points.length > 1) m.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 17 });
+    else if (center) m.setView([center.lat, center.lng], center.zoom ?? 12);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` holds every input
   }, [ready, key, openLabel]);
 
@@ -187,12 +195,13 @@ export function SiteMap({
           <button
             key={l}
             type="button"
-            aria-pressed={bg === l}
+            // a quiet map that can't load here is drawn as the plain map: say so on the switch
+            aria-pressed={shownLayer(bg, vectorDown) === l}
             // «هادئة» exists only as a vector map: when those can't load here it's off, with the reason
             disabled={l === "light" && vectorDown}
             title={l === "light" && vectorDown ? t("layerLightDown") : undefined}
             onClick={() => setBg(l)}
-            className={cn("min-h-8 px-3 disabled:opacity-50", bg === l ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-sunken")}
+            className={cn("min-h-8 px-3 disabled:opacity-50", shownLayer(bg, vectorDown) === l ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-sunken")}
           >
             {l === "map" ? t("layerMap") : l === "light" ? t("layerLight") : t("layerSatellite")}
           </button>

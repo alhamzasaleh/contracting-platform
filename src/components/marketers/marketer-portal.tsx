@@ -1,4 +1,5 @@
 "use client";
+import { Rights } from "@/components/rights";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { DocNo } from "@/components/doc-no";
@@ -14,7 +15,6 @@ const TONE: Record<CommissionStatus, "neutral" | "warning" | "success" | "danger
 /** The success partner's own page: his contracts and his reward — nothing about costs or the clients' contact details. */
 export function MarketerPortalView({ data, logoUrl, token }: { data: MarketerPortalData; logoUrl: string | null; /** his link's token: his vouchers open under the same link */ token: string }) {
   const t = useTranslations("partnerPage");
-  const tc = useTranslations("common");
   const { fmt } = useFormatter();
   const totals = commissionTotals(data.items);
   const org = { ...data.org, cr_number: null, vat_number: null, city: null, address: null, signatory_name: null, signatory_title: null, logo_path: null };
@@ -65,7 +65,7 @@ export function MarketerPortalView({ data, logoUrl, token }: { data: MarketerPor
           </ul>
         )}
         <p className="text-center text-[12px] text-subtle-foreground">{t("validUntil", { date: fmt.date(lastValidDay(data.expires_at)) })}</p>
-        <p className="text-center text-[12px] text-subtle-foreground">{tc("rights", { year: new Date().getFullYear(), name: data.org.legal_name ?? data.org.name })}</p>
+        <Rights className="text-subtle-foreground" />
       </div>
     </main>
   );

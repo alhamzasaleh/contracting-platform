@@ -45,3 +45,21 @@ export async function previewSubLink(_input?: unknown): Promise<ActionResult<{ u
   void _input;
   return { ok: true, data: { url: "https://example.test/s/SC-2026-001/preview" } };
 }
+
+/** Design preview only: «أرسل الطلب» on the public site answers with a sample request number. */
+export async function previewSiteRequest(_input?: unknown): Promise<ActionResult<{ number: string }>> {
+  void _input;
+  return { ok: true, data: { number: "R-2026-004" } };
+}
+
+/** Design preview only: «تأكيد» on a website request answers with the sample client and survey. */
+export async function previewConfirmRequest(_input?: unknown): Promise<ActionResult<{ client: string; survey: string }>> {
+  void _input;
+  return { ok: true, data: { client: "CL-2026-003", survey: "SV-2026-004" } };
+}
+
+/** Design preview only: a city's centre for the site's map (fixed: Riyadh). */
+export async function previewCityCenter(_input?: unknown): Promise<ActionResult<{ lat: number; lng: number } | null>> {
+  void _input;
+  return { ok: true, data: { lat: 24.7136, lng: 46.6753 } };
+}

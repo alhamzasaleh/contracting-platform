@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ from: (t: string) => builder(t), rpc: () => Promise.resolve({ data: [], error: null }) }),
 }));
 vi.mock("@/lib/auth/session", () => ({ can: (s: { permissions: Set<string> }, p: string) => s.permissions.has(p) }));
-const as = (...perms: string[]) => ({ organization: { id: "org", name: "Org", vat_number: null }, userId: "u1", role: "supervisor", permissions: new Set(perms) }) as never;
+const as = (...perms: string[]) => ({ organization: { id: "org", name: "Org", vat_number: null }, userId: "u1", profile: { locale: "ar" }, role: "supervisor", permissions: new Set(perms) }) as never;
 
 beforeEach(() => {
   queried.length = 0;

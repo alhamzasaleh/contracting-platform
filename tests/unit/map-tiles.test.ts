@@ -43,3 +43,12 @@ describe("vector maps (OpenFreeMap) — owner, Nov 2026", () => {
     expect(fs.readFileSync("public/maplibre/maplibre-gl-worker.mjs").equals(fs.readFileSync("node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"))).toBe(true);
   });
 });
+
+describe("the background the switch marks", () => {
+  it("«هادئة» that can't load here is drawn — and marked — as the plain map", async () => {
+    const { shownLayer } = await import("@/components/maps/tiles");
+    expect(shownLayer("light", true)).toBe("map");
+    expect(shownLayer("light", false)).toBe("light");
+    expect(shownLayer("satellite", true)).toBe("satellite");
+  });
+});

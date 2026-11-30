@@ -66,6 +66,23 @@ export function ListPageSkeleton({ kpis = 0, actions = true }: { kpis?: number; 
   );
 }
 
+/** Cards in two columns from lg under a filter (website requests). */
+export function CardsPageSkeleton() {
+  return (
+    <div aria-busy="true">
+      <Header actions={false} />
+      <div className="grid gap-5">
+        <Skeleton className="h-11 w-56 rounded-full" />
+        <div className="columns-1 gap-4 lg:columns-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className={`mb-4 w-full break-inside-avoid rounded-3xl ${i % 2 ? "h-56" : "h-72"}`} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** A page that is a big map under its header (the projects map). */
 export function MapPageSkeleton() {
   return (

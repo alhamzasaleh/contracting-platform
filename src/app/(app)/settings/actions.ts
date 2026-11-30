@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { bookingSettingsSchema } from "@/lib/site";
 import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
@@ -92,5 +93,36 @@ export async function removeLogo(input: z.input<typeof removeLogoSchema> = {}): 
   const { error } = await supabase.from("organizations").update({ logo_path: null }).eq("id", session.organization.id);
   if (error) return { ok: false, error: "error" };
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Settings → «الحجز من الموقع» (settings.manage; RLS checks again). */
+export async function saveBookingSettings(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "settings.manage")) return { ok: false, error: "noAccess" };
+  const parsed = bookingSettingsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  // the row exists for every organization (a trigger makes it); update it, insert only if missing —
+  // never an upsert: its UPDATE would set organization_id, which users can't write
+  const { data, error } = await supabase.from("booking_settings").update(parsed.data).eq("organization_id", session.organization.id).select("organization_id");
+  if (error) return { ok: false, error: "error" };
+  if (!data?.length) {
+    const { error: insertError } = await supabase.from("booking_settings").insert({ organization_id: session.organization.id, ...parsed.data });
+    if (insertError) return { ok: false, error: "error" };
+  }
+  revalidatePath("/settings/booking");
+  return { ok: true };
+}
+
+/** Settings → Company: the services the website shows (public.set_site_services checks settings.manage). */
+export async function saveSiteServices(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "settings.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ codes: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(50) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { error } = await (await createClient()).rpc("set_site_services", { p_org: session.organization.id, p_codes: parsed.data.codes });
+  if (error) return { ok: false, error: error.code === "42501" ? "noAccess" : "error" };
+  revalidatePath("/settings");
   return { ok: true };
 }

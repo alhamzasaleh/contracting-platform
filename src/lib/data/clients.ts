@@ -154,12 +154,24 @@ export type SurveyDetail = {
   canOpenContract?: boolean;
   /** the project page opens (projects.view) — else the number is plain text */
   canOpenProject?: boolean;
+  /** the website request it was booked from (/clients/requests) — its services */
+  request?: { number: string; services: string[]; serviceNames: Record<string, string> } | null;
   /** the owner may delete it (public.delete_survey) — not while quotes are built on it */
   canDelete?: boolean;
   quotes?: number;
   /** quotes.view: the quotes priced from this survey, per service (newest first) */
   builtQuotes?: { number: string; service: "gypsum" | "interior" | "exterior"; status: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null }[];
 };
+
+/** The website request a survey was booked from, with the org's service names (clients.view, RLS). */
+async function loadSurveyRequest(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, surveyId: string, en: boolean): Promise<SurveyDetail["request"]> {
+  const [{ data: req }, { data: services }] = await Promise.all([
+    supabase.from("service_requests").select("number, services").eq("organization_id", orgId).eq("survey_id", surveyId).maybeSingle(),
+    supabase.from("services").select("code, name_ar, name_en").eq("organization_id", orgId),
+  ]);
+  if (!req) return null;
+  return { ...req, serviceNames: Object.fromEntries((services ?? []).map((s) => [s.code, (en && s.name_en) || s.name_ar])) };
+}
 
 export async function loadSurvey(session: SessionContext, clientNumber: string, surveyNumber: string): Promise<SurveyDetail> {
   const supabase = await createClient();
@@ -172,7 +184,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
     .maybeSingle();
   if (!survey) notFound();
   const owner = session.role === "owner";
-  const [{ data: found }, { data: rooms }, onSurvey, project, built] = await Promise.all([
+  const [{ data: found }, { data: rooms }, onSurvey, project, built, request] = await Promise.all([
     supabase.from("clients").select("id, number, name, latitude, longitude, city, district, location_url, pin_pending").eq("id", survey.client_id).maybeSingle(),
     supabase.from("survey_rooms").select("*").eq("survey_id", survey.id).order("sort_order").order("created_at"),
     owner ? rows(supabase.from("quotes").select("id").eq("survey_id", survey.id)) : Promise.resolve([] as { id: string }[]),
@@ -181,6 +193,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
     can(session, "quotes.view")
       ? rows(supabase.from("quotes").select("number, service, status, client_decision").eq("organization_id", orgId).eq("survey_id", survey.id).order("created_at", { ascending: false }))
       : Promise.resolve(null),
+    loadSurveyRequest(supabase, orgId, survey.id, session.profile.locale === "en"),
   ]);
   if (!found || found.number !== clientNumber) notFound();
   const { pin_pending, ...client } = found;
@@ -192,6 +205,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
   return {
     survey: { ...survey, totals: (survey.totals ?? {}) as SurveyTotals, facades: (survey.facades ?? null) as Facade[] | null },
     client,
+    request,
     rooms: (rooms ?? []).map((r) => ({
       id: r.id,
       name: r.name,
