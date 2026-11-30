@@ -79,6 +79,12 @@ describe("signing in with Face ID / fingerprint (owner, Nov 2026: «ما وصل 
     expect(res.headers.get("location")).toBeNull();
   });
 
+  it("a failed enrolment's report (also a server call on /login, signed in after the code) isn't redirected either", async () => {
+    signedIn = true;
+    const res = await post("/login?next=%2Fprojects", { "next-action": "def456" });
+    expect(res.headers.get("location")).toBeNull();
+  });
+
   it("opening the sign-in page while signed in still goes home", async () => {
     signedIn = true;
     const res = await call("/login");
