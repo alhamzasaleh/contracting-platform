@@ -138,7 +138,7 @@ export function useNotificationText() {
       case "client_note":
         return t("client_note", { number, body: s("body") });
       case "stage_confirmed":
-        return p.final ? t("stage_final", { number }) : t("stage_confirmed", { number, stage: s("stage") });
+        return p.final ? t("stage_final", { number }) : p.auto ? t("stage_auto", { number, stage: s("stage") }) : t("stage_confirmed", { number, stage: s("stage") });
       case "contract_accepted":
         return t("contract_accepted", { number, name: s("name") });
       case "addendum_accepted":

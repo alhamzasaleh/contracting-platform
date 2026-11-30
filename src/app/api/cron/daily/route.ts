@@ -5,6 +5,7 @@ import { flushPush } from "@/lib/notifications/push";
 import { runQoyodSync } from "@/lib/qoyod/sync";
 import { ensureBackgroundHook } from "@/lib/background-hook";
 import { readPendingPins } from "@/lib/geo-pins";
+import { autoConfirmStages } from "@/lib/background";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -22,6 +23,8 @@ export async function GET(req: Request) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
   const admin = createAdminClient();
+  // stages past their remark period: received, payments requested (before the reminders and the queues)
+  await autoConfirmStages();
   const { data: reminders, error } = await admin.rpc("run_daily_reminders");
   if (error) console.error("[cron] reminders failed", { code: error.code });
   const { error: priceError } = await admin.rpc("run_price_reminders");

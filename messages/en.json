@@ -2096,7 +2096,7 @@
     "o2_materials": "Supply the required materials in the quantities and specifications needed, on time.",
     "o2_pay": "Pay the instalments when due.",
     "s_handover": "Acceptance",
-    "s_handoverBody": "The first party notifies the second party when each stage is complete; the second party has 3 days from notice to inspect and give written remarks, otherwise the stage is deemed accepted. Final acceptance is by a handover certificate.",
+    "s_handoverBody": "The first party notifies the second party when each stage is complete; the second party has {period} from notice to inspect and give written remarks, otherwise the stage is deemed accepted. Final acceptance is by a handover certificate.",
     "s_additional": "Additional works",
     "s_additionalBody": "Any work outside this scope, or change to it, is carried out only under a written addendum approved by the second party before starting, stating its value, duration and separate payment.",
     "s_warranty": "Warranty",
@@ -2143,7 +2143,9 @@
     "due_board_closing": "On acceptance of the gypsum board closing stage",
     "due_primer_done": "On acceptance of the primer stage",
     "due_handover": "On final handover and signing of the handover certificate",
-    "customDueHint": "“Other”: write in the payment name exactly when it is due (e.g. after the doors are installed) — this is the text the client sees in the contract."
+    "customDueHint": "“Other”: write in the payment name exactly when it is due (e.g. after the doors are installed) — this is the text the client sees in the contract.",
+    "period_24": "24 hours",
+    "period_72": "3 days"
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2300,7 +2302,9 @@
     "transfer_rejected": "Not confirmed",
     "transferWhy": "Reason: {reason}",
     "errLink": "This link isn’t valid — ask the company for a new one.",
-    "transfer_recorded": "Recorded"
+    "transfer_recorded": "Recorded",
+    "stageDeemed": "Deemed accepted — {date} ({period} passed after the notice with no remarks)",
+    "stageDeemedAt": "Without remarks, this stage is deemed accepted on {date}. Have a remark? Write it under “Your notes” and pick this stage."
   },
   "schedule": {
     "view": "View",
@@ -2639,7 +2643,9 @@
     "subsTitle": "Subcontractors",
     "subsAgreed": "Agreed {v}",
     "subsEarned": "Earned {v}",
-    "subsPaid": "Paid {v}"
+    "subsPaid": "Paid {v}",
+    "confirmedAuto": "Deemed accepted — {date} (no remarks from the client within {period})",
+    "autoAt": "Deemed accepted on {date} unless the client writes a remark on it"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -3109,7 +3115,8 @@
     "transfer_proof_flagged": "{client} uploaded a transfer receipt {amount} — {label} ({number}) with warnings — review it",
     "k_transfer_proof": "Transfer receipt from a client",
     "service_request_moved": "{name} moved the survey time of request {number} to {when}",
-    "transfer_proof_waiting": "{client}'s transfer receipt {amount} — {label} ({number}) has waited {days} days for your confirmation"
+    "transfer_proof_waiting": "{client}'s transfer receipt {amount} — {label} ({number}) has waited {days} days for your confirmation",
+    "stage_auto": "Stage “{stage}” on {number} deemed accepted — the period passed with no remarks and its payment was requested"
   },
   "qoyod": {
     "title": "Qoyod accounting",

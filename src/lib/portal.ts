@@ -9,6 +9,7 @@ import type { InvoiceParty } from "@/lib/supabase/database.types";
 import type { Brand } from "@/lib/supabase/database.types";
 import { blobToDataUrl } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { autoConfirmStages } from "@/lib/background";
 import { TOKEN_RE } from "@/lib/portal-token";
 import type { QuoteDecision } from "@/lib/portal-flow";
 import type { QuoteStatus } from "@/lib/supabase/database.types";
@@ -141,6 +142,8 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
   // can't check the limit (database unreachable) → refuse, never let it through
   if (rl !== "ok") return { data: null, logoUrl: null, limited: false, unavailable: true };
   const admin = createAdminClient();
+  // a stage whose remark period passed shows as received (and its payment as asked) when he opens the page
+  await autoConfirmStages();
   const { data, error } = await admin.rpc("portal_view", { p_number: number, p_token: token });
   if (error) {
     console.error("[portal] view failed", { code: error.code });
