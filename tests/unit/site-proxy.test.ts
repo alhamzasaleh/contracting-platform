@@ -65,3 +65,24 @@ describe("search engines", () => {
     expect(config.matcher[0].source).toContain("sitemap.xml");
   });
 });
+
+describe("signing in with Face ID / fingerprint (owner, Nov 2026: «ما وصل الطلب» after the face was accepted)", () => {
+  const post = async (path: string, headers: Record<string, string>) => {
+    const { proxy } = await import("@/proxy");
+    return proxy(new NextRequest(new URL(path, "https://lastcoat.sa"), { method: "POST", headers }));
+  };
+
+  it("the sign-in page's own server call, made right after the passkey set the session, is never redirected", async () => {
+    signedIn = true;
+    const res = await post("/login", { "next-action": "abc123", "content-type": "text/plain;charset=UTF-8" });
+    expect(res.status).toBeLessThan(300);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("opening the sign-in page while signed in still goes home", async () => {
+    signedIn = true;
+    const res = await call("/login");
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/");
+  });
+});
