@@ -21,6 +21,9 @@ export const invoiceDraftSchema = z.object({
         unit: z.string().nullable().describe("Unit as printed, e.g. pcs, box, bag, pail, m"),
         unit_price: z.number().describe("Price per unit before VAT"),
         amount: z.number().describe("Line total before VAT"),
+        stock_ref: z.number().int().nullable().optional().describe("Index i of the contractor's stock item [S i] this line is, or null"),
+        catalogue_ref: z.number().int().nullable().optional().describe("When no stock item fits: index i of the catalogue product [P i] this line is, or null"),
+        match_confidence: z.enum(["high", "medium", "low"]).nullable().optional().describe("How sure stock_ref / catalogue_ref is; null when both are null"),
       }),
     )
     .describe("Every item line on the invoice, in order"),
@@ -397,6 +400,8 @@ export type PurchaseRow = {
   filled?: boolean;
   /** a line added by reading an invoice (a new reading replaces it) */
   fromInvoice?: boolean;
+  /** the stock item / product was suggested by the AI reading the invoice — shown for the owner to confirm */
+  ai?: "high" | "medium";
 };
 
 type ListRow = ListLine & { remaining: number };
@@ -522,7 +527,7 @@ export const unitKey = (u: string) => {
 /** Same unit (an invoice without a unit doesn't block a match). */
 /** one item: a piece fits one bar or one sheet (the engine buys metal by the bar, boards by the sheet) */
 const ONE_ITEM = new Set(["pcs", "bar", "sheet"]);
-const sameUnit = (a: string, b: string | null) => !b || !nameKey(b) || unitKey(a) === unitKey(b) || (ONE_ITEM.has(unitKey(a)) && ONE_ITEM.has(unitKey(b)));
+export const sameUnit = (a: string, b: string | null) => !b || !nameKey(b) || unitKey(a) === unitKey(b) || (ONE_ITEM.has(unitKey(a)) && ONE_ITEM.has(unitKey(b)));
 
 /**
  * A read invoice on a form with ready lines. Lines added by an earlier reading go first (reading
@@ -538,13 +543,29 @@ export function applyInvoiceToRows(
   unclear: string[],
   items: { id: string; name: string; unit: string }[],
   next: () => number,
+  /** per invoice line, the AI's checked suggestion (`checkInvoiceSuggestions`) — an exact name match wins over it */
+  suggestions: readonly ({ item_id: string | null; product_id: string | null; confidence: "high" | "medium" } | null)[] = [],
 ): PurchaseRow[] {
   const unclearAt = (i: number) => unclear.some((u) => u.startsWith(`lines[${i}]`));
+  const exact = (l: (typeof lines)[number]) => items.find((it) => it.name === l.description);
+  /** the AI's stock item (only one the form offers) or catalogue product for a line without an exact match */
+  const aiPick = (l: (typeof lines)[number], i: number) => {
+    if (exact(l)) return null;
+    const s = suggestions[i];
+    if (!s) return null;
+    const it = s.item_id ? items.find((x) => x.id === s.item_id) : undefined;
+    if (it) return { item: it, product: s.product_id ?? "", confidence: s.confidence };
+    if (!s.item_id && s.product_id) return { item: null, product: s.product_id, confidence: s.confidence };
+    return null;
+  };
   const fresh = (l: (typeof lines)[number], i: number, doubt = false): PurchaseRow => {
-    const match = items.find((it) => it.name === l.description);
+    const match = exact(l);
+    const ai = aiPick(l, i);
+    const unit = ai?.item?.unit ?? (l.unit || "pcs");
     return {
-      key: next(), kind: "material", item: match?.id ?? "new", newName: l.description, newUnit: l.unit || "pcs", general: true,
-      description: l.description, colour: "", quantity: String(l.quantity), unit: l.unit || "pcs", unit_price: String(l.unit_price),
+      key: next(), kind: "material", item: match?.id ?? ai?.item?.id ?? "new", newName: l.description, newUnit: l.unit || "pcs", general: true,
+      description: l.description, colour: "", quantity: String(l.quantity), unit, unit_price: String(l.unit_price),
+      ...(ai ? { ai: ai.confidence, ...(ai.item ? {} : { product: ai.product }) } : {}),
       unclear: doubt || unclearAt(i), include: true, fromInvoice: true,
     };
   };
@@ -555,13 +576,20 @@ export function applyInvoiceToRows(
   const extra: PurchaseRow[] = [];
   lines.forEach((l, i) => {
     const free = ready.filter((r) => !used.has(r.key));
-    const itemId = items.find((it) => it.name === l.description)?.id;
-    const byItem = itemId ? free.filter((r) => r.item === itemId) : [];
-    const byName = byItem.length ? byItem : free.filter((r) => sameName(r.description, l.description));
+    const ai = aiPick(l, i);
+    const itemId = exact(l)?.id ?? ai?.item?.id;
+    const byAi = !exact(l) && !!ai;
+    const byItem = itemId
+      ? free.filter((r) => r.item === itemId)
+      : ai?.product ? free.filter((r) => r.suggested?.product === ai.product) : [];
+    // the AI named another item than every ready line → never fill one of them by name instead (its own line)
+    const byName = byItem.length ? byItem : ai ? [] : free.filter((r) => sameName(r.description, l.description));
     const fit = byName.filter((r) => sameUnit(r.unit, l.unit));
     if (fit.length === 1) {
       const t = fit[0];
-      used.set(t.key, { ...t, quantity: String(l.quantity), unit_price: String(l.unit_price), include: true, filled: true, unclear: unclearAt(i) });
+      // filled because of the AI's pick → it carries the mark (the owner confirms it like any suggestion)
+      const viaAi = byAi && byItem.includes(t);
+      used.set(t.key, { ...t, quantity: String(l.quantity), unit_price: String(l.unit_price), include: true, filled: true, unclear: unclearAt(i), ...(viaAi ? { ai: ai!.confidence } : {}) });
     } else extra.push(fresh(l, i, byName.length > 0));
   });
   const kept = base

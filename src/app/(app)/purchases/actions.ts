@@ -12,6 +12,8 @@ import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { readInvoice, type InvoiceMedia } from "@/lib/ai/invoice";
 import { can, getSession } from "@/lib/auth/session";
 import { invoicePriceDate, packsForUnit } from "@/lib/catalogue/price-analysis";
+import { loadInvoiceRefs } from "@/lib/data/purchases";
+import { checkInvoiceSuggestions, invoiceCatalogueForAi, type InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import { invoiceFlags, itemsToLink, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
 import { rateLimit } from "@/lib/rate-limit";
 import { subWorkError } from "@/lib/subcontractors";
@@ -24,7 +26,7 @@ const MAX_BYTES = 4 * 1024 * 1024; // Vercel request bodies are capped near 4.5 
 async function authorize(permission: "purchases.manage" | "approvals.decide" = "purchases.manage") {
   const session = await getSession();
   if (!can(session, permission)) return { ok: false, error: "noAccess" } as const;
-  return { supabase: await createClient(), orgId: session.organization.id, userId: session.userId };
+  return { supabase: await createClient(), orgId: session.organization.id, userId: session.userId, session };
 }
 type Ctx = Exclude<Awaited<ReturnType<typeof authorize>>, { ok: false }>;
 const isCtx = (c: Awaited<ReturnType<typeof authorize>>): c is Ctx => !("ok" in c);
@@ -59,11 +61,13 @@ const EXT: Record<InvoiceMedia, string> = { "image/jpeg": "jpg", "image/png": "p
  * Upload the invoice photo/PDF (private bucket) and, when AI is set up, read
  * it into a draft. Nothing is saved as a purchase here — the user reviews first.
  */
-export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string }>> {
+export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
   const file = fd.get("file");
   const wantAi = fd.get("ai") === "1";
+  // the purchase form asks for its lines to be matched to our items; a petty-cash receipt doesn't
+  const wantMatch = fd.get("match") === "1";
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "fileMissing" };
   if (file.size > MAX_BYTES) return { ok: false, error: "fileTooLarge" };
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -80,9 +84,14 @@ export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: 
 
   const limit = await rateLimit(`ai:invoice:${ctx.userId}`, 30, 3600);
   if (limit !== "ok") return { ok: true, data: { path, draft: null, flags: [], aiError: limit === "limited" ? "rateLimited" : "aiFailed" } };
-  const r = await readInvoice(bytes, type);
+  // our stock items and (catalogue.view) products — names, units, specs, never prices — so the AI can say which each line is
+  const refs = wantMatch ? await loadInvoiceRefs(ctx.supabase, ctx.orgId, can(ctx.session, "catalogue.view")) : { items: [], products: [] };
+  const r = await readInvoice(bytes, type, invoiceCatalogueForAi(refs.items, refs.products));
   if (!r.ok) return { ok: true, data: { path, draft: null, flags: [], aiError: r.error } };
-  return { ok: true, data: { path, draft: r.draft, flags: invoiceFlags(r.draft) } };
+  // every suggestion checked in code (index, unit, brand); the indices never reach the browser
+  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs) : undefined;
+  const draft = { ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount })) };
+  return { ok: true, data: { path, draft, flags: invoiceFlags(draft), suggestions } };
 }
 
 const optText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(max).nullable());

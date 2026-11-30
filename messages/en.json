@@ -2293,6 +2293,8 @@
     "fromQuoteListHint": "The materials come ready from the bill of quantities: only what is left after earlier purchases, at the quoted price as a suggestion. Untick what isn't on this invoice (it stays for next time) and edit quantity and price to match the invoice. A photographed invoice is matched to these lines.",
     "alreadyBought": "Already bought: {item} — {bought} of {total}",
     "catalogueProduct": "Catalogue product",
+    "aiItemHint": "Suggested by the AI from the invoice — check it's the right item, or change it.",
+    "aiProductHint": "Product suggested by the AI — check it, or change it.",
     "catalogueProductHint": "Linking the item to its product lets consumption calibration compare what was priced with what was used.",
     "linkedProduct": "Linked to a product",
     "linkItem": "Link to a product",

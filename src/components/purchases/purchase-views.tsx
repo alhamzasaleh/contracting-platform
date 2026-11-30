@@ -23,6 +23,7 @@ import { SupplierComparisonCard } from "./supplier-comparison";
 import { shrinkImage } from "@/lib/client/image";
 import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
 import { applyInvoiceToRows, costStatus, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
+import type { InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import type { PurchaseStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
@@ -150,7 +151,7 @@ export function PurchasesList({
 type Row = PurchaseRow;
 
 export type PurchaseActions = {
-  upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string }>>;
+  upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>>;
   save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string }>>;
 };
 
@@ -220,6 +221,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
     const fd = new FormData();
     fd.set("file", small);
     fd.set("ai", form.aiEnabled ? "1" : "0");
+    fd.set("match", "1");
     const local = small.type.startsWith("image/") ? URL.createObjectURL(small) : null;
     const r = await settle(() => actions.upload(fd));
     setReading(false);
@@ -246,7 +248,9 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
       setVat(String(d.vat));
     }
     // matched to the ready lines (quantity + price from the invoice; lines not on it unticked); unknown ones added
-    if (d.lines.length) setRows((current) => applyInvoiceToRows(current, d.lines, d.unclear_fields, form.items, nextKey));
+    // the AI's stock item / product per line (checked on the server) comes marked for the owner to confirm
+    const suggestions = r.data!.suggestions ?? [];
+    if (d.lines.length) setRows((current) => applyInvoiceToRows(current, d.lines, d.unclear_fields, form.items, nextKey, suggestions));
   };
 
   const save = (submit: boolean) =>
@@ -454,7 +458,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           )}
           <ul className="grid gap-2">
             {rows.map((r, ri) => (
-              <li key={r.key} className={cn("grid gap-3 rounded-2xl bg-surface-sunken/50 p-3", r.unclear && "ring-2 ring-warning", r.include === false && "opacity-60")}>
+              <li key={r.key} className={cn("grid gap-3 rounded-2xl bg-surface-sunken/50 p-3", (r.unclear || r.ai === "medium") && "ring-2 ring-warning", r.include === false && "opacity-60")}>
                 {(r.suggested || isOutsideList(r, !!quoteList)) && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {r.suggested ? (
@@ -497,11 +501,11 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                   >
                     <Input value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
                   </Field>
-                  <Field id={`pl-i-${ri}`} label={t("stockItem")}>
+                  <Field id={`pl-i-${ri}`} label={t("stockItem")} hint={r.ai && r.item !== "new" ? t("aiItemHint") : undefined}>
                     <NativeSelect
                       value={r.kind === "expense" ? "__expense" : r.item}
-                      // another item than the suggested one drops the suggested catalogue product
-                      onChange={(e) => setRow(r.key, pickStockItem(r, e.target.value, form.items))}
+                      // another item than the suggested one drops the suggested catalogue product; the owner's pick ends the AI mark
+                      onChange={(e) => setRow(r.key, { ...pickStockItem(r, e.target.value, form.items), ai: undefined })}
                     >
                       <option value="new">{t("newItem")}</option>
                       {form.items.map((it) => (
@@ -514,8 +518,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                   </Field>
                 </div>
                 {r.kind === "material" && r.item === "new" && (form.products?.length ?? 0) > 0 && (
-                  <Field id={`pl-pr-${ri}`} label={t("catalogueProduct")} hint={t("catalogueProductHint")} optional={t("optional")}>
-                    <NativeSelect value={r.product ?? ""} onChange={(e) => setRow(r.key, { product: e.target.value })}>
+                  <Field id={`pl-pr-${ri}`} label={t("catalogueProduct")} hint={r.ai && r.product ? t("aiProductHint") : t("catalogueProductHint")} optional={t("optional")}>
+                    <NativeSelect value={r.product ?? ""} onChange={(e) => setRow(r.key, { product: e.target.value, ai: undefined })}>
                       <option value="">—</option>
                       {form.products!.map((x) => (
                         <option key={x.id} value={x.id}>
