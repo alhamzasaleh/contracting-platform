@@ -63,3 +63,11 @@ test("no clients yet: says so", async ({ page }) => {
   await page.goto("/dev/preview/partner-page/empty");
   await expect(page.getByText("ما فيه عملاء عن طريقك بعد")).toBeVisible();
 });
+
+test("the partner's copy of his voucher has no contract value; the staff copy keeps it", async ({ page }) => {
+  await page.goto("/dev/preview/payment-voucher/partner");
+  await expect(page.getByTestId("payment-voucher")).toContainText("PV-2026-001");
+  await expect(page.getByTestId("payment-voucher")).not.toContainText("قيمة العقد");
+  await page.goto("/dev/preview/payment-voucher");
+  await expect(page.getByTestId("payment-voucher")).toContainText("قيمة العقد");
+});

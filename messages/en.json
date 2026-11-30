@@ -3705,7 +3705,6 @@
     "legend_now": "Current step",
     "legend_wait": "Waiting for the client",
     "legend_stop": "Didn't happen",
-    "vouchers": "Payment vouchers",
     "voucherLine": "{amount} paid on {date}",
     "validUntil": "Link valid until {date}"
   },

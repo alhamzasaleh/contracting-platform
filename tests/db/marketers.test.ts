@@ -329,7 +329,7 @@ describe("the marketer's page", () => {
     expect(v.deals.length).toBeGreaterThan(0);
     const text = JSON.stringify(v);
     for (const secret of ["966511112222", "1012345678", "966500000777", "SA038", "cost", "margin", "quote"]) expect(text).not.toContain(secret);
-    expect(Object.keys(v.deals[0]).sort()).toEqual(["client", "contract", "handover_at", "offer", "reward", "service", "since", "survey", "work"]);
+    expect(Object.keys(v.deals[0]).sort()).toEqual(["client", "contract", "handover_at", "offer", "ref", "reward", "service", "since", "stale", "survey", "work"]);
     expect(v.deals.every((i) => i.client === "أبو خالد")).toBe(true);
     expect(text).not.toContain("base");
     // wrong token, wrong number, anonymous and signed-in callers

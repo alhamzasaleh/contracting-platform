@@ -10,7 +10,11 @@ import { commissionTotals } from "./index";
  */
 export type PartnerDeal = {
   client: string;
+  /** an opaque key of the client (counts a client with two offers once) */
+  ref?: string;
   service?: string | null;
+  /** no answer long after the offer, or agreed with no contract for 30 days — lost (quoteOutcome) */
+  stale?: boolean;
   since: string;
   survey?: { date: string; done: boolean } | null;
   offer?: { date?: string | null; status: string; decision?: "accepted" | "changes_requested" | "rejected" | null; decided_at?: string | null } | null;
@@ -66,7 +70,7 @@ export function dealView(d: PartnerDeal): DealView {
     set("contract", "stop");
     return { steps: steps(), group: "lost", tag: { key: "lost", tone: "red" }, reward: reward ?? { kind: "none", reason: "cancelled" } };
   }
-  if (!c && o && (o.decision === "rejected" || o.status === "rejected" || o.status === "expired")) {
+  if (!c && o && (d.stale || o.decision === "rejected" || o.status === "rejected" || o.status === "expired")) {
     set("offer", "done", offered);
     set("answer", "stop", o.decision === "rejected" ? o.decided_at : null);
     return { steps: steps(), group: "lost", tag: { key: "lost", tone: "red" }, reward: { kind: "none", reason: "lost" } };
@@ -136,7 +140,7 @@ export function partnerTotals(deals: PartnerDeal[]) {
   const k = commissionTotals(contracts);
   const offers = deals.reduce((a, d) => a + (d.reward?.kind === "expected" ? Number(d.reward.min) : 0), 0);
   const r2 = (x: number) => Math.round(x * 100) / 100;
-  return { clients: new Set(deals.map((d) => d.client)).size, expected: r2(offers + k.expected), due: k.due, paid: k.paid };
+  return { clients: new Set(deals.map((d) => d.ref ?? d.client)).size, expected: r2(offers + k.expected), due: k.due, paid: k.paid };
 }
 
 export const DEAL_GROUPS = ["all", "before", "work", "handed", "lost"] as const;

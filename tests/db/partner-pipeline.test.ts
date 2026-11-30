@@ -13,7 +13,7 @@ const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex")
 const tok = () => randomBytes(12).toString("base64url");
 
 type Deal = {
-  client: string; service?: string; since: string;
+  client: string; ref?: string; stale?: boolean; service?: string; since: string;
   survey?: { date: string; done: boolean } | null;
   offer?: { date?: string; status: string; decision?: string | null; decided_at?: string | null } | null;
   contract?: { number: string; status: string; accepted_at: string | null } | null;
@@ -71,7 +71,10 @@ describe("the partner's page: each client's way", () => {
     });
     // not issued yet: no reward shown
     expect((await deal("عميل الخيارات"))[0].reward ?? null).toBeNull();
-    await as({ userId: owner }, (q) => q("select public.issue_quote($1, null)", [qt.id]));
+    await as({ userId: owner }, async (q) => {
+      await q("select public.issue_quote($1, null)", [qt.id]);
+      await q("select public.issue_quote_link($1,$2)", [qt.id, hash(tok())]);
+    });
     let [d] = await deal("عميل الخيارات");
     expect(d.offer?.status).toBe("issued");
     expect(d.reward).toMatchObject({ kind: "expected" });
@@ -151,5 +154,78 @@ describe("the partner's page: each client's way", () => {
     // his voucher view no longer carries the contract's value
     const fn = await asAdmin((q) => q<{ src: string }>("select prosrc as src from pg_proc where proname = 'marketer_portal_voucher'"));
     expect(fn.rows[0].src).not.toContain("'base'");
+  });
+});
+
+describe("review fixes", () => {
+  async function issuedWithOptions(name: string) {
+    const c = await newClient(name);
+    const qt = await newQuote(c);
+    const t = tok();
+    await as({ userId: owner }, async (q) => {
+      await saveVersion(q, qt.id, 10000);
+      await saveVersion(q, qt.id, 14000);
+      await q("update public.quotes set options = '[{\"version\":1,\"label\":\"أ\"},{\"version\":2,\"label\":\"ب\"}]' where id = $1", [qt.id]);
+      await q("select public.issue_quote($1, current_date + 7)", [qt.id]);
+      await q("select public.issue_quote_link($1,$2)", [qt.id, hash(t)]);
+    });
+    return { c, qt, t };
+  }
+
+  it("the client picked an option on his page: the reward of that option, not the range", async () => {
+    const { qt, t } = await issuedWithOptions("عميل اختار");
+    await as("service_role", (q) => q("select public.portal_accept_quote($1,$2,'محمد','1.1.1.1','ua',2)", [qt.number, t]));
+    const [d] = await deal("عميل اختار");
+    expect(d.offer?.decision).toBe("accepted");
+    expect([Number(d.reward!.min), Number(d.reward!.max)]).toEqual([700, 700]);
+  });
+
+  it("a cancelled (sent) contract hands the offer back: read from the offer, the expected reward stays", async () => {
+    const c = await newClient("عميل ألغي عقده");
+    const qt = await newQuote(c);
+    await as({ userId: owner }, async (q) => {
+      await saveVersion(q, qt.id, 6000);
+      await q("select public.issue_quote($1, null)", [qt.id]);
+      const k = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date,10,6000,'sent') returning id", [org, qt.id, c])).rows[0];
+      await q("update public.contracts set status = 'cancelled' where id = $1", [k.id]);
+    });
+    const [d] = await deal("عميل ألغي عقده");
+    expect(d.contract ?? null).toBeNull();
+    expect(d.offer?.status).toBe("issued");
+    expect(Number(d.reward!.min)).toBe(300);
+  });
+
+  it("his client priced without him (or for another partner) isn't shown as waiting for a price", async () => {
+    const c = await newClient("عميل بلا شريك");
+    const qt = await newQuote(c);
+    await as({ userId: owner }, async (q) => {
+      await q("set local role service_role");
+      const payload = { version: { selection: {}, quantities: {}, client_view: { workTypes: [] }, subtotal: 5000, discount: 0, vat_percent: 0, vat: 0, total: 5000, problems: 0 }, costs: { cost: 1000, cost_with_contingency: 1050, margin_percent: 30, lines: [], purchase_list: [], marketer_id: null, commission_percent: 0 } };
+      await q("select * from public.save_quote_version($1,$2,$3::jsonb)", [owner, qt.id, JSON.stringify(payload)]);
+    });
+    expect(await deal("عميل بلا شريك")).toEqual([]);
+  });
+
+  it("a first version never sent isn't «being revised»", async () => {
+    const c = await newClient("عميل مسودة");
+    const qt = await newQuote(c);
+    await as({ userId: owner }, (q) => saveVersion(q, qt.id, 5000));
+    const [d] = await deal("عميل مسودة");
+    expect(d.offer ?? null).toBeNull();
+    expect(d.reward ?? null).toBeNull();
+  });
+
+  it("an offer unanswered long after its validity: stale, no expected reward", async () => {
+    const c = await newClient("عميل قديم");
+    const qt = await newQuote(c);
+    await as({ userId: owner }, async (q) => {
+      await saveVersion(q, qt.id, 5000);
+      await q("select public.issue_quote($1, current_date + 7)", [qt.id]);
+    });
+    await asAdmin((q) => q("update public.quotes set valid_until = current_date - 45 where id = $1", [qt.id]));
+    const [d] = await deal("عميل قديم");
+    expect(d.stale).toBe(true);
+    expect(d.reward ?? null).toBeNull();
+    expect(d.ref).toMatch(/^[0-9a-f]{10}$/);
   });
 });

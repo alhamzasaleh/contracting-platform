@@ -36,7 +36,10 @@ begin
         -- one deal per quote of his (the partner on the quote, or on its contract)
         select q.created_at as since, jsonb_build_object(
           'client', cl.name,
+          'ref', left(md5(cl.id::text), 10),
           'service', q.service,
+          -- no answer long after the offer (or accepted with no contract for 30 days): lost, like quoteOutcome
+          'stale', st.stale,
           'since', (coalesce(case when cl.marketer_id = m.id then cl.created_at end, q.created_at) at time zone 'Asia/Riyadh')::date,
           'survey', (select jsonb_build_object('date', coalesce(s.visit_date, (s.created_at at time zone 'Asia/Riyadh')::date),
                                                'done', coalesce(s.visit_date, (s.created_at at time zone 'Asia/Riyadh')::date) <= v_today or q.status <> 'draft' or c.id is not null)
@@ -46,7 +49,9 @@ begin
                      'date', (select (v.created_at at time zone 'Asia/Riyadh')::date from public.quote_versions v where v.quote_id = q.id and v.version = q.current_version),
                      'status', q.status, 'decision', q.client_decision,
                      'decided_at', (q.client_decided_at at time zone 'Asia/Riyadh')::date)
-                   else case when q.status in ('draft', 'pending_approval') and q.current_version > 0 then jsonb_build_object('status', 'revising') end end,
+                   else case when q.status in ('draft', 'pending_approval') and q.current_version > 0
+                                  and (q.client_decision is not null or exists (select 1 from public.client_portal_links pl where pl.quote_id = q.id))
+                             then jsonb_build_object('status', 'revising') end end,
           'contract', case when c.id is not null then jsonb_build_object(
                      'number', c.number, 'status', c.status,
                      'accepted_at', (c.accepted_at at time zone 'Asia/Riyadh')::date) end,
@@ -61,37 +66,44 @@ begin
                        'kind', 'contract', 'amount', k.amount, 'paid_amount', k.paid_amount, 'status', k.status,
                        'vouchers', coalesce((select jsonb_agg(jsonb_build_object('number', pv.number, 'paid_on', pv.paid_on, 'amount', pv.amount) order by pv.paid_on)
                                              from public.commission_payments pv where pv.commission_id = k.id), '[]'::jsonb))
-                     when (c.id is null and q.status in ('issued', 'accepted')) or c.status in ('draft', 'sent') then (
+                     when (c.id is null and q.status in ('issued', 'accepted') and not st.stale)
+                          or c.status in ('draft', 'sent') then (
                        -- expected from the latest issued offer (or the contract being signed): each offered option, else its version
                        select case when count(*) > 0 then jsonb_build_object('kind', 'expected', 'min', min(qc.commission_amount), 'max', max(qc.commission_amount)) end
                        from public.quote_version_costs qc
                        join public.quote_versions qv on qv.id = qc.quote_version_id
                        where qv.quote_id = q.id and qc.marketer_id = m.id
                          and qv.version in (select coalesce((opt ->> 'version')::int, coalesce(c.quote_version, q.current_version))
-                                            from jsonb_array_elements(coalesce(case when c.id is not null then c.options else q.options end,
-                                                                               jsonb_build_array(jsonb_build_object('version', coalesce(c.quote_version, q.current_version))))) opt))
+                                            from jsonb_array_elements(coalesce(
+                                              case when c.id is not null then c.options
+                                                   when q.client_decision = 'accepted' and q.client_version is not null then jsonb_build_array(jsonb_build_object('version', q.client_version))
+                                                   else q.options end,
+                                              jsonb_build_array(jsonb_build_object('version', coalesce(c.quote_version, q.current_version))))) opt))
                    end)
         as deal
         from public.quotes q
         join public.clients cl on cl.id = q.client_id
-        -- the contract made from it (a live one first, else the last cancelled)
-        left join lateral (select * from public.contracts c0 where c0.quote_id = q.id
-                           order by (c0.status = 'cancelled'), c0.created_at desc limit 1) c on true
+        -- the contract made from it; a cancelled one hands the offer back to the client (contract_cancelled_link), so it isn't read
+        left join lateral (select * from public.contracts c0 where c0.quote_id = q.id and c0.status <> 'cancelled'
+                           order by c0.created_at desc limit 1) c on true
         left join public.marketer_commissions k on k.contract_id = c.id and k.marketer_id = m.id
+        cross join lateral (select coalesce(c.id is null and q.status = 'issued' and (
+                     (q.client_decision is distinct from 'accepted' and coalesce(q.valid_until, (q.updated_at at time zone 'Asia/Riyadh')::date) < v_today - 30)
+                     or (q.client_decision = 'accepted' and (q.client_decided_at at time zone 'Asia/Riyadh')::date < v_today - 30)), false) as stale) st
         where q.organization_id = m.organization_id
-          and (q.marketer_id = m.id or exists (select 1 from public.contracts c1 where c1.quote_id = q.id and c1.marketer_id = m.id))
+          and (case when c.id is not null then c.marketer_id = m.id else q.marketer_id = m.id end)
         union all
         -- his clients with nothing priced for them yet: their latest survey, if any
         select cl.created_at, jsonb_build_object(
           'client', cl.name,
+          'ref', left(md5(cl.id::text), 10),
           'since', (cl.created_at at time zone 'Asia/Riyadh')::date,
           'survey', (select jsonb_build_object('date', coalesce(s.visit_date, (s.created_at at time zone 'Asia/Riyadh')::date),
                                                'done', coalesce(s.visit_date, (s.created_at at time zone 'Asia/Riyadh')::date) <= v_today)
                      from public.surveys s where s.client_id = cl.id order by s.created_at desc limit 1))
         from public.clients cl
         where cl.organization_id = m.organization_id and cl.marketer_id = m.id
-          and not exists (select 1 from public.quotes q2 where q2.client_id = cl.id
-                            and (q2.marketer_id = m.id or exists (select 1 from public.contracts c2 where c2.quote_id = q2.id and c2.marketer_id = m.id)))
+          and not exists (select 1 from public.quotes q2 where q2.client_id = cl.id and q2.current_version > 0)
       ) d), '[]'::jsonb));
 end;
 $$;

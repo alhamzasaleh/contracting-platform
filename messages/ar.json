@@ -3705,7 +3705,6 @@
     "legend_now": "المرحلة الحالية",
     "legend_wait": "ينتظر العميل",
     "legend_stop": "ما تمّت",
-    "vouchers": "سندات الصرف",
     "voucherLine": "صُرفت {amount} بتاريخ {date}",
     "validUntil": "الرابط صالح حتى {date}"
   },

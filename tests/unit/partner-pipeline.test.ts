@@ -50,6 +50,10 @@ describe("the partner's timeline", () => {
     expect(dealView(d)).toMatchObject({ group: "lost", tag: { key: "lost", tone: "red" }, reward: { kind: "none", reason: "lost" } });
     // expired without an answer: lost too, no day
     expect(states({ ...d, offer: { date: "2026-10-06", status: "expired" } })).toBe("done done stop todo todo todo");
+    // no answer long after the offer / agreed and no contract for 30 days (the database says stale)
+    const stale: PartnerDeal = { ...base, stale: true, offer: { date: "2026-08-01", status: "issued", decision: "accepted", decided_at: "2026-08-03" } };
+    expect(states(stale)).toBe("done done stop todo todo todo");
+    expect(dealView(stale).group).toBe("lost");
   });
 
   it("accepted on his page → the contract is being prepared, then sent (waiting for the signature)", () => {
@@ -109,5 +113,7 @@ describe("the partner's timeline", () => {
       { ...base, client: "هـ", reward: { kind: "contract", amount: 300, paid_amount: 0, status: "cancelled", vouchers: [] } },
     ];
     expect(partnerTotals(deals)).toEqual({ clients: 5, expected: 3400, due: 700, paid: 1450 });
+    // two clients sharing a name are two; one client with two offers is one
+    expect(partnerTotals([{ ...base, ref: "a" }, { ...base, ref: "b" }, { ...base, ref: "a" }]).clients).toBe(2);
   });
 });
