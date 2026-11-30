@@ -21,7 +21,15 @@ import { nameKey } from "@/lib/purchases";
 
 export type QuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[] };
 export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null };
-type Row = { key: number; include: boolean; description: string; unit: string | null; price: string; pack: string; how: QuoteMatch["how"]; remember: boolean; unclear: boolean; perMeasure: boolean };
+type Row = {
+  key: number; include: boolean; description: string; unit: string | null; price: string; pack: string; how: QuoteMatch["how"]; remember: boolean; unclear: boolean; perMeasure: boolean;
+  /** the AI's confidence in its suggestion */
+  confidence?: QuoteMatch["confidence"];
+  /** the owner changed this row himself: «confirm all» leaves it as he set it */
+  touched?: boolean;
+};
+/** «confirm all» takes only sure, readable suggestions the owner didn't change (and never remembers names by itself) */
+export const bulkConfirmable = (r: Row) => r.how === "ai" && r.confidence === "high" && !!r.pack && !r.perMeasure && !r.unclear && !r.touched && !r.include;
 
 /**
  * A supplier's price quote → AI draft → the owner's review (owner, Nov 2026): every line with its
@@ -75,7 +83,7 @@ export function SupplierQuoteImport({
       r.draft.lines.map((l, i) => {
         const m = r.matches[i] ?? { packId: null, how: null, choices: [] };
         // only a saved name is ticked by itself; a guess waits for the owner, and is remembered only once he confirms by picking
-        return { key: i, include: m.how === "saved", description: l.description, unit: l.unit, price: String(l.price), pack: m.packId ?? "", how: m.how, remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure };
+        return { key: i, include: m.how === "saved", description: l.description, unit: l.unit, price: String(l.price), pack: m.packId ?? "", how: m.how, confidence: m.confidence, remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure };
       }),
     );
   };
@@ -96,7 +104,7 @@ export function SupplierQuoteImport({
     load(r.data);
   };
 
-  const set = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const set = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch, touched: true } : r)));
   const chosen = rows.filter((r) => r.include && r.pack && !r.perMeasure && Number(r.price) > 0);
   const twice = chosen.length !== new Set(chosen.map((r) => r.pack)).size;
   const expired = !!validUntil && validUntil < today;
@@ -179,10 +187,10 @@ export function SupplierQuoteImport({
                   </p>
                 )}
                 {/* the AI's suggestions wait for the owner: one tap confirms all of them (and remembers his names) */}
-                {rows.some((r) => r.how === "ai" && r.pack && !r.include) && (
+                {rows.some(bulkConfirmable) && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-info-soft px-3 py-2 text-[13px]" data-testid="quote-ai-suggestions">
-                    <span>{t("sqAiHint", { n: fmt.number(rows.filter((r) => r.how === "ai" && r.pack).length) })}</span>
-                    <Button size="sm" variant="secondary" onClick={() => setRows((rs) => rs.map((r) => (r.how === "ai" && r.pack && !r.perMeasure ? { ...r, include: true, remember: true } : r)))}>
+                    <span>{t("sqAiHint", { n: rows.filter(bulkConfirmable).length })}</span>
+                    <Button size="sm" variant="secondary" onClick={() => setRows((rs) => rs.map((r) => (bulkConfirmable(r) ? { ...r, include: true } : r)))}>
                       <Check /> {t("sqAiApproveAll")}
                     </Button>
                   </div>

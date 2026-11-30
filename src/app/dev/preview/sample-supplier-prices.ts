@@ -182,7 +182,7 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
     { packId: "k-j18", how: "saved", choices: ["k-j18"] },
     { packId: "k-z18", how: "guess", choices: ["k-z18"] },
     { packId: null, how: null, choices: ["k-j18", "k-j4"] },
-    { packId: "k-j4", how: "ai", choices: ["k-j4"] },
+    { packId: "k-j4", how: "ai", choices: ["k-j4"], confidence: "high" },
   ],
 };
 

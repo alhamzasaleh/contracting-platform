@@ -47,7 +47,7 @@ export type PackRef = {
   specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
 };
 /** perMeasure = the line is priced per litre / kg / m / m² — never a pack price; ai = suggested by the AI (owner confirms) */
-export type QuoteMatch = { packId: string | null; how: "saved" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean };
+export type QuoteMatch = { packId: string | null; how: "saved" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean; confidence?: "high" | "medium" };
 /** the AI's suggestion for a line: an index into the list sent to it (`catalogueForAi`), and how sure it is */
 export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null };
 
@@ -67,6 +67,11 @@ export function catalogueForAi(packs: readonly PackRef[]): string {
     })
     .join("\n");
 }
+
+/** words that appear in many brand names and never name one alone («دهانات الجزيرة», «National Paints») */
+const GENERIC_BRAND_WORDS = new Set(["دهانات", "دهان", "شركه", "شركة", "مصنع", "مؤسسه", "مصانع", "الوطنيه", "paints", "paint", "company", "factory", "co", "group", "trading", "industries"].map(nameKey));
+/** the words that name a brand, each read alone (Arabic or English) */
+export const brandWords = (brand: string | null) => (brand ? brand.split(/\s+/).map(nameKey).filter((w) => w.length >= 3 && !GENERIC_BRAND_WORDS.has(w)) : []);
 
 const numbersIn = (s: string) =>
   [...s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) =>
@@ -95,9 +100,8 @@ export function matchQuoteLines(
     const nums = numbersIn(l.description);
     const scored = packs.map((k) => {
       // a brand written «كناوف Knauf» is found by either word alone
-      const brandWords = k.brand ? k.brand.split(/\s+/).map(nameKey).filter((w) => w.length >= 3) : [];
       const line = nameKey(k.line);
-      const byBrand = brandWords.some((w) => key.includes(w));
+      const byBrand = brandWords(k.brand).some((w) => key.includes(w));
       const byLine = line.length >= 3 && key.includes(line);
       return { k, byBrand, byLine, sized: nums.includes(k.size) };
     });
@@ -115,7 +119,12 @@ export function matchQuoteLines(
     const aiPack = ref != null && Number.isInteger(ref) && ref >= 0 && ref < o.packs.length ? o.packs[ref] : null;
     if (aiPack && packs.some((k) => k.id === aiPack.id)) {
       const all = choices.includes(aiPack.id) ? choices : [aiPack.id, ...choices];
-      if (l.ai?.confidence === "high" || l.ai?.confidence === "medium") return { packId: aiPack.id, how: "ai", choices: all };
+      // checked in code, not only asked: a line naming another of our brands than the AI's pick is only a choice
+      const own = brandWords(aiPack.brand);
+      const named = o.packs.some((k) => k.brand !== aiPack.brand && brandWords(k.brand).some((w) => key.includes(w)));
+      const otherBrand = named && !own.some((w) => key.includes(w));
+      const conf = l.ai?.confidence;
+      if (!otherBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf };
       return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all };
     }
     return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices };

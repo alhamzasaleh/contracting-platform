@@ -488,9 +488,11 @@ export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{
   const productOfItem = new Map((items ?? []).map((i) => [i.id, i.product_id]));
   // the product line's unit: a piece price («حبة») is the price of one bar / one sheet
   const productIds = [...new Set((packs ?? []).map((k) => k.product_id))];
-  const { data: prods } = productIds.length ? await supabase.from("products").select("id, equivalence_group_id, purchase_unit").in("id", productIds) : { data: [] as { id: string; equivalence_group_id: string | null; purchase_unit: string | null }[] };
+  const { data: prods, error: prodErr } = productIds.length ? await supabase.from("products").select("id, equivalence_group_id, purchase_unit").in("id", productIds) : { data: [] as { id: string; equivalence_group_id: string | null; purchase_unit: string | null }[] };
   const gIds = [...new Set((prods ?? []).map((x) => x.equivalence_group_id).filter((x): x is string => !!x))];
-  const { data: gs } = gIds.length ? await supabase.from("equivalence_groups").select("id, purchase_unit").in("id", gIds) : { data: [] as { id: string; purchase_unit: string | null }[] };
+  if (prodErr) return { ok: false, error: "error" };
+  const { data: gs, error: gErr } = gIds.length ? await supabase.from("equivalence_groups").select("id, purchase_unit").in("id", gIds) : { data: [] as { id: string; purchase_unit: string | null }[] };
+  if (gErr) return { ok: false, error: "error" };
   const gUnit = new Map((gs ?? []).map((g) => [g.id, g.purchase_unit]));
   const unitOfProduct = new Map((prods ?? []).map((x) => [x.id, (x.equivalence_group_id ? gUnit.get(x.equivalence_group_id) : null) ?? x.purchase_unit ?? null]));
   const packOf = new Map((packs ?? []).map((k) => [k.id, { product: k.product_id, size: Number(k.size), unit: unitOfProduct.get(k.product_id) ?? null }]));

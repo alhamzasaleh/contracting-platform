@@ -625,7 +625,7 @@
     "sqNoLines": "No prices found in this file",
     "sqSaved": "Saved name",
     "sqAi": "AI suggestion",
-    "sqAiHint": "The AI suggested the material for {n} lines — review, then confirm",
+    "sqAiHint": "The AI is sure of the material for {n, plural, one {# line} other {# lines}} — review, then confirm (his names are saved only when you choose)",
     "sqAiApproveAll": "Confirm all suggestions",
     "sqGuess": "Suggested",
     "sqPack": "Our material",

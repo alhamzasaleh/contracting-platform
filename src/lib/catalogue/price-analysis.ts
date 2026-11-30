@@ -7,7 +7,7 @@
 
 export type HistoryPoint = { supplierId: string | null; supplier: string | null; gross: number; net: number; since: string };
 
-import { nameKey, unitKey } from "@/lib/purchases";
+import { unitKey } from "@/lib/purchases";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const val = (p: { gross: number; net: number }, vatRegistered: boolean) => (vatRegistered ? p.net : p.gross);
@@ -136,19 +136,16 @@ export type InvoiceLineIn = { id: string; productId: string | null; description:
  * price is a pack price; "piece" = a piece (حبة، لوح، pcs) — a pack price only for a pack of
  * one piece; null = a measure (litre, kg, m, m²) — never a pack price.
  */
-/** «one selling unit» on suppliers' documents (ARTAL quotes say «وحدة» on every line): his pack, bar, sheet or box */
-const SELLING_UNIT = new Set(["وحده", "وحدات", "unit", "units", "ea", "each"]);
 export function lineUnitKind(u: string | undefined): "pack" | "piece" | null {
   if (u == null || !u.trim()) return "pack";
-  if (SELLING_UNIT.has(nameKey(u).trim())) return "pack";
   const k = unitKey(u);
   if (["pack", "bar", "box", "roll", "bag"].includes(k)) return "pack";
   if (["pcs", "sheet"].includes(k)) return "piece";
   return null;
 }
 /** the packs a line's price can be the price of */
-/** product lines sold by the piece: one pack = one bar / one sheet / one piece, whatever its size (3 m, 2.88 m²) */
-const PIECE_LINES = new Set(["bar", "sheet", "piece", "pcs"]);
+/** bars and boards: one pack = one bar / one sheet, whatever its size (3 m, 2.88 m²); other lines keep their pack's count */
+const PIECE_LINES = new Set(["bar", "sheet"]);
 export function packsForUnit<T extends { size: number; unit?: string | null }>(u: string | undefined, packs: readonly T[]): T[] {
   const kind = lineUnitKind(u);
   return kind === "pack" ? [...packs] : kind === "piece" ? packs.filter((k) => k.size === 1 || (!!k.unit && PIECE_LINES.has(k.unit))) : [];

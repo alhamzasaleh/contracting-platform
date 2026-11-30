@@ -102,7 +102,7 @@ export function linesFromPurchaseList(list: ListItem[], items: { id: string; nam
     const product = it.productId ?? null;
     const packs = it.packs.filter((p) => p.count > 0 && p.size > 0);
     // the engine buys metal by the bar (unit "bar"; older lists may say "m")
-    const unit = it.unit === "bar" || it.unit === "m" ? "bar" : "pack";
+    const unit = it.unit === "bar" || it.unit === "m" ? "bar" : it.unit === "sheet" ? "sheet" : "pack";
     if (!packs.length) {
       const qty = it.qty > 0 ? Math.ceil(it.qty * 100) / 100 : 1;
       const match = items.find((x) => (product && x.product_id === product && x.unit === it.unit) || (x.name === base && x.unit === it.unit));
@@ -506,7 +506,8 @@ const sameName = (a: string, b: string) => {
 const UNIT_GROUPS = [
   ["pack", "عبوه", "علبه", "سطل", "جالون", "كيس", "كرتون", "ربطه", "باكيت", "pail", "bag"],
   ["bar", "عود", "قضيب", "length"],
-  ["pcs", "حبه", "قطعه", "piece", "pc", "unit", "board", "لوح"],
+  // «وحدة» / unit / each = one item (one bar, one sheet, a pack of one) — never a box of many
+  ["pcs", "حبه", "قطعه", "piece", "pc", "unit", "units", "each", "ea", "وحده", "وحدات", "board", "لوح"],
   ["m", "متر", "م"],
   ["m2", "مترمربع", "م2", "sqm"],
   ["box", "صندوق"],
@@ -519,7 +520,9 @@ export const unitKey = (u: string) => {
   return UNIT_GROUPS.find((g) => g.some((x) => nameKey(x) === k))?.[0] ?? k;
 };
 /** Same unit (an invoice without a unit doesn't block a match). */
-const sameUnit = (a: string, b: string | null) => !b || !nameKey(b) || unitKey(a) === unitKey(b);
+/** one item: a piece fits one bar or one sheet (the engine buys metal by the bar, boards by the sheet) */
+const ONE_ITEM = new Set(["pcs", "bar", "sheet"]);
+const sameUnit = (a: string, b: string | null) => !b || !nameKey(b) || unitKey(a) === unitKey(b) || (ONE_ITEM.has(unitKey(a)) && ONE_ITEM.has(unitKey(b)));
 
 /**
  * A read invoice on a form with ready lines. Lines added by an earlier reading go first (reading
