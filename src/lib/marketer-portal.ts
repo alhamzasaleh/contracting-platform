@@ -1,8 +1,8 @@
 import "server-only";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { Brand } from "@/lib/supabase/database.types";
-import type { CommissionStatus } from "@/lib/marketers";
 import { MARKETER_NUMBER_RE } from "@/lib/marketers";
+import type { PartnerDeal } from "@/lib/marketers/pipeline";
 import { portalLogo } from "@/lib/portal";
 import { TOKEN_RE } from "@/lib/portal-token";
 import type { PaymentVoucherDoc } from "@/lib/data/marketers";
@@ -11,20 +11,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /**
  * The success partner's own page (/m/<MK-…>/<token>). Read by the server only: rate limited per IP,
  * then the database checks the token by its hash, expiry, revocation and that the partner is active
- * (public.marketer_portal_view, service role only). It holds no costs, margins, client phones or IDs.
+ * (public.marketer_portal_view, service role only). It holds no prices, contract values, places, client phones or IDs.
  */
-export type MarketerPortalItem = {
-  client: string; contract: string; date: string; contract_status: "draft" | "sent" | "accepted" | "cancelled"; handed_over: boolean;
-  base: number; percent: number; amount: number; status: CommissionStatus; due_at: string | null; paid_at: string | null;
-  /** paid so far (several vouchers when a signed measurement raised it after it was paid) */
-  paid_amount: number;
-  vouchers: { number: string; paid_on: string; amount: number; method: string }[];
-};
 export type MarketerPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
   marketer: { number: string; name: string; commission_percent: number };
   expires_at: string;
-  items: MarketerPortalItem[];
+  /** every client who came through him and where each stands (src/lib/marketers/pipeline.ts) */
+  deals: PartnerDeal[];
 };
 
 type Loaded = { data: MarketerPortalData | null; logoUrl: string | null; limited: boolean; unavailable?: boolean };
@@ -53,7 +47,14 @@ export async function loadMarketerPortal(number: string, token: string): Promise
       org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand },
       marketer: { ...raw.marketer, commission_percent: n(raw.marketer.commission_percent) },
       expires_at: raw.expires_at,
-      items: (raw.items ?? []).map((i) => ({ ...i, base: n(i.base), percent: n(i.percent), amount: n(i.amount), paid_amount: n(i.paid_amount), vouchers: (i.vouchers ?? []).map((v) => ({ ...v, amount: n(v.amount) })) })),
+      deals: (raw.deals ?? []).map((d) => ({
+        ...d,
+        reward: !d.reward
+          ? null
+          : d.reward.kind === "expected"
+            ? { kind: "expected", min: n(d.reward.min), max: n(d.reward.max) }
+            : { ...d.reward, amount: n(d.reward.amount), paid_amount: n(d.reward.paid_amount), vouchers: (d.reward.vouchers ?? []).map((v) => ({ ...v, amount: n(v.amount) })) },
+      })),
     },
   };
 }
@@ -80,7 +81,8 @@ export async function loadMarketerVoucher(number: string, token: string, voucher
       org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
       voucher: { ...raw.voucher, amount: n(raw.voucher.amount), paid_before: n(raw.voucher.paid_before) },
       marketer: raw.marketer,
-      contract: { ...raw.contract, base: n(raw.contract.base), percent: n(raw.contract.percent) },
+      // his own copy: the reward and his percentage, never the contract's value
+      contract: { number: raw.contract.number, client: raw.contract.client, percent: n(raw.contract.percent) },
     },
   };
 }

@@ -324,13 +324,14 @@ describe("the marketer's page", () => {
   it("shows only his contracts: client name, contract, value, percentage, commission, vouchers — no costs, phones or IDs", async () => {
     const t = tok();
     await as({ userId: owner }, (q) => q("select public.issue_marketer_link($1,$2)", [marketer, hash(t)]));
-    const v = (await view(marketerNo, t)) as { marketer: Record<string, unknown>; items: Record<string, unknown>[] };
+    const v = (await view(marketerNo, t)) as { marketer: Record<string, unknown>; deals: Record<string, unknown>[] };
     expect(v.marketer.name).toBe("سعد المسوّق");
-    expect(v.items.length).toBeGreaterThan(0);
+    expect(v.deals.length).toBeGreaterThan(0);
     const text = JSON.stringify(v);
     for (const secret of ["966511112222", "1012345678", "966500000777", "SA038", "cost", "margin", "quote"]) expect(text).not.toContain(secret);
-    expect(Object.keys(v.items[0]).sort()).toEqual(["amount", "base", "client", "contract", "contract_status", "date", "due_at", "handed_over", "paid_amount", "paid_at", "percent", "status", "vouchers"]);
-    expect(v.items.every((i) => i.client === "أبو خالد")).toBe(true);
+    expect(Object.keys(v.deals[0]).sort()).toEqual(["client", "contract", "handover_at", "offer", "reward", "service", "since", "survey", "work"]);
+    expect(v.deals.every((i) => i.client === "أبو خالد")).toBe(true);
+    expect(text).not.toContain("base");
     // wrong token, wrong number, anonymous and signed-in callers
     expect(await view(marketerNo, tok())).toBeNull();
     expect(await view("MK-2026-999", t)).toBeNull();

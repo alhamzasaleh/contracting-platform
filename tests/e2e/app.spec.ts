@@ -622,12 +622,11 @@ test.describe("success partners (design preview)", () => {
     await expect(page.getByText("ما فيه شركاء نجاح بعد")).toBeVisible();
   });
 
-  test("the partner's own page shows his contracts and reward — no costs", async ({ page }) => {
+  test("the partner's own page: his reward and vouchers — no costs or contract values", async ({ page }) => {
     await page.goto("/dev/preview/partner-page");
-    await expect(page.getByTestId("partner-item")).toHaveCount(3);
+    await expect(page.getByTestId("partner-item")).toHaveCount(6);
     await expect(page.getByRole("link", { name: "PV-2026-001" })).toHaveAttribute("href", /\/m\/MK-2026-001\/previewtoken0001\/voucher\/PV-2026-001$/);
-    await expect(page.getByText("قيمة العقد قبل الضريبة").first()).toBeVisible();
-    await expect(page.locator("body")).not.toContainText(/تكلفة|هامش|عمول/);
+    await expect(page.locator("body")).not.toContainText(/تكلفة|هامش|عمول|قيمة العقد/);
   });
 
   test("a malformed partner link is refused before any lookup", async ({ page }) => {

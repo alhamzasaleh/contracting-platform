@@ -141,7 +141,8 @@ export type PaymentVoucherDoc = {
   /** paid_before: what earlier vouchers of the same reward paid (a measurement raised it after it was paid) */
   voucher: { number: string; paid_on: string; amount: number; method: string; reference: string | null; note: string | null; paid_before?: number };
   marketer: { number: string; name: string; iban: string | null };
-  contract: { number: string; client: string; base: number; percent: number };
+  /** base: the contract's value before VAT — staff only (the partner's own copy never carries it) */
+  contract: { number: string; client: string; base?: number | null; percent: number };
 };
 
 /** One payment voucher (PV-) — finance.view (the print page's guard) + RLS. */

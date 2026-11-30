@@ -49,7 +49,7 @@ export function PaymentVoucher({ data }: { data: PaymentVoucherDoc }) {
           {t("forText", { percent: fmt.number(data.contract.percent), client: data.contract.client })}{" "}
           <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
         </Row>
-        <Row label={t("base")}>{fmt.money(data.contract.base)}</Row>
+        {data.contract.base != null && <Row label={t("base")}>{fmt.money(data.contract.base)}</Row>}
         {!!v.paid_before && <Row label={t("paidBefore")}>{fmt.money(v.paid_before)}</Row>}
         <Row label={t("method")}>{t(`m_${v.method}`)}</Row>
         {v.reference && <Row label={t("reference")}><bdi dir="ltr" className="font-latin">{v.reference}</bdi></Row>}
