@@ -160,7 +160,7 @@ export const SAMPLE_SUPPLIER_PAGE: SupplierPageData = {
   purchases: { count: 4, unpaidCount: 1, unpaidTotal: 2070 },
 };
 
-/** His price quote "read" (the preview's review dialog): a saved name, a guess, one to pick. */
+/** His price quote "read" (the preview's review dialog): a saved name, a guess, one to pick, one the AI suggested. */
 export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quote-import").QuoteRead = {
   path: "00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000001.pdf",
   draft: {
@@ -173,6 +173,8 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
       { description: "فينوماستيك مطفي سطل كبير", unit: "سطل", price: 158 },
       { description: "الجزيرة دهان جدران 18 لتر", unit: "سطل", price: 150 },
       { description: "فينوماستيك جالون", unit: "جالون", price: 42 },
+      // a name of his own the AI recognised (offered, not ticked)
+      { description: "جوتن فينو 4 - وحدة", unit: "وحدة", price: 41, catalogue_ref: 1, catalogue_confidence: "high" },
     ],
     unclear_fields: ["lines[2].price"],
   },
@@ -180,6 +182,7 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
     { packId: "k-j18", how: "saved", choices: ["k-j18"] },
     { packId: "k-z18", how: "guess", choices: ["k-z18"] },
     { packId: null, how: null, choices: ["k-j18", "k-j4"] },
+    { packId: "k-j4", how: "ai", choices: ["k-j4"] },
   ],
 };
 

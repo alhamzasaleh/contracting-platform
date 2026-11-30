@@ -178,6 +178,15 @@ export function SupplierQuoteImport({
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("sqUnclear")}
                   </p>
                 )}
+                {/* the AI's suggestions wait for the owner: one tap confirms all of them (and remembers his names) */}
+                {rows.some((r) => r.how === "ai" && r.pack && !r.include) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-info-soft px-3 py-2 text-[13px]" data-testid="quote-ai-suggestions">
+                    <span>{t("sqAiHint", { n: fmt.number(rows.filter((r) => r.how === "ai" && r.pack).length) })}</span>
+                    <Button size="sm" variant="secondary" onClick={() => setRows((rs) => rs.map((r) => (r.how === "ai" && r.pack && !r.perMeasure ? { ...r, include: true, remember: true } : r)))}>
+                      <Check /> {t("sqAiApproveAll")}
+                    </Button>
+                  </div>
+                )}
                 {rows.length === 0 ? (
                   <p className="text-[14px] text-muted-foreground">{t("sqNoLines")}</p>
                 ) : (
@@ -204,6 +213,11 @@ export function SupplierQuoteImport({
                             {r.how === "guess" && (
                               <Badge tone="info" className="ms-2">
                                 {t("sqGuess")}
+                              </Badge>
+                            )}
+                            {r.how === "ai" && (
+                              <Badge tone="info" className="ms-2">
+                                <Sparkles className="size-3" /> {t("sqAi")}
                               </Badge>
                             )}
                           </span>

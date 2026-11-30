@@ -486,7 +486,14 @@ export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{
   const { data: items } = itemIds.length ? await supabase.from("inventory_items").select("id, product_id").in("id", itemIds) : { data: [] as { id: string; product_id: string | null }[] };
   const lineOf = new Map((lines ?? []).map((l) => [l.id, l]));
   const productOfItem = new Map((items ?? []).map((i) => [i.id, i.product_id]));
-  const packOf = new Map((packs ?? []).map((k) => [k.id, { product: k.product_id, size: Number(k.size) }]));
+  // the product line's unit: a piece price («حبة») is the price of one bar / one sheet
+  const productIds = [...new Set((packs ?? []).map((k) => k.product_id))];
+  const { data: prods } = productIds.length ? await supabase.from("products").select("id, equivalence_group_id, purchase_unit").in("id", productIds) : { data: [] as { id: string; equivalence_group_id: string | null; purchase_unit: string | null }[] };
+  const gIds = [...new Set((prods ?? []).map((x) => x.equivalence_group_id).filter((x): x is string => !!x))];
+  const { data: gs } = gIds.length ? await supabase.from("equivalence_groups").select("id, purchase_unit").in("id", gIds) : { data: [] as { id: string; purchase_unit: string | null }[] };
+  const gUnit = new Map((gs ?? []).map((g) => [g.id, g.purchase_unit]));
+  const unitOfProduct = new Map((prods ?? []).map((x) => [x.id, (x.equivalence_group_id ? gUnit.get(x.equivalence_group_id) : null) ?? x.purchase_unit ?? null]));
+  const packOf = new Map((packs ?? []).map((k) => [k.id, { product: k.product_id, size: Number(k.size), unit: unitOfProduct.get(k.product_id) ?? null }]));
   const date = invoicePriceDate(p.invoice_date, p.recorded_at);
   // a pack (or a line) already taken from this invoice is skipped, never failing the rest
   const seenPacks = new Set((taken ?? []).map((t) => t.pack_id));

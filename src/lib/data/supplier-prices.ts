@@ -281,14 +281,17 @@ export async function loadInvoicePrices(session: SessionContext, purchaseNumber:
   const [{ data: packs }, { data: current }, { data: products }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size, label").in("product_id", productIds).order("size", { ascending: false }),
     supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").in("product_id", productIds).eq("supplier_id", p.supplier_id),
-    supabase.from("products").select("id, equivalence_group_id").in("id", productIds),
+    supabase.from("products").select("id, equivalence_group_id, purchase_unit").in("id", productIds),
   ]);
   const groupIds = [...new Set((products ?? []).map((x) => x.equivalence_group_id).filter((x): x is string => !!x))];
-  const { data: groups } = groupIds.length ? await supabase.from("equivalence_groups").select("id, number").in("id", groupIds) : { data: [] as { id: string; number: string }[] };
+  const { data: groups } = groupIds.length ? await supabase.from("equivalence_groups").select("id, number, purchase_unit").in("id", groupIds) : { data: [] as { id: string; number: string; purchase_unit: string | null }[] };
   const groupNumber = new Map((groups ?? []).map((g) => [g.id, g.number]));
+  const groupUnit = new Map((groups ?? []).map((g) => [g.id, g.purchase_unit]));
   const lineNumberOf = new Map((products ?? []).map((x) => [x.id, x.equivalence_group_id ? (groupNumber.get(x.equivalence_group_id) ?? null) : null]));
-  const packsOf: Record<string, { id: string; size: number; label: string | null }[]> = {};
-  for (const k of packs ?? []) (packsOf[k.product_id] ??= []).push({ id: k.id, size: Number(k.size), label: k.label });
+  // the product line's unit: a piece price («حبة») is the price of one bar / one sheet
+  const unitOf = new Map((products ?? []).map((x) => [x.id, (x.equivalence_group_id ? groupUnit.get(x.equivalence_group_id) : null) ?? x.purchase_unit ?? null]));
+  const packsOf: Record<string, { id: string; size: number; label: string | null; unit: string | null }[]> = {};
+  for (const k of packs ?? []) (packsOf[k.product_id] ??= []).push({ id: k.id, size: Number(k.size), label: k.label, unit: unitOf.get(k.product_id) ?? null });
   const ins = (lines ?? [])
     .filter((l) => l.kind === "material" && l.item_id && itemOf.get(l.item_id)?.product_id)
     .map((l) => {
