@@ -23,6 +23,9 @@ export type OrganizationRow = Timestamps & {
   address: string | null;
   signatory_name: string | null;
   signatory_title: string | null;
+  bank_name: string | null;
+  bank_account_name: string | null;
+  bank_iban: string | null;
   logo_path: string | null;
   /** approved logo as SVG text (full / Arabic-only), set by migrations — preferred over logo_path */
   logo_svg?: string | null;
@@ -816,7 +819,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof";
 export type ContractMeasurementRow = OrgRow & Upd & {
   contract_id: string;
   number: string;
@@ -901,6 +904,31 @@ export type QoyodJobRow = {
 export type BookingSettingsRow = {
   organization_id: string; cities: string[]; work_days: number[]; day_start: string; day_end: string; slot_minutes: number; days_ahead: number; updated_at: string;
 };
+/** a transfer receipt the client uploaded from his page (pending until finance confirms / rejects) */
+export type TransferProofRow = {
+  id: string;
+  organization_id: string;
+  contract_id: string;
+  payment_id: string | null;
+  addendum_id: string | null;
+  amount: number;
+  transfer_date: string;
+  reference: string | null;
+  file_path: string;
+  file_type: string;
+  file_hash: string;
+  ai: Json | null;
+  flags: string[];
+  status: "pending" | "confirmed" | "rejected";
+  reject_reason: string | null;
+  recorded: boolean | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  client_ip: string | null;
+  client_user_agent: string | null;
+  created_at: string;
+  created_by: string | null;
+};
 export type ServiceRequestRow = {
   id: string; organization_id: string; number: string; name: string; phone: string; city: string; district: string | null; services: string[];
   latitude: number | null; longitude: number | null; visit_date: string | null; visit_time: string | null; notes: string | null;
@@ -946,6 +974,7 @@ export type Database = {
       clients: Table<ClientRow>;
       surveys: Table<SurveyRow>;
       service_requests: Table<ServiceRequestRow>;
+      transfer_proofs: Table<TransferProofRow>;
       booking_settings: Table<BookingSettingsRow>;
       survey_rooms: Table<SurveyRoomRow>;
       quotes: Table<QuoteRow>;
@@ -1032,6 +1061,16 @@ export type Database = {
       cash_movements: { Args: { p_org: string; p_since: string }; Returns: { day: string; account: "bank" | "cash"; amount: number; kind: import("@/lib/finance/cash").CashMoveKind; number: string | null }[] };
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };
       auth_hook_secret: { Args: { p_name: string }; Returns: string | null };
+      portal_bank: { Args: { p_number: string; p_token: string }; Returns: Json };
+      portal_transfer_context: { Args: { p_number: string; p_token: string; p_hash: string | null }; Returns: Json };
+      portal_keep_transfer_read: { Args: { p_number: string; p_token: string; p_hash: string; p_read: Json }; Returns: boolean };
+      portal_add_transfer_proof: {
+        Args: { p_number: string; p_token: string; p_target: string; p_amount: number; p_date: string; p_reference: string | null; p_path: string; p_type: string; p_ai: Json | null; p_flags: string[]; p_ip: string; p_user_agent: string; p_hash: string };
+        Returns: string | null;
+      };
+      confirm_transfer_proof: { Args: { p_id: string; p_record: boolean; p_paid_on: string | null; p_amount: number | null; p_reference: string | null }; Returns: string };
+      reject_transfer_proof: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      run_transfer_reminders: { Args: Record<string, never>; Returns: number };
       background_hook_config: { Args: { p_url: string | null }; Returns: string | null };
       claim_deliveries: { Args: { p_channel: "whatsapp" | "push"; p_limit: number }; Returns: NotificationDeliveryRow[] };
       claim_client_messages: { Args: { p_limit: number }; Returns: ClientMessageRow[] };

@@ -177,6 +177,15 @@
     "legalName": "Legal name",
     "signatoryName": "Authorised signatory",
     "signatoryTitle": "Signatory title (e.g. Owner, General Manager)",
+    "bankTitle": "Company bank account",
+    "bankHint": "Shown in the contract's payments clause, on the client page next to the payments asked for, and on invoices. Never on the quote.",
+    "bankName": "Bank name",
+    "bankAccountName": "Account holder",
+    "bankAccountNameHint": "In the company's own name, as the bank has it — not a person's.",
+    "bankIban": "IBAN",
+    "bankIbanHint": "SA followed by 22 digits. Checked before saving.",
+    "ibanInvalid": "This IBAN isn't valid — check the digits (SA followed by 22 digits).",
+    "bankIncomplete": "Fill in the bank, the account holder and the IBAN together, or leave all three empty.",
     "signatoryHint": "Shown in contracts as the first party's representative",
     "crNumber": "Unified number (CR)",
     "crInvalid": "CR number is 10 digits",
@@ -318,9 +327,13 @@
       "suppliers": "Suppliers",
       "service_requests": "Website request",
       "booking_settings": "Booking settings",
-      "services": "Services"
+      "services": "Services",
+      "transfer_proofs": "Client transfer receipt"
     },
     "fields": {
+      "bank_name": "Bank name",
+      "bank_account_name": "Account holder",
+      "bank_iban": "IBAN",
       "cash_balance": "Bank balance",
       "cash_balance_on": "Bank balance date",
       "box_balance": "Box balance",
@@ -375,7 +388,11 @@
       "days_ahead": "Booking window",
       "visit_time": "Visit time",
       "visit_date": "Visit day",
-      "show_on_site": "Shown on website"
+      "show_on_site": "Shown on website",
+      "transfer_date": "Transfer date",
+      "flags": "Receipt warnings",
+      "recorded": "Payment recorded",
+      "decided_by": "Decided by"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -906,7 +923,10 @@
     "measureNothingToRefund": "Nothing is owed to the client on this sheet",
     "measurePending": "A measurement sheet is waiting for your answer — answer it first",
     "materialBought": "Stock was bought for this brand, so it can't be deleted — hide it instead.",
-    "materialInContract": "A sent or accepted contract still buys this brand, so it can't be deleted — hide it instead."
+    "materialInContract": "A sent or accepted contract still buys this brand, so it can't be deleted — hide it instead.",
+    "transferDecided": "This receipt was already decided — refresh the page.",
+    "transferReason": "Write the reason (3 characters at least).",
+    "transferRecordedSince": "Money was recorded on this payment after the client uploaded the receipt — it may be this same transfer. If so, choose “Already recorded — close the receipt”."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2058,6 +2078,7 @@
     "s_valueLump": "The value is a lump sum for the scope defined in this contract.",
     "s_payments": "Payments",
     "s_paymentsBody": "The second party shall pay the contract value in the following instalments, each due when its stage is reached:",
+    "s_paymentsBank": "Payments are made by transfer to the first party's account at {bank}, in the name of “{holder}”, IBAN {iban}; no transfer to any other account is recognised.",
     "s_paymentsLate": "If any due payment is more than 7 days late after notice, the first party may suspend work, and the duration is extended by the suspension period.",
     "s_duration": "Duration",
     "s_durationBody": "The duration is {days} days starting {start}, with expected completion on {end}. It is extended for additional works, delays by the second party in its obligations or payments, or circumstances beyond the first party's control.",
@@ -2125,6 +2146,13 @@
     "customDueHint": "“Other”: write in the payment name exactly when it is due (e.g. after the doors are installed) — this is the text the client sees in the contract."
   },
   "portal": {
+    "bankTitle": "Where to transfer",
+    "bankName": "Bank",
+    "bankHolder": "Beneficiary",
+    "bankIban": "IBAN",
+    "bankCopy": "Copy IBAN",
+    "bankCopied": "Copied",
+    "bankWarning": "Only transfer to this account. If you're ever asked to pay another account in our name, don't — contact us first.",
     "hello": "Hello {name}",
     "intro": "Quote and contract for {service} works",
     "step_quote": "Quote",
@@ -2245,7 +2273,34 @@
     "idNumberHint": "It goes into the contract under your name. We ask for it only once.",
     "errIdInvalid": "The number is 10 digits — please check it.",
     "errIdRequired": "Enter your ID or iqama number before accepting.",
-    "idNumberCheck": "Please double-check the number before accepting — it goes into the contract."
+    "idNumberCheck": "Please double-check the number before accepting — it goes into the contract.",
+    "transferAsk": "Transferred?",
+    "transferHint": "Upload the transfer receipt from your bank app so we can confirm it quickly. The payment is recorded once we confirm the money reached our account.",
+    "transferUpload": "Upload the transfer receipt",
+    "transferFor": "The payment you transferred",
+    "transferPickFile": "Choose the receipt photo or PDF",
+    "transferOtherFile": "Choose another file",
+    "transferReading": "Reading the receipt…",
+    "transferRead": "We read the receipt and filled in the details — check them before sending.",
+    "transferNotRead": "We couldn’t read the receipt — please type the amount and date.",
+    "transferAmount": "Amount transferred",
+    "transferDate": "Transfer date",
+    "transferReference": "Transaction number",
+    "transferNote": "We check the receipt against the bank statement, then record the payment and send you the receipt voucher.",
+    "transferSend": "Send the receipt",
+    "transferCancel": "Cancel",
+    "transferSent": "We got the receipt — we’ll confirm the money and update the page.",
+    "transferTooLarge": "The file is larger than 4 MB",
+    "transferFileType": "The file must be a photo or a PDF",
+    "transferTooMany": "You have receipts waiting to be confirmed — please wait until we check them.",
+    "transferNothingDue": "Nothing is due on this payment now — refresh the page.",
+    "transferMine": "Your receipts",
+    "transfer_pending": "Waiting for confirmation",
+    "transfer_confirmed": "Confirmed",
+    "transfer_rejected": "Not confirmed",
+    "transferWhy": "Reason: {reason}",
+    "errLink": "This link isn’t valid — ask the company for a new one.",
+    "transfer_recorded": "Recorded"
   },
   "schedule": {
     "view": "View",
@@ -3050,7 +3105,11 @@
     "k_quote_price_rise": "Quote costed at a lower price",
     "service_request": "New website request {number}: {name} — {city} — {when}",
     "k_service_request": "Service request from the website",
-    "service_request_moved": "{name} moved the survey time of request {number} to {when}"
+    "transfer_proof": "{client} uploaded a transfer receipt {amount} — {label} ({number}). Check it reached the account before recording it",
+    "transfer_proof_flagged": "{client} uploaded a transfer receipt {amount} — {label} ({number}) with warnings — review it",
+    "k_transfer_proof": "Transfer receipt from a client",
+    "service_request_moved": "{name} moved the survey time of request {number} to {when}",
+    "transfer_proof_waiting": "{client}'s transfer receipt {amount} — {label} ({number}) has waited {days} days for your confirmation"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -3304,6 +3363,8 @@
     "notFoundBody": "The link may be old or mistyped."
   },
   "invoice": {
+    "ibanQr": "Scan to copy the IBAN",
+    "bankTitle": "Pay by transfer to",
     "contractLink": "Contract",
     "receiptLink": "Receipt",
     "title": "Invoice",
@@ -3399,8 +3460,8 @@
     "done": "Turned on for this device"
   },
   "wa": {
-    "payRequest": "Hello {name}, a reminder of the payment “{label}” for contract {contract}: {amount}. Details are on your project page. Thank you — {org}",
-    "payLate": "Hello {name}, the payment “{label}” for contract {contract} ({amount}) is {days} days late. Kindly settle it; details are on your project page. Thank you — {org}",
+    "payRequest": "Hello {name}, a reminder of the payment “{label}” for contract {contract}: {amount}. Details are on your project page{upload}. Thank you — {org}",
+    "payLate": "Hello {name}, the payment “{label}” for contract {contract} ({amount}) is {days} days late. Kindly settle it; details are on your project page{upload}. Thank you — {org}",
     "receipt": "Hello {name}, we received {amount} — {label} (contract {contract}). Receipt voucher {number} is on your project page. Thank you — {org}",
     "invoice": "Hello {name}, invoice {number} for {amount} (contract {contract}) has been issued and is on your project page. Thank you — {org}",
     "stage": "Hello {name}, we finished the “{stage}” stage of your project ({contract}). Please review it and confirm on your project page. Thank you — {org}",
@@ -3429,7 +3490,10 @@
     "atTime": "at {time}",
     "am": "am",
     "pm": "pm",
-    "requestRejected": "Hello {name}, thank you for contacting us. We're sorry we can't take on this request at the moment. — {org}"
+    "requestRejected": "Hello {name}, thank you for contacting us. We're sorry we can't take on this request at the moment. — {org}",
+    "payUpload": "; after transferring, upload the transfer receipt on the same page so we can confirm it quickly",
+    "transferRejected": "Hello {name}, we checked the transfer receipt you uploaded for {amount} on contract {contract} and couldn’t confirm it arrived: {reason}. Details are on your project page. — {org}",
+    "btnTransferRejected": "Tell the client"
   },
   "materials": {
     "title": "Bill of quantities",
@@ -3803,6 +3867,7 @@
     "total": "Total incl. VAT",
     "value": "Value of the works",
     "termDays": "{n} days are added to the contract's duration.",
+    "termBank": "This addendum's payment is made by transfer to the first party's account at {bank}, in the name of “{holder}”, IBAN {iban}.",
     "termPayment": "The addendum's value is due as a separate payment once the second party accepts it.",
     "termStart": "These works do not start before the second party accepts the addendum.",
     "termRest": "All other terms of the contract remain in force.",
@@ -4013,5 +4078,38 @@
     "saved": "Website services saved",
     "error": "Couldn't save. Please try again.",
     "previewOnly": "Preview only"
+  },
+  "transfers": {
+    "title": "Transfer receipt from the client: {amount} on {date}",
+    "open": "View receipt",
+    "reference": "Transaction no. {ref}",
+    "noReference": "No transaction number",
+    "sent": "Received {at}",
+    "read": "AI read: amount {amount} · date {date} · transaction no. {ref}",
+    "readIban": "Beneficiary",
+    "notRead": "The receipt couldn’t be read automatically — check it yourself.",
+    "flagsTitle": "Warnings on the receipt",
+    "flag_not_receipt": "Doesn’t look like a transfer receipt",
+    "flag_unreadable": "Unreadable",
+    "flag_amount_differs": "Amount on the receipt differs",
+    "flag_date_differs": "Date on the receipt differs",
+    "flag_reference_differs": "Transaction number differs",
+    "flag_iban_differs": "Beneficiary isn’t our account",
+    "flag_not_successful": "Transfer not completed per the receipt",
+    "flag_duplicate_reference": "Transaction number used on another receipt",
+    "flag_over_due": "More than what is left",
+    "checkBank": "Record it only after you see the amount on the bank statement — the receipt alone isn’t enough.",
+    "confirm": "Money arrived — record it",
+    "close": "Already recorded — close the receipt",
+    "reject": "Didn’t arrive",
+    "confirmTitle": "Confirm the transfer",
+    "rejectTitle": "The transfer didn’t arrive",
+    "rejectHint": "The client sees the reason on his page and can upload another receipt.",
+    "reason": "Reason",
+    "reasonExample": "e.g. the amount hasn’t reached the account yet",
+    "waiting": "{count, plural, one {# transfer receipt waiting for confirmation} other {# transfer receipts waiting for confirmation}}",
+    "rejectedLine": "Receipt {amount} not confirmed — {reason}",
+    "flag_other_currency": "Not in riyals",
+    "flag_duplicate_file": "Same file as an earlier receipt"
   }
 }

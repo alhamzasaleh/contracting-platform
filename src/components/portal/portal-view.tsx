@@ -3,6 +3,7 @@ import { Rights } from "@/components/rights";
 import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
 import { WarrantySection } from "./warranty-section";
+import { PortalBank, type TransferActions } from "./portal-bank";
 import Link from "next/link";
 import { Camera, Check, CheckCircle2, Download, Eraser, MessageSquare, PenLine, Send, ShieldCheck, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -107,6 +108,7 @@ export function PortalView({
   onAddMaintenance,
   onConfirmMaintenance,
   onAnswerMeasurement,
+  transfer,
 }: {
   data: PortalData;
   logoUrl: string | null;
@@ -120,6 +122,8 @@ export function PortalView({
   onConfirmMaintenance?: (i: Record<string, unknown>) => Promise<ActionResult>;
   /** the client signs a measurement sheet or comments on it */
   onAnswerMeasurement?: (i: Record<string, unknown>) => Promise<ActionResult>;
+  /** transfer receipts: read (fills the form) and send (finance confirms) */
+  transfer?: TransferActions;
 }) {
   const t = useTranslations("portal");
   const tms = useTranslations("measure");
@@ -189,6 +193,8 @@ export function PortalView({
           )}
         </section>
 
+        {/* a payment asked for: where to transfer, right under the headline */}
+        {accepted && <PortalBank org={org} due={data.bankDue ?? []} proofs={data.transferProofs ?? []} number={number} token={token} transfer={transfer} />}
         {finalStage && (
           <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/handover`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
             <Download className="size-4" /> {t("handoverPdf")}

@@ -24,6 +24,21 @@ export type CompanyValues = {
   address: string | null;
   signatory_name: string | null;
   signatory_title: string | null;
+  bank_name?: string | null;
+  bank_account_name?: string | null;
+  bank_iban?: string | null;
+};
+
+const LABELS: Partial<Record<keyof CompanyValues, string>> = {
+  legal_name: "legalName",
+  legal_name_en: "legalNameEn",
+  cr_number: "crNumber",
+  vat_number: "vatNumber",
+  signatory_name: "signatoryName",
+  signatory_title: "signatoryTitle",
+  bank_name: "bankName",
+  bank_account_name: "bankAccountName",
+  bank_iban: "bankIban",
 };
 
 export function CompanyForm({
@@ -54,7 +69,7 @@ export function CompanyForm({
       return;
     }
     const input = Object.fromEntries(
-      ["name", "legal_name", "legal_name_en", "cr_number", "vat_number", "phone", "whatsapp", "email", "city", "address", "signatory_name", "signatory_title"].map((k) => [k, String(fd.get(k) ?? "")]),
+      ["name", "legal_name", "legal_name_en", "cr_number", "vat_number", "phone", "whatsapp", "email", "city", "address", "signatory_name", "signatory_title", "bank_name", "bank_account_name", "bank_iban"].map((k) => [k, String(fd.get(k) ?? "")]),
     ) as CompanyInput;
     startTransition(async () => {
       const r = await settle(() => onSave(input));
@@ -70,7 +85,7 @@ export function CompanyForm({
   };
 
   const field = (name: keyof CompanyValues, opts: { ltr?: boolean; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; optional?: boolean; autoComplete?: string; hint?: string } = {}) => (
-    <Field id={`company-${name}`} label={t(`settings.${name === "legal_name" ? "legalName" : name === "legal_name_en" ? "legalNameEn" : name === "cr_number" ? "crNumber" : name === "vat_number" ? "vatNumber" : name === "signatory_name" ? "signatoryName" : name === "signatory_title" ? "signatoryTitle" : name}`)} error={msg(errors[name])} hint={opts.hint} optional={opts.optional ? t("common.optional") : undefined}>
+    <Field id={`company-${name}`} label={t(`settings.${LABELS[name] ?? name}` as "settings.name")} error={msg(errors[name])} hint={opts.hint} optional={opts.optional ? t("common.optional") : undefined}>
       <Input
         name={name}
         defaultValue={values[name] ?? ""}
@@ -113,6 +128,13 @@ export function CompanyForm({
           </Field>
           {field("signatory_name", { optional: true, hint: t("settings.signatoryHint") })}
           {field("signatory_title", { optional: true })}
+          <div className="@xl:col-span-2 border-t border-border pt-4">
+            <p className="text-[15px] font-bold">{t("settings.bankTitle")}</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">{t("settings.bankHint")}</p>
+          </div>
+          {field("bank_name", { optional: true })}
+          {field("bank_account_name", { optional: true, hint: t("settings.bankAccountNameHint") })}
+          {field("bank_iban", { ltr: true, optional: true, hint: t("settings.bankIbanHint") })}
         </CardContent>
         {canEdit && (
           <CardFooter>

@@ -12,6 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { TOKEN_RE } from "@/lib/portal-token";
 import type { QuoteDecision } from "@/lib/portal-flow";
 import type { QuoteStatus } from "@/lib/supabase/database.types";
+import type { PortalTransferProof } from "@/lib/transfers";
 
 /**
  * The public client page. Reads go through the server only: rate limited
@@ -19,7 +20,7 @@ import type { QuoteStatus } from "@/lib/supabase/database.types";
  * revocation (public.portal_view, service role only).
  */
 export type PortalData = {
-  org: { name: string; legal_name: string | null; cr_number: string | null; vat_number: string | null; phone: string | null; city: string | null; address: string | null; signatory_name: string | null; signatory_title: string | null; logo_path: string | null; brand: Brand };
+  org: { name: string; legal_name: string | null; cr_number: string | null; vat_number: string | null; phone: string | null; city: string | null; address: string | null; signatory_name: string | null; signatory_title: string | null; logo_path: string | null; brand: Brand; bank_name?: string | null; bank_account_name?: string | null; bank_iban?: string | null };
   client: { name: string; phone: string | null; city: string | null; district: string | null; id_number: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
   contract: {
     number: string; status: "draft" | "sent" | "accepted" | "cancelled"; service: "gypsum" | "interior" | "exterior"; project_type: "full" | "labour" | "supply";
@@ -44,6 +45,10 @@ export type PortalData = {
   measurements?: PortalMeasurement[];
   /** credit notes (a signed measurement reduced what was invoiced) */
   creditNotes?: CreditNoteDoc[];
+  /** what is left to pay on each payment / additional work asked for (public.portal_bank) */
+  bankDue?: { label: string; amount: number; kind?: "schedule" | "measurement" | "addendum"; target?: string }[];
+  /** the transfer receipts the client sent (latest 20) and where each stands */
+  transferProofs?: PortalTransferProof[];
 };
 
 export type PortalMeasurement = Omit<Measurement, "photos"> & { photos: string[]; client_signature?: string | null };
@@ -153,13 +158,13 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
   // Everything below needs only the token-checked view: one parallel round, each part chained only
   // where it needs another's answer (the warranty call is shared: logo + warranty section).
   const accepted = d.contract.status === "accepted";
-  type PortalFn = "portal_credit_notes" | "portal_measurements" | "portal_warranty" | "portal_execution" | "portal_addenda" | "portal_invoices" | "portal_receipts" | "portal_options" | "portal_contract_terms" | "portal_invoice_docs";
+  type PortalFn = "portal_credit_notes" | "portal_measurements" | "portal_warranty" | "portal_execution" | "portal_addenda" | "portal_invoices" | "portal_receipts" | "portal_options" | "portal_contract_terms" | "portal_invoice_docs" | "portal_bank";
   const call = async <T,>(fn: PortalFn): Promise<T | null> => {
     const { data: x } = await admin.rpc(fn, { p_number: number, p_token: token });
     return x as unknown as T | null;
   };
   const warrantyP = call<PortalWarranty & { org_id?: string; contract_id: string }>("portal_warranty");
-  const [logoUrl, execution, addenda, invoices, receipts, options, rawTerms, invoiceDocs, warranty, measurements, creditNotes] = await Promise.all([
+  const [logoUrl, execution, addenda, invoices, receipts, options, rawTerms, invoiceDocs, warranty, measurements, creditNotes, bank] = await Promise.all([
     warrantyP.then((w) => portalLogo(admin, w?.org_id, d.org.logo_path)),
     // execution: stages, the client's notes, and 10-minute signed photo URLs (this contract's files only)
     (async (): Promise<PortalExecution | null> => {
@@ -221,11 +226,16 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
           (cn ?? []).map((c) => ({ ...c, subtotal: Number(c.subtotal), vat_percent: Number(c.vat_percent), vat: Number(c.vat), total: Number(c.total), contract: d.contract.number })),
         )
       : Promise.resolve([] as CreditNoteDoc[]),
+    // the company's account for transfers (contract links only; never on the quote stage)
+    call<{ bank_name: string | null; account_name: string | null; iban: string | null; due?: { label: string; amount: number | string; kind?: "schedule" | "measurement" | "addendum"; target?: string }[]; proofs?: (Omit<PortalTransferProof, "amount"> & { amount: number | string })[] }>("portal_bank"),
   ]);
   // an invoice's remaining part excludes what credit notes took off it
   const creditedOn = new Map<string, number>();
   for (const c of creditNotes) creditedOn.set(c.invoice, (creditedOn.get(c.invoice) ?? 0) + c.total);
   const parsedTerms = termsSchema.safeParse(rawTerms ?? {});
   const terms = parsedTerms.success ? parsedTerms.data : null;
-  return { data: { ...d, options, execution, addenda, measurements, creditNotes, invoices, receipts, warranty, invoiceDocs: invoiceDocs.map((i) => ({ ...i, credited: creditedOn.get(i.number) ?? 0 })), terms, contract: { ...d.contract, total: Number(d.contract.total) }, payments: d.payments.map((p) => ({ ...p, percent: Number(p.percent), amount: Number(p.amount), adjust: Number(p.adjust ?? 0) })) }, logoUrl, limited: false };
+  const org = { ...d.org, bank_name: bank?.bank_name ?? null, bank_account_name: bank?.account_name ?? null, bank_iban: bank?.iban ?? null };
+  const bankDue = (bank?.due ?? []).map((x) => ({ label: x.label, amount: Number(x.amount), kind: x.kind, target: x.target }));
+  const transferProofs = (bank?.proofs ?? []).map((x) => ({ ...x, amount: Number(x.amount) }));
+  return { data: { ...d, org, bankDue, transferProofs, options, execution, addenda, measurements, creditNotes, invoices, receipts, warranty, invoiceDocs: invoiceDocs.map((i) => ({ ...i, credited: creditedOn.get(i.number) ?? 0 })), terms, contract: { ...d.contract, total: Number(d.contract.total) }, payments: d.payments.map((p) => ({ ...p, percent: Number(p.percent), amount: Number(p.amount), adjust: Number(p.adjust ?? 0) })) }, logoUrl, limited: false };
 }

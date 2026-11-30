@@ -26,6 +26,9 @@ export async function GET(req: Request) {
   if (error) console.error("[cron] reminders failed", { code: error.code });
   const { error: priceError } = await admin.rpc("run_price_reminders");
   if (priceError) console.error("[cron] price reminders failed", { code: priceError.code });
+  // transfer receipts from client pages still waiting for finance (1, 3, 7 days)
+  const { error: transferError } = await admin.rpc("run_transfer_reminders");
+  if (transferError) console.error("[cron] transfer reminders failed", { code: transferError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue
   const pins = readPendingPins({ orgId: null, limit: 50, budgetMs: 25_000 });
   await Promise.allSettled([flushWhatsApp(200), flushPush(200), ensureBackgroundHook()]);

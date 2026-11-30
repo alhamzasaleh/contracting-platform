@@ -18,7 +18,9 @@ import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
 import { addendumPaymentRows, capPercent, labelForEvent, portalHeadline, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
-import { RecordPaymentDialog } from "@/components/finance/reports-view";
+import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
+import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
+import { proofsFor } from "@/lib/transfers";
 import type { ContractDetail, ContractDraft, ContractListItem } from "@/lib/data/contracts";
 import type { ContractStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
@@ -284,6 +286,7 @@ export function ContractView({
   requestPayment,
   recordPayment,
   refundMeasurement,
+  transferActions,
   base = "",
 }: {
   detail: ContractDetail;
@@ -301,6 +304,8 @@ export function ContractView({
   recordPayment?: (i: RecordInput) => Promise<ActionResult>;
   /** money owed back to the client after a measurement (finance.manage) */
   refundMeasurement?: MeasurementActions["refund"];
+  /** transfer receipts the client sent from his page (finance.manage confirms / rejects) */
+  transferActions?: TransferProofActions;
   base?: string;
 }) {
   const ts = useTranslations("schedule");
@@ -554,8 +559,8 @@ export function ContractView({
         </p>
       )}
 
-      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} />
-      {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} />}
+      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} transfer={transferActions} orgName={org.name} />
+      {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={!!org.bank_iban} />}
       <AddendaSection detail={detail} actions={addendaActions} base={base} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
@@ -664,7 +669,7 @@ type RecordInput = { payment_id: string; paid_on: string; amount: number; method
  * left (finance.view), «طلب الدفعة» for one no stage will request (quotes.manage / finance.manage)
  * and «تسجيل استلام» (finance.manage) — the same rules as /reports.
  */
-function ContractPayments({ detail, request, record }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult> }) {
+function ContractPayments({ detail, request, record, transfer, orgName }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
   const t = useTranslations("contract");
   const tf = useTranslations("finance");
   const tp = useTranslations("projects");
@@ -724,6 +729,17 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
                 </span>
               </div>
             ) : null}
+            {money && (
+              <TransferProofs
+                proofs={proofsFor(detail.transferProofs ?? [], p.id)}
+                left={p.left}
+                description={`${ltr(c.number)} — ${p.label}`}
+                today={detail.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
+                canDecide={!!detail.canFinance}
+                actions={transfer}
+                client={{ name: detail.client.name, phone: detail.client.phone, contract: c.number, org: orgName }}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -741,13 +757,14 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
 }
 
 /** Ready messages from the owner's own WhatsApp: payment requests, receipts, addenda awaiting acceptance. */
-function ClientMessages({ detail, orgName }: { detail: ContractDetail; orgName: string }) {
+function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; orgName: string; hasBank: boolean }) {
   const t = useTranslations("wa");
   const dueOf = usePaymentDue();
   const { fmt } = useFormatter();
   const { contract: c, client } = detail;
   if (!client.phone) return null;
-  const base = { name: client.name, contract: ltr(c.number), org: orgName };
+  // «upload the receipt on your page» only when the page has the account card to upload it under
+  const base = { name: client.name, contract: ltr(c.number), org: orgName, upload: hasBank ? t("payUpload") : "" };
   const items: { key: string; title: string; text: string; label: string }[] = [
     { key: "general", title: t("generalTitle"), text: t("general", { name: client.name, contract: ltr(c.number), org: orgName }), label: t("btnOpen") },
     // only what was asked for, and only what is left of it

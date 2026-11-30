@@ -5,41 +5,45 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { DocNo } from "@/components/doc-no";
 import { useFormatter } from "@/components/formatter-provider";
-import { FormDialog, NumberInput, useActionRunner } from "@/components/forms/form-kit";
+import { useActionRunner } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import type { OwnerFinance, PaymentRow } from "@/lib/data/finance";
 import { projectHref } from "@/lib/finance";
-import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { usePaymentDue } from "@/components/contracts/contract-terms";
+import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
+import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
+import { proofsFor, type TransferProofItem } from "@/lib/transfers";
 
 export type ReportActions = {
   record: (i: Record<string, unknown>) => Promise<ActionResult>;
   expected: (i: Record<string, unknown>) => Promise<ActionResult>;
   /** ask the client for a payment no stage confirmation will request (material supply, custom, stage not on the project) */
   request?: (i: Record<string, unknown>) => Promise<ActionResult>;
+  /** transfer receipts from the client pages: confirm (records the money) / reject */
+  transfer?: TransferProofActions;
 };
 
 /** §3.7 collections (due, received, outstanding per client) and §3.16 profit detail. */
-export function ReportsView({ f, actions, base = "" }: { f: OwnerFinance; actions?: ReportActions; base?: string }) {
+export function ReportsView({ f, actions, proofs = [], hasBank = false, base = "" }: { f: OwnerFinance; actions?: ReportActions; proofs?: TransferProofItem[]; hasBank?: boolean; base?: string }) {
   const t = useTranslations("finance");
   const [tab, setTab] = React.useState<"collect" | "profit">("collect");
   return (
     <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <Segmented name={t("view")} value={tab} onChange={setTab} options={[{ value: "collect", label: t("tabCollect") }, { value: "profit", label: t("tabProfit") }]} className="justify-self-start" />
-      {tab === "collect" ? <Collections f={f} actions={actions} base={base} /> : <ProfitTable f={f} base={base} />}
+      {tab === "collect" ? <Collections f={f} actions={actions} proofs={proofs} hasBank={hasBank} base={base} /> : <ProfitTable f={f} base={base} />}
     </div>
   );
 }
 
-function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportActions; base: string }) {
+function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; actions?: ReportActions; proofs: TransferProofItem[]; hasBank: boolean; base: string }) {
+  const tt = useTranslations("transfers");
   const t = useTranslations("finance");
   const tw = useTranslations("wa");
   const dueOf = usePaymentDue();
@@ -49,7 +53,9 @@ function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportAc
   const [paying, setPaying] = React.useState<PaymentRow | null>(null);
   const { run, pending } = useActionRunner();
   const [show, setShow] = React.useState<"open" | "all">("open");
-  const rows = f.payments.filter((p) => (show === "open" ? p.outstanding > 0 : true));
+  // a payment with a receipt waiting stays in view (it may have been recorded meanwhile: close it there)
+  const waiting = proofs.filter((x) => x.status === "pending");
+  const rows = f.payments.filter((p) => (show === "open" ? p.outstanding > 0 || proofsFor(waiting, p.id).length > 0 : true));
   const groups = [...new Set(rows.map((r) => r.contract))].map((contract) => ({ contract, rows: rows.filter((r) => r.contract === contract) }));
   if (!f.payments.length) return <EmptyState icon={<Banknote />} title={t("noPaymentsTitle")} description={t("noPaymentsBody")} />;
   return (
@@ -60,6 +66,11 @@ function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportAc
         </p>
         <Segmented name={t("show")} value={show} onChange={setShow} options={[{ value: "all", label: t("showAll") }, { value: "open", label: t("showOpen") }]} />
       </div>
+      {waiting.length > 0 && (
+        <p className="rounded-2xl bg-warning-soft/60 px-4 py-2.5 text-[13px] font-semibold" data-testid="transfer-waiting">
+          {tt("waiting", { count: waiting.length })}
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.contract} className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
           <ProjectName href={projectHref(g.contract, f.links)} base={base} className="font-bold">
@@ -102,8 +113,8 @@ function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportAc
                       label={tw("btnRemind")}
                       text={
                         p.late && p.requested_at
-                          ? tw("payLate", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "" })
-                          : tw("payRequest", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "" })
+                          ? tw("payLate", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
+                          : tw("payRequest", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
                       }
                     />
                   )}
@@ -117,6 +128,17 @@ function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportAc
                       <Banknote /> {t("recordPayment")}
                     </Button>
                   )}
+                </div>
+                <div className="sm:col-span-2">
+                  <TransferProofs
+                    proofs={proofsFor(proofs, p.id)}
+                    left={p.outstanding}
+                    description={`${p.client} · ${p.label}`}
+                    today={f.today}
+                    canDecide={f.canManage}
+                    actions={actions?.transfer}
+                    client={{ name: p.client, phone: p.client_phone, contract: p.contract, org: f.orgName ?? "" }}
+                  />
                 </div>
               </li>
             ))}
@@ -151,58 +173,6 @@ function PayDialog({ p, today, onClose, record }: { p: PaymentRow; today: string
       onClose={onClose}
       submit={record && ((v) => record({ payment_id: p.id, ...v }))}
     />
-  );
-}
-
-/** Money received (full or partial): amount, date, method and reference. Shared by collections and addenda. */
-export function RecordPaymentDialog({
-  description,
-  outstanding,
-  today,
-  onClose,
-  submit,
-}: {
-  description: string;
-  outstanding: number;
-  today: string;
-  onClose: () => void;
-  submit?: (v: { paid_on: string; amount: number; method: "transfer" | "cash" | "cheque" | "card"; reference: string | null }) => Promise<ActionResult>;
-}) {
-  const t = useTranslations("finance");
-  const { fmt } = useFormatter();
-  const { run, pending } = useActionRunner();
-  const [amount, setAmount] = React.useState(String(outstanding));
-  const [date, setDate] = React.useState(today);
-  const [method, setMethod] = React.useState<"transfer" | "cash" | "cheque" | "card">("transfer");
-  const [ref, setRef] = React.useState("");
-  const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
-  return (
-    <FormDialog
-      open
-      onOpenChange={(v) => !v && onClose()}
-      title={t("recordPayment")}
-      description={`${description} — ${t("left")} ${fmt.money(outstanding)}`}
-      pending={pending}
-      onSubmit={() => run(submit && (() => submit({ paid_on: date, amount: num(amount), method, reference: ref || null })), { onSuccess: onClose })}
-    >
-      <div className="field-row grid gap-4 sm:grid-cols-2">
-        <Field
-          id="rp-a"
-          label={t("amount")}
-          hint={num(amount) < outstanding ? t("partialHint") : undefined}
-          error={num(amount) > outstanding + 0.005 ? t("overOutstanding") : undefined}
-        >
-          <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </Field>
-        <Field id="rp-d" label={t("date")}>
-          <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-      </div>
-      <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque", "card"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />
-      <Field id="rp-r" label={t("reference")} optional={t("optional")}>
-        <Input value={ref} onChange={(e) => setRef(e.target.value)} />
-      </Field>
-    </FormDialog>
   );
 }
 

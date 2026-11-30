@@ -8,7 +8,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -83,6 +83,10 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return p.moved
         ? `${s("name")} غيّر موعد المعاينة في الطلب ${s("number")} إلى ${s("date")} ${s("time")}`
         : `طلب خدمة جديد من الموقع ${s("number")}: ${s("name")} — ${s("city")} — ${s("date")} ${s("time")}`;
+    case "transfer_proof":
+      return p.waiting
+        ? `إيصال حوالة ${s("client")} ${money(p.amount)} — ${s("label")} (${s("number")}) ينتظر تأكيدك من ${s("waiting")} يوم`
+        : `${s("client")} رفع إيصال حوالة ${money(p.amount)} — ${s("label")} (${s("number")})${p.flagged ? " — فيه ملاحظات راجعها" : ""}. تأكّد من وصولها للحساب قبل تسجيلها`;
     case "measurement_waiting":
       return `كشف القياس ${s("measurement")} على ${s("number")} ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":

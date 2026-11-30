@@ -1,0 +1,38 @@
+import "server-only";
+import type { createClient } from "@/lib/supabase/server";
+import { TRANSFER_FLAGS, type TransferFlag, type TransferProofItem, type TransferRead } from "@/lib/transfers";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Transfer receipts waiting for finance (and those rejected in the last 7 days) (owner, Nov 2026): of one contract (contract page) or of the
+ * whole organization (collections). finance.view + the member's projects (RLS); the file itself
+ * opens through /api/transfer-proofs/<id>.
+ */
+export async function loadTransferProofs(supabase: Supabase, orgId: string, contractId?: string): Promise<TransferProofItem[]> {
+  let q = supabase
+    .from("transfer_proofs")
+    .select("id, payment_id, addendum_id, amount, transfer_date, reference, flags, status, reject_reason, created_at, file_type, ai")
+    .eq("organization_id", orgId)
+    // waiting, and those rejected this week (the client is told from the owner's WhatsApp)
+    .or(`status.eq.pending,and(status.eq.rejected,decided_at.gte.${new Date(Date.now() - 7 * 86_400_000).toISOString()})`)
+    .order("created_at");
+  if (contractId) q = q.eq("contract_id", contractId);
+  const { data } = await q;
+  return (data ?? []).map((t) => {
+    const ai = (t.ai ?? null) as TransferRead | null;
+    return {
+      id: t.id,
+      target: t.payment_id ?? `ad:${t.addendum_id}`,
+      amount: Number(t.amount),
+      date: t.transfer_date,
+      reference: t.reference,
+      flags: (t.flags ?? []).filter((f): f is TransferFlag => (TRANSFER_FLAGS as readonly string[]).includes(f)),
+      status: t.status,
+      reason: t.reject_reason,
+      created_at: t.created_at,
+      file_type: t.file_type,
+      read: ai ? { amount: ai.amount ?? null, date: ai.date ?? null, reference: ai.reference ?? null, beneficiary_iban: ai.beneficiary_iban ?? null, beneficiary_name: ai.beneficiary_name ?? null } : null,
+    };
+  });
+}

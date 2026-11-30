@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
-import { RecordPaymentDialog } from "@/components/finance/reports-view";
+import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
 import { FormDialog, NumberInput, useActionRunner } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

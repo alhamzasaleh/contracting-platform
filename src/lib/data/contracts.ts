@@ -1,4 +1,6 @@
 import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
+import { loadTransferProofs } from "@/lib/data/transfers";
+import type { TransferProofItem } from "@/lib/transfers";
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { measurementTotals } from "@/lib/measurements";
@@ -185,6 +187,8 @@ export type ContractDetail = {
   reward?: ContractCommission;
   /** the survey it was priced from (clients.view): /clients/<CL>/surveys/<SV> */
   surveyHref?: string | null;
+  /** transfer receipts the client sent, waiting for finance (finance.view) */
+  transferProofs?: TransferProofItem[];
 };
 
 /**
@@ -241,7 +245,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     { data: client }, { data: q }, { data: ver }, { data: payments }, { data: links },
     { data: addenda }, settings, { data: receipts }, { data: tpl }, { data: requestableRows },
     bookTeam, warrantyEnd, { data: invoices }, { count: openMaintenance },
-    adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes },
+    adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs,
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
     supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id").eq("id", c.quote_id).maybeSingle(),
@@ -287,6 +291,8 @@ export async function loadContract(session: SessionContext, number: string): Pro
     can(session, "finance.view") && c.status === "accepted"
       ? supabase.from("credit_notes").select("number, description, total, issue_date").eq("contract_id", c.id).order("created_at")
       : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string }[] }),
+    // transfer receipts from the client page waiting for finance (finance.view, RLS)
+    can(session, "finance.view") && c.status === "accepted" ? loadTransferProofs(supabase, orgId, c.id) : Promise.resolve([] as TransferProofItem[]),
   ]);
   // the survey the quote was priced from (clients.view: the survey page's guard)
   const survey = q?.survey_id && client && can(session, "clients.view") ? (await supabase.from("surveys").select("number").eq("id", q.survey_id).maybeSingle()).data : null;
@@ -298,6 +304,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   return {
     surveyHref,
     reward,
+    transferProofs,
     options: c.options?.length ? c.options.map((o) => ({ ...o, total: n(optRows?.find((r) => r.version === o.version)?.total) })) : null,
     contract: {
       id: c.id, number: c.number, status: c.status, service: c.service, project_type: c.project_type, start_date: c.start_date,

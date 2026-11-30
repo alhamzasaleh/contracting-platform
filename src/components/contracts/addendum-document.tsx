@@ -1,12 +1,24 @@
 "use client";
 import { useTranslations } from "next-intl";
+import { formatIban } from "@/lib/validation/iban";
+import { IbanQr } from "@/components/documents/iban-qr";
 import { BrandLogo } from "@/components/brand-logo";
 import { Paper } from "@/components/documents/paper";
 import { useFormatter } from "@/components/formatter-provider";
 import { ltr } from "@/lib/utils";
 
 export type AddendumDoc = {
-  org: { name: string; legal_name: string | null; cr_number: string | null; vat_number?: string | null; logoUrl?: string | null };
+  org: {
+    name: string;
+    legal_name: string | null;
+    cr_number: string | null;
+    vat_number?: string | null;
+    logoUrl?: string | null;
+    /** the company's account for this addendum's own payment (Settings → Company) */
+    bank_name?: string | null;
+    bank_account_name?: string | null;
+    bank_iban?: string | null;
+  };
   client: { name: string };
   contract: { number: string };
   addendum: {
@@ -88,6 +100,14 @@ export function AddendumDocument({ data }: { data: AddendumDoc }) {
         <ol className="grid list-decimal gap-1 ps-5">
           <li>{t("termDays", { n: a.extra_days })}</li>
           <li>{t("termPayment")}</li>
+          {data.org.bank_name && data.org.bank_account_name && data.org.bank_iban && (
+            <li>
+              <span className="flex items-center gap-4">
+                <span className="flex-1">{t("termBank", { bank: data.org.bank_name, holder: data.org.bank_account_name, iban: ltr(formatIban(data.org.bank_iban)) })}</span>
+                <IbanQr iban={data.org.bank_iban} />
+              </span>
+            </li>
+          )}
           <li>{t("termStart")}</li>
           <li>{t("termRest")}</li>
         </ol>

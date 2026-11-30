@@ -106,3 +106,49 @@ export async function decideFromDashboard(input: unknown): Promise<ActionResult>
   if (!error) after(runBackground);
   return error ? fail(error, "decide") : done();
 }
+
+/** A refused receipt decision → the screen's message (never the database text). */
+function transferError(error: { code?: string; message?: string }): ActionResult<never> {
+  if (error.code === "22023" && /not pending/.test(error.message ?? "")) return { ok: false, error: "transferDecided" };
+  if (error.code === "22023" && /reason/.test(error.message ?? "")) return { ok: false, error: "transferReason" };
+  if (error.code === "22023" && /recorded since/.test(error.message ?? "")) return { ok: false, error: "transferRecordedSince" };
+  const why = error.code === "22023" ? paymentRecordError(error.message ?? "") : null;
+  if (why) return { ok: false, error: why };
+  return fail(error, "transfer receipt");
+}
+
+/**
+ * A transfer receipt from the client page, after checking the bank (owner, Nov 2026): record the money
+ * (the same database recording as «تسجيل استلام»), or — `record: false` — close a receipt whose money
+ * was already recorded another way.
+ */
+export async function confirmTransferProof(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z
+    .discriminatedUnion("record", [
+      z.object({ id, record: z.literal(true), paid_on: day, amount: z.number().positive().max(100_000_000), reference: z.string().trim().max(80).nullable() }).strict(),
+      z.object({ id, record: z.literal(false) }).strict(),
+    ])
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("confirm_transfer_proof", {
+    p_id: v.id, p_record: v.record, p_paid_on: v.record ? v.paid_on : null, p_amount: v.record ? v.amount : null, p_reference: v.record ? v.reference || null : null,
+  });
+  if (error) return transferError(error);
+  if (v.record) after(runBackground);
+  return done();
+}
+
+/** The money didn't arrive (or the receipt is wrong): the client reads the reason on his page. */
+export async function rejectTransferProof(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, reason: z.string().trim().min(3, "required").max(500) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "transferReason" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reject_transfer_proof", { p_id: parsed.data.id, p_reason: parsed.data.reason });
+  return error ? transferError(error) : done();
+}

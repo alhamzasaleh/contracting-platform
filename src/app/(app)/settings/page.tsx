@@ -35,6 +35,9 @@ export default async function CompanySettingsPage() {
           address: o.address,
           signatory_name: o.signatory_name,
           signatory_title: o.signatory_title,
+          bank_name: o.bank_name,
+          bank_account_name: o.bank_account_name,
+          bank_iban: o.bank_iban,
         }}
       />
       {(services ?? []).length > 0 && (

@@ -18,7 +18,7 @@ export default async function PrintInvoicePage({ params }: { params: Promise<{ n
       <div className="mx-auto mb-4 flex max-w-[820px] justify-end px-4 print:hidden">
         <PrintButton pdfHref={`/api/pdf/invoices/${encodeURIComponent(inv.number)}`} />
       </div>
-      <InvoiceDocument data={inv} logoUrl={logoUrl} qr={await invoiceQr(inv)} />
+      <InvoiceDocument data={inv} logoUrl={logoUrl} qr={await invoiceQr(inv)} bank={session.organization} />
     </main>
   );
 }
