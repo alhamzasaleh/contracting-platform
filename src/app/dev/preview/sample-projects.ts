@@ -47,6 +47,8 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   canManage: true,
   canPurchase: true,
   canViewContract: true,
+  // the client uploaded a transfer receipt; finance confirms it on the contract
+  transferWaiting: 1,
   canOpenCosts: true,
   canSeePurchases: true,
   surveyHref: "/clients/CL-2026-003/surveys/SV-2026-004",

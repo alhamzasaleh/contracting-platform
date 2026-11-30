@@ -109,6 +109,8 @@ export type ProjectDetail = {
   payments: { seq: number; label: string; amount: number; due_event: string; status: string; kind?: "schedule" | "measurement"; adjust?: number; paid_amount?: number }[];
   /** finance.view: received / left per payment (the contract page's rule) */
   canSeeMoney?: boolean;
+  /** transfer receipts from the client page waiting for finance (finance.view) */
+  transferWaiting?: number;
   /** measurement sheets (owner, Nov 2026): what can be measured, the sheets, and what is owed back to the client */
   measure?: { basis: MeasureBasis | null; sheets: Measurement[]; owed: number };
   /** may record a refund to the client (finance.manage) */
@@ -165,7 +167,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const notesP = Promise.resolve(supabase.from("client_notes").select("id, body, photos, status, reply, stage_id, created_at").eq("contract_id", c.id).order("created_at", { ascending: false }));
   const [
     { data: client }, { data: stages }, { data: updates }, { data: visits }, { data: notes }, { data: payments }, who,
-    { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs,
+    { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting },
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, location_url").eq("id", c.client_id).maybeSingle(),
     supabase.from("project_stages").select("*").eq("contract_id", c.id).order("seq"),
@@ -196,6 +198,10 @@ export async function loadProject(session: SessionContext, number: string): Prom
     measuresP,
     // subcontractors on this project: their agreements, work and payments (purchases.view under RLS)
     can(session, "purchases.view") ? loadProjectSubs(supabase, c.id) : Promise.resolve([]),
+    // transfer receipts from the client page waiting for finance (finance.view, RLS)
+    can(session, "finance.view")
+      ? supabase.from("transfer_proofs").select("id", { count: "exact", head: true }).eq("contract_id", c.id).eq("status", "pending")
+      : Promise.resolve({ count: 0 }),
   ]);
   const surveyHref = await surveyP;
   const extraDays = (addenda ?? []).reduce((s, a) => s + a.extra_days, 0);
@@ -240,6 +246,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     canPurchase: can(session, "purchases.manage") && can(session, "quotes.view"),
     canViewContract: can(session, "quotes.view"),
     canSeeMoney: can(session, "finance.view"),
+    transferWaiting: transferWaiting ?? 0,
     canOpenCosts: can(session, "costs.view") && can(session, "purchases.view"),
     canSeePurchases: can(session, "purchases.view"),
     surveyHref,

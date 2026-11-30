@@ -20,8 +20,6 @@ import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog"
 import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
 import { proofsFor, type TransferProofItem } from "@/lib/transfers";
 
-export { RecordPaymentDialog };
-
 export type ReportActions = {
   record: (i: Record<string, unknown>) => Promise<ActionResult>;
   expected: (i: Record<string, unknown>) => Promise<ActionResult>;
@@ -32,18 +30,18 @@ export type ReportActions = {
 };
 
 /** §3.7 collections (due, received, outstanding per client) and §3.16 profit detail. */
-export function ReportsView({ f, actions, proofs = [], base = "" }: { f: OwnerFinance; actions?: ReportActions; proofs?: TransferProofItem[]; base?: string }) {
+export function ReportsView({ f, actions, proofs = [], hasBank = false, base = "" }: { f: OwnerFinance; actions?: ReportActions; proofs?: TransferProofItem[]; hasBank?: boolean; base?: string }) {
   const t = useTranslations("finance");
   const [tab, setTab] = React.useState<"collect" | "profit">("collect");
   return (
     <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <Segmented name={t("view")} value={tab} onChange={setTab} options={[{ value: "collect", label: t("tabCollect") }, { value: "profit", label: t("tabProfit") }]} className="justify-self-start" />
-      {tab === "collect" ? <Collections f={f} actions={actions} proofs={proofs} base={base} /> : <ProfitTable f={f} base={base} />}
+      {tab === "collect" ? <Collections f={f} actions={actions} proofs={proofs} hasBank={hasBank} base={base} /> : <ProfitTable f={f} base={base} />}
     </div>
   );
 }
 
-function Collections({ f, actions, proofs, base }: { f: OwnerFinance; actions?: ReportActions; proofs: TransferProofItem[]; base: string }) {
+function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; actions?: ReportActions; proofs: TransferProofItem[]; hasBank: boolean; base: string }) {
   const tt = useTranslations("transfers");
   const t = useTranslations("finance");
   const tw = useTranslations("wa");
@@ -52,7 +50,8 @@ function Collections({ f, actions, proofs, base }: { f: OwnerFinance; actions?: 
   const { run, pending } = useActionRunner();
   const [show, setShow] = React.useState<"open" | "all">("open");
   // a payment with a receipt waiting stays in view (it may have been recorded meanwhile: close it there)
-  const rows = f.payments.filter((p) => (show === "open" ? p.outstanding > 0 || proofsFor(proofs, p.id).length > 0 : true));
+  const waiting = proofs.filter((x) => x.status === "pending");
+  const rows = f.payments.filter((p) => (show === "open" ? p.outstanding > 0 || proofsFor(waiting, p.id).length > 0 : true));
   const groups = [...new Set(rows.map((r) => r.contract))].map((contract) => ({ contract, rows: rows.filter((r) => r.contract === contract) }));
   if (!f.payments.length) return <EmptyState icon={<Banknote />} title={t("noPaymentsTitle")} description={t("noPaymentsBody")} />;
   return (
@@ -63,9 +62,9 @@ function Collections({ f, actions, proofs, base }: { f: OwnerFinance; actions?: 
         </p>
         <Segmented name={t("show")} value={show} onChange={setShow} options={[{ value: "all", label: t("showAll") }, { value: "open", label: t("showOpen") }]} />
       </div>
-      {proofs.length > 0 && (
+      {waiting.length > 0 && (
         <p className="rounded-2xl bg-warning-soft/60 px-4 py-2.5 text-[13px] font-semibold" data-testid="transfer-waiting">
-          {tt("waiting", { count: proofs.length })}
+          {tt("waiting", { count: waiting.length })}
         </p>
       )}
       {groups.map((g) => (
@@ -110,8 +109,8 @@ function Collections({ f, actions, proofs, base }: { f: OwnerFinance; actions?: 
                       label={tw("btnRemind")}
                       text={
                         p.late && p.requested_at
-                          ? tw("payLate", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "" })
-                          : tw("payRequest", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "" })
+                          ? tw("payLate", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
+                          : tw("payRequest", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
                       }
                     />
                   )}
@@ -134,6 +133,7 @@ function Collections({ f, actions, proofs, base }: { f: OwnerFinance; actions?: 
                     today={f.today}
                     canDecide={f.canManage}
                     actions={actions?.transfer}
+                    client={{ name: p.client, phone: p.client_phone, contract: p.contract, org: f.orgName ?? "" }}
                   />
                 </div>
               </li>

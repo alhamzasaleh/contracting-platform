@@ -24,6 +24,12 @@ test("finance sees the receipt on the contract's payments with what differs, and
   await page.goto("/dev/preview/contracts/detail");
   const card = page.getByTestId("transfer-proofs-staff");
   await expect(card).toContainText("التاريخ في الإيصال يختلف");
+  // money recorded by hand already: the receipt can always be closed without recording it again
+  await expect(card.getByTestId("transfer-close")).toBeVisible();
+  // a receipt rejected this week: tell the client from WhatsApp, with the reason
+  const rejected = card.getByTestId("transfer-rejected");
+  await expect(rejected).toContainText("الصورة ما تبيّن المبلغ");
+  await expect(rejected.getByRole("link", { name: "أبلغ العميل" })).toHaveAttribute("href", /wa\.me/);
   await expect(card.getByRole("link", { name: "عرض الإيصال" })).toHaveAttribute("href", "/api/transfer-proofs/tp1");
   await card.getByTestId("transfer-confirm").click();
   const dialog = page.getByRole("dialog");
@@ -39,6 +45,13 @@ test("finance sees the receipt on the contract's payments with what differs, and
 
 test("the collections page lists the receipts waiting, on their payment", async ({ page }) => {
   await page.goto("/dev/preview/reports");
-  await expect(page.getByTestId("transfer-waiting")).toContainText("1");
+  await expect(page.getByTestId("transfer-waiting")).toContainText("إيصال حوالة واحد ينتظر التأكيد");
   await expect(page.getByTestId("transfer-proofs-staff")).toContainText("الحساب المستفيد مو حسابنا");
+});
+
+test("the project page says a receipt is waiting and opens the contract's payments", async ({ page }) => {
+  await page.goto("/dev/preview/projects/detail");
+  const link = page.getByTestId("project-transfer-waiting");
+  await expect(link).toContainText("إيصال حوالة واحد ينتظر التأكيد");
+  await expect(link).toHaveAttribute("href", "/dev/preview/contracts/C-2026-003#payments");
 });

@@ -5,7 +5,7 @@ import { TRANSFER_FLAGS, type TransferFlag, type TransferProofItem, type Transfe
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /**
- * Transfer receipts waiting for finance (owner, Nov 2026): of one contract (contract page) or of the
+ * Transfer receipts waiting for finance (and those rejected in the last 7 days) (owner, Nov 2026): of one contract (contract page) or of the
  * whole organization (collections). finance.view + the member's projects (RLS); the file itself
  * opens through /api/transfer-proofs/<id>.
  */
@@ -14,7 +14,8 @@ export async function loadTransferProofs(supabase: Supabase, orgId: string, cont
     .from("transfer_proofs")
     .select("id, payment_id, addendum_id, amount, transfer_date, reference, flags, status, reject_reason, created_at, file_type, ai")
     .eq("organization_id", orgId)
-    .eq("status", "pending")
+    // waiting, and those rejected this week (the client is told from the owner's WhatsApp)
+    .or(`status.eq.pending,and(status.eq.rejected,decided_at.gte.${new Date(Date.now() - 7 * 86_400_000).toISOString()})`)
     .order("created_at");
   if (contractId) q = q.eq("contract_id", contractId);
   const { data } = await q;

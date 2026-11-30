@@ -84,7 +84,9 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
         ? `${s("name")} غيّر موعد المعاينة في الطلب ${s("number")} إلى ${s("date")} ${s("time")}`
         : `طلب خدمة جديد من الموقع ${s("number")}: ${s("name")} — ${s("city")} — ${s("date")} ${s("time")}`;
     case "transfer_proof":
-      return `${s("client")} رفع إيصال حوالة ${money(p.amount)} — ${s("label")} (${s("number")})${p.flagged ? " — فيه ملاحظات راجعها" : ""}. تأكّد من وصولها للحساب قبل تسجيلها`;
+      return p.waiting
+        ? `إيصال حوالة ${s("client")} ${money(p.amount)} — ${s("label")} (${s("number")}) ينتظر تأكيدك من ${s("waiting")} يوم`
+        : `${s("client")} رفع إيصال حوالة ${money(p.amount)} — ${s("label")} (${s("number")})${p.flagged ? " — فيه ملاحظات راجعها" : ""}. تأكّد من وصولها للحساب قبل تسجيلها`;
     case "measurement_waiting":
       return `كشف القياس ${s("measurement")} على ${s("number")} ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":

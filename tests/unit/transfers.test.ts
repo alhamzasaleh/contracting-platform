@@ -35,6 +35,10 @@ describe("the company's account on the receipt", () => {
     expect(ibanMatches("****6906", IBAN)).toBe(true);
     expect(ibanMatches("SA0380000000608010167519", IBAN)).toBe(false);
     expect(ibanMatches("****1234", IBAN)).toBe(false);
+    // banks mask with X / • too: the visible end is what counts
+    expect(ibanMatches("SA44XXXXXXXXXXXX99991234", IBAN)).toBe(false);
+    expect(ibanMatches("SA92xxxxxxxxxxxx39096906", IBAN)).toBe(true);
+    expect(ibanMatches("SA92 •••• •••• 9096906", IBAN)).toBe(true);
     // nothing readable: unknown, not a mismatch
     expect(ibanMatches("****", IBAN)).toBeNull();
     expect(ibanMatches(null, IBAN)).toBeNull();
@@ -62,6 +66,14 @@ describe("what finance is warned about", () => {
     expect(transferFlags(read, { ...typed, reference: "ft-1 " }, IBAN)).toEqual([]);
   });
 
+  it("a failed transfer to another account says both, even with no amount or date read", () => {
+    expect(transferFlags({ ...read, status: "failed", amount: null, date: null, beneficiary_iban: "****1111" }, typed, IBAN)).toEqual(["not_successful", "iban_differs", "unreadable"]);
+  });
+
+  it("another currency is flagged (the same number in dollars isn't the same money)", () => {
+    expect(transferFlags({ ...read, currency: "USD" }, typed, IBAN)).toEqual(["other_currency"]);
+  });
+
   it("an unreadable receipt (or no reading at all) says so instead of guessing", () => {
     expect(transferFlags(null, typed, IBAN)).toEqual(["unreadable"]);
     expect(transferFlags({ ...read, amount: null, date: null }, typed, IBAN)).toEqual(["unreadable"]);
@@ -81,5 +93,19 @@ describe("what the client sends", () => {
     expect(transferSendSchema.safeParse({ ...ok, amount: "0" }).success).toBe(false);
     expect(transferSendSchema.safeParse({ ...ok, date: "29/11/2026" }).success).toBe(false);
     expect(transferSendSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe("what is sent to the AI", () => {
+  it("a failed reading is no reading", async () => {
+    const { asRead } = await import("@/lib/transfers");
+    expect(asRead({ failed: true })).toBeNull();
+    expect(asRead(null)).toBeNull();
+  });
+  it("counts the pages of a PDF (a long PDF is never read)", async () => {
+    const { pdfPages } = await import("@/lib/transfers");
+    const pdf = (n: number) => new TextEncoder().encode(`%PDF-1.4\n<< /Type /Pages /Count ${n} >>\n` + Array.from({ length: n }, () => "<< /Type /Page /Parent 1 0 R >>").join("\n"));
+    expect(pdfPages(pdf(1))).toBe(1);
+    expect(pdfPages(pdf(12))).toBe(12);
   });
 });

@@ -925,7 +925,8 @@
     "materialBought": "Stock was bought for this brand, so it can't be deleted — hide it instead.",
     "materialInContract": "A sent or accepted contract still buys this brand, so it can't be deleted — hide it instead.",
     "transferDecided": "This receipt was already decided — refresh the page.",
-    "transferReason": "Write the reason (3 characters at least)."
+    "transferReason": "Write the reason (3 characters at least).",
+    "transferRecordedSince": "Money was recorded on this payment after the client uploaded the receipt — it may be this same transfer. If so, choose “Already recorded — close the receipt”."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2290,7 +2291,8 @@
     "transfer_confirmed": "Confirmed",
     "transfer_rejected": "Not confirmed",
     "transferWhy": "Reason: {reason}",
-    "errLink": "This link isn’t valid — ask the company for a new one."
+    "errLink": "This link isn’t valid — ask the company for a new one.",
+    "transfer_recorded": "Recorded"
   },
   "schedule": {
     "view": "View",
@@ -3098,7 +3100,8 @@
     "transfer_proof": "{client} uploaded a transfer receipt {amount} — {label} ({number}). Check it reached the account before recording it",
     "transfer_proof_flagged": "{client} uploaded a transfer receipt {amount} — {label} ({number}) with warnings — review it",
     "k_transfer_proof": "Transfer receipt from a client",
-    "service_request_moved": "{name} moved the survey time of request {number} to {when}"
+    "service_request_moved": "{name} moved the survey time of request {number} to {when}",
+    "transfer_proof_waiting": "{client}'s transfer receipt {amount} — {label} ({number}) has waited {days} days for your confirmation"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -3449,8 +3452,8 @@
     "done": "Turned on for this device"
   },
   "wa": {
-    "payRequest": "Hello {name}, a reminder of the payment “{label}” for contract {contract}: {amount}. Details are on your project page; after transferring, upload the transfer receipt on the same page so we can confirm it quickly. Thank you — {org}",
-    "payLate": "Hello {name}, the payment “{label}” for contract {contract} ({amount}) is {days} days late. Kindly settle it; details are on your project page, and after transferring upload the receipt on the same page. Thank you — {org}",
+    "payRequest": "Hello {name}, a reminder of the payment “{label}” for contract {contract}: {amount}. Details are on your project page{upload}. Thank you — {org}",
+    "payLate": "Hello {name}, the payment “{label}” for contract {contract} ({amount}) is {days} days late. Kindly settle it; details are on your project page{upload}. Thank you — {org}",
     "receipt": "Hello {name}, we received {amount} — {label} (contract {contract}). Receipt voucher {number} is on your project page. Thank you — {org}",
     "invoice": "Hello {name}, invoice {number} for {amount} (contract {contract}) has been issued and is on your project page. Thank you — {org}",
     "stage": "Hello {name}, we finished the “{stage}” stage of your project ({contract}). Please review it and confirm on your project page. Thank you — {org}",
@@ -3479,7 +3482,10 @@
     "atTime": "at {time}",
     "am": "am",
     "pm": "pm",
-    "requestRejected": "Hello {name}, thank you for contacting us. We're sorry we can't take on this request at the moment. — {org}"
+    "requestRejected": "Hello {name}, thank you for contacting us. We're sorry we can't take on this request at the moment. — {org}",
+    "payUpload": "; after transferring, upload the transfer receipt on the same page so we can confirm it quickly",
+    "transferRejected": "Hello {name}, we checked the transfer receipt you uploaded for {amount} on contract {contract} and couldn’t confirm it arrived: {reason}. Details are on your project page. — {org}",
+    "btnTransferRejected": "Tell the client"
   },
   "materials": {
     "title": "Bill of quantities",
@@ -4093,6 +4099,9 @@
     "rejectHint": "The client sees the reason on his page and can upload another receipt.",
     "reason": "Reason",
     "reasonExample": "e.g. the amount hasn’t reached the account yet",
-    "waiting": "{count} transfer receipts waiting for confirmation"
+    "waiting": "{count, plural, one {# transfer receipt waiting for confirmation} other {# transfer receipts waiting for confirmation}}",
+    "rejectedLine": "Receipt {amount} not confirmed — {reason}",
+    "flag_other_currency": "Not in riyals",
+    "flag_duplicate_file": "Same file as an earlier receipt"
   }
 }

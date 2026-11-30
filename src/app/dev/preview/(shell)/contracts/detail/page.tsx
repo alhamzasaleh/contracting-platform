@@ -35,6 +35,8 @@ const ACCEPTED: ContractDetail = {
       flags: ["date_differs"], status: "pending", reason: null, created_at: "2026-11-29T18:20:00Z", file_type: "image/jpeg",
       read: { amount: SAMPLE_PAYMENTS[0].amount - Math.round(SAMPLE_PAYMENTS[0].amount / 2), date: "2026-11-28", reference: "FT26333K7Q", beneficiary_iban: "SA03**************167519", beneficiary_name: "مؤسسة لاست كوت" },
     },
+    // an earlier one finance rejected this week: the client is told from the owner's WhatsApp
+    { id: "tp0", target: "pay-1", amount: 5000, date: "2026-11-25", reference: null, flags: ["unreadable"], status: "rejected", reason: "الصورة ما تبيّن المبلغ — أرسل لقطة الإيصال كاملة", created_at: "2026-11-25T10:00:00Z", file_type: "image/jpeg", read: null },
   ],
 };
 

@@ -92,7 +92,7 @@ export function PortalBank({ org, due, proofs = [], number, token, transfer }: {
         </div>
       </dl>
       <p className="text-[13px] text-muted-foreground">{t("bankWarning")}</p>
-      {due.some((d) => d.target) && number && token && <TransferUpload due={due.filter((d) => d.target)} label={label} number={number} token={token} actions={transfer} />}
+      {due.some((d) => d.target) && number && token && <TransferUpload key={due.map((d) => `${d.target}:${d.amount}`).join("|")} due={due.filter((d) => d.target)} label={label} number={number} token={token} actions={transfer} />}
       {proofs.length > 0 && <ProofList proofs={proofs} due={due} label={label} />}
     </section>
   );
@@ -127,8 +127,12 @@ function TransferUpload({ due, label, number, token, actions }: { due: BankDue[]
     if (!f) return;
     setMsg(null);
     const no = ++pickNo.current;
+    // a new pick replaces the old file at once: a refused one never leaves the previous file to send
+    setFile(null);
+    setReading(false);
     // photos are made small in the browser (JPEG); a PDF goes as it is
     const ready = f.type === "application/pdf" ? f : await shrinkImage(f, 2000);
+    if (no !== pickNo.current) return;
     if (ready.size > 4 * 1024 * 1024) return setMsg({ ok: false, text: t("transferTooLarge") });
     if (!["image/jpeg", "image/png", "application/pdf"].includes(ready.type)) return setMsg({ ok: false, text: t("transferFileType") });
     setFile(ready);
@@ -255,6 +259,8 @@ function ProofList({ proofs, due, label }: { proofs: PortalTransferProof[]; due:
       <ul className="grid gap-2">
         {proofs.map((p, i) => {
           const d = due.find((x) => x.target === p.target);
+          // named by the database (also once paid); a settlement payment in the page's language
+          const name = p.kind === "measurement" ? label({ label: "", amount: 0, kind: "measurement" }) : (p.label ?? (d ? label(d) : null));
           return (
             <li key={`${p.created_at}-${i}`} className="grid gap-1 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,10 +269,13 @@ function ProofList({ proofs, due, label }: { proofs: PortalTransferProof[]; due:
                   <span className="text-muted-foreground">
                     {" "}
                     · {fmt.date(p.date)}
-                    {d ? ` · ${label(d)}` : ""}
+                    {name ? ` · ${name}` : ""}
                   </span>
                 </span>
-                <Badge tone={p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "warning"}>{t(`transfer_${p.status}` as "transfer_pending")}</Badge>
+                <Badge tone={p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "warning"}>
+                  {/* closed by finance because the money was recorded already */}
+                  {p.status === "confirmed" && p.recorded === false ? t("transfer_recorded") : t(`transfer_${p.status}` as "transfer_pending")}
+                </Badge>
               </div>
               {p.status === "rejected" && p.reason && <p className="text-danger">{t("transferWhy", { reason: p.reason })}</p>}
             </li>

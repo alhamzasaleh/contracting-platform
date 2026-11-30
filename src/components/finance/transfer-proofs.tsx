@@ -9,8 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
+import { WhatsAppButton } from "@/components/whatsapp-button";
 import type { ActionResult } from "@/lib/actions";
 import type { TransferProofItem } from "@/lib/transfers";
+import { ltr } from "@/lib/utils";
 import { formatIban } from "@/lib/validation/iban";
 
 export type TransferProofActions = {
@@ -20,8 +22,9 @@ export type TransferProofActions = {
 
 /**
  * The transfer receipts the client sent for one payment (owner, Nov 2026). Finance opens the file,
- * checks the bank, then confirms (records the money with the usual dialog, filled from the receipt)
- * or rejects with a reason the client reads. What the AI read and every difference are shown.
+ * checks the bank, then confirms (records the money with the usual dialog, filled from the receipt),
+ * closes it when that money was already recorded, or rejects it with a reason the client reads — and
+ * tells him from the owner's WhatsApp. What the AI read and every difference are shown.
  */
 export function TransferProofs({
   proofs,
@@ -30,25 +33,31 @@ export function TransferProofs({
   today,
   canDecide,
   actions,
+  client,
 }: {
   proofs: TransferProofItem[];
-  /** what is still left on the payment (0 → the money was already recorded: close the receipt) */
+  /** what is still left on the payment */
   left: number;
   description: string;
   today: string;
   canDecide: boolean;
   actions?: TransferProofActions;
+  /** for the ready WhatsApp message after a rejection */
+  client?: { name: string; phone: string | null | undefined; contract: string; org: string };
 }) {
   const t = useTranslations("transfers");
+  const tw = useTranslations("wa");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [confirming, setConfirming] = React.useState<TransferProofItem | null>(null);
   const [rejecting, setRejecting] = React.useState<TransferProofItem | null>(null);
   const [reason, setReason] = React.useState("");
   if (!proofs.length) return null;
+  const waiting = proofs.filter((p) => p.status === "pending");
+  const rejected = proofs.filter((p) => p.status === "rejected");
   return (
     <div className="grid gap-2" data-testid="transfer-proofs-staff">
-      {proofs.map((p) => (
+      {waiting.map((p) => (
         <div key={p.id} className="grid gap-2 rounded-xl border border-warning/40 bg-warning-soft/40 p-3 text-[13px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5 font-semibold">
@@ -72,7 +81,10 @@ export function TransferProofs({
               {p.read.beneficiary_iban && (
                 <>
                   {" · "}
-                  {t("readIban")} <bdi dir="ltr" className="font-latin">{/^SA\d{22}$/.test(p.read.beneficiary_iban.replace(/\s/g, "")) ? formatIban(p.read.beneficiary_iban.replace(/\s/g, "")) : p.read.beneficiary_iban}</bdi>
+                  {t("readIban")}{" "}
+                  <bdi dir="ltr" className="font-latin">
+                    {/^SA\d{22}$/.test(p.read.beneficiary_iban.replace(/\s/g, "")) ? formatIban(p.read.beneficiary_iban.replace(/\s/g, "")) : p.read.beneficiary_iban}
+                  </bdi>
                 </>
               )}
             </p>
@@ -93,19 +105,39 @@ export function TransferProofs({
           <p className="text-[12px] text-muted-foreground">{t("checkBank")}</p>
           {canDecide && (
             <div className="flex flex-wrap gap-1.5">
-              {left > 0.005 ? (
+              {left > 0.005 && (
                 <Button size="sm" onClick={() => setConfirming(p)} data-testid="transfer-confirm">
                   <Check /> {t("confirm")}
                 </Button>
-              ) : (
-                <Button size="sm" loading={pending} onClick={() => run(actions?.confirm && (() => actions.confirm!({ id: p.id, record: false })))} data-testid="transfer-close">
-                  <Check /> {t("close")}
-                </Button>
               )}
-              <Button size="sm" variant="secondary" onClick={() => { setReason(""); setRejecting(p); }} data-testid="transfer-reject">
+              {/* recorded by hand already (fully or partly): close it — never record the same transfer twice */}
+              <Button size="sm" variant={left > 0.005 ? "secondary" : "primary"} loading={pending} onClick={() => run(actions?.confirm && (() => actions.confirm!({ id: p.id, record: false })))} data-testid="transfer-close">
+                <Check /> {t("close")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setReason("");
+                  setRejecting(p);
+                }}
+                data-testid="transfer-reject"
+              >
                 <X /> {t("reject")}
               </Button>
             </div>
+          )}
+        </div>
+      ))}
+      {rejected.map((p) => (
+        <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-sunken/60 px-3 py-2 text-[12px]" data-testid="transfer-rejected">
+          <span className="min-w-0 text-muted-foreground">{t("rejectedLine", { amount: fmt.money(p.amount), reason: p.reason ?? "" })}</span>
+          {client && (
+            <WhatsAppButton
+              phone={client.phone}
+              label={tw("btnTransferRejected")}
+              text={tw("transferRejected", { name: client.name, amount: fmt.money(p.amount), contract: ltr(client.contract), reason: p.reason ?? "", org: client.org })}
+            />
           )}
         </div>
       ))}

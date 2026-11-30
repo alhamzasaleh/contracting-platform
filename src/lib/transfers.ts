@@ -10,8 +10,8 @@ import { num } from "@/lib/validation/numbers";
  * (public.confirm_transfer_proof). Pure: shared by the server action, the screens and the tests.
  */
 
-/** the flags finance sees (the database adds duplicate_reference / over_due itself) */
-export const TRANSFER_FLAGS = ["not_receipt", "unreadable", "amount_differs", "date_differs", "reference_differs", "iban_differs", "not_successful", "duplicate_reference", "over_due"] as const;
+/** the flags finance sees (the database adds duplicate_file / duplicate_reference / over_due itself) */
+export const TRANSFER_FLAGS = ["not_receipt", "unreadable", "amount_differs", "date_differs", "reference_differs", "iban_differs", "not_successful", "other_currency", "duplicate_file", "duplicate_reference", "over_due"] as const;
 export type TransferFlag = (typeof TRANSFER_FLAGS)[number];
 
 /** what the AI is asked to return (structured output) */
@@ -62,7 +62,8 @@ export function prefillFromRead(r: TransferRead | null): { amount: number | null
 export function ibanMatches(read: string | null, ours: string): boolean | null {
   if (!read) return null;
   const mine = normalizeIban(ours);
-  const clean = normalizeIban(read.replace(/[•·∙●]/g, "*"));
+  // banks mask the middle with *, X or dots
+  const clean = normalizeIban(read.replace(/[•·∙●Xx]/g, "*"));
   if (!clean.includes("*") && /^SA\d{22}$/.test(clean)) return clean === mine;
   const tail = clean.split("*").pop() ?? "";
   if (!/^\d{4,}$/.test(tail)) return null;
@@ -75,13 +76,14 @@ const refKey = (s: string | null | undefined) => (s ?? "").toUpperCase().replace
 export function transferFlags(read: TransferRead | null, typed: { amount: number; date: string; reference: string | null }, iban: string | null): TransferFlag[] {
   if (!read) return ["unreadable"];
   if (!read.is_receipt) return ["not_receipt"];
-  if (read.amount == null && read.date == null) return ["unreadable"];
   const out: TransferFlag[] = [];
   if (read.status === "pending" || read.status === "failed") out.push("not_successful");
-  if (read.amount != null && Math.abs(read.amount - typed.amount) > 0.5) out.push("amount_differs");
+  if (iban && ibanMatches(read.beneficiary_iban, iban) === false) out.push("iban_differs");
+  if (read.amount == null && read.date == null) return [...out, "unreadable"];
+  if (read.currency && read.currency !== "SAR") out.push("other_currency");
+  else if (read.amount != null && Math.abs(read.amount - typed.amount) > 0.5) out.push("amount_differs");
   if (read.date && read.date !== typed.date) out.push("date_differs");
   if (read.reference && typed.reference && refKey(read.reference) !== refKey(typed.reference)) out.push("reference_differs");
-  if (iban && ibanMatches(read.beneficiary_iban, iban) === false) out.push("iban_differs");
   return out;
 }
 
@@ -118,8 +120,22 @@ export type TransferProofItem = {
   read: Pick<TransferRead, "amount" | "date" | "reference" | "beneficiary_iban" | "beneficiary_name"> | null;
 };
 
-/** a receipt as the client sees it on his page */
-export type PortalTransferProof = { target: string; amount: number; date: string; reference: string | null; status: "pending" | "confirmed" | "rejected"; reason: string | null; created_at: string };
+/** a receipt as the client sees it on his page (named after its payment, also once paid) */
+export type PortalTransferProof = {
+  target: string; amount: number; date: string; reference: string | null; status: "pending" | "confirmed" | "rejected"; reason: string | null; created_at: string;
+  label?: string | null; kind?: "schedule" | "measurement" | "addendum" | null;
+  /** confirmed without recording: the money had been recorded already */
+  recorded?: boolean | null;
+};
+
+/** an AI reading that failed is kept as {failed: true} (it counts against the day's readings) */
+export const asRead = (v: unknown): TransferRead | null => (v && typeof v === "object" && !("failed" in v) ? (v as TransferRead) : null);
+
+/** pages in a PDF, roughly (page objects); a receipt is one or two pages — more is never sent to the AI */
+export function pdfPages(bytes: Uint8Array): number {
+  const text = new TextDecoder("latin1").decode(bytes);
+  return (text.match(/\/Type\s*\/Page(?![a-z])/g) ?? []).length;
+}
 
 /** the receipts of one payment row (contract payments by id, additional works as 'ad:<id>') */
 export const proofsFor = <T extends { target: string }>(proofs: T[], target: string | null | undefined) => (target ? proofs.filter((p) => p.target === target) : []);

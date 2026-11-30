@@ -132,6 +132,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
   const tm = useTranslations("maps");
   const tms = useTranslations("measure");
   const tk = useTranslations("contract");
+  const tt = useTranslations("transfers");
   const pins = visitPins(site, data.visits);
   const progress = overallProgress(data.stages);
   const final = data.stages.find((s) => s.is_final && s.status === "confirmed");
@@ -425,6 +426,16 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                     {data.canSeeMoney && p.paid > 0 && p.left > 0 && <p className="text-[12px] text-muted-foreground">{tk("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</p>}
                   </div>
                 ))}
+                {!!data.transferWaiting && (
+                  // confirmed on the contract's payments card (quotes.view), else on the collections page
+                  <Link
+                    href={data.canViewContract ? `${base}/contracts/${data.contract.number}#payments` : `${base}/reports`}
+                    className="justify-self-start rounded-xl bg-warning-soft/60 px-3 py-2 text-[13px] font-semibold hover:underline"
+                    data-testid="project-transfer-waiting"
+                  >
+                    {tt("waiting", { count: data.transferWaiting })}
+                  </Link>
+                )}
                 {data.canViewContract && (
                   <Link href={`${base}/contracts/${data.contract.number}#payments`} className="justify-self-start text-[13px] text-primary hover:underline">
                     {t("paymentsOnContract")}

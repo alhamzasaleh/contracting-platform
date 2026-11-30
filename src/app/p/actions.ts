@@ -13,7 +13,7 @@ import { runBackground } from "@/lib/background";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 import { readTransferReceipt, type TransferMedia } from "@/lib/ai/transfer";
-import { prefillFromRead, transferFlags, transferSendSchema, type TransferRead } from "@/lib/transfers";
+import { asRead, pdfPages, prefillFromRead, transferFlags, transferSendSchema, type TransferRead } from "@/lib/transfers";
 
 const acceptSchema = z
   .object({
@@ -338,7 +338,23 @@ async function receiptFile(fd: FormData): Promise<{ ok: true; bytes: Uint8Array;
   return { ok: true, bytes, type, hash: createHash("sha256").update(bytes).digest("hex") };
 }
 
-type TransferContext = { org_id: string; contract_id: string; iban: string | null; due: { target: string; amount: number }[]; read: TransferRead | null };
+type TransferContext = { org_id: string; contract_id: string; iban: string | null; due: { target: string; amount: number }[]; pending: number; allow_read: boolean; read: unknown };
+
+/** a PDF longer than a receipt (3 pages) is never sent to the AI */
+const MAX_AI_PAGES = 3;
+
+/**
+ * One AI reading of the file — only when the database allows it (something to pay, room for another
+ * receipt, ≤ 15 readings a day per contract). Kept a day by its hash (a failed one too: it counts).
+ */
+async function readOnce(number: string, token: string, file: { bytes: Uint8Array; type: TransferMedia; hash: string }, ctx: TransferContext): Promise<TransferRead | null> {
+  if (ctx.read) return asRead(ctx.read);
+  if (!ctx.allow_read) return null;
+  if (file.type === "application/pdf" && pdfPages(file.bytes) > MAX_AI_PAGES) return null;
+  const r = await readTransferReceipt(file.bytes, file.type);
+  await createAdminClient().rpc("portal_keep_transfer_read", { p_number: number, p_token: token, p_hash: file.hash, p_read: (r.ok ? r.read : { failed: true }) as unknown as Json });
+  return r.ok ? r.read : null;
+}
 
 /** Reads the receipt so the client's form is filled (amount, date, reference). Nothing is stored but the reading. */
 export async function readTransferPortal(fd: FormData): Promise<ActionResult<{ amount: number | null; date: string | null; reference: string | null }>> {
@@ -353,15 +369,8 @@ export async function readTransferPortal(fd: FormData): Promise<ActionResult<{ a
   const { data } = await admin.rpc("portal_transfer_context", { p_number: number, p_token: token, p_hash: file.hash });
   const ctx = data as unknown as TransferContext | null;
   if (!ctx) return { ok: false, error: "linkInvalid" };
-  let read = ctx.read;
-  if (!read) {
-    const r = await readTransferReceipt(file.bytes, file.type);
-    // no reading (AI off / failed): the client fills the form himself — never an error for him
-    if (!r.ok) return { ok: true, data: { amount: null, date: null, reference: null } };
-    read = r.read;
-    await admin.rpc("portal_keep_transfer_read", { p_number: number, p_token: token, p_hash: file.hash, p_read: read as unknown as Json });
-  }
-  return { ok: true, data: prefillFromRead(read) };
+  // no reading (AI off / failed / not allowed now): the client fills the form himself — never an error for him
+  return { ok: true, data: prefillFromRead(await readOnce(number, token, file, ctx)) };
 }
 
 /** Sends the receipt: stores the file, then the receipt (pending) — finance is told and confirms. */
@@ -380,12 +389,10 @@ export async function sendTransferPortal(fd: FormData): Promise<ActionResult> {
   const ctx = data as unknown as TransferContext | null;
   if (!ctx) return { ok: false, error: "linkInvalid" };
   if (!ctx.due.some((d) => d.target === v.target)) return { ok: false, error: "transferNothingDue" };
-  // the reading made when he chose the file (else read now; a failed reading is itself a flag)
-  let read = ctx.read;
-  if (!read) {
-    const r = await readTransferReceipt(file.bytes, file.type);
-    read = r.ok ? r.read : null;
-  }
+  // refused anyway: no AI reading spent on it
+  if (ctx.pending >= 5) return { ok: false, error: "transferTooMany" };
+  // the reading made when he chose the file (else read now; no reading is itself a flag)
+  const read = await readOnce(v.number, v.token, file, ctx);
   const flags = transferFlags(read, { amount: v.amount, date: v.date, reference: v.reference }, ctx.iban);
   const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : "jpg";
   const path = `${ctx.org_id}/${ctx.contract_id}/${randomUUID()}.${ext}`;
@@ -397,7 +404,7 @@ export async function sendTransferPortal(fd: FormData): Promise<ActionResult> {
   const ua = (await headers()).get("user-agent") ?? "";
   const { data: id, error } = await admin.rpc("portal_add_transfer_proof", {
     p_number: v.number, p_token: v.token, p_target: v.target, p_amount: v.amount, p_date: v.date, p_reference: v.reference,
-    p_path: path, p_type: file.type, p_ai: (read as unknown as Json) ?? null, p_flags: flags, p_ip: ip, p_user_agent: ua,
+    p_path: path, p_type: file.type, p_ai: (read as unknown as Json) ?? null, p_flags: flags, p_ip: ip, p_user_agent: ua, p_hash: file.hash,
   });
   if (error || !id) {
     // the receipt wasn't kept: its file goes too

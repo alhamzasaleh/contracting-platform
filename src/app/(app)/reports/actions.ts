@@ -111,6 +111,7 @@ export async function decideFromDashboard(input: unknown): Promise<ActionResult>
 function transferError(error: { code?: string; message?: string }): ActionResult<never> {
   if (error.code === "22023" && /not pending/.test(error.message ?? "")) return { ok: false, error: "transferDecided" };
   if (error.code === "22023" && /reason/.test(error.message ?? "")) return { ok: false, error: "transferReason" };
+  if (error.code === "22023" && /recorded since/.test(error.message ?? "")) return { ok: false, error: "transferRecordedSince" };
   const why = error.code === "22023" ? paymentRecordError(error.message ?? "") : null;
   if (why) return { ok: false, error: why };
   return fail(error, "transfer receipt");

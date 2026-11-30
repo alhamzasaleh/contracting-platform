@@ -35,15 +35,20 @@ async function acceptedContract(letter: string): Promise<Ctx> {
 }
 
 const path = (c: Ctx, ext = "jpg") => `${c.org}/${c.id}/${crypto.randomUUID()}.${ext}`;
-const add = (c: Ctx, letter: string, o: Partial<{ target: string; amount: number; date: string; reference: string | null; path: string; type: string; flags: string[] }> = {}) =>
+let fileNo = 0;
+const add = (c: Ctx, letter: string, o: Partial<{ target: string; amount: number; date: string; reference: string | null; path: string; type: string; flags: string[]; hash: string; aiRef: string | null }> = {}) =>
   as("service_role", (q) =>
     q<{ id: string | null }>(
-      "select public.portal_add_transfer_proof($1,$2,$3,$4,$5::date,$6,$7,$8,$9::jsonb,$10::text[],'1.1.1.1','ua') as id",
-      [c.number, tok(letter), o.target ?? c.payment, o.amount ?? 4000, o.date ?? new Date().toISOString().slice(0, 10), o.reference === undefined ? "FT123" : o.reference, o.path ?? path(c), o.type ?? "image/jpeg", JSON.stringify({ amount: 4000 }), o.flags ?? []],
+      "select public.portal_add_transfer_proof($1,$2,$3,$4,$5::date,$6,$7,$8,$9::jsonb,$10::text[],'1.1.1.1','ua',$11) as id",
+      [
+        c.number, tok(letter), o.target ?? c.payment, o.amount ?? 4000, o.date ?? new Date().toISOString().slice(0, 10), o.reference === undefined ? `FT${++fileNo}` : o.reference,
+        o.path ?? path(c), o.type ?? "image/jpeg", JSON.stringify({ amount: 4000, reference: o.aiRef ?? null }), o.flags ?? [], o.hash ?? hash(`file-${++fileNo}`),
+      ],
     ),
   ).then((r) => r.rows[0].id);
+const flagsOf = (id: string | null) => asAdmin((q) => q<{ flags: string[] }>("select flags from public.transfer_proofs where id = $1", [id])).then((r) => r.rows[0].flags.sort());
 const bank = (c: Ctx, letter: string) =>
-  as("service_role", (q) => q<{ b: { due: { target: string; amount: number }[]; proofs: { target: string; status: string; reason: string | null; amount: number }[] } }>("select public.portal_bank($1,$2) as b", [c.number, tok(letter)])).then((r) => r.rows[0].b);
+  as("service_role", (q) => q<{ b: { due: { target: string; amount: number }[]; proofs: { target: string; status: string; reason: string | null; amount: number; label: string; recorded: boolean | null }[] } }>("select public.portal_bank($1,$2) as b", [c.number, tok(letter)])).then((r) => r.rows[0].b);
 
 beforeAll(async () => {
   await resetDatabase();
@@ -74,7 +79,11 @@ describe("the client uploads a transfer receipt", () => {
     // the client sees it waiting on his page, next to the payment it is for
     const b = await bank(c, "a");
     expect(b.due[0].target).toBe(c.payment);
-    expect(b.proofs).toEqual([expect.objectContaining({ target: c.payment, status: "pending", amount: 4000, reason: null })]);
+    // named after its payment, also once that payment is paid and no longer due
+    expect(b.proofs).toEqual([expect.objectContaining({ target: c.payment, status: "pending", amount: 4000, reason: null, label: "عند التوقيع" })]);
+    // the client page's upload is written in the audit log as the client's own action
+    const audit = await asAdmin((q) => q<{ n: number }>("select count(*)::int as n from public.audit_log where action = 'client_transfer_proof' and record_id = $1", [id])).then((r) => r.rows[0].n);
+    expect(audit).toBe(1);
   });
 
   it("refused: a wrong token, a payment not asked for, a file outside the contract's folder, silly amounts and dates", async () => {
@@ -95,16 +104,48 @@ describe("the client uploads a transfer receipt", () => {
   it("only known flags are kept; a reference used on another receipt and an amount over what is left are flagged", async () => {
     const c = await acceptedContract("d");
     const first = await add(c, "d", { reference: "DUP-77", amount: 1000, flags: ["iban_differs", "<script>"] });
-    const second = await add(c, "d", { reference: " dup-77 ", amount: 9000 });
-    const r = await asAdmin((q) => q<{ id: string; flags: string[] }>("select id, flags from public.transfer_proofs where id = any($1::uuid[])", [[first, second]])).then((x) => x.rows);
-    expect(r.find((x) => x.id === first)!.flags).toEqual(["iban_differs"]);
-    expect(r.find((x) => x.id === second)!.flags.sort()).toEqual(["duplicate_reference", "over_due"]);
+    const second = await add(c, "d", { reference: " dup77 ", amount: 9000 });
+    expect(await flagsOf(first)).toEqual(["iban_differs"]);
+    // the same reference written another way (case, dashes, spaces) is the same transfer
+    expect(await flagsOf(second)).toEqual(["duplicate_reference", "over_due"]);
+  });
+
+  it("the same transfer can't pass twice unnoticed: same file, the AI's reference, a reference already recorded by hand", async () => {
+    const c = await acceptedContract("dd");
+    const h = hash("one-receipt-photo");
+    await add(c, "dd", { reference: null, hash: h, amount: 100 });
+    // the same photo again, the reference left blank: still caught by the file
+    expect(await flagsOf(await add(c, "dd", { reference: null, hash: h, amount: 100 }))).toEqual(["duplicate_file"]);
+    // blank typed reference, but the AI read one already on another receipt
+    await add(c, "dd", { reference: "RJ-5501", amount: 100 });
+    expect(await flagsOf(await add(c, "dd", { reference: null, aiRef: "RJ5501", amount: 100 }))).toEqual(["duplicate_reference"]);
+    // a reference finance recorded by hand on a receipt voucher
+    const other = await acceptedContract("de");
+    await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, 1000, 'transfer', 'ALINMA-9001')", [other.payment]));
+    expect(await flagsOf(await add(c, "dd", { reference: "alinma 9001", amount: 100 }))).toEqual(["duplicate_reference"]);
   });
 
   it("at most 5 receipts waiting per contract (a page can't flood finance)", async () => {
     const c = await acceptedContract("e");
     for (let i = 0; i < 5; i++) await add(c, "e", { reference: `R${i}` });
     await expectDenied(add(c, "e", { reference: "R9" }), /too many/);
+  });
+});
+
+describe("before reading a receipt (AI costs money; the page is public)", () => {
+  const ctx = (c: Ctx, letter: string) =>
+    as("service_role", (q) => q<{ x: { allow_read: boolean; pending: number } | null }>("select public.portal_transfer_context($1,$2,null) as x", [c.number, tok(letter)])).then((r) => r.rows[0].x);
+  it("only with something to pay, under 5 waiting, and at most 15 readings a day per contract", async () => {
+    const c = await acceptedContract("r");
+    expect((await ctx(c, "r"))!.allow_read).toBe(true);
+    for (let i = 0; i < 15; i++) {
+      await as("service_role", (q) => q("select public.portal_keep_transfer_read($1,$2,$3,'{\"failed\":true}'::jsonb)", [c.number, tok("r"), hash(`read-${i}`)]));
+    }
+    expect((await ctx(c, "r"))!.allow_read).toBe(false);
+    // nothing asked for: no reading at all
+    const p = await acceptedContract("s");
+    await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, 4000, 'transfer', null)", [p.payment]));
+    expect((await ctx(p, "s"))!.allow_read).toBe(false);
   });
 });
 
@@ -138,11 +179,24 @@ describe("staff check it", () => {
     const c = await acceptedContract("h");
     const id = await add(c, "h");
     await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, 4000, 'transfer', null)", [c.payment]));
-    // recording again would be refused (already paid) — closing it records nothing
-    await expectDenied(as({ userId: fin }, (q) => q("select public.confirm_transfer_proof($1, true, current_date, 4000, null)", [id])), /already paid/);
+    // recording again would be refused — closing it records nothing
+    await expectDenied(as({ userId: fin }, (q) => q("select public.confirm_transfer_proof($1, true, current_date, 4000, null)", [id])), /already paid|recorded since/);
     expect(await as({ userId: fin }, (q) => q<{ r: string }>("select public.confirm_transfer_proof($1, false, null, null, null) as r", [id])).then((r) => r.rows[0].r)).toBe("closed");
     const rv = await asAdmin((q) => q<{ n: number }>("select count(*)::int as n from public.client_receipts where payment_id = $1", [c.payment])).then((r) => r.rows[0].n);
     expect(rv).toBe(1);
+  });
+
+  it("money recorded on the payment after the receipt came: confirming is refused (it may be this transfer) — close it instead", async () => {
+    const c = await acceptedContract("hh");
+    const id = await add(c, "hh", { amount: 1000 });
+    // finance saw it in the bank and recorded it from the usual dialog; 3,000 still left on the payment
+    await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, 1000, 'transfer', null)", [c.payment]));
+    await expectDenied(as({ userId: fin }, (q) => q("select public.confirm_transfer_proof($1, true, current_date, 1000, null)", [id])), /recorded since/);
+    expect(await as({ userId: fin }, (q) => q<{ r: string }>("select public.confirm_transfer_proof($1, false, null, null, null) as r", [id])).then((r) => r.rows[0].r)).toBe("closed");
+    const paid = await asAdmin((q) => q<{ paid_amount: string }>("select paid_amount from public.contract_payments where id = $1", [c.payment])).then((r) => r.rows[0].paid_amount);
+    expect(paid).toBe("1000.00");
+    // the client sees it confirmed, recorded before
+    expect((await bank(c, "hh")).proofs[0]).toEqual(expect.objectContaining({ status: "confirmed", recorded: false }));
   });
 
   it("rejecting needs a reason the client reads; he can then upload another", async () => {
@@ -182,5 +236,27 @@ describe("staff check it", () => {
     } finally {
       await asAdmin((q) => q("update public.memberships set project_scope = 'all' where organization_id = $1 and user_id = $2", [org, fin]));
     }
+  });
+});
+
+describe("finance is told, and reminded", () => {
+  it("only members who can see the receipt (finance.manage with finance.view) are told", async () => {
+    const nofv = await createUser("966500009604");
+    await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role, permission_overrides) values ($1,$2,'finance','{\"grant\":[],\"deny\":[\"finance.view\"]}'::jsonb)", [org, nofv]));
+    const c = await acceptedContract("m");
+    await add(c, "m");
+    const told = await asAdmin((q) => q<{ user_id: string }>("select user_id from public.notifications where kind = 'transfer_proof' and params->>'number' = $1", [c.number])).then((r) => r.rows.map((x) => x.user_id));
+    expect(told).not.toContain(nofv);
+  });
+
+  it("a receipt waiting a day or more is reminded once per step (1, 3, 7 days)", async () => {
+    const c = await acceptedContract("w");
+    const id = await add(c, "w");
+    await asAdmin((q) => q("update public.transfer_proofs set created_at = now() - interval '26 hours' where id = $1", [id]));
+    await as("service_role", (q) => q("select public.run_transfer_reminders()"));
+    await as("service_role", (q) => q("select public.run_transfer_reminders()"));
+    const n = await asAdmin((q) => q<{ n: number }>("select count(*)::int as n from public.notifications where dedupe_key like $1 and user_id = $2", [`transfer_proof:${id}:%`, owner])).then((r) => r.rows[0].n);
+    expect(n).toBe(1);
+    await expectDenied(as({ userId: owner }, (q) => q("select public.run_transfer_reminders()")));
   });
 });

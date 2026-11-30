@@ -18,6 +18,7 @@ export default function P() {
       f={SAMPLE_FINANCE}
       base="/dev/preview"
       proofs={PROOFS}
+      hasBank
       actions={{ record: previewNoop, expected: previewNoop, request: previewNoop, transfer: { confirm: previewNoop, reject: previewNoop } }}
     />
   );

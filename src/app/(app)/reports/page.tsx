@@ -19,6 +19,7 @@ export default async function ReportsPage() {
       <ReportsView
         f={finance}
         proofs={proofs}
+        hasBank={!!session.organization.bank_iban}
         actions={{ record: recordPayment, expected: setExpectedDate, request: requestPayment, transfer: { confirm: confirmTransferProof, reject: rejectTransferProof } }}
       />
     </div>

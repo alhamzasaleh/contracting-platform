@@ -24,6 +24,8 @@ create table public.transfer_proofs (
   reference text check (char_length(reference) between 1 and 80),
   file_path text not null check (char_length(file_path) <= 200),
   file_type text not null check (file_type in ('image/jpeg', 'image/png', 'application/pdf')),
+  -- SHA-256 of the file: the same photo sent twice is flagged
+  file_hash text not null check (file_hash ~ '^[0-9a-f]{64}$'),
   ai jsonb check (ai is null or octet_length(ai::text) <= 8000),
   flags text[] not null default '{}',
   status text not null default 'pending' check (status in ('pending', 'confirmed', 'rejected')),
@@ -39,7 +41,15 @@ create table public.transfer_proofs (
   check ((payment_id is null) <> (addendum_id is null))
 );
 create index transfer_proofs_contract on public.transfer_proofs (contract_id, status);
-create index transfer_proofs_reference on public.transfer_proofs (organization_id, lower(reference)) where reference is not null;
+create index transfer_proofs_org on public.transfer_proofs (organization_id, status);
+
+-- a bank reference compared the way people write it (case, dashes and spaces don't matter)
+create or replace function private.ref_key(p text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$ select nullif(upper(regexp_replace(coalesce(p, ''), '[^A-Za-z0-9]', '', 'g')), '') $$;
 
 alter table public.transfer_proofs enable row level security;
 revoke all on public.transfer_proofs from anon, authenticated;
@@ -191,11 +201,16 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('label', d.label, 'amount', d.left_amount, 'kind', d.kind, 'target', d.target) order by d.ord, d.seq), '[]'::jsonb)
     into v_due
     from private.transfer_due(c.id) d;
+  -- each receipt names its payment (also once paid and no longer due)
   select coalesce(jsonb_agg(jsonb_build_object(
            'target', coalesce(t.payment_id::text, 'ad:' || t.addendum_id::text), 'amount', t.amount, 'date', t.transfer_date,
-           'reference', t.reference, 'status', t.status, 'reason', t.reject_reason, 'created_at', t.created_at) order by t.created_at desc), '[]'::jsonb)
+           'reference', t.reference, 'status', t.status, 'reason', t.reject_reason, 'recorded', t.recorded, 'created_at', t.created_at,
+           'label', coalesce(p.label, a.title), 'kind', case when t.addendum_id is not null then 'addendum' else coalesce(p.kind, 'schedule') end)
+           order by t.created_at desc), '[]'::jsonb)
     into v_proofs
-    from (select * from public.transfer_proofs where contract_id = c.id order by created_at desc limit 20) t;
+    from (select * from public.transfer_proofs where contract_id = c.id order by created_at desc limit 20) t
+    left join public.contract_payments p on p.id = t.payment_id
+    left join public.addenda a on a.id = t.addendum_id;
   return jsonb_build_object('bank_name', o.bank_name, 'account_name', o.bank_account_name, 'iban', o.bank_iban, 'due', v_due, 'proofs', v_proofs);
 end $$;
 revoke all on function public.portal_bank(text, text) from public, anon, authenticated;
@@ -214,6 +229,9 @@ declare
   v_link public.client_portal_links;
   c public.contracts;
   v_read jsonb;
+  v_pending int;
+  v_reads int;
+  v_due jsonb;
 begin
   v_link := private.portal_link(p_number, p_token);
   if v_link.id is null or v_link.contract_id is null then
@@ -228,10 +246,16 @@ begin
      where r.contract_id = c.id and r.file_hash = p_hash and r.created_at > now() - interval '1 day'
      order by r.created_at desc limit 1;
   end if;
+  v_pending := (select count(*) from public.transfer_proofs t where t.contract_id = c.id and t.status = 'pending');
+  v_reads := (select count(*) from public.transfer_reads r where r.contract_id = c.id and r.created_at > now() - interval '1 day');
+  v_due := (select coalesce(jsonb_agg(jsonb_build_object('target', d.target, 'amount', d.left_amount)), '[]'::jsonb) from private.transfer_due(c.id) d);
   return jsonb_build_object(
     'org_id', c.organization_id, 'contract_id', c.id,
     'iban', (select o.bank_iban from public.organizations o where o.id = c.organization_id),
-    'due', (select coalesce(jsonb_agg(jsonb_build_object('target', d.target, 'amount', d.left_amount)), '[]'::jsonb) from private.transfer_due(c.id) d),
+    'due', v_due, 'pending', v_pending,
+    -- an AI reading costs money and the page is public: only with something to pay, room for another
+    -- receipt, and at most 15 readings a day per contract (checked before reading, never after)
+    'allow_read', jsonb_array_length(v_due) > 0 and v_pending < 5 and v_reads < 15,
     'read', v_read);
 end $$;
 revoke all on function public.portal_transfer_context(text, text, text) from public, anon, authenticated;
@@ -257,9 +281,6 @@ begin
     return false;
   end if;
   delete from public.transfer_reads where created_at < now() - interval '1 day';
-  if (select count(*) from public.transfer_reads where contract_id = c.id) >= 50 then
-    return false;
-  end if;
   insert into public.transfer_reads (contract_id, file_hash, read) values (c.id, p_hash, p_read);
   return true;
 end $$;
@@ -270,7 +291,7 @@ grant execute on function public.portal_keep_transfer_read(text, text, text, jso
 -- the link isn't valid. Kept pending, finance.manage told.
 create or replace function public.portal_add_transfer_proof(
   p_number text, p_token text, p_target text, p_amount numeric, p_date date, p_reference text,
-  p_path text, p_type text, p_ai jsonb, p_flags text[], p_ip text, p_user_agent text)
+  p_path text, p_type text, p_ai jsonb, p_flags text[], p_ip text, p_user_agent text, p_hash text)
 returns uuid
 language plpgsql
 security definer
@@ -282,6 +303,7 @@ declare
   d record;
   v_today date := (now() at time zone 'Asia/Riyadh')::date;
   v_ref text := nullif(btrim(p_reference), '');
+  v_keys text[];
   v_flags text[];
   v_id uuid;
   v_client text;
@@ -302,7 +324,8 @@ begin
      or p_path is null
      or p_path !~ ('^' || c.organization_id::text || '/' || c.id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|pdf)$')
      or (p_ai is not null and octet_length(p_ai::text) > 8000)
-     or char_length(p_ip) > 64 then
+     or char_length(p_ip) > 64
+     or p_hash is null or p_hash !~ '^[0-9a-f]{64}$' then
     raise exception 'invalid receipt' using errcode = '22023';
   end if;
   select * into d from private.transfer_due(c.id) x where x.target = p_target;
@@ -314,29 +337,41 @@ begin
   end if;
   v_flags := array(
     select distinct f from unnest(coalesce(p_flags, '{}'::text[])) f
-     where f in ('not_receipt', 'unreadable', 'amount_differs', 'date_differs', 'reference_differs', 'iban_differs', 'not_successful')
+     where f in ('not_receipt', 'unreadable', 'amount_differs', 'date_differs', 'reference_differs', 'iban_differs', 'not_successful', 'other_currency')
      order by f);
-  if v_ref is not null and exists (
-       select 1 from public.transfer_proofs t
-        where t.organization_id = c.organization_id and lower(t.reference) = lower(v_ref) and t.status <> 'rejected') then
+  -- the same transfer used twice: the same file, or its reference (typed or read by the AI, written any
+  -- way) on another receipt that wasn't rejected, or on money already recorded (receipt vouchers)
+  if exists (select 1 from public.transfer_proofs t where t.organization_id = c.organization_id and t.file_hash = p_hash and t.status <> 'rejected') then
+    v_flags := array_append(v_flags, 'duplicate_file');
+  end if;
+  v_keys := array_remove(array[private.ref_key(v_ref), private.ref_key(p_ai ->> 'reference')], null);
+  if cardinality(v_keys) > 0 and (
+       exists (select 1 from public.transfer_proofs t
+                where t.organization_id = c.organization_id and t.status <> 'rejected'
+                  and (private.ref_key(t.reference) = any (v_keys) or private.ref_key(t.ai ->> 'reference') = any (v_keys)))
+    or exists (select 1 from public.client_receipts r where r.organization_id = c.organization_id and private.ref_key(r.reference) = any (v_keys))) then
     v_flags := array_append(v_flags, 'duplicate_reference');
   end if;
   if p_amount > d.left_amount + 0.005 then
     v_flags := array_append(v_flags, 'over_due');
   end if;
   insert into public.transfer_proofs (organization_id, contract_id, payment_id, addendum_id, amount, transfer_date, reference,
-                                      file_path, file_type, ai, flags, client_ip, client_user_agent)
+                                      file_path, file_type, file_hash, ai, flags, client_ip, client_user_agent)
   values (c.organization_id, c.id, d.payment_id, d.addendum_id, round(p_amount, 2), p_date, v_ref,
-          p_path, p_type, p_ai, v_flags, p_ip, left(p_user_agent, 400))
+          p_path, p_type, p_hash, p_ai, v_flags, p_ip, left(p_user_agent, 400))
   returning id into v_id;
+  -- the client's own action (the audit log shows «صفحة العميل», not a staff member)
+  insert into public.audit_log (organization_id, actor_id, action, table_name, record_id, after)
+  values (c.organization_id, null, 'client_transfer_proof', 'transfer_proofs', v_id::text,
+          jsonb_build_object('target', p_target, 'amount', round(p_amount, 2), 'transfer_date', p_date, 'reference', v_ref, 'flags', to_jsonb(v_flags)));
   select cl.name into v_client from public.clients cl where cl.id = c.client_id;
   perform private.notify(c.organization_id, 'finance.manage', 'transfer_proof',
     jsonb_build_object('number', c.number, 'client', v_client, 'label', d.label, 'amount', round(p_amount, 2), 'flagged', cardinality(v_flags) > 0),
-    '/contracts/' || c.number || '#payments', 'transfer_proof:' || v_id, c.id);
+    '/contracts/' || c.number || '#payments', 'transfer_proof:' || v_id, c.id, 'finance.view');
   return v_id;
 end $$;
-revoke all on function public.portal_add_transfer_proof(text, text, text, numeric, date, text, text, text, jsonb, text[], text, text) from public, anon, authenticated;
-grant execute on function public.portal_add_transfer_proof(text, text, text, numeric, date, text, text, text, jsonb, text[], text, text) to service_role;
+revoke all on function public.portal_add_transfer_proof(text, text, text, numeric, date, text, text, text, jsonb, text[], text, text, text) from public, anon, authenticated;
+grant execute on function public.portal_add_transfer_proof(text, text, text, numeric, date, text, text, text, jsonb, text[], text, text, text) to service_role;
 
 -- Finance confirms: records the money (the usual recording function, so every rule of it applies),
 -- or — p_record false — closes a receipt whose money was already recorded another way.
@@ -360,6 +395,13 @@ begin
     raise exception 'receipt not pending' using errcode = '22023';
   end if;
   if coalesce(p_record, false) then
+    -- money recorded on this payment after the receipt came may be this very transfer: never twice —
+    -- finance closes the receipt instead (or records another transfer from the usual dialog)
+    if exists (select 1 from public.client_receipts r
+                where r.created_at > t.created_at
+                  and ((t.payment_id is not null and r.payment_id = t.payment_id) or (t.addendum_id is not null and r.addendum_id = t.addendum_id))) then
+      raise exception 'money recorded since the receipt' using errcode = '22023';
+    end if;
     if t.payment_id is not null then
       v := public.record_client_payment(t.payment_id, p_paid_on, p_amount, 'transfer', coalesce(nullif(btrim(p_reference), ''), t.reference));
     else
@@ -405,3 +447,36 @@ begin
 end $$;
 revoke all on function public.reject_transfer_proof(uuid, text) from public, anon;
 grant execute on function public.reject_transfer_proof(uuid, text) to authenticated, service_role;
+
+-- A receipt left waiting is reminded to finance at 1, 3 and 7 days (daily job, service role).
+create or replace function public.run_transfer_reminders()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t record;
+  v_days int;
+  v_n int := 0;
+begin
+  for t in
+    select tp.*, c.number, cl.name as client_name, coalesce(p.label, a.title) as label
+      from public.transfer_proofs tp
+      join public.contracts c on c.id = tp.contract_id
+      left join public.clients cl on cl.id = c.client_id
+      left join public.contract_payments p on p.id = tp.payment_id
+      left join public.addenda a on a.id = tp.addendum_id
+     where tp.status = 'pending' and tp.created_at < now() - interval '1 day'
+  loop
+    v_days := floor(extract(epoch from now() - t.created_at) / 86400)::int;
+    v_days := case when v_days >= 7 then 7 when v_days >= 3 then 3 else 1 end;
+    perform private.notify(t.organization_id, 'finance.manage', 'transfer_proof',
+      jsonb_build_object('number', t.number, 'client', t.client_name, 'label', t.label, 'amount', t.amount, 'waiting', v_days),
+      '/contracts/' || t.number || '#payments', 'transfer_proof:' || t.id || ':' || v_days, t.contract_id, 'finance.view');
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $$;
+revoke all on function public.run_transfer_reminders() from public, anon, authenticated;
+grant execute on function public.run_transfer_reminders() to service_role;

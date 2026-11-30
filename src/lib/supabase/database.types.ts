@@ -916,6 +916,7 @@ export type TransferProofRow = {
   reference: string | null;
   file_path: string;
   file_type: string;
+  file_hash: string;
   ai: Json | null;
   flags: string[];
   status: "pending" | "confirmed" | "rejected";
@@ -1064,11 +1065,12 @@ export type Database = {
       portal_transfer_context: { Args: { p_number: string; p_token: string; p_hash: string | null }; Returns: Json };
       portal_keep_transfer_read: { Args: { p_number: string; p_token: string; p_hash: string; p_read: Json }; Returns: boolean };
       portal_add_transfer_proof: {
-        Args: { p_number: string; p_token: string; p_target: string; p_amount: number; p_date: string; p_reference: string | null; p_path: string; p_type: string; p_ai: Json | null; p_flags: string[]; p_ip: string; p_user_agent: string };
+        Args: { p_number: string; p_token: string; p_target: string; p_amount: number; p_date: string; p_reference: string | null; p_path: string; p_type: string; p_ai: Json | null; p_flags: string[]; p_ip: string; p_user_agent: string; p_hash: string };
         Returns: string | null;
       };
       confirm_transfer_proof: { Args: { p_id: string; p_record: boolean; p_paid_on: string | null; p_amount: number | null; p_reference: string | null }; Returns: string };
       reject_transfer_proof: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      run_transfer_reminders: { Args: Record<string, never>; Returns: number };
       background_hook_config: { Args: { p_url: string | null }; Returns: string | null };
       claim_deliveries: { Args: { p_channel: "whatsapp" | "push"; p_limit: number }; Returns: NotificationDeliveryRow[] };
       claim_client_messages: { Args: { p_limit: number }; Returns: ClientMessageRow[] };
