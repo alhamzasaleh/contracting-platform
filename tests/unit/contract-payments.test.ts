@@ -78,8 +78,8 @@ describe("unpaid supplier invoices in the cash flow", () => {
       { number: "PO-2", total: 50, status: "recorded", recorded_at: "2026-11-20T08:00:00Z" },
       { number: "PO-3", total: 70, status: "pending_approval", recorded_at: null },
     ];
-    expect(supplierOwed(rows, "2026-11-15").map((x) => x.label)).toEqual(["PO-2"]);
-    expect(supplierOwed(rows, null).map((x) => x.label)).toEqual(["PO-1", "PO-2"]);
+    // the balances follow recorded payments now: an unpaid invoice is owed whenever it was recorded
+    expect(supplierOwed(rows).map((x) => x.label)).toEqual(["PO-1", "PO-2"]);
   });
 });
 

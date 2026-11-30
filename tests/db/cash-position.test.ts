@@ -83,6 +83,47 @@ describe("cash_movements", () => {
   });
 });
 
+describe("salaries, advances, a purchase paid while waiting, petty returns", () => {
+  let emp: string;
+  beforeAll(async () => {
+    await as({ userId: owner }, async (q) => {
+      emp = (await q<{ id: string }>("insert into public.employees (organization_id, full_name, nationality, job_title, phone, basic_salary) values ($1,'موظف','saudi','painter','966512340000',5000) returning id", [org])).rows[0].id;
+      await q("insert into public.employee_advances (organization_id, employee_id, given_on, amount) values ($1,$2,current_date,700)", [org, emp]);
+      await q("update public.pricing_settings set purchase_approval_limit = 100 where organization_id = $1", [org]).catch(() => undefined);
+      await q("insert into public.pricing_settings (organization_id, purchase_approval_limit) values ($1, 100) on conflict (organization_id) do update set purchase_approval_limit = 100", [org]);
+    });
+    await as({ userId: fin }, async (q) => {
+      const p = (await q<{ id: string }>("insert into public.purchases (organization_id, supplier_name, invoice_date, subtotal, vat, total) values ($1,'مورد',current_date,900,0,900) returning id", [org])).rows[0].id;
+      await q("insert into public.purchase_lines (organization_id, purchase_id, seq, kind, description, quantity, unit_price, amount) values ($1,$2,1,'expense','بند',1,900,900)", [org, p]);
+      await q("select public.submit_purchase_paid($1, (now() at time zone 'Asia/Riyadh')::date, 'bank')", [p]);
+      const acc = (await q<{ id: string }>("select id from public.petty_cash_accounts where organization_id = $1 limit 1", [org])).rows[0].id;
+      await q("insert into public.petty_cash_entries (organization_id, account_id, kind, amount, description) values ($1,$2,'return',100,'رجوع')", [org, acc]);
+    });
+  });
+  it("an advance leaves the bank (hr.view sees it as such)", async () => {
+    const m = await moves(owner);
+    expect(m.find((x) => x.kind === "advance")).toMatchObject({ account: "bank", amount: "-700.00" });
+  });
+  it("without hr.view salaries and advances count but read «other», no month", async () => {
+    // the restricted finance user: no hr.view
+    await asAdmin((q) => q(`update public.memberships set permission_overrides = '{"grant":[],"deny":["hr.view"]}' where organization_id = $1 and user_id = $2`, [org, restricted]));
+    const m = await moves(restricted);
+    expect(m.some((x) => x.kind === "advance" || x.kind === "payroll")).toBe(false);
+    expect(m.find((x) => x.kind === "other")).toMatchObject({ account: "bank", amount: "-700.00", number: null });
+  });
+  it("«paid now» waiting for approval already left the box / bank; approving doesn't count it twice", async () => {
+    const before = (await moves(fin)).filter((x) => x.kind === "purchase" && x.amount === "-900.00");
+    expect(before).toHaveLength(1);
+    expect(before[0].account).toBe("bank");
+    await as({ userId: owner }, (q) => q("update public.approvals set status = 'approved' where entity = 'purchase' and status = 'pending'"));
+    expect((await moves(fin)).filter((x) => x.kind === "purchase" && x.amount === "-900.00")).toHaveLength(1);
+  });
+  it("a petty-cash return goes back from the box to the bank", async () => {
+    const m = await moves(fin);
+    expect(m.filter((x) => x.kind === "petty_return").map((x) => [x.account, Number(x.amount)]).sort()).toEqual([["bank", 100], ["cash", -100]]);
+  });
+});
+
 describe("box balance setting", () => {
   it("finance keeps the box's balance and day next to the bank's", async () => {
     await as({ userId: fin }, (q) => q("insert into public.finance_settings (organization_id, cash_balance, cash_balance_on, box_balance, box_balance_on) values ($1, 50000, current_date - 1, 2000, current_date - 1) on conflict (organization_id) do update set box_balance = 2000, box_balance_on = current_date - 1", [org]));

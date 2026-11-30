@@ -286,6 +286,7 @@
     "update": "Updated",
     "delete": "Deleted",
     "tables": {
+      "finance_settings": "Balances and payday",
       "organizations": "Company details",
       "memberships": "Membership",
       "member_invitations": "Invitation",
@@ -316,6 +317,13 @@
       "services": "Services"
     },
     "fields": {
+      "cash_balance": "Bank balance",
+      "cash_balance_on": "Bank balance date",
+      "box_balance": "Box balance",
+      "box_balance_on": "Box balance date",
+      "payday": "Payday",
+      "pay_now_on": "Paid-now date",
+      "pay_now_from": "Paid now from",
       "valid_until": "Valid until",
       "alias": "Supplier's name",
       "alias_key": "Name key",
@@ -2775,6 +2783,10 @@
     "move_petty_topup": "Petty-cash top-up",
     "move_petty_return": "Petty-cash return",
     "move_petty_expense": "Petty-cash expense",
+    "computedNow": "The app computes {amount} now. Change it only if the statement or the count says otherwise.",
+    "unboxed": "The total leaves out cash movements after the bank's day: {inflow} in, {outflow} out.",
+    "move_advance": "Employee advance",
+    "move_other": "Other payments (salaries or advances)",
     "editCash": "Update balance",
     "editCashHint": "Enter the bank balance from the statement, the box after counting it, and the payday. After that every receipt and payment recorded in the app updates both by itself.",
     "bankBalance": "Bank balance",

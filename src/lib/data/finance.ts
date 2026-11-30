@@ -39,7 +39,7 @@ export type OwnerFinance = {
   /** signs the ready WhatsApp messages */
   orgName?: string;
   /** bank and box: the typed balance + what came in − what went out after its day (`cashPosition`) */
-  cash: { payday: number; total: number; bank: CashView; box: CashView | null };
+  cash: { payday: number; total: number; bank: CashView; box: CashView | null; unboxed: { inflow: number; outflow: number } | null };
   kpis: { outstanding: number; collectedMonth: number; dueSoon: number; activeProjects: number; payroll: number };
   forecast: ForecastWeek[];
   receivables: { client: string; outstanding: number; paid: number; total: number }[];
@@ -141,7 +141,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       ? Promise.all([
           supabase.from("subcontractor_work").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_payments").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
-          supabase.from("purchases").select("number, total, status, recorded_at").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)").limit(5000),
+          supabase.from("purchases").select("number, total, status, recorded_at, pay_now_on").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)").limit(5000),
           supabase.from("petty_cash_entries").select("account_id, kind, amount").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_agreements").select("id, subcontractor_id").eq("organization_id", orgId).limit(20000),
         ])
@@ -235,13 +235,15 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     const subsDue = [...owedBySub.values()].reduce((a, v) => a + Math.max(0, v), 0);
     if (subsDue > 0.005) outflows.push({ date: today, amount: r2(subsDue), label: "subcontractors", kind: "subcontractors" });
     // waiting for approval, and recorded but the supplier not paid yet (owed now — after the balance date)
-    for (const p of pending ?? []) if (p.status === "pending_approval") outflows.push({ date: today, amount: n(p.total), label: p.number, kind: "purchase" });
-    for (const p of supplierOwed(pending ?? [], settings?.cash_balance_on ?? null)) outflows.push({ date: today, amount: p.amount, label: p.label, kind: "supplier_unpaid" });
+    // («paid now» ones already left the bank / box: they are in the balances, not owed)
+    for (const p of pending ?? []) if (p.status === "pending_approval" && !p.pay_now_on) outflows.push({ date: today, amount: n(p.total), label: p.number, kind: "purchase" });
+    for (const p of supplierOwed(pending ?? [])) outflows.push({ date: today, amount: p.amount, label: p.label, kind: "supplier_unpaid" });
     // a holder who fronted money (negative petty cash) is reimbursed now
     const byAccount = new Map<string, number>();
     for (const e of petty ?? []) byAccount.set(e.account_id, (byAccount.get(e.account_id) ?? 0) + (e.kind === "topup" ? n(e.amount) : -n(e.amount)));
     const owed = [...byAccount.values()].filter((b) => b < 0).reduce((s, b) => s - b, 0);
-    if (owed > 0.005) outflows.push({ date: today, amount: r2(owed), label: "petty", kind: "petty" });
+    // with a box balance the expenses are already out of the box (the custody is part of it): not twice
+    if (owed > 0.005 && !settings?.box_balance_on) outflows.push({ date: today, amount: r2(owed), label: "petty", kind: "petty" });
   }
   // a due reward is paid now; an expected one when its contract's last payment comes in (it becomes due then)
   // what is left of each reward (a measurement may have raised one already paid in part)
@@ -329,7 +331,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   return {
     today,
     orgName: session.organization.name,
-    cash: { payday, total: position.total, bank: view(position.bank), box: position.box ? view(position.box) : null },
+    cash: { payday, total: position.total, bank: view(position.bank), box: position.box ? view(position.box) : null, unboxed: position.unboxed },
     kpis: {
       outstanding: r2([...byClient.values()].reduce((s, x) => s + x.outstanding, 0)),
       collectedMonth: r2((monthReceipts ?? []).reduce((s, r) => s + n(r.amount), 0)),

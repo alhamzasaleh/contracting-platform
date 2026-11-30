@@ -286,6 +286,7 @@
     "update": "تعديل",
     "delete": "حذف",
     "tables": {
+      "finance_settings": "الرصيد ويوم الرواتب",
       "organizations": "بيانات الشركة",
       "memberships": "عضوية",
       "member_invitations": "دعوة",
@@ -316,6 +317,13 @@
       "services": "الخدمات"
     },
     "fields": {
+      "cash_balance": "رصيد البنك",
+      "cash_balance_on": "تاريخ رصيد البنك",
+      "box_balance": "رصيد الصندوق",
+      "box_balance_on": "تاريخ رصيد الصندوق",
+      "payday": "يوم صرف الرواتب",
+      "pay_now_on": "تاريخ الدفع عند التسجيل",
+      "pay_now_from": "الدفع عند التسجيل من",
       "valid_until": "صالح حتى",
       "alias": "اسم المورد",
       "alias_key": "مفتاح الاسم",
@@ -2775,6 +2783,10 @@
     "move_petty_topup": "تعبئة عهدة",
     "move_petty_return": "رجوع من عهدة",
     "move_petty_expense": "مصروف من عهدة",
+    "computedNow": "النظام يحسبه الحين {amount}. غيّر الرقم بس إذا كشف البنك أو العدّ يقول غير كذا.",
+    "unboxed": "المجموع ما يشمل حركات نقدية بعد تاريخ البنك: دخل {inflow} وطلع {outflow}.",
+    "move_advance": "سلفة موظف",
+    "move_other": "مدفوعات أخرى (رواتب أو سلف)",
     "editCash": "تحديث الرصيد",
     "editCashHint": "اكتب رصيد البنك من الكشف، ورصيد الصندوق بعد ما تعدّه، ويوم صرف الرواتب. بعدها كل قبض ودفع ينسجل بالنظام يحدّث الرصيدين لحاله.",
     "bankBalance": "رصيد البنك",

@@ -38,6 +38,14 @@ describe("cashPosition", () => {
   });
 });
 
+describe("unboxed cash", () => {
+  it("before the box is entered its movements are summed apart (so the total says what it leaves out)", () => {
+    const p = cashPosition({ bank: { amount: 50000, on: "2026-11-10" }, box: null }, moves);
+    expect(p.unboxed).toEqual({ inflow: 1800, outflow: 650 });
+    expect(cashPosition({ bank: { amount: 1, on: "2026-11-10" }, box: { amount: 0, on: "2026-11-10" } }, moves).unboxed).toBeNull();
+  });
+});
+
 describe("moveHref", () => {
   const all = { purchases: true, finance: true, hr: true, projects: true };
   it("each movement opens its document, only with that page's permission", () => {
@@ -47,7 +55,9 @@ describe("moveHref", () => {
     expect(moveHref(m("2026-11-11", "bank", -1, "subcontractor", "SP-2026-001"), all)).toBe("/print/sub-payments/SP-2026-001");
     expect(moveHref(m("2026-11-11", "bank", -1, "reward", "PV-2026-001"), all)).toBe("/print/payment-vouchers/PV-2026-001");
     expect(moveHref(m("2026-11-11", "bank", -1, "refund", "MS-2026-001"), all)).toBe("/print/measurements/MS-2026-001");
-    expect(moveHref(m("2026-11-11", "bank", -1, "payroll", "2026-11"), all)).toBe("/team/payroll");
+    expect(moveHref(m("2026-11-11", "bank", -1, "payroll", "2026-11"), all)).toBe("/print/payroll/2026-11");
+    expect(moveHref(m("2026-11-11", "bank", -1, "advance", null), all)).toBe("/team/payroll");
+    expect(moveHref(m("2026-11-11", "bank", -1, "other", null), all)).toBeNull();
     expect(moveHref(m("2026-11-11", "bank", -1, "payroll", "2026-11"), { ...all, hr: false })).toBeNull();
     expect(moveHref(m("2026-11-11", "cash", -1, "petty_expense"), all)).toBe("/purchases/petty-cash");
     // a hidden project's document: no number, no link

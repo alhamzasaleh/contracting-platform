@@ -7,11 +7,12 @@
  */
 
 export type CashAccount = "bank" | "cash";
-export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "petty_topup" | "petty_return" | "petty_expense";
+export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense";
 /** one recorded movement: + in, − out; `number` is null when the viewer can't see its project */
 export type CashMove = { day: string; account: CashAccount; amount: number; kind: CashMoveKind; number: string | null };
 export type CashSide = { opening: number; on: string; inflow: number; outflow: number; now: number; moves: CashMove[] };
-export type CashPosition = { bank: CashSide; box: CashSide | null; total: number };
+/** `unboxed`: before the box's balance is entered, its movements since the bank's day (left out of the total — said, never silent) */
+export type CashPosition = { bank: CashSide; box: CashSide | null; total: number; unboxed: { inflow: number; outflow: number } | null };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -26,7 +27,9 @@ function side(account: CashAccount, typed: { amount: number; on: string }, moves
 export function cashPosition(typed: { bank: { amount: number; on: string }; box: { amount: number; on: string } | null }, moves: readonly CashMove[]): CashPosition {
   const bank = side("bank", typed.bank, moves);
   const box = typed.box ? side("cash", typed.box, moves) : null;
-  return { bank, box, total: r2(bank.now + (box?.now ?? 0)) };
+  const loose = typed.box ? null : side("cash", { amount: 0, on: typed.bank.on }, moves);
+  const unboxed = loose && loose.moves.length ? { inflow: loose.inflow, outflow: loose.outflow } : null;
+  return { bank, box, total: r2(bank.now + (box?.now ?? 0)), unboxed };
 }
 
 /** Where a movement opens, for this viewer (the page's own permission), else nothing. */
@@ -44,7 +47,11 @@ export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolea
     case "refund":
       return n && can.projects ? `/print/measurements/${n}` : null;
     case "payroll":
+      return can.hr && n ? `/print/payroll/${n}` : null;
+    case "advance":
       return can.hr ? "/team/payroll" : null;
+    case "other":
+      return null;
     case "petty_topup":
     case "petty_return":
     case "petty_expense":

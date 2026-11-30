@@ -15,7 +15,7 @@ import type { ActionResult } from "@/lib/actions";
 import type { OwnerFinance } from "@/lib/data/finance";
 import { projectHref, type AgeBucket } from "@/lib/finance";
 import { toNumber } from "@/lib/validation/numbers";
-import { cn } from "@/lib/utils";
+import { cn, ltr } from "@/lib/utils";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const item = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease } } };
@@ -87,7 +87,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
             <PartnerRewards f={f} base={base} />
           </div>
         </div>
-        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
+        <aside className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
           <div className="order-2 min-w-0 xl:order-none">
             <Approvals f={f} decide={actions?.decide} base={base} />
           </div>
@@ -98,7 +98,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
             <Attention f={f} base={base} />
           </div>
           {aside && <div className="order-4 min-w-0 xl:order-none">{aside}</div>}
-        </div>
+        </aside>
       </div>
     </>
   );
@@ -184,6 +184,7 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
 /** Bank and box today: the balance typed (end of its day) + what came in − what went out after it, each movement linked. */
 function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEdit?: () => void }) {
   const t = useTranslations("finance");
+  const { fmt } = useFormatter();
   return (
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       <CashTile title={t("bankNow")} side={f.cash.bank} base={base} />
@@ -193,6 +194,9 @@ function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEd
         <div className="grid content-start gap-2 rounded-xl bg-surface-sunken/60 p-3 text-[13px]">
           <p className="font-bold">{t("boxNow")}</p>
           <p className="text-muted-foreground">{t("boxNotSet")}</p>
+          {f.cash.unboxed && (
+            <p className="text-warning-foreground">{t("unboxed", { inflow: fmt.money(f.cash.unboxed.inflow), outflow: fmt.money(f.cash.unboxed.outflow) })}</p>
+          )}
           {onEdit && (
             <Button size="sm" variant="secondary" className="justify-self-start" onClick={onEdit}>
               <Pencil /> {t("boxSet")}
@@ -231,7 +235,7 @@ function CashTile({ title, side, base }: { title: string; side: OwnerFinance["ca
       {open && (
         <ul className="mt-1 grid gap-1 border-t border-border pt-2">
           {side.moves.map((m, i) => {
-            const label = t(`move_${m.kind}` as "move_receipt", { number: m.number ?? "" });
+            const label = t(`move_${m.kind}` as "move_receipt", { number: m.number ? ltr(m.number) : "" });
             return (
               <li key={i} className="flex justify-between gap-2">
                 <span className="min-w-0">
@@ -258,12 +262,17 @@ function CashTile({ title, side, base }: { title: string; side: OwnerFinance["ca
 function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void; save?: FinanceActions["saveCash"] }) {
   const t = useTranslations("finance");
   const { run, pending } = useActionRunner();
-  // what the app thinks is there now: the owner corrects it from the statement / by counting
-  const [bank, setBank] = React.useState(String(f.cash.bank.now));
-  const [bankOn, setBankOn] = React.useState(f.today);
-  const [box, setBox] = React.useState(f.cash.box ? String(f.cash.box.now) : "");
-  const [boxOn, setBoxOn] = React.useState(f.today);
+  // the balances as typed (end of their day) — never today's computed figure: saving them again (e.g. only the
+  // payday) must not move their day, or movements recorded later that day would be lost. A new amount takes
+  // today's end as its day unless the owner picks one; the computed figure is shown as the hint to copy.
+  const [bank, setBank] = React.useState(String(f.cash.bank.opening));
+  const [bankOn, setBankOn] = React.useState(f.cash.bank.on);
+  const [bankDay, setBankDay] = React.useState(false);
+  const [box, setBox] = React.useState(f.cash.box ? String(f.cash.box.opening) : "");
+  const [boxOn, setBoxOn] = React.useState(f.cash.box?.on ?? f.today);
+  const [boxDay, setBoxDay] = React.useState(false);
   const [payday, setPayday] = React.useState(String(f.cash.payday));
+  const { fmt } = useFormatter();
   const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
   const boxTyped = box.trim() !== "";
   return (
@@ -289,19 +298,52 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
       }
     >
       <div className="field-row grid gap-3 sm:grid-cols-2">
-        <Field id="cash-b" label={t("bankBalance")}>
-          <NumberInput value={bank} onChange={(e) => setBank(e.target.value)} />
+        <Field id="cash-b" label={t("bankBalance")} hint={t("computedNow", { amount: fmt.money(f.cash.bank.now) })}>
+          <NumberInput
+            value={bank}
+            onChange={(e) => {
+              setBank(e.target.value);
+              if (!bankDay) setBankOn(f.today);
+            }}
+          />
         </Field>
         <Field id="cash-d" label={t("balanceDate")} hint={t("endOfDay")}>
-          <Input id="cash-d" type="date" value={bankOn} max={f.today} onChange={(e) => setBankOn(e.target.value)} dir="ltr" />
+          <Input
+            id="cash-d"
+            type="date"
+            value={bankOn}
+            max={f.today}
+            onChange={(e) => {
+              setBankDay(true);
+              setBankOn(e.target.value);
+            }}
+            dir="ltr"
+          />
         </Field>
       </div>
       <div className="field-row grid gap-3 sm:grid-cols-2">
-        <Field id="cash-x" label={t("boxBalance")} hint={t("boxHint")} optional={t("optional")}>
-          <NumberInput value={box} onChange={(e) => setBox(e.target.value)} />
+        <Field id="cash-x" label={t("boxBalance")} hint={f.cash.box ? t("computedNow", { amount: fmt.money(f.cash.box.now) }) : t("boxHint")} optional={t("optional")}>
+          <NumberInput
+            value={box}
+            onChange={(e) => {
+              setBox(e.target.value);
+              if (!boxDay) setBoxOn(f.today);
+            }}
+          />
         </Field>
         <Field id="cash-xd" label={t("balanceDate")} hint={t("endOfDay")}>
-          <Input id="cash-xd" type="date" value={boxOn} max={f.today} disabled={!boxTyped} onChange={(e) => setBoxOn(e.target.value)} dir="ltr" />
+          <Input
+            id="cash-xd"
+            type="date"
+            value={boxOn}
+            max={f.today}
+            disabled={!boxTyped}
+            onChange={(e) => {
+              setBoxDay(true);
+              setBoxOn(e.target.value);
+            }}
+            dir="ltr"
+          />
         </Field>
       </div>
       <Field id="cash-p" label={t("payday")} hint={t("paydayHint")}>

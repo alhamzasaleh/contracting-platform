@@ -10,6 +10,10 @@
 --   success-partner reward vouchers   − bank, or − cash
 --   measurement refunds to clients    − bank, or − cash
 --   payroll runs paid                 − bank (net of the run)
+--   employee advances given           − bank
+--   (salaries and advances read «other», with no month, for a viewer without hr.view)
+--   a purchase «paid now» still waiting for approval: − its chosen account on its chosen day
+--   (approving writes the same day and account into paid_on / paid_from — never counted twice)
 --   petty cash: top-up bank → box, return box → bank, expense − box  (as Qoyod books them)
 -- finance.view only; a movement of a project the viewer can't see still counts, without its number.
 -- Non-destructive: two nullable columns + one function.
@@ -27,6 +31,8 @@ stable
 security definer
 set search_path = ''
 as $$
+declare
+  v_hr boolean := private.has_permission(p_org, 'hr.view');
 begin
   if not private.has_permission(p_org, 'finance.view') then
     raise exception 'not allowed' using errcode = '42501';
@@ -37,10 +43,12 @@ begin
   from public.client_receipts r
   where r.organization_id = p_org and r.paid_on > p_since
   union all
-  select p.paid_on, p.paid_from, -p.total, 'purchase',
+  select coalesce(p.paid_on, p.pay_now_on), coalesce(p.paid_from, p.pay_now_from), -p.total, 'purchase',
          case when p.contract_id is null or private.can_access_contract(p_org, p.contract_id) then p.number end
   from public.purchases p
-  where p.organization_id = p_org and p.paid_on is not null and p.paid_on > p_since
+  where p.organization_id = p_org
+    and (p.paid_on is not null or (p.status = 'pending_approval' and p.pay_now_on is not null))
+    and coalesce(p.paid_on, p.pay_now_on) > p_since
   union all
   select s.paid_on, case when s.method = 'cash' then 'cash' else 'bank' end, -s.amount, 'subcontractor',
          case when private.can_access_contract(p_org, a.contract_id) then s.number end
@@ -53,15 +61,20 @@ begin
   from public.commission_payments v
   where v.organization_id = p_org and v.paid_on > p_since
   union all
-  select (m.refunded_at at time zone 'Asia/Riyadh')::date, case when m.refunded_method = 'cash' then 'cash' else 'bank' end, -m.credit_amount, 'refund',
+  select m.refunded_at, case when m.refunded_method = 'cash' then 'cash' else 'bank' end, -m.credit_amount, 'refund',
          case when private.can_access_contract(p_org, m.contract_id) then m.number end
   from public.contract_measurements m
   where m.organization_id = p_org and m.refunded_at is not null and m.credit_amount > 0
-    and (m.refunded_at at time zone 'Asia/Riyadh')::date > p_since
+    and m.refunded_at > p_since
   union all
-  select pr.paid_on, 'bank', -coalesce((select sum(l.net) from public.payroll_lines l where l.run_id = pr.id), 0), 'payroll', to_char(pr.month, 'YYYY-MM')
+  select pr.paid_on, 'bank', -coalesce((select sum(l.net) from public.payroll_lines l where l.run_id = pr.id), 0),
+         case when v_hr then 'payroll' else 'other' end, case when v_hr then to_char(pr.month, 'YYYY-MM') end
   from public.payroll_runs pr
   where pr.organization_id = p_org and pr.status = 'paid' and pr.paid_on is not null and pr.paid_on > p_since
+  union all
+  select a.given_on, 'bank', -a.amount, case when v_hr then 'advance' else 'other' end, null::text
+  from public.employee_advances a
+  where a.organization_id = p_org and a.given_on > p_since
   union all
   select e.entry_date, x.account,
          case
