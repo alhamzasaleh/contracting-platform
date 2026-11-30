@@ -1,7 +1,7 @@
 "use server";
 
 import { clientIdNumber } from "@/lib/validation/national-id";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
@@ -11,6 +11,9 @@ import { quoteDecisionError } from "@/lib/portal-flow";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { runBackground } from "@/lib/background";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/supabase/database.types";
+import { readTransferReceipt, type TransferMedia } from "@/lib/ai/transfer";
+import { prefillFromRead, transferFlags, transferSendSchema, type TransferRead } from "@/lib/transfers";
 
 const acceptSchema = z
   .object({
@@ -309,4 +312,102 @@ export async function answerMeasurementPortal(input: unknown): Promise<ActionRes
   }
   if (data) after(runBackground);
   return data ? { ok: true } : { ok: false, error: "linkInvalid" };
+}
+
+// --- Transfer receipts (owner, Nov 2026) --------------------------------------------------------
+// The client uploads the bank's receipt for a payment asked for. «read» fills his form (AI); «send»
+// stores the file and the receipt for finance to confirm — it never records the money by itself.
+
+const MAX_RECEIPT = 4 * 1024 * 1024;
+
+/** the file's own bytes decide its type (never the name or the browser's claim) */
+function receiptType(b: Uint8Array): TransferMedia | null {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d) return "application/pdf";
+  return null;
+}
+
+async function receiptFile(fd: FormData): Promise<{ ok: true; bytes: Uint8Array; type: TransferMedia; hash: string } | { ok: false; error: string }> {
+  const f = fd.get("file");
+  if (!(f instanceof File) || f.size === 0) return { ok: false, error: "invalid" };
+  if (f.size > MAX_RECEIPT) return { ok: false, error: "fileTooLarge" };
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const type = receiptType(bytes);
+  if (!type) return { ok: false, error: "fileType" };
+  return { ok: true, bytes, type, hash: createHash("sha256").update(bytes).digest("hex") };
+}
+
+type TransferContext = { org_id: string; contract_id: string; iban: string | null; due: { target: string; amount: number }[]; read: TransferRead | null };
+
+/** Reads the receipt so the client's form is filled (amount, date, reference). Nothing is stored but the reading. */
+export async function readTransferPortal(fd: FormData): Promise<ActionResult<{ amount: number | null; date: string | null; reference: string | null }>> {
+  const number = String(fd.get("number") ?? "");
+  const token = String(fd.get("token") ?? "");
+  if (!NUMBER_RE.test(number) || !TOKEN_RE.test(token)) return { ok: false, error: "invalid" };
+  const ip = await clientIp();
+  if ((await rateLimit(`portal:transfer-read:${ip}`, 10, 600)) !== "ok") return { ok: false, error: "rateLimited" };
+  const file = await receiptFile(fd);
+  if (!file.ok) return file;
+  const admin = createAdminClient();
+  const { data } = await admin.rpc("portal_transfer_context", { p_number: number, p_token: token, p_hash: file.hash });
+  const ctx = data as unknown as TransferContext | null;
+  if (!ctx) return { ok: false, error: "linkInvalid" };
+  let read = ctx.read;
+  if (!read) {
+    const r = await readTransferReceipt(file.bytes, file.type);
+    // no reading (AI off / failed): the client fills the form himself — never an error for him
+    if (!r.ok) return { ok: true, data: { amount: null, date: null, reference: null } };
+    read = r.read;
+    await admin.rpc("portal_keep_transfer_read", { p_number: number, p_token: token, p_hash: file.hash, p_read: read as unknown as Json });
+  }
+  return { ok: true, data: prefillFromRead(read) };
+}
+
+/** Sends the receipt: stores the file, then the receipt (pending) — finance is told and confirms. */
+export async function sendTransferPortal(fd: FormData): Promise<ActionResult> {
+  const parsed = transferSendSchema.safeParse({
+    number: fd.get("number"), token: fd.get("token"), target: fd.get("target"), amount: fd.get("amount"), date: fd.get("date"), reference: fd.get("reference") ?? null,
+  });
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
+  const v = parsed.data;
+  const ip = await clientIp();
+  if ((await rateLimit(`portal:transfer:${ip}`, 10, 600)) !== "ok") return { ok: false, error: "rateLimited" };
+  const file = await receiptFile(fd);
+  if (!file.ok) return file;
+  const admin = createAdminClient();
+  const { data } = await admin.rpc("portal_transfer_context", { p_number: v.number, p_token: v.token, p_hash: file.hash });
+  const ctx = data as unknown as TransferContext | null;
+  if (!ctx) return { ok: false, error: "linkInvalid" };
+  if (!ctx.due.some((d) => d.target === v.target)) return { ok: false, error: "transferNothingDue" };
+  // the reading made when he chose the file (else read now; a failed reading is itself a flag)
+  let read = ctx.read;
+  if (!read) {
+    const r = await readTransferReceipt(file.bytes, file.type);
+    read = r.ok ? r.read : null;
+  }
+  const flags = transferFlags(read, { amount: v.amount, date: v.date, reference: v.reference }, ctx.iban);
+  const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : "jpg";
+  const path = `${ctx.org_id}/${ctx.contract_id}/${randomUUID()}.${ext}`;
+  const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
+  if (up.error) {
+    console.error("[portal] transfer receipt upload failed");
+    return { ok: false, error: "error" };
+  }
+  const ua = (await headers()).get("user-agent") ?? "";
+  const { data: id, error } = await admin.rpc("portal_add_transfer_proof", {
+    p_number: v.number, p_token: v.token, p_target: v.target, p_amount: v.amount, p_date: v.date, p_reference: v.reference,
+    p_path: path, p_type: file.type, p_ai: (read as unknown as Json) ?? null, p_flags: flags, p_ip: ip, p_user_agent: ua,
+  });
+  if (error || !id) {
+    // the receipt wasn't kept: its file goes too
+    await admin.storage.from("transfer-proofs").remove([path]);
+    if (error?.message?.includes("too many")) return { ok: false, error: "transferTooMany" };
+    if (error?.message?.includes("nothing due")) return { ok: false, error: "transferNothingDue" };
+    if (error?.message?.includes("invalid receipt")) return { ok: false, error: "invalid" };
+    if (error) console.error("[portal] transfer receipt failed", { code: error.code });
+    return { ok: false, error: error ? "error" : "linkInvalid" };
+  }
+  after(runBackground);
+  return { ok: true };
 }

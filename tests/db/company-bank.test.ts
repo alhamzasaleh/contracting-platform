@@ -61,7 +61,7 @@ describe("the company's bank account", () => {
     expect(await bank(qt.number, tok("a"))).toBeNull();
     const c = await as({ userId: owner }, (q) => q<{ r: { id: string; number: string } }>("select public.create_contract($1, current_date + 5, 20, 6, null, $2::jsonb) as r", [qt.id, PAY])).then((r) => r.rows[0].r);
     await as({ userId: owner }, (q) => q("update public.contracts set status = 'sent' where id = $1", [c.id]));
-    expect(await bank(c.number, tok("a"))).toEqual({ bank_name: "مصرف الراجحي", account_name: "مؤسسة لاست كوت", iban: IBAN, due: [] });
+    expect(await bank(c.number, tok("a"))).toEqual({ bank_name: "مصرف الراجحي", account_name: "مؤسسة لاست كوت", iban: IBAN, due: [], proofs: [] });
     expect(await bank(c.number, tok("x"))).toBeNull();
     await expectDenied(as({ userId: owner }, (q) => q("select public.portal_bank($1,$2)", [c.number, tok("a")])), /permission denied/);
     await expectDenied(as("anon", (q) => q("select public.portal_bank($1,$2)", [c.number, tok("a")])), /permission denied/);
@@ -88,10 +88,11 @@ describe("what the client page asks him to transfer", () => {
     expect((await bank(c.number, tok("d")))?.due ?? []).toEqual([]);
     await as("service_role", (q) => q("select public.portal_accept($1,$2,'أبو فهد',null,'1.1.1.1','ua')", [c.number, tok("d")]));
     const due1 = (await bank(c.number, tok("d")))!.due;
-    expect(due1).toEqual([{ label: "عند التوقيع", amount: 10000, kind: "schedule" }]);
     const pay = await asAdmin((q) => q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and seq = 1", [c.id])).then((r) => r.rows[0].id);
+    // each line names what it pays (the payment's id), so the client's receipt is filed against it
+    expect(due1).toEqual([{ label: "عند التوقيع", amount: 10000, kind: "schedule", target: pay }]);
     await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 4000, 'transfer', null)", [pay]));
-    expect((await bank(c.number, tok("d")))!.due).toEqual([{ label: "عند التوقيع", amount: 6000, kind: "schedule" }]);
+    expect((await bank(c.number, tok("d")))!.due).toEqual([{ label: "عند التوقيع", amount: 6000, kind: "schedule", target: pay }]);
     await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 6000, 'transfer', null)", [pay]));
     expect((await bank(c.number, tok("d")))!.due).toEqual([]);
   });

@@ -5,7 +5,7 @@ import { PortalView } from "@/components/portal/portal-view";
 import { loadPortal } from "@/lib/portal";
 import { QuoteStageView } from "@/components/portal/quote-stage";
 import { PortalSeen } from "@/components/portal/portal-seen";
-import { acceptAddendumPortal, acceptPortal, answerMeasurementPortal, acceptQuotePortal, addMaintenancePortal, addNotePortal, confirmMaintenancePortal, confirmStagePortal, rejectQuotePortal, requestQuoteChangesPortal } from "../../actions";
+import { acceptAddendumPortal, acceptPortal, answerMeasurementPortal, acceptQuotePortal, addMaintenancePortal, addNotePortal, confirmMaintenancePortal, confirmStagePortal, readTransferPortal, rejectQuotePortal, requestQuoteChangesPortal, sendTransferPortal } from "../../actions";
 
 // Private link: never indexed, never leaked to other sites through the Referer header.
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -39,7 +39,7 @@ export default async function ClientPage({ params }: { params: Promise<{ number:
     <>
       <BrandStyle primary={data.org.brand.primary} accent={data.org.brand.accent} />
       <PortalSeen number={n} token={token} />
-      <PortalView data={data} logoUrl={logoUrl} number={n} token={token} onAccept={acceptPortal} onConfirmStage={confirmStagePortal} onAddNote={addNotePortal} onAcceptAddendum={acceptAddendumPortal} onAddMaintenance={addMaintenancePortal} onConfirmMaintenance={confirmMaintenancePortal} onAnswerMeasurement={answerMeasurementPortal} />
+      <PortalView data={data} logoUrl={logoUrl} number={n} token={token} onAccept={acceptPortal} onConfirmStage={confirmStagePortal} onAddNote={addNotePortal} onAcceptAddendum={acceptAddendumPortal} onAddMaintenance={addMaintenancePortal} onConfirmMaintenance={confirmMaintenancePortal} onAnswerMeasurement={answerMeasurementPortal} transfer={{ read: readTransferPortal, send: sendTransferPortal }} />
     </>
   );
 }

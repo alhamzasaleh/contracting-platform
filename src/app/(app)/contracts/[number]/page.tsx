@@ -5,7 +5,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { loadContract } from "@/lib/data/contracts";
 import { orgLogoUrl } from "@/lib/org";
 import { recordMeasurementRefund } from "../../projects/actions";
-import { recordPayment } from "../../reports/actions";
+import { confirmTransferProof, recordPayment, rejectTransferProof } from "../../reports/actions";
 import { cancelAddendum, cancelContract, decideAddendum, recordAddendumPayment, requestPayment, saveAddendumCost, revokeLinks, saveAddendum, saveContractTerms, sendAddendum, sendContract } from "../actions";
 
 export default async function ContractPage({ params }: { params: Promise<{ number: string }> }) {
@@ -26,6 +26,7 @@ export default async function ContractPage({ params }: { params: Promise<{ numbe
         requestPayment={requestPayment}
         recordPayment={recordPayment}
         refundMeasurement={recordMeasurementRefund}
+        transferActions={{ confirm: confirmTransferProof, reject: rejectTransferProof }}
       />
     </div>
   );

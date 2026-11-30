@@ -28,6 +28,14 @@ const ACCEPTED: ContractDetail = {
     owed: 0,
   },
   creditNotes: [{ number: "CN-2026-001", label: "MS-2026-000 — تسوية الأمتار", amount: 109.25, paid_on: "2026-11-24" }],
+  // the client uploaded a transfer receipt for the rest of the signing payment; the AI read another date
+  transferProofs: [
+    {
+      id: "tp1", target: "pay-1", amount: SAMPLE_PAYMENTS[0].amount - Math.round(SAMPLE_PAYMENTS[0].amount / 2), date: "2026-11-29", reference: "FT26333K7Q",
+      flags: ["date_differs"], status: "pending", reason: null, created_at: "2026-11-29T18:20:00Z", file_type: "image/jpeg",
+      read: { amount: SAMPLE_PAYMENTS[0].amount - Math.round(SAMPLE_PAYMENTS[0].amount / 2), date: "2026-11-28", reference: "FT26333K7Q", beneficiary_iban: "SA03**************167519", beneficiary_name: "مؤسسة لاست كوت" },
+    },
+  ],
 };
 
 export default function P() {
@@ -41,6 +49,7 @@ export default function P() {
       termsSave={previewNoop}
       requestPayment={previewNoop}
       recordPayment={previewNoop}
+      transferActions={{ confirm: previewNoop, reject: previewNoop }}
     />
   );
 }

@@ -113,7 +113,12 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   // the ceilings sheet added a settlement payment, requested with the final handover
   // the materials payment is asked for; 2,000 of it already received (the bank card shows what is left)
   payments: [...SAMPLE_PORTAL.payments.map((p) => (p.seq === 2 ? { ...p, status: "requested" } : p)), { seq: SAMPLE_PORTAL.payments.length + 1, label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", kind: "measurement", adjust: 0 }],
-  bankDue: [{ label: "بعد توريد المواد", amount: 2877.49 }],
+  bankDue: [{ label: "بعد توريد المواد", amount: 2877.49, target: "p2" }],
+  // a receipt finance couldn't find in the bank (the client sees why), and the signing one confirmed
+  transferProofs: [
+    { target: "p2", amount: 2877.49, date: "2026-11-27", reference: "FT2633100", status: "rejected", reason: "المبلغ ما وصل الحساب لحد الحين — تأكد من رقم الآيبان وأرسل الإيصال مرة ثانية", created_at: "2026-11-27T09:00:00Z" },
+    { target: "p1", amount: 18400, date: "2026-11-20", reference: "FT2632400", status: "confirmed", reason: null, created_at: "2026-11-20T08:00:00Z" },
+  ],
   creditNotes: [{ ...{ number: "CN-2026-001", kind: "simple" as const, issue_date: "2026-11-24", description: "MS-2026-000 — تسوية الأمتار", seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 109.25, vat_percent: 0, vat: 0, total: 109.25, invoice: "INV-2026-001", contract: "C-2026-004" } }],
   addenda: [
     { id: "ad3", number: "AD-2026-003", title: "دهان سقف الملحق", description: "معجون وجهين ودهان وجهين لسقف الملحق الخارجي 35 م²، بنفس مواصفات العقد.", amount: 1400, vat_percent: 0, vat: 0, total: 1400, extra_days: 2, status: "sent", payment_status: "pending", accepted_at: null, accepted_name: null },
