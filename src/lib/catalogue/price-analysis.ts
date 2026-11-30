@@ -144,9 +144,11 @@ export function lineUnitKind(u: string | undefined): "pack" | "piece" | null {
   return null;
 }
 /** the packs a line's price can be the price of */
-export function packsForUnit<T extends { size: number }>(u: string | undefined, packs: readonly T[]): T[] {
+/** bars and boards: one pack = one bar / one sheet, whatever its size (3 m, 2.88 m²); other lines keep their pack's count */
+const PIECE_LINES = new Set(["bar", "sheet"]);
+export function packsForUnit<T extends { size: number; unit?: string | null }>(u: string | undefined, packs: readonly T[]): T[] {
   const kind = lineUnitKind(u);
-  return kind === "pack" ? [...packs] : kind === "piece" ? packs.filter((k) => k.size === 1) : [];
+  return kind === "pack" ? [...packs] : kind === "piece" ? packs.filter((k) => k.size === 1 || (!!k.unit && PIECE_LINES.has(k.unit))) : [];
 }
 export type PriceOffer = {
   lineId: string;

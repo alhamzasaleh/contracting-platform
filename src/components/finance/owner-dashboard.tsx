@@ -235,7 +235,7 @@ export function ApprovalsCard({ approvals, canDecide, decide, base }: { approval
       ) : (
         <ul className="grid gap-2">
           {f.approvals.map((a) => {
-            const d = a.details as { number?: string; total?: number; title?: string; margin?: number; discountPercent?: number };
+            const d = a.details as { number?: string; total?: number; title?: string; margin?: number; discountPercent?: number; pay_now_from?: "bank" | "cash" };
             return (
               <li key={a.id} className="grid gap-2 rounded-2xl bg-ink-2 p-3">
                 <p className="text-[14px] font-bold text-gypsum">{t(`ap_${a.kind}` as "ap_purchase_limit")}</p>
@@ -245,6 +245,7 @@ export function ApprovalsCard({ approvals, canDecide, decide, base }: { approval
                   {typeof d.total === "number" && ` · ${fmt.money(d.total)}`}
                   {a.kind === "quote_margin" && typeof d.margin === "number" && ` · ${t("marginIs", { n: fmt.number(d.margin, 1) })}`}
                   {a.kind === "quote_discount" && typeof d.discountPercent === "number" && ` · ${t("discountIs", { n: fmt.number(d.discountPercent, 1) })}`}
+                  {a.kind === "purchase_limit" && d.pay_now_from && ` · ${t(d.pay_now_from === "cash" ? "paidOnApprovalCash" : "paidOnApprovalBank")}`}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   {f.canDecide && decide && (

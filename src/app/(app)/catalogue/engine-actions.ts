@@ -13,7 +13,7 @@ import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
-import { aliasKey, cleanQuoteDraft, matchQuoteLines, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { aliasKey, catalogueForAi, cleanQuoteDraft, matchQuoteLines, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
 
@@ -645,18 +645,18 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     console.error("[catalogue] supplier quote upload failed");
     return { ok: false, error: "error" };
   }
-  const r = await readSupplierQuote(bytes, type);
+  // our materials (names, brands, specs — never prices) so the AI can say which one each line is
+  const packs = await loadPackRefs(ctx.supabase, ctx.orgId);
+  const r = await readSupplierQuote(bytes, type, catalogueForAi(packs));
   if (!r.ok) {
     // nothing will point at a file the AI couldn't read: take it away again
     await ctx.supabase.storage.from("supplier-docs").remove([path]);
     return { ok: false, error: r.error };
   }
   const draft = cleanQuoteDraft(r.draft);
-  const [{ data: aliases }, packs] = await Promise.all([
-    ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id),
-    loadPackRefs(ctx.supabase, ctx.orgId),
-  ]);
-  return { ok: true, data: { path, draft, matches: matchQuoteLines(draft.lines, { aliases: aliases ?? [], packs }) } };
+  const { data: aliases } = await ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id);
+  const lines = draft.lines.map((l) => ({ ...l, ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null } }));
+  return { ok: true, data: { path, draft, matches: matchQuoteLines(lines, { aliases: aliases ?? [], packs }) } };
 }
 
 /** every pack with its line / brand names (matching and the review's pick list) */
@@ -664,17 +664,22 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
   const [{ data: packs }, { data: products }, { data: groups }, { data: brands }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId),
     // only products under a product line — the review's pick list holds exactly these
-    supabase.from("products").select("id, name, equivalence_group_id, brand_id").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
-    supabase.from("equivalence_groups").select("id, name").eq("organization_id", orgId),
+    supabase.from("products").select("id, name, equivalence_group_id, brand_id, purchase_unit").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
+    supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
   const product = new Map((products ?? []).map((p) => [p.id, p]));
-  const group = new Map((groups ?? []).map((g) => [g.id, g.name]));
+  const group = new Map((groups ?? []).map((g) => [g.id, g]));
   const brand = new Map((brands ?? []).map((b) => [b.id, b.name]));
   return (packs ?? []).flatMap((k) => {
     const p = product.get(k.product_id);
     if (!p) return [];
-    return [{ id: k.id, line: (p.equivalence_group_id && group.get(p.equivalence_group_id)) || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, size: Number(k.size), label: k.label }];
+    const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
+    return [{
+      id: k.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, size: Number(k.size), label: k.label,
+      unit: g?.purchase_unit ?? p.purchase_unit ?? null,
+      specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
+    }];
   });
 }
 

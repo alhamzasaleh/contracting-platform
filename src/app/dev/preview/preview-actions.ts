@@ -63,3 +63,32 @@ export async function previewCityCenter(_input?: unknown): Promise<ActionResult<
   void _input;
   return { ok: true, data: { lat: 24.7136, lng: 46.6753 } };
 }
+
+/**
+ * Design preview only: «قراءة الفاتورة» answers with a fixed invoice and the AI's suggested stock
+ * item / product per line (no AI, no upload, no data) — see /dev/preview/purchases/read-invoice.
+ */
+export async function previewReadInvoice(_fd?: FormData) {
+  void _fd;
+  return {
+    ok: true as const,
+    data: {
+      path: "preview/invoice.jpg",
+      flags: [],
+      draft: {
+        supplier_name: "مؤسسة مواد البناء الحديثة", supplier_vat: "300123456700003", invoice_number: "8841", invoice_date: "2026-11-28",
+        lines: [
+          { description: "مسامير لوح جبس كرتون 1000", quantity: 6, unit: "صندوق", unit_price: 35, amount: 210 },
+          { description: "فينوماستيك جوتن مطفي 18 لتر", quantity: 4, unit: "سطل", unit_price: 180, amount: 720 },
+          { description: "أجرة نقل", quantity: 1, unit: null, unit_price: 50, amount: 50 },
+        ],
+        subtotal: 980, vat: 147, total: 1127, unclear_fields: [],
+      },
+      suggestions: [
+        { item_id: "i2", product_id: null, confidence: "high" as const },
+        { item_id: null, product_id: "pr2", confidence: "medium" as const },
+        null,
+      ],
+    },
+  };
+}

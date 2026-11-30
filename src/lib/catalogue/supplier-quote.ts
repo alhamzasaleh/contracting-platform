@@ -20,6 +20,13 @@ export const supplierQuoteSchema = z.object({
         description: z.string().describe("Item name exactly as printed, with brand, size and colour"),
         unit: z.string().nullable().describe("Unit as printed: pail, bag, box, piece, sheet, roll…"),
         price: z.number().describe("Price of one unit as printed"),
+        catalogue_ref: z
+          .number()
+          .int()
+          .nullable()
+          .optional()
+          .describe("Index [i] of the contractor's catalogue item this line is (same product, type, thickness / gauge, and brand when one is given); null when none clearly is"),
+        catalogue_confidence: z.enum(["high", "medium", "low"]).nullable().optional().describe("How sure the catalogue_ref is; null when catalogue_ref is null"),
       }),
     )
     .describe("Every priced item line, in order"),
@@ -29,9 +36,42 @@ export type SupplierQuoteDraft = z.infer<typeof supplierQuoteSchema>;
 
 export const aliasKey = (s: string) => nameKey(s).slice(0, 300);
 
-export type PackRef = { id: string; line: string; brand: string | null; size: number; label: string | null };
-/** perMeasure = the line is priced per litre / kg / m / m² — never a pack price */
-export type QuoteMatch = { packId: string | null; how: "saved" | "guess" | null; choices: string[]; perMeasure?: boolean };
+export type PackRef = {
+  id: string;
+  line: string;
+  brand: string | null;
+  size: number;
+  label: string | null;
+  /** the product line's unit (bar, sheet, L, kg, box…): a piece price fits a bar / a sheet */
+  unit?: string | null;
+  specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
+};
+/** perMeasure = the line is priced per litre / kg / m / m² — never a pack price; ai = suggested by the AI (owner confirms) */
+export type QuoteMatch = { packId: string | null; how: "saved" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean; confidence?: "high" | "medium" };
+/** the AI's suggestion for a line: an index into the list sent to it (`catalogueForAi`), and how sure it is */
+export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null };
+
+/**
+ * Our materials as the AI sees them, one per line: «[i] line — brand — pack — specs». The index is
+ * the pack's position in `packs`; never a price (prices stay ours).
+ */
+export function catalogueForAi(packs: readonly PackRef[]): string {
+  return packs
+    .map((k, i) => {
+      const spec = [
+        k.specs?.board_type && `type ${k.specs.board_type}`,
+        k.specs?.thickness_mm != null && `thickness ${k.specs.thickness_mm} mm`,
+        k.specs?.gauge_mm != null && `steel gauge ${k.specs.gauge_mm} mm`,
+      ].filter(Boolean);
+      return [`[${i}] ${k.line}`, k.brand, k.label ?? `${k.size}${k.unit ? ` ${k.unit}` : ""}`, k.unit && `sold per ${k.unit}`, spec.length ? spec.join(", ") : null].filter(Boolean).join(" — ");
+    })
+    .join("\n");
+}
+
+/** words that appear in many brand names and never name one alone («دهانات الجزيرة», «National Paints») */
+const GENERIC_BRAND_WORDS = new Set(["دهانات", "دهان", "شركه", "شركة", "مصنع", "مؤسسه", "مصانع", "الوطنيه", "paints", "paint", "company", "factory", "co", "group", "trading", "industries"].map(nameKey));
+/** the words that name a brand, each read alone (Arabic or English) */
+export const brandWords = (brand: string | null) => (brand ? brand.split(/\s+/).map(nameKey).filter((w) => w.length >= 3 && !GENERIC_BRAND_WORDS.has(w)) : []);
 
 const numbersIn = (s: string) =>
   [...s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) =>
@@ -46,7 +86,7 @@ const numbersIn = (s: string) =>
  * moisture board…) is only offered as a choice, never picked.
  */
 export function matchQuoteLines(
-  lines: readonly { description: string; unit?: string | null }[],
+  lines: readonly { description: string; unit?: string | null; ai?: AiSuggestion | null }[],
   o: { aliases: readonly { alias_key: string; pack_id: string }[]; packs: readonly PackRef[] },
 ): QuoteMatch[] {
   const saved = new Map(o.aliases.map((a) => [a.alias_key, a.pack_id]));
@@ -59,9 +99,9 @@ export function matchQuoteLines(
     if (hit && packs.some((k) => k.id === hit)) return { packId: hit, how: "saved", choices: [hit] };
     const nums = numbersIn(l.description);
     const scored = packs.map((k) => {
-      const brand = k.brand ? nameKey(k.brand) : "";
+      // a brand written «كناوف Knauf» is found by either word alone
       const line = nameKey(k.line);
-      const byBrand = brand.length >= 3 && key.includes(brand);
+      const byBrand = brandWords(k.brand).some((w) => key.includes(w));
       const byLine = line.length >= 3 && key.includes(line);
       return { k, byBrand, byLine, sized: nums.includes(k.size) };
     });
@@ -73,7 +113,21 @@ export function matchQuoteLines(
     const sized = sure.filter((x) => x.sized);
     const onlyPack = (x: (typeof sure)[number]) => o.packs.filter((k) => k.line === x.k.line && k.brand === x.k.brand).length === 1;
     const pick = sized.length === 1 ? sized[0] : sized.length === 0 && sure.length === 1 && onlyPack(sure[0]) ? sure[0] : null;
-    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: shown.map((x) => x.k.id) };
+    const choices = shown.map((x) => x.k.id);
+    // the AI's suggestion: an index into our list, a pack this unit can be the price of; offered for the owner to confirm
+    const ref = l.ai?.ref;
+    const aiPack = ref != null && Number.isInteger(ref) && ref >= 0 && ref < o.packs.length ? o.packs[ref] : null;
+    if (aiPack && packs.some((k) => k.id === aiPack.id)) {
+      const all = choices.includes(aiPack.id) ? choices : [aiPack.id, ...choices];
+      // checked in code, not only asked: a line naming another of our brands than the AI's pick is only a choice
+      const own = brandWords(aiPack.brand);
+      const named = o.packs.some((k) => k.brand !== aiPack.brand && brandWords(k.brand).some((w) => key.includes(w)));
+      const otherBrand = named && !own.some((w) => key.includes(w));
+      const conf = l.ai?.confidence;
+      if (!otherBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf };
+      return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all };
+    }
+    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices };
   });
 }
 

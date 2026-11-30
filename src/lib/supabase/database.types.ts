@@ -673,6 +673,9 @@ export type PurchaseRow = OrgRow & Upd & {
   paid_on?: string | null;
   paid_from?: "bank" | "cash" | null;
   paid_reference?: string | null;
+  /** «مدفوعة الآن» waiting for approval (set only by submit_purchase_paid; paid when recorded) */
+  pay_now_on?: string | null;
+  pay_now_from?: "bank" | "cash" | null;
 };
 export type PurchaseLineRow = OrgRow & {
   purchase_id: string;
@@ -1023,6 +1026,7 @@ export type Database = {
       seed_starter_catalogue: { Args: { p_org: string }; Returns: number };
       run_daily_reminders: { Args: Record<string, never>; Returns: number };
       run_price_reminders: { Args: Record<string, never>; Returns: number };
+      submit_purchase_paid: { Args: { p_id: string; p_date: string; p_from: "bank" | "cash" }; Returns: string };
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };
       auth_hook_secret: { Args: { p_name: string }; Returns: string | null };
       qoyod_defer_job: { Args: { p_job: string; p_minutes: number; p_reason: string }; Returns: undefined };

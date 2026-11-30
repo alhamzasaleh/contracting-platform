@@ -23,6 +23,7 @@ import { SupplierComparisonCard } from "./supplier-comparison";
 import { shrinkImage } from "@/lib/client/image";
 import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
 import { applyInvoiceToRows, costStatus, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
+import type { InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import type { PurchaseStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
@@ -150,7 +151,7 @@ export function PurchasesList({
 type Row = PurchaseRow;
 
 export type PurchaseActions = {
-  upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string }>>;
+  upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>>;
   save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string }>>;
 };
 
@@ -190,6 +191,12 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   // VAT set with the 15% button follows the ticked lines; typing a figure takes over
   const [vatAuto, setVatAuto] = React.useState(false);
   const [notes, setNotes] = React.useState(p?.notes ?? "");
+  // «مدفوعة الآن»: paid to the supplier on the spot (finance), recorded with the purchase; the date follows the invoice's until changed
+  const [payNow, setPayNow] = React.useState(false);
+  const [payFrom, setPayFrom] = React.useState<"bank" | "cash">("bank");
+  const [payDate, setPayDate] = React.useState("");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const payOn = payDate || (invoiceDate && invoiceDate <= today ? invoiceDate : today);
   const [rows, setRows] = React.useState<Row[]>(
     p?.lines.length
       ? // a saved draft: its lines that are surely lines of the project's bill of quantities are recognised
@@ -220,6 +227,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
     const fd = new FormData();
     fd.set("file", small);
     fd.set("ai", form.aiEnabled ? "1" : "0");
+    fd.set("match", "1");
     const local = small.type.startsWith("image/") ? URL.createObjectURL(small) : null;
     const r = await settle(() => actions.upload(fd));
     setReading(false);
@@ -246,7 +254,9 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
       setVat(String(d.vat));
     }
     // matched to the ready lines (quantity + price from the invoice; lines not on it unticked); unknown ones added
-    if (d.lines.length) setRows((current) => applyInvoiceToRows(current, d.lines, d.unclear_fields, form.items, nextKey));
+    // the AI's stock item / product per line (checked on the server) comes marked for the owner to confirm
+    const suggestions = r.data!.suggestions ?? [];
+    if (d.lines.length) setRows((current) => applyInvoiceToRows(current, d.lines, d.unclear_fields, form.items, nextKey, suggestions));
   };
 
   const save = (submit: boolean) =>
@@ -267,6 +277,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
             ai_extracted: aiUsed,
             ai_flags: [...flags, ...unclear.map((u) => `unclear:${u}`)].slice(0, 40),
             submit,
+            ...(submit && payNow && form.canPayNow ? { paid_now: { date: payOn, from: payFrom } } : {}),
             lines: saved.map((r) => ({
               kind: r.kind,
               item_id: r.kind === "material" && r.item && r.item !== "new" ? r.item : null,
@@ -454,7 +465,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           )}
           <ul className="grid gap-2">
             {rows.map((r, ri) => (
-              <li key={r.key} className={cn("grid gap-3 rounded-2xl bg-surface-sunken/50 p-3", r.unclear && "ring-2 ring-warning", r.include === false && "opacity-60")}>
+              <li key={r.key} className={cn("grid gap-3 rounded-2xl bg-surface-sunken/50 p-3", (r.unclear || r.ai === "medium") && "ring-2 ring-warning", r.include === false && "opacity-60")}>
                 {(r.suggested || isOutsideList(r, !!quoteList)) && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {r.suggested ? (
@@ -497,11 +508,11 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                   >
                     <Input value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
                   </Field>
-                  <Field id={`pl-i-${ri}`} label={t("stockItem")}>
+                  <Field id={`pl-i-${ri}`} label={t("stockItem")} hint={r.ai && r.item !== "new" ? t("aiItemHint") : undefined}>
                     <NativeSelect
                       value={r.kind === "expense" ? "__expense" : r.item}
-                      // another item than the suggested one drops the suggested catalogue product
-                      onChange={(e) => setRow(r.key, pickStockItem(r, e.target.value, form.items))}
+                      // another item than the suggested one drops the suggested catalogue product; the owner's pick ends the AI mark
+                      onChange={(e) => setRow(r.key, { ...pickStockItem(r, e.target.value, form.items), ai: undefined })}
                     >
                       <option value="new">{t("newItem")}</option>
                       {form.items.map((it) => (
@@ -514,8 +525,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                   </Field>
                 </div>
                 {r.kind === "material" && r.item === "new" && (form.products?.length ?? 0) > 0 && (
-                  <Field id={`pl-pr-${ri}`} label={t("catalogueProduct")} hint={t("catalogueProductHint")} optional={t("optional")}>
-                    <NativeSelect value={r.product ?? ""} onChange={(e) => setRow(r.key, { product: e.target.value })}>
+                  <Field id={`pl-pr-${ri}`} label={t("catalogueProduct")} hint={r.ai && r.product ? t("aiProductHint") : t("catalogueProductHint")} optional={t("optional")}>
+                    <NativeSelect value={r.product ?? ""} onChange={(e) => setRow(r.key, { product: e.target.value, ai: undefined })}>
                       <option value="">—</option>
                       {form.products!.map((x) => (
                         <option key={x.id} value={x.id}>
@@ -588,6 +599,26 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           <span>{t("total")}</span>
           <span className="font-latin tabular-nums">{fmt.money(totals.total)}</span>
         </div>
+        {form.canPayNow && (
+          <div className="grid gap-3 rounded-2xl bg-surface-sunken/60 p-3">
+            <label className="flex items-center justify-between gap-3 text-[14px] font-semibold">
+              {t("payNow")}
+              <Switch checked={payNow} onCheckedChange={setPayNow} aria-label={t("payNow")} />
+            </label>
+            {payNow && (
+              <>
+                <Field id="pn-from" label={t("payFrom")}>
+                  <Segmented name={t("payFrom")} value={payFrom} onChange={(v) => setPayFrom(v as "bank" | "cash")} options={[{ value: "bank", label: t("paidFrom_bank") }, { value: "cash", label: t("paidFrom_cash") }]} />
+                </Field>
+                <Field id="pn-date" label={t("payDate")}>
+                  <Input id="pn-date" type="date" value={payOn} min={invoiceDate || undefined} max={today} onChange={(e) => setPayDate(e.target.value)} dir="ltr" />
+                </Field>
+              </>
+            )}
+            {payNow && !invoiceDate && <p className="text-[12px] text-warning-foreground">{t("payNeedsInvoiceDateHint")}</p>}
+            <p className="text-[12px] text-muted-foreground">{t("payNowHint")}</p>
+          </div>
+        )}
         {saved.length === 0 && <p className="text-[12px] text-warning-foreground">{t("noLinesTicked")}</p>}
         <Button loading={pending} disabled={saved.length === 0} onClick={() => save(true)}>
           <Check /> {t("record")}
@@ -691,6 +722,11 @@ export function PurchaseView({
         </div>
       </section>
 
+      {d.payOnRecord && d.status === "pending_approval" && (
+        <p role="status" className="rounded-2xl border border-warning/40 bg-warning-soft/40 p-3 text-[14px]">
+          {t("payNowPending", { date: fmt.date(d.payOnRecord.on), from: t(`paidFrom_${d.payOnRecord.from}`) })}
+        </p>
+      )}
       {d.status === "recorded" && (d.paid || d.canPay) && <SupplierPayment d={d} pay={actions?.pay} />}
       {d.status === "recorded" && invoicePrices && <InvoicePricesCard data={invoicePrices} apply={actions?.applyPrices} base={base} />}
 

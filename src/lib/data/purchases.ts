@@ -7,6 +7,7 @@ import { can, type SessionContext } from "@/lib/auth/session";
 import type { Line } from "@/lib/engine";
 import { linesFromPurchaseList, markBought, projectBought, projectCostRows, purchaseCharge, stockBalances, type ListLine, type PurchaseCharge } from "@/lib/purchases";
 import type { PurchaseItem } from "@/lib/quotes";
+import type { InvoiceProductRef, InvoiceStockRef } from "@/lib/purchases/invoice-match";
 import type { PurchaseStatus } from "@/lib/supabase/database.types";
 import { rows } from "@/lib/data/query";
 import { createClient } from "@/lib/supabase/server";
@@ -33,6 +34,8 @@ export type PurchaseDetail = PurchaseListItem & {
   canManage: boolean; canDecide: boolean;
   /** the supplier was paid (finance records it; Qoyod gets the bill payment) */
   paid: { on: string; from: "bank" | "cash"; reference: string | null } | null;
+  /** «مدفوعة الآن» while it waits for approval: recorded as paid by the database once approved */
+  payOnRecord?: { on: string; from: "bank" | "cash" } | null;
   canPay: boolean;
   /** the supplier's page, when the purchase names a supplier and the viewer has catalogue.view */
   supplierHref?: string | null;
@@ -44,6 +47,8 @@ export type PurchaseForm = {
   projects: ProjectRef[];
   aiEnabled: boolean;
   vatRegistered: boolean;
+  /** finance.manage: «مدفوعة الآن» — the supplier's payment recorded with the purchase */
+  canPayNow?: boolean;
   /** catalogue products a stock item can be linked to (calibration) — catalogue.view */
   products?: { id: string; label: string }[];
   /**
@@ -138,6 +143,7 @@ async function detail(session: SessionContext, number: string): Promise<Purchase
     canManage: can(session, "purchases.manage"),
     canDecide: can(session, "approvals.decide"),
     paid: p.paid_on ? { on: p.paid_on, from: (p.paid_from ?? "bank") as "bank" | "cash", reference: p.paid_reference ?? null } : null,
+    payOnRecord: p.pay_now_on && !p.paid_on ? { on: p.pay_now_on, from: (p.pay_now_from ?? "bank") as "bank" | "cash" } : null,
     canPay: can(session, "finance.manage"),
   };
 }
@@ -160,6 +166,36 @@ export async function loadProductOptions(session: SessionContext): Promise<{ id:
 }
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * What the AI reading an invoice may suggest (owner, Nov 2026): the stock items the form offers and,
+ * with catalogue.view (the form's product picker), the active catalogue products — names, units,
+ * pack sizes and specs only, never a price.
+ */
+export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProducts: boolean): Promise<{ items: InvoiceStockRef[]; products: InvoiceProductRef[] }> {
+  const [items, products, groups, brands, packs] = await Promise.all([
+    loadStockItems(supabase, orgId),
+    withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("brands").select("id, name").eq("organization_id", orgId)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("product_packs").select("product_id, size").eq("organization_id", orgId)) : Promise.resolve([]),
+  ]);
+  const group = new Map(groups.map((g) => [g.id, g]));
+  const brand = new Map(brands.map((b) => [b.id, b.name]));
+  const sizes = new Map<string, number[]>();
+  for (const k of packs) sizes.set(k.product_id, [...(sizes.get(k.product_id) ?? []), Number(k.size)]);
+  return {
+    items: items.slice(0, 1500).map((i) => ({ id: i.id, name: i.name, unit: i.unit, product_id: i.product_id })),
+    products: products.map((p) => {
+      const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
+      return {
+        id: p.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null,
+        unit: g?.purchase_unit ?? p.purchase_unit ?? null, packs: (sizes.get(p.id) ?? []).sort((a, b) => b - a),
+        specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
+      };
+    }),
+  };
+}
 
 /** Stock items as every "bought" comparison sees them (same order everywhere: the first match wins). */
 export async function loadStockItems(supabase: Supa, orgId: string): Promise<(ItemRef & { product_id: string | null })[]> {
@@ -291,6 +327,7 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
     projects: [...projects.values()].filter((p) => p.status !== "cancelled"),
     aiEnabled: aiConfigured(),
     vatRegistered: Boolean(session.organization.vat_number),
+    canPayNow: can(session, "finance.manage"),
   };
 }
 

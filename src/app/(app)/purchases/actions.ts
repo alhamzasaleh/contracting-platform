@@ -12,6 +12,8 @@ import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { readInvoice, type InvoiceMedia } from "@/lib/ai/invoice";
 import { can, getSession } from "@/lib/auth/session";
 import { invoicePriceDate, packsForUnit } from "@/lib/catalogue/price-analysis";
+import { loadInvoiceRefs } from "@/lib/data/purchases";
+import { checkInvoiceSuggestions, invoiceCatalogueForAi, type InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import { invoiceFlags, itemsToLink, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
 import { rateLimit } from "@/lib/rate-limit";
 import { subWorkError } from "@/lib/subcontractors";
@@ -24,7 +26,7 @@ const MAX_BYTES = 4 * 1024 * 1024; // Vercel request bodies are capped near 4.5 
 async function authorize(permission: "purchases.manage" | "approvals.decide" = "purchases.manage") {
   const session = await getSession();
   if (!can(session, permission)) return { ok: false, error: "noAccess" } as const;
-  return { supabase: await createClient(), orgId: session.organization.id, userId: session.userId };
+  return { supabase: await createClient(), orgId: session.organization.id, userId: session.userId, session };
 }
 type Ctx = Exclude<Awaited<ReturnType<typeof authorize>>, { ok: false }>;
 const isCtx = (c: Awaited<ReturnType<typeof authorize>>): c is Ctx => !("ok" in c);
@@ -59,11 +61,13 @@ const EXT: Record<InvoiceMedia, string> = { "image/jpeg": "jpg", "image/png": "p
  * Upload the invoice photo/PDF (private bucket) and, when AI is set up, read
  * it into a draft. Nothing is saved as a purchase here — the user reviews first.
  */
-export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string }>> {
+export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
   const file = fd.get("file");
   const wantAi = fd.get("ai") === "1";
+  // the purchase form asks for its lines to be matched to our items; a petty-cash receipt doesn't
+  const wantMatch = fd.get("match") === "1";
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "fileMissing" };
   if (file.size > MAX_BYTES) return { ok: false, error: "fileTooLarge" };
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -80,9 +84,14 @@ export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: 
 
   const limit = await rateLimit(`ai:invoice:${ctx.userId}`, 30, 3600);
   if (limit !== "ok") return { ok: true, data: { path, draft: null, flags: [], aiError: limit === "limited" ? "rateLimited" : "aiFailed" } };
-  const r = await readInvoice(bytes, type);
+  // our stock items and (catalogue.view) products — names, units, specs, never prices — so the AI can say which each line is
+  const refs = wantMatch ? await loadInvoiceRefs(ctx.supabase, ctx.orgId, can(ctx.session, "catalogue.view")) : { items: [], products: [] };
+  const r = await readInvoice(bytes, type, invoiceCatalogueForAi(refs.items, refs.products));
   if (!r.ok) return { ok: true, data: { path, draft: null, flags: [], aiError: r.error } };
-  return { ok: true, data: { path, draft: r.draft, flags: invoiceFlags(r.draft) } };
+  // every suggestion checked in code (index, unit, brand); the indices never reach the browser
+  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs) : undefined;
+  const draft = { ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount })) };
+  return { ok: true, data: { path, draft, flags: invoiceFlags(draft), suggestions } };
 }
 
 const optText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(max).nullable());
@@ -119,8 +128,11 @@ const purchaseSchema = z
     ai_flags: z.array(z.string().max(60)).max(40),
     lines: z.array(lineSchema).min(1).max(200),
     submit: z.boolean(),
+    /** «مدفوعة الآن»: the supplier was paid on the spot — recorded with the purchase (finance.manage, never a draft) */
+    paid_now: z.object({ date: day, from: z.enum(["bank", "cash"]) }).strict().nullable().optional(),
   })
-  .strict();
+  .strict()
+  .refine((p) => !p.paid_now || p.submit, { message: "payNeedsRecord", path: ["paid_now"] });
 
 export async function savePurchase(input: unknown): Promise<ActionResult<{ number: string; status: string }>> {
   const ctx = await authorize();
@@ -128,6 +140,14 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
   const parsed = purchaseSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const d = parsed.data;
+  // paying the supplier is finance's (the same rule as record_purchase_payment): refused before anything is saved
+  if (d.paid_now && !can(ctx.session, "finance.manage")) return { ok: false, error: "noAccess" };
+  // the day is checked before anything is written (a refusal after saving would leave a draft the form doesn't know)
+  if (d.paid_now) {
+    if (!d.invoice_date) return { ok: false, error: "payNeedsInvoiceDate" };
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+    if (d.paid_now.date > today || d.paid_now.date < d.invoice_date) return { ok: false, error: "payDateInvalid" };
+  }
   // the attachment must be one of this organization's files
   if (d.attachment_path && !new RegExp(`^${ctx.orgId}/[0-9a-f-]{36}\\.(jpg|png|webp|pdf)$`).test(d.attachment_path)) return { ok: false, error: "invalid" };
 
@@ -179,8 +199,15 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
   if (lineErr) return fail(lineErr, "save lines");
 
   if (!d.submit) return done({ number: saved.number, status: "draft" });
-  const { data: status, error: subErr } = await ctx.supabase.rpc("submit_purchase", { p_id: saved.id });
-  if (subErr) return fail(subErr, "submit");
+  // «مدفوعة الآن»: recorded and paid in one step; above the approval limit the database keeps the
+  // choice and records the payment when the purchase is approved
+  const { data: status, error: subErr } = d.paid_now
+    ? await ctx.supabase.rpc("submit_purchase_paid", { p_id: saved.id, p_date: d.paid_now.date, p_from: d.paid_now.from })
+    : await ctx.supabase.rpc("submit_purchase", { p_id: saved.id });
+  if (subErr) {
+    // the draft stays saved; the day is the only thing the user can get wrong here
+    return fail(subErr, "submit");
+  }
   after(runBackground);
   return done({ number: saved.number, status: String(status) });
 }
@@ -486,7 +513,16 @@ export async function applyInvoicePrices(input: unknown): Promise<ActionResult<{
   const { data: items } = itemIds.length ? await supabase.from("inventory_items").select("id, product_id").in("id", itemIds) : { data: [] as { id: string; product_id: string | null }[] };
   const lineOf = new Map((lines ?? []).map((l) => [l.id, l]));
   const productOfItem = new Map((items ?? []).map((i) => [i.id, i.product_id]));
-  const packOf = new Map((packs ?? []).map((k) => [k.id, { product: k.product_id, size: Number(k.size) }]));
+  // the product line's unit: a piece price («حبة») is the price of one bar / one sheet
+  const productIds = [...new Set((packs ?? []).map((k) => k.product_id))];
+  const { data: prods, error: prodErr } = productIds.length ? await supabase.from("products").select("id, equivalence_group_id, purchase_unit").in("id", productIds) : { data: [] as { id: string; equivalence_group_id: string | null; purchase_unit: string | null }[] };
+  const gIds = [...new Set((prods ?? []).map((x) => x.equivalence_group_id).filter((x): x is string => !!x))];
+  if (prodErr) return { ok: false, error: "error" };
+  const { data: gs, error: gErr } = gIds.length ? await supabase.from("equivalence_groups").select("id, purchase_unit").in("id", gIds) : { data: [] as { id: string; purchase_unit: string | null }[] };
+  if (gErr) return { ok: false, error: "error" };
+  const gUnit = new Map((gs ?? []).map((g) => [g.id, g.purchase_unit]));
+  const unitOfProduct = new Map((prods ?? []).map((x) => [x.id, (x.equivalence_group_id ? gUnit.get(x.equivalence_group_id) : null) ?? x.purchase_unit ?? null]));
+  const packOf = new Map((packs ?? []).map((k) => [k.id, { product: k.product_id, size: Number(k.size), unit: unitOfProduct.get(k.product_id) ?? null }]));
   const date = invoicePriceDate(p.invoice_date, p.recorded_at);
   // a pack (or a line) already taken from this invoice is skipped, never failing the rest
   const seenPacks = new Set((taken ?? []).map((t) => t.pack_id));

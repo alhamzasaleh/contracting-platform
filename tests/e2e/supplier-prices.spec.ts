@@ -111,7 +111,7 @@ test("supplier page: read his quote, review each line, remember his names", asyn
   const dialog = page.getByRole("dialog");
   await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
   const lines = dialog.getByTestId("quote-lines").locator("li");
-  await expect(lines).toHaveCount(3);
+  await expect(lines).toHaveCount(4);
   // a saved name is ticked by itself; a guess waits for the owner's tick; a line without a pack can't be ticked
   await expect(lines.nth(0).getByText("اسم محفوظ")).toBeVisible();
   await expect(lines.nth(0).getByRole("checkbox").first()).toBeChecked();
@@ -125,5 +125,21 @@ test("supplier page: read his quote, review each line, remember his names", asyn
   // the same material twice is refused before sending
   await lines.nth(2).getByRole("combobox").selectOption("k-j18");
   await expect(dialog.getByText("نفس المادة مختارة لسطرين")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /اعتماد/ })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: /من الأسعار/ })).toBeDisabled();
+});
+
+/** Owner report (Nov 2026): the AI suggests the material for lines in the supplier's own words; one tap confirms them. */
+test("supplier quote: the AI's suggestions wait for the owner, then one tap confirms them", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/suppliers/SU-2026-001");
+  await page.getByRole("button", { name: "قراءة عرض سعر" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  const ai = dialog.getByTestId("quote-lines").locator("li").nth(3);
+  await expect(ai.getByText("اقتراح الذكاء الاصطناعي")).toBeVisible();
+  await expect(ai.getByRole("checkbox").first()).not.toBeChecked();
+  await expect(dialog.getByRole("button", { name: "اعتماد 1 من الأسعار" })).toBeEnabled();
+  await dialog.getByTestId("quote-ai-suggestions").getByRole("button", { name: "اعتماد كل الاقتراحات" }).click();
+  await expect(ai.getByRole("checkbox").first()).toBeChecked();
+  await expect(dialog.getByRole("button", { name: "اعتماد 2 من الأسعار" })).toBeEnabled();
+  await expect(dialog.getByTestId("quote-ai-suggestions")).toHaveCount(0);
 });
