@@ -217,3 +217,15 @@ test("the hero has no services line above the headline (owner, Nov 2026)", async
   const hero = page.locator("[data-stack]").first();
   await expect(hero.getByText("دهانات داخلية")).toHaveCount(0);
 });
+
+for (const [w, h] of [[412, 760], [390, 664], [360, 640]] as const) {
+  test(`phones ${w}×${h}: the first screen ends above the booking bar (nothing hidden behind it)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/dev/preview/site");
+    await expect(page.locator("html")).toHaveClass(/site-stack/);
+    const bar = (await page.locator("[data-site-bar]").boundingBox())!;
+    const hero = (await page.locator("[data-stack]").first().boundingBox())!;
+    // the hero (headline, buttons and the four promises) fits between the header and the bar
+    expect(hero.y + hero.height).toBeLessThanOrEqual(bar.y + 1);
+  });
+}

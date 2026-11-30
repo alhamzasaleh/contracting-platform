@@ -31,6 +31,8 @@ export function SiteMotion() {
     const place = () => {
       // the phones' fixed booking bar (0 where it is hidden: display none)
       const bottomBar = bar?.offsetHeight ?? 0;
+      // the sections and the page's bottom space use the bar's real height (safe area included)
+      root.style.setProperty("--site-bar", `${bottomBar}px`);
       for (const el of stack) el.style.setProperty("--stack-top", `${Math.min(HEADER, window.innerHeight - bottomBar - el.offsetHeight)}px`);
     };
     place();
@@ -76,6 +78,7 @@ export function SiteMotion() {
       window.removeEventListener("resize", place);
       document.removeEventListener("focusin", onFocus);
       stack.forEach((el) => el.style.removeProperty("--stack-top"));
+      root.style.removeProperty("--site-bar");
       root.classList.remove("site-stack", "site-motion");
     };
   }, []);

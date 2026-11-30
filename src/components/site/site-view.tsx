@@ -107,7 +107,7 @@ export function SiteView({
   ] as const;
 
   return (
-    <div className="min-h-dvh bg-background pb-24 text-foreground md:pb-0">
+    <div className="min-h-dvh bg-background pb-[var(--site-bar,6rem)] text-foreground md:pb-0">
       {/* Top bar */}
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -140,16 +140,16 @@ export function SiteView({
       <SiteMotion />
       <main id="top">
         {/* Hero */}
-        <section data-stack className="relative flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col overflow-hidden bg-ink text-ink-foreground">
+        <section data-stack className="relative flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-var(--site-bar,5rem))] flex-col overflow-hidden bg-ink text-ink-foreground">
           <span aria-hidden className="absolute end-0 top-0 size-20 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] sm:size-28" />
-          <div className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
+          <div className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-12 px-4 pt-8 pb-6 sm:px-6 sm:pt-20 sm:pb-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
             <div>
               <h1 data-reveal style={{ "--reveal-i": 0 } as React.CSSProperties} className="text-[clamp(1.6rem,5.2vw,3.25rem)] leading-[1.25] font-extrabold text-balance text-gypsum">
                 {t("heroTitle1")}
                 <span className="mt-1 block text-clay">{t("heroTitle2")}</span>
               </h1>
-              <p data-reveal style={{ "--reveal-i": 1 } as React.CSSProperties} className="mt-4 max-w-xl text-[clamp(0.95rem,2.3vw,1.25rem)] sm:mt-6 leading-relaxed text-ink-muted">{t("heroBody")}</p>
-              <div data-reveal style={{ "--reveal-i": 2 } as React.CSSProperties} className="mt-7 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:gap-3">
+              <p data-reveal style={{ "--reveal-i": 1 } as React.CSSProperties} className="mt-3 max-w-xl text-[clamp(0.95rem,2.3vw,1.25rem)] sm:mt-6 leading-relaxed text-ink-muted">{t("heroBody")}</p>
+              <div data-reveal style={{ "--reveal-i": 2 } as React.CSSProperties} className="mt-5 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:gap-3">
                 <Button asChild size="lg" className="sm:min-h-14 sm:px-7 sm:text-base">
                   <a href={bookHref}>
                     <CalendarCheck /> {t("ctaBook")}
@@ -168,10 +168,10 @@ export function SiteView({
           </div>
           {/* proof strip */}
           <div className="border-t border-gypsum/10">
-            <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-5 px-4 py-7 sm:px-6 lg:grid-cols-4">
+            <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-3 px-4 py-4 sm:gap-x-6 sm:gap-y-5 sm:px-6 sm:py-7 lg:grid-cols-4">
               {proofs.map(({ icon: Icon, key }) => (
-                <li key={key} className="flex items-center gap-3 text-[14px] font-semibold text-gypsum">
-                  <Icon className="size-5 shrink-0 text-clay" />
+                <li key={key} className="flex items-center gap-2 text-[13px] leading-snug font-semibold text-gypsum sm:gap-3 sm:text-[14px]">
+                  <Icon className="size-4 shrink-0 text-clay sm:size-5" />
                   {t(key)}
                 </li>
               ))}
@@ -180,7 +180,7 @@ export function SiteView({
         </section>
 
         {/* Why us — what a Saudi homeowner weighs before he lets anyone into his house */}
-        <section data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-background py-14 sm:py-24">
+        <section data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-var(--site-bar,5rem))] flex-col justify-center bg-background py-14 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow", { name })}</p>
             <h2 className="mt-3 max-w-2xl text-[clamp(1.45rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("whyTitle")}</h2>
@@ -202,7 +202,7 @@ export function SiteView({
 
         {/* Services */}
         <span id="services" aria-hidden className="block scroll-mt-[57px]" />
-        <section data-section="services" data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-5rem)] flex-col justify-center bg-[color-mix(in_oklab,var(--surface-2)_60%,var(--background))] py-14 sm:py-24">
+        <section data-section="services" data-stack data-layer className="flex min-h-[calc(100svh-57px)] max-md:min-h-[calc(100svh-57px-var(--site-bar,5rem))] flex-col justify-center bg-[color-mix(in_oklab,var(--surface-2)_60%,var(--background))] py-14 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("servicesEyebrow")}</p>
             <h2 className="mt-3 max-w-xl text-[clamp(1.45rem,4.5vw,2.75rem)] leading-tight font-extrabold text-balance">{t("servicesTitle")}</h2>
