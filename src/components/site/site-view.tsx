@@ -170,7 +170,7 @@ export function SiteView({
           <div className="border-t border-gypsum/10">
             <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-3 gap-y-3 px-4 py-4 sm:gap-x-6 sm:gap-y-5 sm:px-6 sm:py-7 lg:grid-cols-4">
               {proofs.map(({ icon: Icon, key }) => (
-                <li key={key} className="flex items-center gap-1.5 text-[12px] leading-snug font-semibold whitespace-nowrap text-gypsum min-[400px]:text-[13px] sm:gap-3 sm:text-[14px] sm:whitespace-normal">
+                <li key={key} className="flex items-center gap-1.5 text-[12px] leading-snug font-semibold text-gypsum min-[360px]:whitespace-nowrap min-[400px]:text-[13px] sm:gap-3 sm:text-[14px] sm:whitespace-normal">
                   <Icon className="size-4 shrink-0 text-clay sm:size-5" />
                   <span>{t(key)}</span>
                 </li>

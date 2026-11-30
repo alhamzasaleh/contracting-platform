@@ -257,19 +257,28 @@ test("tablets: the first screen starts right under the header, whatever its heig
   expect(Math.abs(header.height + hero.height - 1180)).toBeLessThanOrEqual(1);
 });
 
-for (const w of [412, 390, 360] as const) {
-  test(`phones ${w}px: each of the four promises fits on one line`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: 760 });
-    await page.goto("/dev/preview/site");
-    const items = page.locator("[data-stack]").first().locator("ul li");
-    await expect(items).toHaveCount(4);
-    for (const li of await items.all()) {
-      const lines = await li.evaluate((el) => {
-        const text = el.querySelector("span:last-child") ?? el;
-        const lh = parseFloat(getComputedStyle(text).lineHeight);
-        return Math.round(text.getBoundingClientRect().height / lh);
-      });
-      expect(lines).toBe(1);
-    }
-  });
+for (const lang of ["ar", "en"] as const) {
+  for (const w of [412, 390, 360, 320] as const) {
+    test(`phones ${w}px (${lang}): the four promises stay inside their own boxes, one line each from 360px`, async ({ page, context }) => {
+      await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: "http://localhost" }]);
+      await page.setViewportSize({ width: w, height: 760 });
+      await page.goto("/dev/preview/site");
+      const items = page.locator("[data-stack]").first().locator("ul li");
+      await expect(items).toHaveCount(4);
+      const boxes = await items.evaluateAll((els) =>
+        els.map((el) => {
+          const li = el.getBoundingClientRect();
+          const text = el.querySelector("span:last-child")!;
+          const t = text.getBoundingClientRect();
+          return { li: { left: li.left, right: li.right }, text: { left: t.left, right: t.right }, lines: Math.round(t.height / parseFloat(getComputedStyle(text).lineHeight)) };
+        }),
+      );
+      for (const b of boxes) {
+        // the words never run out of their own box (into the next column or off the screen)
+        expect(b.text.left).toBeGreaterThanOrEqual(b.li.left - 1);
+        expect(b.text.right).toBeLessThanOrEqual(b.li.right + 1);
+        if (w >= 360) expect(b.lines).toBe(1);
+      }
+    });
+  }
 }
