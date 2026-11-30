@@ -17,6 +17,9 @@ export const SAMPLE_ORG = {
   address: "حي العليا، طريق الملك فهد",
   signatory_name: "صالح العتيبي",
   signatory_title: "المالك",
+  bank_name: "مصرف الراجحي",
+  bank_account_name: "مؤسسة لاست كوت",
+  bank_iban: "SA0380000000608010167519",
   brand: { primary: "#B5653E", accent: "#D9CBB5", source: "default" as const },
 };
 

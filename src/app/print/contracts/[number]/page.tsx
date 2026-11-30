@@ -13,7 +13,7 @@ export default async function PrintContractPage({ params }: { params: Promise<{ 
   const [detail, logoUrl] = await Promise.all([loadContract(session, decodeURIComponent(number)), orgLogoUrl(session.organization)]);
   const o = session.organization;
   const c = detail.contract;
-  const org = { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, address: o.address, signatory_name: o.signatory_name, signatory_title: o.signatory_title };
+  const org = { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, address: o.address, signatory_name: o.signatory_name, signatory_title: o.signatory_title, bank_name: o.bank_name, bank_account_name: o.bank_account_name, bank_iban: o.bank_iban };
   return (
     <main className="min-h-dvh bg-background py-6 print:bg-white print:py-0">
       <BrandStyle primary={o.brand.primary} accent={o.brand.accent} />

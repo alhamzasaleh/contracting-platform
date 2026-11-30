@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ibanValid, normalizeIban } from "@/lib/validation/iban";
 
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === undefined || (typeof v === "string" && v.trim() === "") ? null : v), schema.nullable());
@@ -31,8 +32,21 @@ export const companySchema = z
     address: optional(z.string().trim().max(300)),
     signatory_name: optional(z.string().trim().min(2).max(120)),
     signatory_title: optional(z.string().trim().min(2).max(80)),
+    /** the company's account for clients' transfers — in the company's own name (contract, client page, invoices) */
+    bank_name: optional(z.string().trim().min(2).max(80)),
+    bank_account_name: optional(z.string().trim().min(2).max(120)),
+    bank_iban: optional(z.preprocess((v) => (typeof v === "string" ? normalizeIban(v) : v), z.string().refine(ibanValid, "ibanInvalid"))),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    // the three go together: an IBAN without its bank / holder (or the reverse) isn't shown to a client
+    const filled = [v.bank_name, v.bank_account_name, v.bank_iban].filter((x) => x != null).length;
+    if (filled > 0 && filled < 3) {
+      for (const k of ["bank_name", "bank_account_name", "bank_iban"] as const) {
+        if (v[k] == null) ctx.addIssue({ code: "custom", path: [k], message: "bankIncomplete" });
+      }
+    }
+  });
 
 export type CompanyInput = z.input<typeof companySchema>;
 

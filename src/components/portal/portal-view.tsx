@@ -3,6 +3,7 @@ import { Rights } from "@/components/rights";
 import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
 import { WarrantySection } from "./warranty-section";
+import { PortalBank } from "./portal-bank";
 import Link from "next/link";
 import { Camera, Check, CheckCircle2, Download, Eraser, MessageSquare, PenLine, Send, ShieldCheck, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -189,6 +190,8 @@ export function PortalView({
           )}
         </section>
 
+        {/* a payment asked for: where to transfer, right under the headline */}
+        {accepted && <PortalBank org={org} payments={data.payments} addenda={data.addenda ?? []} />}
         {finalStage && (
           <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/handover`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
             <Download className="size-4" /> {t("handoverPdf")}

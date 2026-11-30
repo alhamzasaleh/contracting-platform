@@ -2,6 +2,7 @@
 import { Paper } from "@/components/documents/paper";
 import { ltr } from "@/lib/utils";
 import { useTranslations } from "next-intl";
+import { formatIban } from "@/lib/validation/iban";
 import { useFormatter } from "@/components/formatter-provider";
 import { IncludedList, workItemLabel } from "@/components/quotes/quote-document";
 import type { ServiceKind } from "@/lib/pricing";
@@ -37,6 +38,10 @@ export type ContractOrg = {
   address?: string | null;
   signatory_name?: string | null;
   signatory_title?: string | null;
+  /** the company's account for transfers (Settings → Company); named in the payments clause when all three are set */
+  bank_name?: string | null;
+  bank_account_name?: string | null;
+  bank_iban?: string | null;
 };
 
 export type ContractClient = {
@@ -158,6 +163,7 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
       <p>{t("s_paymentsBody")}</p>
       <p className="order-last">{t("s_paymentsLate")}</p>
     </>,
+    <>
     <div className="-mx-1 overflow-x-auto px-1">
       <table className="w-full border-collapse text-[13px]">
         <thead>
@@ -180,7 +186,12 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
           ))}
         </tbody>
       </table>
-    </div>,
+    </div>
+    {/* kept with the table, not the clause text: an owner's rewrite of the clause never drops the account */}
+    {org.bank_name && org.bank_account_name && org.bank_iban && (
+      <p className="mt-3">{t("s_paymentsBank", { bank: org.bank_name, holder: org.bank_account_name, iban: formatIban(org.bank_iban) })}</p>
+    )}
+    </>,
   );
   add(
     "duration",

@@ -21,6 +21,9 @@ export type OrganizationRow = Timestamps & {
   address: string | null;
   signatory_name: string | null;
   signatory_title: string | null;
+  bank_name: string | null;
+  bank_account_name: string | null;
+  bank_iban: string | null;
   logo_path: string | null;
   /** approved logo as SVG text (full / Arabic-only), set by migrations — preferred over logo_path */
   logo_svg?: string | null;
@@ -1030,6 +1033,7 @@ export type Database = {
       cash_movements: { Args: { p_org: string; p_since: string }; Returns: { day: string; account: "bank" | "cash"; amount: number; kind: import("@/lib/finance/cash").CashMoveKind; number: string | null }[] };
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };
       auth_hook_secret: { Args: { p_name: string }; Returns: string | null };
+      portal_bank: { Args: { p_number: string; p_token: string }; Returns: Json };
       background_hook_config: { Args: { p_url: string | null }; Returns: string | null };
       claim_deliveries: { Args: { p_channel: "whatsapp" | "push"; p_limit: number }; Returns: NotificationDeliveryRow[] };
       claim_client_messages: { Args: { p_limit: number }; Returns: ClientMessageRow[] };
