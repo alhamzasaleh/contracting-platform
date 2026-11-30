@@ -287,6 +287,7 @@ export function ContractView({
   recordPayment,
   refundMeasurement,
   transferActions,
+  hasTransferAccount,
   base = "",
 }: {
   detail: ContractDetail;
@@ -306,6 +307,8 @@ export function ContractView({
   refundMeasurement?: MeasurementActions["refund"];
   /** transfer receipts the client sent from his page (finance.manage confirms / rejects) */
   transferActions?: TransferProofActions;
+  /** the company has an account now (the client page's transfer card) — the document may show an older one */
+  hasTransferAccount?: boolean;
   base?: string;
 }) {
   const ts = useTranslations("schedule");
@@ -560,7 +563,7 @@ export function ContractView({
       )}
 
       <ContractPayments detail={detail} request={requestPayment} record={recordPayment} transfer={transferActions} orgName={org.name} />
-      {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={!!org.bank_iban} />}
+      {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
       <AddendaSection detail={detail} actions={addendaActions} base={base} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />

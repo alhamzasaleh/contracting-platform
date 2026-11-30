@@ -392,7 +392,8 @@
       "transfer_date": "تاريخ التحويل",
       "flags": "ملاحظات الإيصال",
       "recorded": "سُجّلت الدفعة",
-      "decided_by": "قرّر"
+      "decided_by": "قرّر",
+      "bank": "الحساب البنكي في المستند"
     },
     "client_accept": "وافق العميل على العقد",
     "client_accept_quote": "وافق العميل على العرض",

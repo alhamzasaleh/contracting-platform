@@ -392,7 +392,8 @@
       "transfer_date": "Transfer date",
       "flags": "Receipt warnings",
       "recorded": "Payment recorded",
-      "decided_by": "Decided by"
+      "decided_by": "Decided by",
+      "bank": "Bank account on the document"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",

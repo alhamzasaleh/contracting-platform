@@ -1,4 +1,5 @@
 import "server-only";
+import { snapshotBank, type BankFields } from "@/lib/bank";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { invoicePaid, type InvoiceDoc } from "@/lib/invoices";
@@ -67,10 +68,15 @@ export async function loadInvoices(session: SessionContext): Promise<InvoicesPag
   return { invoices: items, qoyodEnabled, vatRegistered: !!session.organization.vat_number, canFinance: can(session, "finance.view") };
 }
 
-export type InvoicePageItem = InvoiceListItem & { qoyodEnabled: boolean; receipts: { number: string; amount: number; paid_on: string }[] };
+export type InvoicePageItem = InvoiceListItem & { qoyodEnabled: boolean; receipts: { number: string; amount: number; paid_on: string }[]; bank: BankFields };
 
 export async function loadInvoice(session: SessionContext, number: string): Promise<InvoicePageItem> {
-  const { items, qoyodEnabled, receipts } = await build(session, { number });
+  const [{ items, qoyodEnabled, receipts }, { data: kept, error }] = await Promise.all([
+    build(session, { number }),
+    // the account it was issued with (never the company's current one)
+    (await createClient()).from("invoices").select("bank").eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
+  ]);
+  if (error) throw error;
   if (!items[0]) notFound();
-  return { ...items[0], qoyodEnabled, receipts };
+  return { ...items[0], qoyodEnabled, receipts, bank: snapshotBank(kept?.bank) };
 }

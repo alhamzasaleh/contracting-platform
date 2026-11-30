@@ -566,6 +566,8 @@ export type CommissionPaymentRow = OrgRow & {
 export type MarketerPortalLinkRow = OrgRow & { marketer_id: string; token_hash: string; expires_at: string; revoked_at: string | null };
 export type ContractRow = OrgRow & Upd & {
   number: string;
+  /** the bank account it was sent with (database only; null while a draft) */
+  bank?: Json | null;
   /** the project's place when its survey has its own site (set by the database) */
   site_own?: boolean;
   site_city?: string | null;
@@ -734,6 +736,8 @@ export type ClientNoteRow = OrgRow & Upd & { contract_id: string; stage_id: stri
 export type AddendumStatus = "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "cancelled";
 export type AddendumRow = OrgRow & Upd & {
   number: string;
+  /** the bank account it was sent with (database only) */
+  bank?: Json | null;
   contract_id: string;
   title: string;
   description: string;
@@ -858,6 +862,8 @@ export type NotificationDeliveryRow = { id: string; notification_id: string; org
 
 export type InvoiceParty = { name: string | null; legal_name?: string | null; cr_number?: string | null; vat_number?: string | null; id_number?: string | null; address?: string | null; city?: string | null; district?: string | null; phone?: string | null };
 export type InvoiceRow = {
+  /** the bank account it was issued with (database only) */
+  bank?: Json | null;
   id: string; organization_id: string; number: string; contract_id: string; payment_id: string | null; addendum_id: string | null; kind: "tax" | "simple";
   issue_date: string; due_date: string; description: string; seller: InvoiceParty; buyer: InvoiceParty; subtotal: number; vat_percent: number; vat: number; total: number;
   created_at: string; created_by: string | null;
@@ -1064,6 +1070,7 @@ export type Database = {
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };
       auth_hook_secret: { Args: { p_name: string }; Returns: string | null };
       portal_bank: { Args: { p_number: string; p_token: string }; Returns: Json };
+      portal_doc_banks: { Args: { p_number: string; p_token: string }; Returns: Json };
       portal_transfer_context: { Args: { p_number: string; p_token: string; p_hash: string | null }; Returns: Json };
       portal_keep_transfer_read: { Args: { p_number: string; p_token: string; p_hash: string; p_read: Json }; Returns: boolean };
       portal_add_transfer_proof: {

@@ -128,6 +128,8 @@ export type ContractDetail = {
     id: string; number: string; status: ContractStatus; service: ServiceKind; project_type: "full" | "labour" | "supply";
     start_date: string; duration_days: number; warranty_months: number; total: number; notes: string | null; created_at: string;
     accepted_at: string | null; accepted_name: string | null; accepted_ip: string | null; accepted_user_agent: string | null; signed: boolean;
+    /** the bank account it was sent with (database only; null while a draft — see documentBank) */
+    bank?: unknown;
   };
   client: { number: string; name: string; phone: string | null; city: string | null; district: string | null; id_number: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
   quote: { number: string; version: number; date: string; valid_until: string | null; view: ClientView; notes: string | null };
@@ -314,6 +316,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
       duration_days: c.duration_days, warranty_months: c.warranty_months, total: n(c.total), notes: c.notes, created_at: c.created_at,
       accepted_at: c.accepted_at, accepted_name: c.accepted_name, accepted_ip: c.accepted_ip, accepted_user_agent: c.accepted_user_agent,
       signed: !!c.accepted_signature,
+      bank: c.bank ?? null,
     },
     // the project's place (its survey's own site) sits with the client for the contract text
     // a signed contract keeps the ID number it was signed with (contracts.client_id_number)
