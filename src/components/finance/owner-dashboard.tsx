@@ -15,7 +15,7 @@ import type { ActionResult } from "@/lib/actions";
 import type { OwnerFinance } from "@/lib/data/finance";
 import { projectHref, type AgeBucket } from "@/lib/finance";
 import { toNumber } from "@/lib/validation/numbers";
-import { cn } from "@/lib/utils";
+import { cn, ltr } from "@/lib/utils";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const item = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease } } };
@@ -87,7 +87,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
             <PartnerRewards f={f} base={base} />
           </div>
         </div>
-        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
+        <aside className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
           <div className="order-2 min-w-0 xl:order-none">
             <Approvals f={f} decide={actions?.decide} base={base} />
           </div>
@@ -98,7 +98,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
             <Attention f={f} base={base} />
           </div>
           {aside && <div className="order-4 min-w-0 xl:order-none">{aside}</div>}
-        </div>
+        </aside>
       </div>
     </>
   );
@@ -134,9 +134,7 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[19px] font-extrabold">{t("cashflow")}</h2>
-          <p className="text-[13px] text-muted-foreground">
-            {t("opening", { amount: fmt.money(f.cash.balance), date: fmt.date(f.cash.on) })}
-          </p>
+          <p className="text-[13px] text-muted-foreground">{t("openingNow", { amount: fmt.money(f.cash.total) })}</p>
         </div>
         {f.canManage && (
           <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
@@ -144,6 +142,7 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
           </Button>
         )}
       </div>
+      <CashBalances f={f} base={base} onEdit={f.canManage ? () => setEditing(true) : undefined} />
       {firstShort >= 0 ? (
         <p className="mt-3 flex gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] text-danger">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("shortfall", { week: fmt.dayMonth(f.forecast[firstShort].start), amount: fmt.money(-f.forecast[firstShort].balance) })}
@@ -182,13 +181,100 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
   );
 }
 
+/** Bank and box today: the balance typed (end of its day) + what came in − what went out after it, each movement linked. */
+function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEdit?: () => void }) {
+  const t = useTranslations("finance");
+  const { fmt } = useFormatter();
+  return (
+    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <CashTile title={t("bankNow")} side={f.cash.bank} base={base} />
+      {f.cash.box ? (
+        <CashTile title={t("boxNow")} side={f.cash.box} base={base} />
+      ) : (
+        <div className="grid content-start gap-2 rounded-xl bg-surface-sunken/60 p-3 text-[13px]">
+          <p className="font-bold">{t("boxNow")}</p>
+          <p className="text-muted-foreground">{t("boxNotSet")}</p>
+          {f.cash.unboxed && (
+            <p className="text-warning-foreground">{t("unboxed", { inflow: fmt.money(f.cash.unboxed.inflow), outflow: fmt.money(f.cash.unboxed.outflow) })}</p>
+          )}
+          {onEdit && (
+            <Button size="sm" variant="secondary" className="justify-self-start" onClick={onEdit}>
+              <Pencil /> {t("boxSet")}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CashTile({ title, side, base }: { title: string; side: OwnerFinance["cash"]["bank"]; base: string }) {
+  const t = useTranslations("finance");
+  const { fmt } = useFormatter();
+  const [open, setOpen] = React.useState(false);
+  const count = side.moves.length + side.more;
+  return (
+    <div className="grid content-start gap-1 rounded-xl bg-surface-sunken/60 p-3 text-[13px]">
+      <p className="font-bold">{title}</p>
+      <p className={cn("num text-[20px] font-extrabold", side.now < 0 && "text-danger")}>{fmt.money(side.now)}</p>
+      <p className="text-muted-foreground">
+        {t("typedOn", { amount: fmt.money(side.opening), date: fmt.date(side.on) })}
+        {count > 0 && (
+          <>
+            {" · "}
+            <span className="text-success">+ {fmt.money(side.inflow)}</span>
+            {" · "}− {fmt.money(side.outflow)}
+          </>
+        )}
+      </p>
+      {count > 0 && (
+        <button type="button" className="justify-self-start text-[12px] font-semibold text-primary hover:underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? t("hideMoves") : t("showMoves", { n: count })}
+        </button>
+      )}
+      {open && (
+        <ul className="mt-1 grid gap-1 border-t border-border pt-2">
+          {side.moves.map((m, i) => {
+            const label = t(`move_${m.kind}` as "move_receipt", { number: m.number ? ltr(m.number) : "" });
+            return (
+              <li key={i} className="flex justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="text-subtle-foreground">{fmt.dayMonth(m.day)} · </span>
+                  {m.href ? (
+                    <Link href={`${base}${m.href}`} className="hover:text-primary hover:underline">
+                      {label}
+                    </Link>
+                  ) : (
+                    label
+                  )}
+                </span>
+                <span className={cn("num shrink-0 tabular-nums", m.amount > 0 && "text-success")}>{(m.amount > 0 ? "+ " : "− ") + fmt.money(Math.abs(m.amount))}</span>
+              </li>
+            );
+          })}
+          {side.more > 0 && <li className="text-subtle-foreground">{t("moreMoves", { n: side.more })}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void; save?: FinanceActions["saveCash"] }) {
   const t = useTranslations("finance");
   const { run, pending } = useActionRunner();
-  const [balance, setBalance] = React.useState(String(f.cash.balance));
-  const [on, setOn] = React.useState(f.today);
+  // the balances as typed (end of their day) — never today's computed figure: saving them again (e.g. only the
+  // payday) must not move their day, or movements recorded later that day would be lost. A new amount takes
+  // today's end as its day unless the owner picks one; the computed figure is shown as the hint to copy.
+  const [bank, setBank] = React.useState(String(f.cash.bank.opening));
+  const [bankOn, setBankOn] = React.useState(f.cash.bank.on);
+  const [bankDay, setBankDay] = React.useState(false);
+  const [box, setBox] = React.useState(f.cash.box ? String(f.cash.box.opening) : "");
+  const [boxOn, setBoxOn] = React.useState(f.cash.box?.on ?? f.today);
+  const [boxDay, setBoxDay] = React.useState(false);
   const [payday, setPayday] = React.useState(String(f.cash.payday));
+  const { fmt } = useFormatter();
   const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
+  const boxTyped = box.trim() !== "";
   return (
     <FormDialog
       open
@@ -196,14 +282,70 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
       title={t("editCash")}
       description={t("editCashHint")}
       pending={pending}
-      onSubmit={() => run(save && (() => save({ cash_balance: num(balance), cash_balance_on: on, payday: Math.min(28, Math.max(1, Math.round(num(payday)))) })), { onSuccess: onClose })}
+      onSubmit={() =>
+        run(
+          save &&
+            (() =>
+              save({
+                cash_balance: num(bank),
+                cash_balance_on: bankOn,
+                box_balance: boxTyped ? num(box) : null,
+                box_balance_on: boxTyped ? boxOn : null,
+                payday: Math.min(28, Math.max(1, Math.round(num(payday)))),
+              })),
+          { onSuccess: onClose },
+        )
+      }
     >
-      <Field id="cash-b" label={t("bankBalance")}>
-        <NumberInput value={balance} onChange={(e) => setBalance(e.target.value)} />
-      </Field>
-      <Field id="cash-d" label={t("balanceDate")}>
-        <Input type="date" value={on} onChange={(e) => setOn(e.target.value)} />
-      </Field>
+      <div className="field-row grid gap-3 sm:grid-cols-2">
+        <Field id="cash-b" label={t("bankBalance")} hint={t("computedNow", { amount: fmt.money(f.cash.bank.now) })}>
+          <NumberInput
+            value={bank}
+            onChange={(e) => {
+              setBank(e.target.value);
+              if (!bankDay) setBankOn(f.today);
+            }}
+          />
+        </Field>
+        <Field id="cash-d" label={t("balanceDate")} hint={t("endOfDay")}>
+          <Input
+            id="cash-d"
+            type="date"
+            value={bankOn}
+            max={f.today}
+            onChange={(e) => {
+              setBankDay(true);
+              setBankOn(e.target.value);
+            }}
+            dir="ltr"
+          />
+        </Field>
+      </div>
+      <div className="field-row grid gap-3 sm:grid-cols-2">
+        <Field id="cash-x" label={t("boxBalance")} hint={f.cash.box ? t("computedNow", { amount: fmt.money(f.cash.box.now) }) : t("boxHint")} optional={t("optional")}>
+          <NumberInput
+            value={box}
+            onChange={(e) => {
+              setBox(e.target.value);
+              if (!boxDay) setBoxOn(f.today);
+            }}
+          />
+        </Field>
+        <Field id="cash-xd" label={t("balanceDate")} hint={t("endOfDay")}>
+          <Input
+            id="cash-xd"
+            type="date"
+            value={boxOn}
+            max={f.today}
+            disabled={!boxTyped}
+            onChange={(e) => {
+              setBoxDay(true);
+              setBoxOn(e.target.value);
+            }}
+            dir="ltr"
+          />
+        </Field>
+      </div>
       <Field id="cash-p" label={t("payday")} hint={t("paydayHint")}>
         <NumberInput value={payday} onChange={(e) => setPayday(e.target.value)} />
       </Field>

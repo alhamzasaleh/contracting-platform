@@ -21,9 +21,28 @@ const outflows = [
 export const SAMPLE_FINANCE: OwnerFinance = {
   today,
   orgName: "مؤسسة لاست كوت",
-  cash: { balance: 24000, on: today, payday: 27 },
+  cash: {
+    payday: 27,
+    total: 27350,
+    bank: {
+      opening: 24000, on: "2026-11-15", inflow: 12000, outflow: 10500, now: 25500, more: 0,
+      moves: [
+        { day: "2026-11-27", account: "bank", amount: -9000, kind: "payroll", number: "2026-11", href: "/print/payroll/2026-11" },
+        { day: "2026-11-22", account: "bank", amount: -1500, kind: "petty_topup", number: null, href: "/purchases/petty-cash" },
+        { day: "2026-11-20", account: "bank", amount: 12000, kind: "receipt", number: "RV-2026-004", href: "/receipt" },
+      ],
+    },
+    box: {
+      opening: 800, on: "2026-11-15", inflow: 1500, outflow: 450, now: 1850, more: 0,
+      moves: [
+        { day: "2026-11-24", account: "cash", amount: -450, kind: "purchase", number: "PO-2026-005", href: "/purchases/detail" },
+        { day: "2026-11-22", account: "cash", amount: 1500, kind: "petty_topup", number: null, href: "/purchases/petty-cash" },
+      ],
+    },
+    unboxed: null,
+  },
   kpis: { outstanding: 12000, collectedMonth: 17000, dueSoon: 21000, activeProjects: 2, payroll: 28500 },
-  forecast: weeklyForecast(24000, inflows, outflows, today, 12),
+  forecast: weeklyForecast(27350, inflows, outflows, today, 12),
   receivables: [
     { client: "شركة البناء المتقن", outstanding: 9000, paid: 12000, total: 21000 },
     { client: "فيلا الياسمين", outstanding: 3000, paid: 5000, total: 8000 },

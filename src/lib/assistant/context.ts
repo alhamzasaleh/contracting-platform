@@ -11,7 +11,8 @@ export type AssistantFacts = {
   today: string;
   company: string;
   vatRegistered: boolean;
-  cash: OwnerFinance["cash"];
+  /** bank and box today (typed balance + recorded movements after its day) */
+  cash: { bank: number; bankTypedOn: string; box: number | null; boxTypedOn: string | null; total: number };
   kpis: OwnerFinance["kpis"];
   collectedByMonth: MonthTotals;
   purchasesByMonth: MonthTotals;
@@ -58,7 +59,7 @@ export function buildFacts(
     today: f.today,
     company: extra.company,
     vatRegistered: extra.vatRegistered,
-    cash: f.cash,
+    cash: { bank: f.cash.bank.now, bankTypedOn: f.cash.bank.on, box: f.cash.box?.now ?? null, boxTypedOn: f.cash.box?.on ?? null, total: f.cash.total },
     kpis: f.kpis,
     collectedByMonth: extra.collected,
     purchasesByMonth: extra.purchases,
