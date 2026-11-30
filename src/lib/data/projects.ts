@@ -51,6 +51,8 @@ function laterPendingPins(orgId: string) {
 }
 
 export async function loadProjects(session: SessionContext): Promise<ProjectListItem[]> {
+  // stages whose remark period passed show as received in the list and on the map too
+  await autoConfirmStages();
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: contracts }, { data: clients }, { data: stages }, { data: visits }, { data: notes }, { data: addenda }, sites] = await Promise.all([

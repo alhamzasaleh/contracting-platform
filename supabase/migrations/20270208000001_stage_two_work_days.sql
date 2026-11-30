@@ -7,9 +7,10 @@
 --     client accepted before the change keep 72 hours (their text said 3 days). Stages already
 --     waiting count from the change (private.stage_ack_cutoff()).
 --   * public.auto_confirm_stages() confirms only stages whose deadline passed (an index on
---     deemed_at), dated AT the deadline (confirmed_at = deemed_at). It runs when a page of that
---     project / its client page opens and once in the daily job — the hourly pg_cron job of
---     20270207000001 is removed.
+--     deemed_at), dated AT the deadline (confirmed_at = deemed_at); only remarks written before the
+--     deadline stop it. It runs when a page reads the project (client page, project / contract
+--     pages and list, home) and once in the daily job — the hourly pg_cron job of 20270207000001
+--     is removed.
 -- Non-destructive: one nullable column, functions, one trigger replaced.
 -- =============================================================================
 
@@ -120,11 +121,12 @@ begin
     join public.contracts c on c.id = st.contract_id
     where st.status = 'awaiting_client' and not st.is_final and st.deemed_at <= now()
       and c.status = 'accepted'
-      -- his remarks stop it: any note on this contract after the notice (on this stage or general),
-      -- or a note on this stage still not resolved (sending again doesn't erase it)
+      -- his remarks WITHIN the period stop it: a note on this contract after the notice (on this
+      -- stage or general), or a note on this stage still not resolved (sending again doesn't erase
+      -- it); a note written after the deadline came too late (the receipt is dated at the deadline)
       and not exists (
         select 1 from public.client_notes cn
-        where cn.contract_id = st.contract_id
+        where cn.contract_id = st.contract_id and cn.created_at < st.deemed_at
           and ((cn.created_at >= st.sent_at and (cn.stage_id = st.id or cn.stage_id is null))
                or (cn.stage_id = st.id and cn.status <> 'resolved')))
     for update of st skip locked

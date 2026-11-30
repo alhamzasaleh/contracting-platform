@@ -7,7 +7,7 @@ import { STAGE_ACK_CUTOFF, deemedAt, stagePeriod } from "@/lib/execution";
 import { render } from "./helpers/render";
 
 /**
- * Owner, Nov 2026: a stage is taken as received 24 hours after the notice unless the client
+ * Owner, Nov 2026: a stage is taken as received two working days after the notice unless the client
  * writes remarks; contracts accepted before keep their 3 days. One rule in the app and the database.
  */
 const strip = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -42,9 +42,12 @@ describe("the remark period", () => {
     expect(stageRemarked(s, [{ stage_id: null, created_at: before, status: "new" }])).toBe(false);
     expect(stageRemarked(s, [{ stage_id: "other", created_at: after, status: "new" }])).toBe(false);
     expect(deemedAt(s, [{ stage_id: null, created_at: after, status: "new" }])).toBeNull();
+    // after the deadline: too late
+    expect(stageRemarked(s, [{ stage_id: "s1", created_at: "2026-12-13T09:00:00Z", status: "new" }])).toBe(false);
   });
 
   it("no hourly job: the hourly schedule is removed and runs come from page opens + the daily job", () => {
+    expect(fs.readFileSync(path.resolve(__dirname, "../../src/lib/background.ts"), "utf8")).not.toMatch(/runBackground[\s\S]*autoConfirmStages\(\)/);
     const sql = fs.readFileSync(path.resolve(__dirname, "../../supabase/migrations/20270208000001_stage_two_work_days.sql"), "utf8");
     expect(sql).toContain("cron.unschedule('auto-confirm-stages')");
     expect(sql).not.toMatch(/cron\.schedule\(/);
@@ -58,7 +61,7 @@ describe("the contract's handover clause states the period", () => {
   };
   const org = { name: "لاست كوت", legal_name: null, cr_number: null, vat_number: null, phone: null, city: "الرياض" };
   const client = { name: "عبدالله", phone: null, city: "الرياض" };
-  it("24 hours for a new contract", () => {
+  it("two working days for a new contract", () => {
     expect(strip(render(<ContractTerms data={data} org={org} client={client} />))).toContain("وللطرف الثاني يوما عمل من الإشعار");
   });
   it("3 days for one the client accepted before the change (what he signed)", () => {

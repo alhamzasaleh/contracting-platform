@@ -738,7 +738,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                   />
                 )}
               </div>
-              <p className="text-[12px] text-muted-foreground">{s.is_final ? t("finalHint") : t("sendHint")}</p>
+              <p className="text-[12px] text-muted-foreground">{s.is_final ? t("finalHint") : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}</p>
               {s.is_final && <FinalMeasureWarning data={data} />}
             </div>
           )}

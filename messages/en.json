@@ -2624,7 +2624,7 @@
     "aiFailed": "Couldn't draft the report — write it by hand.",
     "sendToClient": "Send to client to confirm",
     "resend": "Update and resend",
-    "sendHint": "The stage appears on the client's page for him to confirm; its payment is requested once he confirms — or when the period (2 working days from sending) passes with no remarks. Send him the WhatsApp now: the period starts when you send, and sending again restarts it.",
+    "sendHint": "The stage appears on the client's page for him to confirm; its payment is requested once he confirms — or when the period ({period} from sending) passes with no remarks. Send him the WhatsApp now: the period starts when you send, and sending again restarts it.",
     "finalHint": "The client signs the final handover; the certificate is issued and the warranty starts.",
     "internal": "internal",
     "replyPlaceholder": "Reply to the client (optional)",

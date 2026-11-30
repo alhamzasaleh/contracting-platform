@@ -83,7 +83,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                   <Field id={`b-${key}`} label={tc("text")} hint={key === "scope" || key === "specs" || key === "payments" ? tc("tableStays") : undefined}>
                     <Textarea rows={5} maxLength={4000} value={o?.body ?? defaultText(key)} onChange={(e) => setOverride(key, { body: e.target.value === defaultText(key) ? null : e.target.value })} />
                   </Field>
-                  {/* the system applies the period (24 hours): an own text without it may say something else */}
+                  {/* the system applies the period (two working days): an own text without it may say something else */}
                   {key === "handover" && o?.body && !o.body.includes("{period}") && (
                     <p className="rounded-2xl bg-warning-soft px-3 py-2 text-[12px]">{t("handoverNoPeriod", { period: "{period}" })}</p>
                   )}

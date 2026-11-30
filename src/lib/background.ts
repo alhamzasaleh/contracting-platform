@@ -6,9 +6,10 @@ import { runQoyodSync } from "@/lib/qoyod/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Stages whose notice passed its period (24 hours) without the client's remarks are taken as
- * received and their payments requested (owner, Nov 2026). Runs hourly in the database where pg_cron
- * exists; here as the fallback (background runs, the daily job, the client page). Never throws.
+ * Stages whose deadline (two working days after the notice, fixed when sent) passed without the
+ * client's remarks are taken as received and their payments requested (owner, Nov 2026). No hourly
+ * job: it runs when a page reads the project (client page, project / contract pages and list, home,
+ * reports) and in the daily job. Never throws.
  */
 export async function autoConfirmStages(): Promise<void> {
   try {
@@ -21,7 +22,5 @@ export async function autoConfirmStages(): Promise<void> {
 
 /** Work done after the response (via `after()`): WhatsApp messages, device push and the Qoyod queue. */
 export async function runBackground(size?: number): Promise<void> {
-  // first, so the notifications it raises go out in this same run
-  await autoConfirmStages();
   await Promise.allSettled([flushWhatsApp(size), flushPush(size), runQoyodSync(), ensureBackgroundHook()]);
 }

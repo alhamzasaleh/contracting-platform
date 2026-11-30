@@ -42,9 +42,15 @@ export function stagePeriod(acceptedAt: string | null | undefined): "work2" | "d
 
 type NoteLite = { stage_id: string | null; created_at: string; status: string };
 /** The client's remarks on an awaiting stage (as auto_confirm_stages): a note after the notice (this stage or general), or an unresolved one on it. */
-export function stageRemarked(stage: { id: string; sent_at?: string | null }, notes: readonly NoteLite[]): boolean {
+export function stageRemarked(stage: { id: string; sent_at?: string | null; deemed_at?: string | null }, notes: readonly NoteLite[]): boolean {
   const sent = stage.sent_at ? Date.parse(stage.sent_at) : Infinity;
-  return notes.some((n) => (Date.parse(n.created_at) >= sent && (n.stage_id === stage.id || n.stage_id == null)) || (n.stage_id === stage.id && n.status !== "resolved"));
+  // a note written after the deadline came too late
+  const until = stage.deemed_at ? Date.parse(stage.deemed_at) : Infinity;
+  return notes.some((n) => {
+    const at = Date.parse(n.created_at);
+    if (at >= until) return false;
+    return (at >= sent && (n.stage_id === stage.id || n.stage_id == null)) || (n.stage_id === stage.id && n.status !== "resolved");
+  });
 }
 /** When an awaiting stage is taken as received: the database's deadline, unless the client wrote remarks (null also for the final handover — that one needs a signature). */
 export function deemedAt(stage: { id: string; status: string; is_final: boolean; sent_at?: string | null; deemed_at?: string | null }, notes: readonly NoteLite[] = []): string | null {

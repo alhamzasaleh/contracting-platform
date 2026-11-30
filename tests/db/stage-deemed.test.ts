@@ -4,7 +4,7 @@ import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDataba
 
 /**
  * Owner, Nov 2026: a stage sent to the client is taken as received two working days after the
- * notice (the company's working days; first 24 hours, then «يومين عمل أكثر احترافية») unless he
+ * notice (the company's working days — owner: «يومين عمل أكثر احترافية») unless he
  * confirmed it or wrote a note on it — then its payment is requested like a confirmation. The
  * deadline is fixed when the stage is sent (no hourly checks); the receipt is dated at the deadline.
  * The final handover always needs his signature. Contracts accepted before the change keep 3 days.
@@ -40,7 +40,7 @@ beforeAll(async () => {
     await q("insert into public.client_portal_links (organization_id, contract_id, token_hash, expires_at) values ($1,$2,$3, now() + interval '30 days')", [org, contract, hash(TOKEN)]);
   });
   await as("service_role", (q) => q("select public.portal_accept($1,$2,'محمد',null,'1.1.1.1','x')", [num(), TOKEN]));
-  // accepted after the change (24 hours) whatever the test machine's clock says
+  // accepted after the change (two working days) whatever the test machine's clock says
   await setCutoff("2026-06-01T00:00:00Z");
   await asAdmin((q) => q("update public.contracts set accepted_at = '2026-12-15' where id = $1", [contract]));
   stages = (await asAdmin((q) => q<{ id: string; seq: number; is_final: boolean; payment_event: string | null }>("select id, seq, is_final, payment_event from public.project_stages where contract_id = $1 order by seq", [contract]))).rows;
@@ -79,7 +79,7 @@ describe("a stage is taken as received two working days after the notice", () =>
     expect(again.rows[0].fresh).toBe(true);
   });
 
-  it("before 24 hours nothing happens", async () => {
+  it("before the deadline nothing happens", async () => {
     const boards = stages.find((s) => s.payment_event === "board_closing")!;
     await sentAgo(boards.id, 1);
     expect(await run()).toBe(0);
@@ -90,7 +90,7 @@ describe("a stage is taken as received two working days after the notice", () =>
     await expectDenied(as({ userId: owner }, (q) => q("select public.auto_confirm_stages()")));
   });
 
-  it("after 24 hours without a note: received, its payment requested, the team told it was automatic", async () => {
+  it("after the deadline without a note: received, its payment requested, the team told it was automatic", async () => {
     const boards = stages.find((s) => s.payment_event === "board_closing")!;
     await sentAgo(boards.id, 96);
     expect(await run()).toBe(1);
@@ -110,8 +110,9 @@ describe("a stage is taken as received two working days after the notice", () =>
   it("a note from the client on the stage stops it", async () => {
     const s = stages.find((x) => !x.is_final && x.payment_event !== "board_closing")!;
     await send(s.id);
-    await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body) values ($1,$2,$3,'فيه شق بالزاوية')", [org, contract, s.id]));
     await sentAgo(s.id, 96);
+    // written within the period (after the notice, before the deadline)
+    await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,$3,'فيه شق بالزاوية', now() - interval '90 hours')", [org, contract, s.id]));
     expect(await run()).toBe(0);
     expect((await stage(s.id)).status).toBe("awaiting_client");
   });
@@ -119,8 +120,8 @@ describe("a stage is taken as received two working days after the notice", () =>
   it("a general note after the notice stops it too; an unresolved note on the stage survives sending again", async () => {
     const s = stages.filter((x) => !x.is_final && x.payment_event !== "board_closing")[1];
     await send(s.id);
-    await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body) values ($1,$2,null,'الدهان فيه بقع')", [org, contract]));
     await sentAgo(s.id, 96);
+    await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,null,'الدهان فيه بقع', now() - interval '90 hours')", [org, contract]));
     expect(await run()).toBe(0);
     // the general note goes; an older note on this stage, still open, keeps it waiting
     await asAdmin((q) => q("delete from public.client_notes where stage_id is null and contract_id = $1", [contract]));
@@ -145,6 +146,16 @@ describe("a stage is taken as received two working days after the notice", () =>
     await sentAgo(s.id, 200);
     expect(await run()).toBe(1);
     await setCutoff("2026-06-01T00:00:00Z");
+  });
+
+  it("a note written after the deadline came too late: it doesn't stop the receipt", async () => {
+    // a stage of its own (the others are used above)
+    const s = (await asAdmin((q) => q<{ id: string }>("insert into public.project_stages (organization_id, contract_id, seq, name, status) values ($1,$2,40,'مرحلة إضافية','in_progress') returning id", [org, contract]))).rows[0];
+    await send(s.id);
+    await sentAgo(s.id, 200);
+    await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,$3,'متأخرة', now() - interval '1 hour')", [org, contract, s.id]));
+    expect(await run()).toBe(1);
+    expect((await stage(s.id)).status).toBe("confirmed");
   });
 
   it("the final handover is never automatic", async () => {

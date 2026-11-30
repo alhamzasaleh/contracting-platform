@@ -15,7 +15,7 @@ export const SAMPLE_PROJECTS: ProjectListItem[] = [
 ];
 
 const stage = (seq: number, name: string, status: ProjectDetail["stages"][number]["status"], progress: number, extra: Partial<ProjectDetail["stages"][number]> = {}) => ({
-  id: `s${seq}`, seq, name, status, progress, is_final: false, payment_event: null, report: null, report_ai: false, sent_at: null,
+  id: `s${seq}`, seq, name, status, progress, is_final: false, payment_event: null, report: null, report_ai: false, sent_at: null, deemed_at: null,
   confirmed_at: null, confirmed_name: null, signed: false, updates: [], ...extra,
 });
 
@@ -55,7 +55,7 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   aiEnabled: true,
   stages: [
     stage(1, "تجهيز الموقع وتحديد المناسيب", "confirmed", 100, { confirmed_at: "2026-11-21T15:00:00Z", confirmed_name: "م. خالد", report: "تم تجهيز الموقع وتحديد المناسيب في جميع الغرف." }),
-    stage(2, "تركيب الهيكل المعدني", "awaiting_client", 100, { report: "اكتمل تركيب الهيكل المعدني للأسقف في الدور الأرضي والأول وفق المخطط.", sent_at: "2026-11-22T12:00:00Z" }),
+    stage(2, "تركيب الهيكل المعدني", "awaiting_client", 100, { report: "اكتمل تركيب الهيكل المعدني للأسقف في الدور الأرضي والأول وفق المخطط.", sent_at: "2026-11-22T12:00:00Z", deemed_at: "2026-11-25T12:00:00Z" }),
     stage(3, "تركيب الألواح", "in_progress", 60, {
       payment_event: "board_closing",
       updates: [{ id: "u1", progress: 60, note: "تم تقفيل ألواح الصالة والمجلس، والغرف العلوية بكرة.", photos: [{ path: "a", url: ph("#c9bfae") }, { path: "b", url: ph("#9aa79f") }], created_at: "2026-11-22T13:00:00Z", visible: true }],
@@ -106,7 +106,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   execution: {
     stages: SAMPLE_PROJECT.stages.map((s) => ({
       id: s.id, seq: s.seq, name: s.name, status: s.status, progress: s.progress, is_final: s.is_final,
-      report: s.status === "awaiting_client" || s.status === "confirmed" ? s.report : null, sent_at: s.sent_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name,
+      report: s.status === "awaiting_client" || s.status === "confirmed" ? s.report : null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name,
       photos: s.updates.flatMap((u) => u.photos.map((p) => p.url!)),
     })),
     notes: [{ id: "n1", body: "نبي فتحة التكييف في المجلس أكبر شوي لو سمحتوا.", photos: [], status: "resolved", reply: "أكيد، تم توسيعها اليوم.", stage_id: "s3", created_at: "2026-11-22T16:00:00Z" }],
