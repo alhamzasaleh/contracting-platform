@@ -152,7 +152,7 @@ type Row = PurchaseRow;
 
 export type PurchaseActions = {
   upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>>;
-  save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string }>>;
+  save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string; paid?: "done" | "pending" | "failed" }>>;
 };
 
 let rowKey = 0;
@@ -191,6 +191,12 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   // VAT set with the 15% button follows the ticked lines; typing a figure takes over
   const [vatAuto, setVatAuto] = React.useState(false);
   const [notes, setNotes] = React.useState(p?.notes ?? "");
+  // «مدفوعة الآن»: paid to the supplier on the spot (finance), recorded with the purchase; the date follows the invoice's until changed
+  const [payNow, setPayNow] = React.useState(false);
+  const [payFrom, setPayFrom] = React.useState<"bank" | "cash">("bank");
+  const [payDate, setPayDate] = React.useState("");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const payOn = payDate || (invoiceDate && invoiceDate <= today ? invoiceDate : today);
   const [rows, setRows] = React.useState<Row[]>(
     p?.lines.length
       ? // a saved draft: its lines that are surely lines of the project's bill of quantities are recognised
@@ -271,6 +277,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
             ai_extracted: aiUsed,
             ai_flags: [...flags, ...unclear.map((u) => `unclear:${u}`)].slice(0, 40),
             submit,
+            ...(submit && payNow && form.canPayNow ? { paid_now: { date: payOn, from: payFrom } } : {}),
             lines: saved.map((r) => ({
               kind: r.kind,
               item_id: r.kind === "material" && r.item && r.item !== "new" ? r.item : null,
@@ -283,7 +290,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
               product_id: r.kind === "material" && r.product ? r.product : null,
             })),
           })),
-      { onSuccess: (r) => r.ok && r.data && router.push(`${base}/purchases/${r.data.number}`) },
+      { onSuccess: (r) => r.ok && r.data && router.push(`${base}/purchases/${r.data.number}${r.data.paid && r.data.paid !== "done" ? `?pay=${r.data.paid}` : ""}`) },
     );
 
   return (
@@ -592,6 +599,25 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           <span>{t("total")}</span>
           <span className="font-latin tabular-nums">{fmt.money(totals.total)}</span>
         </div>
+        {form.canPayNow && (
+          <div className="grid gap-3 rounded-2xl bg-surface-sunken/60 p-3">
+            <label className="flex items-center justify-between gap-3 text-[14px] font-semibold">
+              {t("payNow")}
+              <Switch checked={payNow} onCheckedChange={setPayNow} aria-label={t("payNow")} />
+            </label>
+            {payNow && (
+              <>
+                <Field id="pn-from" label={t("payFrom")}>
+                  <Segmented name={t("payFrom")} value={payFrom} onChange={(v) => setPayFrom(v as "bank" | "cash")} options={[{ value: "bank", label: t("paidFrom_bank") }, { value: "cash", label: t("paidFrom_cash") }]} />
+                </Field>
+                <Field id="pn-date" label={t("payDate")}>
+                  <Input id="pn-date" type="date" value={payOn} max={today} onChange={(e) => setPayDate(e.target.value)} dir="ltr" />
+                </Field>
+              </>
+            )}
+            <p className="text-[12px] text-muted-foreground">{t("payNowHint")}</p>
+          </div>
+        )}
         {saved.length === 0 && <p className="text-[12px] text-warning-foreground">{t("noLinesTicked")}</p>}
         <Button loading={pending} disabled={saved.length === 0} onClick={() => save(true)}>
           <Check /> {t("record")}
@@ -613,6 +639,7 @@ export function PurchaseView({
   base = "",
   actions,
   invoicePrices,
+  payNotice,
 }: {
   detail: PurchaseDetail;
   items: ItemRef[];
@@ -625,6 +652,8 @@ export function PurchaseView({
   };
   /** the supplier's new prices from this invoice (catalogue.manage + costs.view) */
   invoicePrices?: InvoicePricesData | null;
+  /** «مدفوعة الآن» couldn't be recorded with the purchase: waiting for approval, or refused */
+  payNotice?: "pending" | "failed" | null;
 }) {
   const t = useTranslations("purchases");
   const unitText = useUnitText();
@@ -695,6 +724,11 @@ export function PurchaseView({
         </div>
       </section>
 
+      {payNotice && !d.paid && (
+        <p role="status" className="rounded-2xl border border-warning/40 bg-warning-soft/40 p-3 text-[14px]">
+          {t(payNotice === "pending" ? "payNowPending" : "payNowFailed")}
+        </p>
+      )}
       {d.status === "recorded" && (d.paid || d.canPay) && <SupplierPayment d={d} pay={actions?.pay} />}
       {d.status === "recorded" && invoicePrices && <InvoicePricesCard data={invoicePrices} apply={actions?.applyPrices} base={base} />}
 

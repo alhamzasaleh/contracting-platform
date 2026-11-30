@@ -128,15 +128,20 @@ const purchaseSchema = z
     ai_flags: z.array(z.string().max(60)).max(40),
     lines: z.array(lineSchema).min(1).max(200),
     submit: z.boolean(),
+    /** «مدفوعة الآن»: the supplier was paid on the spot — recorded with the purchase (finance.manage, never a draft) */
+    paid_now: z.object({ date: day, from: z.enum(["bank", "cash"]) }).strict().nullable().optional(),
   })
-  .strict();
+  .strict()
+  .refine((p) => !p.paid_now || p.submit, { message: "payNeedsRecord", path: ["paid_now"] });
 
-export async function savePurchase(input: unknown): Promise<ActionResult<{ number: string; status: string }>> {
+export async function savePurchase(input: unknown): Promise<ActionResult<{ number: string; status: string; paid?: "done" | "pending" | "failed" }>> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
   const parsed = purchaseSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const d = parsed.data;
+  // paying the supplier is finance's (the same rule as record_purchase_payment): refused before anything is saved
+  if (d.paid_now && !can(ctx.session, "finance.manage")) return { ok: false, error: "noAccess" };
   // the attachment must be one of this organization's files
   if (d.attachment_path && !new RegExp(`^${ctx.orgId}/[0-9a-f-]{36}\\.(jpg|png|webp|pdf)$`).test(d.attachment_path)) return { ok: false, error: "invalid" };
 
@@ -191,7 +196,13 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
   const { data: status, error: subErr } = await ctx.supabase.rpc("submit_purchase", { p_id: saved.id });
   if (subErr) return fail(subErr, "submit");
   after(runBackground);
-  return done({ number: saved.number, status: String(status) });
+  if (!d.paid_now) return done({ number: saved.number, status: String(status) });
+  // waiting for approval: it can be paid once recorded (its page says so)
+  if (status !== "recorded") return done({ number: saved.number, status: String(status), paid: "pending" });
+  const { error: payErr } = await ctx.supabase.rpc("record_purchase_payment", { p_purchase: saved.id, p_date: d.paid_now.date, p_from: d.paid_now.from, p_reference: null });
+  // the purchase stays recorded; its page shows the payment card and says it wasn't recorded
+  if (payErr) console.error("[purchases] pay now failed", { code: payErr.code });
+  return done({ number: saved.number, status: String(status), paid: payErr ? "failed" : "done" });
 }
 
 export async function cancelPurchase(input: unknown): Promise<ActionResult> {

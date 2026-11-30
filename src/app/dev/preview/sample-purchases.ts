@@ -34,6 +34,7 @@ export const SAMPLE_PURCHASE_FORM: PurchaseForm = {
   items,
   projects,
   aiEnabled: true,
+  canPayNow: true,
   vatRegistered: false,
   products: [
     { id: "pr1", label: "Knauf — لوح جبس عادي 12.5 مم" },

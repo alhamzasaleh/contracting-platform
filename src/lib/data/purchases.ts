@@ -45,6 +45,8 @@ export type PurchaseForm = {
   projects: ProjectRef[];
   aiEnabled: boolean;
   vatRegistered: boolean;
+  /** finance.manage: «مدفوعة الآن» — the supplier's payment recorded with the purchase */
+  canPayNow?: boolean;
   /** catalogue products a stock item can be linked to (calibration) — catalogue.view */
   products?: { id: string; label: string }[];
   /**
@@ -322,6 +324,7 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
     projects: [...projects.values()].filter((p) => p.status !== "cancelled"),
     aiEnabled: aiConfigured(),
     vatRegistered: Boolean(session.organization.vat_number),
+    canPayNow: can(session, "finance.manage"),
   };
 }
 
