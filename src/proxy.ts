@@ -95,7 +95,10 @@ export async function proxy(request: NextRequest) {
     return finalize(redirect);
   }
 
-  if (signedIn && pathname === "/login") {
+  // a signed-in user opening the sign-in page goes home — but never the page's own server call:
+  // right after Face ID / fingerprint the browser already holds the session and the form calls
+  // finishPasskeySignIn on /login; redirecting that POST cut it off («ما وصل الطلب»)
+  if (signedIn && pathname === "/login" && request.method === "GET") {
     const redirect = NextResponse.redirect(new URL("/", request.url));
     for (const c of response.cookies.getAll()) redirect.cookies.set(c);
     return finalize(redirect);

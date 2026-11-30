@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { flushWhatsApp } from "@/lib/notifications/flush";
 import { flushPush } from "@/lib/notifications/push";
 import { runQoyodSync } from "@/lib/qoyod/sync";
+import { ensureBackgroundHook } from "@/lib/background-hook";
 import { readPendingPins } from "@/lib/geo-pins";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
   if (priceError) console.error("[cron] price reminders failed", { code: priceError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue
   const pins = readPendingPins({ orgId: null, limit: 50, budgetMs: 25_000 });
-  await Promise.allSettled([flushWhatsApp(200), flushPush(200)]);
+  await Promise.allSettled([flushWhatsApp(200), flushPush(200), ensureBackgroundHook()]);
   const qoyod = await runQoyodSync(50);
   await pins;
   return NextResponse.json({ reminders: reminders ?? 0, qoyod });

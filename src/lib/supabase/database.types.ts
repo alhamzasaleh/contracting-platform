@@ -850,7 +850,7 @@ export type CreditNoteRow = OrgRow & {
 export type NotificationRow = { id: string; organization_id: string; user_id: string; kind: NotificationKind; params: Json; link: string | null; dedupe_key: string | null; read_at: string | null; created_at: string };
 export type NotificationPrefRow = { organization_id: string; user_id: string; kind: NotificationKind; in_app: boolean; whatsapp: boolean; push: boolean; updated_at: string };
 export type PushSubscriptionRow = { id: string; organization_id: string; user_id: string; endpoint: string; p256dh: string; auth: string; device: string | null; failures: number; last_success_at: string | null; created_at: string; created_by: string | null };
-export type NotificationDeliveryRow = { id: string; notification_id: string; organization_id: string; channel: "whatsapp" | "push"; phone: string | null; user_id: string | null; status: "queued" | "sent" | "failed"; attempts: number; last_error: string | null; sent_at: string | null; created_at: string };
+export type NotificationDeliveryRow = { id: string; notification_id: string; organization_id: string; channel: "whatsapp" | "push"; phone: string | null; user_id: string | null; status: "queued" | "sent" | "failed"; attempts: number; last_error: string | null; sent_at: string | null; created_at: string; claimed_until: string | null };
 
 export type InvoiceParty = { name: string | null; legal_name?: string | null; cr_number?: string | null; vat_number?: string | null; id_number?: string | null; address?: string | null; city?: string | null; district?: string | null; phone?: string | null };
 export type InvoiceRow = {
@@ -872,7 +872,7 @@ export type MaintenanceRow = {
 };
 export type ClientMessageRow = {
   id: string; organization_id: string; contract_id: string; phone: string; kind: "receipt" | "maintenance_done"; params: Json; status: "queued" | "sent" | "failed";
-  attempts: number; last_error: string | null; sent_at: string | null; created_at: string;
+  attempts: number; last_error: string | null; sent_at: string | null; created_at: string; claimed_until: string | null;
 };
 export type QoyodSettingsRow = {
   organization_id: string; enabled: boolean; invoice_status: "Draft" | "Approved"; inventory_id: number | null; receive_account_id: number | null; expense_account_id: number | null;
@@ -1032,6 +1032,9 @@ export type Database = {
       cash_movements: { Args: { p_org: string; p_since: string }; Returns: { day: string; account: "bank" | "cash"; amount: number; kind: import("@/lib/finance/cash").CashMoveKind; number: string | null }[] };
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };
       auth_hook_secret: { Args: { p_name: string }; Returns: string | null };
+      background_hook_config: { Args: { p_url: string | null }; Returns: string | null };
+      claim_deliveries: { Args: { p_channel: "whatsapp" | "push"; p_limit: number }; Returns: NotificationDeliveryRow[] };
+      claim_client_messages: { Args: { p_limit: number }; Returns: ClientMessageRow[] };
       qoyod_defer_job: { Args: { p_job: string; p_minutes: number; p_reason: string }; Returns: undefined };
       push_vapid_keys: { Args: { p_public?: string | null; p_private?: string | null }; Returns: Json };
       qoyod_set_key: { Args: { p_org: string; p_key: string }; Returns: undefined };

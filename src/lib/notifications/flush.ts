@@ -2,7 +2,8 @@ import "server-only";
 import { clientMessageText, whatsappText } from "@/lib/notifications";
 import { sendWhatsApp, whatsappConfigured } from "@/lib/notifications/whatsapp";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { NotificationKind } from "@/lib/supabase/database.types";
+import { drainQueue, RetryLater } from "@/lib/notifications/drain";
+import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
 
 /**
  * Send queued WhatsApp notifications now (called with `after()` right after an
@@ -12,26 +13,44 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
   if (!whatsappConfigured()) return;
   try {
     const admin = createAdminClient();
-    const { data: queue } = await admin.from("notification_deliveries").select("id, phone, attempts, notification_id").eq("channel", "whatsapp").eq("status", "queued").lt("attempts", 5).order("created_at").limit(limit);
-    for (const d of queue ?? []) {
-      const { data: n } = await admin.from("notifications").select("kind, params").eq("id", d.notification_id).maybeSingle();
-      if (!n) continue;
-      if (!d.phone) continue;
-      const r = await sendWhatsApp(d.phone, whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>));
-      await admin
-        .from("notification_deliveries")
-        .update(r.ok ? { status: "sent", sent_at: new Date().toISOString(), attempts: d.attempts + 1 } : { status: d.attempts + 1 >= 5 ? "failed" : "queued", attempts: d.attempts + 1, last_error: r.error })
-        .eq("id", d.id);
-    }
+    const save = async (table: "notification_deliveries" | "client_messages", id: string, ok: boolean, attempts: number, error?: string) => {
+      const { error: e } = await admin
+        .from(table)
+        .update(
+          ok
+            ? { status: "sent", sent_at: new Date().toISOString(), attempts: attempts + 1, claimed_until: null }
+            : { status: attempts + 1 >= 5 ? "failed" : "queued", attempts: attempts + 1, last_error: error ?? "failed", claimed_until: null },
+        )
+        .eq("id", id);
+      if (e) console.error("[whatsapp] status not saved", { code: e.code });
+    };
+    // reserved for this sender only: another run at the same moment never sends the same message twice
+    await drainQueue<NotificationDeliveryRow>({
+      total: limit,
+      claim: async (n) => (await admin.rpc("claim_deliveries", { p_channel: "whatsapp", p_limit: n })).data ?? null,
+      release: async (ids) => {
+        await admin.from("notification_deliveries").update({ claimed_until: null }).in("id", ids);
+      },
+      handle: async (d) => {
+        const { data: n, error } = await admin.from("notifications").select("kind, params").eq("id", d.notification_id).maybeSingle();
+        if (error) throw new RetryLater(); // a read that failed is tried again, never «failed»
+        if (!n || !d.phone) return save("notification_deliveries", d.id, false, 4, "no message");
+        const r = await sendWhatsApp(d.phone, whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>));
+        await save("notification_deliveries", d.id, r.ok, d.attempts, r.ok ? undefined : r.error);
+      },
+    });
     // messages to clients (receipt issued, maintenance done)
-    const { data: out } = await admin.from("client_messages").select("id, phone, attempts, kind, params").eq("status", "queued").lt("attempts", 5).order("created_at").limit(limit);
-    for (const m of out ?? []) {
-      const r = await sendWhatsApp(m.phone, clientMessageText(m.kind, (m.params ?? {}) as Record<string, unknown>));
-      await admin
-        .from("client_messages")
-        .update(r.ok ? { status: "sent", sent_at: new Date().toISOString(), attempts: m.attempts + 1 } : { status: m.attempts + 1 >= 5 ? "failed" : "queued", attempts: m.attempts + 1, last_error: r.error })
-        .eq("id", m.id);
-    }
+    await drainQueue<ClientMessageRow>({
+      total: limit,
+      claim: async (n) => (await admin.rpc("claim_client_messages", { p_limit: n })).data ?? null,
+      release: async (ids) => {
+        await admin.from("client_messages").update({ claimed_until: null }).in("id", ids);
+      },
+      handle: async (m) => {
+        const r = await sendWhatsApp(m.phone, clientMessageText(m.kind, (m.params ?? {}) as Record<string, unknown>));
+        await save("client_messages", m.id, r.ok, m.attempts, r.ok ? undefined : r.error);
+      },
+    });
   } catch {
     console.error("[whatsapp] flush failed");
   }

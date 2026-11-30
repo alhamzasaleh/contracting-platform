@@ -4,7 +4,8 @@ import webpush from "web-push";
 import { whatsappText } from "@/lib/notifications";
 import { PUSH_ENDPOINT } from "@/lib/notifications/endpoint";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { NotificationKind } from "@/lib/supabase/database.types";
+import { drainQueue, RetryLater } from "@/lib/notifications/drain";
+import type { NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
 
 /**
  * Push notifications to the user's devices (Web Push, works on the installed app
@@ -76,19 +77,10 @@ async function sendTo(subs: Sub[], payload: Payload): Promise<number> {
 /** Only links inside the app (the bell's links are always relative), a #section allowed. */
 const safeUrl = safeLink;
 
-/** Send queued push deliveries (after an event, and by the daily job). */
+/** Send queued push deliveries (after an event, by the database's wake-up and by the daily job). */
 export async function flushPush(limit = 30): Promise<void> {
   try {
     const admin = createAdminClient();
-    const { data: queue } = await admin
-      .from("notification_deliveries")
-      .select("id, user_id, attempts, notification_id")
-      .eq("channel", "push")
-      .eq("status", "queued")
-      .lt("attempts", 5)
-      .order("created_at")
-      .limit(limit);
-    if (!queue?.length) return;
     const orgName = new Map<string, string>();
     const titleFor = async (org: string) => {
       if (!orgName.has(org)) {
@@ -97,27 +89,40 @@ export async function flushPush(limit = 30): Promise<void> {
       }
       return orgName.get(org) ?? "";
     };
-    for (const d of queue) {
-      const [{ data: n }, { data: subs }] = await Promise.all([
-        admin.from("notifications").select("kind, params, link, organization_id").eq("id", d.notification_id).maybeSingle(),
-        admin.from("push_subscriptions").select("id, endpoint, p256dh, auth, failures, organization_id").eq("user_id", d.user_id ?? ""),
-      ]);
-      const mine = (subs ?? []).filter((s) => n && s.organization_id === n.organization_id);
-      if (!n || !mine.length) {
-        await admin.from("notification_deliveries").update({ status: "failed", attempts: d.attempts + 1, last_error: "no device" }).eq("id", d.id);
-        continue;
-      }
-      const sent = await sendTo(mine, {
-        title: await titleFor(n.organization_id),
-        body: whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>),
-        url: safeUrl(n.link),
-        tag: d.notification_id,
-      });
-      await admin
-        .from("notification_deliveries")
-        .update(sent > 0 ? { status: "sent", sent_at: new Date().toISOString(), attempts: d.attempts + 1 } : { status: d.attempts + 1 >= 5 ? "failed" : "queued", attempts: d.attempts + 1, last_error: "push failed" })
-        .eq("id", d.id);
-    }
+    const done = async (id: string, patch: Record<string, unknown>) => {
+      const { error } = await admin.from("notification_deliveries").update({ ...patch, claimed_until: null }).eq("id", id);
+      if (error) console.error("[push] status not saved", { code: error.code });
+    };
+    await drainQueue<NotificationDeliveryRow>({
+      total: limit,
+      // reserved for this sender only: another run at the same moment never sends the same row
+      claim: async (n) => (await admin.rpc("claim_deliveries", { p_channel: "push", p_limit: n })).data ?? null,
+      release: async (ids) => {
+        await admin.from("notification_deliveries").update({ claimed_until: null }).in("id", ids);
+      },
+      handle: async (d) => {
+        const [{ data: n, error: nErr }, { data: subs, error: sErr }] = await Promise.all([
+          admin.from("notifications").select("kind, params, link, organization_id").eq("id", d.notification_id).maybeSingle(),
+          admin.from("push_subscriptions").select("id, endpoint, p256dh, auth, failures, organization_id").eq("user_id", d.user_id ?? ""),
+        ]);
+        // a read that failed is tried again next run — never «no device»
+        if (nErr || sErr) throw new RetryLater();
+        const mine = (subs ?? []).filter((s) => n && s.organization_id === n.organization_id);
+        if (!n || !mine.length) return done(d.id, { status: "failed", attempts: d.attempts + 1, last_error: "no device" });
+        const sent = await sendTo(mine, {
+          title: await titleFor(n.organization_id),
+          body: whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>),
+          url: safeUrl(n.link),
+          tag: d.notification_id,
+        });
+        await done(
+          d.id,
+          sent > 0
+            ? { status: "sent", sent_at: new Date().toISOString(), attempts: d.attempts + 1 }
+            : { status: d.attempts + 1 >= 5 ? "failed" : "queued", attempts: d.attempts + 1, last_error: "push failed" },
+        );
+      },
+    });
   } catch {
     console.error("[push] flush failed");
   }
