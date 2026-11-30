@@ -328,6 +328,9 @@
       "services": "Services"
     },
     "fields": {
+      "bank_name": "Bank name",
+      "bank_account_name": "Account holder",
+      "bank_iban": "IBAN",
       "cash_balance": "Bank balance",
       "cash_balance_on": "Bank balance date",
       "box_balance": "Box balance",
@@ -3811,6 +3814,7 @@
     "total": "Total incl. VAT",
     "value": "Value of the works",
     "termDays": "{n} days are added to the contract's duration.",
+    "termBank": "This addendum's payment is made by transfer to the first party's account at {bank}, in the name of “{holder}”, IBAN {iban}.",
     "termPayment": "The addendum's value is due as a separate payment once the second party accepts it.",
     "termStart": "These works do not start before the second party accepts the addendum.",
     "termRest": "All other terms of the contract remain in force.",

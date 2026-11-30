@@ -56,3 +56,26 @@ describe("the invoice", () => {
     expect(render(<InvoiceDocument data={unpaid} />)).not.toContain("SA03");
   });
 });
+
+describe("the additional-works document (its own separate payment)", () => {
+  it("names the account to transfer to, the IBAN direction-isolated", async () => {
+    const { AddendumDocument } = await import("@/components/contracts/addendum-document");
+    const data = {
+      org: { name: "لاست كوت", legal_name: "مؤسسة لاست كوت", cr_number: null, vat_number: null, logoUrl: null, ...bank },
+      client: { name: "أبو محمد" },
+      contract: { number: "C-2026-004" },
+      addendum: { number: "AD-2026-001", title: "سقف", description: "x", amount: 1000, vat_percent: 0, vat: 0, total: 1000, extra_days: 2, status: "sent" as const, accepted_at: null, accepted_name: null, accepted_signature: null, created_at: "2026-11-20T10:00:00Z" },
+    };
+    const html = render(<AddendumDocument data={data as never} />);
+    expect(html).toContain("⁦SA03 8000 0000 6080 1016 7519⁩");
+    const without = render(<AddendumDocument data={{ ...data, org: { ...data.org, bank_iban: null } } as never} />);
+    expect(without).not.toContain("SA03");
+  });
+});
+
+describe("the contract's IBAN", () => {
+  it("is direction-isolated inside the Arabic sentence", () => {
+    const html = render(<ContractTerms data={data} org={{ ...org, ...bank }} client={client} />);
+    expect(html).toContain("⁦SA03 8000 0000 6080 1016 7519⁩");
+  });
+});

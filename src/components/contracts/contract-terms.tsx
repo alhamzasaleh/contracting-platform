@@ -189,7 +189,7 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
     </div>
     {/* kept with the table, not the clause text: an owner's rewrite of the clause never drops the account */}
     {org.bank_name && org.bank_account_name && org.bank_iban && (
-      <p className="mt-3">{t("s_paymentsBank", { bank: org.bank_name, holder: org.bank_account_name, iban: formatIban(org.bank_iban) })}</p>
+      <p className="mt-3">{t("s_paymentsBank", { bank: org.bank_name, holder: org.bank_account_name, iban: ltr(formatIban(org.bank_iban)) })}</p>
     )}
     </>,
   );

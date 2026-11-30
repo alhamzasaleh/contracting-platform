@@ -111,9 +111,9 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   },
   measurements: [...SAMPLE_MEASUREMENTS, { ...SAMPLE_MEASUREMENTS[0], id: "ms0", number: "MS-2026-000", lines: [line("partitions", 40, 39, 95)], diff_subtotal: -95, diff_vat: -14.25, diff_total: -109.25, credit_amount: 109.25 }].map((m): PortalMeasurement => ({ ...m, photos: m.photos.map((p) => p.url!) })),
   // the ceilings sheet added a settlement payment, requested with the final handover
-  // the signing payment is asked for once the contract is accepted; 3,000 of it already received
-  payments: [...SAMPLE_PORTAL.payments.map((p) => (p.seq === 1 ? { ...p, status: "requested" } : p)), { seq: SAMPLE_PORTAL.payments.length + 1, label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", kind: "measurement", adjust: 0 }],
-  bankDue: [{ label: "عند توقيع العقد", amount: 3503.32 }],
+  // the materials payment is asked for; 2,000 of it already received (the bank card shows what is left)
+  payments: [...SAMPLE_PORTAL.payments.map((p) => (p.seq === 2 ? { ...p, status: "requested" } : p)), { seq: SAMPLE_PORTAL.payments.length + 1, label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", kind: "measurement", adjust: 0 }],
+  bankDue: [{ label: "بعد توريد المواد", amount: 2877.49 }],
   creditNotes: [{ ...{ number: "CN-2026-001", kind: "simple" as const, issue_date: "2026-11-24", description: "MS-2026-000 — تسوية الأمتار", seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 109.25, vat_percent: 0, vat: 0, total: 109.25, invoice: "INV-2026-001", contract: "C-2026-004" } }],
   addenda: [
     { id: "ad3", number: "AD-2026-003", title: "دهان سقف الملحق", description: "معجون وجهين ودهان وجهين لسقف الملحق الخارجي 35 م²، بنفس مواصفات العقد.", amount: 1400, vat_percent: 0, vat: 0, total: 1400, extra_days: 2, status: "sent", payment_status: "pending", accepted_at: null, accepted_name: null },
