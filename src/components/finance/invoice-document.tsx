@@ -1,6 +1,7 @@
 "use client";
 import { Paper } from "@/components/documents/paper";
 import { formatIban } from "@/lib/validation/iban";
+import { IbanQr } from "@/components/documents/iban-qr";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
@@ -125,14 +126,17 @@ export function InvoiceDocument({
       </section>
 
       {!credit && bank?.bank_name && bank.bank_account_name && bank.bank_iban && invoiceRemaining(data) > 0 && (
-        <section className="rounded-xl border border-sand p-3 text-[13px]" data-testid="invoice-bank">
-          <p className="font-bold text-basalt">{t("bankTitle")}</p>
-          <p className="mt-1">
-            {bank.bank_name} · {bank.bank_account_name} ·{" "}
-            <bdi dir="ltr" className="font-latin whitespace-nowrap font-semibold">
-              {formatIban(bank.bank_iban)}
-            </bdi>
-          </p>
+        <section className="flex items-center gap-4 rounded-xl border border-sand p-3 text-[13px]" data-testid="invoice-bank">
+          <div className="flex-1">
+            <p className="font-bold text-basalt">{t("bankTitle")}</p>
+            <p className="mt-1">
+              {bank.bank_name} · {bank.bank_account_name} ·{" "}
+              <bdi dir="ltr" className="font-latin whitespace-nowrap font-semibold">
+                {formatIban(bank.bank_iban)}
+              </bdi>
+            </p>
+          </div>
+          <IbanQr iban={bank.bank_iban} />
         </section>
       )}
 

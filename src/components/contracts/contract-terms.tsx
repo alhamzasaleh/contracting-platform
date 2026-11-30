@@ -3,6 +3,7 @@ import { Paper } from "@/components/documents/paper";
 import { ltr } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { formatIban } from "@/lib/validation/iban";
+import { IbanQr } from "@/components/documents/iban-qr";
 import { useFormatter } from "@/components/formatter-provider";
 import { IncludedList, workItemLabel } from "@/components/quotes/quote-document";
 import type { ServiceKind } from "@/lib/pricing";
@@ -189,7 +190,10 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
     </div>
     {/* kept with the table, not the clause text: an owner's rewrite of the clause never drops the account */}
     {org.bank_name && org.bank_account_name && org.bank_iban && (
-      <p className="mt-3">{t("s_paymentsBank", { bank: org.bank_name, holder: org.bank_account_name, iban: ltr(formatIban(org.bank_iban)) })}</p>
+      <div className="mt-3 flex items-center gap-4">
+        <p className="flex-1">{t("s_paymentsBank", { bank: org.bank_name, holder: org.bank_account_name, iban: ltr(formatIban(org.bank_iban)) })}</p>
+        <IbanQr iban={org.bank_iban} />
+      </div>
     )}
     </>,
   );

@@ -3314,6 +3314,7 @@
     "notFoundBody": "The link may be old or mistyped."
   },
   "invoice": {
+    "ibanQr": "Scan to copy the IBAN",
     "bankTitle": "Pay by transfer to",
     "contractLink": "Contract",
     "receiptLink": "Receipt",

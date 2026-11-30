@@ -3314,6 +3314,7 @@
     "notFoundBody": "يمكن الرابط قديم أو فيه خطأ."
   },
   "invoice": {
+    "ibanQr": "امسحه لنسخ الآيبان",
     "bankTitle": "حساب التحويل",
     "contractLink": "العقد",
     "receiptLink": "سند القبض",

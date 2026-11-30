@@ -79,3 +79,24 @@ describe("the contract's IBAN", () => {
     expect(html).toContain("⁦SA03 8000 0000 6080 1016 7519⁩");
   });
 });
+
+describe("the IBAN QR on documents (owner, Nov 2026: the IBAN itself, no link — works with any bank)", () => {
+  it("encodes exactly the IBAN, nothing else", async () => {
+    const { ibanQrPath } = await import("@/components/documents/iban-qr");
+    const QRCode = (await import("qrcode")).default;
+    const expected = QRCode.create("SA0380000000608010167519", { errorCorrectionLevel: "M" }).modules;
+    const { size, path } = ibanQrPath("SA0380000000608010167519");
+    expect(size).toBe(expected.size);
+    // one 1×1 square per dark module
+    const dark = Array.from(expected.data as Uint8Array).filter(Boolean).length;
+    expect(path.split("M").length - 1).toBe(dark);
+  });
+  it("sits next to the account in the contract, the invoice and the additional-works document", async () => {
+    expect(render(<ContractTerms data={data} org={{ ...org, ...bank }} client={client} />)).toContain('data-testid="iban-qr"');
+    const { InvoiceDocument } = await import("@/components/finance/invoice-document");
+    const { SAMPLE_INVOICES } = await import("@/app/dev/preview/sample-invoices");
+    const inv = { ...SAMPLE_INVOICES.invoices[1], total: 1000, paid: 0, credited: 0 };
+    expect(render(<InvoiceDocument data={inv} bank={bank} />)).toContain('data-testid="iban-qr"');
+    expect(render(<ContractTerms data={data} org={org} client={client} />)).not.toContain('data-testid="iban-qr"');
+  });
+});
