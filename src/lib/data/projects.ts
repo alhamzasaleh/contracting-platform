@@ -1,4 +1,5 @@
 import "server-only";
+import { autoConfirmStages } from "@/lib/background";
 import { projectLate, siteOf, type LatLng } from "@/lib/geo";
 import { loadContractCommission, type ContractCommission } from "@/lib/data/marketers";
 import { notFound } from "next/navigation";
@@ -144,6 +145,8 @@ export type ProjectDetail = {
 };
 
 export async function loadProject(session: SessionContext, number: string): Promise<ProjectDetail> {
+  // stages past their remark period show as received (and their payments as asked) when the page opens
+  await autoConfirmStages();
   const supabase = await createClient();
   const orgId = session.organization.id;
   const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, duration_days, warranty_months, accepted_at, client_id, status, quote_id, quote_version").eq("organization_id", orgId).eq("number", number).maybeSingle();

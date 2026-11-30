@@ -1063,6 +1063,7 @@ export type Database = {
       seed_starter_catalogue: { Args: { p_org: string }; Returns: number };
       run_daily_reminders: { Args: Record<string, never>; Returns: number };
       run_price_reminders: { Args: Record<string, never>; Returns: number };
+      auto_confirm_stages: { Args: Record<string, never>; Returns: number };
       submit_purchase_paid: { Args: { p_id: string; p_date: string; p_from: "bank" | "cash" }; Returns: string };
       cash_movements: { Args: { p_org: string; p_since: string }; Returns: { day: string; account: "bank" | "cash"; amount: number; kind: import("@/lib/finance/cash").CashMoveKind; number: string | null }[] };
       record_purchase_payment: { Args: { p_purchase: string; p_date: string; p_from: "bank" | "cash"; p_reference?: string | null }; Returns: undefined };

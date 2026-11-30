@@ -78,7 +78,10 @@ export async function confirmStagePortal(input: unknown): Promise<ActionResult> 
     return { ok: false, error: error.message?.includes("signature") ? "signatureRequired" : "error" };
   }
   if (data) after(runBackground);
-  return data ? { ok: true } : { ok: false, error: "linkInvalid" };
+  if (data) return { ok: true };
+  // already received (the client confirmed in another tab, or its remark period passed): not a dead link
+  const { data: st } = await createAdminClient().from("project_stages").select("status").eq("id", v.stage_id).maybeSingle();
+  return { ok: false, error: st?.status === "confirmed" ? "stageAlready" : "linkInvalid" };
 }
 
 const MAX_PHOTO = 4 * 1024 * 1024;

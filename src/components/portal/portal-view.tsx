@@ -22,10 +22,10 @@ import { Input, Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { shrinkImage } from "@/lib/client/image";
 import { lastValidDay } from "@/lib/contracts";
-import { portalStep } from "@/lib/execution";
+import { deemedAt, portalStep, stageAckHours } from "@/lib/execution";
 import { PortalMeasurements } from "@/components/portal/measurements";
 import { portalHeadline } from "@/lib/contracts";
-import type { PortalData, PortalOption, PortalStage } from "@/lib/portal";
+import type { PortalData, PortalNote, PortalOption, PortalStage } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
@@ -217,7 +217,7 @@ export function PortalView({
           </a>
         )}
         {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} />}
-        {ex && ex.stages.length > 0 && <WorkProgress stages={ex.stages} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
+        {ex && ex.stages.length > 0 && <WorkProgress stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
         <PortalMeasurements list={data.measurements ?? []} payments={data.payments} clientName={data.client.name} number={number} token={token} onAnswer={onAnswerMeasurement} />
         {ex && <ClientNotes data={data} number={number} token={token} onAdd={onAddNote} />}
 
@@ -408,8 +408,9 @@ function StageBar({ value }: { value: number }) {
 }
 
 /** Stages as they progress; the client confirms each stage it was sent (final = signature). */
-function WorkProgress({ stages, clientName, number, token, onConfirm }: { stages: PortalStage[]; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, token, onConfirm }: { stages: PortalStage[]; notes?: PortalNote[]; acceptedAt?: string | null; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
   const t = useTranslations("portal");
+  const tc = useTranslations("contract");
   const { fmt } = useFormatter();
   return (
     <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
@@ -436,7 +437,13 @@ function WorkProgress({ stages, clientName, number, token, onConfirm }: { stages
                 ))}
               </div>
             )}
-            {s.status === "confirmed" && s.confirmed_at && <p className="text-[12px] text-success">{t("stageConfirmed", { name: s.confirmed_name ?? "", date: fmt.dateTime(s.confirmed_at) })}</p>}
+            {s.status === "confirmed" && s.confirmed_at && (
+              <p className="text-[12px] text-success">
+                {/* no name = the period passed without remarks (only the client confirms by name) */}
+                {s.confirmed_name ? t("stageConfirmed", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("stageDeemed", { date: fmt.dateTime(s.confirmed_at), period: tc(`period_${stageAckHours(acceptedAt)}`) })}
+              </p>
+            )}
+            {deemedAt(s, acceptedAt, notes) && <p className="text-[12px] text-muted-foreground">{t("stageDeemedAt", { date: fmt.dateTime(deemedAt(s, acceptedAt, notes)!) })}</p>}
             {s.status === "awaiting_client" && <ConfirmStage stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
           </li>
         ))}
@@ -472,7 +479,11 @@ function ConfirmStage({ stage, clientName, number, token, onConfirm }: { stage: 
             if (!onConfirm) return;
             const r = await settle(() => onConfirm({ number, token, stage_id: stage.id, name: name.trim(), signature: needSig ? signature : null }));
             if (r.ok) router.refresh();
-            else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "measurePending" ? tms("portalPending") : t("errGeneric")));
+            // taken as received meanwhile (its period passed): say so and show the page as it is now
+            else if (r.error === "stageAlready") {
+              setError(t("stageAlready"));
+              router.refresh();
+            } else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "measurePending" ? tms("portalPending") : t("errGeneric")));
           })
         }
       >

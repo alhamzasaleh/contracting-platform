@@ -7,6 +7,47 @@ import type { ServiceKind } from "@/lib/pricing";
 export type DueEvent = "signing" | "material_supply" | "board_closing" | "primer_done" | "handover" | "custom";
 export type PaymentDraft = { label: string; percent: number; due_event: DueEvent };
 
+const DUE_EVENTS: readonly string[] = ["signing", "material_supply", "board_closing", "primer_done", "handover"];
+/** the editor's default payment names (contract.event_* in both languages; a test keeps them equal) — a name saved in either language that only repeats its event */
+export const EVENT_NAMES: Record<string, readonly string[]> = {
+  signing: ["عند توقيع العقد", "On signing"],
+  material_supply: ["بعد توريد المواد", "After material supply"],
+  board_closing: ["بعد تقفيل الألواح", "After board closing"],
+  primer_done: ["بعد الأساس", "After primer"],
+  handover: ["عند التسليم النهائي", "On final handover"],
+};
+/**
+ * Changing a payment's «when» in the editor: a name that was only the old event's (or empty) takes
+ * the new event's name, so the contract never reads «بعد تقفيل الألواح | عند التسليم النهائي»; «other»
+ * empties it so the owner writes when it is due. A name the owner wrote stays.
+ */
+export function labelForEvent(label: string, from: string, to: string, eventName: (e: string) => string): string {
+  const generic = !label.trim() || label.trim() === eventName(from).trim() || isEventName(label, from);
+  if (!generic) return label;
+  return to === "custom" ? "" : eventName(to);
+}
+
+/** a payment name that is only an event's default name (any language) */
+export const isEventName = (label: string, e: string) => (EVENT_NAMES[e] ?? []).includes(label.trim());
+
+/**
+ * When a payment falls due, as the contract says it (owner, Nov 2026: «الأولى 40%» alone misleads
+ * the client). A stage event names the stage (`event`); its own name is shown only when it adds
+ * something (not when it merely repeats the event). «Other» (custom) — and older rows without an
+ * event — are due as their own wording says (`text`).
+ */
+export function paymentDue(
+  p: { label: string; due_event?: string | null },
+  eventName: (e: string) => string,
+): { name: string | null; event: DueEvent | null; text: string | null } {
+  const label = p.label.trim();
+  if (p.due_event && DUE_EVENTS.includes(p.due_event)) {
+    const repeats = label === eventName(p.due_event).trim() || isEventName(label, p.due_event);
+    return { name: label && !repeats ? label : null, event: p.due_event as DueEvent, text: null };
+  }
+  return { name: null, event: null, text: label || null };
+}
+
 /** Default stages (A.6 for gypsum); the owner enters the percentages. */
 export function defaultStages(service: ServiceKind): { key: DueEvent }[] {
   return service === "gypsum"

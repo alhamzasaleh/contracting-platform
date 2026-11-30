@@ -16,6 +16,7 @@ import type { OwnerFinance, PaymentRow } from "@/lib/data/finance";
 import { projectHref } from "@/lib/finance";
 import { cn, ltr } from "@/lib/utils";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
 import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
 import { proofsFor, type TransferProofItem } from "@/lib/transfers";
@@ -45,6 +46,9 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
   const tt = useTranslations("transfers");
   const t = useTranslations("finance");
   const tw = useTranslations("wa");
+  const dueOf = usePaymentDue();
+  // the payment with when it falls due, as in the contract (settlement / additional-work rows keep their name)
+  const lineOf = (p: PaymentRow) => (p.kind === "measurement" ? p.label : dueOf(p).line);
   const { fmt } = useFormatter();
   const [paying, setPaying] = React.useState<PaymentRow | null>(null);
   const { run, pending } = useActionRunner();
@@ -77,7 +81,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
               <li key={p.id} className={cn("grid gap-2 rounded-2xl p-3 sm:grid-cols-[1fr_auto]", p.late ? "bg-danger-soft/60" : "bg-surface-sunken/50")}>
                 <div className="grid gap-0.5 text-[13px]">
                   <p className="flex flex-wrap items-center gap-2 font-bold">
-                    {p.label}
+                    {lineOf(p)}
                     <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{t(`pay_${p.status}`)}</Badge>
                     {p.late && (
                       <Badge tone="danger">
@@ -109,8 +113,8 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                       label={tw("btnRemind")}
                       text={
                         p.late && p.requested_at
-                          ? tw("payLate", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
-                          : tw("payRequest", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
+                          ? tw("payLate", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
+                          : tw("payRequest", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
                       }
                     />
                   )}

@@ -2,6 +2,7 @@
 import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ import { shrinkImage } from "@/lib/client/image";
 import { isNetworkError, outboxAdd } from "@/lib/client/outbox";
 import { toast } from "sonner";
 import type { ProjectDetail, ProjectListItem, StageView } from "@/lib/data/projects";
-import { currentStage, overallProgress } from "@/lib/execution";
+import { currentStage, deemedAt, overallProgress, stageAckHours, stageRemarked } from "@/lib/execution";
 import { FAR_METERS, mapLink, visitPins, type LatLng } from "@/lib/geo";
 import { SitePinField } from "@/components/maps/site-pin-field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -132,6 +133,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
   const tm = useTranslations("maps");
   const tms = useTranslations("measure");
   const tk = useTranslations("contract");
+  const dueOf = usePaymentDue();
   const tt = useTranslations("transfers");
   const pins = visitPins(site, data.visits);
   const progress = overallProgress(data.stages);
@@ -415,7 +417,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                     <p className="flex flex-wrap items-center justify-between gap-2">
                       <span>
                         {p.seq < 1000 && `${p.seq}. `}
-                        {p.label}
+                        {p.kind === "measurement" ? p.label : dueOf(p).line}
                         {!!p.adjust && <span className="ms-1 text-[12px] text-muted-foreground">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
                       </span>
                       <span className="flex items-center gap-2">
@@ -560,6 +562,7 @@ function FinalMeasureWarning({ data }: { data: ProjectDetail }) {
 function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageView; open: boolean; onToggle: () => void; data: ProjectDetail; actions?: ProjectActions }) {
   const tw = useTranslations("wa");
   const t = useTranslations("projects");
+  const tk = useTranslations("contract");
   const failure = useFailureText();
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -615,8 +618,13 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
         </div>
         <Progress value={s.status === "confirmed" ? 100 : s.progress} />
         {s.status === "confirmed" && s.confirmed_at && (
-          <p className="text-[12px] text-success">{t("confirmedBy", { name: s.confirmed_name ?? "", date: fmt.dateTime(s.confirmed_at) })}</p>
+          <p className="text-[12px] text-success">
+            {/* no name = taken as received when the period passed without remarks */}
+            {s.confirmed_name ? t("confirmedBy", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("confirmedAuto", { date: fmt.dateTime(s.confirmed_at), period: tk(`period_${stageAckHours(data.contract.accepted_at)}`) })}
+          </p>
         )}
+        {s.status === "awaiting_client" && !s.is_final && stageRemarked(s, data.notes) && <p className="text-[12px] text-warning-foreground">{t("autoStopped")}</p>}
+        {deemedAt(s, data.contract.accepted_at, data.notes) && <p className="text-[12px] text-muted-foreground">{t("autoAt", { date: fmt.dateTime(deemedAt(s, data.contract.accepted_at, data.notes)!) })}</p>}
       </button>
 
       {open && (
@@ -721,7 +729,12 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                   <WhatsAppButton
                     phone={data.client.phone}
                     label={tw("btnNotify")}
-                    text={tw("stage", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })}
+                    text={
+                      // the notice states the remark period (the final handover needs his signature instead)
+                      s.is_final
+                        ? tw("stageFinal", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })
+                        : tw("stage", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "", period: tk(`period_${stageAckHours(data.contract.accepted_at)}`) })
+                    }
                   />
                 )}
               </div>

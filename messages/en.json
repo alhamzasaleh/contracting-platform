@@ -2097,7 +2097,7 @@
     "o2_materials": "Supply the required materials in the quantities and specifications needed, on time.",
     "o2_pay": "Pay the instalments when due.",
     "s_handover": "Acceptance",
-    "s_handoverBody": "The first party notifies the second party when each stage is complete; the second party has 3 days from notice to inspect and give written remarks, otherwise the stage is deemed accepted. Final acceptance is by a handover certificate.",
+    "s_handoverBody": "The first party notifies the second party when each stage is complete; the second party has {period} from notice to inspect and give written remarks, otherwise the stage is deemed accepted. Final acceptance is by a handover certificate.",
     "s_additional": "Additional works",
     "s_additionalBody": "Any work outside this scope, or change to it, is carried out only under a written addendum approved by the second party before starting, stating its value, duration and separate payment.",
     "s_warranty": "Warranty",
@@ -2136,7 +2136,18 @@
     "quoteNotAcceptedOnPage": "The client did not accept the quotation on his page — make sure he agreed verbally before sending the contract.",
     "sendContract": "Send the contract to the client",
     "sendContractHint": "The contract reaches the client on the same link you sent for the quotation — no new link needed.",
-    "idAskedOnPage": "The client has no ID number on record — their page asks for it on acceptance, and it goes into the contract."
+    "idAskedOnPage": "The client has no ID number on record — their page asks for it on acceptance, and it goes into the contract.",
+    "dueWhen": "Due when",
+    "paymentN": "Payment {n}",
+    "due_signing": "On signing the contract",
+    "due_material_supply": "On delivery of materials to the site",
+    "due_board_closing": "On acceptance of the gypsum board closing stage",
+    "due_primer_done": "On acceptance of the primer stage",
+    "due_handover": "On final handover and signing of the handover certificate",
+    "customDueHint": "“Other”: write in the payment name exactly when it is due (e.g. after the doors are installed) — this is the text the client sees in the contract.",
+    "period_24": "24 hours",
+    "period_72": "3 days",
+    "handoverNoPeriod": "Your “handover” clause text has no {period}: the system deems a stage accepted 24 hours after notice without remarks. Write the period as it is, or use {period}."
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2293,7 +2304,10 @@
     "transfer_rejected": "Not confirmed",
     "transferWhy": "Reason: {reason}",
     "errLink": "This link isn’t valid — ask the company for a new one.",
-    "transfer_recorded": "Recorded"
+    "transfer_recorded": "Recorded",
+    "stageDeemed": "Deemed accepted — {date} ({period} passed after the notice with no remarks)",
+    "stageDeemedAt": "Without remarks, this stage is deemed accepted on {date}. Have a remark? Write it under “Your notes” and pick this stage.",
+    "stageAlready": "This stage is already accepted — we refreshed the page."
   },
   "schedule": {
     "view": "View",
@@ -2609,7 +2623,7 @@
     "aiFailed": "Couldn't draft the report — write it by hand.",
     "sendToClient": "Send to client to confirm",
     "resend": "Update and resend",
-    "sendHint": "The stage appears on the client page for confirmation; its payment becomes requested once confirmed.",
+    "sendHint": "The stage appears on the client's page for him to confirm; its payment is requested once he confirms — or automatically when the period (24 hours from sending) passes with no remarks. Send him the WhatsApp now: the period starts when you send, and sending again restarts it.",
     "finalHint": "The client signs the final handover; the certificate is issued and the warranty starts.",
     "internal": "internal",
     "replyPlaceholder": "Reply to the client (optional)",
@@ -2632,7 +2646,10 @@
     "subsTitle": "Subcontractors",
     "subsAgreed": "Agreed {v}",
     "subsEarned": "Earned {v}",
-    "subsPaid": "Paid {v}"
+    "subsPaid": "Paid {v}",
+    "confirmedAuto": "Deemed accepted — {date} (no remarks from the client within {period})",
+    "autoAt": "Deemed accepted on {date} unless the client writes a remark on it",
+    "autoStopped": "The client wrote a remark — it won't be deemed accepted. Reply, resolve it, then send again."
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -3102,7 +3119,9 @@
     "transfer_proof_flagged": "{client} uploaded a transfer receipt {amount} — {label} ({number}) with warnings — review it",
     "k_transfer_proof": "Transfer receipt from a client",
     "service_request_moved": "{name} moved the survey time of request {number} to {when}",
-    "transfer_proof_waiting": "{client}'s transfer receipt {amount} — {label} ({number}) has waited {days} days for your confirmation"
+    "transfer_proof_waiting": "{client}'s transfer receipt {amount} — {label} ({number}) has waited {days} days for your confirmation",
+    "stage_auto": "Stage “{stage}” on {number} deemed accepted — the period passed with no remarks",
+    "stage_auto_paid": "Stage “{stage}” on {number} deemed accepted — the period passed with no remarks and its payment was requested"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -3457,7 +3476,7 @@
     "payLate": "Hello {name}, the payment “{label}” for contract {contract} ({amount}) is {days} days late. Kindly settle it; details are on your project page{upload}. Thank you — {org}",
     "receipt": "Hello {name}, we received {amount} — {label} (contract {contract}). Receipt voucher {number} is on your project page. Thank you — {org}",
     "invoice": "Hello {name}, invoice {number} for {amount} (contract {contract}) has been issued and is on your project page. Thank you — {org}",
-    "stage": "Hello {name}, we finished the “{stage}” stage of your project ({contract}). Please review it and confirm on your project page. Thank you — {org}",
+    "stage": "Hello {name}, we've finished the stage “{stage}” of your project ({contract}). Please review it on your project page and confirm or write your remarks within {period}; without remarks within it the stage is deemed accepted per the contract. Thank you — {org}",
     "addendum": "Hello {name}, we sent you additional-works addendum {number} ({title}) for {amount}. You can review and accept it on your project page. — {org}",
     "maintenance": "Hello {name}, maintenance request {number} is done. Please confirm on your project page. Thank you — {org}",
     "btnRemind": "Remind on WhatsApp",
@@ -3486,7 +3505,8 @@
     "requestRejected": "Hello {name}, thank you for contacting us. We're sorry we can't take on this request at the moment. — {org}",
     "payUpload": "; after transferring, upload the transfer receipt on the same page so we can confirm it quickly",
     "transferRejected": "Hello {name}, we checked the transfer receipt you uploaded for {amount} on contract {contract} and couldn’t confirm it arrived: {reason}. Details are on your project page. — {org}",
-    "btnTransferRejected": "Tell the client"
+    "btnTransferRejected": "Tell the client",
+    "stageFinal": "Hello {name}, we've finished the last stage “{stage}” of your project ({contract}). Please review it and sign the final handover on your project page. Thank you — {org}"
   },
   "materials": {
     "title": "Bill of quantities",
