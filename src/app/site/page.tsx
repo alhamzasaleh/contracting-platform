@@ -3,7 +3,7 @@ import { updatePreferences } from "@/app/actions/preferences";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SiteView } from "@/components/site/site-view";
 import { publicIdentity } from "@/lib/org";
-import { siteCompany, siteUrl, siteWhatsApp } from "@/lib/site";
+import { META_DOMAIN_CODE, siteCompany, siteUrl, siteWhatsApp } from "@/lib/site";
 import { loadSiteBooking, loadSiteProfile } from "@/lib/site-server";
 import { DEFAULT_BOOKING } from "@/lib/site";
 import { cityCenter, submitServiceRequest } from "./actions";
@@ -20,6 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t("metaDescription"),
     robots: { index: true, follow: true },
     alternates: { canonical: "/" },
+    // Meta's domain verification (the same code as public/<code>.html)
+    other: { "facebook-domain-verification": META_DOMAIN_CODE },
     openGraph: { title: `${name} — ${t("metaTitle")}`, description: t("metaDescription"), type: "website", url: "/", locale: locale === "en" ? "en_US" : "ar_SA" },
   };
 }
