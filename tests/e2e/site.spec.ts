@@ -192,6 +192,9 @@ test("a message shown before switching the language follows the new language", a
 });
 
 test("the booking map opens on the quiet background, whatever staff chose on this device", async ({ page }) => {
+  // the quiet (vector) map's host isn't reachable from the test machine: its style is answered here
+  await page.route("https://tiles.openfreemap.org/styles/**", (r) => r.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#d9cbb5" } }] } }));
+  await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
   await page.addInitScript(() => localStorage.setItem("map-layer", "satellite"));
   await page.goto("/dev/preview/site");
   const form = page.locator("#book form");
@@ -225,7 +228,31 @@ for (const [w, h] of [[412, 760], [390, 664], [360, 640]] as const) {
     await expect(page.locator("html")).toHaveClass(/site-stack/);
     const bar = (await page.locator("[data-site-bar]").boundingBox())!;
     const hero = (await page.locator("[data-stack]").first().boundingBox())!;
-    // the hero (headline, buttons and the four promises) fits between the header and the bar
-    expect(hero.y + hero.height).toBeLessThanOrEqual(bar.y + 1);
+    // the hero (headline, buttons and the four promises) fills exactly the space between the header
+    // and the bar — measured, not a fixed guess
+    expect(Math.abs(hero.y + hero.height - bar.y)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--site-bar"))).toBe(`${Math.round(bar.height)}px`);
   });
 }
+
+test("phones: a field typed into is never hidden under the booking bar", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 768, "the bar shows on phones only");
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("html")).toHaveClass(/site-motion/);
+  const field = page.locator("#book form").getByLabel("رقم الجوال");
+  await field.focus();
+  await page.evaluate(() => (document.activeElement as HTMLElement).scrollIntoView({ block: "end" }));
+  const bar = (await page.locator("[data-site-bar]").boundingBox())!;
+  const f = (await field.boundingBox())!;
+  expect(f.y + f.height).toBeLessThanOrEqual(bar.y + 1);
+});
+
+test("tablets: the first screen starts right under the header, whatever its height", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/dev/preview/site");
+  await expect(page.locator("html")).toHaveClass(/site-stack/);
+  const header = (await page.locator("[data-site-header]").boundingBox())!;
+  const hero = (await page.locator("[data-stack]").first().boundingBox())!;
+  // the hero fills the screen under the header exactly (nothing hidden under a taller header)
+  expect(Math.abs(header.height + hero.height - 1180)).toBeLessThanOrEqual(1);
+});

@@ -2,7 +2,6 @@
 
 import * as React from "react";
 
-const HEADER = 57;
 
 /**
  * The public site's motion (owner, Nov 2026: «the next part replaces the one before»): the hero,
@@ -19,6 +18,10 @@ export function SiteMotion() {
     const items = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
     const stack = Array.from(document.querySelectorAll<HTMLElement>("[data-stack]"));
     const bar = document.querySelector<HTMLElement>("[data-site-bar]");
+    const header = document.querySelector<HTMLElement>("[data-site-header]");
+    // the bar's tallest height seen while it shows: Safari's bottom safe area may shrink while
+    // scrolling, and following it would make the sections jump
+    let barMax = 0;
     const show = (el: Element) => el.setAttribute("data-shown", "");
     // what is already on screen stays shown (no flash of the hero before the observer answers)
     const h = window.innerHeight;
@@ -30,15 +33,21 @@ export function SiteMotion() {
     // its end at the bottom (above the phones' booking bar)
     const place = () => {
       // the phones' fixed booking bar (0 where it is hidden: display none)
-      const bottomBar = bar?.offsetHeight ?? 0;
+      const shown = bar?.offsetHeight ?? 0;
+      barMax = shown > 0 ? Math.max(barMax, shown) : 0;
+      const bottomBar = barMax;
+      // the header's real height (taller on tablets, where its links wrap)
+      const top = header?.offsetHeight ?? 57;
+      root.style.setProperty("--site-header", `${top}px`);
       // the sections and the page's bottom space use the bar's real height (safe area included)
       root.style.setProperty("--site-bar", `${bottomBar}px`);
-      for (const el of stack) el.style.setProperty("--stack-top", `${Math.min(HEADER, window.innerHeight - bottomBar - el.offsetHeight)}px`);
+      for (const el of stack) el.style.setProperty("--stack-top", `${Math.min(top, window.innerHeight - bottomBar - el.offsetHeight)}px`);
     };
     place();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     stack.forEach((el) => ro?.observe(el));
     if (bar) ro?.observe(bar);
+    if (header) ro?.observe(header);
     // a control reached by keyboard inside a section now covered by a later one: bring the page to
     // where that section really is (a stuck section reports its stuck place, so measure unstuck)
     const onFocus = (e: FocusEvent) => {
@@ -79,6 +88,7 @@ export function SiteMotion() {
       document.removeEventListener("focusin", onFocus);
       stack.forEach((el) => el.style.removeProperty("--stack-top"));
       root.style.removeProperty("--site-bar");
+      root.style.removeProperty("--site-header");
       root.classList.remove("site-stack", "site-motion");
     };
   }, []);

@@ -390,13 +390,17 @@
   .paper-sheet { width: auto !important; zoom: 1 !important; }
 }
 
+/* Public site: a field or link reached on a phone never sits under the fixed booking bar. */
+html.site-motion {
+  scroll-padding-bottom: var(--site-bar, 0px);
+}
 /* Public site motion (SiteMotion): the top sections stack — each next one slides up over the one
    before, like coats of paint — and the rest fades in. Off with «reduce motion». */
 @media screen and (prefers-reduced-motion: no-preference) {
   html.site-stack [data-stack] {
     position: sticky;
     /* a section taller than the screen scrolls to its end first, then holds (set by SiteMotion) */
-    top: var(--stack-top, 57px);
+    top: var(--stack-top, var(--site-header, 57px));
   }
   html.site-stack [data-layer] {
     border-radius: 2rem 2rem 0 0;
