@@ -24,7 +24,7 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select '2026-11-30T20:00:00Z'::timestamptz;
+  select '2026-11-30T20:40:00Z'::timestamptz;
 $$;
 
 create or replace function private.stage_ack_hours(p_accepted_at timestamptz)
