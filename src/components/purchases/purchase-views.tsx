@@ -152,7 +152,7 @@ type Row = PurchaseRow;
 
 export type PurchaseActions = {
   upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>>;
-  save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string; paid?: "done" | "pending" | "failed" }>>;
+  save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string }>>;
 };
 
 let rowKey = 0;
@@ -290,7 +290,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
               product_id: r.kind === "material" && r.product ? r.product : null,
             })),
           })),
-      { onSuccess: (r) => r.ok && r.data && router.push(`${base}/purchases/${r.data.number}${r.data.paid && r.data.paid !== "done" ? `?pay=${r.data.paid}` : ""}`) },
+      { onSuccess: (r) => r.ok && r.data && router.push(`${base}/purchases/${r.data.number}`) },
     );
 
   return (
@@ -611,7 +611,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                   <Segmented name={t("payFrom")} value={payFrom} onChange={(v) => setPayFrom(v as "bank" | "cash")} options={[{ value: "bank", label: t("paidFrom_bank") }, { value: "cash", label: t("paidFrom_cash") }]} />
                 </Field>
                 <Field id="pn-date" label={t("payDate")}>
-                  <Input id="pn-date" type="date" value={payOn} max={today} onChange={(e) => setPayDate(e.target.value)} dir="ltr" />
+                  <Input id="pn-date" type="date" value={payOn} min={invoiceDate || undefined} max={today} onChange={(e) => setPayDate(e.target.value)} dir="ltr" />
                 </Field>
               </>
             )}
@@ -639,7 +639,6 @@ export function PurchaseView({
   base = "",
   actions,
   invoicePrices,
-  payNotice,
 }: {
   detail: PurchaseDetail;
   items: ItemRef[];
@@ -652,8 +651,6 @@ export function PurchaseView({
   };
   /** the supplier's new prices from this invoice (catalogue.manage + costs.view) */
   invoicePrices?: InvoicePricesData | null;
-  /** «مدفوعة الآن» couldn't be recorded with the purchase: waiting for approval, or refused */
-  payNotice?: "pending" | "failed" | null;
 }) {
   const t = useTranslations("purchases");
   const unitText = useUnitText();
@@ -724,9 +721,9 @@ export function PurchaseView({
         </div>
       </section>
 
-      {payNotice && !d.paid && (
+      {d.payOnRecord && d.status === "pending_approval" && (
         <p role="status" className="rounded-2xl border border-warning/40 bg-warning-soft/40 p-3 text-[14px]">
-          {t(payNotice === "pending" ? "payNowPending" : "payNowFailed")}
+          {t("payNowPending", { date: fmt.date(d.payOnRecord.on), from: t(`paidFrom_${d.payOnRecord.from}`) })}
         </p>
       )}
       {d.status === "recorded" && (d.paid || d.canPay) && <SupplierPayment d={d} pay={actions?.pay} />}

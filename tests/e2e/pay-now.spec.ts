@@ -11,7 +11,7 @@ test("the purchase form offers «paid now» with bank / cash and a date", async 
   await expect(page.getByText(/ما تنطبق على حفظ المسودة/)).toBeVisible();
 });
 
-test("a payment not recorded with the purchase is said on its page", async ({ page }) => {
-  await page.goto("/dev/preview/purchases/detail-pay-failed");
-  await expect(page.getByRole("status").filter({ hasText: "الدفع ما انسجل" })).toBeVisible();
+test("above the approval limit the purchase page says the payment is recorded once approved", async ({ page }) => {
+  await page.goto("/dev/preview/purchases/detail-pay-pending");
+  await expect(page.getByRole("status").filter({ hasText: "أول ما تنقبل الفاتورة" })).toBeVisible();
 });

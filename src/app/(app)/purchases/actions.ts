@@ -134,7 +134,7 @@ const purchaseSchema = z
   .strict()
   .refine((p) => !p.paid_now || p.submit, { message: "payNeedsRecord", path: ["paid_now"] });
 
-export async function savePurchase(input: unknown): Promise<ActionResult<{ number: string; status: string; paid?: "done" | "pending" | "failed" }>> {
+export async function savePurchase(input: unknown): Promise<ActionResult<{ number: string; status: string }>> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
   const parsed = purchaseSchema.safeParse(input);
@@ -193,16 +193,18 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
   if (lineErr) return fail(lineErr, "save lines");
 
   if (!d.submit) return done({ number: saved.number, status: "draft" });
-  const { data: status, error: subErr } = await ctx.supabase.rpc("submit_purchase", { p_id: saved.id });
-  if (subErr) return fail(subErr, "submit");
+  // «مدفوعة الآن»: recorded and paid in one step; above the approval limit the database keeps the
+  // choice and records the payment when the purchase is approved
+  const { data: status, error: subErr } = d.paid_now
+    ? await ctx.supabase.rpc("submit_purchase_paid", { p_id: saved.id, p_date: d.paid_now.date, p_from: d.paid_now.from })
+    : await ctx.supabase.rpc("submit_purchase", { p_id: saved.id });
+  if (subErr) {
+    // the draft stays saved; the day is the only thing the user can get wrong here
+    if (d.paid_now && /invalid payment/.test(subErr.message ?? "")) return { ok: false, error: "payDateInvalid" };
+    return fail(subErr, "submit");
+  }
   after(runBackground);
-  if (!d.paid_now) return done({ number: saved.number, status: String(status) });
-  // waiting for approval: it can be paid once recorded (its page says so)
-  if (status !== "recorded") return done({ number: saved.number, status: String(status), paid: "pending" });
-  const { error: payErr } = await ctx.supabase.rpc("record_purchase_payment", { p_purchase: saved.id, p_date: d.paid_now.date, p_from: d.paid_now.from, p_reference: null });
-  // the purchase stays recorded; its page shows the payment card and says it wasn't recorded
-  if (payErr) console.error("[purchases] pay now failed", { code: payErr.code });
-  return done({ number: saved.number, status: String(status), paid: payErr ? "failed" : "done" });
+  return done({ number: saved.number, status: String(status) });
 }
 
 export async function cancelPurchase(input: unknown): Promise<ActionResult> {

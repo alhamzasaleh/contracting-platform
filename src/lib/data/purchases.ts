@@ -34,6 +34,8 @@ export type PurchaseDetail = PurchaseListItem & {
   canManage: boolean; canDecide: boolean;
   /** the supplier was paid (finance records it; Qoyod gets the bill payment) */
   paid: { on: string; from: "bank" | "cash"; reference: string | null } | null;
+  /** «مدفوعة الآن» while it waits for approval: recorded as paid by the database once approved */
+  payOnRecord?: { on: string; from: "bank" | "cash" } | null;
   canPay: boolean;
   /** the supplier's page, when the purchase names a supplier and the viewer has catalogue.view */
   supplierHref?: string | null;
@@ -141,6 +143,7 @@ async function detail(session: SessionContext, number: string): Promise<Purchase
     canManage: can(session, "purchases.manage"),
     canDecide: can(session, "approvals.decide"),
     paid: p.paid_on ? { on: p.paid_on, from: (p.paid_from ?? "bank") as "bank" | "cash", reference: p.paid_reference ?? null } : null,
+    payOnRecord: p.pay_now_on && !p.paid_on ? { on: p.pay_now_on, from: (p.pay_now_from ?? "bank") as "bank" | "cash" } : null,
     canPay: can(session, "finance.manage"),
   };
 }

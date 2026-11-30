@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/session", () => ({
   can: (s: { permissions: Set<string> }, p: string) => s.permissions.has(p),
 }));
 let submitStatus = "recorded";
-let payError: { code: string; message: string } | null = null;
+let submitError: { code: string; message: string } | null = null;
 const calls: { table?: string; op?: string; rpc?: string; args?: unknown }[] = [];
 function builder(table: string) {
   const b: Record<string, unknown> = {};
@@ -35,8 +35,7 @@ vi.mock("@/lib/supabase/server", () => ({
     from: (t: string) => builder(t),
     rpc: (name: string, args: unknown) => {
       calls.push({ rpc: name, args });
-      if (name === "submit_purchase") return Promise.resolve({ data: submitStatus, error: null });
-      if (name === "record_purchase_payment") return Promise.resolve({ data: null, error: payError });
+      if (name === "submit_purchase" || name === "submit_purchase_paid") return Promise.resolve({ data: submitError ? null : submitStatus, error: submitError });
       return Promise.resolve({ data: null, error: null });
     },
   }),
@@ -51,17 +50,16 @@ beforeEach(() => {
   calls.length = 0;
   perms = new Set(["purchases.manage", "finance.manage"]);
   submitStatus = "recorded";
-  payError = null;
+  submitError = null;
 });
 
 describe("savePurchase with «مدفوعة الآن»", () => {
-  it("records the purchase, then its payment (date and bank / cash as chosen)", async () => {
+  it("records and pays in one database step (date and bank / cash as chosen)", async () => {
     const { savePurchase } = await import("@/app/(app)/purchases/actions");
     const r = await savePurchase({ ...base, submit: true, paid_now: { date: "2026-11-29", from: "cash" } });
-    expect(r).toEqual({ ok: true, data: { number: "PO-2026-009", status: "recorded", paid: "done" } });
-    const rpcs = calls.filter((c) => c.rpc).map((c) => c.rpc);
-    expect(rpcs).toEqual(["submit_purchase", "record_purchase_payment"]);
-    expect(calls.find((c) => c.rpc === "record_purchase_payment")?.args).toEqual({ p_purchase: "00000000-0000-4000-8000-0000000000aa", p_date: "2026-11-29", p_from: "cash", p_reference: null });
+    expect(r).toEqual({ ok: true, data: { number: "PO-2026-009", status: "recorded" } });
+    const rpcs = calls.filter((c) => c.rpc);
+    expect(rpcs).toEqual([{ rpc: "submit_purchase_paid", args: { p_id: "00000000-0000-4000-8000-0000000000aa", p_date: "2026-11-29", p_from: "cash" } }]);
   });
   it("without finance.manage nothing is saved", async () => {
     perms = new Set(["purchases.manage"]);
@@ -74,20 +72,19 @@ describe("savePurchase with «مدفوعة الآن»", () => {
     expect(await savePurchase({ ...base, submit: false, paid_now: { date: "2026-11-29", from: "bank" } })).toMatchObject({ ok: false, error: "invalid" });
     expect(calls).toEqual([]);
   });
-  it("waiting for approval → not paid yet, said so", async () => {
-    submitStatus = "pending";
+  it("waiting for approval: the database keeps the choice (pending_approval, as the database answers)", async () => {
+    submitStatus = "pending_approval";
     const { savePurchase } = await import("@/app/(app)/purchases/actions");
-    expect(await savePurchase({ ...base, submit: true, paid_now: { date: "2026-11-29", from: "bank" } })).toEqual({ ok: true, data: { number: "PO-2026-009", status: "pending", paid: "pending" } });
-    expect(calls.some((c) => c.rpc === "record_purchase_payment")).toBe(false);
+    expect(await savePurchase({ ...base, submit: true, paid_now: { date: "2026-11-29", from: "bank" } })).toEqual({ ok: true, data: { number: "PO-2026-009", status: "pending_approval" } });
   });
-  it("a refused payment leaves the purchase recorded and says so", async () => {
-    payError = { code: "22023", message: "invalid payment" };
+  it("a refused day says so (the draft stays saved)", async () => {
+    submitError = { code: "22023", message: "invalid payment" };
     const { savePurchase } = await import("@/app/(app)/purchases/actions");
-    expect(await savePurchase({ ...base, submit: true, paid_now: { date: "2026-11-29", from: "bank" } })).toEqual({ ok: true, data: { number: "PO-2026-009", status: "recorded", paid: "failed" } });
+    expect(await savePurchase({ ...base, submit: true, paid_now: { date: "2026-11-29", from: "bank" } })).toEqual({ ok: false, error: "payDateInvalid" });
   });
-  it("without it, nothing about payment changes", async () => {
+  it("without it, the usual submit", async () => {
     const { savePurchase } = await import("@/app/(app)/purchases/actions");
     expect(await savePurchase({ ...base, submit: true })).toEqual({ ok: true, data: { number: "PO-2026-009", status: "recorded" } });
-    expect(calls.some((c) => c.rpc === "record_purchase_payment")).toBe(false);
+    expect(calls.filter((c) => c.rpc).map((c) => c.rpc)).toEqual(["submit_purchase"]);
   });
 });
