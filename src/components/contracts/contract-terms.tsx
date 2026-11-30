@@ -59,7 +59,9 @@ export function usePaymentDue() {
   const t = useTranslations("contract");
   return (p: { label: string; due_event?: string | null }) => {
     const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"));
-    return { ...d, dueText: d.event ? t(`due_${d.event}`) : d.text };
+    const dueText = d.event ? t(`due_${d.event}`) : d.text;
+    // one line for lists and messages: «الأولى — عند استلام مرحلة …», or just when it's due
+    return { ...d, dueText, line: (d.name && dueText ? `${d.name} — ${dueText}` : (dueText ?? p.label)) as string };
   };
 }
 

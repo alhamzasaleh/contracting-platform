@@ -17,7 +17,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
-import { addendumPaymentRows, capPercent, portalHeadline, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
+import { addendumPaymentRows, capPercent, labelForEvent, portalHeadline, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
 import { RecordPaymentDialog } from "@/components/finance/reports-view";
 import type { ContractDetail, ContractDraft, ContractListItem } from "@/lib/data/contracts";
 import type { ContractStatus } from "@/lib/supabase/database.types";
@@ -197,7 +197,7 @@ export function ContractEditor({
                   <Input value={r.label} onChange={(e) => setRow(i, { label: e.target.value })} />
                 </Field>
                 <Field id={`pe-${i}`} label={t("when")} className="col-span-2 @2xl:col-span-1">
-                  <NativeSelect value={r.due_event} onChange={(e) => setRow(i, { due_event: e.target.value as DueEvent })}>
+                  <NativeSelect value={r.due_event} onChange={(e) => setRow(i, { due_event: e.target.value as DueEvent, label: labelForEvent(r.label, r.due_event, e.target.value, (x) => t(`event_${x}` as "event_signing")) })}>
                     {EVENTS.map((e) => (
                       <option key={e} value={e}>
                         {t(`event_${e}`)}
@@ -597,6 +597,7 @@ function MeasurementSummary({ detail, base, refund }: { detail: ContractDetail; 
   const t = useTranslations("measure");
   const tp = useTranslations("projects");
   const { fmt } = useFormatter();
+  const dueOfM = usePaymentDue();
   const [refunding, setRefunding] = React.useState<{ id: string; number: string; credit_amount: number } | null>(null);
   const m = detail.measurements;
   if (!m || !m.sheets.length) return null;
@@ -634,7 +635,7 @@ function MeasurementSummary({ detail, base, refund }: { detail: ContractDetail; 
           {changed.map((p) => (
             <p key={p.seq} className="flex flex-wrap justify-between gap-2">
               <span>
-                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : p.label}
+                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : dueOfM(p).line}
                 {!!p.adjust && <span className="ms-1 text-muted-foreground">({t("adjusted", { amount: fmt.money(p.adjust) })})</span>}
               </span>
               <span className="flex items-center gap-2">
@@ -671,8 +672,8 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
   const { run, pending } = useActionRunner();
   const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
   const dueOf = usePaymentDue();
-  // a stage payment says when it falls due, as in the contract (an «other» one already says it in its name)
-  const dueText = (p: { label: string; kind?: string; due_event?: string | null }) => (p.kind === "measurement" ? null : dueOf(p).event ? dueOf(p).dueText : null);
+  // each payment says when it falls due, as in the contract (settlement / additional-work rows keep their own name)
+  const lineOf = (p: { label: string; kind?: string; due_event?: string | null }) => (p.kind === "measurement" ? p.label : dueOf(p).line);
   const c = detail.contract;
   // the contract's own payments, then each accepted additional work's (the same totals as the receipt vouchers)
   const { rows, totals } = contractPaymentRows([...detail.payments, ...addendumPaymentRows(detail.addenda)], { accepted: c.status === "accepted" });
@@ -696,11 +697,8 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
         {rows.map((p) => (
           <li key={p.seq} className="grid gap-1.5 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="grid min-w-0 gap-0.5">
-                <span className="font-medium">
-                  {p.label} · <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
-                </span>
-                {dueText(p) && <span className="text-[12px] text-muted-foreground">{t("dueAt", { when: dueText(p)! })}</span>}
+              <span className="min-w-0 font-medium">
+                {lineOf(p)} · <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
               </span>
               <span className="flex flex-wrap items-center gap-1.5">
                 {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: fmt.number(p.late_days) })}</Badge> : null}
@@ -745,6 +743,7 @@ function ContractPayments({ detail, request, record }: { detail: ContractDetail;
 /** Ready messages from the owner's own WhatsApp: payment requests, receipts, addenda awaiting acceptance. */
 function ClientMessages({ detail, orgName }: { detail: ContractDetail; orgName: string }) {
   const t = useTranslations("wa");
+  const dueOf = usePaymentDue();
   const { fmt } = useFormatter();
   const { contract: c, client } = detail;
   if (!client.phone) return null;
@@ -755,11 +754,15 @@ function ClientMessages({ detail, orgName }: { detail: ContractDetail; orgName: 
     ...detail.payments
       .map((p) => ({ p, left: remainingAmount(p.amount, p.paid_amount) }))
       .filter(({ p, left }) => p.status === "requested" && left > 0)
-      .map(({ p, left }) => ({
-        key: `p${p.seq}`, title: `${p.label} · ${fmt.money(left)}`, label: t("btnRemind"),
-        // late (7+ days since the request): the same reminder as /reports
-        text: p.late_days ? t("payLate", { ...base, label: p.label, amount: fmt.money(left), days: p.late_days }) : t("payRequest", { ...base, label: p.label, amount: fmt.money(left) }),
-      })),
+      .map(({ p, left }) => {
+        // the payment with when it falls due, as the contract says it
+        const label = p.kind === "measurement" ? p.label : dueOf(p).line;
+        return {
+          key: `p${p.seq}`, title: `${label} · ${fmt.money(left)}`, label: t("btnRemind"),
+          // late (7+ days since the request): the same reminder as /reports
+          text: p.late_days ? t("payLate", { ...base, label, amount: fmt.money(left), days: p.late_days }) : t("payRequest", { ...base, label, amount: fmt.money(left) }),
+        };
+      }),
     ...detail.addenda
       .filter((a) => a.status === "sent")
       .map((a) => ({ key: a.id, title: `${ltr(a.number)} · ${a.title}`, text: t("addendum", { ...base, number: ltr(a.number), title: a.title, amount: fmt.money(a.total) }), label: t("btnSend") })),

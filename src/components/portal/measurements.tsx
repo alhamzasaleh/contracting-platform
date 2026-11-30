@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { DocNo } from "@/components/doc-no";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { useFormatter } from "@/components/formatter-provider";
 import { SignaturePad } from "@/components/portal/portal-view";
 import { MeasurementTable } from "@/components/projects/measurements";
@@ -39,6 +40,7 @@ export function PortalMeasurements({
 }) {
   const t = useTranslations("measure");
   const tp = useTranslations("projects");
+  const dueOf = usePaymentDue();
   const { fmt } = useFormatter();
   if (!list.length) return null;
   const changed = payments.filter((p) => p.kind === "measurement" || !!p.adjust);
@@ -94,7 +96,7 @@ export function PortalMeasurements({
           {changed.map((p) => (
             <p key={p.seq} className="flex flex-wrap justify-between gap-2">
               <span>
-                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : p.label}
+                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : dueOf(p).line}
                 {!!p.adjust && <span className="ms-1 text-muted-foreground">({t("adjusted", { amount: fmt.money(p.adjust) })})</span>}
               </span>
               <span className="flex items-center gap-2">

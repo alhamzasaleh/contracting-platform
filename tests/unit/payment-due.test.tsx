@@ -56,3 +56,41 @@ describe("paymentDue", () => {
     expect(paymentDue({ label: "الأولى" }, ev)).toEqual({ name: null, event: null, text: "الأولى" });
   });
 });
+
+describe("review fixes", () => {
+  it("a name saved in the other language that only repeats its stage isn't shown twice", () => {
+    const payments = [{ seq: 1, label: "On signing", percent: 100, amount: 10000, due_event: "signing" }];
+    const text = strip(render(<ContractTerms data={{ ...base, payments }} org={org} client={client} />));
+    expect(text).toContain("الدفعة 1 عند توقيع العقد");
+    expect(text).not.toContain("On signing");
+  });
+
+  it("EVENT_NAMES are the editor's default names in both languages", async () => {
+    const { EVENT_NAMES } = await import("@/lib/contracts");
+    const ar = (await import("../../messages/ar.json")).default.contract as Record<string, string>;
+    const en = (await import("../../messages/en.json")).default.contract as Record<string, string>;
+    for (const [e, names] of Object.entries(EVENT_NAMES)) expect(names).toEqual([ar[`event_${e}`], en[`event_${e}`]]);
+  });
+
+  it("changing «when» in the editor renames a default name, keeps the owner's own, empties for «other»", async () => {
+    const { labelForEvent } = await import("@/lib/contracts");
+    const ev = (e: string) => ({ board_closing: "بعد تقفيل الألواح", handover: "عند التسليم النهائي", custom: "أخرى" })[e] ?? e;
+    expect(labelForEvent("بعد تقفيل الألواح", "board_closing", "handover", ev)).toBe("عند التسليم النهائي");
+    expect(labelForEvent("After board closing", "board_closing", "handover", ev)).toBe("عند التسليم النهائي");
+    expect(labelForEvent("", "board_closing", "handover", ev)).toBe("عند التسليم النهائي");
+    expect(labelForEvent("الثانية", "board_closing", "handover", ev)).toBe("الثانية");
+    expect(labelForEvent("بعد تقفيل الألواح", "board_closing", "custom", ev)).toBe("");
+  });
+
+  it("the client page's «payments now» list says when each is due", async () => {
+    const { PortalMeasurements } = await import("@/components/portal/measurements");
+    const { SAMPLE_PORTAL_WORK } = await import("@/app/dev/preview/sample-projects");
+    const payments = [
+      { seq: 1, label: "الأولى", percent: 50, amount: 4800, due_event: "board_closing", status: "pending", adjust: -200 },
+      { seq: 2, label: "تسوية", percent: 0, amount: 300, due_event: "handover", status: "pending", kind: "measurement" as const },
+    ];
+    const text = strip(render(<PortalMeasurements list={SAMPLE_PORTAL_WORK.measurements!} payments={payments} clientName="ع" number="C-2026-001" token="x" />));
+    expect(text).toContain("الأولى — عند استلام مرحلة تقفيل ألواح الجبس");
+    expect(text).not.toContain("تسوية — ");
+  });
+});

@@ -98,7 +98,9 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
   ]);
   const view = ver?.client_view as unknown as ClientView | undefined;
   const area = (view?.workTypes ?? []).reduce((s, w) => s + w.area, 0);
-  const stages = defaultStages(q.service).map((s) => s.key);
+  // «تنفيذ فقط»: the client supplies the materials — no «on delivery of materials» payment by default
+  const pt = (ver?.selection as { options?: { projectType?: string } } | null)?.options?.projectType;
+  const stages = defaultStages(q.service).map((s) => s.key).filter((k) => !(pt === "labour" && k === "material_supply"));
   return {
     quote: {
       id: q.id, number: q.number, service: q.service, version, total: n(ver?.total),

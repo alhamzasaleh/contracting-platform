@@ -22,6 +22,8 @@ export type PaymentRow = {
   status: "pending" | "requested" | "paid"; requested_at: string | null; expected: string; paid_at: string | null; late: boolean;
   /** what triggers the request (material supply / custom payments are requested by staff) */
   due_event?: DueEvent;
+  /** a quantity settlement keeps its own name (no stage wording) */
+  kind?: "schedule" | "measurement";
   /** staff can ask for it now (pending, and no stage confirmation will request it) */
   requestable?: boolean;
   /** for the ready WhatsApp reminder (owner's own WhatsApp) */
@@ -190,7 +192,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       id: p.id, contract_id: p.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", seq: p.seq, label: p.kind === "measurement" ? settlementLabel : p.label, amount, paid,
       outstanding: remainingAmount(amount, paid), status: p.status, requested_at: p.requested_at, expected, paid_at: p.paid_at,
       late: p.status === "requested" && !!p.requested_at && p.requested_at.slice(0, 10) <= addDays(today, -7),
-      client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event,
+      client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule",
       requestable: requestable.has(p.id),
     };
   });

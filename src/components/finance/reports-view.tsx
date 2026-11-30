@@ -18,6 +18,7 @@ import { projectHref } from "@/lib/finance";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 
 export type ReportActions = {
   record: (i: Record<string, unknown>) => Promise<ActionResult>;
@@ -41,6 +42,9 @@ export function ReportsView({ f, actions, base = "" }: { f: OwnerFinance; action
 function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportActions; base: string }) {
   const t = useTranslations("finance");
   const tw = useTranslations("wa");
+  const dueOf = usePaymentDue();
+  // the payment with when it falls due, as in the contract (settlement / additional-work rows keep their name)
+  const lineOf = (p: PaymentRow) => (p.kind === "measurement" ? p.label : dueOf(p).line);
   const { fmt } = useFormatter();
   const [paying, setPaying] = React.useState<PaymentRow | null>(null);
   const { run, pending } = useActionRunner();
@@ -66,7 +70,7 @@ function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportAc
               <li key={p.id} className={cn("grid gap-2 rounded-2xl p-3 sm:grid-cols-[1fr_auto]", p.late ? "bg-danger-soft/60" : "bg-surface-sunken/50")}>
                 <div className="grid gap-0.5 text-[13px]">
                   <p className="flex flex-wrap items-center gap-2 font-bold">
-                    {p.label}
+                    {lineOf(p)}
                     <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{t(`pay_${p.status}`)}</Badge>
                     {p.late && (
                       <Badge tone="danger">
@@ -98,8 +102,8 @@ function Collections({ f, actions, base }: { f: OwnerFinance; actions?: ReportAc
                       label={tw("btnRemind")}
                       text={
                         p.late && p.requested_at
-                          ? tw("payLate", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "" })
-                          : tw("payRequest", { name: p.client, label: p.label, contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "" })
+                          ? tw("payLate", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "" })
+                          : tw("payRequest", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "" })
                       }
                     />
                   )}

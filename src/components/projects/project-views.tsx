@@ -416,7 +416,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                     <p className="flex flex-wrap items-center justify-between gap-2">
                       <span>
                         {p.seq < 1000 && `${p.seq}. `}
-                        {p.label}
+                        {p.kind === "measurement" ? p.label : dueOf(p).line}
                         {!!p.adjust && <span className="ms-1 text-[12px] text-muted-foreground">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
                       </span>
                       <span className="flex items-center gap-2">
@@ -424,7 +424,6 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                         <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{t(`pay_${p.status}` as "pay_pending")}</Badge>
                       </span>
                     </p>
-                    {p.kind !== "measurement" && "due_event" in p && dueOf(p).event && <p className="text-[12px] text-muted-foreground">{tk("dueAt", { when: dueOf(p).dueText! })}</p>}
                     {data.canSeeMoney && p.paid > 0 && p.left > 0 && <p className="text-[12px] text-muted-foreground">{tk("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</p>}
                   </div>
                 ))}

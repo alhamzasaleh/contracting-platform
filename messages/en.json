@@ -2057,7 +2057,7 @@
     "s_valueUnit": "Final settlement is on the actual executed and approved quantities after measurement, at the unit prices in the scope of works.",
     "s_valueLump": "The value is a lump sum for the scope defined in this contract.",
     "s_payments": "Payments",
-    "s_paymentsBody": "The second party shall pay the contract value in the following instalments; each is due when the event stated against it under “Due when” occurs, and stages are accepted as set out in the handover clause:",
+    "s_paymentsBody": "The second party shall pay the contract value in the following instalments, each due when its stage is reached:",
     "s_paymentsLate": "If any due payment is more than 7 days late after notice, the first party may suspend work, and the duration is extended by the suspension period.",
     "s_duration": "Duration",
     "s_durationBody": "The duration is {days} days starting {start}, with expected completion on {end}. It is extended for additional works, delays by the second party in its obligations or payments, or circumstances beyond the first party's control.",
@@ -2122,8 +2122,7 @@
     "due_board_closing": "On acceptance of the gypsum board closing stage",
     "due_primer_done": "On acceptance of the primer stage",
     "due_handover": "On final handover and signing of the handover certificate",
-    "customDueHint": "“Other”: write in the payment name exactly when it is due (e.g. after the doors are installed) — this is the text the client sees in the contract.",
-    "dueAt": "Due: {when}"
+    "customDueHint": "“Other”: write in the payment name exactly when it is due (e.g. after the doors are installed) — this is the text the client sees in the contract."
   },
   "portal": {
     "hello": "Hello {name}",
