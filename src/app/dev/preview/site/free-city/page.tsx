@@ -14,7 +14,7 @@ export default async function PreviewSiteFreeCity() {
       base="/dev/preview"
       name="Last Coat"
       logoUrl={SAMPLE_LOGO}
-      company={{ name: "مؤسسة لاست كوت", cr: "7012345678", vat: null }}
+      company={{ name: "مؤسسة لاست كوت", nameEn: "Last Coat Establishment", cr: "7012345678", vat: null }}
       services={SAMPLE_SITE_SERVICES}
       booking={{ ...SAMPLE_BOOKING, cities: [] }}
       whatsappHref={waHref("966552972200", t("waHello"))}

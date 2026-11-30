@@ -14,7 +14,7 @@ export default async function PreviewSiteNoServices() {
       name="Last Coat"
       logoUrl={SAMPLE_LOGO}
       onLanguage={updatePreferences}
-      company={{ name: "مؤسسة لاست كوت", cr: "7012345678", vat: null }}
+      company={{ name: "مؤسسة لاست كوت", nameEn: "Last Coat Establishment", cr: "7012345678", vat: null }}
       services={[]}
       booking={SAMPLE_BOOKING}
       whatsappHref={waHref("966552972200", t("waHello"))}

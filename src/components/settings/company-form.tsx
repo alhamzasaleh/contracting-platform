@@ -14,6 +14,7 @@ import { useFailureText } from "@/lib/client/failure-text";
 export type CompanyValues = {
   name: string;
   legal_name: string | null;
+  legal_name_en?: string | null;
   cr_number: string | null;
   vat_number: string | null;
   phone: string | null;
@@ -30,6 +31,7 @@ export type CompanyValues = {
 
 const LABELS: Partial<Record<keyof CompanyValues, string>> = {
   legal_name: "legalName",
+  legal_name_en: "legalNameEn",
   cr_number: "crNumber",
   vat_number: "vatNumber",
   signatory_name: "signatoryName",
@@ -67,7 +69,7 @@ export function CompanyForm({
       return;
     }
     const input = Object.fromEntries(
-      ["name", "legal_name", "cr_number", "vat_number", "phone", "whatsapp", "email", "city", "address", "signatory_name", "signatory_title", "bank_name", "bank_account_name", "bank_iban"].map((k) => [k, String(fd.get(k) ?? "")]),
+      ["name", "legal_name", "legal_name_en", "cr_number", "vat_number", "phone", "whatsapp", "email", "city", "address", "signatory_name", "signatory_title", "bank_name", "bank_account_name", "bank_iban"].map((k) => [k, String(fd.get(k) ?? "")]),
     ) as CompanyInput;
     startTransition(async () => {
       const r = await settle(() => onSave(input));
@@ -114,6 +116,7 @@ export function CompanyForm({
         <CardContent className="field-row gap-x-5 gap-y-5 @xl:grid-cols-2">
           {field("name", { autoComplete: "organization" })}
           {field("legal_name", { optional: true })}
+          {field("legal_name_en", { ltr: true, optional: true, hint: t("settings.legalNameEnHint") })}
           {field("cr_number", { ltr: true, inputMode: "numeric" })}
           {field("vat_number", { ltr: true, inputMode: "numeric", optional: true, hint: t("settings.vatHint") })}
           {field("phone", { ltr: true, inputMode: "tel", optional: true })}

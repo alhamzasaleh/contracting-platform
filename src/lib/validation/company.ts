@@ -22,6 +22,8 @@ export const companySchema = z
   .object({
     name: z.string().trim().min(2, "required").max(120),
     legal_name: optional(z.string().trim().max(200)),
+    /** the legal name in English, as registered (shown on the public site — Meta's business verification) */
+    legal_name_en: optional(z.string().trim().min(2).max(200)),
     cr_number: optional(z.preprocess(toAscii, z.string().regex(/^\d{10}$/, "crInvalid"))),
     vat_number: optional(z.preprocess(toAscii, z.string().regex(/^3\d{13}3$/, "vatInvalid"))),
     phone: optional(z.preprocess((v) => (typeof v === "string" ? (toAscii(v) as string).replace(/\D/g, "") : v), z.string().regex(/^\d{8,15}$/, "phoneInvalid"))),

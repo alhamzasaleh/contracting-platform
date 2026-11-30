@@ -14,7 +14,7 @@ export default async function PreviewSite() {
       base="/dev/preview"
       name="Last Coat"
       logoUrl={SAMPLE_LOGO}
-      company={{ name: "مؤسسة لاست كوت", cr: "7012345678", vat: null }}
+      company={{ name: "مؤسسة لاست كوت", nameEn: "Last Coat Establishment", cr: "7012345678", vat: null }}
       services={SAMPLE_SITE_SERVICES.filter((s) => s.code !== "tiling")}
       booking={SAMPLE_BOOKING}
       whatsappHref={waHref("966552972200", t("waHello"))}

@@ -13,6 +13,8 @@ export type OrganizationRow = Timestamps & {
   id: string;
   name: string;
   legal_name: string | null;
+  /** the legal name in English (public site footer) */
+  legal_name_en?: string | null;
   cr_number: string | null;
   vat_number: string | null;
   phone: string | null;
