@@ -336,6 +336,11 @@ export function SiteView({
           <div className="border-t border-gypsum/10">
           <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-1 px-4 py-4 text-[13px] text-gypsum/80 sm:px-6" data-testid="site-company">
             <bdi lang="ar" className="font-semibold text-gypsum">{company.name}</bdi>
+            {company.nameEn && (
+              <bdi dir="ltr" lang="en" className="font-latin font-semibold text-gypsum">
+                {company.nameEn}
+              </bdi>
+            )}
             {company.cr && (
               <span>
                 {t("companyCr")}: <bdi dir="ltr">{company.cr}</bdi>

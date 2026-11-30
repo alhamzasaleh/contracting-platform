@@ -170,6 +170,8 @@
     "companyTitle": "Company details",
     "companyHint": "Shown on quotations, contracts and invoices, and at the foot of the company website.",
     "name": "Trade name",
+    "legalNameEn": "Legal name in English",
+    "legalNameEnHint": "As on the commercial registration. Shown at the bottom of the company site (Meta checks it).",
     "legalName": "Legal name",
     "signatoryName": "Authorised signatory",
     "signatoryTitle": "Signatory title (e.g. Owner, General Manager)",

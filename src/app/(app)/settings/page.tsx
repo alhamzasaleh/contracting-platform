@@ -25,6 +25,7 @@ export default async function CompanySettingsPage() {
         values={{
           name: o.name,
           legal_name: o.legal_name,
+          legal_name_en: o.legal_name_en ?? null,
           cr_number: o.cr_number,
           vat_number: o.vat_number,
           phone: o.phone,

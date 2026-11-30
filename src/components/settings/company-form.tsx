@@ -14,6 +14,7 @@ import { useFailureText } from "@/lib/client/failure-text";
 export type CompanyValues = {
   name: string;
   legal_name: string | null;
+  legal_name_en?: string | null;
   cr_number: string | null;
   vat_number: string | null;
   phone: string | null;
@@ -53,7 +54,7 @@ export function CompanyForm({
       return;
     }
     const input = Object.fromEntries(
-      ["name", "legal_name", "cr_number", "vat_number", "phone", "whatsapp", "email", "city", "address", "signatory_name", "signatory_title"].map((k) => [k, String(fd.get(k) ?? "")]),
+      ["name", "legal_name", "legal_name_en", "cr_number", "vat_number", "phone", "whatsapp", "email", "city", "address", "signatory_name", "signatory_title"].map((k) => [k, String(fd.get(k) ?? "")]),
     ) as CompanyInput;
     startTransition(async () => {
       const r = await settle(() => onSave(input));
@@ -69,7 +70,7 @@ export function CompanyForm({
   };
 
   const field = (name: keyof CompanyValues, opts: { ltr?: boolean; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; optional?: boolean; autoComplete?: string; hint?: string } = {}) => (
-    <Field id={`company-${name}`} label={t(`settings.${name === "legal_name" ? "legalName" : name === "cr_number" ? "crNumber" : name === "vat_number" ? "vatNumber" : name === "signatory_name" ? "signatoryName" : name === "signatory_title" ? "signatoryTitle" : name}`)} error={msg(errors[name])} hint={opts.hint} optional={opts.optional ? t("common.optional") : undefined}>
+    <Field id={`company-${name}`} label={t(`settings.${name === "legal_name" ? "legalName" : name === "legal_name_en" ? "legalNameEn" : name === "cr_number" ? "crNumber" : name === "vat_number" ? "vatNumber" : name === "signatory_name" ? "signatoryName" : name === "signatory_title" ? "signatoryTitle" : name}`)} error={msg(errors[name])} hint={opts.hint} optional={opts.optional ? t("common.optional") : undefined}>
       <Input
         name={name}
         defaultValue={values[name] ?? ""}
@@ -100,6 +101,7 @@ export function CompanyForm({
         <CardContent className="field-row gap-x-5 gap-y-5 @xl:grid-cols-2">
           {field("name", { autoComplete: "organization" })}
           {field("legal_name", { optional: true })}
+          {field("legal_name_en", { ltr: true, optional: true, hint: t("settings.legalNameEnHint") })}
           {field("cr_number", { ltr: true, inputMode: "numeric" })}
           {field("vat_number", { ltr: true, inputMode: "numeric", optional: true, hint: t("settings.vatHint") })}
           {field("phone", { ltr: true, inputMode: "tel", optional: true })}

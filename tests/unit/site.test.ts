@@ -118,8 +118,10 @@ describe("public address", () => {
 
 describe("company details in the footer", () => {
   it("legal name first, else the trade name; numbers only when set", () => {
-    expect(siteCompany({ name: "Last Coat", legal_name: "مؤسسة لاست كوت", cr_number: "7012345678", vat_number: null })).toEqual({ name: "مؤسسة لاست كوت", cr: "7012345678", vat: null });
-    expect(siteCompany({ name: "Last Coat", legal_name: "  ", cr_number: null, vat_number: "310123456700003" })).toEqual({ name: "Last Coat", cr: null, vat: "310123456700003" });
+    expect(siteCompany({ name: "Last Coat", legal_name: "مؤسسة لاست كوت", cr_number: "7012345678", vat_number: null })).toEqual({ name: "مؤسسة لاست كوت", nameEn: null, cr: "7012345678", vat: null });
+    expect(siteCompany({ name: "Last Coat", legal_name: "  ", cr_number: null, vat_number: "310123456700003" })).toEqual({ name: "Last Coat", nameEn: null, cr: null, vat: "310123456700003" });
+    // the legal name in English (Meta's business verification looks for it on the site)
+    expect(siteCompany({ name: "Last Coat", legal_name: "مؤسسة لاست كوت", legal_name_en: " Last Coat Establishment ", cr_number: "7012345678", vat_number: null })).toMatchObject({ nameEn: "Last Coat Establishment" });
     expect(siteCompany(null)).toBeNull();
   });
 });
