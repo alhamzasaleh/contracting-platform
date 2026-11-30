@@ -48,7 +48,7 @@ describe("the remark period", () => {
 
   it("no hourly job: the hourly schedule is removed and runs come from page opens + the daily job", () => {
     expect(fs.readFileSync(path.resolve(__dirname, "../../src/lib/background.ts"), "utf8")).not.toMatch(/runBackground[\s\S]*autoConfirmStages\(\)/);
-    const sql = fs.readFileSync(path.resolve(__dirname, "../../supabase/migrations/20270208000001_stage_two_work_days.sql"), "utf8");
+    const sql = fs.readFileSync(path.resolve(__dirname, "../../supabase/migrations/20270209000001_stage_two_work_days.sql"), "utf8");
     expect(sql).toContain("cron.unschedule('auto-confirm-stages')");
     expect(sql).not.toMatch(/cron\.schedule\(/);
   });
