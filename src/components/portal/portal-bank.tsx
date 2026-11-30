@@ -7,7 +7,7 @@ import { formatIban } from "@/lib/validation/iban";
 
 type Bank = { bank_name?: string | null; bank_account_name?: string | null; bank_iban?: string | null };
 /** what is left to pay on each payment / additional work asked for — computed by the database (public.portal_bank) */
-export type BankDue = { label: string; amount: number };
+export type BankDue = { label: string; amount: number; kind?: "schedule" | "measurement" | "addendum" };
 
 /**
  * Where to transfer (owner, Nov 2026): the company's account, next to what is left to pay, with a
@@ -15,6 +15,7 @@ export type BankDue = { label: string; amount: number };
  */
 export function PortalBank({ org, due }: { org: Bank; due: BankDue[] }) {
   const t = useTranslations("portal");
+  const tm = useTranslations("measure");
   const { fmt } = useFormatter();
   const [copied, setCopied] = React.useState(false);
   if (!org.bank_name || !org.bank_account_name || !org.bank_iban || !due.length) return null;
@@ -28,7 +29,8 @@ export function PortalBank({ org, due }: { org: Bank; due: BankDue[] }) {
       <ul className="grid gap-1 text-[14px]">
         {due.map((d, i) => (
           <li key={i} className="flex flex-wrap items-baseline justify-between gap-2">
-            <span>{d.label}</span>
+            {/* a settlement payment's stored name is Arabic: named by its kind in the page's language */}
+            <span>{d.kind === "measurement" ? tm("settlementLabel") : d.label}</span>
             <span className="font-latin font-bold tabular-nums">{fmt.money(d.amount)}</span>
           </li>
         ))}

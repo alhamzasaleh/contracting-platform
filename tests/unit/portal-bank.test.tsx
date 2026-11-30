@@ -26,3 +26,11 @@ describe("the bank card", () => {
     expect(render(<PortalBank org={bank} due={[]} />)).toBe("");
   });
 });
+
+describe("the settlement payment's name", () => {
+  it("is translated by its kind, never the stored Arabic text", () => {
+    const html = render(<PortalBank org={bank} due={[{ label: "raw-stored-label", amount: 517.5, kind: "measurement" }]} />);
+    expect(html).toContain("تسوية الأمتار");
+    expect(html).not.toContain("raw-stored-label");
+  });
+});

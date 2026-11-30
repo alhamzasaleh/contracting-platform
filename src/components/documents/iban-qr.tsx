@@ -17,7 +17,7 @@ export function IbanQr({ iban, className }: { iban: string; className?: string }
   const { size, path } = ibanQrPath(iban);
   return (
     <figure className={`grid justify-items-center gap-1 ${className ?? ""}`} data-testid="iban-qr">
-      <svg viewBox={`-4 -4 ${size + 8} ${size + 8}`} className="size-24 bg-white" role="img" aria-label={t("ibanQr")} shapeRendering="crispEdges">
+      <svg viewBox={`-4 -4 ${size + 8} ${size + 8}`} className="size-28 bg-white" role="img" aria-label={t("ibanQr")} shapeRendering="crispEdges">
         <path d={path} fill="#22262A" />
       </svg>
       <figcaption className="text-[10px] text-doc-muted">{t("ibanQr")}</figcaption>

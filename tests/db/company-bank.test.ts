@@ -88,15 +88,27 @@ describe("what the client page asks him to transfer", () => {
     expect((await bank(c.number, tok("d")))?.due ?? []).toEqual([]);
     await as("service_role", (q) => q("select public.portal_accept($1,$2,'أبو فهد',null,'1.1.1.1','ua')", [c.number, tok("d")]));
     const due1 = (await bank(c.number, tok("d")))!.due;
-    expect(due1).toEqual([{ label: "عند التوقيع", amount: 10000 }]);
+    expect(due1).toEqual([{ label: "عند التوقيع", amount: 10000, kind: "schedule" }]);
     const pay = await asAdmin((q) => q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and seq = 1", [c.id])).then((r) => r.rows[0].id);
     await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 4000, 'transfer', null)", [pay]));
-    expect((await bank(c.number, tok("d")))!.due).toEqual([{ label: "عند التوقيع", amount: 6000 }]);
+    expect((await bank(c.number, tok("d")))!.due).toEqual([{ label: "عند التوقيع", amount: 6000, kind: "schedule" }]);
     await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 6000, 'transfer', null)", [pay]));
     expect((await bank(c.number, tok("d")))!.due).toEqual([]);
   });
 
   it("the three account fields go together in the database too", async () => {
     await expectDenied(as({ userId: owner }, (q) => q("update public.organizations set bank_name = null where id = $1", [org])));
+  });
+});
+
+describe("each line says what it is", () => {
+  it("carries the payment's kind so the page can name a settlement in the client's language", async () => {
+    const qt = await as({ userId: owner }, issuedQuote);
+    await as({ userId: owner }, (q) => q("select public.issue_quote_link($1,$2)", [qt.id, hash(tok("e"))]));
+    const c = await as({ userId: owner }, (q) => q<{ r: { id: string; number: string } }>("select public.create_contract($1, current_date + 5, 20, 6, null, $2::jsonb) as r", [qt.id, PAY])).then((r) => r.rows[0].r);
+    await as({ userId: owner }, (q) => q("update public.contracts set status = 'sent' where id = $1", [c.id]));
+    await as("service_role", (q) => q("select public.portal_accept($1,$2,'أبو فهد',null,'1.1.1.1','ua')", [c.number, tok("e")]));
+    const due = (await as("service_role", (q) => q<{ b: { due: { kind: string }[] } }>("select public.portal_bank($1,$2) as b", [c.number, tok("e")]))).rows[0].b.due;
+    expect(due[0].kind).toBe("schedule");
   });
 });

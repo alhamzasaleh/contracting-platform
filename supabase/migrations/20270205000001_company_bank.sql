@@ -71,14 +71,14 @@ begin
   if o.bank_iban is null then
     return null;
   end if;
-  select coalesce(jsonb_agg(jsonb_build_object('label', x.label, 'amount', x.left_amount) order by x.ord, x.seq), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('label', x.label, 'amount', x.left_amount, 'kind', x.kind) order by x.ord, x.seq), '[]'::jsonb)
     into v_due
     from (
-      select 0 as ord, p.seq, p.label, round(p.amount - coalesce(p.paid_amount, 0), 2) as left_amount
+      select 0 as ord, p.seq, p.label, round(p.amount - coalesce(p.paid_amount, 0), 2) as left_amount, coalesce(p.kind, 'schedule') as kind
         from public.contract_payments p
        where p.contract_id = c.id and p.status = 'requested'
       union all
-      select 1, row_number() over (order by a.number)::int, a.title, round(a.total - coalesce(a.paid_amount, 0), 2)
+      select 1, row_number() over (order by a.number)::int, a.title, round(a.total - coalesce(a.paid_amount, 0), 2), 'addendum'
         from public.addenda a
        where a.contract_id = c.id and a.status = 'accepted' and a.payment_status = 'requested'
     ) x

@@ -100,3 +100,17 @@ describe("the IBAN QR on documents (owner, Nov 2026: the IBAN itself, no link �
     expect(render(<ContractTerms data={data} org={org} client={client} />)).not.toContain('data-testid="iban-qr"');
   });
 });
+
+describe("the QR on the additional-works document", () => {
+  it("shows with the account, not without", async () => {
+    const { AddendumDocument } = await import("@/components/contracts/addendum-document");
+    const base = {
+      org: { name: "لاست كوت", legal_name: null, cr_number: null, vat_number: null, logoUrl: null, ...bank },
+      client: { name: "أبو محمد" },
+      contract: { number: "C-2026-004" },
+      addendum: { number: "AD-2026-001", title: "سقف", description: "x", amount: 1000, vat_percent: 0, vat: 0, total: 1000, extra_days: 2, status: "sent" as const, accepted_at: null, accepted_name: null, accepted_signature: null, created_at: "2026-11-20T10:00:00Z" },
+    };
+    expect(render(<AddendumDocument data={base as never} />)).toContain('data-testid="iban-qr"');
+    expect(render(<AddendumDocument data={{ ...base, org: { ...base.org, bank_iban: null } } as never} />)).not.toContain('data-testid="iban-qr"');
+  });
+});
