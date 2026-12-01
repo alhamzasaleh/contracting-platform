@@ -8,6 +8,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { invoiceRemaining, type InvoiceDoc } from "@/lib/invoices";
 import { amountInWords } from "@/lib/tafqeet";
 import { useListSep } from "@/components/forms/form-kit";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 
 /** Invoice (فاتورة / فاتورة ضريبية) — print-grade and branded; "tax" only when issued with a VAT number. */
 export function InvoiceDocument({
@@ -92,7 +93,7 @@ export function InvoiceDocument({
           </thead>
           <tbody>
             <tr className="border-b border-sand/60">
-              <td className="py-3">{data.description}</td>
+              <td className="py-3"><ItemText data={data} /></td>
               <td className="py-3 text-end tabular-nums">{fmt.money(data.subtotal)}</td>
               {tax && <td className="py-3 text-end tabular-nums">{fmt.money(data.vat)}</td>}
               <td className="py-3 text-end font-semibold tabular-nums">{fmt.money(data.total)}</td>
@@ -145,5 +146,22 @@ export function InvoiceDocument({
       </footer>
     </article>
     </Paper>
+  );
+}
+
+/** The line: a schedule payment says its place in the schedule, its name and when it is due (as the contract's table). */
+function ItemText({ data }: { data: InvoiceDoc }) {
+  const t = useTranslations("invoice");
+  const dueOf = usePaymentDue();
+  const p = data.payment;
+  if (!p) return <>{data.description}</>;
+  if (p.kind === "measurement") return <>{t("itemMeasurement")}</>;
+  const d = dueOf({ label: p.label, due_event: p.due_event });
+  const when = d.dueText ? t("dueWhen", { when: d.dueText }) : null;
+  return (
+    <span className="grid">
+      <span className="font-semibold">{t("itemPayment", { n: p.seq, count: p.count })}</span>
+      <span className="text-[12px] text-doc-muted">{[d.name, when].filter(Boolean).join(" — ")}</span>
+    </span>
   );
 }

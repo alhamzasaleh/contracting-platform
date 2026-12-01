@@ -9,7 +9,10 @@ export type InvoiceDoc = {
   created_at?: string;
   /** credit notes issued against it (a signed measurement took part of it off) */
   credited?: number;
+  /** the contract payment it bills (its place in the schedule and when it is due); null / absent for an addendum */
+  payment?: InvoicePayment | null;
 };
+export type InvoicePayment = { seq: number; count: number; label: string; due_event: string | null; kind: string | null };
 export type InvoiceStatus = "paid" | "partial" | "overdue" | "due";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
