@@ -29,7 +29,7 @@ export type Inbound = {
   at: string | null;
 };
 
-export type StatusUpdate = { phoneId: string; waId: string; status: string; error: string | null };
+export type StatusUpdate = { phoneId: string; waId: string; status: string; error: string | null; recipient: string | null; at: string | null };
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
@@ -126,7 +126,16 @@ export function parseWebhook(payload: unknown): { messages: Inbound[]; statuses:
         const status = str(s.status);
         if (!waId || !status) continue;
         const err = obj(arr(s.errors)[0]);
-        statuses.push({ phoneId, waId, status, error: str(err.code) ? `${str(err.code)}${str(err.title) ? ` ${str(err.title)}` : ""}`.slice(0, 200) : null });
+        const to = str(s.recipient_id)?.replace(/\D/g, "") ?? "";
+        const ts = Number(s.timestamp);
+        statuses.push({
+          phoneId,
+          waId,
+          status,
+          error: str(err.code) ? `${str(err.code)}${str(err.title) ? ` ${str(err.title)}` : ""}`.slice(0, 200) : null,
+          recipient: /^[1-9]\d{7,14}$/.test(to) ? to : null,
+          at: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000).toISOString() : null,
+        });
       }
     }
   }

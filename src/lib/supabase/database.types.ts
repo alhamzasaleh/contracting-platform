@@ -837,7 +837,7 @@ export type WaThreadRow = {
 };
 export type WaMessageRow = {
   id: string; organization_id: string; thread_id: string; contract_id: string | null; wa_id: string | null; direction: "in" | "out";
-  kind: "text" | "image" | "document" | "audio" | "video" | "sticker" | "location" | "contacts" | "button" | "interactive" | "reaction" | "template" | "unsupported";
+  kind: "text" | "image" | "document" | "audio" | "video" | "sticker" | "location" | "contacts" | "button" | "interactive" | "reaction" | "template" | "unsupported" | "outside";
   body: string | null; template: string | null; media_id: string | null; media_mime: string | null; media_name: string | null; media_path: string | null; media_size: number | null; media_tries: number;
   latitude: number | null; longitude: number | null; reply_to: string | null; status: "received" | "sent" | "delivered" | "read" | "failed"; error: string | null;
   sent_at: string; created_at: string; created_by: string | null;
@@ -1104,7 +1104,7 @@ export type Database = {
         Args: { p_phone_id: string; p_from: string; p_name: string | null; p_wa_id: string; p_kind: string; p_body: string | null; p_media: Json | null; p_reply_to: string | null; p_at: string | null };
         Returns: { id: string; thread: string; organization: string } | null;
       };
-      wa_status: { Args: { p_phone_id: string; p_wa_id: string; p_status: string; p_error: string | null }; Returns: undefined };
+      wa_status: { Args: { p_phone_id: string; p_wa_id: string; p_status: string; p_error: string | null; p_recipient: string | null; p_at: string | null }; Returns: undefined };
       wa_record_out: { Args: { p_org: string; p_phone: string; p_wa_id: string; p_body: string; p_template: string; p_contract: string | null }; Returns: undefined };
       wa_claim_media: { Args: { p_limit: number }; Returns: WaMessageRow[] };
       wa_reply_target: { Args: { p_thread: string }; Returns: { phone: string; open: boolean; organization: string } };

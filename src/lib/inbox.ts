@@ -79,7 +79,7 @@ export function riyadhDay(iso: string): string {
 }
 
 /** Message kinds with their own label (`inbox.kind_<kind>`); anything else reads as a message the system can't show. */
-export const KIND_LABELS = ["image", "document", "audio", "video", "sticker", "location", "contacts", "reaction", "unsupported"] as const;
+export const KIND_LABELS = ["image", "document", "audio", "video", "sticker", "location", "contacts", "reaction", "unsupported", "outside"] as const;
 export const kindLabel = (kind: string | null | undefined) => ((KIND_LABELS as readonly string[]).includes(kind ?? "") ? (kind as string) : "unsupported");
 
 /**

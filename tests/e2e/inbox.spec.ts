@@ -10,6 +10,8 @@ test("the list opens a conversation with its messages, and the reply box", async
   const log = page.getByRole("log", { name: "المحادثة" });
   await expect(log.getByText("السلام عليكم، فيه شق بسيط عند الشباك")).toBeVisible();
   await expect(log.getByText("رسالة تلقائية من النظام")).toBeVisible();
+  // a message sent outside the system shows in its place, saying why its text is missing
+  await expect(log.getByText(/انرسلت من رقم الشركة من خارج النظام/)).toBeVisible();
   // a reaction sits on the message it reacts to, as on his phone
   await expect(log.getByRole("img", { name: "تفاعل العميل: 👍" })).toBeVisible();
   await expect(log.getByText("ما وصلت", { exact: true })).toBeVisible();

@@ -60,10 +60,10 @@ describe("parseWebhook", () => {
   });
 
   it("reads our messages' states with Meta's error code", () => {
-    const r = parseWebhook(delivery({ statuses: [{ id: "out1", status: "read" }, { id: "out2", status: "failed", errors: [{ code: 131026, title: "Message undeliverable" }] }] }));
+    const r = parseWebhook(delivery({ statuses: [{ id: "out1", status: "read", recipient_id: "966500007777", timestamp: "1764590400" }, { id: "out2", status: "failed", errors: [{ code: 131026, title: "Message undeliverable" }] }] }));
     expect(r.statuses).toEqual([
-      { phoneId: "1508515459001827", waId: "out1", status: "read", error: null },
-      { phoneId: "1508515459001827", waId: "out2", status: "failed", error: "131026 Message undeliverable" },
+      { phoneId: "1508515459001827", waId: "out1", status: "read", error: null, recipient: "966500007777", at: "2025-12-01T12:00:00.000Z" },
+      { phoneId: "1508515459001827", waId: "out2", status: "failed", error: "131026 Message undeliverable", recipient: null, at: null },
     ]);
   });
 

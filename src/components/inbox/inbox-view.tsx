@@ -257,6 +257,7 @@ function Bubble({ m }: { m: InboxMessage }) {
   const { fmt } = useFormatter();
   const out = m.direction === "out";
   const text = m.body ?? (m.kind === "unsupported" ? t("kind_unsupported") : null);
+  const outside = m.kind === "outside";
   return (
     <div className={cn("relative flex max-w-[85%] flex-col gap-1 rounded-2xl px-3 py-2 text-sm shadow-sm sm:max-w-[75%]", out ? "self-end rounded-ee-md bg-primary-soft" : "self-start rounded-es-md bg-surface", m.reaction && "mb-4")}>
       {m.auto && (
@@ -272,6 +273,7 @@ function Bubble({ m }: { m: InboxMessage }) {
         </a>
       )}
       {m.kind === "reaction" && <span className="text-xs text-muted-foreground">{t("reacted")}</span>}
+      {outside && <p className="text-xs leading-relaxed text-muted-foreground">{t("outsideNote")}</p>}
       {text && <p className="leading-relaxed break-words whitespace-pre-wrap" dir="auto">{text}</p>}
       <span className={cn("flex items-center gap-1 self-end text-[11px] text-muted-foreground")}>
         {fmt.time(m.at)}
