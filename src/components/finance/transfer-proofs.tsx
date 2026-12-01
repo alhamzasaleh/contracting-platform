@@ -134,7 +134,7 @@ export function TransferProofs({
         <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-success-soft/50 px-3 py-2 text-[12px]" data-testid="transfer-confirmed">
           <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
             <Check className="size-3.5 shrink-0 text-success" aria-hidden />
-            {t("confirmedLine", { amount: fmt.money(p.amount), date: fmt.date(p.date), at: p.decided_at ? fmt.date(p.decided_at) : "—" })}
+            {t(p.recorded === false ? "closedLine" : "confirmedLine", { amount: fmt.money(p.amount), date: fmt.date(p.date), at: p.decided_at ? fmt.date(p.decided_at) : "—" })}
           </span>
           <a href={`/api/transfer-proofs/${p.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
             <ExternalLink className="size-3.5" aria-hidden /> {t("open")}

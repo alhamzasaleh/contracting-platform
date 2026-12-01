@@ -59,6 +59,6 @@ test("the project page says a receipt is waiting and opens the contract's paymen
 test("a confirmed receipt stays on its payment with the client's file", async ({ page }) => {
   await page.goto("/dev/preview/contracts/detail");
   const done = page.getByTestId("transfer-confirmed");
-  await expect(done).toContainText("تأكّد");
+  await expect(done).toContainText("سُجّل المبلغ منه");
   await expect(done.getByRole("link", { name: "عرض الإيصال" })).toHaveAttribute("href", "/api/transfer-proofs/tp-c");
 });

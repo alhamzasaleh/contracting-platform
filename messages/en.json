@@ -4188,7 +4188,8 @@
     "rejectedLine": "Receipt {amount} not confirmed — {reason}",
     "flag_other_currency": "Not in riyals",
     "flag_duplicate_file": "Same file as an earlier receipt",
-    "confirmedLine": "Client's receipt: {amount} on {date} — confirmed {at}"
+    "confirmedLine": "Client's receipt: {amount} on {date} — recorded from it {at}",
+    "closedLine": "Client's receipt: {amount} on {date} — closed {at}, the money was recorded already"
   },
   "waAuto": {
     "title": "Automatic WhatsApp messages",

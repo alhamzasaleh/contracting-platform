@@ -4188,7 +4188,8 @@
     "rejectedLine": "إيصال {amount} ما تأكّد — {reason}",
     "flag_other_currency": "العملة مو ريال",
     "flag_duplicate_file": "نفس ملف إيصال سابق",
-    "confirmedLine": "إيصال العميل: {amount} بتاريخ {date} — تأكّد {at}"
+    "confirmedLine": "إيصال العميل: {amount} بتاريخ {date} — سُجّل المبلغ منه {at}",
+    "closedLine": "إيصال العميل: {amount} بتاريخ {date} — أُغلق {at}، المبلغ كان مسجّلاً"
   },
   "waAuto": {
     "title": "رسائل الواتساب التلقائية",

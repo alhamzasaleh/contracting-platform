@@ -20,3 +20,12 @@ describe("a confirmed transfer receipt on the contract's payments", () => {
     expect(html).not.toContain('data-testid="transfer-reject"');
   });
 });
+
+describe("what the confirmed line says", () => {
+  it("recorded from the receipt, or closed because the money was recorded already", async () => {
+    const { TransferProofs } = await import("@/components/finance/transfer-proofs");
+    const text = (h: string) => h.replace(/<[^>]+>/g, " ");
+    expect(text(render(<TransferProofs proofs={[{ ...proof, recorded: true }]} left={0} description="x" today="2026-12-02" canDecide />))).toContain("سُجّل المبلغ");
+    expect(text(render(<TransferProofs proofs={[{ ...proof, recorded: false }]} left={0} description="x" today="2026-12-02" canDecide />))).toContain("المبلغ كان مسجّلاً");
+  });
+});
