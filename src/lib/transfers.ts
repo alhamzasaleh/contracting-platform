@@ -115,6 +115,10 @@ export type TransferProofItem = {
   status: "pending" | "confirmed" | "rejected";
   reason: string | null;
   created_at: string;
+  /** when finance confirmed / rejected it */
+  decided_at?: string | null;
+  /** confirmed: true = the money was recorded from it; false = closed, the money was recorded already */
+  recorded?: boolean | null;
   file_type: string;
   /** what the AI read (amount / date / reference / beneficiary), for comparing */
   read: Pick<TransferRead, "amount" | "date" | "reference" | "beneficiary_iban" | "beneficiary_name"> | null;

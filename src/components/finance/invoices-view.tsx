@@ -6,6 +6,7 @@ import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
 import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
+import { useInvoiceLine } from "@/components/finance/invoice-document";
 import type { InvoicesPageData } from "@/lib/data/invoices";
 import { invoiceRemaining, invoiceStatus, type InvoiceStatus } from "@/lib/invoices";
 
@@ -15,6 +16,7 @@ type Filter = "all" | "open" | "overdue" | "paid";
 /** All invoices: what's billed, received and outstanding; each opens the printable invoice. */
 export function InvoicesView({ data, base = "", today }: { data: InvoicesPageData; base?: string; today: string }) {
   const t = useTranslations("invoice");
+  const lineOf = useInvoiceLine();
   const { fmt } = useFormatter();
   const [filter, setFilter] = React.useState<Filter>("open");
   const rows = data.invoices.map((i) => ({ ...i, status: invoiceStatus(i, today) }));
@@ -66,7 +68,7 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
                     <span className="font-normal text-muted-foreground">· {i.client}</span>
                   </span>
                   <span className="block truncate text-[12px] text-muted-foreground">
-                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi> · {i.description} · {t("dueOn", { date: fmt.date(i.due_date) })}
+                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi> · {lineOf(i).line} · {t("dueOn", { date: fmt.date(i.due_date) })}
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:justify-end">

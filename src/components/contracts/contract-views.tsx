@@ -1,5 +1,6 @@
 "use client";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
+import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { RewardLine } from "@/components/marketers/reward-line";
 import { DocNo } from "@/components/doc-no";
 import { Wallet, AlertTriangle, CalendarClock, CalendarDays, Check, ClipboardList, Grid3x3, Copy, FileSignature, HardHat, Link2, MessageCircle, Pencil, Plus, Printer, Ruler, Send, ShoppingCart, Trash2, Wrench, XCircle, IdCard } from "lucide-react";
@@ -316,6 +317,7 @@ export function ContractView({
   const ts = useTranslations("schedule");
   const tms = useTranslations("measure");
   const t = useTranslations("contract");
+  const invoiceLineOf = useInvoiceLine();
   const tpr = useTranslations("projects");
   const tq = useTranslations("quotes");
   const { fmt } = useFormatter();
@@ -570,7 +572,7 @@ export function ContractView({
       <AddendaSection detail={detail} actions={addendaActions} base={base} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
-      <ReceiptsList items={detail.invoices ?? []} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
+      <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
       <ReceiptsList items={detail.receipts ?? []} hrefFor={(n) => `/print/receipts/${encodeURIComponent(n)}`} newTab />
       {termsSave && detail.canManage && (c.status === "draft" || c.status === "sent") && (
         <ClausesPanel mode="contract" initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />

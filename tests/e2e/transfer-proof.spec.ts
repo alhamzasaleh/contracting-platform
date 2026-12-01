@@ -30,7 +30,7 @@ test("finance sees the receipt on the contract's payments with what differs, and
   const rejected = card.getByTestId("transfer-rejected");
   await expect(rejected).toContainText("الصورة ما تبيّن المبلغ");
   await expect(rejected.getByRole("link", { name: "أبلغ العميل" })).toHaveAttribute("href", /wa\.me/);
-  await expect(card.getByRole("link", { name: "عرض الإيصال" })).toHaveAttribute("href", "/api/transfer-proofs/tp1");
+  await expect(card.getByRole("link", { name: "عرض الإيصال" }).first()).toHaveAttribute("href", "/api/transfer-proofs/tp1");
   await card.getByTestId("transfer-confirm").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "تأكيد استلام الحوالة" })).toBeVisible();
@@ -54,4 +54,11 @@ test("the project page says a receipt is waiting and opens the contract's paymen
   const link = page.getByTestId("project-transfer-waiting");
   await expect(link).toContainText("إيصال حوالة واحد ينتظر التأكيد");
   await expect(link).toHaveAttribute("href", "/dev/preview/contracts/C-2026-003#payments");
+});
+
+test("a confirmed receipt stays on its payment with the client's file", async ({ page }) => {
+  await page.goto("/dev/preview/contracts/detail");
+  const done = page.getByTestId("transfer-confirmed");
+  await expect(done).toContainText("سُجّل المبلغ منه");
+  await expect(done.getByRole("link", { name: "عرض الإيصال" })).toHaveAttribute("href", "/api/transfer-proofs/tp-c");
 });

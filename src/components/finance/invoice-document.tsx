@@ -5,7 +5,7 @@ import { IbanQr } from "@/components/documents/iban-qr";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
-import { invoiceRemaining, type InvoiceDoc } from "@/lib/invoices";
+import { invoiceLine, invoiceRemaining, type InvoiceDoc, type InvoicePayment } from "@/lib/invoices";
 import { amountInWords } from "@/lib/tafqeet";
 import { useListSep } from "@/components/forms/form-kit";
 
@@ -92,7 +92,7 @@ export function InvoiceDocument({
           </thead>
           <tbody>
             <tr className="border-b border-sand/60">
-              <td className="py-3">{data.description}</td>
+              <td className="py-3"><ItemText data={data} /></td>
               <td className="py-3 text-end tabular-nums">{fmt.money(data.subtotal)}</td>
               {tax && <td className="py-3 text-end tabular-nums">{fmt.money(data.vat)}</td>}
               <td className="py-3 text-end font-semibold tabular-nums">{fmt.money(data.total)}</td>
@@ -145,5 +145,32 @@ export function InvoiceDocument({
       </footer>
     </article>
     </Paper>
+  );
+}
+
+/** The invoice's line in the user's language: { title, sub, line } — the payment as the contract's schedule says it, else the description. */
+export function useInvoiceLine() {
+  const t = useTranslations("invoice");
+  const tc = useTranslations("contract");
+  return (doc: { description: string; payment?: InvoicePayment | null }) =>
+    doc.payment
+      ? invoiceLine(doc.payment, {
+          payment: (n, count) => (count ? t("itemPayment", { n, count }) : t("itemPaymentNo", { n })),
+          measurement: t("itemMeasurement"),
+          eventName: (e) => tc(`event_${e}` as "event_signing"),
+          eventDue: (e) => tc(`due_${e}` as "due_signing"),
+          due: (when) => t("dueWhen", { when }),
+        })
+      : { title: doc.description, sub: null, line: doc.description };
+}
+
+function ItemText({ data }: { data: InvoiceDoc }) {
+  const l = useInvoiceLine()(data);
+  if (!l.sub) return <>{l.title}</>;
+  return (
+    <span className="grid">
+      <span className="font-semibold">{l.title}</span>
+      <span className="text-[12px] text-doc-muted">{l.sub}</span>
+    </span>
   );
 }

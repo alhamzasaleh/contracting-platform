@@ -86,6 +86,8 @@ export type PortalInvoice = {
   subtotal: number; vat_percent: number; vat: number; total: number; paid: number; official: string; has_official: boolean; created_at?: string;
   /** credit notes against it */
   credited?: number;
+  /** the contract payment it bills (place in the schedule, name, due event); null for an addendum */
+  payment?: import("@/lib/invoices").InvoicePayment | null;
 };
 
 export type PortalMaintenance = {

@@ -1,5 +1,6 @@
 "use client";
 import { Rights } from "@/components/rights";
+import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
 import { WarrantySection } from "./warranty-section";
@@ -125,6 +126,7 @@ export function PortalView({
   /** transfer receipts: read (fills the form) and send (finance confirms) */
   transfer?: TransferActions;
 }) {
+  const invoiceLineOf = useInvoiceLine();
   const t = useTranslations("portal");
   const tms = useTranslations("measure");
   const failure = useFailureText({ clientPage: true });
@@ -252,7 +254,7 @@ export function PortalView({
               {data.invoiceDocs.map((i) => (
                 <li key={i.number} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-border px-4 py-3 text-[14px]">
                   <a href={`/p/${encodeURIComponent(number)}/${token}/bill/${encodeURIComponent(i.number)}`} target="_blank" rel="noopener noreferrer" className="min-w-0 hover:underline">
-                    <DocNo>{i.number}</DocNo> <span className="text-muted-foreground">· {i.description}</span>
+                    <DocNo>{i.number}</DocNo> <span className="text-muted-foreground">· {invoiceLineOf(i).line}</span>
                   </a>
                   <span className="flex items-center gap-3">
                     <span className="font-bold">{fmt.money(i.total)}</span>
