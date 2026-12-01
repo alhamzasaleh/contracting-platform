@@ -45,14 +45,27 @@ export const SAMPLE_PARTNER_PAGE: MarketerPortalData = {
   org: { name: "لاست كوت", legal_name: "مؤسسة لاست كوت للمقاولات", phone: "966500000000", brand: { primary: "#B5653E" } },
   marketer: { number: "MK-2026-001", name: "سعد بن فهد الدوسري", commission_percent: 5 },
   expires_at: "2027-11-20T09:00:00Z",
-  items: [
-    { client: "أبو محمد العتيبي", contract: "C-2026-004", date: "2026-11-01T10:00:00Z", contract_status: "accepted", handed_over: true, base: 46000, percent: 5, amount: 2300, paid_amount: 0, status: "due", due_at: "2026-11-23T10:00:00Z", paid_at: null, vouchers: [] },
-    { client: "شركة البناء المتقن", contract: "C-2026-006", date: "2026-11-10T10:00:00Z", contract_status: "accepted", handed_over: false, base: 120000, percent: 5, amount: 6000, paid_amount: 0, status: "expected", due_at: null, paid_at: null, vouchers: [] },
-    { client: "أبو محمد العتيبي", contract: "C-2026-002", date: "2026-09-10T10:00:00Z", contract_status: "accepted", handed_over: true, base: 18000, percent: 4, amount: 720, paid_amount: 720, status: "paid", due_at: "2026-10-20T10:00:00Z", paid_at: "2026-10-22T10:00:00Z", vouchers: [{ number: "PV-2026-001", paid_on: "2026-10-22", amount: 720, method: "transfer" }] },
+  deals: [
+    { client: "أبو فهد العتيبي", service: "gypsum", since: "2026-11-28", survey: { date: "2026-12-03", done: false } },
+    { client: "م. سارة القحطاني", service: "interior", since: "2026-11-18", survey: { date: "2026-11-20", done: true }, offer: { date: "2026-11-24", status: "issued" }, reward: { kind: "expected", min: 1840, max: 1840 } },
+    { client: "شركة البناء المتقن", service: "gypsum", since: "2026-11-10", survey: { date: "2026-11-12", done: true }, offer: { date: "2026-11-15", status: "issued", decision: "changes_requested", decided_at: "2026-11-17" }, reward: { kind: "expected", min: 1280, max: 1640 } },
+    {
+      client: "فيلا الياسمين", service: "gypsum", since: "2026-11-02", survey: { date: "2026-11-04", done: true },
+      offer: { date: "2026-11-06", status: "accepted", decision: "accepted", decided_at: "2026-11-08" },
+      contract: { number: "C-2026-006", status: "accepted", accepted_at: "2026-11-10" }, work: { started_at: "2026-11-15", progress: 60 },
+      reward: { kind: "contract", amount: 2120, paid_amount: 0, status: "due", vouchers: [] },
+    },
+    {
+      client: "أبو محمد", service: "exterior", since: "2026-10-05", survey: { date: "2026-10-07", done: true },
+      offer: { date: "2026-10-09", status: "accepted", decision: "accepted", decided_at: "2026-10-11" },
+      contract: { number: "C-2026-002", status: "accepted", accepted_at: "2026-10-13" }, work: { started_at: "2026-10-20", progress: 100 }, handover_at: "2026-11-14",
+      reward: { kind: "contract", amount: 1450, paid_amount: 1450, status: "paid", vouchers: [{ number: "PV-2026-001", paid_on: "2026-11-16", amount: 1450 }] },
+    },
+    { client: "عبدالله الشهري", service: "interior", since: "2026-10-01", survey: { date: "2026-10-03", done: true }, offer: { date: "2026-10-06", status: "rejected", decision: "rejected", decided_at: "2026-10-12" } },
   ],
 };
 
 /** finance.view only (no marketers.manage): rewards and vouchers, no editing or page links */
 export const SAMPLE_MARKETERS_FINANCE: MarketersData = { ...SAMPLE_MARKETERS, canManage: false, canDelete: false, canPay: false };
 export const SAMPLE_MARKETERS_EMPTY: MarketersData = { ...SAMPLE_MARKETERS, marketers: [], commissions: [] };
-export const SAMPLE_PARTNER_PAGE_EMPTY: MarketerPortalData = { ...SAMPLE_PARTNER_PAGE, items: [] };
+export const SAMPLE_PARTNER_PAGE_EMPTY: MarketerPortalData = { ...SAMPLE_PARTNER_PAGE, deals: [] };
