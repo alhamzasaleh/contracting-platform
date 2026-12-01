@@ -27,6 +27,7 @@ export const SAMPLE_CLIENT_DETAIL: ClientDetail = {
     { number: "INV-2026-006", total: 1800, issue_date: "2026-11-22" },
   ],
   canViewProjects: true,
+  waThread: { id: "a0000000-0000-4000-8000-000000000001", unread: 2 },
 };
 
 const r = (id: string, name: string, L: number, W: number, extra: Partial<SurveyDetail["rooms"][number]> = {}) => ({

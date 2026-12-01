@@ -2,6 +2,7 @@ import "server-only";
 import type { SessionContext } from "@/lib/auth/session";
 import { sendTemplate, whatsappConfigured } from "@/lib/notifications/whatsapp";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recordOutgoing } from "@/lib/whatsapp/record";
 import type { WaTemplateName } from "@/lib/whatsapp/templates";
 
 /** A phone the API can take: international, no leading 0 (a stored «9660 5…» is malformed). */
@@ -22,6 +23,8 @@ export async function autoWhatsApp(
   name: WaTemplateName,
   values: string[],
   link?: { suffix: string; tokenHash?: string },
+  /** the contract it is about (kept with the message in the inbox, for per-project access) */
+  contract: string | null = null,
 ): Promise<boolean> {
   if (!session.organization.whatsapp_auto || !whatsappConfigured() || !waPhoneOk(phone)) return false;
   const r = await sendTemplate(phone, name, values, link?.suffix);
@@ -30,6 +33,7 @@ export async function autoWhatsApp(
     console.error("[whatsapp] auto message not sent", { template: name, error: r.error });
     return false;
   }
+  await recordOutgoing(session.organization.id, phone, r.waId, name, values, contract);
   if (link?.tokenHash) {
     const { error } = await createAdminClient().from("client_portal_links").update({ wa_sent_at: new Date().toISOString() }).eq("token_hash", link.tokenHash);
     if (error) console.error("[whatsapp] link not stamped", { code: error.code });

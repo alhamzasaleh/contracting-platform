@@ -131,7 +131,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
       }
       // the same page: «open the link we sent you» only when that link went out from the company's
       // number (else his chat with it holds no link — the ready button sends from the owner's own)
-      const autoSent = c.status === "accepted" || !open[0].wa_sent_at ? false : await autoWhatsApp(session, cl?.phone, "lc_contract_reminder", [cl?.name ?? "", c.number]);
+      const autoSent = c.status === "accepted" || !open[0].wa_sent_at ? false : await autoWhatsApp(session, cl?.phone, "lc_contract_reminder", [cl?.name ?? "", c.number], undefined, c.id);
       return done({ url: null, autoSent });
     }
   }
@@ -155,7 +155,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   // a new page link: the contract to sign, or (accepted) the project's page
-  const autoSent = await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lc_project_link" : "lc_contract_link", [cl?.name ?? "", c.number], { suffix: `${c.number}/${token}`, tokenHash });
+  const autoSent = await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lc_project_link" : "lc_contract_link", [cl?.name ?? "", c.number], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
   return done({ url: `${base}/p/${c.number}/${token}`, autoSent });
 }
 

@@ -16,6 +16,8 @@ export type OrganizationRow = Timestamps & {
   /** the legal name in English (public site footer) */
   legal_name_en?: string | null;
   whatsapp_auto?: boolean;
+  /** the company's WhatsApp Cloud API number id (set by the database; the webhook finds the org by it) */
+  wa_phone_number_id?: string | null;
   cr_number: string | null;
   vat_number: string | null;
   phone: string | null;
@@ -827,7 +829,19 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message";
+export type WaThreadRow = {
+  id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
+  last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
+  unread: number; created_at: string; created_by: string | null;
+};
+export type WaMessageRow = {
+  id: string; organization_id: string; thread_id: string; contract_id: string | null; wa_id: string | null; direction: "in" | "out";
+  kind: "text" | "image" | "document" | "audio" | "video" | "sticker" | "location" | "contacts" | "button" | "interactive" | "reaction" | "template" | "unsupported";
+  body: string | null; template: string | null; media_id: string | null; media_mime: string | null; media_name: string | null; media_path: string | null; media_size: number | null; media_tries: number;
+  latitude: number | null; longitude: number | null; reply_to: string | null; status: "received" | "sent" | "delivered" | "read" | "failed"; error: string | null;
+  sent_at: string; created_at: string; created_by: string | null;
+};
 export type ContractMeasurementRow = OrgRow & Upd & {
   contract_id: string;
   number: string;
@@ -985,6 +999,8 @@ export type Database = {
       surveys: Table<SurveyRow>;
       service_requests: Table<ServiceRequestRow>;
       transfer_proofs: Table<TransferProofRow>;
+      wa_threads: Table<WaThreadRow>;
+      wa_messages: Table<WaMessageRow>;
       booking_settings: Table<BookingSettingsRow>;
       survey_rooms: Table<SurveyRoomRow>;
       quotes: Table<QuoteRow>;
@@ -1084,6 +1100,16 @@ export type Database = {
       reject_transfer_proof: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       run_transfer_reminders: { Args: Record<string, never>; Returns: number };
       run_client_reminders: { Args: Record<string, never>; Returns: number };
+      wa_inbound: {
+        Args: { p_phone_id: string; p_from: string; p_name: string | null; p_wa_id: string; p_kind: string; p_body: string | null; p_media: Json | null; p_reply_to: string | null; p_at: string | null };
+        Returns: { id: string; thread: string; organization: string } | null;
+      };
+      wa_status: { Args: { p_phone_id: string; p_wa_id: string; p_status: string; p_error: string | null }; Returns: undefined };
+      wa_record_out: { Args: { p_org: string; p_phone: string; p_wa_id: string; p_body: string; p_template: string; p_contract: string | null }; Returns: undefined };
+      wa_claim_media: { Args: { p_limit: number }; Returns: WaMessageRow[] };
+      wa_reply_target: { Args: { p_thread: string }; Returns: { phone: string; open: boolean; organization: string } };
+      wa_record_reply: { Args: { p_thread: string; p_user: string; p_body: string; p_wa_id: string }; Returns: string };
+      wa_mark_read: { Args: { p_thread: string }; Returns: string | null };
       background_hook_config: { Args: { p_url: string | null }; Returns: string | null };
       claim_deliveries: { Args: { p_channel: "whatsapp" | "push"; p_limit: number }; Returns: NotificationDeliveryRow[] };
       claim_client_messages: { Args: { p_limit: number }; Returns: ClientMessageRow[] };

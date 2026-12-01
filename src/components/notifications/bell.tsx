@@ -1,4 +1,5 @@
 "use client";
+import { kindLabel } from "@/lib/inbox";
 import { Bell, Check, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -190,6 +191,8 @@ export function useNotificationText() {
         return p.waiting
           ? t("transfer_proof_waiting", { client: s("client"), amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number, days: fmt.number(Number(p.waiting)) })
           : t(p.flagged ? "transfer_proof_flagged" : "transfer_proof", { client: s("client"), amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number });
+      case "wa_message":
+        return s("body") ? t("wa_message", { name: s("name"), body: s("body") }) : t("wa_message_kind", { name: s("name"), kind: t(`wa_kind_${kindLabel(s("kind"))}`) });
       case "measurement_waiting":
         return t("measurement_waiting", { number, measurement: ltr(s("measurement")), days: fmt.number(Number(p.days ?? 0)) });
       case "measurement_credit":

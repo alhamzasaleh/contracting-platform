@@ -32,6 +32,7 @@ export const PERMISSIONS = [
   "hr.view",
   "hr.manage",
   "marketers.manage",
+  "inbox.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -76,7 +77,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
 /** Groups for the permissions editor UI. */
 export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
   { key: "administration", permissions: ["settings.manage", "members.manage", "audit.view"] },
-  { key: "sales", permissions: ["clients.view", "clients.manage", "quotes.view", "quotes.manage", "marketers.manage"] },
+  { key: "sales", permissions: ["clients.view", "clients.manage", "quotes.view", "quotes.manage", "marketers.manage", "inbox.manage"] },
   { key: "catalogue", permissions: ["catalogue.view", "catalogue.manage", "catalogue.delete", "costs.view"] },
   { key: "hr", permissions: ["hr.view", "hr.manage"] },
   {

@@ -1,7 +1,7 @@
 "use client";
 import type { MarketerChoice } from "@/lib/data/marketers";
 import { DocNo } from "@/components/doc-no";
-import { ClipboardList, FileSignature, FileText, HardHat, MapPin, MessageCircle, Pencil, Phone, Plus, Receipt, Search, Users, Wrench } from "lucide-react";
+import { ClipboardList, FileSignature, FileText, HardHat, Inbox, MapPin, MessageCircle, Pencil, Phone, Plus, Receipt, Search, Users, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -368,6 +368,14 @@ export function ClientDetailView({
               <a href={wa} target="_blank" rel="noopener noreferrer">
                 <MessageCircle /> {t("whatsapp")}
               </a>
+            </Button>
+          )}
+          {detail.waThread && (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}/inbox?t=${detail.waThread.id}`}>
+                <Inbox /> {t("conversation")}
+                {detail.waThread.unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">{fmt.number(detail.waThread.unread)}</span>}
+              </Link>
             </Button>
           )}
           {(site || client.location_url) && (

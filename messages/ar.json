@@ -56,7 +56,8 @@
     "team": "الموظفين",
     "maintenance": "الصيانة",
     "assistant": "المساعد",
-    "marketers": "شركاء النجاح"
+    "marketers": "شركاء النجاح",
+    "inbox": "الرسائل"
   },
   "user": {
     "profile": "الملف الشخصي",
@@ -328,7 +329,9 @@
       "service_requests": "طلب من الموقع",
       "booking_settings": "إعدادات الحجز",
       "services": "الخدمات",
-      "transfer_proofs": "إيصال حوالة من العميل"
+      "transfer_proofs": "إيصال حوالة من العميل",
+      "wa_threads": "محادثة واتساب",
+      "wa_messages": "رسالة واتساب"
     },
     "fields": {
       "bank_name": "اسم البنك",
@@ -435,7 +438,8 @@
     "hr_view": "عرض الموظفين والرواتب",
     "hr_manage": "إدارة الموظفين والرواتب",
     "marketers_manage": "إدارة شركاء النجاح ومكافآتهم",
-    "catalogue_delete": "حذف المواد والماركات والعبوات"
+    "catalogue_delete": "حذف المواد والماركات والعبوات",
+    "inbox_manage": "رسائل واتساب العملاء (قراءة ورد)"
   },
   "preview": {
     "banner": "معاينة تصميم ببيانات تجريبية — لا تتصل بقاعدة البيانات",
@@ -1472,7 +1476,8 @@
     "cameThroughNone": "لا أحد",
     "cameThroughValue": "جاء عن طريق: {name}",
     "surveyOwnSite": "موقع خاص",
-    "idShown": "الهوية: {n}"
+    "idShown": "الهوية: {n}",
+    "conversation": "المحادثة"
   },
   "survey": {
     "pageTitle": "المعاينة",
@@ -3124,7 +3129,19 @@
     "service_request_moved": "{name} غيّر موعد المعاينة في الطلب {number} إلى {when}",
     "transfer_proof_waiting": "إيصال حوالة {client} {amount} — {label} ({number}) ينتظر تأكيدك من {days} يوم",
     "stage_auto": "اعتُبرت مرحلة «{stage}» في {number} مستلمة تلقائياً — مرّت المهلة بدون ملاحظات",
-    "stage_auto_paid": "اعتُبرت مرحلة «{stage}» في {number} مستلمة تلقائياً — مرّت المهلة بدون ملاحظات وطُلبت دفعتها"
+    "stage_auto_paid": "اعتُبرت مرحلة «{stage}» في {number} مستلمة تلقائياً — مرّت المهلة بدون ملاحظات وطُلبت دفعتها",
+    "wa_message": "رسالة واتساب من {name}: {body}",
+    "k_wa_message": "رسالة واتساب من عميل",
+    "wa_message_kind": "{name} أرسل {kind} على واتساب الشركة",
+    "wa_kind_image": "صورة",
+    "wa_kind_document": "ملف",
+    "wa_kind_audio": "رسالة صوتية",
+    "wa_kind_video": "فيديو",
+    "wa_kind_sticker": "ملصق",
+    "wa_kind_location": "موقعه",
+    "wa_kind_contacts": "جهة اتصال",
+    "wa_kind_reaction": "تفاعلاً",
+    "wa_kind_unsupported": "رسالة"
   },
   "qoyod": {
     "title": "الربط مع قيود",
@@ -4183,5 +4200,55 @@
     "error": "ما انحفظ، حاول مرة ثانية",
     "previewOnly": "هذي معاينة فقط",
     "sent": "انرسل تلقائياً على الواتساب من رقم الشركة"
+  },
+  "inbox": {
+    "title": "الرسائل",
+    "subtitle": "رسائل العملاء على رقم واتساب الشركة",
+    "empty": "ما وصلت رسائل للحين",
+    "emptyHint": "أول ما يكتب عميل على رقم الشركة، أو يرد على رسالة منها، تطلع محادثته هنا.",
+    "search": "ابحث بالاسم أو الرقم",
+    "show": "عرض المحادثات",
+    "all": "الكل",
+    "unread": "غير مقروءة",
+    "noMatch": "ما فيه محادثة بهذا البحث",
+    "pick": "اختر محادثة",
+    "pickHint": "اختر محادثة من القائمة عشان تقرأها وترد عليها.",
+    "back": "المحادثات",
+    "you": "أنت:",
+    "unknown": "رقم غير معروف",
+    "waName": "اسمه في واتساب: {name}",
+    "openClient": "ملف العميل",
+    "client": "عميل",
+    "notClient": "ليس عميلاً مسجّلاً",
+    "conversation": "المحادثة",
+    "noMessages": "ما فيه رسائل",
+    "replyPlaceholder": "اكتب ردك…",
+    "send": "إرسال",
+    "windowOpen": "تقدر ترد عليه بحرية حتى {time} (24 ساعة بعد آخر رسالة منه).",
+    "windowClosed": "مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وواتساب ما يسمح بالرد الحر بعدها. أول ما يكتب لك من جديد تقدر ترد.",
+    "notConnected": "رقم واتساب الشركة غير مربوط، فالرد من هنا متوقف.",
+    "auto": "رسالة تلقائية من النظام",
+    "reacted": "تفاعل مع رسالة",
+    "openMap": "افتح الموقع على الخريطة",
+    "mediaMissing": "{kind} — ما انحفظت نسخة منه (كبير أو ما وصل)",
+    "kind_image": "صورة",
+    "kind_document": "ملف",
+    "kind_audio": "رسالة صوتية",
+    "kind_video": "فيديو",
+    "kind_sticker": "ملصق",
+    "kind_unsupported": "رسالة ما يعرضها النظام (افتحها من واتساب)",
+    "status_sent": "أُرسلت",
+    "status_delivered": "وصلت",
+    "status_read": "قرأها",
+    "status_failed": "ما وصلت",
+    "status_received": "وصلت",
+    "err_windowClosed": "مرّ أكثر من 24 ساعة على آخر رسالة منه — واتساب ما يسمح بالرد الحر.",
+    "err_notConnected": "رقم واتساب الشركة غير مربوط.",
+    "err_rateLimited": "أرسلت رسائل كثيرة بوقت قصير — انتظر شوي وحاول.",
+    "err_noAccess": "ما عندك صلاحية الرد على رسائل العملاء.",
+    "err_sendFailed": "ما انرسل الرد — حاول مرة ثانية.",
+    "kind_location": "موقع",
+    "kind_contacts": "جهة اتصال",
+    "kind_reaction": "تفاعل"
   }
 }

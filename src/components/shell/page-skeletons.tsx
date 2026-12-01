@@ -391,3 +391,28 @@ export function SettingsSkeleton() {
     </div>
   );
 }
+
+/** «الرسائل»: the conversation list beside one conversation (one column on phones). */
+export function InboxSkeleton() {
+  return (
+    <div aria-busy="true">
+      <Header actions={false} />
+      <div className="grid gap-4 min-[1150px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+        <aside className="grid content-start gap-2 self-start rounded-2xl border border-border bg-surface p-3">
+          <Skeleton className="h-11 w-full rounded-full" />
+          <Skeleton className="h-10 w-full rounded-xl" />
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 px-2 py-2">
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <div className="grid flex-1 gap-1.5">
+                <Skeleton className="h-4 w-32 max-w-full rounded-lg" />
+                <Skeleton className="h-3 w-48 max-w-full rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </aside>
+        <Card className="hidden h-[60vh] min-[1150px]:block" />
+      </div>
+    </div>
+  );
+}

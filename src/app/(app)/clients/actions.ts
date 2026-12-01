@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import type { Permission } from "@/lib/auth/permissions";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { num, optionalDate, optionalText } from "@/lib/validation/numbers";
 import { draftSurvey, type SurveyPhoto } from "@/lib/ai/survey";
@@ -259,12 +260,23 @@ async function ownerDelete(fn: "delete_client" | "delete_survey", input: unknown
   const parsed = z.object({ id }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
+  // his WhatsApp conversation goes with him (a database trigger); its stored files are removed after
+  const media =
+    fn === "delete_client"
+      ? ((await createAdminClient().from("wa_messages").select("media_path, wa_threads!inner(client_id)").eq("organization_id", session.organization.id).eq("wa_threads.client_id", parsed.data.id).not("media_path", "is", null)).data ?? [])
+          .map((m) => m.media_path)
+          .filter((x): x is string => !!x)
+      : [];
   const { error } =
     fn === "delete_client" ? await supabase.rpc("delete_client", { p_client: parsed.data.id }) : await supabase.rpc("delete_survey", { p_survey: parsed.data.id });
   if (error) {
     const key = deleteError(error);
     if (key === "error") console.error("[clients] delete failed", { code: error.code });
     return { ok: false, error: key };
+  }
+  if (media.length) {
+    const { error: e } = await createAdminClient().storage.from("wa-media").remove(media);
+    if (e) console.error("[clients] conversation files not removed", { message: e.message });
   }
   // no revalidatePath: it would re-render the deleted page (404) in this response — the page
   // replaces itself with the one above, which loads fresh (dynamic pages aren't cached)

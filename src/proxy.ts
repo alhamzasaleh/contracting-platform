@@ -30,7 +30,8 @@ function buildCsp(nonce: string, supabaseUrl?: string) {
     `img-src 'self' blob: data: ${TILE_HOSTS.join(" ")} ${supabase}`.trim(),
     "font-src 'self' data:",
     `connect-src 'self' ${VECTOR_HOSTS.join(" ")} ${supabase} ${supabaseWs}`.trim(),
-    "media-src 'self' blob:",
+    // clients' voice notes / videos in the inbox (short-lived signed links to private storage)
+    `media-src 'self' blob: ${supabase}`.trim(),
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",

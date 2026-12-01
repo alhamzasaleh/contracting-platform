@@ -1,4 +1,5 @@
 import "server-only";
+import { loadClientThread } from "@/lib/data/inbox";
 import { loadMarketerChoices, type MarketerChoice } from "@/lib/data/marketers";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
@@ -55,6 +56,8 @@ export type ClientDetail = {
   canDelete?: boolean;
   /** all his contracts, cancelled included (owner only) — any contract keeps the client */
   contractCount?: number;
+  /** his WhatsApp conversation with the company's number (inbox.manage) */
+  waThread?: { id: string; unread: number } | null;
 };
 
 export async function loadClientDetail(session: SessionContext, number: string): Promise<ClientDetail> {
@@ -81,7 +84,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
     ? once(supabase.from("contracts").select("id, number, service, status, total").eq("client_id", client.id).neq("status", "cancelled").order("created_at", { ascending: false }))
     : Promise.resolve({ data: [] });
   // one parallel round after the client; queries that need his surveys / quotes / contracts are chained onto them
-  const [{ data: surveys }, rooms, { data: quotes }, versions, { data: contracts }, [repairs, addenda, receipts, invoices, measured], allContracts, marketers] = await Promise.all([
+  const [{ data: surveys }, rooms, { data: quotes }, versions, { data: contracts }, [repairs, addenda, receipts, invoices, measured], allContracts, marketers, waThread] = await Promise.all([
     surveysP,
     // rooms of his surveys only (counted per survey)
     surveysP.then(({ data }) => {
@@ -109,6 +112,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
     // owner: every contract of his, cancelled included — any contract keeps the client and its quote
     owner ? rows(supabase.from("contracts").select("quote_id").eq("client_id", client.id)) : Promise.resolve([] as { quote_id: string }[]),
     loadMarketerChoices(supabase, orgId),
+    loadClientThread(session, client.id),
   ]);
   const accepted = (contracts ?? []).filter((c) => c.status === "accepted").map((c) => c.id);
   const billed = (contracts ?? []).filter((c) => c.status === "accepted").reduce((s, c) => s + n(c.total), 0) + addenda.reduce((s, a) => s + n(a.total), 0) + measured.reduce((s, m) => s + n(m.diff_total), 0);
@@ -139,6 +143,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
     canViewProjects: can(session, "projects.view"),
     canDelete: owner,
     ...(owner ? { contractCount: allContracts.length } : {}),
+    waThread,
   };
 }
 

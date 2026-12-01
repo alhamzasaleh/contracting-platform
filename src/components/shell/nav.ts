@@ -1,4 +1,4 @@
-import { CalendarClock,
+import { CalendarClock, MessageCircle,
   BarChart3,
   Bell,
   Building2,
@@ -40,6 +40,7 @@ export const NAV: NavGroup[] = [
     key: "work",
     items: [
       { key: "clients", href: "/clients", icon: Users, permission: "clients.view" },
+      { key: "inbox", href: "/inbox", icon: MessageCircle, permission: "inbox.manage" },
       { key: "quotations", href: "/quotations", icon: FileText, permission: "quotes.view" },
       { key: "contracts", href: "/contracts", icon: FileSignature, permission: "quotes.view" },
       { key: "projects", href: "/projects", icon: HardHat, permission: "projects.view" },

@@ -3,6 +3,7 @@ import { ensureBackgroundHook } from "@/lib/background-hook";
 import { flushWhatsApp } from "@/lib/notifications/flush";
 import { flushPush } from "@/lib/notifications/push";
 import { runQoyodSync } from "@/lib/qoyod/sync";
+import { fetchPendingMedia } from "@/lib/whatsapp/media";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -20,7 +21,7 @@ export async function autoConfirmStages(): Promise<void> {
   }
 }
 
-/** Work done after the response (via `after()`): WhatsApp messages, device push and the Qoyod queue. */
+/** Work done after the response (via `after()`): WhatsApp messages, device push, the Qoyod queue and clients' files still to copy. */
 export async function runBackground(size?: number): Promise<void> {
-  await Promise.allSettled([flushWhatsApp(size), flushPush(size), runQoyodSync(), ensureBackgroundHook()]);
+  await Promise.allSettled([flushWhatsApp(size), flushPush(size), runQoyodSync(), ensureBackgroundHook(), fetchPendingMedia()]);
 }

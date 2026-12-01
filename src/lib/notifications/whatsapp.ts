@@ -11,7 +11,7 @@ import { templateMessage, type WaTemplateName } from "@/lib/whatsapp/templates";
 export const whatsappConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 
 /** Send template `name` (values in order; `link` = the button's number/token, never logged). */
-export async function sendTemplate(phone: string, name: WaTemplateName, values: readonly string[], link?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function sendTemplate(phone: string, name: WaTemplateName, values: readonly string[], link?: string): Promise<{ ok: true; waId: string | null } | { ok: false; error: string }> {
   if (!whatsappConfigured()) return { ok: false, error: "not_configured" };
   let body: string;
   try {
@@ -19,6 +19,11 @@ export async function sendTemplate(phone: string, name: WaTemplateName, values: 
   } catch {
     return { ok: false, error: "bad_values" };
   }
+  return postMessage(body);
+}
+
+/** POST one message; Meta's message id on success, its error code only on failure (never the body). */
+async function postMessage(body: string): Promise<{ ok: true; waId: string | null } | { ok: false; error: string }> {
   const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID!)}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
@@ -27,11 +32,60 @@ export async function sendTemplate(phone: string, name: WaTemplateName, values: 
   }).catch(() => null);
   if (!res) return { ok: false, error: "network" };
   if (!res.ok) {
-    // Meta's error code only (e.g. 132001 = template not approved yet) — never the message body
+    // e.g. 132001 = template not approved yet, 131047 = more than 24 hours since his last message
     const code = await res.json().then((j: { error?: { code?: number } }) => j?.error?.code).catch(() => undefined);
     return { ok: false, error: `http_${res.status}${code ? `_${code}` : ""}` };
   }
-  return { ok: true };
+  const waId = await res.json().then((j: { messages?: { id?: string }[] }) => j?.messages?.[0]?.id ?? null).catch(() => null);
+  return { ok: true, waId: typeof waId === "string" ? waId : null };
+}
+
+/** A free text reply (the inbox) — WhatsApp accepts it only within 24 hours of the client's last message. */
+export async function sendText(phone: string, text: string, replyTo?: string | null): Promise<{ ok: true; waId: string | null } | { ok: false; error: string }> {
+  if (!whatsappConfigured()) return { ok: false, error: "not_configured" };
+  return postMessage(
+    JSON.stringify({
+      messaging_product: "whatsapp",
+      to: phone.replace(/\D/g, ""),
+      type: "text",
+      text: { body: text, preview_url: false },
+      ...(replyTo ? { context: { message_id: replyTo } } : {}),
+    }),
+  );
+}
+
+/** Tells WhatsApp the client's message was read (blue ticks on his phone). Best effort. */
+export async function markReadOnWhatsApp(waId: string): Promise<void> {
+  if (!whatsappConfigured()) return;
+  await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID!)}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: waId }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+}
+
+/** A copy of a client's photo / file / voice note: Meta gives a short-lived URL that needs the token. */
+export async function downloadMedia(mediaId: string, maxBytes: number): Promise<{ bytes: Buffer; mime: string } | null> {
+  if (!whatsappConfigured()) return null;
+  const auth = { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` };
+  const meta = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaId)}`, { headers: auth, signal: AbortSignal.timeout(10_000) })
+    .then((r) => (r.ok ? (r.json() as Promise<{ url?: string; mime_type?: string; file_size?: number }>) : null))
+    .catch(() => null);
+  if (!meta?.url || (meta.file_size ?? 0) > maxBytes) return null;
+  let host: string;
+  try {
+    host = new URL(meta.url).hostname;
+  } catch {
+    return null;
+  }
+  // Meta's own CDN only (the token goes with the request)
+  if (!/(^|\.)(fbsbx\.com|facebook\.com|whatsapp\.net|fbcdn\.net)$/.test(host)) return null;
+  const res = await fetch(meta.url, { headers: auth, redirect: "follow", signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  if (!res?.ok) return null;
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length > maxBytes) return null;
+  return { bytes, mime: meta.mime_type ?? res.headers.get("content-type") ?? "application/octet-stream" };
 }
 
 /** A staff alert: the notification's own text inside the «system alert» template. */

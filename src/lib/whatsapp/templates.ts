@@ -204,3 +204,24 @@ export function templateMessage(phone: string, name: WaTemplateName, params: rea
   if (t.button && link) components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: link }] });
   return { messaging_product: "whatsapp", to: phone.replace(/\D/g, ""), type: "template", template: { name, language: { code: WA_LANGUAGE }, components } };
 }
+
+/** The text the client sees (values in place, the button as its label) — kept in the inbox's conversation. */
+export function renderTemplate(name: WaTemplateName, params: readonly string[]): string {
+  const t: WaTemplate = WA_TEMPLATES[name];
+  const clean = (s: string) => (s.replace(/[\r\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim() || "—").slice(0, 900);
+  const body = t.body.replace(/\{\{(\d+)\}\}/g, (_, n: string) => clean(params[Number(n) - 1] ?? ""));
+  return t.button ? `${body}\n[${t.button.text}]` : body;
+}
+
+/**
+ * Templates that go to CLIENTS — only these are kept in the inbox conversation. Messages to
+ * employees (salary, iqama), success partners and subcontractors carry amounts the inbox's readers
+ * may not be allowed to see (hr.view, rewards), so they are never copied there.
+ */
+const CLIENT_TEMPLATES = new Set<WaTemplateName>([
+  "lc_survey_booked", "lc_request_declined", "lc_quote_link", "lc_quote_pending", "lc_contract_link", "lc_contract_reminder", "lc_project_link",
+  "lc_payment_due", "lc_payment_overdue", "lc_credit_due", "lc_refund_paid", "lc_receipt", "lc_transfer_rejected",
+  "lc_stage_done", "lc_stage_final", "lc_stage_received", "lc_handover_done", "lc_measurement", "lc_addendum",
+  "lc_maintenance_received", "lc_maintenance_done", "lc_maintenance_closed", "lc_maintenance_declined", "lc_maintenance_update", "lc_warranty_ending",
+]);
+export const keptInInbox = (name: WaTemplateName) => CLIENT_TEMPLATES.has(name);

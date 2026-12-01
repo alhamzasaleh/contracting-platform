@@ -55,7 +55,7 @@ describe("loading skeletons", () => {
 
   it("every main section shows its own loading frame", () => {
     const root = join(process.cwd(), "src/app/(app)");
-    const sections = ["clients", "quotations", "contracts", "projects", "purchases", "invoices", "reports", "schedule", "maintenance", "team", "catalogue", "settings", "assistant", "partners"];
+    const sections = ["clients", "quotations", "contracts", "projects", "purchases", "invoices", "reports", "schedule", "maintenance", "team", "catalogue", "settings", "assistant", "partners", "inbox"];
     for (const s of sections) expect(statSync(join(root, s, "loading.tsx")).isFile(), s).toBe(true);
     // every loading frame has the shape of its page (columns and breakpoints included)
     const frames: Record<string, string> = {
@@ -79,6 +79,8 @@ describe("loading skeletons", () => {
       "settings/members": "<SettingsListSkeleton />",
       "settings/audit": "<SettingsListSkeleton />",
       schedule: "<ScheduleSkeleton />",
+      // the inbox: the conversation list beside a conversation
+      inbox: "<InboxSkeleton />",
     };
     for (const [d, frame] of Object.entries(frames)) expect(readFileSync(join(root, d, "loading.tsx"), "utf8"), d).toContain(frame);
     // and nothing turns link prefetching off

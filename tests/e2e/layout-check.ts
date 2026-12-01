@@ -205,6 +205,8 @@ export function layoutIssues(): string[] {
       const ca = [...lca.children].find((c) => c.contains(a))!;
       const cb = [...lca.children].find((c) => c.contains(b))!;
       if (!ca || !cb || ca === cb) continue;
+      // a side panel beside the page's main column (a list beside its conversation) is not a field cell
+      if (ca.tagName === "ASIDE" || cb.tagName === "ASIDE") continue;
       // only cells that hold one field (a label + its control), not whole columns of a form
       if (fields.filter((f) => ca.contains(f)).length > 1 || fields.filter((f) => cb.contains(f)).length > 1) continue;
       const ra = ca.getBoundingClientRect();

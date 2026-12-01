@@ -56,7 +56,8 @@
     "team": "Employees",
     "maintenance": "Maintenance",
     "assistant": "Assistant",
-    "marketers": "Success partners"
+    "marketers": "Success partners",
+    "inbox": "Messages"
   },
   "user": {
     "profile": "Profile",
@@ -328,7 +329,9 @@
       "service_requests": "Website request",
       "booking_settings": "Booking settings",
       "services": "Services",
-      "transfer_proofs": "Client transfer receipt"
+      "transfer_proofs": "Client transfer receipt",
+      "wa_threads": "WhatsApp conversation",
+      "wa_messages": "WhatsApp message"
     },
     "fields": {
       "bank_name": "Bank name",
@@ -435,7 +438,8 @@
     "hr_view": "View employees & salaries",
     "hr_manage": "Manage employees & salaries",
     "marketers_manage": "Manage success partners & rewards",
-    "catalogue_delete": "Delete materials, brands and packs"
+    "catalogue_delete": "Delete materials, brands and packs",
+    "inbox_manage": "Clients' WhatsApp messages (read and reply)"
   },
   "preview": {
     "banner": "Design preview with sample data — not connected to the database",
@@ -1472,7 +1476,8 @@
     "cameThroughNone": "Nobody",
     "cameThroughValue": "Came through: {name}",
     "surveyOwnSite": "own site",
-    "idShown": "ID: {n}"
+    "idShown": "ID: {n}",
+    "conversation": "Conversation"
   },
   "survey": {
     "pageTitle": "Survey",
@@ -3124,7 +3129,19 @@
     "service_request_moved": "{name} moved the survey time of request {number} to {when}",
     "transfer_proof_waiting": "{client}'s transfer receipt {amount} — {label} ({number}) has waited {days} days for your confirmation",
     "stage_auto": "Stage “{stage}” on {number} deemed accepted — the period passed with no remarks",
-    "stage_auto_paid": "Stage “{stage}” on {number} deemed accepted — the period passed with no remarks and its payment was requested"
+    "stage_auto_paid": "Stage “{stage}” on {number} deemed accepted — the period passed with no remarks and its payment was requested",
+    "wa_message": "WhatsApp message from {name}: {body}",
+    "k_wa_message": "WhatsApp message from a client",
+    "wa_message_kind": "{name} sent {kind} to the company's WhatsApp",
+    "wa_kind_image": "a photo",
+    "wa_kind_document": "a file",
+    "wa_kind_audio": "a voice message",
+    "wa_kind_video": "a video",
+    "wa_kind_sticker": "a sticker",
+    "wa_kind_location": "their location",
+    "wa_kind_contacts": "a contact",
+    "wa_kind_reaction": "a reaction",
+    "wa_kind_unsupported": "a message"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -4183,5 +4200,55 @@
     "error": "Not saved, try again",
     "previewOnly": "Preview only",
     "sent": "Sent automatically on WhatsApp from the company’s number"
+  },
+  "inbox": {
+    "title": "Messages",
+    "subtitle": "Clients' messages to the company's WhatsApp number",
+    "empty": "No messages yet",
+    "emptyHint": "When a client writes to the company's number, or replies to one of its messages, the conversation shows here.",
+    "search": "Search by name or number",
+    "show": "Show conversations",
+    "all": "All",
+    "unread": "Unread",
+    "noMatch": "No conversation matches",
+    "pick": "Pick a conversation",
+    "pickHint": "Pick a conversation from the list to read and reply.",
+    "back": "Conversations",
+    "you": "You:",
+    "unknown": "Unknown number",
+    "waName": "WhatsApp name: {name}",
+    "openClient": "Client file",
+    "client": "Client",
+    "notClient": "Not a registered client",
+    "conversation": "Conversation",
+    "noMessages": "No messages",
+    "replyPlaceholder": "Write your reply…",
+    "send": "Send",
+    "windowOpen": "You can reply freely until {time} (24 hours after their last message).",
+    "windowClosed": "More than 24 hours have passed since the client's last message; WhatsApp doesn't allow free replies after that. Once they write again you can reply.",
+    "notConnected": "The company's WhatsApp number isn't connected, so replying here is off.",
+    "auto": "Automatic message from the system",
+    "reacted": "Reacted to a message",
+    "openMap": "Open the location on the map",
+    "mediaMissing": "{kind} — no copy was kept (too large or not received)",
+    "kind_image": "Photo",
+    "kind_document": "File",
+    "kind_audio": "Voice message",
+    "kind_video": "Video",
+    "kind_sticker": "Sticker",
+    "kind_unsupported": "A message the system can't show (open it in WhatsApp)",
+    "status_sent": "Sent",
+    "status_delivered": "Delivered",
+    "status_read": "Read",
+    "status_failed": "Not delivered",
+    "status_received": "Received",
+    "err_windowClosed": "More than 24 hours since their last message — WhatsApp doesn't allow a free reply.",
+    "err_notConnected": "The company's WhatsApp number isn't connected.",
+    "err_rateLimited": "Too many messages in a short time — wait a moment and try again.",
+    "err_noAccess": "You don't have permission to reply to clients' messages.",
+    "err_sendFailed": "The reply wasn't sent — try again.",
+    "kind_location": "Location",
+    "kind_contacts": "Contact",
+    "kind_reaction": "Reaction"
   }
 }

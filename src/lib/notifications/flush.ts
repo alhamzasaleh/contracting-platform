@@ -5,6 +5,7 @@ import { sendTemplate, sendWhatsApp, whatsappConfigured } from "@/lib/notificati
 import { createAdminClient } from "@/lib/supabase/admin";
 import { drainQueue, RetryLater } from "@/lib/notifications/drain";
 import { retryPlan } from "@/lib/whatsapp/retry";
+import { recordOutgoing } from "@/lib/whatsapp/record";
 import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
 
 /**
@@ -55,6 +56,7 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         if (!t) return save("client_messages", m.id, false, 4, "unknown_kind");
         const r = await sendTemplate(m.phone, t.name, t.values);
         await save("client_messages", m.id, r.ok, m.attempts, r.ok ? undefined : r.error);
+        if (r.ok) await recordOutgoing(m.organization_id, m.phone, r.waId, t.name, t.values, m.contract_id);
       },
     });
   } catch {
