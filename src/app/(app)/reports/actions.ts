@@ -9,6 +9,7 @@ import { decideApproval } from "@/app/(app)/quotations/actions";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { paymentRecordError } from "@/lib/finance";
+import { inputVatError } from "@/lib/finance/input-vat";
 import { createClient } from "@/lib/supabase/server";
 
 const id = z.uuid();
@@ -151,4 +152,38 @@ export async function rejectTransferProof(input: unknown): Promise<ActionResult>
   const supabase = await createClient();
   const { error } = await supabase.rpc("reject_transfer_proof", { p_id: parsed.data.id, p_reason: parsed.data.reason });
   return error ? transferError(error) : done();
+}
+
+/** A quarter's purchase VAT came back: «حصّلتها» closes it (finance.manage; the database checks it again). */
+export async function closeInputVat(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage") || !can(session, "purchases.view")) return { ok: false, error: "noAccess" };
+  const parsed = z
+    .object({ period: z.string().regex(/^\d{4}-(01|04|07|10)-01$/), amount: z.number().min(0).max(1e9), on: day, note: z.string().trim().max(500).nullable().optional() })
+    .strict()
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("close_input_vat_period", { p_org: session.organization.id, p_period: v.period, p_recovered: v.amount, p_on: v.on, p_note: v.note ?? null });
+  if (error) {
+    const known = inputVatError(error.message);
+    return known ? { ok: false, error: known } : fail(error, "close input vat");
+  }
+  return done();
+}
+
+/** Undo a closing (a wrong amount): the quarter is open again and the projects' cost goes back. */
+export async function reopenInputVat(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage") || !can(session, "purchases.view")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reopen_input_vat_period", { p_id: parsed.data.id });
+  if (error) {
+    const known = inputVatError(error.message);
+    return known ? { ok: false, error: known } : fail(error, "reopen input vat");
+  }
+  return done();
 }

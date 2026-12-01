@@ -20,6 +20,8 @@ import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
 import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
 import { proofsFor, type TransferProofItem } from "@/lib/transfers";
+import { InputVatView, type InputVatActions } from "@/components/finance/input-vat-view";
+import type { InputVatData } from "@/lib/data/input-vat";
 
 export type ReportActions = {
   record: (i: Record<string, unknown>) => Promise<ActionResult>;
@@ -28,16 +30,36 @@ export type ReportActions = {
   request?: (i: Record<string, unknown>) => Promise<ActionResult>;
   /** transfer receipts from the client pages: confirm (records the money) / reject */
   transfer?: TransferProofActions;
+  /** purchase VAT: close a quarter as «حصّلتها» / reopen it */
+  vat?: InputVatActions;
 };
 
 /** §3.7 collections (due, received, outstanding per client) and §3.16 profit detail. */
-export function ReportsView({ f, actions, proofs = [], hasBank = false, base = "" }: { f: OwnerFinance; actions?: ReportActions; proofs?: TransferProofItem[]; hasBank?: boolean; base?: string }) {
+export function ReportsView({
+  f,
+  actions,
+  proofs = [],
+  hasBank = false,
+  base = "",
+  inputVat = null,
+  initialTab = "collect",
+}: {
+  f: OwnerFinance;
+  actions?: ReportActions;
+  proofs?: TransferProofItem[];
+  hasBank?: boolean;
+  base?: string;
+  /** «ضريبة المشتريات» (finance.view + purchases.view; null = no tab) */
+  inputVat?: InputVatData | null;
+  initialTab?: "collect" | "profit" | "vat";
+}) {
   const t = useTranslations("finance");
-  const [tab, setTab] = React.useState<"collect" | "profit">("collect");
+  const [tab, setTab] = React.useState<"collect" | "profit" | "vat">(initialTab === "vat" && !inputVat ? "collect" : initialTab);
+  const options = [{ value: "collect" as const, label: t("tabCollect") }, { value: "profit" as const, label: t("tabProfit") }, ...(inputVat ? [{ value: "vat" as const, label: t("tabVat") }] : [])];
   return (
     <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
-      <Segmented name={t("view")} value={tab} onChange={setTab} options={[{ value: "collect", label: t("tabCollect") }, { value: "profit", label: t("tabProfit") }]} className="justify-self-start" />
-      {tab === "collect" ? <Collections f={f} actions={actions} proofs={proofs} hasBank={hasBank} base={base} /> : <ProfitTable f={f} base={base} />}
+      <Segmented name={t("view")} value={tab} onChange={setTab} options={options} className="justify-self-start" />
+      {tab === "collect" ? <Collections f={f} actions={actions} proofs={proofs} hasBank={hasBank} base={base} /> : tab === "profit" ? <ProfitTable f={f} base={base} /> : inputVat ? <InputVatView data={inputVat} actions={actions?.vat} base={base} /> : null}
     </div>
   );
 }

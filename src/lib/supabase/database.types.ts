@@ -688,6 +688,21 @@ export type PurchaseRow = OrgRow & Upd & {
   /** «مدفوعة الآن» waiting for approval (set only by submit_purchase_paid; paid when recorded) */
   pay_now_on?: string | null;
   pay_now_from?: "bank" | "cash" | null;
+  /** whether its VAT was part of the cost when it was recorded (set only by the database) */
+  vat_in_cost?: boolean | null;
+};
+/** a quarter of purchase VAT closed as «حصّلتها» (only through close_input_vat_period / reopen_input_vat_period) */
+export type InputVatPeriodRow = {
+  id: string;
+  organization_id: string;
+  period: string;
+  expected: number;
+  recovered: number;
+  recovered_on: string;
+  note: string | null;
+  closed_at: string;
+  created_at: string;
+  created_by: string | null;
 };
 export type PurchaseLineRow = OrgRow & {
   purchase_id: string;
@@ -999,6 +1014,7 @@ export type Database = {
       surveys: Table<SurveyRow>;
       service_requests: Table<ServiceRequestRow>;
       transfer_proofs: Table<TransferProofRow>;
+      input_vat_periods: Table<InputVatPeriodRow>;
       wa_threads: Table<WaThreadRow>;
       wa_messages: Table<WaMessageRow>;
       booking_settings: Table<BookingSettingsRow>;
@@ -1098,6 +1114,9 @@ export type Database = {
       };
       confirm_transfer_proof: { Args: { p_id: string; p_record: boolean; p_paid_on: string | null; p_amount: number | null; p_reference: string | null }; Returns: string };
       reject_transfer_proof: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      close_input_vat_period: { Args: { p_org: string; p_period: string; p_recovered: number; p_on: string; p_note: string | null }; Returns: string };
+      reopen_input_vat_period: { Args: { p_id: string }; Returns: undefined };
+      project_vat_recovered: { Args: { p_org: string }; Returns: { contract_id: string; amount: number }[] };
       run_transfer_reminders: { Args: Record<string, never>; Returns: number };
       run_client_reminders: { Args: Record<string, never>; Returns: number };
       wa_inbound: {

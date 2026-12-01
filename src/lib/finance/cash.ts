@@ -7,7 +7,7 @@
  */
 
 export type CashAccount = "bank" | "cash";
-export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense";
+export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense" | "vat_refund";
 /** one recorded movement: + in, − out; `number` is null when the viewer can't see its project */
 export type CashMove = { day: string; account: CashAccount; amount: number; kind: CashMoveKind; number: string | null };
 export type CashSide = { opening: number; on: string; inflow: number; outflow: number; now: number; moves: CashMove[] };
@@ -52,6 +52,8 @@ export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolea
       return can.hr ? "/team/payroll" : null;
     case "other":
       return null;
+    case "vat_refund":
+      return can.finance && can.purchases ? "/reports?tab=vat" : null;
     case "petty_topup":
     case "petty_return":
     case "petty_expense":

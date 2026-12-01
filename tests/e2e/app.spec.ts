@@ -197,7 +197,9 @@ test.describe("purchases & stock (design preview)", () => {
     await page.goto("/dev/preview/purchases/inventory");
     await expect(page.getByText("خاصة بالمشروع")).toBeVisible();
     await page.goto("/dev/preview/purchases/costs");
-    await expect(page.getByText(/تجاوز 9%/)).toBeVisible();
+    await expect(page.getByText(/تجاوز 5%/)).toBeVisible();
+    // purchase VAT recovered in a closed quarter is said apart (already off the actual materials)
+    await expect(page.getByText("ضريبة مستردة")).toBeVisible();
   });
 });
 
