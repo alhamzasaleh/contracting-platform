@@ -19,7 +19,9 @@ export async function loadTransferProofs(supabase: Supabase, orgId: string, cont
     .or(`status.eq.pending,${contractId ? "status.eq.confirmed," : ""}and(status.eq.rejected,decided_at.gte.${new Date(Date.now() - 7 * 86_400_000).toISOString()})`)
     .order("created_at");
   if (contractId) q = q.eq("contract_id", contractId);
-  const { data } = await q;
+  const { data, error } = await q;
+  // a failed read must not look like «no receipts» (the receipts waiting would vanish silently)
+  if (error) throw error;
   return (data ?? []).map((t) => {
     const ai = (t.ai ?? null) as TransferRead | null;
     return {

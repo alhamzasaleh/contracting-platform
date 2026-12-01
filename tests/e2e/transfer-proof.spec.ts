@@ -60,5 +60,5 @@ test("a confirmed receipt stays on its payment with the client's file", async ({
   await page.goto("/dev/preview/contracts/detail");
   const done = page.getByTestId("transfer-confirmed");
   await expect(done).toContainText("تأكّد");
-  await expect(done.getByRole("link", { name: "عرض الإيصال" })).toHaveAttribute("href", "/api/transfer-proofs/tp0");
+  await expect(done.getByRole("link", { name: "عرض الإيصال" })).toHaveAttribute("href", "/api/transfer-proofs/tp-c");
 });

@@ -37,7 +37,7 @@ const ACCEPTED: ContractDetail = {
     },
     // an earlier receipt finance confirmed: its file stays reachable from the payment
     {
-      id: "tp0", target: "pay-1", amount: Math.round(SAMPLE_PAYMENTS[0].amount / 2), date: "2026-11-20", reference: "FT26324A1B",
+      id: "tp-c", target: "pay-1", amount: Math.round(SAMPLE_PAYMENTS[0].amount / 2), date: "2026-11-20", reference: "FT26324A1B",
       flags: [], status: "confirmed", reason: null, created_at: "2026-11-20T09:10:00Z", decided_at: "2026-11-20T11:00:00Z", file_type: "application/pdf", read: null,
     },
     // an earlier one finance rejected this week: the client is told from the owner's WhatsApp
