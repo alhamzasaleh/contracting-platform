@@ -4187,7 +4187,8 @@
     "waiting": "{count, plural, one {إيصال حوالة واحد ينتظر التأكيد} two {إيصالا حوالة ينتظران التأكيد} few {# إيصالات حوالة تنتظر التأكيد} other {# إيصال حوالة ينتظر التأكيد}}",
     "rejectedLine": "إيصال {amount} ما تأكّد — {reason}",
     "flag_other_currency": "العملة مو ريال",
-    "flag_duplicate_file": "نفس ملف إيصال سابق"
+    "flag_duplicate_file": "نفس ملف إيصال سابق",
+    "confirmedLine": "إيصال العميل: {amount} بتاريخ {date} — تأكّد {at}"
   },
   "waAuto": {
     "title": "رسائل الواتساب التلقائية",

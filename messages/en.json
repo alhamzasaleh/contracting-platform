@@ -4187,7 +4187,8 @@
     "waiting": "{count, plural, one {# transfer receipt waiting for confirmation} other {# transfer receipts waiting for confirmation}}",
     "rejectedLine": "Receipt {amount} not confirmed — {reason}",
     "flag_other_currency": "Not in riyals",
-    "flag_duplicate_file": "Same file as an earlier receipt"
+    "flag_duplicate_file": "Same file as an earlier receipt",
+    "confirmedLine": "Client's receipt: {amount} on {date} — confirmed {at}"
   },
   "waAuto": {
     "title": "Automatic WhatsApp messages",

@@ -6,16 +6,17 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /**
  * Transfer receipts waiting for finance (and those rejected in the last 7 days) (owner, Nov 2026): of one contract (contract page) or of the
- * whole organization (collections). finance.view + the member's projects (RLS); the file itself
+ * whole organization (collections). One contract's page also keeps the confirmed ones, so the client's file stays
+ * reachable after it was recorded (owner, Dec 2026). finance.view + the member's projects (RLS); the file itself
  * opens through /api/transfer-proofs/<id>.
  */
 export async function loadTransferProofs(supabase: Supabase, orgId: string, contractId?: string): Promise<TransferProofItem[]> {
   let q = supabase
     .from("transfer_proofs")
-    .select("id, payment_id, addendum_id, amount, transfer_date, reference, flags, status, reject_reason, created_at, file_type, ai")
+    .select("id, payment_id, addendum_id, amount, transfer_date, reference, flags, status, reject_reason, created_at, decided_at, file_type, ai")
     .eq("organization_id", orgId)
     // waiting, and those rejected this week (the client is told from the owner's WhatsApp)
-    .or(`status.eq.pending,and(status.eq.rejected,decided_at.gte.${new Date(Date.now() - 7 * 86_400_000).toISOString()})`)
+    .or(`status.eq.pending,${contractId ? "status.eq.confirmed," : ""}and(status.eq.rejected,decided_at.gte.${new Date(Date.now() - 7 * 86_400_000).toISOString()})`)
     .order("created_at");
   if (contractId) q = q.eq("contract_id", contractId);
   const { data } = await q;
@@ -31,6 +32,7 @@ export async function loadTransferProofs(supabase: Supabase, orgId: string, cont
       status: t.status,
       reason: t.reject_reason,
       created_at: t.created_at,
+      decided_at: t.decided_at,
       file_type: t.file_type,
       read: ai ? { amount: ai.amount ?? null, date: ai.date ?? null, reference: ai.reference ?? null, beneficiary_iban: ai.beneficiary_iban ?? null, beneficiary_name: ai.beneficiary_name ?? null } : null,
     };
