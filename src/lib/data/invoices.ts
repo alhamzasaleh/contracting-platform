@@ -36,10 +36,12 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
       : Promise.resolve({ data: [] as Receipt[] }),
     // credit notes against these invoices (a signed measurement took part off)
     invIds.length ? supabase.from("credit_notes").select("invoice_id, number, total, issue_date").in("invoice_id", invIds) : Promise.resolve({ data: [] as { invoice_id: string; number: string; total: number; issue_date: string }[] }),
-    // how many payments each contract's schedule has («الدفعة 1 من 4»; the measurement settlement isn't one of them)
-    payIds.length ? supabase.from("contract_payments").select("contract_id, kind").in("contract_id", cIds) : Promise.resolve({ data: [] as { contract_id: string; kind: string }[] }),
+    // how many payments the contract's schedule has («الدفعة 1 من 4»; the measurement settlement isn't one of them)
+    // only an invoice's own page (lists say «الدفعة 1» without it; a list's many contracts would pass the API's row limit)
+    one?.payment_id ? supabase.from("contract_payments").select("contract_id, kind").eq("contract_id", one.contract_id) : Promise.resolve({ data: [] as { contract_id: string; kind: string }[] }),
   ]);
   const scheduleCount = new Map<string, number>();
+  if (one?.payment_id && !schedule) throw new Error("schedule read failed");
   for (const r of schedule ?? []) if (r.kind !== "measurement") scheduleCount.set(r.contract_id, (scheduleCount.get(r.contract_id) ?? 0) + 1);
   const payOf = new Map((pays ?? []).map((p) => [p.id, p]));
   const creditedOn = new Map<string, number>();
@@ -63,7 +65,7 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
         paid: invoicePaid(n(i.total), paidIn.get(ent), creditedOn.get(i.id) ?? 0), credited: creditedOn.get(i.id) ?? 0,
         payment: (() => {
           const p = i.payment_id ? payOf.get(i.payment_id) : null;
-          return p ? { seq: p.seq, count: scheduleCount.get(i.contract_id) ?? p.seq, label: p.label, due_event: p.due_event, kind: p.kind } : null;
+          return p ? { seq: p.seq, count: scheduleCount.get(i.contract_id) ?? null, label: p.label, due_event: p.due_event, kind: p.kind } : null;
         })(),
         creditNotes: (credits ?? []).filter((c) => c.invoice_id === i.id).map((c) => ({ number: c.number, amount: n(c.total), paid_on: c.issue_date })), created_at: i.created_at, contract: cnum.get(i.contract_id) ?? "—", client: i.buyer?.name ?? "—",
         qoyod: !j ? "none" : j.status === "done" ? "done" : j.status === "failed" ? "failed" : "queued", qoyodJob: j?.status === "done" ? j.id : null,

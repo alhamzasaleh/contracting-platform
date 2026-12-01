@@ -175,7 +175,8 @@ export type ContractDetail = {
   /** Receipt vouchers issued for this contract (newest last) — finance.view (RLS). */
   receipts?: { number: string; label: string; amount: number; paid_on: string }[];
   /** Invoices issued for this contract — finance.view (RLS). */
-  invoices?: { number: string; label: string; amount: number; paid_on: string }[];
+  /** payment: the contract payment it bills (the line is said as the schedule says it — useInvoiceLine) */
+  invoices?: { number: string; label: string; amount: number; paid_on: string; payment?: import("@/lib/invoices").InvoicePayment | null }[];
   /** open maintenance requests (the warranty / maintenance page) */
   openMaintenance?: number;
   /** sees and enters estimated costs (costs.view) */
@@ -266,8 +267,8 @@ export async function loadContract(session: SessionContext, number: string): Pro
     verP.then(({ data }) => loadBookingTeam(session, data?.selection)),
     c.status === "accepted" ? loadWarrantyEnd(session, c.id) : Promise.resolve(null),
     can(session, "finance.view")
-      ? supabase.from("invoices").select("number, description, total, issue_date").eq("contract_id", c.id).order("issue_date").order("number")
-      : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string }[] }),
+      ? supabase.from("invoices").select("number, description, total, issue_date, payment:contract_payments(seq, label, due_event, kind)").eq("contract_id", c.id).order("issue_date").order("number")
+      : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string; payment: { seq: number; label: string; due_event: string | null; kind: string } | null }[] }),
     c.status === "accepted" && can(session, "projects.view")
       ? supabase.from("maintenance_requests").select("id", { count: "exact", head: true }).eq("contract_id", c.id).in("status", ["open", "in_progress", "resolved"])
       : Promise.resolve({ count: 0 }),
@@ -352,10 +353,16 @@ export async function loadContract(session: SessionContext, number: string): Pro
     terms: parseTerms(c.terms),
     templateTerms: tpl ? parseTerms(tpl.terms) : null,
     receipts: (receipts ?? []).map((r) => ({ number: r.number, label: r.label, amount: Number(r.amount), paid_on: r.paid_on })),
-    invoices: (invoices ?? []).map((i) => ({ number: i.number, label: i.description, amount: Number(i.total), paid_on: i.issue_date })),
+    invoices: (invoices ?? []).map((i) => ({ number: i.number, label: i.description, amount: Number(i.total), paid_on: i.issue_date, payment: billedPayment(i.payment) })),
     openMaintenance: openMaintenance ?? 0,
     measurements: { sheets: measureSheets, ...measurementTotals(measureSheets) },
     creditNotes: (creditNotes ?? []).map((x) => ({ number: x.number, label: x.description, amount: Number(x.total), paid_on: x.issue_date })),
     vatPercent: effectiveVatPercent(session.organization.vat_number, Number(settings?.vat_percent ?? 15)),
   };
+}
+
+/** An invoice's embedded payment (one row, or none for an addendum) — the list doesn't read the schedule's count. */
+function billedPayment(p: unknown): import("@/lib/invoices").InvoicePayment | null {
+  const r = (Array.isArray(p) ? p[0] : p) as { seq: number; label: string; due_event: string | null; kind: string } | null | undefined;
+  return r ? { seq: Number(r.seq), label: r.label, due_event: r.due_event, kind: r.kind, count: null } : null;
 }

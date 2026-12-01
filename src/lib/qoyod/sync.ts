@@ -4,6 +4,8 @@ import type { QoyodJobRow, QoyodSettingsRow } from "@/lib/supabase/database.type
 import { qoyod, QoyodError } from "./client";
 import { qoyodAutoSetup } from "./setup";
 import { effectiveVatPercent } from "@/lib/costing";
+import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
+import ar from "../../../messages/ar.json";
 import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, simpleBillBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subcontractorBillAmounts, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -287,8 +289,12 @@ type InvoiceSource = { reference: string; clientId: string; description: string;
 async function invoiceSource(ctx: Ctx, job: QoyodJobRow): Promise<InvoiceSource> {
   const { admin, s } = ctx;
   if (job.entity_type === "contract_payment") {
-    const { data: p } = await admin.from("contract_payments").select("contract_id, seq, label, amount, requested_at, expected_date, created_at").eq("id", job.entity_id).single();
+    const { data: p } = await admin.from("contract_payments").select("contract_id, seq, label, due_event, kind, amount, requested_at, expected_date, created_at").eq("id", job.entity_id).single();
     const pay = need(p, "payment");
+    // the line as the app's invoice says it («الدفعة 1 من 4 — الأولى — تستحق عند توقيع العقد»), in Arabic
+    const { count: scheduled, error: countErr } = await admin.from("contract_payments").select("id", { count: "exact", head: true }).eq("contract_id", pay.contract_id).neq("kind", "measurement");
+    if (countErr) throw countErr;
+    const line = invoiceLine({ seq: pay.seq, count: scheduled ?? null, label: pay.label, due_event: pay.due_event, kind: pay.kind }, arabicInvoiceTexts(ar)).line;
     const { data: c } = await admin.from("contracts").select("number, client_id, service").eq("id", pay.contract_id).single();
     const con = need(c, "contract");
     // VAT exactly as on the app's own invoice (0 % without a company VAT number at issue)
@@ -296,8 +302,8 @@ async function invoiceSource(ctx: Ctx, job: QoyodJobRow): Promise<InvoiceSource>
     return {
       reference: inv?.number ?? invoiceRef(con.number, pay.seq),
       clientId: con.client_id,
-      description: `${con.number} — ${pay.label}`,
-      line: pay.label,
+      description: `${con.number} — ${line}`,
+      line,
       // the app's invoice as issued (a measurement may later take part of the payment off with a credit note)
       gross: inv ? Number(inv.total) : Number(pay.amount),
       vat: inv?.kind === "tax" ? Number(inv.vat_percent ?? 0) : 0,

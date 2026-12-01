@@ -1,4 +1,5 @@
 import type { InvoiceParty } from "@/lib/supabase/database.types";
+import { paymentDue } from "@/lib/contracts";
 
 /** An invoice as shown on screens and documents (amounts as numbers; paid from the payment it bills). */
 export type InvoiceDoc = {
@@ -12,7 +13,42 @@ export type InvoiceDoc = {
   /** the contract payment it bills (its place in the schedule and when it is due); null / absent for an addendum */
   payment?: InvoicePayment | null;
 };
-export type InvoicePayment = { seq: number; count: number; label: string; due_event: string | null; kind: string | null };
+/** count: how many payments the schedule has (null in lists — only an invoice's own page reads it) */
+export type InvoicePayment = { seq: number; count: number | null; label: string; due_event: string | null; kind: string | null };
+
+export type InvoiceLineTexts = {
+  payment: (n: number, count: number | null) => string;
+  measurement: string;
+  eventName: (e: string) => string;
+  eventDue: (e: string) => string;
+  due: (when: string) => string;
+};
+
+/**
+ * The invoice's line for a contract payment (owner, Dec 2026), as the contract's schedule says it:
+ * «الدفعة 1 من 4» + «الأولى — تستحق عند توقيع العقد». A payment due on other terms («أخرى») shows its
+ * own wording as typed; the measurement settlement its own name. Used by the document, the lists,
+ * the client page and the official invoice sent to Qoyod.
+ */
+export function invoiceLine(p: InvoicePayment, x: InvoiceLineTexts): { title: string; sub: string | null; line: string } {
+  if (p.kind === "measurement") return { title: x.measurement, sub: null, line: x.measurement };
+  const d = paymentDue({ label: p.label, due_event: p.due_event }, x.eventName);
+  const title = x.payment(p.seq, p.count);
+  const sub = d.event ? [d.name, x.due(x.eventDue(d.event))].filter(Boolean).join(" — ") : d.text;
+  return { title, sub, line: sub ? `${title} — ${sub}` : title };
+}
+
+/** The Arabic texts (Qoyod's official invoice is written in Arabic whatever the user's language). */
+export function arabicInvoiceTexts(m: { invoice: Record<string, string>; contract: Record<string, string> }): InvoiceLineTexts {
+  const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+  return {
+    payment: (n, count) => (count ? fill(m.invoice.itemPayment, { n, count }) : fill(m.invoice.itemPaymentNo, { n })),
+    measurement: m.invoice.itemMeasurement,
+    eventName: (e) => m.contract[`event_${e}`] ?? e,
+    eventDue: (e) => m.contract[`due_${e}`] ?? e,
+    due: (when) => fill(m.invoice.dueWhen, { when }),
+  };
+}
 export type InvoiceStatus = "paid" | "partial" | "overdue" | "due";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;

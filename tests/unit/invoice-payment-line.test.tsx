@@ -26,7 +26,8 @@ describe("the invoice's line", () => {
     expect(same).toContain("تستحق عند التسليم النهائي وتوقيع محضر الاستلام");
     expect(same).not.toContain("عند التسليم النهائي —");
     const custom = text(render(<InvoiceDocument data={{ ...base, payment: { seq: 2, count: 3, label: "بعد 30 يوماً من التوقيع", due_event: "custom", kind: "schedule" } }} />));
-    expect(custom).toContain("تستحق بعد 30 يوماً من التوقيع");
+    expect(custom).toContain("بعد 30 يوماً من التوقيع");
+    expect(custom).not.toContain("تستحق بعد");
   });
 
   it("the measurement settlement and an addendum keep their own wording", async () => {
@@ -38,5 +39,19 @@ describe("the invoice's line", () => {
     expect(m).not.toContain("الدفعة 5 من 4");
     const ad = text(render(<InvoiceDocument data={{ ...base, description: "AD-2026-001 — غرفة إضافية", payment: null }} />));
     expect(ad).toContain("AD-2026-001 — غرفة إضافية");
+  });
+});
+
+describe("the line in Arabic for the official invoice (Qoyod) and the lists", () => {
+  it("the same words as the document, whatever the user's language", async () => {
+    const { arabicInvoiceTexts, invoiceLine } = await import("@/lib/invoices");
+    const ar = (await import("../../messages/ar.json")).default as unknown as { invoice: Record<string, string>; contract: Record<string, string> };
+    const x = arabicInvoiceTexts(ar);
+    expect(invoiceLine({ seq: 1, count: 4, label: "الأولى", due_event: "signing", kind: "schedule" }, x).line).toBe("الدفعة 1 من 4 — الأولى — تستحق عند توقيع العقد");
+    // a list doesn't know the count: no «من …»
+    expect(invoiceLine({ seq: 2, count: null, label: "الثانية", due_event: "material_supply", kind: "schedule" }, x).title).toBe("الدفعة 2");
+    // «أخرى»: its own wording as typed, never «تستحق الدفعة الثانية»
+    expect(invoiceLine({ seq: 2, count: 3, label: "بعد 30 يوماً من التوقيع", due_event: "custom", kind: "schedule" }, x).line).toBe("الدفعة 2 من 3 — بعد 30 يوماً من التوقيع");
+    expect(invoiceLine({ seq: 5, count: 4, label: "تسوية الأمتار", due_event: "handover", kind: "measurement" }, x).line).toBe("تسوية الأمتار حسب كشف القياس المعتمد");
   });
 });

@@ -3454,8 +3454,9 @@
     "noteCredit": "A credit note reducing the invoice above after the quantity settlement in the measurement sheet signed by the client.",
     "creditLink": "Credit note",
     "itemPayment": "Payment {n} of {count}",
-    "dueWhen": "due {when}",
-    "itemMeasurement": "Quantity settlement per the approved measurement sheet"
+    "dueWhen": "{when}",
+    "itemMeasurement": "Quantity settlement per the approved measurement sheet",
+    "itemPaymentNo": "Payment {n}"
   },
   "clauses": {
     "hint": "Hide any clause, change its title and text, or add your own clauses after any clause. Tables (scope, specifications, payments) stay automatic from the quote.",

@@ -5,10 +5,9 @@ import { IbanQr } from "@/components/documents/iban-qr";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
-import { invoiceRemaining, type InvoiceDoc } from "@/lib/invoices";
+import { invoiceLine, invoiceRemaining, type InvoiceDoc, type InvoicePayment } from "@/lib/invoices";
 import { amountInWords } from "@/lib/tafqeet";
 import { useListSep } from "@/components/forms/form-kit";
-import { usePaymentDue } from "@/components/contracts/contract-terms";
 
 /** Invoice (فاتورة / فاتورة ضريبية) — print-grade and branded; "tax" only when issued with a VAT number. */
 export function InvoiceDocument({
@@ -149,19 +148,29 @@ export function InvoiceDocument({
   );
 }
 
-/** The line: a schedule payment says its place in the schedule, its name and when it is due (as the contract's table). */
-function ItemText({ data }: { data: InvoiceDoc }) {
+/** The invoice's line in the user's language: { title, sub, line } — the payment as the contract's schedule says it, else the description. */
+export function useInvoiceLine() {
   const t = useTranslations("invoice");
-  const dueOf = usePaymentDue();
-  const p = data.payment;
-  if (!p) return <>{data.description}</>;
-  if (p.kind === "measurement") return <>{t("itemMeasurement")}</>;
-  const d = dueOf({ label: p.label, due_event: p.due_event });
-  const when = d.dueText ? t("dueWhen", { when: d.dueText }) : null;
+  const tc = useTranslations("contract");
+  return (doc: { description: string; payment?: InvoicePayment | null }) =>
+    doc.payment
+      ? invoiceLine(doc.payment, {
+          payment: (n, count) => (count ? t("itemPayment", { n, count }) : t("itemPaymentNo", { n })),
+          measurement: t("itemMeasurement"),
+          eventName: (e) => tc(`event_${e}` as "event_signing"),
+          eventDue: (e) => tc(`due_${e}` as "due_signing"),
+          due: (when) => t("dueWhen", { when }),
+        })
+      : { title: doc.description, sub: null, line: doc.description };
+}
+
+function ItemText({ data }: { data: InvoiceDoc }) {
+  const l = useInvoiceLine()(data);
+  if (!l.sub) return <>{l.title}</>;
   return (
     <span className="grid">
-      <span className="font-semibold">{t("itemPayment", { n: p.seq, count: p.count })}</span>
-      <span className="text-[12px] text-doc-muted">{[d.name, when].filter(Boolean).join(" — ")}</span>
+      <span className="font-semibold">{l.title}</span>
+      <span className="text-[12px] text-doc-muted">{l.sub}</span>
     </span>
   );
 }
