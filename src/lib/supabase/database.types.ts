@@ -624,6 +624,8 @@ export type PortalLinkRow = OrgRow & {
   token_hash: string;
   expires_at: string;
   revoked_at: string | null;
+  /** stamped by the server when the link went out from the company's WhatsApp number */
+  wa_sent_at?: string | null;
   last_opened_at: string | null;
   open_count: number;
   first_seen_at: string | null;

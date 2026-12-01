@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientTemplate, waMoney, waMoment, waPaymentLine, waVisit } from "@/lib/whatsapp/client-messages";
+import { clientTemplate, waDay, waMoney, waMoment, waMonth, waPaymentLine, waVisit } from "@/lib/whatsapp/client-messages";
 import { WA_TEMPLATES } from "@/lib/whatsapp/templates";
 
 /** Every kind the database queues becomes its approved template with the right number of values. */
@@ -20,6 +20,18 @@ const KINDS: [string, Record<string, unknown>][] = [
   ["request_declined", {}],
   ["partner_paid", { amount: 1500, contract: "C-2026-001", voucher: "PV-2026-001" }],
   ["sub_paid", { amount: 8000, project: "C-2026-001", voucher: "SP-2026-001" }],
+  ["maintenance_update", { number: "MR-2026-001", reply: "الفني بيمرّك الثلاثاء" }],
+  ["stage_received", { stage: "تقفيل الألواح", contract: "C-2026-001" }],
+  ["handover_done", { contract: "C-2026-001", warranty_end: "2027-06-06" }],
+  ["warranty_ending", { contract: "C-2026-001", warranty_end: "2027-06-06" }],
+  ["credit_due", { number: "MS-2026-001", contract: "C-2026-001", amount: 350 }],
+  ["refund_paid", { contract: "C-2026-001", amount: 350 }],
+  ["quote_pending", { number: "Q-2026-001" }],
+  ["contract_pending", { contract: "C-2026-001" }],
+  ["partner_reward_due", { amount: 1500, contract: "C-2026-001" }],
+  ["sub_agreement", { project: "C-2026-001" }],
+  ["salary_paid", { month: "2026-11-01", amount: 4200 }],
+  ["document_expiry", { doc: "id", expires: "2026-12-30" }],
 ];
 
 describe("clientTemplate", () => {
@@ -47,6 +59,9 @@ describe("values read well", () => {
     expect(waMoment("2026-12-06T12:00:00Z")).toMatch(/الأحد،? 6 ديسمبر الساعة 3:00/);
     expect(waVisit("2026-12-06", "10:00:00")).toMatch(/^يوم الأحد،? 6 ديسمبر الساعة 10:00/);
     expect(waVisit("2026-12-06", null)).toMatch(/^يوم الأحد،? 6 ديسمبر$/);
+    expect(waDay("2027-06-06")).toMatch(/^الأحد،? 6 يونيو 2027$/);
+    expect(waMonth("2026-11-01")).toBe("نوفمبر 2026");
+    expect(clientTemplate("document_expiry", { doc: "passport", expires: "2026-12-30" })!.values[1]).toBe("جواز السفر");
     // the period follows the contract: 3 days before the change, else two working days
     expect(clientTemplate("stage_done", { accepted_at: "2026-11-01T00:00:00Z", deemed_at: "2026-12-06T12:00:00Z" })!.values[3]).toBe("3 أيام");
     expect(clientTemplate("stage_done", { accepted_at: "2026-12-05T00:00:00Z", deemed_at: "2026-12-06T12:00:00Z" })!.values[3]).toBe("يومي عمل");

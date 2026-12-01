@@ -121,7 +121,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   }
 
   if (!parsed.data.renew) {
-    const { data: open } = await supabase.from("client_portal_links").select("id").eq("contract_id", c.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).limit(1);
+    const { data: open } = await supabase.from("client_portal_links").select("id, wa_sent_at").eq("contract_id", c.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).limit(1);
     if (open?.length) {
       if (c.status === "draft") {
         const { count } = await supabase.from("contract_payments").select("id", { count: "exact", head: true }).eq("contract_id", c.id);
@@ -129,8 +129,9 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
         const { error } = await supabase.from("contracts").update({ status: "sent" }).eq("id", c.id);
         if (error) return fail(error, "send");
       }
-      // the same page: a reminder that the contract waits on it (an accepted one needs no message)
-      const autoSent = c.status === "accepted" ? false : autoWhatsApp(session, cl?.phone, "lc_contract_reminder", [cl?.name ?? "", c.number]);
+      // the same page: «open the link we sent you» only when that link went out from the company's
+      // number (else his chat with it holds no link — the ready button sends from the owner's own)
+      const autoSent = c.status === "accepted" || !open[0].wa_sent_at ? false : await autoWhatsApp(session, cl?.phone, "lc_contract_reminder", [cl?.name ?? "", c.number]);
       return done({ url: null, autoSent });
     }
   }
@@ -154,7 +155,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   // a new page link: the contract to sign, or (accepted) the project's page
-  const autoSent = autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lc_project_link" : "lc_contract_link", [cl?.name ?? "", c.number], `${c.number}/${token}`);
+  const autoSent = await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lc_project_link" : "lc_contract_link", [cl?.name ?? "", c.number], { suffix: `${c.number}/${token}`, tokenHash });
   return done({ url: `${base}/p/${c.number}/${token}`, autoSent });
 }
 

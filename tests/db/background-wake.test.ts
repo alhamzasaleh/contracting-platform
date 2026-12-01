@@ -138,9 +138,21 @@ describe("each sender reserves what it sends (no double push / WhatsApp)", () =>
   });
 
   it("client messages are reserved the same way", async () => {
+    // automatic messages switched on, and the night pause out of the way (the test may run at any hour)
+    await asAdmin((q) => q("update public.organizations set whatsapp_auto = true"));
+    await asAdmin((q) => q("create or replace function private.wa_send_window() returns boolean language sql stable set search_path = '' as $f$ select true $f$"));
     await asAdmin((q) => q("update public.client_messages set claimed_until = null"));
     const first = await claim("claim_client_messages(10)", []);
     expect(first.length).toBeGreaterThan(0);
+    expect(await claim("claim_client_messages(10)", [])).toEqual([]);
+  });
+
+  it("switched off, or older than 3 days: nothing is reserved for sending", async () => {
+    await asAdmin((q) => q("update public.client_messages set claimed_until = null, status = 'queued', attempts = 0"));
+    await asAdmin((q) => q("update public.organizations set whatsapp_auto = false"));
+    expect(await claim("claim_client_messages(10)", [])).toEqual([]);
+    await asAdmin((q) => q("update public.organizations set whatsapp_auto = true"));
+    await asAdmin((q) => q("update public.client_messages set created_at = now() - interval '4 days'"));
     expect(await claim("claim_client_messages(10)", [])).toEqual([]);
   });
 

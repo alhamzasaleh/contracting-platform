@@ -86,7 +86,7 @@ export async function issueMarketerLink(input: unknown): Promise<ActionResult<{ 
   if (error) return fail(error, "link");
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
-  const autoSent = autoWhatsApp(session, m.phone, "lc_partner_account", [m.name, m.number], `${m.number}/${token}`);
+  const autoSent = await autoWhatsApp(session, m.phone, "lc_partner_account", [m.name, m.number], { suffix: `${m.number}/${token}` });
   return done({ url: marketerHref(base, m.number, token), autoSent });
 }
 

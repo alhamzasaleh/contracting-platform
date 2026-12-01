@@ -73,7 +73,16 @@ describe("automatic client messages", () => {
     expect((await msgs()).filter((x) => x.kind === "stage_final")).toHaveLength(1);
   });
 
-  it("a late payment: reminded once per step (3 / 7 / 14 / 30 days)", async () => {
+  it("a late payment: reminded from 7 days, once per step (7 / 14 / 30), never while a transfer receipt waits, never for payments asked before the switch", async () => {
+    // asked for before the switch went on: no reminder
+    await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '8 days' where contract_id = $1 and due_event = 'material_supply'", [contract]));
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    expect((await msgs()).filter((x) => x.kind === "payment_late")).toHaveLength(0);
+    await asAdmin((q) => q("update public.organizations set whatsapp_auto_since = now() - interval '60 days' where id = $1", [org]));
+    // 5 days: not late yet
+    await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '5 days' where contract_id = $1 and due_event = 'material_supply'", [contract]));
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    expect((await msgs()).filter((x) => x.kind === "payment_late")).toHaveLength(0);
     await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '8 days' where contract_id = $1 and due_event = 'material_supply'", [contract]));
     await as("service_role", (q) => q("select public.run_client_reminders()"));
     await as("service_role", (q) => q("select public.run_client_reminders()"));
@@ -84,6 +93,51 @@ describe("automatic client messages", () => {
     await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '15 days' where contract_id = $1 and due_event = 'material_supply'", [contract]));
     await as("service_role", (q) => q("select public.run_client_reminders()"));
     expect((await msgs()).filter((x) => x.kind === "payment_late" && x.params.due_event === "material_supply")).toHaveLength(2);
+  });
+
+  it("a transfer receipt waiting for finance holds the late reminder", async () => {
+    const pay = (await asAdmin((q) => q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and due_event = 'material_supply'", [contract]))).rows[0].id;
+    await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '31 days' where id = $1", [pay]));
+    await asAdmin((q) => q("insert into public.transfer_proofs (organization_id, contract_id, payment_id, amount, transfer_date, file_path, file_type, file_hash, status) values ($1,$2,$3,200,current_date,$4,'image/jpeg',repeat('a',64),'pending')", [org, contract, pay, `${org}/${contract}/11111111-1111-1111-1111-111111111111.jpg`]));
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    expect((await msgs()).filter((x) => x.kind === "payment_late" && String(x.dedupe_key).endsWith(":30"))).toHaveLength(0);
+  });
+
+  it("a stage taken as received → «received» message; the final handover → warranty message", async () => {
+    const s = stages.find((x) => !x.is_final)!;
+    await asAdmin((q) => q("update public.project_stages set status = 'confirmed', confirmed_at = now(), confirmed_name = null where id = $1", [s.id]));
+    expect((await msgs()).filter((x) => x.kind === "stage_received")).toHaveLength(1);
+    const fin = stages.find((x) => x.is_final)!;
+    await asAdmin((q) => q("update public.project_stages set status = 'confirmed', confirmed_at = now(), confirmed_name = 'عبدالله' where id = $1", [fin.id]));
+    const h = (await msgs()).filter((x) => x.kind === "handover_done");
+    expect(h).toHaveLength(1);
+    expect(h[0].params.warranty_end).toBeTruthy();
+  });
+
+  it("a survey visit booked or moved in the app tells the client (once per date and time)", async () => {
+    const id = (await asAdmin((q) => q<{ id: string }>("insert into public.surveys (organization_id, client_id, mode, visit_date, visit_time) values ($1,$2,'rooms', current_date + 2, '10:00') returning id", [org, client]))).rows[0].id;
+    await asAdmin((q) => q("update public.surveys set notes = 'x' where id = $1", [id]));
+    expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(1);
+    await asAdmin((q) => q("update public.surveys set visit_time = '13:00' where id = $1", [id]));
+    expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(2);
+  });
+
+  it("employees: salary paid and iqama expiring reach their own phone", async () => {
+    const emp = (await asAdmin((q) => q<{ id: string }>("insert into public.employees (organization_id, full_name, phone, basic_salary, id_expiry) values ($1,'أحمد','966500006666',4000, current_date + 20) returning id", [org]))).rows[0].id;
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    const d = (await msgs()).filter((x) => x.kind === "document_expiry");
+    expect(d).toHaveLength(1);
+    expect(d[0]).toMatchObject({ phone: "966500006666", params: { doc: "id" } });
+    const run = (await asAdmin((q) => q<{ id: string }>("insert into public.payroll_runs (organization_id, month, status) values ($1, date_trunc('month', current_date)::date, 'approved') returning id", [org]))).rows[0].id;
+    await asAdmin((q) => q("insert into public.payroll_lines (organization_id, run_id, employee_id, full_name, basic) values ($1,$2,$3,'أحمد',4000)", [org, run, emp]));
+    await asAdmin((q) => q("update public.payroll_runs set status = 'paid', paid_on = current_date where id = $1", [run]));
+    expect((await msgs()).filter((x) => x.kind === "salary_paid")).toHaveLength(1);
+  });
+
+  it("a quote / contract reminder only when its link went out from the company's number", async () => {
+    await asAdmin((q) => q("update public.client_portal_links set wa_sent_at = null"));
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    expect((await msgs()).filter((x) => x.kind === "quote_pending" || x.kind === "contract_pending")).toHaveLength(0);
   });
 
   it("a maintenance request from the client page → «received»", async () => {

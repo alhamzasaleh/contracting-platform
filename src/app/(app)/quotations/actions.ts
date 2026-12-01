@@ -326,7 +326,7 @@ export async function sendQuote(input: unknown): Promise<ActionResult<{ url: str
   revalidatePath(`/quotations/${q.number}`);
   // automatic WhatsApp from the company's number (when switched on): the link is only known now
   const cl = (q as unknown as { clients: { name: string; phone: string | null } | null }).clients;
-  const autoSent = autoWhatsApp(session, cl?.phone, "lc_quote_link", [cl?.name ?? "", q.number], `${q.number}/${token}`);
+  const autoSent = await autoWhatsApp(session, cl?.phone, "lc_quote_link", [cl?.name ?? "", q.number], { suffix: `${q.number}/${token}`, tokenHash: hashPortalToken(token) });
   return { ok: true, data: { url: `${base}/p/${q.number}/${token}`, autoSent } };
 }
 

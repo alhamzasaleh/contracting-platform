@@ -11,7 +11,9 @@ import type { WaTemplateName } from "@/lib/whatsapp/templates";
 export type ClientMessageKind =
   | "receipt" | "maintenance_done" | "maintenance_received" | "maintenance_closed" | "maintenance_rejected"
   | "payment_request" | "payment_late" | "transfer_rejected" | "stage_done" | "stage_final" | "measurement" | "addendum"
-  | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid";
+  | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid"
+  | "maintenance_update" | "stage_received" | "handover_done" | "warranty_ending" | "credit_due" | "refund_paid"
+  | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "salary_paid" | "document_expiry";
 
 const c = ar.contract as Record<string, string>;
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -31,6 +33,23 @@ export function waMoment(iso: unknown): string {
   if (Number.isNaN(d.getTime())) return "—";
   return `${dateFmt.format(d)} الساعة ${timeFmt.format(d)}`;
 }
+
+const fullDateFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const monthFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** «الأحد، 6 يونيو 2027» for a calendar day (YYYY-MM-DD). */
+export function waDay(day: unknown): string {
+  const d = s(day).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? fullDateFmt.format(new Date(`${d}T00:00:00Z`)) : "—";
+}
+
+/** «نوفمبر 2026» for a payroll month (YYYY-MM or a date in it). */
+export function waMonth(month: unknown): string {
+  const m = s(month).slice(0, 7);
+  return /^\d{4}-\d{2}$/.test(m) ? monthFmt.format(new Date(`${m}-01T00:00:00Z`)) : "—";
+}
+
+const DOCS: Record<string, string> = { id: "الإقامة", passport: "جواز السفر", insurance: "التأمين الطبي" };
 
 /** «يوم الأحد 6 ديسمبر الساعة 10:00 ص» for a visit day + time (Riyadh), the time only when set. */
 export function waVisit(date: unknown, time: unknown): string {
@@ -62,11 +81,13 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
     case "maintenance_closed":
       return { name: "lc_maintenance_closed", values: [name, s(p.number)] };
     case "maintenance_rejected":
-      return { name: "lc_maintenance_rejected", values: [name, s(p.number)] };
+      return { name: "lc_maintenance_declined", values: [name, s(p.number)] };
+    case "maintenance_update":
+      return { name: "lc_maintenance_update", values: [name, s(p.number), s(p.reply) || "—"] };
     case "payment_request":
-      return { name: "lc_payment_request", values: [name, waPaymentLine(p), s(p.contract), waMoney(p.amount)] };
+      return { name: "lc_payment_due", values: [name, waPaymentLine(p), s(p.contract), waMoney(p.amount)] };
     case "payment_late":
-      return { name: "lc_payment_late", values: [name, waPaymentLine(p), s(p.contract), waMoney(p.amount), s(p.days)] };
+      return { name: "lc_payment_overdue", values: [name, waPaymentLine(p), s(p.contract), waMoney(p.amount), s(p.days)] };
     case "transfer_rejected":
       return { name: "lc_transfer_rejected", values: [name, waMoney(p.amount), s(p.contract), s(p.reason) || "ما وصلنا المبلغ"] };
     case "stage_done":
@@ -85,6 +106,28 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
       return { name: "lc_partner_paid", values: [name, waMoney(p.amount), s(p.contract), s(p.voucher)] };
     case "sub_paid":
       return { name: "lc_sub_paid", values: [name, waMoney(p.amount), s(p.project), s(p.voucher)] };
+    case "stage_received":
+      return { name: "lc_stage_received", values: [name, s(p.stage), s(p.contract)] };
+    case "handover_done":
+      return { name: "lc_handover_done", values: [name, s(p.contract), waDay(p.warranty_end)] };
+    case "warranty_ending":
+      return { name: "lc_warranty_ending", values: [name, s(p.contract), waDay(p.warranty_end)] };
+    case "credit_due":
+      return { name: "lc_credit_due", values: [name, s(p.number), s(p.contract), waMoney(p.amount)] };
+    case "refund_paid":
+      return { name: "lc_refund_paid", values: [name, waMoney(p.amount), s(p.contract)] };
+    case "quote_pending":
+      return { name: "lc_quote_pending", values: [name, s(p.number)] };
+    case "contract_pending":
+      return { name: "lc_contract_reminder", values: [name, s(p.contract)] };
+    case "partner_reward_due":
+      return { name: "lc_partner_reward_due", values: [name, waMoney(p.amount), s(p.contract)] };
+    case "sub_agreement":
+      return { name: "lc_sub_agreement", values: [name, s(p.project)] };
+    case "salary_paid":
+      return { name: "lc_salary_paid", values: [name, waMonth(p.month), waMoney(p.amount)] };
+    case "document_expiry":
+      return { name: "lc_document_expiry", values: [name, DOCS[s(p.doc)] ?? s(p.doc), waDay(p.expires)] };
     default:
       return null;
   }

@@ -4,6 +4,7 @@ import { clientTemplate } from "@/lib/whatsapp/client-messages";
 import { sendTemplate, sendWhatsApp, whatsappConfigured } from "@/lib/notifications/whatsapp";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { drainQueue, RetryLater } from "@/lib/notifications/drain";
+import { retryPlan } from "@/lib/whatsapp/retry";
 import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
 
 /**
@@ -15,12 +16,14 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
   try {
     const admin = createAdminClient();
     const save = async (table: "notification_deliveries" | "client_messages", id: string, ok: boolean, attempts: number, error?: string) => {
+      const retry = retryPlan(attempts, error);
       const { error: e } = await admin
         .from(table)
         .update(
           ok
             ? { status: "sent", sent_at: new Date().toISOString(), attempts: attempts + 1, claimed_until: null }
-            : { status: attempts + 1 >= 5 ? "failed" : "queued", attempts: attempts + 1, last_error: error ?? "failed", claimed_until: null },
+            : // the next try waits (claimed_until in the future): never five tries in one run
+              { status: retry.failed ? "failed" : "queued", attempts: retry.attempts, last_error: error ?? "failed", claimed_until: retry.next },
         )
         .eq("id", id);
       if (e) console.error("[whatsapp] status not saved", { code: e.code });
