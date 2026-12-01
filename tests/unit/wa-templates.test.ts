@@ -28,10 +28,10 @@ describe("WhatsApp templates follow Meta's rules", () => {
 
   it("every client-facing need has a template", () => {
     for (const n of [
-      "lc_survey_booked", "lc_request_declined", "lc_quote_link", "lc_quote_reminder", "lc_contract_link", "lc_contract_reminder", "lc_project_link",
+      "lc_survey_booked", "lc_request_declined", "lc_quote_link", "lc_quote_pending", "lc_contract_link", "lc_contract_reminder", "lc_project_link",
       "lc_payment_request", "lc_payment_late", "lc_invoice", "lc_receipt", "lc_transfer_rejected", "lc_stage_done", "lc_stage_final", "lc_measurement",
-      "lc_addendum", "lc_maintenance_received", "lc_maintenance_done", "lc_maintenance_closed", "lc_maintenance_rejected", "lc_partner_link",
-      "lc_partner_paid", "lc_sub_link", "lc_sub_paid", "lc_staff_alert",
+      "lc_addendum", "lc_maintenance_received", "lc_maintenance_done", "lc_maintenance_closed", "lc_maintenance_rejected", "lc_partner_account",
+      "lc_partner_paid", "lc_sub_account", "lc_sub_paid", "lc_system_alert",
     ]) expect(WA_TEMPLATE_NAMES).toContain(n);
   });
 });

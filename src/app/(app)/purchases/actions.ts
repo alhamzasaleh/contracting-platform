@@ -460,7 +460,7 @@ export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   revalidatePath("/purchases", "layout");
-  const autoSent = autoWhatsApp(session, s.phone, "lc_sub_link", [s.name], `${s.number}/${token}`);
+  const autoSent = autoWhatsApp(session, s.phone, "lc_sub_account", [s.name, s.number], `${s.number}/${token}`);
   return { ok: true, data: { url: `${base}/s/${s.number}/${token}`, autoSent } };
 }
 

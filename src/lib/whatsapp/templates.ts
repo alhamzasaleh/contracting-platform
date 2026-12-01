@@ -33,8 +33,9 @@ export const WA_TEMPLATES = {
     examples: ["محمد", "Q-2026-001"],
     button: { text: "عرض السعر", path: "p", example: "Q-2026-001/AbCdEfGhIjKlMnOp" },
   },
-  lc_quote_reminder: {
-    body: "مرحباً {{1}}، عرض السعر رقم {{2}} بانتظار ردّك. افتحه من الرابط اللي أرسلناه لك سابقاً في هذه المحادثة.",
+  // Meta classed a plain «waiting for your reply» as marketing: worded as the update on his own request
+  lc_quote_pending: {
+    body: "مرحباً {{1}}، بخصوص طلبك لدينا: عرض السعر رقم {{2}} صادر لك وما وصلنا ردّك عليه للحين. تجده في الرابط المرسل لك سابقاً في هذه المحادثة.",
     examples: ["محمد", "Q-2026-001"],
   },
   lc_contract_link: {
@@ -107,27 +108,27 @@ export const WA_TEMPLATES = {
     examples: ["محمد", "MR-2026-001"],
   },
   // --- success partners and subcontractors
-  lc_partner_link: {
-    body: "أهلاً {{1}}، هذه صفحتك عندنا تتابع فيها عملاءك ومكافآتك من الزر تحت. شكراً لثقتك.",
-    examples: ["خالد"],
-    button: { text: "صفحتك", path: "m", example: "MK-2026-001/AbCdEfGhIjKlMnOp" },
+  lc_partner_account: {
+    body: "أهلاً {{1}}، تم تحديث رابط حسابك رقم {{2}} لدينا. منه تتابع العملاء المسجّلين باسمك وحالة مكافآتك، ويفتح من الزر تحت.",
+    examples: ["خالد", "MK-2026-001"],
+    button: { text: "حسابك", path: "m", example: "MK-2026-001/AbCdEfGhIjKlMnOp" },
   },
   lc_partner_paid: {
     body: "أهلاً {{1}}، صُرفت مكافأتك {{2}} عن العقد {{3}}، وسند الصرف رقم {{4}} في صفحتك. شكراً لك.",
     examples: ["خالد", "1,500.00 ر.س", "C-2026-001", "PV-2026-001"],
   },
-  lc_sub_link: {
-    body: "أهلاً {{1}}، هذه صفحتك عندنا تتابع فيها شغلك ودفعاتك وكشف حسابك من الزر تحت.",
-    examples: ["أبو فهد"],
-    button: { text: "صفحتك", path: "s", example: "SC-2026-001/AbCdEfGhIjKlMnOp" },
+  lc_sub_account: {
+    body: "أهلاً {{1}}، تم تحديث رابط حسابك رقم {{2}} لدينا. منه تتابع أعمالك المسجّلة ودفعاتك وكشف حسابك، ويفتح من الزر تحت.",
+    examples: ["أبو فهد", "SC-2026-001"],
+    button: { text: "حسابك", path: "s", example: "SC-2026-001/AbCdEfGhIjKlMnOp" },
   },
   lc_sub_paid: {
     body: "أهلاً {{1}}، انصرف لك {{2}} عن المشروع {{3}}، وسند الصرف رقم {{4}} في صفحتك. شكراً لك.",
     examples: ["أبو فهد", "8,000.00 ر.س", "C-2026-001", "SP-2026-001"],
   },
   // --- staff
-  lc_staff_alert: {
-    body: "تنبيه من نظام Last Coat: {{1}}. افتح النظام للتفاصيل.",
+  lc_system_alert: {
+    body: "تنبيه تشغيلي لحسابك في نظام Last Coat: {{1}}. افتح النظام لمراجعة التفاصيل واتخاذ الإجراء.",
     examples: ["العميل أكّد استلام مرحلة «تقفيل ألواح الجبس» في C-2026-001"],
   },
 } satisfies Record<string, WaTemplate>;

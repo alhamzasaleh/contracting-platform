@@ -35,7 +35,7 @@ export async function sendTemplate(phone: string, name: WaTemplateName, values: 
 }
 
 /** A staff alert: the notification's own text inside the «system alert» template. */
-export const sendWhatsApp = (phone: string, text: string) => sendTemplate(phone, "lc_staff_alert", [text]);
+export const sendWhatsApp = (phone: string, text: string) => sendTemplate(phone, "lc_system_alert", [text]);
 
 /** Sign-in codes go through a separate AUTHENTICATION template (copy-code button). */
 export const whatsappOtpConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_OTP_TEMPLATE);
