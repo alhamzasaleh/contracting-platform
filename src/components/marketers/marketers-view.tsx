@@ -1,4 +1,5 @@
 "use client";
+import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { Check, Copy, Handshake, Link2, Plus, Printer, Send, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -209,6 +210,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
 
 /** His own page: the address is shown once (only its hash is stored); WhatsApp from the owner's number. */
 function PartnerLink({ m, orgName, actions }: { m: MarketerView; orgName: string; actions?: MarketersActions }) {
+  const autoToast = useAutoSentToast();
   const t = useTranslations("marketers");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -255,6 +257,7 @@ function PartnerLink({ m, orgName, actions }: { m: MarketerView; orgName: string
                   setUrl(r.data.url);
                   setCopied(false);
                 }
+                autoToast(r);
               },
             })
           }

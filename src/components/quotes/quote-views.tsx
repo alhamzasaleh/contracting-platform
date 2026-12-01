@@ -1,4 +1,5 @@
 "use client";
+import { useAutoSentToast } from "@/lib/client/wa-auto";
 import type { MarketerChoice } from "@/lib/data/marketers";
 import { DocNo } from "@/components/doc-no";
 import { Check, CheckCircle2, ClipboardList, Grid3x3, Copy, FileSignature, FileText, Link2, MessageSquare, Pencil, Printer, Send, ShieldAlert, XCircle } from "lucide-react";
@@ -556,6 +557,7 @@ function QuoteClientPage({
   send?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
   revoke?: (i: Record<string, unknown>) => Promise<ActionResult>;
 }) {
+  const autoToast = useAutoSentToast();
   const t = useTranslations("quotes");
   const tw = useTranslations("wa");
   const { fmt } = useFormatter();
@@ -611,6 +613,7 @@ function QuoteClientPage({
                     setUrl(r.data.url);
                     setCopied(false);
                   }
+                  autoToast(r);
                 },
               })
             }

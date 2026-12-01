@@ -1,4 +1,5 @@
 "use client";
+import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { RewardLine } from "@/components/marketers/reward-line";
 import { DocNo } from "@/components/doc-no";
 import { Wallet, AlertTriangle, CalendarClock, CalendarDays, Check, ClipboardList, Grid3x3, Copy, FileSignature, HardHat, Link2, MessageCircle, Pencil, Plus, Printer, Ruler, Send, ShoppingCart, Trash2, Wrench, XCircle, IdCard } from "lucide-react";
@@ -311,6 +312,7 @@ export function ContractView({
   hasTransferAccount?: boolean;
   base?: string;
 }) {
+  const autoToast = useAutoSentToast();
   const ts = useTranslations("schedule");
   const tms = useTranslations("measure");
   const t = useTranslations("contract");
@@ -539,6 +541,7 @@ export function ContractView({
                         setUrl(r.data.url);
                         setCopied(false);
                       }
+                      autoToast(r);
                     },
                   })
                 }

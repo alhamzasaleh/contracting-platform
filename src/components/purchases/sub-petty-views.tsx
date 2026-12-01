@@ -1,4 +1,5 @@
 "use client";
+import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Link2, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
@@ -54,6 +55,7 @@ function SubAccount({ own, all }: { own: SubAgreementView[]; all: boolean }) {
 
 /** His own page: the address is shown once (only its hash is stored); WhatsApp from the owner's number. */
 function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][number]; link: { expires_at: string } | null; orgName: string; actions?: SubActions }) {
+  const autoToast = useAutoSentToast();
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -100,6 +102,7 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
                   setUrl(r.data.url);
                   setCopied(false);
                 }
+                autoToast(r);
               },
             })
           }

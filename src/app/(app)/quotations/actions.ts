@@ -1,4 +1,5 @@
 "use server";
+import { autoWhatsApp } from "@/lib/whatsapp/send";
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -304,13 +305,13 @@ export async function setQuoteOptions(input: unknown): Promise<ActionResult> {
  * the quote's earlier links are revoked. When a contract is made from the quote the same link
  * follows the contract (database trigger), so the client keeps one address.
  */
-export async function sendQuote(input: unknown): Promise<ActionResult<{ url: string }>> {
+export async function sendQuote(input: unknown): Promise<ActionResult<{ url: string; autoSent?: boolean }>> {
   const session = await getSession();
   if (!can(session, "quotes.manage")) return { ok: false, error: "noAccess" };
   const parsed = z.object({ id }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, status").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: q } = await supabase.from("quotes").select("id, number, status, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!q) return { ok: false, error: "invalid" };
   if (q.status !== "issued") return { ok: false, error: "quoteNotIssued" };
   const token = newPortalToken();
@@ -323,7 +324,10 @@ export async function sendQuote(input: unknown): Promise<ActionResult<{ url: str
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   revalidatePath(`/quotations/${q.number}`);
-  return { ok: true, data: { url: `${base}/p/${q.number}/${token}` } };
+  // automatic WhatsApp from the company's number (when switched on): the link is only known now
+  const cl = (q as unknown as { clients: { name: string; phone: string | null } | null }).clients;
+  const autoSent = autoWhatsApp(session, cl?.phone, "lc_quote_link", [cl?.name ?? "", q.number], `${q.number}/${token}`);
+  return { ok: true, data: { url: `${base}/p/${q.number}/${token}`, autoSent } };
 }
 
 /** Revokes the quote's open client-page link (before a contract takes it over). */

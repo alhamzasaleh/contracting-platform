@@ -30,6 +30,9 @@ export async function GET(req: Request) {
   const { error: priceError } = await admin.rpc("run_price_reminders");
   if (priceError) console.error("[cron] price reminders failed", { code: priceError.code });
   // transfer receipts from client pages still waiting for finance (1, 3, 7 days)
+  // clients whose payment is late: one WhatsApp reminder per step (3 / 7 / 14 / 30 days)
+  const { error: clientError } = await admin.rpc("run_client_reminders");
+  if (clientError) console.error("[cron] client reminders failed", { code: clientError.code });
   const { error: transferError } = await admin.rpc("run_transfer_reminders");
   if (transferError) console.error("[cron] transfer reminders failed", { code: transferError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue

@@ -1,4 +1,5 @@
 "use server";
+import { autoWhatsApp } from "@/lib/whatsapp/send";
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -72,20 +73,21 @@ export async function saveMarketer(input: unknown): Promise<ActionResult<{ numbe
 }
 
 /** A new page link for the partner, shown ONCE (only its hash is stored); older links stop working. */
-export async function issueMarketerLink(input: unknown): Promise<ActionResult<{ url: string }>> {
+export async function issueMarketerLink(input: unknown): Promise<ActionResult<{ url: string; autoSent?: boolean }>> {
   const session = await getSession();
   if (!can(session, "marketers.manage")) return { ok: false, error: "noAccess" };
   const parsed = z.object({ id }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: m } = await supabase.from("marketers").select("id, number").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: m } = await supabase.from("marketers").select("id, number, name, phone").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!m) return { ok: false, error: "invalid" };
   const token = newPortalToken();
   const { error } = await supabase.rpc("issue_marketer_link", { p_marketer: m.id, p_token_hash: hashPortalToken(token) });
   if (error) return fail(error, "link");
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
-  return done({ url: marketerHref(base, m.number, token) });
+  const autoSent = autoWhatsApp(session, m.phone, "lc_partner_link", [m.name], `${m.number}/${token}`);
+  return done({ url: marketerHref(base, m.number, token), autoSent });
 }
 
 export async function revokeMarketerLinks(input: unknown): Promise<ActionResult> {

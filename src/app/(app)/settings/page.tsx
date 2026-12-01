@@ -2,7 +2,9 @@ import { CompanyForm } from "@/components/settings/company-form";
 import { SiteServicesCard } from "@/components/settings/site-services";
 import { createClient } from "@/lib/supabase/server";
 import { can, getSession } from "@/lib/auth/session";
-import { saveSiteServices, updateCompany } from "./actions";
+import { WhatsAppAutoCard } from "@/components/settings/whatsapp-auto";
+import { whatsappConfigured } from "@/lib/notifications/whatsapp";
+import { saveSiteServices, saveWhatsappAuto, updateCompany } from "./actions";
 
 export default async function CompanySettingsPage() {
   const session = await getSession();
@@ -40,6 +42,7 @@ export default async function CompanySettingsPage() {
           bank_iban: o.bank_iban,
         }}
       />
+      <WhatsAppAutoCard on={o.whatsapp_auto === true} connected={whatsappConfigured()} canEdit={canEdit} onSave={canEdit ? saveWhatsappAuto : undefined} />
       {(services ?? []).length > 0 && (
         <SiteServicesCard
           services={(services ?? []).map((s) => ({

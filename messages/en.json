@@ -4127,5 +4127,21 @@
     "rejectedLine": "Receipt {amount} not confirmed — {reason}",
     "flag_other_currency": "Not in riyals",
     "flag_duplicate_file": "Same file as an earlier receipt"
+  },
+  "waAuto": {
+    "title": "Automatic WhatsApp messages",
+    "connected": "Company number connected",
+    "notConnected": "Company number not connected",
+    "hint": "The system itself sends messages to clients, success partners and subcontractors from the company’s WhatsApp number, on time.",
+    "switch": "Send messages automatically",
+    "covers": "Covers: survey bookings, quote and contract links, payment requests and late reminders, receipt vouchers, stages and their deadline, measurement sheets, additional works, maintenance, and reward / payment vouchers.",
+    "buttonsStay": "The «send from my WhatsApp» buttons stay on every page if you want to send from your own number.",
+    "approval": "Switch it on once Meta approves the templates — a message whose template isn’t approved yet doesn’t go out and is retried later.",
+    "notConnectedHint": "The company’s WhatsApp number isn’t connected to the site, so this can’t be switched on.",
+    "savedOn": "Automatic messages are on",
+    "savedOff": "Automatic messages are off",
+    "error": "Not saved, try again",
+    "previewOnly": "Preview only",
+    "sent": "Sent automatically on WhatsApp from the company’s number"
   }
 }

@@ -1,34 +1,41 @@
 import "server-only";
 import { whatsappOtpPayload } from "./whatsapp-payload";
 
-/**
- * WhatsApp Business Cloud API sender (§3.18). Active only when the account is
- * connected: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_TEMPLATE
- * (an approved template with one body parameter) in the server environment.
- */
-export const whatsappConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_TEMPLATE);
+import { templateMessage, type WaTemplateName } from "@/lib/whatsapp/templates";
 
-export async function sendWhatsApp(phone: string, text: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * WhatsApp Business Cloud API sender (§3.18). Active only when the company's number is connected:
+ * WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID in the server environment. Every message is one of
+ * the approved templates in src/lib/whatsapp/templates.ts.
+ */
+export const whatsappConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+
+/** Send template `name` (values in order; `link` = the button's number/token, never logged). */
+export async function sendTemplate(phone: string, name: WaTemplateName, values: readonly string[], link?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!whatsappConfigured()) return { ok: false, error: "not_configured" };
+  let body: string;
+  try {
+    body = JSON.stringify(templateMessage(phone, name, values, link));
+  } catch {
+    return { ok: false, error: "bad_values" };
+  }
   const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID!)}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: phone,
-      type: "template",
-      template: {
-        name: process.env.WHATSAPP_TEMPLATE,
-        language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "ar" },
-        components: [{ type: "body", parameters: [{ type: "text", text: text.slice(0, 900) }] }],
-      },
-    }),
+    body,
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
   if (!res) return { ok: false, error: "network" };
-  if (!res.ok) return { ok: false, error: `http_${res.status}` };
+  if (!res.ok) {
+    // Meta's error code only (e.g. 132001 = template not approved yet) — never the message body
+    const code = await res.json().then((j: { error?: { code?: number } }) => j?.error?.code).catch(() => undefined);
+    return { ok: false, error: `http_${res.status}${code ? `_${code}` : ""}` };
+  }
   return { ok: true };
 }
+
+/** A staff alert: the notification's own text inside the «system alert» template. */
+export const sendWhatsApp = (phone: string, text: string) => sendTemplate(phone, "lc_staff_alert", [text]);
 
 /** Sign-in codes go through a separate AUTHENTICATION template (copy-code button). */
 export const whatsappOtpConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_OTP_TEMPLATE);

@@ -1,6 +1,7 @@
 import "server-only";
-import { clientMessageText, whatsappText } from "@/lib/notifications";
-import { sendWhatsApp, whatsappConfigured } from "@/lib/notifications/whatsapp";
+import { whatsappText } from "@/lib/notifications";
+import { clientTemplate } from "@/lib/whatsapp/client-messages";
+import { sendTemplate, sendWhatsApp, whatsappConfigured } from "@/lib/notifications/whatsapp";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { drainQueue, RetryLater } from "@/lib/notifications/drain";
 import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
@@ -39,7 +40,7 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         await save("notification_deliveries", d.id, r.ok, d.attempts, r.ok ? undefined : r.error);
       },
     });
-    // messages to clients (receipt issued, maintenance done)
+    // messages to clients, success partners and subcontractors: each kind is its own approved template
     await drainQueue<ClientMessageRow>({
       total: limit,
       claim: async (n) => (await admin.rpc("claim_client_messages", { p_limit: n })).data ?? null,
@@ -47,7 +48,9 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         await admin.from("client_messages").update({ claimed_until: null }).in("id", ids);
       },
       handle: async (m) => {
-        const r = await sendWhatsApp(m.phone, clientMessageText(m.kind, (m.params ?? {}) as Record<string, unknown>));
+        const t = clientTemplate(m.kind, (m.params ?? {}) as Record<string, unknown>);
+        if (!t) return save("client_messages", m.id, false, 4, "unknown_kind");
+        const r = await sendTemplate(m.phone, t.name, t.values);
         await save("client_messages", m.id, r.ok, m.attempts, r.ok ? undefined : r.error);
       },
     });

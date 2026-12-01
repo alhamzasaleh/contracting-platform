@@ -1,0 +1,106 @@
+import { createHash } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
+
+/**
+ * Owner, Dec 2026: «everything automatic». Each event queues one client message (the app sends it as
+ * its WhatsApp template) — only while the company switched automatic messages on, never twice.
+ */
+let owner: string;
+let org: string, contract: string, client: string;
+let stages: { id: string; is_final: boolean; payment_event: string | null }[] = [];
+const year = new Date().getFullYear();
+const TOKEN = "tok_" + "w".repeat(40);
+const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
+const msgs = () =>
+  asAdmin(async (q) => (await q<{ kind: string; phone: string; params: Record<string, unknown>; dedupe_key: string | null }>("select kind, phone, params, dedupe_key from public.client_messages where organization_id = $1 order by created_at, kind", [org])).rows);
+
+beforeAll(async () => {
+  await resetDatabase();
+  owner = await createUser("966500005001");
+  org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org A') as id")).rows[0].id);
+  await as({ userId: owner }, async (q) => {
+    await q("select public.seed_starter_catalogue($1)", [org]);
+    client = (await q<{ id: string }>("insert into public.clients (organization_id, phone, name, id_number) values ($1,'966500007777','عبدالله','1000000008') returning id", [org])).rows[0].id;
+    const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
+    await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',1000,1000)", [org, quote]);
+    await q("select public.issue_quote($1, null)", [quote]);
+    contract = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date,10,1000,'sent') returning id", [org, quote, client])).rows[0].id;
+    await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'الأولى',40,400,'signing'),($1,$2,2,'مواد',20,200,'material_supply'),($1,$2,3,'الألواح',20,200,'board_closing'),($1,$2,4,'التسليم',20,200,'handover')", [org, contract]);
+    await q("insert into public.client_portal_links (organization_id, contract_id, token_hash, expires_at) values ($1,$2,$3, now() + interval '30 days')", [org, contract, hash(TOKEN)]);
+  });
+});
+afterAll(closePool);
+
+describe("automatic client messages", () => {
+  it("nothing is queued while the company hasn't switched them on", async () => {
+    await as("service_role", (q) => q("select public.portal_accept($1,$2,'عبدالله',null,'1.1.1.1','x')", [`C-${year}-001`, TOKEN]));
+    stages = (await asAdmin((q) => q<{ id: string; is_final: boolean; payment_event: string | null }>("select id, is_final, payment_event from public.project_stages where contract_id = $1 order by seq", [contract]))).rows;
+    // the signing payment was asked for on acceptance — but automatic messages are off
+    expect(await msgs()).toEqual([]);
+  });
+
+  it("only settings.manage switches it on", async () => {
+    const viewer = await createUser("966500005002");
+    await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, viewer]));
+    await as({ userId: viewer }, (q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org]));
+    const r = await asAdmin((q) => q<{ on: boolean }>("select whatsapp_auto as on from public.organizations where id = $1", [org]));
+    expect(r.rows[0].on).toBe(false);
+    await as({ userId: owner }, (q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org]));
+  });
+
+  it("a payment asked for → one message with what is left to pay", async () => {
+    const id = (await asAdmin((q) => q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and due_event = 'material_supply'", [contract]))).rows[0].id;
+    await as({ userId: owner }, (q) => q("select public.request_contract_payment($1)", [id]));
+    const m = (await msgs()).filter((x) => x.kind === "payment_request");
+    expect(m).toHaveLength(1);
+    expect(m[0]).toMatchObject({ phone: "966500007777", dedupe_key: `pay:${id}` });
+    expect(m[0].params).toMatchObject({ name: "عبدالله", contract: `C-${year}-001`, label: "مواد", due_event: "material_supply", amount: 200 });
+  });
+
+  it("a stage sent → its message with the deadline; sending again = a new notice; the final one asks for the signature", async () => {
+    const s = stages.find((x) => !x.is_final)!;
+    await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, sent_at = now() where id = $1", [s.id]));
+    let m = (await msgs()).filter((x) => x.kind === "stage_done");
+    expect(m).toHaveLength(1);
+    expect(m[0].params.deemed_at).toBeTruthy();
+    await asAdmin((q) => q("update public.project_stages set sent_at = sent_at - interval '1 hour' where id = $1", [s.id]));
+    await as({ userId: owner }, (q) => q("update public.project_stages set sent_at = now() where id = $1", [s.id]));
+    m = (await msgs()).filter((x) => x.kind === "stage_done");
+    expect(m).toHaveLength(2);
+    const fin = stages.find((x) => x.is_final)!;
+    await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100 where id = $1", [fin.id]));
+    expect((await msgs()).filter((x) => x.kind === "stage_final")).toHaveLength(1);
+  });
+
+  it("a late payment: reminded once per step (3 / 7 / 14 / 30 days)", async () => {
+    await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '8 days' where contract_id = $1 and due_event = 'material_supply'", [contract]));
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    const late = (await msgs()).filter((x) => x.kind === "payment_late" && x.params.due_event === "material_supply");
+    expect(late).toHaveLength(1);
+    expect(late[0].dedupe_key).toMatch(/:7$/);
+    expect(late[0].params.days).toBe(8);
+    await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '15 days' where contract_id = $1 and due_event = 'material_supply'", [contract]));
+    await as("service_role", (q) => q("select public.run_client_reminders()"));
+    expect((await msgs()).filter((x) => x.kind === "payment_late" && x.params.due_event === "material_supply")).toHaveLength(2);
+  });
+
+  it("a maintenance request from the client page → «received»", async () => {
+    await asAdmin((q) => q("insert into public.maintenance_requests (organization_id, contract_id, body, source) values ($1,$2,'تشقق بسيط','client')", [org, contract]));
+    expect((await msgs()).filter((x) => x.kind === "maintenance_received")).toHaveLength(1);
+  });
+
+  it("users can't read or write the queue; only the server runs the reminders", async () => {
+    await expectDenied(as({ userId: owner }, (q) => q("select count(*) from public.client_messages")), /permission denied/);
+    await expectDenied(as({ userId: owner }, (q) => q("insert into public.client_messages (organization_id, phone, kind) values ($1,'966500000000','receipt')", [org])));
+    await expectDenied(as({ userId: owner }, (q) => q("select public.run_client_reminders()")));
+  });
+
+  it("switched off again: nothing more is queued", async () => {
+    await as({ userId: owner }, (q) => q("update public.organizations set whatsapp_auto = false where id = $1", [org]));
+    const before = (await msgs()).length;
+    await asAdmin((q) => q("insert into public.maintenance_requests (organization_id, contract_id, body, source) values ($1,$2,'طلب ثاني','client')", [org, contract]));
+    expect((await msgs()).length).toBe(before);
+  });
+});

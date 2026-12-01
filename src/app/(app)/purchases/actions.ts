@@ -1,4 +1,5 @@
 "use server";
+import { autoWhatsApp } from "@/lib/whatsapp/send";
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -442,13 +443,13 @@ export async function recordPurchasePayment(input: unknown): Promise<ActionResul
 }
 
 /** A subcontractor's own page (purchases.manage): a new link (the token is shown once), the older one revoked. */
-export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: string }>> {
+export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: string; autoSent?: boolean }>> {
   const session = await getSession();
   if (!can(session, "purchases.manage")) return { ok: false, error: "noAccess" };
   const parsed = z.object({ id: z.uuid() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: s } = await supabase.from("subcontractors").select("id, number").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: s } = await supabase.from("subcontractors").select("id, number, name, phone").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!s) return { ok: false, error: "invalid" };
   const token = newPortalToken();
   const { error } = await supabase.rpc("issue_subcontractor_link", { p_sub: s.id, p_token_hash: hashPortalToken(token) });
@@ -459,7 +460,8 @@ export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   revalidatePath("/purchases", "layout");
-  return { ok: true, data: { url: `${base}/s/${s.number}/${token}` } };
+  const autoSent = autoWhatsApp(session, s.phone, "lc_sub_link", [s.name], `${s.number}/${token}`);
+  return { ok: true, data: { url: `${base}/s/${s.number}/${token}`, autoSent } };
 }
 
 export async function revokeSubLinks(input: unknown): Promise<ActionResult> {

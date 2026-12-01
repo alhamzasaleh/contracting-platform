@@ -17,6 +17,8 @@ beforeAll(async () => {
   viewer = await createUser("966500001703");
   ownerB = await createUser("966500001704");
   org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org A') as id")).rows[0].id);
+  // automatic WhatsApp messages are switched on for this company (Settings → Company)
+  await asAdmin((q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org]));
   await asAdmin((q) => q("update private.platform_settings set allow_self_signup = true"));
   await as({ userId: ownerB }, (q) => q("select public.create_organization('Org B')"));
   await asAdmin((q) => q("update private.platform_settings set allow_self_signup = false"));
@@ -37,7 +39,7 @@ afterAll(closePool);
 describe("receipt message to the client", () => {
   it("a receipt queues a WhatsApp message to the client's phone (server-only outbox)", async () => {
     await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 2500, 'transfer', null)", [pay1]));
-    const m = await asAdmin((q) => q<{ phone: string; kind: string; params: { number: string; amount: number; contract: string } }>("select phone, kind, params from public.client_messages"));
+    const m = await asAdmin((q) => q<{ phone: string; kind: string; params: { number: string; amount: number; contract: string } }>("select phone, kind, params from public.client_messages where kind = 'receipt'"));
     expect(m.rows).toHaveLength(1);
     expect(m.rows[0]).toMatchObject({ phone: "966511112222", kind: "receipt" });
     expect(m.rows[0].params.contract).toBe(C);

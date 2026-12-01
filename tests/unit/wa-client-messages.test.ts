@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { clientTemplate, waMoney, waMoment, waPaymentLine, waVisit } from "@/lib/whatsapp/client-messages";
+import { WA_TEMPLATES } from "@/lib/whatsapp/templates";
+
+/** Every kind the database queues becomes its approved template with the right number of values. */
+const KINDS: [string, Record<string, unknown>][] = [
+  ["receipt", { number: "RV-2026-001", amount: 400, label: "الأولى", contract: "C-2026-001" }],
+  ["maintenance_done", { number: "MR-2026-001" }],
+  ["maintenance_received", { number: "MR-2026-001" }],
+  ["maintenance_closed", { number: "MR-2026-001" }],
+  ["maintenance_rejected", { number: "MR-2026-001" }],
+  ["payment_request", { label: "الثانية", due_event: "board_closing", amount: 200, contract: "C-2026-001" }],
+  ["payment_late", { label: "الثانية", due_event: "board_closing", amount: 200, contract: "C-2026-001", days: 8 }],
+  ["transfer_rejected", { amount: 200, contract: "C-2026-001", reason: "ما وصل" }],
+  ["stage_done", { stage: "تقفيل الألواح", contract: "C-2026-001", deemed_at: "2026-12-06T12:00:00Z", accepted_at: "2026-12-02T10:00:00Z" }],
+  ["stage_final", { stage: "التسليم", contract: "C-2026-001" }],
+  ["measurement", { number: "MS-2026-001", contract: "C-2026-001" }],
+  ["addendum", { number: "AD-2026-001", title: "سقف", amount: 4500 }],
+  ["survey_booked", { date: "2026-12-06", time: "10:00:00" }],
+  ["request_declined", {}],
+  ["partner_paid", { amount: 1500, contract: "C-2026-001", voucher: "PV-2026-001" }],
+  ["sub_paid", { amount: 8000, project: "C-2026-001", voucher: "SP-2026-001" }],
+];
+
+describe("clientTemplate", () => {
+  for (const [kind, params] of KINDS) {
+    it(kind, () => {
+      const t = clientTemplate(kind, { name: "محمد", ...params });
+      expect(t).not.toBeNull();
+      expect(t!.values).toHaveLength(WA_TEMPLATES[t!.name].examples.length);
+      expect(t!.values[0]).toBe("محمد");
+      expect(t!.values.every((v) => v.trim().length > 0)).toBe(true);
+    });
+  }
+  it("an unknown kind sends nothing", () => expect(clientTemplate("nope", {})).toBeNull());
+  it("a missing name still greets", () => expect(clientTemplate("request_declined", {})!.values[0]).toBe("عميلنا"));
+});
+
+describe("values read well", () => {
+  it("money, payment lines, deadlines and visits", () => {
+    expect(waMoney(12000)).toBe("12,000.00 ر.س");
+    expect(waPaymentLine({ label: "الثانية", due_event: "board_closing" })).toBe("الثانية — عند استلام مرحلة تقفيل ألواح الجبس");
+    expect(waPaymentLine({ label: "عند توقيع العقد", due_event: "signing" })).toBe("عند توقيع العقد");
+    expect(waPaymentLine({ label: "بعد الأبواب", due_event: "custom" })).toBe("بعد الأبواب");
+    expect(waPaymentLine({ addendum: "AD-2026-001", title: "سقف" })).toBe("ملحق الأعمال الإضافية AD-2026-001 — سقف");
+    expect(waPaymentLine({ pay_kind: "measurement", label: "x" })).toBe("تسوية الأمتار");
+    expect(waMoment("2026-12-06T12:00:00Z")).toMatch(/الأحد،? 6 ديسمبر الساعة 3:00/);
+    expect(waVisit("2026-12-06", "10:00:00")).toMatch(/^يوم الأحد،? 6 ديسمبر الساعة 10:00/);
+    expect(waVisit("2026-12-06", null)).toMatch(/^يوم الأحد،? 6 ديسمبر$/);
+    // the period follows the contract: 3 days before the change, else two working days
+    expect(clientTemplate("stage_done", { accepted_at: "2026-11-01T00:00:00Z", deemed_at: "2026-12-06T12:00:00Z" })!.values[3]).toBe("3 أيام");
+    expect(clientTemplate("stage_done", { accepted_at: "2026-12-05T00:00:00Z", deemed_at: "2026-12-06T12:00:00Z" })!.values[3]).toBe("يومي عمل");
+  });
+});

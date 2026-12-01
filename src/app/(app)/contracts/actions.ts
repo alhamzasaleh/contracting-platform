@@ -1,4 +1,5 @@
 "use server";
+import { autoWhatsApp } from "@/lib/whatsapp/send";
 
 import { hashPortalToken, newPortalToken } from "@/lib/portal-token";
 import { headers } from "next/headers";
@@ -104,14 +105,15 @@ export async function saveContract(input: unknown): Promise<ActionResult<{ numbe
  * Otherwise, or with `renew`, a new link is issued: a random token shown ONCE (only its hash is
  * stored), older links revoked. Marks a draft contract as sent.
  */
-export async function sendContract(input: unknown): Promise<ActionResult<{ url: string | null }>> {
+export async function sendContract(input: unknown): Promise<ActionResult<{ url: string | null; autoSent?: boolean }>> {
   const session = await getSession();
   if (!can(session, "quotes.manage")) return { ok: false, error: "noAccess" };
   const parsed = z.object({ id, renew: z.boolean().optional() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: c } = await supabase.from("contracts").select("id, number, status, start_date, duration_days, warranty_months").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: c } = await supabase.from("contracts").select("id, number, status, start_date, duration_days, warranty_months, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!c || c.status === "cancelled") return { ok: false, error: "invalid" };
+  const cl = (c as unknown as { clients: { name: string; phone: string | null } | null }).clients;
   // the client page closes when the warranty ends: no new link after that (the database enforces it too)
   if (c.status === "accepted") {
     const end = await loadWarrantyEnd(session, c.id);
@@ -127,7 +129,9 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
         const { error } = await supabase.from("contracts").update({ status: "sent" }).eq("id", c.id);
         if (error) return fail(error, "send");
       }
-      return done({ url: null });
+      // the same page: a reminder that the contract waits on it (an accepted one needs no message)
+      const autoSent = c.status === "accepted" ? false : autoWhatsApp(session, cl?.phone, "lc_contract_reminder", [cl?.name ?? "", c.number]);
+      return done({ url: null, autoSent });
     }
   }
 
@@ -149,7 +153,9 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   }
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
-  return done({ url: `${base}/p/${c.number}/${token}` });
+  // a new page link: the contract to sign, or (accepted) the project's page
+  const autoSent = autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lc_project_link" : "lc_contract_link", [cl?.name ?? "", c.number], `${c.number}/${token}`);
+  return done({ url: `${base}/p/${c.number}/${token}`, autoSent });
 }
 
 export async function revokeLinks(input: unknown): Promise<ActionResult> {

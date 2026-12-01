@@ -15,6 +15,7 @@ export type OrganizationRow = Timestamps & {
   legal_name: string | null;
   /** the legal name in English (public site footer) */
   legal_name_en?: string | null;
+  whatsapp_auto?: boolean;
   cr_number: string | null;
   vat_number: string | null;
   phone: string | null;
@@ -881,7 +882,7 @@ export type MaintenanceRow = {
   client_confirmed_at: string | null; created_at: string; created_by: string | null; updated_at: string;
 };
 export type ClientMessageRow = {
-  id: string; organization_id: string; contract_id: string; phone: string; kind: "receipt" | "maintenance_done"; params: Json; status: "queued" | "sent" | "failed";
+  id: string; organization_id: string; contract_id: string | null; phone: string; kind: import("@/lib/whatsapp/client-messages").ClientMessageKind; dedupe_key?: string | null; params: Json; status: "queued" | "sent" | "failed";
   attempts: number; last_error: string | null; sent_at: string | null; created_at: string; claimed_until: string | null;
 };
 export type QoyodSettingsRow = {
@@ -1080,6 +1081,7 @@ export type Database = {
       confirm_transfer_proof: { Args: { p_id: string; p_record: boolean; p_paid_on: string | null; p_amount: number | null; p_reference: string | null }; Returns: string };
       reject_transfer_proof: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       run_transfer_reminders: { Args: Record<string, never>; Returns: number };
+      run_client_reminders: { Args: Record<string, never>; Returns: number };
       background_hook_config: { Args: { p_url: string | null }; Returns: string | null };
       claim_deliveries: { Args: { p_channel: "whatsapp" | "push"; p_limit: number }; Returns: NotificationDeliveryRow[] };
       claim_client_messages: { Args: { p_limit: number }; Returns: ClientMessageRow[] };

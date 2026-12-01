@@ -1,5 +1,6 @@
 "use server";
 
+import { whatsappConfigured } from "@/lib/notifications/whatsapp";
 import { revalidatePath } from "next/cache";
 import { bookingSettingsSchema } from "@/lib/site";
 import { z } from "zod";
@@ -123,6 +124,23 @@ export async function saveSiteServices(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: "invalid" };
   const { error } = await (await createClient()).rpc("set_site_services", { p_org: session.organization.id, p_codes: parsed.data.codes });
   if (error) return { ok: false, error: error.code === "42501" ? "noAccess" : "error" };
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+/** Settings → Company: automatic WhatsApp messages from the company's number (settings.manage; RLS + column grant). */
+export async function saveWhatsappAuto(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "settings.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ on: z.boolean() }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  if (parsed.data.on && !whatsappConfigured()) return { ok: false, error: "invalid" };
+  const { data, error } = await (await createClient())
+    .from("organizations")
+    .update({ whatsapp_auto: parsed.data.on })
+    .eq("id", session.organization.id)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: error?.code === "42501" || !data?.length ? "noAccess" : "error" };
   revalidatePath("/settings");
   return { ok: true };
 }
