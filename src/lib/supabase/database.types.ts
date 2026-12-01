@@ -1106,6 +1106,7 @@ export type Database = {
       };
       wa_status: { Args: { p_phone_id: string; p_wa_id: string; p_status: string; p_error: string | null; p_recipient: string | null; p_at: string | null }; Returns: undefined };
       wa_record_out: { Args: { p_org: string; p_phone: string; p_wa_id: string; p_body: string; p_template: string; p_contract: string | null }; Returns: undefined };
+      wa_note_sent: { Args: { p_phone_id: string; p_wa_id: string }; Returns: undefined };
       wa_claim_media: { Args: { p_limit: number }; Returns: WaMessageRow[] };
       wa_reply_target: { Args: { p_thread: string }; Returns: { phone: string; open: boolean; organization: string } };
       wa_record_reply: { Args: { p_thread: string; p_user: string; p_body: string; p_wa_id: string }; Returns: string };

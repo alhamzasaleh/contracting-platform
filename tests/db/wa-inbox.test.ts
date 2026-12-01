@@ -165,4 +165,31 @@ describe("WhatsApp inbox", () => {
     await as("service_role", (q) => q("select public.wa_status($1,'staff1','sent',null,'966511119999',now())", [PHONE_ID]));
     expect((await asAdmin((q) => q("select 1 from public.wa_threads where phone = '966511119999'"))).rows).toHaveLength(0);
   });
+
+  it("what the system sends but doesn't keep in the inbox (salary, staff alerts, sign-in codes) never shows as «outside»", async () => {
+    // noted before its «sent» arrives
+    await as("service_role", (q) => q("select public.wa_note_sent($1,'sal1')", [PHONE_ID]));
+    await as("service_role", (q) => q("select public.wa_status($1,'sal1','sent',null,'966500007777',now())", [PHONE_ID]));
+    expect((await asAdmin((q) => q("select 1 from public.wa_messages where wa_id = 'sal1'"))).rows).toHaveLength(0);
+    // its «sent» arrived first: noting it takes the line away
+    await as("service_role", (q) => q("select public.wa_status($1,'sal2','sent',null,'966500007777',now())", [PHONE_ID]));
+    expect((await asAdmin((q) => q("select 1 from public.wa_messages where wa_id = 'sal2'"))).rows).toHaveLength(1);
+    await as("service_role", (q) => q("select public.wa_note_sent($1,'sal2')", [PHONE_ID]));
+    expect((await asAdmin((q) => q("select 1 from public.wa_messages where wa_id = 'sal2'"))).rows).toHaveLength(0);
+    await expectDenied(as({ userId: owner }, (q) => q("select public.wa_note_sent($1,'x')", [PHONE_ID])));
+  });
+
+  it("an outside line is dated by its earliest state, and the old call form still works", async () => {
+    await as("service_role", (q) => q("select public.wa_status($1,'ord1','read',null,'966500007777',now() - interval '1 minute')", [PHONE_ID]));
+    await as("service_role", (q) => q("select public.wa_status($1,'ord1','sent',null,'966500007777',now() - interval '10 minutes')", [PHONE_ID]));
+    const r = (await asAdmin((q) => q<{ early: boolean; status: string }>("select sent_at < now() - interval '9 minutes' as early, status from public.wa_messages where wa_id = 'ord1'"))).rows[0];
+    expect(r).toEqual({ early: true, status: "read" });
+    await as("service_role", (q) => q("select public.wa_status($1,'ord1','read',null)", [PHONE_ID]));
+  });
+
+  it("the system's text fills its outside line even when Meta named the number differently", async () => {
+    await as("service_role", (q) => q("select public.wa_status($1,'intl1','sent',null,'966500007777',now())", [PHONE_ID]));
+    await as("service_role", (q) => q("select public.wa_record_out($1,'5511987654321','intl1','نص القالب','lc_receipt',null)", [org]));
+    expect((await asAdmin((q) => q<{ kind: string; body: string }>("select kind, body from public.wa_messages where wa_id = 'intl1'"))).rows).toEqual([{ kind: "template", body: "نص القالب" }]);
+  });
 });

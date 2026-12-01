@@ -5,6 +5,7 @@ export const SAMPLE_THREADS: InboxThread[] = [
   { id: "a0000000-0000-4000-8000-000000000001", phone: "966500007777", name: "عبدالله الأحمد", profileName: "أبو محمد", client: { number: "CL-2026-004", href: "/dev/preview/clients/detail" }, lastAt: "2026-12-01T09:12:00Z", lastIn: "2026-12-01T09:12:00Z", preview: "طيب متى يجي الفني؟", lastDirection: "in", lastKind: "text", unread: 2 },
   { id: "a0000000-0000-4000-8000-000000000002", phone: "966551112222", name: "سعد العتيبي", profileName: "Saad", client: { number: "CL-2026-007", href: "/dev/preview/clients/detail" }, lastAt: "2026-11-30T15:40:00Z", lastIn: "2026-11-29T10:00:00Z", preview: "عزيزنا سعد، تم استلام دفعتك…", lastDirection: "out", lastKind: "template", unread: 0 },
   { id: "a0000000-0000-4000-8000-000000000003", phone: "966532223333", name: "أم فهد", profileName: "أم فهد", client: null, lastAt: "2026-11-28T18:05:00Z", lastIn: "2026-11-28T18:05:00Z", preview: null, lastDirection: "in", lastKind: "image", unread: 0 },
+  { id: "a0000000-0000-4000-8000-000000000004", phone: "966544445555", name: "ناصر القحطاني", profileName: null, client: { number: "CL-2026-009", href: "/dev/preview/clients/detail" }, lastAt: "2026-11-27T09:00:00Z", lastIn: "2026-11-26T09:00:00Z", preview: null, lastDirection: "out", lastKind: "outside", unread: 0 },
 ];
 
 const msg = (over: Partial<InboxMessage> & Pick<InboxMessage, "id" | "direction" | "at">): InboxMessage => ({
