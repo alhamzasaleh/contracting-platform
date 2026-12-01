@@ -386,6 +386,14 @@
 @supports not (zoom: 1) {
   .paper-sheet { width: 100% !important; }
 }
+/* A sheet on screen is A4 (owner, Dec 2026): at least 210 × 297 (297 × 210 landscape), growing
+   with a longer document like more pages; its content stays at the top as on paper. */
+@media screen {
+  .paper-sheet article { aspect-ratio: 210 / 297; align-content: start; }
+  .paper-sheet[data-landscape] article { aspect-ratio: 297 / 210; }
+}
+/* printing / PDF from any device: A4 (the landscape bill of quantities sets its own page) */
+@page { size: A4; }
 @media print {
   .paper-sheet { width: auto !important; zoom: 1 !important; }
 }

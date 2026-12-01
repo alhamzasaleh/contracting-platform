@@ -11,7 +11,7 @@ const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : Rea
  * pinch to read closer. Before the script runs, globals.css scales it from the screen width
  * (`.paper-sheet[data-w]`), so the first paint never overflows. Print: natural size.
  */
-export function Paper({ width = PAPER_WIDTH, children }: { width?: number; children: React.ReactNode }) {
+export function Paper({ width = PAPER_WIDTH, landscape, children }: { width?: number; /** an A4 landscape sheet (the document prints on a landscape page) */ landscape?: boolean; children: React.ReactNode }) {
   const outer = React.useRef<HTMLDivElement>(null);
   const [scale, setScale] = React.useState<number | null>(null);
 
@@ -33,7 +33,7 @@ export function Paper({ width = PAPER_WIDTH, children }: { width?: number; child
 
   return (
     <div ref={outer} className="paper-fit min-w-0">
-      <div className="paper-sheet" data-w={width} style={{ width, ...(scale === null ? {} : { zoom: scale }) }}>
+      <div className="paper-sheet" data-w={width} data-landscape={landscape || undefined} style={{ width, ...(scale === null ? {} : { zoom: scale }) }}>
         {children}
       </div>
     </div>

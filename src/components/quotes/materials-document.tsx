@@ -43,7 +43,7 @@ export function MaterialsDocument({ org, doc }: { org: DocOrg; doc: MaterialsDoc
   const count = (r: MaterialRow, x: number | undefined) => buyText([{ count: x ?? 0, size: null, sizeUnit: null, unit: r.unit }]);
 
   return (
-    <Paper width={PAPER_WIDE}>
+    <Paper width={PAPER_WIDE} landscape>
       <article className="relative mx-auto grid min-w-0 max-w-[1000px] gap-6 overflow-hidden rounded-3xl border border-border bg-white text-[14px] text-basalt print:max-w-none print:rounded-none print:border-0 print:px-0 print:pb-0 print:pt-8 p-10">
       {/* the priced table has up to 11 columns: printed / PDF on a landscape page, or its last columns (cost, total) were cut off */}
       <style>{"@page { size: A4 landscape; }"}</style>

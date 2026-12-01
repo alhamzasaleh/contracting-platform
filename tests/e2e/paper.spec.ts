@@ -62,3 +62,40 @@ test.describe("first paint, without the script", () => {
     });
   }
 });
+
+/**
+ * A sheet on screen is A4 (owner, Dec 2026: «A4 on the page, in the app and on the web»): at least
+ * 210 × 297 — a short invoice shows as a full sheet, a longer document grows like more pages; the
+ * landscape bill of quantities is 297 × 210. Print / PDF: the page itself is A4.
+ */
+for (const width of [360, 820, 1280]) {
+  test(`the invoice is an A4 sheet at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dev/preview/invoices/detail");
+    const ratio = await page.locator(".paper-sheet article").first().evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return b.height / b.width;
+    });
+    expect(ratio).toBeGreaterThan(297 / 210 - 0.01);
+    expect(ratio).toBeLessThan(297 / 210 + 0.01);
+  });
+}
+
+test("the priced bill of quantities is a landscape A4 sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/dev/preview/print/quotations/C-2026-003/materials/priced");
+  const ratio = await page.locator(".paper-sheet article").first().evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return b.height / b.width;
+  });
+  expect(ratio).toBeGreaterThan(210 / 297 - 0.01);
+});
+
+test("print: A4 pages, no sheet shape forced on them", async ({ page }) => {
+  await page.goto("/dev/preview/invoices/detail");
+  const pageSize = await page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).some((r) => r instanceof CSSPageRule && /A4/i.test(r.style.getPropertyValue("size"))));
+  expect(pageSize).toBe(true);
+  await page.emulateMedia({ media: "print" });
+  const ar = await page.locator(".paper-sheet article").first().evaluate((el) => getComputedStyle(el).aspectRatio);
+  expect(ar).toBe("auto");
+});
