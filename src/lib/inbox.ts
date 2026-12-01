@@ -36,6 +36,8 @@ export type InboxMessage = {
   at: string;
   /** the staff member who typed a reply */
   by: string | null;
+  /** the client's reaction to this message (an emoji), shown on it as on his phone */
+  reaction?: string | null;
 };
 
 export type InboxData = {
@@ -79,3 +81,23 @@ export function riyadhDay(iso: string): string {
 /** Message kinds with their own label (`inbox.kind_<kind>`); anything else reads as a message the system can't show. */
 export const KIND_LABELS = ["image", "document", "audio", "video", "sticker", "location", "contacts", "reaction", "unsupported"] as const;
 export const kindLabel = (kind: string | null | undefined) => ((KIND_LABELS as readonly string[]).includes(kind ?? "") ? (kind as string) : "unsupported");
+
+/**
+ * WhatsApp shows a reaction ON the message it reacts to, not as a message of its own: the latest
+ * reaction per message wins, an empty one removes it. A reaction to a message the inbox doesn't
+ * hold (sent before it was connected) stays its own line.
+ */
+export function foldReactions(rows: { msg: InboxMessage; waId: string | null; replyTo: string | null }[]): InboxMessage[] {
+  const byWa = new Map(rows.filter((r) => r.waId && r.msg.kind !== "reaction").map((r) => [r.waId as string, r.msg.id]));
+  const latest = new Map<string, string | null>();
+  const kept: InboxMessage[] = [];
+  for (const r of rows) {
+    const target = r.msg.kind === "reaction" && r.replyTo ? byWa.get(r.replyTo) : undefined;
+    if (r.msg.kind === "reaction" && target) {
+      latest.set(target, r.msg.body?.trim() || null);
+      continue;
+    }
+    kept.push(r.msg);
+  }
+  return kept.map((m) => (latest.has(m.id) ? { ...m, reaction: latest.get(m.id) ?? null } : m));
+}

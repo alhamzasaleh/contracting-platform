@@ -4249,6 +4249,7 @@
     "err_sendFailed": "The reply wasn't sent — try again.",
     "kind_location": "Location",
     "kind_contacts": "Contact",
-    "kind_reaction": "Reaction"
+    "kind_reaction": "Reaction",
+    "reactedWith": "Client reacted: {emoji}"
   }
 }

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { displayWaPhone, filterThreads, riyadhDay, type InboxThread } from "@/lib/inbox";
+import { displayWaPhone, filterThreads, foldReactions, riyadhDay, type InboxMessage, type InboxThread } from "@/lib/inbox";
 import { renderTemplate } from "@/lib/whatsapp/templates";
 import { mediaExt, parseWebhook, safeMediaType, verifyMetaSignature, windowEnds, windowOpen } from "@/lib/whatsapp/webhook";
 
@@ -124,5 +124,21 @@ describe("only clients' messages are copied into the inbox", () => {
     const { keptInInbox } = await import("@/lib/whatsapp/templates");
     for (const n of ["lc_salary_paid", "lc_document_expiry", "lc_partner_paid", "lc_partner_reward_due", "lc_partner_account", "lc_sub_paid", "lc_sub_agreement", "lc_sub_account", "lc_system_alert"] as const) expect(keptInInbox(n), n).toBe(false);
     for (const n of ["lc_receipt", "lc_payment_due", "lc_quote_link", "lc_stage_done", "lc_maintenance_done"] as const) expect(keptInInbox(n), n).toBe(true);
+  });
+});
+
+describe("a client's reaction sits on the message it reacts to (as on his phone)", () => {
+  const m = (id: string, over: Partial<InboxMessage> = {}): InboxMessage => ({ id, direction: "out", kind: "text", body: "اشكرك", auto: false, mediaUrl: null, mediaMime: null, mediaName: null, hasMedia: false, latitude: null, longitude: null, status: "read", error: null, at: "2026-12-01T13:54:00Z", by: null, ...over });
+  it("attaches the latest one, drops removed ones, keeps a reaction to an unknown message as its own line", () => {
+    const out = foldReactions([
+      { msg: m("a"), waId: "w-a", replyTo: null },
+      { msg: m("r1", { direction: "in", kind: "reaction", body: "❤️" }), waId: "w-r1", replyTo: "w-a" },
+      { msg: m("r2", { direction: "in", kind: "reaction", body: "👍" }), waId: "w-r2", replyTo: "w-a" },
+      { msg: m("b", { body: "وصل" }), waId: "w-b", replyTo: null },
+      { msg: m("r3", { direction: "in", kind: "reaction", body: "😂" }), waId: "w-r3", replyTo: "w-b" },
+      { msg: m("r4", { direction: "in", kind: "reaction", body: null }), waId: "w-r4", replyTo: "w-b" },
+      { msg: m("r5", { direction: "in", kind: "reaction", body: "🙏" }), waId: "w-r5", replyTo: "w-old" },
+    ]);
+    expect(out.map((x) => [x.id, x.reaction ?? null])).toEqual([["a", "👍"], ["b", null], ["r5", null]]);
   });
 });

@@ -2,7 +2,7 @@ import "server-only";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { rows } from "@/lib/data/query";
 import { loadStaffNames } from "@/lib/data/staff";
-import { riyadhDay, type InboxData, type InboxMessage, type InboxThread } from "@/lib/inbox";
+import { foldReactions, riyadhDay, type InboxData, type InboxMessage, type InboxThread } from "@/lib/inbox";
 import { whatsappConfigured } from "@/lib/notifications/whatsapp";
 import type { WaThreadRow } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -48,10 +48,10 @@ export async function loadInbox(session: SessionContext, picked: string | null):
     };
   };
   const threads = threadRows.map(thread);
-  const messages: InboxMessage[] = messageRows
+  const messages: InboxMessage[] = foldReactions(messageRows
     .slice()
     .reverse()
-    .map((m) => ({
+    .map((m) => ({ waId: m.wa_id, replyTo: m.reply_to, msg: {
       id: m.id,
       direction: m.direction,
       kind: m.kind,
@@ -68,7 +68,7 @@ export async function loadInbox(session: SessionContext, picked: string | null):
       error: m.error,
       at: m.sent_at,
       by: m.created_by ? (names.get(m.created_by) ?? null) : null,
-    }));
+    } })));
   return {
     threads,
     selected: selectedRow ? { thread: thread(selectedRow), messages, windowEnds: windowEnds(selectedRow.last_in_at) } : null,

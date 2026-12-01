@@ -258,7 +258,7 @@ function Bubble({ m }: { m: InboxMessage }) {
   const out = m.direction === "out";
   const text = m.body ?? (m.kind === "unsupported" ? t("kind_unsupported") : null);
   return (
-    <div className={cn("flex max-w-[85%] flex-col gap-1 rounded-2xl px-3 py-2 text-sm shadow-sm sm:max-w-[75%]", out ? "self-end rounded-ee-md bg-primary-soft" : "self-start rounded-es-md bg-surface")}>
+    <div className={cn("relative flex max-w-[85%] flex-col gap-1 rounded-2xl px-3 py-2 text-sm shadow-sm sm:max-w-[75%]", out ? "self-end rounded-ee-md bg-primary-soft" : "self-start rounded-es-md bg-surface", m.reaction && "mb-4")}>
       {m.auto && (
         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
           <Sparkles className="size-3" aria-hidden /> {t("auto")}
@@ -277,6 +277,11 @@ function Bubble({ m }: { m: InboxMessage }) {
         {fmt.time(m.at)}
         {out && <Status m={m} />}
       </span>
+      {m.reaction && (
+        <span className="absolute -bottom-4 start-3 rounded-full border border-border bg-surface px-1.5 py-0.5 text-sm leading-none shadow-sm" role="img" aria-label={t("reactedWith", { emoji: m.reaction })}>
+          {m.reaction}
+        </span>
+      )}
     </div>
   );
 }

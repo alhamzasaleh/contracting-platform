@@ -4249,6 +4249,7 @@
     "err_sendFailed": "ما انرسل الرد — حاول مرة ثانية.",
     "kind_location": "موقع",
     "kind_contacts": "جهة اتصال",
-    "kind_reaction": "تفاعل"
+    "kind_reaction": "تفاعل",
+    "reactedWith": "تفاعل العميل: {emoji}"
   }
 }
