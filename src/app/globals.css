@@ -388,10 +388,13 @@
 }
 /* A sheet on screen is A4 (owner, Dec 2026): at least 210 × 297 (297 × 210 landscape), growing
    with a longer document like more pages; its content stays at the top as on paper. */
-@media screen {
-  .paper-sheet article { aspect-ratio: 210 / 297; align-content: start; }
+/* only where overflow: clip exists (Safari 16+): an older browser keeps the plain sheet rather than cutting it */
+@media screen { @supports (overflow: clip) {
+  /* overflow: clip (not hidden): a hidden box becomes a scroll container, loses its content-based
+     minimum height and cuts a long document at the A4 height; clip keeps the corners and lets it grow */
+  .paper-sheet article { aspect-ratio: 210 / 297; align-content: start; overflow: clip; }
   .paper-sheet[data-landscape] article { aspect-ratio: 297 / 210; }
-}
+} }
 /* printing / PDF from any device: A4 (the landscape bill of quantities sets its own page) */
 @page { size: A4; }
 @media print {

@@ -99,3 +99,13 @@ test("print: A4 pages, no sheet shape forced on them", async ({ page }) => {
   const ar = await page.locator(".paper-sheet article").first().evaluate((el) => getComputedStyle(el).aspectRatio);
   expect(ar).toBe("auto");
 });
+
+/** A document longer than one A4 sheet grows (like more pages) — never cut off at the sheet's height. */
+for (const path of ["/dev/preview/print/quotations/C-2026-003/framing", "/dev/preview/print/quotations/C-2026-003/materials/priced", "/dev/preview/print/contracts/C-2026-003/materials"]) {
+  test(`nothing of ${path} is cut off on screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(path);
+    const cut = await page.locator(".paper-sheet article").first().evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(cut).toBeLessThanOrEqual(1);
+  });
+}
