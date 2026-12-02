@@ -49,7 +49,7 @@ function otherBrand(description: string, p: InvoiceProductRef | undefined, produ
   const own = brandWords(p.brand);
   // the maker's own name of this product names its brand; another product's names another
   if (namesTrade(description, p.tradeName) || own.some((w) => key.includes(w))) return false;
-  return products.some((k) => (k.brand !== p.brand && brandWords(k.brand).some((w) => key.includes(w))) || (k.id !== p.id && k.brand !== p.brand && namesTrade(description, k.tradeName)));
+  return products.some((k) => (k.brand !== p.brand && brandWords(k.brand).some((w) => key.includes(w))) || (k.id !== p.id && namesTrade(description, k.tradeName)));
 }
 
 /** a line in this unit can be of this product: same unit, or a pack / piece of it (one bar, one sheet, a pail) */

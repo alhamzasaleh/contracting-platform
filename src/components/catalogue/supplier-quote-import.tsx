@@ -17,7 +17,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { shrinkImage } from "@/lib/client/image";
-import { linePrice, vatDigits, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { cleanTradeName, linePrice, vatDigits, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { nameKey } from "@/lib/purchases";
 
 /** `supplier` = the one on file (null: a new supplier is made from the document on approval) */
@@ -36,6 +36,8 @@ type Row = {
   qty?: number | null;
   /** the maker's own name read on the line (NEWTEX): saved on its brand row when that has none */
   productName?: string | null;
+  /** keep that name on the brand row (ticked by itself only when the line / header names that brand) */
+  learn?: boolean;
   /** a kg pail on a material kept in litres (or the other way): linked, to be checked */
   unitMismatch?: boolean;
   /** the AI's confidence in its suggestion */
@@ -102,6 +104,7 @@ export function SupplierQuoteImport({
   const typedVat = vatDigits(newVat);
   const typedVatBad = !known && typedVat !== "" && !/^3\d{13}3$/.test(typedVat);
 
+  const brandNames = React.useMemo(() => [...new Set(packs.map((k) => k.brand).filter((b): b is string => !!b))].map((name) => ({ name })), [packs]);
   const load = (r: QuoteRead) => {
     setDoc(r);
     const unclear = new Set(r.draft.unclear_fields);
@@ -120,7 +123,7 @@ export function SupplierQuoteImport({
         return {
           key: i, include: m.how === "saved", description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
           remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure,
-          newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch, productName: l.product_name?.trim() || null,
+          newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch, productName: cleanTradeName(l.product_name, brandNames), learn: !!m.learnName,
         };
       }),
     );
@@ -145,7 +148,9 @@ export function SupplierQuoteImport({
   const set = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch, touched: true } : r)));
   const chosen = rows.filter((r) => r.include && r.pack && !r.perMeasure && Number(r.price) > 0 && (r.pack !== NEW || !!r.newPack));
   // the line's own product name, learnt for its brand row when that has none yet
-  const learnsName = (r: Row) => !!r.productName && r.productName.length >= 2 && (r.pack === NEW ? !!r.newPack : !packs.find((k) => k.pack_id === r.pack)?.trade_name);
+  // offered only where the row has none yet (a new pack's row too), never overwriting
+  const canLearn = (r: Row) => !!r.productName && (r.pack === NEW ? !!r.newPack && !r.newPack.named : !!r.pack && !packs.find((k) => k.pack_id === r.pack)?.trade_name);
+  const learnsName = (r: Row) => canLearn(r) && !!r.learn;
   const packKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? ""}:${r.newPack.size}` : r.pack);
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
@@ -339,7 +344,7 @@ export function SupplierQuoteImport({
                         {r.unitMismatch && r.pack && r.pack !== NEW && <p className="ps-7 text-[12px] text-warning">{t("sqUnitMismatch")}</p>}
                         {!r.perMeasure && <div className="field-row grid gap-3 ps-7 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                           <Field id={`sq-pack-${r.key}`} label={t("sqPack")}>
-                            <NativeSelect value={r.pack} onChange={(e) => set(r.key, { pack: e.target.value, include: !!e.target.value, how: null, remember: true, unitMismatch: false })}>
+                            <NativeSelect value={r.pack} onChange={(e) => set(r.key, { pack: e.target.value, include: !!e.target.value, how: null, remember: true, unitMismatch: false, learn: false })}>
                               <option value="">{t("sqNoPack")}</option>
                               {r.newPack && <option value={NEW}>{newPackText(r.newPack)}</option>}
                               {packs.map((k) => (
@@ -359,10 +364,11 @@ export function SupplierQuoteImport({
                           </Field>
                         </div>}
                         {r.pack === NEW && r.newPack && <p className="ps-7 text-[12px] text-muted-foreground">{t("sqNewPackHint")}</p>}
-                        {r.pack && !r.perMeasure && learnsName(r) && (
-                          <p className="ps-7 text-[12px] text-muted-foreground" data-testid="quote-trade-name">
+                        {r.pack && !r.perMeasure && canLearn(r) && (
+                          <label className="flex items-center gap-2 ps-7 text-[12px] text-muted-foreground" data-testid="quote-trade-name">
+                            <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={!!r.learn} onChange={(e) => set(r.key, { learn: e.target.checked })} />
                             {t("sqTradeLearn", { name: r.productName! })}
-                          </p>
+                          </label>
                         )}
                         {r.pack && !r.perMeasure && r.how !== "saved" && (
                           <label className="flex items-center gap-2 ps-7 text-[12px] text-muted-foreground">

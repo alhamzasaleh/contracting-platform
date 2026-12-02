@@ -13,7 +13,7 @@ import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
-import { aliasKey, catalogueForAi, cleanQuoteDraft, existingSupplier, matchQuoteLines, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { aliasKey, catalogueForAi, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
 
@@ -242,7 +242,7 @@ const addBrandSchema = z
     unit_price: optionalNum({ min: 0, max: 10_000_000 }),
     supplier_id: optionalId,
     coverage_per_unit: optionalNum({ min: 0.0001, max: 100000 }),
-    trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 2, "min").transform((v) => v || null).optional(),
+    trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 3, "min").transform((v) => v || null).optional(),
   })
   .strict();
 
@@ -318,7 +318,7 @@ const brandEditSchema = z
     is_active: z.boolean().optional(),
     line_id: id.optional(),
     /** the maker's own name for this material; "" = none */
-    trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 2, "min").transform((v) => v || null).optional(),
+    trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 3, "min").transform((v) => v || null).optional(),
   })
   .strict();
 
@@ -735,7 +735,7 @@ const quoteApplySchema = z
             /** this line's own basis (its total with VAT); null / absent = the document's switch */
             vat_included: z.boolean().nullable().optional(),
             /** the maker's own name read on the line: saved on that brand row when it has none yet */
-            trade_name: z.string().trim().min(2).max(120).nullable().optional(),
+            trade_name: z.string().trim().min(3).max(120).nullable().optional(),
             alias: z.string().trim().min(1).max(2000).nullable(),
           })
           .strict()
@@ -806,9 +806,16 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   if (error?.code === "23505") return { ok: false, error: "quoteAlreadyTaken" };
   const bad = dbError(error);
   if (bad) return bad;
-  // each maker's own name for the material, learnt from his quote where the brand row had none (never overwritten)
+  // each maker's own name for the material, learnt from his quote where the brand row had none (never overwritten);
+  // never a brand or kind-of-paint words, and one name per row (the first line's)
+  const { data: brandRows } = lines.some((l) => l.trade_name) ? await ctx.supabase.from("brands").select("name").eq("organization_id", ctx.orgId) : { data: [] };
+  const named = new Set<string>();
   for (const l of lines) {
-    if (!l.trade_name) continue;
+    const name = cleanTradeName(l.trade_name, brandRows ?? []);
+    const row = productOf.get(l.pack_id)!;
+    if (!name || named.has(row)) continue;
+    named.add(row);
+    l.trade_name = name;
     const { error: tErr } = await ctx.supabase.from("products").update({ trade_name: l.trade_name }).eq("id", productOf.get(l.pack_id)!).eq("organization_id", ctx.orgId).is("trade_name", null);
     if (tErr) console.error("[catalogue] trade name not saved", { code: tErr.code });
   }

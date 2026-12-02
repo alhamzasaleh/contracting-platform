@@ -208,6 +208,13 @@ export function stepBrands(c: CatalogueData, step: StepDef, lineId: string | nul
   return [...set];
 }
 
+/** The maker's own name of a step's brand in its chosen line (Al-Jazeera's profile = «NEWTEX»), null = none entered. */
+export function stepTradeName(c: CatalogueData, step: StepDef, lineId: string | null, brand: string | null): string | null {
+  const roles = step.brandOnly ? step.roles : [step.roles[0]];
+  for (const role of roles) for (const p of productsFor(c, role)) if ((!lineId || step.brandOnly || p.lineId === lineId) && p.brand === brand && p.tradeName) return p.tradeName;
+  return null;
+}
+
 /** The template's default choices, falling back to the first complete product of each step. */
 export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?: Partial<Selection> | null): Selection {
   const options: Options = {

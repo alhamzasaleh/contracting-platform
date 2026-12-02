@@ -168,3 +168,15 @@ describe("each maker's own name (owner, Dec 2026)", () => {
     expect(pick(1)[0]).toBeNull();
   });
 });
+
+describe("each maker's own name — same brand, other product (review)", () => {
+  it("a line naming one product's maker name never takes the AI's pick of another product of the same brand", async () => {
+    const { checkInvoiceSuggestions } = await import("@/lib/purchases/invoice-match");
+    const products = [
+      { id: "shield", line: "دهان خارجي", brand: "جوتن Jotun", tradeName: "Jotashield", unit: "L", packs: [18], specs: null },
+      { id: "feno", line: "دهان داخلي", brand: "جوتن Jotun", tradeName: "Fenomastic", unit: "L", packs: [18], specs: null },
+    ];
+    const r = checkInvoiceSuggestions([{ description: "JOTASHIELD 18L", unit: "سطل", stock_ref: null, catalogue_ref: 1, match_confidence: "high" as const }], { items: [], products });
+    expect(r[0]).toBeNull();
+  });
+});

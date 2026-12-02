@@ -156,12 +156,13 @@ export async function loadProductOptions(session: SessionContext): Promise<{ id:
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: products }, { data: brands }] = await Promise.all([
-    supabase.from("products").select("id, name, brand_id").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000),
+    supabase.from("products").select("id, name, brand_id, trade_name").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
   const brand = new Map((brands ?? []).map((b) => [b.id, b.name]));
   return (products ?? [])
-    .map((p) => ({ id: p.id, label: p.brand_id && brand.get(p.brand_id) ? `${brand.get(p.brand_id)} — ${p.name}` : p.name }))
+    // «الجزيرة — بروفايل «NEWTEX»»: the maker's own name, as on the invoice
+    .map((p) => ({ id: p.id, label: `${p.brand_id && brand.get(p.brand_id) ? `${brand.get(p.brand_id)} — ${p.name}` : p.name}${p.trade_name ? ` «${p.trade_name}»` : ""}` }))
     .sort((a, b) => a.label.localeCompare(b.label, "ar"));
 }
 

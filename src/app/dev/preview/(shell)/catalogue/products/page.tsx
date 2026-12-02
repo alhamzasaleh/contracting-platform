@@ -1,4 +1,5 @@
 import { ProductLinesView } from "@/components/catalogue/product-lines-view";
+import { previewNoop } from "../../../preview-actions";
 import { SAMPLE_SUPPLIERS } from "../../../sample-catalogue";
 import { SAMPLE_BRANDS, SAMPLE_LINES } from "../../../sample-engine";
 
@@ -13,6 +14,7 @@ export default async function P({ searchParams }: { searchParams: Promise<{ stal
       canManage
       canSeeCosts
       canDelete
+      actions={{ seed: previewNoop, saveLine: previewNoop, addBrand: previewNoop, updateBrand: previewNoop, addPack: previewNoop, deletePack: previewNoop, addPrice: previewNoop }}
       datasheetSample={{
         product_name: "Fenomastic My Home Smooth", brand: "Jotun", category: "finish_paint", unit: "L", coverage_m2_per_unit: 10,
         coverage_text: "10–12 م²/لتر للوجه", pack_sizes: [18, 3.6, 1], recommended_coats: 2, drying_time: "جاف باللمس ساعة، الوجه الثاني بعد ٤ ساعات",

@@ -6,6 +6,6 @@
 -- =============================================================================
 
 alter table public.products add column trade_name text
-  check (trade_name is null or char_length(btrim(trade_name)) between 2 and 120);
+  check (trade_name is null or char_length(btrim(trade_name)) between 3 and 120);
 
 comment on column public.products.trade_name is 'The maker''s own product name for this material (NEWTEX…); matched in supplier quotes and invoices';

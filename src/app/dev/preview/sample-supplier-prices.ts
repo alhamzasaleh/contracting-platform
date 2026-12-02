@@ -50,6 +50,7 @@ const LINE: ProductLine = {
       brand: "جوتن Jotun",
       name: "فينوماستيك مطفي",
       coverage_per_unit: null,
+      trade_name: "Fenomastic",
       is_active: true,
       packs: [
         pack("k-j18", 18, "18 لتر", [price("sp1", 185, "2026-11-20", "invoice"), price("sp2", 176, "2026-11-12", "supplier_quote", "2026-11-26"), price("sp3", 181, "2026-10-30")], "sp1"),

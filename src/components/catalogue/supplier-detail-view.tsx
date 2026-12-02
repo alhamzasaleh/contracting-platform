@@ -52,8 +52,8 @@ export function SupplierDetailView({
   const [historyOf, setHistoryOf] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const qn = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
-  const packText = (k: { line: string; brand: string | null; size: number; unit: string; label: string | null }) =>
-    `${k.line} — ${k.brand ?? t("genericBrand")} · ${k.label ?? `${qn(k.size)} ${unitText(k.unit)}`}`;
+  const packText = (k: { line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null }) =>
+    `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""} · ${k.label ?? `${qn(k.size)} ${unitText(k.unit)}`}`;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
 
   function dialog() {

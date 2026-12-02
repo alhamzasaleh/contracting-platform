@@ -107,6 +107,7 @@ export function linesToCatalogue(lines: ProductLine[]): CatalogueProduct[] {
         role: line.role,
         brand: b.brand,
         name: line.name,
+        tradeName: b.trade_name ?? null,
         category: line.category,
         unit: line.unit,
         // coverage per unit → a 1-unit reference pack; real packs scale from it

@@ -772,7 +772,7 @@
     "sqVatBad": "A VAT number is 15 digits starting and ending with 3",
     "sqVatMissing": "Without his VAT number his prices are saved at 0 % VAT — and this quote carries VAT",
     "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit",
-    "sqTradeLearn": "Maker's name «{name}» — saved on the brand when you approve"
+    "sqTradeLearn": "Keep «{name}» as this brand's name"
   },
   "units": {
     "m2": "m²",
@@ -1367,7 +1367,7 @@
     "tradeNameHintShort": "Like NEWTEX — matched in quotes and invoices",
     "tradeNamePh": "NEWTEX",
     "tradeNameAdd": "+ Maker's name",
-    "tradeNameShort": "At least 2 letters"
+    "tradeNameShort": "At least 3 letters"
   },
   "pricing": {
     "service": "Service",

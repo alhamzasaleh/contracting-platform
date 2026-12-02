@@ -206,3 +206,13 @@ test("supplier quote: the maker's name read on a line is learnt for its brand ro
   await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
   await expect(dialog.getByTestId("quote-lines").locator("li").nth(1).getByTestId("quote-trade-name")).toContainText("MAX PRIMER");
 });
+
+test("material page: the maker's name shows on its brand and can be edited there", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/products/MT-2026-004");
+  await expect(page.getByTestId("material-trade-name")).toHaveText("Fenomastic");
+  await page.getByTestId("material-trade-name").click();
+  await expect(page.getByRole("dialog").getByLabel("اسمه عند الشركة")).toHaveValue("Fenomastic");
+  await page.getByRole("dialog").getByRole("button", { name: "إلغاء" }).click();
+  // the other brand offers to add one
+  await expect(page.getByRole("button", { name: "+ اسمه عند الشركة" })).toBeVisible();
+});

@@ -1,7 +1,7 @@
 import { MaterialDetailView } from "@/components/catalogue/material-detail-view";
 import { getSession } from "@/lib/auth/session";
 import { loadMaterialPage } from "@/lib/data/supplier-prices";
-import { addPackPrice, deleteBrandRow, deleteLine, deleteProductPack, setPreferredSupplier } from "../../engine-actions";
+import { addPackPrice, deleteBrandRow, deleteLine, deleteProductPack, setPreferredSupplier, updateBrandRow } from "../../engine-actions";
 
 /** One material (MT-…): its brands, packs and every supplier's price. */
 export default async function MaterialPage({ params }: { params: Promise<{ number: string }> }) {
@@ -11,7 +11,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ numbe
   return (
     <MaterialDetailView
       data={data}
-      actions={{ addPrice: addPackPrice, setPreferred: setPreferredSupplier, deleteLine, deleteBrand: deleteBrandRow, deletePack: deleteProductPack }}
+      actions={{ addPrice: addPackPrice, setPreferred: setPreferredSupplier, deleteLine, deleteBrand: deleteBrandRow, deletePack: deleteProductPack, updateBrand: updateBrandRow }}
     />
   );
 }

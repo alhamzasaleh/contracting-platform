@@ -79,12 +79,14 @@ export type PackRef = {
   specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
 };
 /** a pack size we don't stock yet, of a material we have: added (with its brand row when missing) only when the owner approves */
-export type NewPack = { groupId: string; line: string; productId: string | null; brandId: string | null; brand: string | null; size: number; unit: string };
+export type NewPack = { groupId: string; line: string; productId: string | null; brandId: string | null; brand: string | null; size: number; unit: string; /** its brand row already has a maker's name */ named?: boolean };
 /** perMeasure = the line is priced per litre / kg / m / m² — never a pack price; ai = suggested by the AI (owner confirms) */
 export type QuoteMatch = {
   packId: string | null; how: "saved" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean; confidence?: "high" | "medium"; newPack?: NewPack;
   /** the line's pack is in another measure than the material (a kg pail on a material kept in litres): linked, flagged for review */
   unitMismatch?: boolean;
+  /** the pack is of the brand the line (or its header) names: its maker's name may be learnt for that row */
+  learnName?: boolean;
 };
 /**
  * The AI's suggestion for a line: an index into the list sent to it (`catalogueForAi`), and how sure
@@ -169,6 +171,20 @@ export function namesTrade(description: string, tradeName: string | null | undef
   return have.some((_, i) => want.every((w, j) => have[i + j] === w));
 }
 
+/** words that only say what kind of paint it is — never a maker's name alone */
+const KIND_WORDS = new Set(
+  ["primer", "paint", "base", "white", "silk", "matt", "matte", "gloss", "emulsion", "putty", "texture", "profile", "exterior", "interior", "acrylic", "water", "plastic", "sealer", "coat", "finish", "دهان", "اساس", "برايمر", "معجون", "بروفايل", "ابيض", "مطفي", "لامع", "داخلي", "خارجي", "مائي", "زيتي", "اكريليك", "عازل"].map(nameKey),
+);
+/** a maker's name read by the AI, worth keeping: 3–120 letters, not only a brand or kind-of-paint words («Jotun», «Primer», «Silk White») */
+export function cleanTradeName(raw: string | null | undefined, brands: readonly { name: string }[]): string | null {
+  const name = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (name.length < 3 || name.length > 120) return null;
+  const brandW = new Set(brands.flatMap((b) => wordsOf(b.name)));
+  const words = wordsOf(name);
+  if (!words.length || words.join("").length < 3 || words.every((w) => KIND_WORDS.has(w) || brandW.has(w) || /^\d/.test(w))) return null;
+  return name;
+}
+
 const numbersIn = (s: string) =>
   [...s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) =>
     Number(m[1].replace(",", ".")),
@@ -205,13 +221,29 @@ export function matchQuoteLines(
     const hit = saved.get(key);
     if (hit && packs.some((k) => k.id === hit)) return { packId: hit, how: "saved", choices: [hit] };
     // the line's own brand words, else the header's (a dealer of one brand prints it once, on top)
-    // the maker's own name of one of our brand rows names that brand (and that material)
-    const byTradeName = new Set(o.packs.filter((k) => namesTrade(l.description, k.tradeName)).map((k) => k.id));
-    const namesOurs = byTradeName.size > 0 || brands.some((b) => brandWords(b.name).some((w) => key.includes(w)));
-    const brandKey = namesOurs || !docKey ? key : `${key} ${docKey}`;
+    const brandsIn = (text: string) => brands.filter((b) => brandWords(b.name).some((w) => text.includes(w)));
+    const explicit = brandsIn(key);
+    const brandKey = explicit.length || !docKey ? key : `${key} ${docKey}`;
+    const lineBrands = new Set((explicit.length ? explicit : docKey ? brandsIn(docKey) : []).map((b) => b.id));
     // a brand we don't carry (on the line, or on the header of a line naming none of ours): nothing of ours is that product
-    const ours = (text: string) => brands.some((b) => brandWords(b.name).some((w) => nameKey(text).includes(w)));
-    const unknownBrand = !namesOurs && ((!!l.ai?.brand && !ours(l.ai.brand)) || (!!docKey && !ours(docKey)));
+    const unknownBrand = !explicit.length && ((!!l.ai?.brand && !brandsIn(nameKey(l.ai.brand)).length) || (!!docKey && !lineBrands.size));
+    // the AI's own reading of what material this is (its pick, or the material it named)
+    const at = (i: number | null | undefined) => (i != null && Number.isInteger(i) && i >= 0 && i < o.packs.length ? o.packs[i] : null);
+    const aiGroup = (at(l.ai?.ref) ?? at(l.ai?.lineRef))?.groupId;
+    // the maker's own name of one of our brand rows names that row — only when the line / header names that
+    // brand or none, and the AI doesn't read another material («JOTASHIELD PRIMER» is a primer)
+    const byTradeName = new Set(
+      unknownBrand
+        ? []
+        : o.packs
+            .filter((k) => namesTrade(l.description, k.tradeName) && (!lineBrands.size || (!!k.brandId && lineBrands.has(k.brandId))) && (!aiGroup || aiGroup === k.groupId))
+            .map((k) => k.id),
+    );
+    const namesOurs = byTradeName.size > 0 || explicit.length > 0;
+    const learn = (packId: string | null, brandId?: string | null) => {
+      const b = brandId !== undefined ? brandId : (packId ? o.packs.find((k) => k.id === packId)?.brandId : null);
+      return !!b && lineBrands.has(b) ? { learnName: true as const } : {};
+    };
     const flag = (packId: string | null) => {
       const k = packId ? o.packs.find((x) => x.id === packId) : null;
       const a = measureOf(l.ai?.sizeUnit), b = measureOf(k?.unit);
@@ -245,19 +277,21 @@ export function matchQuoteLines(
       const own = brandWords(aiPack.brand);
       const named = o.packs.some((k) => k.brand !== aiPack.brand && brandWords(k.brand).some((w) => brandKey.includes(w)));
       const otherBrand = named && !own.some((w) => brandKey.includes(w));
+      // the line names another row's maker name: that row, not the AI's
+      const otherTrade = byTradeName.size > 0 && !byTradeName.has(aiPack.id);
       const conf = l.ai?.confidence;
-      if (!otherBrand && !unknownBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf, ...flag(aiPack.id) };
-      return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all, ...flag(pick?.k.id ?? null) };
+      if (!otherBrand && !otherTrade && !unknownBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf, ...flag(aiPack.id), ...learn(aiPack.id) };
+      return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
     }
     if (!pick && !unknownBrand) {
       // the maker's name points at one brand row: its material and brand, whatever the AI said
       const rows = [...new Set(o.packs.filter((k) => byTradeName.has(k.id)).map((k) => k.productId))];
       const via = rows.length === 1 ? (o.packs.find((k) => byTradeName.has(k.id)) ?? null) : null;
       const offer = sameMaterial(l.ai, o.packs, brands, brandKey, !!docKey && !namesOurs, via);
-      if (offer && "packId" in offer) return { packId: offer.packId, how: "guess", choices: choices.includes(offer.packId) ? choices : [offer.packId, ...choices] };
-      if (offer) return { packId: null, how: null, choices, newPack: offer };
+      if (offer && "packId" in offer) return { packId: offer.packId, how: "guess", choices: choices.includes(offer.packId) ? choices : [offer.packId, ...choices], ...learn(offer.packId) };
+      if (offer) return { packId: null, how: null, choices, newPack: offer, ...(offer.named ? {} : learn(null, offer.brandId)) };
     }
-    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null) };
+    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
   });
 }
 
@@ -282,7 +316,7 @@ function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackR
   const rows = packs.filter((k) => k.groupId === of.groupId && (k.brandId ?? null) === (brand?.id ?? null));
   const same = rows.find((k) => Math.abs(k.size - size) < 1e-6);
   if (same) return { packId: same.id };
-  return { groupId: of.groupId, line: of.line, productId: rows[0]?.productId ?? null, brandId: brand?.id ?? null, brand: brand?.name ?? null, size: Math.round(size * 10_000) / 10_000, unit };
+  return { groupId: of.groupId, line: of.line, productId: rows[0]?.productId ?? null, brandId: brand?.id ?? null, brand: brand?.name ?? null, size: Math.round(size * 10_000) / 10_000, unit, ...(rows[0]?.tradeName ? { named: true } : {}) };
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

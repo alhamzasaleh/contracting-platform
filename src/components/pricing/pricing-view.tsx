@@ -30,6 +30,7 @@ import {
   MAX_MARGIN_AND_REWARD,
   STEPS,
   stepBrands,
+  stepTradeName,
   stepIncluded,
   stepLines,
   stepGauges,
@@ -282,7 +283,10 @@ export function PricingView({
               label={te("brand")}
               value={choice.brand ?? ("" as string)}
               options={brands.map((b) => b ?? "")}
-              render={(b) => brandName(b || null)}
+              render={(b) => {
+                const trade = stepTradeName(c, s, choice.lineId, b || null);
+                return trade ? `${brandName(b || null)} «${trade}»` : brandName(b || null);
+              }}
               onChange={(b) => setStep(s.key, { brand: b || null })}
               modified={changed(choice.brand, tplChoice.brand)}
             />

@@ -29,6 +29,8 @@ export type MaterialActions = {
   deleteLine?: Act;
   deleteBrand?: Act;
   deletePack?: Act;
+  /** a brand row's maker name (catalogue.manage) */
+  updateBrand?: Act;
 };
 
 /** The spec chips of a product line: board thickness / type / sheet size, metal gauge, bar length. */
@@ -58,12 +60,38 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
   const { line } = data;
   const [adding, setAdding] = React.useState<{ brand: LineBrand; pack: LinePack } | null>(null);
   const [historyOf, setHistoryOf] = React.useState<string | null>(null);
+  const [tradeOf, setTradeOf] = React.useState<LineBrand | null>(null);
+  const te = useTranslations("engine");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const qn = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
   const packLabel = (k: LinePack) => k.label ?? `${qn(k.size)} ${unitText(line.unit)}`;
   const brandName = (b: LineBrand) => b.brand ?? t("genericBrand");
   const specs = specText(line);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+
+  // each maker's own name for this material (NEWTEX…)
+  function tradeDialog() {
+    if (!tradeOf) return null;
+    return (
+      <FormDialog
+        open
+        onOpenChange={(v) => !v && (setTradeOf(null), setErrors({}))}
+        title={te("tradeNameTitle", { brand: brandName(tradeOf), product: line.name })}
+        description={te("tradeNameHint")}
+        pending={pending}
+        onSubmit={(fd) =>
+          run(actions?.updateBrand && (() => actions.updateBrand!({ id: tradeOf.id, trade_name: str(fd, "trade_name") })), {
+            onSuccess: () => (setTradeOf(null), setErrors({})),
+            onFieldErrors: setErrors,
+          })
+        }
+      >
+        <Field id="mt-trade" label={te("tradeName")} optional={tc("optional")} error={errors.trade_name ? te("tradeNameShort") : undefined}>
+          <Input name="trade_name" defaultValue={tradeOf.trade_name ?? ""} maxLength={120} placeholder={te("tradeNamePh")} />
+        </Field>
+      </FormDialog>
+    );
+  }
 
   function priceDialog() {
     if (!adding) return null;
@@ -183,7 +211,24 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               {brandName(b)}
-              {b.trade_name && <span className="ms-2 rounded-full bg-surface-sunken px-2 py-0.5 font-latin text-[12px] font-medium" data-testid="material-trade-name">{b.trade_name}</span>}{" "}
+              {b.trade_name ? (
+                <button
+                  type="button"
+                  disabled={!data.canManage || !actions?.updateBrand}
+                  onClick={() => setTradeOf(b)}
+                  className="rounded-full bg-surface-sunken px-2 py-0.5 font-latin text-[12px] font-medium"
+                  data-testid="material-trade-name"
+                >
+                  {b.trade_name}
+                </button>
+              ) : (
+                data.canManage &&
+                actions?.updateBrand && (
+                  <button type="button" onClick={() => setTradeOf(b)} className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] font-normal text-muted-foreground hover:text-foreground">
+                    {te("tradeNameAdd")}
+                  </button>
+                )
+              )}
               {!b.is_active && <Badge tone="warning">{t("hidden")}</Badge>}
             </CardTitle>
             {data.canDelete && (
@@ -296,6 +341,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         </Card>
       ))}
       {priceDialog()}
+      {tradeDialog()}
     </div>
   );
 }

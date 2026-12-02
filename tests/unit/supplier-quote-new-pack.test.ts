@@ -162,3 +162,47 @@ describe("each maker's own name for the material", () => {
     expect(m.packId).toBeNull();
   });
 });
+
+describe("review fixes: the maker's name never overrides what the line or its header says", () => {
+  const named: PackRef[] = [
+    ...PACKS.map((k) => (k.id === "profile_jaz" ? { ...k, tradeName: "NEWTEX" } : k)),
+    { id: "int_jotun", line: "دهان جدران داخلي", brand: "جوتن Jotun", size: 18, label: null, unit: "L", groupId: "g_int", productId: "p_int_jotun", brandId: "b_jotun", freeSize: true, tradeName: "Jotashield" },
+  ];
+  const o = (doc: string | null = null) => ({ aliases: [], packs: named, brands: BRANDS, documentBrand: doc });
+  it("header Al-Jazeera, line NEWTEX, the AI says Jotun's profile → only a choice (never confirmed by «all»)", () => {
+    const [m] = matchQuoteLines([{ description: "NEWTEX 30KG", unit: "Piece", ai: { ref: named.findIndex((k) => k.id === "profile_jotun"), confidence: "high" } }], o("دهانات الجزيرة"));
+    expect(m.how).not.toBe("ai");
+    expect(m.packId).not.toBe("profile_jotun");
+  });
+  it("a line naming another brand of ours is never taken for a maker's name of another brand", () => {
+    const [m] = matchQuoteLines([{ description: "National Jotashield 18L", unit: "Piece" }], o());
+    expect(m.packId).toBeNull();
+  });
+  it("a header naming a brand we don't carry: a maker's name of ours doesn't make the line ours", () => {
+    const [m] = matchQuoteLines([{ description: "Jotashield 18L", unit: "Piece", ai: { ref: null, confidence: null, brand: "Sipes" } }], o("Sipes Paints"));
+    expect(m.packId).toBeNull();
+  });
+  it("the AI saying it's another material (a primer) wins over the maker's name", () => {
+    const [m] = matchQuoteLines([{ description: "JOTASHIELD PRIMER 18L", unit: "Piece", ai: { ref: null, confidence: null, lineRef: named.findIndex((k) => k.id === "ext_primer_jotun") } }], o());
+    expect(m.packId).not.toBe("int_jotun");
+  });
+  it("a name is learnt only where the line's own brand put it", () => {
+    const [ok] = matchQuoteLines([{ description: "MAX PRIMER 18L", unit: "Piece", ai: { ref: at("ext_primer_jaz"), confidence: "high" } }], o("دهانات الجزيرة"));
+    expect(ok.learnName).toBe(true);
+    const [no] = matchQuoteLines([{ description: "MAX PRIMER 18L", unit: "Piece", ai: { ref: at("ext_primer_jotun"), confidence: "medium" } }], o());
+    expect(no.learnName).toBeFalsy();
+  });
+});
+
+describe("a maker's name read by the AI is worth keeping", () => {
+  it("never a brand, a bare kind of paint or too long", async () => {
+    const { cleanTradeName } = await import("@/lib/catalogue/supplier-quote");
+    expect(cleanTradeName("  MAX PRIMER ", BRANDS)).toBe("MAX PRIMER");
+    expect(cleanTradeName("NEWTEX", BRANDS)).toBe("NEWTEX");
+    expect(cleanTradeName("Jotun", BRANDS)).toBeNull();
+    expect(cleanTradeName("Primer", BRANDS)).toBeNull();
+    expect(cleanTradeName("Silk White", BRANDS)).toBeNull();
+    expect(cleanTradeName("SP", BRANDS)).toBeNull();
+    expect(cleanTradeName("x".repeat(130), BRANDS)).toBeNull();
+  });
+});

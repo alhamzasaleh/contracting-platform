@@ -51,6 +51,8 @@ export type SupplierPageData = {
     product_id: string;
     line_number: string | null;
     line: string;
+    /** the maker's own name (NEWTEX…) — the supplier reads it in the price request */
+    trade_name?: string | null;
     brand: string | null;
     size: number;
     unit: string;
@@ -223,6 +225,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
           product_id: b.id,
           line_number: l.id ? (lineNumber.get(l.id) ?? null) : null,
           line: l.name,
+          trade_name: b.trade_name ?? null,
           brand: b.brand,
           size: k.size,
           unit: l.unit,
