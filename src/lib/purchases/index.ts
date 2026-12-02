@@ -308,7 +308,8 @@ export type ProjectCostInput = {
   contracts: { id: string; number: string; client_id: string; status: string }[];
   clients: { id: string; name: string }[];
   moves: { contract_id: string | null; quantity: Num; unit_cost: Num }[];
-  purchases: { id: string; contract_id: string | null; status: string; total: Num; subtotal: Num }[];
+  /** vat_in_cost: whether its VAT was part of the cost when it was recorded (the database's decision, kept) */
+  purchases: { id: string; contract_id: string | null; status: string; total: Num; subtotal: Num; vat_in_cost?: boolean | null }[];
   subWork: { agreement_id: string; amount: Num }[];
   agreements: { id: string; contract_id: string | null }[];
   petty: { contract_id: string | null; amount: Num }[];
@@ -319,8 +320,10 @@ export type ProjectCostInput = {
   expenseLines: { purchase_id: string; amount: Num }[];
   /** estimated material cost per contract (costs.view) */
   estimates: Map<string, number>;
-  /** a VAT-registered company reclaims purchase VAT; otherwise VAT is part of cost */
+  /** a VAT-registered company reclaims purchase VAT; otherwise VAT is part of cost (rows without `vat_in_cost` only) */
   vatRegistered: boolean;
+  /** purchase VAT recovered in closed quarters that had been carried as each project's cost (`project_vat_recovered`) */
+  vatRecovered?: Map<string, number>;
   /** success partners' rewards PAID per project (a cost once paid — owner) */
   commissions?: { contract_id: string | null; amount: Num }[];
 };
@@ -344,7 +347,9 @@ export function projectCostRows(d: ProjectCostInput) {
   const names = new Map(d.clients.map((c) => [c.id, c.name]));
   const purchaseContract = new Map(d.purchases.map((p) => [p.id, p.contract_id]));
   const agreementContract = new Map(d.agreements.map((g) => [g.id, g.contract_id]));
-  const vatFactor = new Map(d.purchases.map((p) => [p.id, d.vatRegistered || !n(p.subtotal) ? 1 : n(p.total) / n(p.subtotal)]));
+  // the decision kept with the purchase when it was recorded; registering later never changes past costs
+  const vatInCost = (p: ProjectCostInput["purchases"][number]) => (p.vat_in_cost == null ? !d.vatRegistered : p.vat_in_cost);
+  const vatFactor = new Map(d.purchases.map((p) => [p.id, !vatInCost(p) || !n(p.subtotal) ? 1 : n(p.total) / n(p.subtotal)]));
   const materials = sumBy(d.moves, (m) => m.contract_id, (m) => n(m.quantity) * n(m.unit_cost));
   const expenses = sumBy(d.expenseLines, (l) => purchaseContract.get(l.purchase_id), (l) => n(l.amount) * (vatFactor.get(l.purchase_id) ?? 1));
   const subs = sumBy(d.subWork, (w) => agreementContract.get(w.agreement_id), (w) => n(w.amount));
@@ -361,12 +366,13 @@ export function projectCostRows(d: ProjectCostInput) {
     const maintenance = repairs.get(c.id) ?? 0;
     const labour = labourOf ? labourOf.get(c.id) ?? 0 : null;
     const commission = rewards.get(c.id) ?? 0;
+    const recovered = d.vatRecovered?.get(c.id) ?? 0;
     return {
       id: c.id, number: c.number, client: names.get(c.client_id) ?? "—", status: c.status,
       estimated: d.estimates.get(c.id) ?? null, materials: r(mat), expenses: r(exp), subcontractors: r(sub), petty: r(pet),
-      materialsActual: r(mat + exp + pet),
-      actual: r(mat + exp + pet + sub + maintenance + (labour ?? 0) + commission), pending: r(pending.get(c.id) ?? 0),
-      labour: labour == null ? null : r(labour), maintenance: r(maintenance), commission: r(commission),
+      materialsActual: r(mat + exp + pet - recovered),
+      actual: r(mat + exp + pet - recovered + sub + maintenance + (labour ?? 0) + commission), pending: r(pending.get(c.id) ?? 0),
+      labour: labour == null ? null : r(labour), maintenance: r(maintenance), commission: r(commission), vatRecovered: r(recovered),
     };
   });
 }

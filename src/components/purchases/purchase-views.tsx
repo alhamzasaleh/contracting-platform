@@ -369,7 +369,13 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           <Field id="pu-sname" label={t("supplierName")}>
             <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} className={cn(isUnclear("supplier_name") && "ring-2 ring-warning")} />
           </Field>
-          <Field id="pu-svat" label={t("supplierVat")} optional={t("optional")}>
+          <Field
+            id="pu-svat"
+            label={t("supplierVat")}
+            optional={t("optional")}
+            // VAT without the supplier's number can't be recovered (purchase VAT tab)
+            hint={typeof toNumber(vat) === "number" && (toNumber(vat) as number) > 0 && !supplierVat.trim() ? <span className="text-warning" data-testid="supplier-vat-needed">{t("supplierVatNeeded")}</span> : undefined}
+          >
             <Input value={supplierVat} onChange={(e) => setSupplierVat(e.target.value)} inputMode="numeric" dir="ltr" className={cn("font-latin rtl:text-right", isUnclear("supplier_vat") && "ring-2 ring-warning")} />
           </Field>
           <Field id="pu-ino" label={t("invoiceNumber")} optional={t("optional")}>
@@ -1071,6 +1077,8 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
                 {r.labour != null && <Stat label={t("labourCost")} value={fmt.money(r.labour)} />}
                 {(r.maintenance ?? 0) > 0 && <Stat label={t("maintenanceCost")} value={fmt.money(r.maintenance ?? 0)} />}
                 {(r.commission ?? 0) > 0 && <Stat label={t("partnerRewardCost")} value={fmt.money(r.commission ?? 0)} />}
+                {/* purchase VAT recovered in a closed quarter: already taken off the actual materials */}
+                {(r.vatRecovered ?? 0) > 0 && <Stat label={t("vatRecoveredCost")} value={`− ${fmt.money(r.vatRecovered ?? 0)}`} />}
               </div>
               {s.ratio != null && (
                 <div className="h-2.5 overflow-hidden rounded-full bg-surface-sunken" role="meter" aria-valuenow={Math.round(s.ratio * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t("actualMaterials")}>

@@ -2,6 +2,7 @@ import { ReportsView } from "@/components/finance/reports-view";
 import type { TransferProofItem } from "@/lib/transfers";
 import { previewNoop } from "../../preview-actions";
 import { SAMPLE_FINANCE } from "../../sample-finance";
+import { SAMPLE_INPUT_VAT } from "../../sample-input-vat";
 
 /** a transfer receipt the client sent for the late payment — the AI read another beneficiary */
 const PROOFS: TransferProofItem[] = [
@@ -19,7 +20,8 @@ export default function P() {
       base="/dev/preview"
       proofs={PROOFS}
       hasBank
-      actions={{ record: previewNoop, expected: previewNoop, request: previewNoop, transfer: { confirm: previewNoop, reject: previewNoop } }}
+      inputVat={SAMPLE_INPUT_VAT}
+      actions={{ record: previewNoop, expected: previewNoop, request: previewNoop, transfer: { confirm: previewNoop, reject: previewNoop }, vat: { close: previewNoop, reopen: previewNoop } }}
     />
   );
 }

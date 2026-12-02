@@ -370,6 +370,8 @@ export type ProjectCost = ProjectRef & {
   maintenance?: number;
   /** success partners' rewards paid on this project (a cost once paid) */
   commission?: number;
+  /** purchase VAT recovered in closed quarters that had been carried as this project's cost (taken off) */
+  vatRecovered?: number;
 };
 
 /**
@@ -384,7 +386,7 @@ export async function loadProjectCosts(session: SessionContext, only?: string): 
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
   let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version").eq("organization_id", orgId).neq("status", "cancelled");
   let movesQ = supabase.from("inventory_movements").select("contract_id, quantity, unit_cost").eq("organization_id", orgId).not("contract_id", "is", null);
-  let purchasesQ = supabase.from("purchases").select("id, contract_id, status, total, subtotal").eq("organization_id", orgId).not("contract_id", "is", null);
+  let purchasesQ = supabase.from("purchases").select("id, number, contract_id, status, total, subtotal, vat, supplier_vat, invoice_date, recorded_at, vat_in_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let agreementsQ = supabase.from("subcontractor_agreements").select("id, contract_id").eq("organization_id", orgId);
   let pettyQ = supabase.from("petty_cash_entries").select("contract_id, amount").eq("organization_id", orgId).eq("kind", "expense").not("contract_id", "is", null);
   let repairsQ = supabase.from("maintenance_requests").select("contract_id, cost").eq("organization_id", orgId).eq("covered", true).gt("cost", 0);
@@ -405,11 +407,11 @@ export async function loadProjectCosts(session: SessionContext, only?: string): 
   }
   const contractsP = Promise.resolve(contractsQ.order("created_at", { ascending: false }));
   const agreementsP = Promise.resolve(agreementsQ);
-  const [{ data: contracts }, { data: clients }, { data: moves }, { data: purchases }, { data: subWork }, { data: subAgreements }, { data: petty }, { data: repairs }, { data: labourRows }, { data: expenseLines }, estimates, { data: rewards }] = await Promise.all([
+  const [{ data: contracts }, { data: clients }, { data: moves }, { data: purchases }, { data: subWork }, { data: subAgreements }, { data: petty }, { data: repairs }, { data: labourRows }, { data: expenseLines }, estimates, { data: rewards }, { data: vatRows, error: vatErr }] = await Promise.all([
     contractsP,
     supabase.from("clients").select("id, name").eq("organization_id", orgId),
     movesQ.limit(20000),
-    purchasesQ,
+    purchasesQ.limit(20000),
     only
       ? agreementsP.then(async ({ data }) => {
           const ids = (data ?? []).map((g) => g.id);
@@ -442,10 +444,15 @@ export async function loadProjectCosts(session: SessionContext, only?: string): 
       : Promise.resolve(new Map<string, number>()),
     // success partners' rewards paid (RLS: costs.view / finance.view / marketers.manage)
     rewardsQ.limit(20000),
+    // quarters closed as «حصّلتها»: the recovered VAT that had been carried as each project's cost — computed by
+    // the database (the same rule as the profit alerts: material moved out of a project takes its share with it)
+    supabase.rpc("project_vat_recovered", { p_org: orgId }),
   ]);
+  if (vatErr) throw vatErr;
+  const vatRecovered = new Map(((vatRows ?? []) as { contract_id: string; amount: number }[]).map((v) => [v.contract_id, Number(v.amount)]));
   return projectCostRows({
     contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: subWork ?? [], agreements: subAgreements ?? [],
-    petty: petty ?? [], repairs: repairs ?? [], labour: labourRows ?? null, expenseLines: expenseLines ?? [], estimates, vatRegistered: !!session.organization.vat_number,
+    petty: petty ?? [], repairs: repairs ?? [], labour: labourRows ?? null, expenseLines: expenseLines ?? [], estimates, vatRegistered: !!session.organization.vat_number, vatRecovered,
     commissions: rewards ?? [],
   });
 }
