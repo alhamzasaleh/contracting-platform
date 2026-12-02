@@ -185,3 +185,24 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(dialog.getByText("اكتب اسم المورد")).toBeVisible();
   await expect(dialog.getByRole("button", { name: /من الأسعار/ })).toBeDisabled();
 });
+
+/** Owner (Dec 2026): every maker names the material its own way — each brand row keeps its maker's name. */
+test("materials: each brand row shows and edits its maker's own name", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/products");
+  const named = page.getByTestId("brand-trade-name").first();
+  await expect(named).toHaveText("Fenomastic");
+  await named.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("اسمه عند الشركة")).toHaveValue("Fenomastic");
+  await dialog.getByRole("button", { name: "إلغاء" }).click();
+  // a brand row without one offers to add it
+  await expect(page.getByRole("button", { name: "+ اسمه عند الشركة" }).first()).toBeVisible();
+});
+
+test("supplier quote: the maker's name read on a line is learnt for its brand row on approval", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/suppliers");
+  await page.getByRole("button", { name: "قراءة عرض سعر" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await expect(dialog.getByTestId("quote-lines").locator("li").nth(1).getByTestId("quote-trade-name")).toContainText("MAX PRIMER");
+});

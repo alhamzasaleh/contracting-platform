@@ -153,3 +153,18 @@ describe("applyInvoiceToRows with suggestions", () => {
     expect(rows[0].ai).toBeUndefined();
   });
 });
+
+describe("each maker's own name (owner, Dec 2026)", () => {
+  it("is shown to the AI, and a line naming another maker's product is never this one", async () => {
+    const { invoiceCatalogueForAi, checkInvoiceSuggestions } = await import("@/lib/purchases/invoice-match");
+    const products = [
+      { id: "jaz", line: "بروفايل / تكسير خارجي", brand: "الجزيرة Al-Jazeera", tradeName: "NEWTEX", unit: "kg", packs: [30], specs: null },
+      { id: "jot", line: "بروفايل / تكسير خارجي", brand: "جوتن Jotun", tradeName: "JOTASHIELD TEX", unit: "kg", packs: [30], specs: null },
+    ];
+    expect(invoiceCatalogueForAi([], products)).toContain("[P0] بروفايل / تكسير خارجي — الجزيرة Al-Jazeera «NEWTEX»");
+    const line = { description: "NEWTEX LN WHITE 30KG", unit: "سطل" };
+    const pick = (ref: number) => checkInvoiceSuggestions([{ ...line, stock_ref: null, catalogue_ref: ref, match_confidence: "high" as const }], { items: [], products });
+    expect(pick(0)[0]).not.toBeNull();
+    expect(pick(1)[0]).toBeNull();
+  });
+});

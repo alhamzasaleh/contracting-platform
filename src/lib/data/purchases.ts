@@ -175,7 +175,7 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
 export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProducts: boolean): Promise<{ items: InvoiceStockRef[]; products: InvoiceProductRef[] }> {
   const [items, products, groups, brands, packs] = await Promise.all([
     loadStockItems(supabase, orgId),
-    withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit, trade_name").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("brands").select("id, name").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("product_packs").select("product_id, size").eq("organization_id", orgId)) : Promise.resolve([]),
@@ -189,7 +189,7 @@ export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProduct
     products: products.map((p) => {
       const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
       return {
-        id: p.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null,
+        id: p.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, tradeName: p.trade_name ?? null,
         unit: g?.purchase_unit ?? p.purchase_unit ?? null, packs: (sizes.get(p.id) ?? []).sort((a, b) => b - a),
         specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
       };

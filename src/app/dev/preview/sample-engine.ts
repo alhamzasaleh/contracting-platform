@@ -200,6 +200,8 @@ export const SAMPLE_LINES: ProductLine[] = SAMPLE_GROUPS.map((g) => {
         p.coverage_per_pack && p.ref_pack_size && first.coverage_per_pack && first.ref_pack_size && p.coverage_per_pack / p.ref_pack_size !== first.coverage_per_pack / first.ref_pack_size
           ? p.coverage_per_pack / p.ref_pack_size
           : null,
+      // each maker's own name for the material (owner, Dec 2026)
+      trade_name: p.id === "jotun-fenomastic" ? "Fenomastic" : null,
       is_active: true,
       packs: p.packs,
     })),

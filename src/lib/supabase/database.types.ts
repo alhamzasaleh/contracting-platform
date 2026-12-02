@@ -329,6 +329,8 @@ export type ProductRow = OrgRow & Upd & {
   is_active: boolean;
   legacy_material_id: string | null;
   coverage_per_unit: number | null;
+  /** the maker's own name for this material (NEWTEX…) */
+  trade_name: string | null;
 };
 export type ProductPackRow = OrgRow & { product_id: string; size: number; label: string | null };
 export type PriceSourceKind = "manual" | "invoice" | "supplier_quote";

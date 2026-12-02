@@ -50,6 +50,8 @@ export type LineBrand = {
   name: string;
   /** Brand-specific coverage per unit (null = the product's). */
   coverage_per_unit: number | null;
+  /** the maker's own name for this material (Al-Jazeera's profile = «NEWTEX»); null = not entered */
+  trade_name?: string | null;
   is_active: boolean;
   packs: LinePack[];
 };

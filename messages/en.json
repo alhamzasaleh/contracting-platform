@@ -405,7 +405,8 @@
       "recovered_on": "Recovered on",
       "closed_at": "Closed at",
       "vat_in_cost": "VAT in cost",
-      "period": "Quarter"
+      "period": "Quarter",
+      "trade_name": "Maker's name"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -770,7 +771,8 @@
     "sqSupplierStopped": "Supplier {name} is stopped — activate him on his page before saving his prices",
     "sqVatBad": "A VAT number is 15 digits starting and ending with 3",
     "sqVatMissing": "Without his VAT number his prices are saved at 0 % VAT — and this quote carries VAT",
-    "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit"
+    "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit",
+    "sqTradeLearn": "Maker's name «{name}» — saved on the brand when you approve"
   },
   "units": {
     "m2": "m²",
@@ -1358,7 +1360,14 @@
     "boardType": "Board type",
     "sheetSize": "Sheet size",
     "gauge": "Steel gauge",
-    "noSpec": "—"
+    "noSpec": "—",
+    "tradeName": "Maker's name",
+    "tradeNameTitle": "{brand}'s name for {product}",
+    "tradeNameHint": "Every maker names the material its own way (Al-Jazeera's profile = NEWTEX). Supplier quotes and invoices are matched by this name.",
+    "tradeNameHintShort": "Like NEWTEX — matched in quotes and invoices",
+    "tradeNamePh": "NEWTEX",
+    "tradeNameAdd": "+ Maker's name",
+    "tradeNameShort": "At least 2 letters"
   },
   "pricing": {
     "service": "Service",

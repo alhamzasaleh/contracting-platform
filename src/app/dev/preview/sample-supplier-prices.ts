@@ -216,7 +216,7 @@ export const SAMPLE_SUPPLIER_COMPARISON: import("@/lib/catalogue/price-analysis"
 export const SAMPLE_QUOTE_PACKS: import("@/components/catalogue/supplier-quote-import").QuotePack[] = [
   { pack_id: "k-prof-j", line: "بروفايل / تكسير خارجي", brand: "جوتن Jotun", size: 30, unit: "L", label: null },
   { pack_id: "k-prof-z", line: "بروفايل / تكسير خارجي", brand: "الجزيرة Al-Jazeera", size: 30, unit: "L", label: null },
-  { pack_id: "k-xp-z", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", size: 18, unit: "L", label: null },
+  { pack_id: "k-xp-z", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", size: 18, unit: "L", label: null, trade_name: null },
   { pack_id: "k-tape", line: "شريط لاصق", brand: null, size: 60, unit: "roll", label: "لفة" },
 ];
 export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quote-import").QuoteRead = {
@@ -231,7 +231,7 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
     prices_include_vat: false,
     lines: [
       { description: "NEWTEX -LN-S.WHITE- 30.0KG نيوتكس", unit: "Piece", price: 113, quantity: 40, discount: 624.4, net_total: 3895.6, vat_amount: 584.34, total: 4479.94, pack_size: 30, pack_unit: "KG", catalogue_ref: 1, catalogue_confidence: "high" },
-      { description: "MAX PRIMER -WHITE BASE- 16.20L ماكس برايمر", unit: "Piece", price: 126, quantity: 2, discount: 25.2, net_total: 226.8, vat_amount: 34.02, total: 260.82, pack_size: 16.2, pack_unit: "L", catalogue_ref: null, line_ref: 2 },
+      { description: "MAX PRIMER -WHITE BASE- 16.20L ماكس برايمر", product_name: "MAX PRIMER", unit: "Piece", price: 126, quantity: 2, discount: 25.2, net_total: 226.8, vat_amount: 34.02, total: 260.82, pack_size: 16.2, pack_unit: "L", catalogue_ref: null, line_ref: 2 },
       { description: "BLUE BIRD 20 YARDS 2 IN TAPE شطرطون", unit: "Piece", price: 2.5, quantity: 24, discount: 0, net_total: 60, vat_amount: 9, total: 69 },
     ],
     unclear_fields: [],

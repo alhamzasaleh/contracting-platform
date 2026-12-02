@@ -4,7 +4,7 @@
  * with an index per line; this module checks every answer in code before the form shows it, and
  * the form shows it marked for the owner to confirm. Pure, no I/O.
  */
-import { brandWords } from "@/lib/catalogue/supplier-quote";
+import { brandWords, namesTrade } from "@/lib/catalogue/supplier-quote";
 import { packsForUnit } from "@/lib/catalogue/price-analysis";
 import { nameKey, sameUnit } from "@/lib/purchases";
 
@@ -13,6 +13,8 @@ export type InvoiceProductRef = {
   id: string;
   line: string;
   brand: string | null;
+  /** the maker's own name for this material (NEWTEX…) */
+  tradeName?: string | null;
   /** the product line's unit (bar, sheet, L, kg, box…) */
   unit: string | null;
   /** pack sizes (a bar's length, a sheet's area, a box's count) */
@@ -30,10 +32,10 @@ export function invoiceCatalogueForAi(items: readonly InvoiceStockRef[], product
   const product = new Map(products.map((p) => [p.id, p]));
   const stock = items.map((it, i) => {
     const p = it.product_id ? product.get(it.product_id) : undefined;
-    return [`[S${i}] ${it.name}`, `counted in ${it.unit}`, p && `is ${[p.line, p.brand].filter(Boolean).join(" ")}`, p && specText(p.specs)].filter(Boolean).join(" — ");
+    return [`[S${i}] ${it.name}`, `counted in ${it.unit}`, p && `is ${[p.line, p.brand, p.tradeName && `«${p.tradeName}»`].filter(Boolean).join(" ")}`, p && specText(p.specs)].filter(Boolean).join(" — ");
   });
   const cat = products.map((p, i) =>
-    [`[P${i}] ${p.line}`, p.brand, p.unit && `sold per ${p.unit}`, p.packs.length ? `packs ${p.packs.join(" / ")}` : null, specText(p.specs) || null].filter(Boolean).join(" — "),
+    [`[P${i}] ${p.line}`, p.tradeName ? `${p.brand ?? ""} «${p.tradeName}»`.trim() : p.brand, p.unit && `sold per ${p.unit}`, p.packs.length ? `packs ${p.packs.join(" / ")}` : null, specText(p.specs) || null].filter(Boolean).join(" — "),
   );
   return [`Stock items:`, ...(stock.length ? stock : ["(none)"]), `Catalogue products:`, ...(cat.length ? cat : ["(none)"])].join("\n");
 }
@@ -45,8 +47,9 @@ function otherBrand(description: string, p: InvoiceProductRef | undefined, produ
   if (!p) return false;
   const key = nameKey(description);
   const own = brandWords(p.brand);
-  if (own.some((w) => key.includes(w))) return false;
-  return products.some((k) => k.brand !== p.brand && brandWords(k.brand).some((w) => key.includes(w)));
+  // the maker's own name of this product names its brand; another product's names another
+  if (namesTrade(description, p.tradeName) || own.some((w) => key.includes(w))) return false;
+  return products.some((k) => (k.brand !== p.brand && brandWords(k.brand).some((w) => key.includes(w))) || (k.id !== p.id && k.brand !== p.brand && namesTrade(description, k.tradeName)));
 }
 
 /** a line in this unit can be of this product: same unit, or a pack / piece of it (one bar, one sheet, a pail) */

@@ -46,6 +46,8 @@ import { SwitchField } from "./services-view";
 export type ProductPack = LinePack;
 
 export type ProductItem = {
+  /** the maker's own name for this material (NEWTEX…) */
+  trade_name?: string | null;
   id: string;
   name: string;
   brand_id: string | null;

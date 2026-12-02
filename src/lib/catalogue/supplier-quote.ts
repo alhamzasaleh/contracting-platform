@@ -30,6 +30,11 @@ export const supplierQuoteSchema = z.object({
         net_total: z.number().nullable().optional().describe("The line's amount after the discount and before VAT, as printed"),
         vat_amount: z.number().nullable().optional().describe("The line's VAT amount when the document has a VAT column per line; null when VAT is only in the document's totals"),
         total: z.number().nullable().optional().describe("The line's final total as printed (after the discount, with its VAT when there is a VAT column)"),
+        product_name: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("The maker's own product name on this line (e.g. NEWTEX, MAX PRIMER, Jotashield), without brand, size, colour or base; null when the line only says what it is"),
         line_brand: z.string().nullable().optional().describe("The brand printed on this line itself (e.g. «SIPES», «جوتن»); null when the line names none"),
         pack_size: z.number().nullable().optional().describe("The pack's size named in the description (30 for «30KG», 16.2 for «16.20L», 18 for «18 لتر»); null when none"),
         pack_unit: z.string().nullable().optional().describe("The pack size's unit as written: L, KG, لتر, كجم…; null when none"),
@@ -67,6 +72,8 @@ export type PackRef = {
   brandId?: string | null;
   /** the line is sold by coverage (paint, putty, primer…): any pack size can be added to it */
   freeSize?: boolean;
+  /** the maker's own name for this material (Al-Jazeera's profile = «NEWTEX») — owner, Dec 2026 */
+  tradeName?: string | null;
   /** the product line's unit (bar, sheet, L, kg, box…): a piece price fits a bar / a sheet */
   unit?: string | null;
   specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
@@ -141,7 +148,8 @@ export function catalogueForAi(packs: readonly PackRef[]): string {
         k.specs?.thickness_mm != null && `thickness ${k.specs.thickness_mm} mm`,
         k.specs?.gauge_mm != null && `steel gauge ${k.specs.gauge_mm} mm`,
       ].filter(Boolean);
-      return [`[${i}] ${k.line}`, k.brand, k.label ?? `${k.size}${k.unit ? ` ${k.unit}` : ""}`, k.unit && `sold per ${k.unit}`, spec.length ? spec.join(", ") : null].filter(Boolean).join(" — ");
+      const brand = k.tradeName ? `${k.brand ?? ""} «${k.tradeName}»`.trim() : k.brand;
+      return [`[${i}] ${k.line}`, brand, k.label ?? `${k.size}${k.unit ? ` ${k.unit}` : ""}`, k.unit && `sold per ${k.unit}`, spec.length ? spec.join(", ") : null].filter(Boolean).join(" — ");
     })
     .join("\n");
 }
@@ -150,6 +158,16 @@ export function catalogueForAi(packs: readonly PackRef[]): string {
 const GENERIC_BRAND_WORDS = new Set(["دهانات", "دهان", "شركه", "شركة", "مصنع", "مؤسسه", "مصانع", "الوطنيه", "paints", "paint", "company", "factory", "co", "group", "trading", "industries"].map(nameKey));
 /** the words that name a brand, each read alone (Arabic or English) */
 export const brandWords = (brand: string | null) => (brand ? brand.split(/\s+/).map(nameKey).filter((w) => w.length >= 3 && !GENERIC_BRAND_WORDS.has(w)) : []);
+
+/** a text's words, each folded as names are (dashes, slashes and brackets split words) */
+const wordsOf = (s: string) => s.split(/[^\p{L}\p{N}.]+/u).map(nameKey).filter(Boolean);
+/** the maker's name appears in the line as whole words, in order («MAX PRIMER» — never inside «MAXIMUM») */
+export function namesTrade(description: string, tradeName: string | null | undefined): boolean {
+  const want = tradeName ? wordsOf(tradeName) : [];
+  if (!want.length || want.join("").length < 3) return false;
+  const have = wordsOf(description);
+  return have.some((_, i) => want.every((w, j) => have[i + j] === w));
+}
 
 const numbersIn = (s: string) =>
   [...s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) =>
@@ -187,7 +205,9 @@ export function matchQuoteLines(
     const hit = saved.get(key);
     if (hit && packs.some((k) => k.id === hit)) return { packId: hit, how: "saved", choices: [hit] };
     // the line's own brand words, else the header's (a dealer of one brand prints it once, on top)
-    const namesOurs = brands.some((b) => brandWords(b.name).some((w) => key.includes(w)));
+    // the maker's own name of one of our brand rows names that brand (and that material)
+    const byTradeName = new Set(o.packs.filter((k) => namesTrade(l.description, k.tradeName)).map((k) => k.id));
+    const namesOurs = byTradeName.size > 0 || brands.some((b) => brandWords(b.name).some((w) => key.includes(w)));
     const brandKey = namesOurs || !docKey ? key : `${key} ${docKey}`;
     // a brand we don't carry (on the line, or on the header of a line naming none of ours): nothing of ours is that product
     const ours = (text: string) => brands.some((b) => brandWords(b.name).some((w) => nameKey(text).includes(w)));
@@ -200,8 +220,9 @@ export function matchQuoteLines(
     const scored = packs.map((k) => {
       // a brand written «كناوف Knauf» is found by either word alone
       const line = nameKey(k.line);
-      const byBrand = brandWords(k.brand).some((w) => brandKey.includes(w));
-      const byLine = line.length >= 3 && key.includes(line);
+      const byTrade = byTradeName.has(k.id);
+      const byBrand = byTrade || brandWords(k.brand).some((w) => brandKey.includes(w));
+      const byLine = byTrade || (line.length >= 3 && key.includes(line));
       return { k, byBrand, byLine, sized: nums.includes(k.size) };
     });
     const named = scored.filter((x) => x.byBrand || x.byLine);
@@ -229,7 +250,10 @@ export function matchQuoteLines(
       return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all, ...flag(pick?.k.id ?? null) };
     }
     if (!pick && !unknownBrand) {
-      const offer = sameMaterial(l.ai, o.packs, brands, brandKey, !!docKey && !namesOurs);
+      // the maker's name points at one brand row: its material and brand, whatever the AI said
+      const rows = [...new Set(o.packs.filter((k) => byTradeName.has(k.id)).map((k) => k.productId))];
+      const via = rows.length === 1 ? (o.packs.find((k) => byTradeName.has(k.id)) ?? null) : null;
+      const offer = sameMaterial(l.ai, o.packs, brands, brandKey, !!docKey && !namesOurs, via);
       if (offer && "packId" in offer) return { packId: offer.packId, how: "guess", choices: choices.includes(offer.packId) ? choices : [offer.packId, ...choices] };
       if (offer) return { packId: null, how: null, choices, newPack: offer };
     }
@@ -244,14 +268,14 @@ export function matchQuoteLines(
  * material's own measure (litres stay litres), and only for a brand we know — or none at all, when
  * neither the line nor its header names one.
  */
-function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackRef[], brands: readonly { id: string; name: string }[], brandKey: string, headerUnknown: boolean): NewPack | { packId: string } | null {
+function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackRef[], brands: readonly { id: string; name: string }[], brandKey: string, headerUnknown: boolean, via: PackRef | null = null): NewPack | { packId: string } | null {
   const lr = ai?.lineRef;
-  const of = lr != null && Number.isInteger(lr) && lr >= 0 && lr < packs.length ? packs[lr] : null;
+  const of = via ?? (lr != null && Number.isInteger(lr) && lr >= 0 && lr < packs.length ? packs[lr] : null);
   const size = ai?.size;
   if (!of?.groupId || !of.freeSize || size == null || !Number.isFinite(size) || size <= 0 || size > 100_000) return null;
   const unit = of.unit ?? "";
   if (!measureOf(ai?.sizeUnit) || measureOf(ai?.sizeUnit) !== measureOf(unit)) return null;
-  const named = brands.filter((b) => brandWords(b.name).some((w) => brandKey.includes(w)));
+  const named = via ? (via.brandId ? [{ id: via.brandId, name: via.brand ?? "" }] : []) : brands.filter((b) => brandWords(b.name).some((w) => brandKey.includes(w)));
   // a header naming a brand we don't have: never filed under a brandless row
   if (named.length > 1 || (named.length === 0 && headerUnknown)) return null;
   const brand = named[0] ?? null;

@@ -242,6 +242,7 @@ const addBrandSchema = z
     unit_price: optionalNum({ min: 0, max: 10_000_000 }),
     supplier_id: optionalId,
     coverage_per_unit: optionalNum({ min: 0.0001, max: 100000 }),
+    trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 2, "min").transform((v) => v || null).optional(),
   })
   .strict();
 
@@ -284,6 +285,7 @@ export async function addBrandToLine(input: unknown): Promise<ActionResult> {
       purchase_unit: line.purchase_unit ?? spec.unit,
       colour_specific: line.colour_specific,
       coverage_per_unit: spec.kind === "coverage" ? v.coverage_per_unit : null,
+      trade_name: v.trade_name ?? null,
       length_m: line.length_m,
       contents_per_pack: line.contents_per_pack,
       area_m2: line.area_m2,
@@ -310,7 +312,14 @@ export async function addBrandToLine(input: unknown): Promise<ActionResult> {
 }
 
 const brandEditSchema = z
-  .object({ id, coverage_per_unit: optionalNum({ min: 0.0001, max: 100000 }).optional(), is_active: z.boolean().optional(), line_id: id.optional() })
+  .object({
+    id,
+    coverage_per_unit: optionalNum({ min: 0.0001, max: 100000 }).optional(),
+    is_active: z.boolean().optional(),
+    line_id: id.optional(),
+    /** the maker's own name for this material; "" = none */
+    trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 2, "min").transform((v) => v || null).optional(),
+  })
   .strict();
 
 /** Brand under a product: own coverage (or the product's), hide it, or attach it to a product. */
@@ -682,7 +691,7 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
   const [{ data: packs }, { data: products }, { data: groups }, { data: brands }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId),
     // only products under a product line — the review's pick list holds exactly these
-    supabase.from("products").select("id, name, equivalence_group_id, brand_id, purchase_unit").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
+    supabase.from("products").select("id, name, equivalence_group_id, brand_id, purchase_unit, trade_name").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
     supabase.from("equivalence_groups").select("id, name, category, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
@@ -695,7 +704,7 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
     const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
     return [{
       id: k.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, size: Number(k.size), label: k.label,
-      groupId: g?.id, productId: p.id, brandId: p.brand_id ?? null,
+      groupId: g?.id, productId: p.id, brandId: p.brand_id ?? null, tradeName: p.trade_name ?? null,
       // paint, putty, primer…: sold by coverage, so a new pack size can be added; bars / boards / boxes keep the line's size
       freeSize: !!g?.category && CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]?.kind === "coverage",
       unit: g?.purchase_unit ?? p.purchase_unit ?? null,
@@ -725,6 +734,8 @@ const quoteApplySchema = z
             price: z.number().positive().max(1_000_000),
             /** this line's own basis (its total with VAT); null / absent = the document's switch */
             vat_included: z.boolean().nullable().optional(),
+            /** the maker's own name read on the line: saved on that brand row when it has none yet */
+            trade_name: z.string().trim().min(2).max(120).nullable().optional(),
             alias: z.string().trim().min(1).max(2000).nullable(),
           })
           .strict()
@@ -795,6 +806,12 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   if (error?.code === "23505") return { ok: false, error: "quoteAlreadyTaken" };
   const bad = dbError(error);
   if (bad) return bad;
+  // each maker's own name for the material, learnt from his quote where the brand row had none (never overwritten)
+  for (const l of lines) {
+    if (!l.trade_name) continue;
+    const { error: tErr } = await ctx.supabase.from("products").update({ trade_name: l.trade_name }).eq("id", productOf.get(l.pack_id)!).eq("organization_id", ctx.orgId).is("trade_name", null);
+    if (tErr) console.error("[catalogue] trade name not saved", { code: tErr.code });
+  }
   // the key comes from the whole name (as matching reads it); the shown name is kept short
   const aliases = lines.filter((l) => l.alias).map((l) => ({ organization_id: ctx.orgId, supplier_id: supplier.id, alias: l.alias!.slice(0, 300), alias_key: aliasKey(l.alias!), pack_id: l.pack_id }));
   const unique = [...new Map(aliases.filter((a) => a.alias_key).map((a) => [a.alias_key, a])).values()];

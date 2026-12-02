@@ -182,7 +182,9 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         <Card key={b.id} data-testid="material-brand">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
-              {brandName(b)} {!b.is_active && <Badge tone="warning">{t("hidden")}</Badge>}
+              {brandName(b)}
+              {b.trade_name && <span className="ms-2 rounded-full bg-surface-sunken px-2 py-0.5 font-latin text-[12px] font-medium" data-testid="material-trade-name">{b.trade_name}</span>}{" "}
+              {!b.is_active && <Badge tone="warning">{t("hidden")}</Badge>}
             </CardTitle>
             {data.canDelete && (
               <DeleteRecord

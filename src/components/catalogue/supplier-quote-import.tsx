@@ -22,7 +22,7 @@ import { nameKey } from "@/lib/purchases";
 
 /** `supplier` = the one on file (null: a new supplier is made from the document on approval) */
 export type QuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier?: { id: string; name: string; number: string | null; vat?: string | null; active?: boolean } | null };
-export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null };
+export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null };
 /** the pick-list value of a line's «add this pack size» offer */
 const NEW = "new";
 type Row = {
@@ -34,6 +34,8 @@ type Row = {
   /** how the price was worked out, and from what quantity */
   from?: "total" | "net" | "printed";
   qty?: number | null;
+  /** the maker's own name read on the line (NEWTEX): saved on its brand row when that has none */
+  productName?: string | null;
   /** a kg pail on a material kept in litres (or the other way): linked, to be checked */
   unitMismatch?: boolean;
   /** the AI's confidence in its suggestion */
@@ -91,7 +93,7 @@ export function SupplierQuoteImport({
   const [newVat, setNewVat] = React.useState("");
   const router = useRouter();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
-  const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
+  const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
   const newPackText = (n: NewPack) => t("sqNewPack", { line: n.line, brand: n.brand ?? t("genericBrand"), size: `${fmt.number(n.size, Number.isInteger(n.size) ? 0 : 2)} ${unitText(n.unit)}` });
   // the supplier these prices go to: his page's, the one found on the document, or a new one
   const known = supplierId ? { id: supplierId, name: supplierName, vat: supplierVat, active: true } : (doc?.supplier ?? null);
@@ -118,7 +120,7 @@ export function SupplierQuoteImport({
         return {
           key: i, include: m.how === "saved", description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
           remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure,
-          newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch,
+          newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch, productName: l.product_name?.trim() || null,
         };
       }),
     );
@@ -142,6 +144,8 @@ export function SupplierQuoteImport({
 
   const set = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch, touched: true } : r)));
   const chosen = rows.filter((r) => r.include && r.pack && !r.perMeasure && Number(r.price) > 0 && (r.pack !== NEW || !!r.newPack));
+  // the line's own product name, learnt for its brand row when that has none yet
+  const learnsName = (r: Row) => !!r.productName && r.productName.length >= 2 && (r.pack === NEW ? !!r.newPack : !packs.find((k) => k.pack_id === r.pack)?.trade_name);
   const packKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? ""}:${r.newPack.size}` : r.pack);
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
@@ -176,6 +180,7 @@ export function SupplierQuoteImport({
               new_pack: r.pack === NEW && r.newPack ? { group_id: r.newPack.groupId, brand_id: r.newPack.brandId, size: r.newPack.size } : null,
               price: Number(r.price),
               vat_included: r.vat ?? null,
+              trade_name: learnsName(r) ? r.productName : null,
               alias: r.remember ? r.description : null,
             })),
           })),
@@ -354,6 +359,11 @@ export function SupplierQuoteImport({
                           </Field>
                         </div>}
                         {r.pack === NEW && r.newPack && <p className="ps-7 text-[12px] text-muted-foreground">{t("sqNewPackHint")}</p>}
+                        {r.pack && !r.perMeasure && learnsName(r) && (
+                          <p className="ps-7 text-[12px] text-muted-foreground" data-testid="quote-trade-name">
+                            {t("sqTradeLearn", { name: r.productName! })}
+                          </p>
+                        )}
                         {r.pack && !r.perMeasure && r.how !== "saved" && (
                           <label className="flex items-center gap-2 ps-7 text-[12px] text-muted-foreground">
                             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.remember} onChange={(e) => set(r.key, { remember: e.target.checked })} />

@@ -135,3 +135,30 @@ describe("the quote's supplier on file (retry after a failed approval never make
     expect(vatDigits("3104-1528 1800003")).toBe("310415281800003");
   });
 });
+
+/**
+ * Owner (Dec 2026): «there's no product called profile — every maker names it its own way» (Jotun,
+ * Al-Jazeera, Asib…). Each brand row under a material keeps its maker's own name (NEWTEX); the AI
+ * sees it, and a line naming it is that brand's row of that material.
+ */
+describe("each maker's own name for the material", () => {
+  const named: PackRef[] = PACKS.map((k) => (k.id === "profile_jaz" ? { ...k, tradeName: "NEWTEX" } : k.id === "ext_primer_jaz" ? { ...k, tradeName: "MAX PRIMER" } : k));
+  it("is shown to the AI with the material and brand", async () => {
+    const { catalogueForAi } = await import("@/lib/catalogue/supplier-quote");
+    const text = catalogueForAi(named);
+    expect(text).toContain("[1] بروفايل / تكسير خارجي — الجزيرة Al-Jazeera «NEWTEX»");
+  });
+  it("a line naming it is that brand's pack of that material — without the AI, without the header", () => {
+    const [m] = matchQuoteLines([{ description: NEWTEX.description, unit: "Piece" }], { aliases: [], packs: named });
+    expect(m).toMatchObject({ packId: "profile_jaz", how: "guess" });
+  });
+  it("…and its size we don't stock is a new pack of that brand row", () => {
+    const [m] = matchQuoteLines([{ description: MAX_PRIMER.description, unit: "Piece", ai: { ref: null, confidence: null, size: 16.2, sizeUnit: "L" } }], { aliases: [], packs: named });
+    expect(m.newPack).toMatchObject({ groupId: "g_ext_primer", productId: "p_ext_primer_jaz", brandId: "b_jaz", size: 16.2 });
+  });
+  it("a name of a few letters never matches inside other words", () => {
+    const short: PackRef[] = [{ ...PACKS[1], tradeName: "MAX" }];
+    const [m] = matchQuoteLines([{ description: "MAXIMUM GLOSS 30KG", unit: "Piece" }], { aliases: [], packs: short });
+    expect(m.packId).toBeNull();
+  });
+});

@@ -71,6 +71,7 @@ export async function loadProducts(session: SessionContext) {
       application: p.application,
       waste_percent: n(p.waste_percent),
       notes: p.notes,
+      trade_name: p.trade_name ?? null,
       is_active: p.is_active,
       packs: (packs ?? [])
         .filter((k) => k.product_id === p.id)
@@ -126,6 +127,7 @@ export async function loadProductLines(session: SessionContext) {
     brand: p.brand,
     name: p.name,
     coverage_per_unit: override.get(p.id) ?? null,
+    trade_name: p.trade_name ?? null,
     is_active: p.is_active,
     packs: p.packs,
   });

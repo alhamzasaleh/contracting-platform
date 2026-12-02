@@ -71,7 +71,7 @@ export type SupplierPageData = {
   }[];
   history: PriceHistoryRow[];
   /** every pack, to add a price for one he doesn't sell yet */
-  packs: { pack_id: string; product_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null }[];
+  packs: { pack_id: string; product_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null }[];
   canManage: boolean;
   /** without costs.view his prices are hidden (said, not shown as «sells nothing») */
   canSeeCosts?: boolean;
@@ -175,7 +175,7 @@ export async function loadMaterialPage(session: SessionContext, number: string):
 /** every pack under a product line, for picking which one a quote line is (the review's list) */
 export async function loadQuotePacks(session: SessionContext): Promise<SupplierPageData["packs"]> {
   const { lines } = await loadProductLines(session);
-  return lines.flatMap((l) => l.brands.flatMap((b) => b.packs.map((k) => ({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label }))));
+  return lines.flatMap((l) => l.brands.flatMap((b) => b.packs.map((k) => ({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null }))));
 }
 
 /** /catalogue/suppliers/<SU-…>: what he sells and at what price, now and before (costs.view). */
@@ -215,7 +215,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
   for (const l of lines) {
     for (const b of l.brands) {
       for (const k of b.packs) {
-        packs.push({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label });
+        packs.push({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null });
         const mine = k.prices.find((p) => p.supplier_id === s.id);
         if (!mine) continue;
         items.push({

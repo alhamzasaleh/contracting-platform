@@ -86,6 +86,8 @@ export function ProductLinesView({
   const [packFor, setPackFor] = React.useState<{ line: ProductLine; brand: LineBrand } | null>(null);
   const [priceFor, setPriceFor] = React.useState<{ line: ProductLine; brand: LineBrand; pack: LinePack } | null>(null);
   const [coverageFor, setCoverageFor] = React.useState<{ line: ProductLine; brand: LineBrand } | null>(null);
+  // the maker's own name for this material (Al-Jazeera's profile = NEWTEX)
+  const [tradeFor, setTradeFor] = React.useState<{ line: ProductLine; brand: LineBrand } | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [prefill, setPrefill] = React.useState<DatasheetPrefill | null>(null);
 
@@ -335,6 +337,7 @@ export function ProductLinesView({
                   unit_price: canSeeCosts ? str(fd, "unit_price") : "",
                   supplier_id: canSeeCosts ? str(fd, "supplier_id") : "",
                   coverage_per_unit: "",
+                  trade_name: str(fd, "trade_name"),
                 })),
             { onFieldErrors: setErrors, onSuccess: () => (setBrandFor(null), setErrors({})) },
           )
@@ -353,6 +356,9 @@ export function ProductLinesView({
           </Field>
           <Field id="br-new" label={t("newBrand")} optional={tc("optional")}>
             <Input name="new_brand" placeholder={t(fam === "gypsum" ? "newBrandPhGypsum" : "newBrandPh")} />
+          </Field>
+          <Field id="br-trade" label={t("tradeName")} optional={tc("optional")} hint={t("tradeNameHintShort")} error={errors.trade_name ? t("tradeNameShort") : undefined}>
+            <Input name="trade_name" maxLength={120} placeholder={t("tradeNamePh")} />
           </Field>
           {kind === "coverage" && (
             <Field id="br-size" label={t("packSizeIn", { unit })} error={fieldText(errors.pack_size)}>
@@ -455,6 +461,28 @@ export function ProductLinesView({
         </Field>
         <Field id="pp-src" label={tCat("priceNote")} optional={tc("optional")}>
           <Input name="source" placeholder={t("priceSourcePh")} maxLength={500} />
+        </Field>
+      </FormDialog>
+    );
+  }
+
+  function tradeForm({ line, brand }: { line: ProductLine; brand: LineBrand }) {
+    return (
+      <FormDialog
+        open
+        onOpenChange={(v) => !v && (setTradeFor(null), setErrors({}))}
+        title={t("tradeNameTitle", { brand: brandName(brand), product: line.name })}
+        description={t("tradeNameHint")}
+        pending={pending}
+        onSubmit={(fd) =>
+          run(actions && (() => actions.updateBrand({ id: brand.id, trade_name: str(fd, "trade_name") })), {
+            onSuccess: () => (setTradeFor(null), setErrors({})),
+            onFieldErrors: setErrors,
+          })
+        }
+      >
+        <Field id="bt-name" label={t("tradeName")} optional={tc("optional")} error={errors.trade_name ? t("tradeNameShort") : undefined}>
+          <Input name="trade_name" defaultValue={brand.trade_name ?? ""} maxLength={120} placeholder={t("tradeNamePh")} />
         </Field>
       </FormDialog>
     );
@@ -617,6 +645,28 @@ export function ProductLinesView({
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="text-[14px] font-bold">{brandName(b)}</span>
+                          {b.trade_name ? (
+                            <button
+                              type="button"
+                              disabled={!canManage}
+                              onClick={() => setTradeFor({ line: l, brand: b })}
+                              className="rounded-full bg-surface-sunken px-2 py-0.5 font-latin text-[12px] font-medium"
+                              aria-label={t("tradeNameTitle", { brand: brandName(b), product: l.name })}
+                              data-testid="brand-trade-name"
+                            >
+                              {b.trade_name}
+                            </button>
+                          ) : (
+                            canManage && (
+                              <button
+                                type="button"
+                                onClick={() => setTradeFor({ line: l, brand: b })}
+                                className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                              >
+                                {t("tradeNameAdd")}
+                              </button>
+                            )
+                          )}
                           {b.coverage_per_unit && (
                             <button
                               type="button"
@@ -704,6 +754,7 @@ export function ProductLinesView({
       {packFor && packForm(packFor)}
       {priceFor && priceForm(priceFor)}
       {coverageFor && coverageForm(coverageFor)}
+      {tradeFor && tradeForm(tradeFor)}
     </div>
   );
 }
