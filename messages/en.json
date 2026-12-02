@@ -772,7 +772,8 @@
     "sqVatBad": "A VAT number is 15 digits starting and ending with 3",
     "sqVatMissing": "Without his VAT number his prices are saved at 0 % VAT — and this quote carries VAT",
     "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit",
-    "sqTradeLearn": "Keep «{name}» as this brand's name"
+    "sqTradeLearn": "Keep «{name}» as this brand's name",
+    "sqKnown": "Known"
   },
   "units": {
     "m2": "m²",

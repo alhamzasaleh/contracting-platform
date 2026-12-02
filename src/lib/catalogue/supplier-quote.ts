@@ -82,7 +82,8 @@ export type PackRef = {
 export type NewPack = { groupId: string; line: string; productId: string | null; brandId: string | null; brand: string | null; size: number; unit: string; /** its brand row already has a maker's name */ named?: boolean };
 /** perMeasure = the line is priced per litre / kg / m / m² — never a pack price; ai = suggested by the AI (owner confirms) */
 export type QuoteMatch = {
-  packId: string | null; how: "saved" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean; confidence?: "high" | "medium"; newPack?: NewPack;
+  /** trade = the maker's name + a size we stock: that pack, whatever the colour / base code (ticked by itself) */
+  packId: string | null; how: "saved" | "trade" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean; confidence?: "high" | "medium"; newPack?: NewPack;
   /** the line's pack is in another measure than the material (a kg pail on a material kept in litres): linked, flagged for review */
   unitMismatch?: boolean;
   /** the pack is of the brand the line (or its header) names: its maker's name may be learnt for that row */
@@ -291,7 +292,9 @@ export function matchQuoteLines(
       if (offer && "packId" in offer) return { packId: offer.packId, how: "guess", choices: choices.includes(offer.packId) ? choices : [offer.packId, ...choices], ...learn(offer.packId) };
       if (offer) return { packId: null, how: null, choices, newPack: offer, ...(offer.named ? {} : learn(null, offer.brandId)) };
     }
-    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
+    // the maker's own name + the size it names: that very pack — known, whatever the colour (owner, Dec 2026)
+    const known = pick && byTradeName.has(pick.k.id) && pick.sized && !otherSize(pick);
+    return { packId: pick?.k.id ?? null, how: known ? "trade" : pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
   });
 }
 

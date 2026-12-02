@@ -150,7 +150,8 @@ describe("each maker's own name for the material", () => {
   });
   it("a line naming it is that brand's pack of that material — without the AI, without the header", () => {
     const [m] = matchQuoteLines([{ description: NEWTEX.description, unit: "Piece" }], { aliases: [], packs: named });
-    expect(m).toMatchObject({ packId: "profile_jaz", how: "guess" });
+    // known (owner, Dec 2026): the maker's name + a size we stock is ticked by itself
+    expect(m).toMatchObject({ packId: "profile_jaz", how: "trade" });
   });
   it("…and its size we don't stock is a new pack of that brand row", () => {
     const [m] = matchQuoteLines([{ description: MAX_PRIMER.description, unit: "Piece", ai: { ref: null, confidence: null, size: 16.2, sizeUnit: "L" } }], { aliases: [], packs: named });
@@ -204,5 +205,25 @@ describe("a maker's name read by the AI is worth keeping", () => {
     expect(cleanTradeName("Silk White", BRANDS)).toBeNull();
     expect(cleanTradeName("SP", BRANDS)).toBeNull();
     expect(cleanTradeName("x".repeat(130), BRANDS)).toBeNull();
+  });
+});
+
+/**
+ * Owner (Dec 2026): «what matters is profile, Al-Jazeera, 30 kg — the colour has no price». A line
+ * naming the maker's name and a size we stock is that pack, ticked by itself, whatever its colour /
+ * base code; nothing new is ever made for a colour.
+ */
+describe("material + brand + size is enough: the colour never matters", () => {
+  const named: PackRef[] = PACKS.map((k) => (k.id === "profile_jaz" ? { ...k, tradeName: "NEWTEX" } : k));
+  it("any colour / code of NEWTEX 30 kg is the Al-Jazeera profile pack, known (ticked by itself)", () => {
+    for (const d of ["NEWTEX -LN-S.WHITE- 30.0KG", "NEWTEX -LN-OFF WHITE 30KG", "NEWTEX GREY 7032 30.0KG", "نيوتكس NEWTEX بيج 30 كجم"]) {
+      const [m] = matchQuoteLines([{ description: d, unit: "Piece" }], { aliases: [], packs: named });
+      expect(m, d).toMatchObject({ packId: "profile_jaz", how: "trade" });
+      expect(m.newPack, d).toBeUndefined();
+    }
+  });
+  it("a size we don't stock is never «known»: it waits for the owner", () => {
+    const [m] = matchQuoteLines([{ description: "NEWTEX WHITE 15KG", unit: "Piece", ai: { ref: null, confidence: null, size: 15, sizeUnit: "kg" } }], { aliases: [], packs: named });
+    expect(m.how).not.toBe("trade");
   });
 });

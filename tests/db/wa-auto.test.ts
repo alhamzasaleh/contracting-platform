@@ -64,7 +64,9 @@ describe("automatic client messages", () => {
     let m = (await msgs()).filter((x) => x.kind === "stage_done");
     expect(m).toHaveLength(1);
     expect(m[0].params.deemed_at).toBeTruthy();
-    await asAdmin((q) => q("update public.project_stages set sent_at = sent_at - interval '1 hour' where id = $1", [s.id]));
+    // a send is keyed by its second (the database clock): a real resend comes later — wait past the
+    // second, else the two sends share a key and count as one (the test was flaky, Dec 2026)
+    await new Promise((r) => setTimeout(r, 1100));
     await as({ userId: owner }, (q) => q("update public.project_stages set sent_at = now() where id = $1", [s.id]));
     m = (await msgs()).filter((x) => x.kind === "stage_done");
     expect(m).toHaveLength(2);

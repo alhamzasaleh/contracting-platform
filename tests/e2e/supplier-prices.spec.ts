@@ -165,19 +165,18 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(dialog.getByText("الأسعار من إجمالي كل سطر بعد الخصم شامل الضريبة")).toBeVisible();
   const lines = dialog.getByTestId("quote-lines").locator("li");
   await expect(lines).toHaveCount(3);
-  // NEWTEX: 4479.94 ÷ 40 = 112, the Al-Jazeera profile the AI pointed at
+  // NEWTEX: 4479.94 ÷ 40 = 112 — the Al-Jazeera profile 30 kg, known by its maker's name: ticked by itself, whatever the colour
   await expect(lines.nth(0).getByRole("textbox").last()).toHaveValue(/^112(\.00)?$/);
   await expect(lines.nth(0).getByText("إجمالي السطر بعد الخصم شامل الضريبة ÷ 40")).toBeVisible();
   await expect(lines.nth(0).getByRole("combobox")).toHaveValue("k-prof-z");
-  // kg on the quote, litres on file: linked, flagged — and not taken by «confirm all»
-  await expect(lines.nth(0).getByText(/العرض بالكيلو والمادة مسجّلة باللتر/)).toBeVisible();
-  await expect(dialog.getByTestId("quote-ai-suggestions")).toHaveCount(0);
+  await expect(lines.nth(0).getByText("معروف", { exact: true })).toBeVisible();
+  await expect(lines.nth(0).getByRole("checkbox").first()).toBeChecked();
+  await expect(lines.nth(0).getByText("احفظ اسم المورد")).toHaveCount(0);
   // MAX PRIMER 16.2 L: a new pack of «أساس خارجي — الجزيرة», not a new material
   await expect(lines.nth(1).getByText("عبوة جديدة", { exact: true })).toBeVisible();
   await expect(lines.nth(1).getByRole("combobox").locator("option:checked")).toHaveText(/عبوة جديدة: أساس خارجي — الجزيرة Al-Jazeera · 16.2/);
   await expect(lines.nth(1).getByRole("textbox").last()).toHaveValue("130.41");
   await expect(lines.nth(1).getByRole("checkbox").first()).not.toBeChecked();
-  await lines.nth(0).getByRole("checkbox").first().check();
   await lines.nth(1).getByRole("checkbox").first().check();
   await expect(dialog.getByRole("button", { name: "اعتماد 2 من الأسعار" })).toBeEnabled();
   // no name, no new supplier

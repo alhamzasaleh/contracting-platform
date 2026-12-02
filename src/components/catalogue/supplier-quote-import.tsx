@@ -121,7 +121,7 @@ export function SupplierQuoteImport({
         const p = linePrice(l);
         // only a saved name is ticked by itself; a guess / a new pack waits for the owner, and is remembered only once he confirms by picking
         return {
-          key: i, include: m.how === "saved", description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
+          key: i, include: m.how === "saved" || m.how === "trade", description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
           remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure,
           newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch, productName: cleanTradeName(l.product_name, brandNames), learn: !!m.learnName,
         };
@@ -318,6 +318,11 @@ export function SupplierQuoteImport({
                           <span className="min-w-0 flex-1">
                             <span className="font-medium">{r.description}</span>
                             {r.unit && <span className="text-[12px] text-muted-foreground"> · {r.unit}</span>}
+                            {r.how === "trade" && (
+                              <Badge tone="success" className="ms-2">
+                                <Check className="size-3" /> {t("sqKnown")}
+                              </Badge>
+                            )}
                             {r.how === "saved" && (
                               <Badge tone="success" className="ms-2">
                                 <Check className="size-3" /> {t("sqSaved")}
@@ -370,7 +375,7 @@ export function SupplierQuoteImport({
                             {t("sqTradeLearn", { name: r.productName! })}
                           </label>
                         )}
-                        {r.pack && !r.perMeasure && r.how !== "saved" && (
+                        {r.pack && !r.perMeasure && r.how !== "saved" && r.how !== "trade" && (
                           <label className="flex items-center gap-2 ps-7 text-[12px] text-muted-foreground">
                             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.remember} onChange={(e) => set(r.key, { remember: e.target.checked })} />
                             {t("sqRemember")}

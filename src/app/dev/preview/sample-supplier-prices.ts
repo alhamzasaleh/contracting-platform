@@ -226,7 +226,7 @@ export const SAMPLE_SUPPLIER_COMPARISON: import("@/lib/catalogue/price-analysis"
 /** The suppliers list's quote reading (owner, Dec 2026): a dealer of one brand not on file yet — prices from each line's total, a new pack size. */
 export const SAMPLE_QUOTE_PACKS: import("@/components/catalogue/supplier-quote-import").QuotePack[] = [
   { pack_id: "k-prof-j", line: "بروفايل / تكسير خارجي", brand: "جوتن Jotun", size: 30, unit: "L", label: null },
-  { pack_id: "k-prof-z", line: "بروفايل / تكسير خارجي", brand: "الجزيرة Al-Jazeera", size: 30, unit: "L", label: null },
+  { pack_id: "k-prof-z", line: "بروفايل / تكسير خارجي", brand: "الجزيرة Al-Jazeera", size: 30, unit: "kg", label: null, trade_name: "NEWTEX" },
   { pack_id: "k-xp-z", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", size: 18, unit: "L", label: null, trade_name: null },
   { pack_id: "k-tape", line: "شريط لاصق", brand: null, size: 60, unit: "roll", label: "لفة" },
 ];
@@ -249,7 +249,8 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
   },
   matches: [
     // a 30 kg pail on a profile kept in litres: linked, flagged for the owner to check
-    { packId: "k-prof-z", how: "ai", choices: ["k-prof-z", "k-prof-j"], confidence: "high", unitMismatch: true },
+    // the maker's name + a size we stock: known, ticked by itself, whatever the colour (owner, Dec 2026)
+    { packId: "k-prof-z", how: "trade", choices: ["k-prof-z", "k-prof-j"] },
     { packId: null, how: null, choices: ["k-xp-z"], newPack: { groupId: "g-xp", line: "أساس خارجي", productId: "p-xp-z", brandId: "b-z", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L" } },
     { packId: null, how: null, choices: [] },
   ],
