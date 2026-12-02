@@ -28,8 +28,21 @@ function nextSlot(): { date: string; time: string } {
     if (!isFriday(day)) return { date: day, time };
   }
 }
-/** a working day n days ahead (or later) */
-const workday = (n: number) => (isFriday(plusDays(n)) ? plusDays(n + 1) : plusDays(n));
+/**
+ * A working day n days ahead (or later), never the same day twice: with a Friday at n, n + 1 used to
+ * give the day of workday(n + 1) too, so two tests shared a day (failed on 3 Dec 2026, day 22 a Friday).
+ */
+const usedDays = new Set<string>();
+const dayOf = new Map<number, string>();
+const workday = (n: number) => {
+  const known = dayOf.get(n);
+  if (known) return known;
+  let k = n;
+  while (isFriday(plusDays(k)) || usedDays.has(plusDays(k))) k++;
+  usedDays.add(plusDays(k));
+  dayOf.set(n, plusDays(k));
+  return plusDays(k);
+};
 
 type Req = { name?: string; phone?: string; city?: string | null; district?: string | null; services?: string[]; lat?: number | null; lng?: number | null; date?: string | null; time?: string | null; notes?: string | null; org?: string };
 const submit = (r: Req = {}) => {
