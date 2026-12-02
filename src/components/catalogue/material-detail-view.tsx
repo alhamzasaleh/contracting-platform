@@ -209,7 +209,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
       {line.brands.map((b) => (
         <Card key={b.id} data-testid="material-brand">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex min-w-0 flex-wrap items-center gap-2">
               {brandName(b)}
               {b.trade_name ? (
                 <button
