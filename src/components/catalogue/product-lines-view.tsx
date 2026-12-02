@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { staleLineIds } from "@/lib/catalogue/price-analysis";
 import { useSpecText } from "./material-detail-view";
-import { AlertTriangle, Boxes, EyeOff, PaintBucket, Pencil, Plus, Search, Sparkles, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, Boxes, Eye, EyeOff, PaintBucket, Pencil, Plus, Search, Sparkles, Tag, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
@@ -736,6 +736,25 @@ export function ProductLinesView({
                   );
                 })}
               </ul>
+
+              {/* a brand hidden by mistake comes back with one tap (owner, Dec 2026) */}
+              {canManage && l.brands.some((b) => !b.is_active) && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-2.5 text-[12px] text-muted-foreground" data-testid="hidden-brands">
+                  <span>{t("hiddenBrands")}</span>
+                  {l.brands
+                    .filter((b) => !b.is_active)
+                    .map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => run(actions && (() => actions.updateBrand({ id: b.id, is_active: true })))}
+                        className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-0.5 hover:text-foreground"
+                      >
+                        <Eye className="size-3.5" /> {t("showBrand", { brand: brandName(b) })}
+                      </button>
+                    ))}
+                </div>
+              )}
 
               {canManage && l.id && (
                 <footer className="border-t border-border px-5 py-2.5">

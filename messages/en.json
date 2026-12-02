@@ -1367,7 +1367,10 @@
     "tradeNameHintShort": "Like NEWTEX — matched in quotes and invoices",
     "tradeNamePh": "NEWTEX",
     "tradeNameAdd": "+ Maker's name",
-    "tradeNameShort": "At least 3 letters"
+    "tradeNameShort": "At least 3 letters",
+    "hiddenBrands": "Hidden brands:",
+    "showBrand": "Show {brand}",
+    "showBrandShort": "Show"
   },
   "pricing": {
     "service": "Service",

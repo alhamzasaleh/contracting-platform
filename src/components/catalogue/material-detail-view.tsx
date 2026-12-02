@@ -230,6 +230,11 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
                 )
               )}
               {!b.is_active && <Badge tone="warning">{t("hidden")}</Badge>}
+              {!b.is_active && data.canManage && actions?.updateBrand && (
+                <Button size="sm" variant="secondary" onClick={() => run(() => actions.updateBrand!({ id: b.id, is_active: true }))}>
+                  {te("showBrandShort")}
+                </Button>
+              )}
             </CardTitle>
             {data.canDelete && (
               <DeleteRecord

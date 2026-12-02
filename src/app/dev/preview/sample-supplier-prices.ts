@@ -66,6 +66,16 @@ const LINE: ProductLine = {
       is_active: true,
       packs: [pack("k-z18", 18, "18 لتر", [price("sp2", 165, "2026-11-12"), price(null, 170, "2026-09-01")], null)],
     },
+    // a brand hidden by mistake: «إظهار» brings it back (owner, Dec 2026)
+    {
+      id: "p-national",
+      brand_id: "b-national",
+      brand: "الوطنية National",
+      name: "دهان جدران مطفي",
+      coverage_per_unit: null,
+      is_active: false,
+      packs: [pack("k-n18", 18, "18 لتر", [], null)],
+    },
   ],
 };
 

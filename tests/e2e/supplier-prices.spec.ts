@@ -216,3 +216,11 @@ test("material page: the maker's name shows on its brand and can be edited there
   // the other brand offers to add one
   await expect(page.getByRole("button", { name: "+ اسمه عند الشركة" })).toBeVisible();
 });
+
+/** Owner (Dec 2026): a brand hidden by mistake had no way back. */
+test("material page: a hidden brand can be shown again", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/products/MT-2026-004");
+  const hidden = page.getByTestId("material-brand").filter({ hasText: "الوطنية" });
+  await expect(hidden.getByText("مخفية")).toBeVisible();
+  await expect(hidden.getByRole("button", { name: "إظهار" })).toBeVisible();
+});

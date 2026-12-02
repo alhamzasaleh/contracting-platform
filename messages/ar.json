@@ -1367,7 +1367,10 @@
     "tradeNameHintShort": "مثل NEWTEX — يتعرّف عليه النظام في العروض والفواتير",
     "tradeNamePh": "NEWTEX",
     "tradeNameAdd": "+ اسمه عند الشركة",
-    "tradeNameShort": "3 أحرف على الأقل"
+    "tradeNameShort": "3 أحرف على الأقل",
+    "hiddenBrands": "ماركات مخفية:",
+    "showBrand": "إظهار {brand}",
+    "showBrandShort": "إظهار"
   },
   "pricing": {
     "service": "الخدمة",
