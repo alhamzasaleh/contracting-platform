@@ -388,12 +388,18 @@
 }
 /* A sheet on screen is A4 (owner, Dec 2026): at least 210 × 297 (297 × 210 landscape), growing
    with a longer document like more pages; its content stays at the top as on paper. */
-/* only where overflow: clip exists (Safari 16+): an older browser keeps the plain sheet rather than cutting it */
-@media screen { @supports (overflow: clip) {
-  /* overflow: clip (not hidden): a hidden box becomes a scroll container, loses its content-based
-     minimum height and cuts a long document at the A4 height; clip keeps the corners and lets it grow */
-  .paper-sheet article { aspect-ratio: 210 / 297; align-content: start; overflow: clip; }
-  .paper-sheet[data-landscape] article { aspect-ratio: 297 / 210; }
+/* The shape is a MIN-HEIGHT from the sheet's width (container units), never `aspect-ratio`: Safari
+   cut a ratio box with overflow: clip at the first A4 height (owner's iPhone, Dec 2026 — the client
+   page's contract stopped at clause 3). A min-height only ever grows. Older browsers: plain sheet. */
+@media screen { @supports (width: 1cqw) {
+  .paper-sheet { container-type: inline-size; }
+  /* the article may be narrower than the sheet (its own max-width, e.g. 820 px in a 944 px column):
+     the ratio follows the article's width = min(sheet, its cap) */
+  .paper-sheet article { --doc-w: min(100cqw, var(--doc-max, 100cqw)); min-height: calc(var(--doc-w) * 297 / 210); align-content: start; }
+  .paper-sheet[data-landscape] article { min-height: calc(var(--doc-w) * 210 / 297); }
+  .paper-sheet article.max-w-\[820px\] { --doc-max: 820px; }
+  .paper-sheet article.max-w-\[1000px\] { --doc-max: 1000px; }
+  .paper-sheet article.max-w-\[720px\] { --doc-max: 720px; }
 } }
 /* printing / PDF from any device: A4 (the landscape bill of quantities sets its own page) */
 @page { size: A4; }

@@ -109,3 +109,25 @@ for (const path of ["/dev/preview/print/quotations/C-2026-003/framing", "/dev/pr
     expect(cut).toBeLessThanOrEqual(1);
   });
 }
+
+/**
+ * Safari (owner's iPhone, Dec 2026): `aspect-ratio` + `overflow: clip` cut the client page's contract at
+ * the first A4 height — WebKit drops the content-based minimum height there. The A4 shape is a
+ * MIN-HEIGHT from the sheet's width instead (never a ratio), so no engine can cut a long document.
+ */
+test("the A4 shape is a minimum height, never a ratio that a browser could cut", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dev/preview/portal/work");
+  const sheets = await page.locator(".paper-sheet article").evaluateAll((els) =>
+    els.map((el) => {
+      const s = getComputedStyle(el);
+      return { ar: s.aspectRatio, minH: parseFloat(s.minHeight), w: (el as HTMLElement).offsetWidth, cut: el.scrollHeight - el.clientHeight };
+    }),
+  );
+  expect(sheets.length).toBeGreaterThan(0);
+  for (const s of sheets) {
+    expect(s.ar).toBe("auto");
+    expect(s.minH).toBeGreaterThan(s.w * 1.4);
+    expect(s.cut).toBeLessThanOrEqual(1);
+  }
+});
