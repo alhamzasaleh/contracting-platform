@@ -200,7 +200,7 @@ export const planDraftSchema = z.object({
         wall_unclear: z.boolean().describe("True when you can't tell whether some boundary of this room is a wall or open"),
         curved: z.boolean().describe("True when the room has curved / round walls (its sizes are then a bounding rectangle)"),
         finish: z.boolean().describe("False only for spaces never painted: lift shaft, service / duct shaft; true otherwise (stairs, closets and recesses ARE painted)"),
-        confidence: z.enum(["high", "medium", "low"]).describe("high = the sizes are printed and match the walls"),
+        confidence: z.enum(["high", "medium", "low"]).describe("high = the sizes are printed, or measured from the wall lines with no doubt; medium = measured but not certain; low = a guess"),
         note: z.string().nullable().describe("Short Arabic note for the reviewer when something is uncertain, else null"),
       }),
     )
@@ -252,10 +252,13 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
   const list = d.rooms.slice(0, 120);
   // rows sharing a tag are a doubt only when they look like pieces of one space (a part, a recess, a
   // corridor, the same name twice) — a wash area and its toilet behind a wall and a door are two rooms
-  const byTag = new Map<string, string[]>();
-  for (const r of list) byTag.set(r.label.trim(), [...(byTag.get(r.label.trim()) ?? []), r.name]);
-  const pieces = (names: string[]) => {
-    if (names.length < 2) return false;
+  const byTag = new Map<string, { name: string; open: number }[]>();
+  for (const r of list) byTag.set(r.label.trim(), [...(byTag.get(r.label.trim()) ?? []), { name: r.name, open: r.open_m ?? 0 }]);
+  const pieces = (group: { name: string; open: number }[]) => {
+    if (group.length < 2) return false;
+    // open to another space with the same tag: one open-plan space read in pieces
+    if (group.some((g) => g.open > 0)) return true;
+    const names = group.map((g) => g.name);
     if (names.some((n) => PIECE_WORDS.test(n))) return true;
     const base = names.map((n) => n.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim());
     return new Set(base).size < base.length;
@@ -308,6 +311,24 @@ export function mergeInto<T extends PlanRoom>(room: T, row: PlanRoom): T {
     open_m: Math.min(400, room.open_m + row.open_m),
     doubts: rest.includes("checkJoin") ? rest : [...rest, "checkJoin"],
   };
+}
+
+/**
+ * The row a row folds into (owner: «زر دمج»), whatever order the AI listed them in: a piece (named
+ * part / recess / corridor…) folds into a row of its tag that isn't one, else the smaller into the
+ * larger — never the main room into its own piece. -1 = this row is the one others fold into.
+ */
+export function mergeTargetIndex<T extends PlanRoom & { saved?: boolean }>(rows: T[], ri: number): number {
+  const r = rows[ri];
+  const area = (x: PlanRoom) => (x.length_m ?? 0) * (x.width_m ?? 0);
+  const piece = (x: PlanRoom) => PIECE_WORDS.test(x.name);
+  let best = -1;
+  rows.forEach((x, j) => {
+    if (j === ri || x.label !== r.label || x.saved || !canMerge(x, r)) return;
+    const bigger = piece(r) !== piece(x) ? piece(r) && !piece(x) : area(x) > area(r) || (area(x) === area(r) && j < ri);
+    if (bigger && (best < 0 || area(x) > area(rows[best]))) best = j;
+  });
+  return best;
 }
 
 /** A row can be merged only whole: its size known, no cut corners of its own (they'd lose their corner), within the part limit. */

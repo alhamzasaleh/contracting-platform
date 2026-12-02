@@ -19,11 +19,17 @@ test("plan review: sure rooms are one line of totals, doubts are shown with thei
   const lift = dialog.getByTestId("plan-sure").filter({ hasText: "مصعد" });
   await expect(lift.getByText("ما يندهن (مصعد / شفت)")).toBeVisible();
   await expect(lift.getByRole("checkbox")).not.toBeChecked();
-  // a doubt: its reason, its shape editor and a sketch
+  // a doubt: its reason and a sketch; its fields only once «تعديل» is pressed
   const open = dialog.getByTestId("plan-doubt").filter({ hasText: "GF-11" });
   await expect(open.getByText("مو واضح فيه جدار أو مفتوح")).toBeVisible();
   await expect(open.getByTestId("room-sketch")).toBeVisible();
-  // the wash area and its toilet share a tag: merged into one room, the doubts go
+  await expect(open.getByTestId("room-shape")).toHaveCount(0);
+  await open.getByRole("button", { name: "تعديل" }).click();
+  await expect(open.getByTestId("room-shape")).toBeVisible();
+  // a size to type opens the fields at once
+  await expect(dialog.getByTestId("plan-doubt").filter({ hasText: "F1-04" }).getByTestId("room-shape")).toBeVisible();
+  // a piece of the wash area (same tag): it folds into the wash area, never the other way round
+  await expect(dialog.getByTestId("plan-doubt").filter({ hasText: "GF-03" }).first().getByRole("button", { name: /ادمجها/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "ادمجها مع مغسلة" }).click();
   await expect(dialog.getByTestId("plan-summary")).toHaveText("9 غرفة — 4 تحتاج نظرة منك");
   const wash = dialog.getByTestId("plan-doubt").filter({ hasText: "مغسلة" });

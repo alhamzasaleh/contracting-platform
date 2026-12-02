@@ -8,6 +8,7 @@ import {
   markRepeats,
   mergeInto,
   canMerge,
+  mergeTargetIndex,
   metresPerPoint,
   planRoomName,
   planScale,
@@ -224,5 +225,25 @@ describe("merging rows (review fixes)", () => {
     const [g, h] = rows({ parts: Array.from({ length: 12 }, () => ({ kind: "add" as const, length_m: 1, width_m: 1, open_m: 1 })) }, { name: "مغسلة" });
     expect(canMerge(g, h)).toBe(false);
     expect(canMerge(a, b)).toBe(true);
+  });
+});
+
+describe("which row folds into which (review fixes)", () => {
+  const sheet = { labels: [{ s: "F1-08", x: 1, y: 1 }], words: [] };
+  const row = (r: Partial<PlanDraft["rooms"][number]>) => ({ label: "F1-08", name: "غرفة نوم", length_m: 4.2, width_m: 3.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high" as const, note: null, ...r });
+  const rows = (...r: Partial<PlanDraft["rooms"][number]>[]) => cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: r.map(row) }, sheet, "F1").rooms;
+  it("the piece folds into the room whatever the order the AI read them in", () => {
+    const list = rows({ name: "تجويف خزانة", length_m: 1.3, width_m: 0.55 }, {});
+    expect(mergeTargetIndex(list, 0)).toBe(1);
+    expect(mergeTargetIndex(list, 1)).toBe(-1);
+  });
+  it("without piece words the smaller folds into the larger", () => {
+    const list = rows({ name: "صالة", length_m: 6, width_m: 5, open_m: 3 }, { name: "طعام", length_m: 3, width_m: 3, open_m: 3 });
+    expect(mergeTargetIndex(list, 1)).toBe(0);
+    expect(mergeTargetIndex(list, 0)).toBe(-1);
+  });
+  it("two rows of one tag open to each other are a doubt even with plain names", () => {
+    const list = rows({ name: "صالة", length_m: 6, width_m: 5, open_m: 3 }, { name: "طعام", length_m: 3, width_m: 3, open_m: 3 });
+    expect(list.map((r) => r.doubts.includes("sameTag"))).toEqual([true, true]);
   });
 });

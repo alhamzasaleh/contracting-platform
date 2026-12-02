@@ -13,7 +13,7 @@ import { Field } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
-import { canMerge, markRepeats, mergeInto, planRoomName, roomSize, PLAN_MAX_BYTES, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
+import { markRepeats, mergeInto, mergeTargetIndex, planRoomName, roomSize, PLAN_MAX_BYTES, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
 import { roomArea, roomPerimeter } from "@/lib/survey/shape";
 import { RoomShapeEditor } from "./room-shape-editor";
 import { RoomSketch } from "./room-sketch";
@@ -193,8 +193,7 @@ export function SurveyPlanImport({
   };
 
   /** the room a row merges into: another unsaved row with its tag that can take it whole (never just the row above) */
-  // only a later row folds into an earlier one of its tag (never the main room into its own piece)
-  const mergeTarget = (rows: Row[], ri: number) => rows.findIndex((x, j) => j < ri && x.label === rows[ri].label && !x.saved && canMerge(x, rows[ri]));
+  const mergeTarget = (rows: Row[], ri: number) => mergeTargetIndex(rows, ri);
   const shapeOf = (r: Row) => ({ length_m: r.length_m ?? 0, width_m: r.width_m ?? 0, parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null });
   const ready = (f: Floor, r: Row) => r.pick && r.length_m != null && r.width_m != null && f.height != null;
   const chosen = floors.flatMap((f) => f.rows.filter((r) => ready(f, r)).map((r) => ({ f, r })));
@@ -311,7 +310,7 @@ export function SurveyPlanImport({
                 {floors.map((f, fi) => (
                   <section key={`${f.page}-${fi}`} className="grid gap-2 rounded-2xl border border-border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="field-row grid w-full grid-cols-[minmax(0,1fr)_6rem] gap-x-3 sm:grid-cols-[minmax(0,16rem)_7rem] sm:justify-between">
+                      <div className="field-row grid w-full grid-cols-1 gap-x-3 min-[360px]:grid-cols-[minmax(0,1fr)_6rem] sm:grid-cols-[minmax(0,16rem)_7rem] sm:justify-between">
                         <Field id={`pf-${fi}`} label={t("planFloorName")} hint={walls(f, f.rows) != null ? t("planFloorTotals", { c: fmt.number(area(f.rows), 1), w: fmt.number(walls(f, f.rows)!, 1), page: f.page }) : t("planFloorArea", { area: fmt.number(area(f.rows), 1), page: f.page })}>
                           <Input id={`pf-${fi}`} value={f.floor} maxLength={60} onChange={(e) => setFloor(fi, { floor: e.target.value })} className="font-bold" />
                         </Field>
@@ -334,7 +333,8 @@ export function SurveyPlanImport({
                         const editing = !!r.editing || (doubt && (r.doubts.includes("missingSize") || r.doubts.includes("curved")));
                         const shape = shapeOf(r);
                         const sized = r.length_m != null && r.width_m != null;
-                        const into = doubt && r.doubts.includes("sameTag") ? mergeTarget(f.rows, ri) : -1;
+                        // merge is offered whenever another row shares the tag (open to review, doubt or not)
+                        const into = open && !r.saved ? mergeTarget(f.rows, ri) : -1;
                         return (
                           <li key={r.key} data-testid={doubt ? "plan-doubt" : "plan-sure"} className={cn("grid gap-2 rounded-xl border p-2", doubt ? "border-warning bg-warning-soft/40" : r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
