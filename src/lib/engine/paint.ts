@@ -116,11 +116,11 @@ function productLine(
   };
 }
 
-function sundryLine(key: string, label: string, need: number, perPack: number, price: number, parts: Share, formula: string, extra?: { needUnit: string; inputs: Record<string, number> }): Line | null {
+function sundryLine(key: string, label: string, need: number, perPack: number, price: number, parts: Share, formula: string, extra?: { needUnit: string; unit?: string; inputs: Record<string, number> }): Line | null {
   if (need <= 0 || !(perPack > 0)) return null;
   const qty = ceilInt(need / perPack);
   const { workType, allocation } = normalise(parts);
-  return { key, group: "material", label, need: Math.round(need * 100) / 100, needUnit: extra?.needUnit ?? "m2", purchase: { kind: "units", count: qty, perPack }, qty, unit: "pack", unitPrice: price, cost: qty * price, formula, inputs: extra?.inputs ?? { need, perPack }, workType, allocation };
+  return { key, group: "material", label, need: Math.round(need * 100) / 100, needUnit: extra?.needUnit ?? "m2", purchase: { kind: "units", count: qty, perPack }, qty, unit: extra?.unit ?? "pack", unitPrice: price, cost: qty * price, formula, inputs: extra?.inputs ?? { need, perPack }, workType, allocation };
 }
 
 function labourLine(key: string, label: string, qty: number, rate: number, workType: string, unit = "m2"): Line | null {
@@ -265,6 +265,7 @@ export function computeInterior(input: InteriorInput, products: PaintProduct[], 
       const metres = Math.round(painted * p.tape.metresPerM2 * 100) / 100;
       lines.push(sundryLine("masking_tape", "شريط لاصق", metres, p.tape.length, p.tape.price, { walls, ceilings }, "painted m² × tape m per m² ÷ roll length", {
         needUnit: "m",
+        unit: "roll",
         inputs: { painted: Math.round(painted * 100) / 100, metresPerM2: p.tape.metresPerM2, need: metres, rollLength: p.tape.length },
       }));
     }

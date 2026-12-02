@@ -96,13 +96,14 @@ const LABELS: Record<string, [RateItem["section"], string]> = {
   "interior.coats.wallFinish": ["interior", "أوجه دهان الجدران"],
   "interior.coats.ceilingPaint": ["interior", "أوجه دهان الأسقف"],
   "interior.wastePercent": ["interior", "نسبة هدر الدهان"],
+  "interior.maskingTapePerM2": ["interior", "شريط لاصق: متر طولي لكل م² دهان (أقل شي)"],
   "exterior.sprayWastePercent": ["exterior", "نسبة الهدر (رش)"],
   "labour.gypsum.ceilings": ["labour", "مصنعية أسقف جبس"],
   "labour.interior.wallsFull": ["labour", "مصنعية دهان جدران (نظام كامل)"],
   "commercial.targetMarginPercent": ["commercial", "الهامش المستهدف"],
   "commercial.contingencyPercent": ["commercial", "احتياطي المخاطر"],
 };
-const UNITS: Record<string, string> = { Spacing: "m", Height: "m", PerLayer: "pcs", PerM2: "kg", Percent: "%", coats: "coats", ceilings: "SAR/m2", wallsFull: "SAR/m2" };
+const UNITS: Record<string, string> = { tapePerM2: "m", TapePerM2: "m", Spacing: "m", Height: "m", PerLayer: "pcs", PerM2: "kg", Percent: "%", coats: "coats", ceilings: "SAR/m2", wallsFull: "SAR/m2" };
 const rates = defaultRates();
 export const SAMPLE_RATES: RateItem[] = Object.entries(LABELS).map(([key, [section, label]], i) => ({
   id: `r${i}`,

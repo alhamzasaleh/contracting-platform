@@ -193,7 +193,7 @@ describe("golden — interior paint (A.7)", () => {
     // masking tape by length (owner, Dec 2026): 850 painted m² × 0.2 m = 170 m ÷ 18.3 m per roll → 10 rolls
     expect(cost(r, "masking_tape")).toBe(60);
     const tape = r.lines.find((l) => l.key === "masking_tape")!;
-    expect(tape).toMatchObject({ need: 170, needUnit: "m", qty: 10, purchase: { kind: "units", count: 10, perPack: 18.3 } });
+    expect(tape).toMatchObject({ need: 170, needUnit: "m", unit: "roll", qty: 10, purchase: { kind: "units", count: 10, perPack: 18.3 } });
     expect(cost(r, "consumables")).toBe(425);
     expect(cost(r, "labour_walls")).toBe(7200);
     expect(cost(r, "labour_ceilings")).toBe(3500);
