@@ -1,5 +1,5 @@
 "use server";
-import { MAX_PARTS, roomPartSchema } from "@/lib/survey/shape";
+import { MAX_PARTS, partsFit, roomPartSchema } from "@/lib/survey/shape";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -233,7 +233,9 @@ const roomSchema = z
     perimeter_m: optionalNum({ min: 0.01, max: 4000 }).optional(),
     sort_order: z.number().int().min(0).max(10000).optional(),
   })
-  .strict();
+  .strict()
+  // a cut corner bigger than the room (a typo: 15 for 1.5) would save a wrong area
+  .refine((r) => partsFit({ length_m: r.length_m, width_m: r.width_m, parts: r.parts }), { path: ["parts"], message: "partsTooBig" });
 
 export async function saveRoom(input: unknown): Promise<ActionResult> {
   const ctx = await authorize("clients.manage");

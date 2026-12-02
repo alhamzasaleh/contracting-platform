@@ -16,6 +16,8 @@ export type FramingRoom = {
   unit?: string | null;
   L: number;
   W: number;
+  /** a shaped room's wall segments (the edge angle) — as the bill of quantities cuts them; older framings: L, L, W, W */
+  edges?: number[];
   /** C channels run along the room's length or width */
   cAlong: "length" | "width";
   channels: number;
@@ -128,7 +130,7 @@ export function framingRuns(f: GypsumFraming, troughLabel: string) {
     const label = roomLabel(r);
     for (let i = 0; i < r.channels; i++) c.push({ length: r.channelLength, label });
     for (let i = 0; i < r.omegas; i++) omega.push({ length: r.omegaLength, label });
-    angle.push({ length: r.L, label }, { length: r.L, label }, { length: r.W, label }, { length: r.W, label });
+    for (const length of r.edges ?? [r.L, r.L, r.W, r.W]) if (length > 0) angle.push({ length, label });
   }
   if (f.troughOmega > 0) omega.push({ length: f.troughOmega, label: troughLabel });
   return { c, omega, angle };

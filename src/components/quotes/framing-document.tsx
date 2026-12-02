@@ -159,6 +159,8 @@ function RoomCard({ r, f }: { r: FramingRoom; f: GypsumFraming }) {
         <li>{t("roomC", { n: qn(r.channels), len: qn(r.channelLength), dir: t(`dir_${r.cAlong}`) })}</li>
         <li>{t("roomOmega", { n: qn(r.omegas), len: qn(r.omegaLength) })}</li>
         <li>{t("roomHangers", { n: qn(r.hangers), per: qn(r.channels ? r.hangers / r.channels : 0) })}</li>
+        {/* a shaped room: the edge angle only where there is a wall (as the bill of quantities cuts it) */}
+        {r.edges && <li data-testid="framing-angle-walls">{t("roomAngleWalls", { m: qn(r.edges.reduce((s, x) => s + x, 0)) })}</li>}
       </ul>
     </figure>
   );

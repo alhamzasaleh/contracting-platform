@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { roomSize } from "@/lib/survey/plan";
-import { MAX_PARTS, roomArea, roomPerimeter, type RoomPart, type RoomShape } from "@/lib/survey/shape";
+import { MAX_PARTS, partsFit, roomArea, roomPerimeter, type RoomPart, type RoomShape } from "@/lib/survey/shape";
 import { Pills } from "./pills";
 
 export type ShapeValue = Pick<RoomShape, "parts" | "open_m" | "area_m2" | "perimeter_m">;
@@ -75,6 +75,7 @@ export function RoomShapeEditor({ length, width, value, onChange }: { length: nu
   };
 
   const shape = length && width ? { length_m: length, width_m: width, ...value } : null;
+  const tooBig = !!shape && !partsFit(shape);
 
   return (
     <div className="grid gap-3 rounded-2xl border border-border p-4" data-testid="room-shape">
@@ -129,6 +130,11 @@ export function RoomShapeEditor({ length, width, value, onChange }: { length: nu
             <Input inputMode="decimal" dir="ltr" value={perimeter} onChange={(e) => (setPerimeter(e.target.value), emit({ perimeter: e.target.value }))} />
           </Field>
         </div>
+      )}
+      {tooBig && (
+        <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="shape-too-big">
+          {t("partsTooBig")}
+        </p>
       )}
       {shape && (
         <p className="text-[13px] text-muted-foreground" data-testid="shape-total">

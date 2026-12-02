@@ -46,7 +46,18 @@ export function roomArea(r: RoomShape): number {
   if (r.area_m2 != null && r.area_m2 > 0) return r.area_m2;
   let a = r.length_m * r.width_m;
   for (const p of parts(r)) a += p.kind === "add" ? p.length * p.width : -(p.length * p.width) / 2;
-  return Math.max(0, r2(a));
+  // unrounded, as rooms always were: the survey rounds the sum once
+  return Math.max(0, a);
+}
+
+/**
+ * Cut corners must fit the room (a typo like 15 for 1.5 would otherwise save a 0.75 m² room):
+ * each leg within its side, and together never more than half the rectangle.
+ */
+export function partsFit(r: RoomShape): boolean {
+  const cuts = parts(r).filter((p) => p.kind === "cut");
+  if (cuts.some((p) => p.length > r.length_m + 1e-9 || p.width > r.width_m + 1e-9)) return false;
+  return cuts.reduce((s, p) => s + (p.length * p.width) / 2, 0) <= (r.length_m * r.width_m) / 2 + 1e-9;
 }
 
 /**
@@ -107,14 +118,14 @@ export function roomEdges(r: RoomShape): { main: number[]; parts: { edges: numbe
 export function roomPerimeter(r: RoomShape): number {
   if (r.perimeter_m != null && r.perimeter_m > 0) return r.perimeter_m;
   const e = roomEdges(r);
-  return Math.max(0, r2([...e.main, ...e.parts.flatMap((p) => p.edges)].reduce((a, b) => a + b, 0)));
+  return Math.max(0, [...e.main, ...e.parts.flatMap((p) => p.edges)].reduce((a, b) => a + b, 0));
 }
 
 /** Area of the main rectangle alone, less its cut corners (the gypsum grid of the main rectangle). */
 export function mainArea(r: RoomShape): number {
   let a = r.length_m * r.width_m;
   for (const p of parts(r)) if (p.kind === "cut") a -= (p.length * p.width) / 2;
-  return Math.max(0, r2(a));
+  return Math.max(0, a);
 }
 
 /** A shape's parts read from the database: only well-formed ones (a bad part never breaks a room). */

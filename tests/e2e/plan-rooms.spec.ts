@@ -28,6 +28,8 @@ test("plan review: sure rooms are one line of totals, doubts are shown with thei
   await expect(dialog.getByTestId("plan-summary")).toHaveText("9 غرفة — 4 تحتاج نظرة منك");
   const wash = dialog.getByTestId("plan-doubt").filter({ hasText: "مغسلة" });
   await expect(wash.getByText("تأكد من الحد المفتوح بعد الدمج")).toBeVisible();
+  // merged once: no «merge» left to fold it into an unrelated room
+  await expect(wash.getByRole("button", { name: /ادمجها/ })).toHaveCount(0);
   await wash.getByRole("button", { name: "تمام" }).click();
   await expect(dialog.getByTestId("plan-summary")).toHaveText("9 غرفة — 3 تحتاج نظرة منك");
 });

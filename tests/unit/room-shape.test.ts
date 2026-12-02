@@ -13,7 +13,7 @@ const base: RoomShape = { length_m: 4.4, width_m: 3.9, parts: [], open_m: 0, are
 
 describe("room shape", () => {
   it("a plain rectangle is as before", () => {
-    expect(roomArea(base)).toBe(17.16);
+    expect(r2(roomArea(base))).toBe(17.16);
     expect(r2(roomPerimeter(base))).toBe(16.6);
   });
   it("F2-08: the bedroom + its closet recess is one room, the shared side is no wall", () => {
@@ -32,7 +32,7 @@ describe("room shape", () => {
   it("a curved room: the owner's own area and perimeter win", () => {
     const curved: RoomShape = { ...base, area_m2: 20, perimeter_m: 18 };
     expect(roomArea(curved)).toBe(20);
-    expect(roomPerimeter(curved)).toBe(18);
+    expect(r2(roomPerimeter(curved))).toBe(18);
   });
   it("never below zero", () => {
     expect(roomPerimeter({ ...base, open_m: 100 })).toBe(0);
@@ -92,5 +92,35 @@ describe("survey quantities follow the shape", () => {
     expect(part).toMatchObject({ id: "a~1", L: 1.3, W: 0.55 });
     const edges = [...(main.edges ?? []), ...(part.edges ?? [])].reduce((s, x) => s + x, 0);
     expect(r2(edges)).toBe(17.7);
+  });
+});
+
+describe("review fixes (Dec 2026)", () => {
+  const room = (over: Partial<SurveyRoom>): SurveyRoom => ({
+    id: "a", name: "غرفة", unit_label: null, length_m: 5, width_m: 4, height_m: 3, openings_m2: 0, gypsum_ceiling: true, ceiling_board: "normal",
+    paint_walls: true, paint_ceiling: true, wall_zone: "normal", parts: [], open_m: 0, area_m2: null, perimeter_m: null, ...over,
+  });
+  it("the framing drawing cuts the edge angle from the same outline as the bill of quantities", async () => {
+    const { framingRuns } = await import("@/lib/engine/framing");
+    const { computeGypsum, GYPSUM_CATALOGUE, GYPSUM_PARAMS } = await import("@/lib/engine");
+    const q = surveyQuantities("gypsum", "rooms", [room({ parts: [{ kind: "add", length: 3, width: 2, open: 3 }] })], {});
+    const r = computeGypsum({ rooms: q.gypsumRooms!.map((x) => ({ ...x, boardType: x.boardType })) }, GYPSUM_CATALOGUE, { ...GYPSUM_PARAMS, cSpacing: GYPSUM_PARAMS.omegaSpacing });
+    const angle = framingRuns(r.framing!, "trough").angle.reduce((s, p) => s + p.length, 0);
+    expect(r2(angle)).toBe(22); // 18 − 3 + 10 − 3
+  });
+  it("areas are added up unrounded per room (as before), rounded once", () => {
+    const rooms = Array.from({ length: 10 }, (_, i) => room({ id: `r${i}`, length_m: 3.33, width_m: 4.45 }));
+    expect(surveyQuantities("interior", "rooms", rooms, {}).ceilings).toBe(148.19);
+  });
+});
+
+describe("a cut corner that doesn't fit the room is refused", () => {
+  it("partsFit", async () => {
+    const { partsFit } = await import("@/lib/survey/shape");
+    expect(partsFit({ length_m: 4, width_m: 3, parts: [{ kind: "cut", length: 1.5, width: 1.5, open: 0 }] })).toBe(true);
+    expect(partsFit({ length_m: 4, width_m: 3, parts: [{ kind: "cut", length: 15, width: 1.5, open: 0 }] })).toBe(false);
+    expect(partsFit({ length_m: 4, width_m: 3, parts: [{ kind: "cut", length: 2, width: 3.5, open: 0 }] })).toBe(false);
+    // two cuts can't take more than the room
+    expect(partsFit({ length_m: 4, width_m: 3, parts: [{ kind: "cut", length: 3, width: 3, open: 0 }, { kind: "cut", length: 3, width: 3, open: 0 }] })).toBe(false);
   });
 });

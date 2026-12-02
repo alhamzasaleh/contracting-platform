@@ -13,14 +13,14 @@ import { Field } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
-import { markRepeats, mergeInto, planRoomName, roomSize, PLAN_MAX_BYTES, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
+import { canMerge, markRepeats, mergeInto, planRoomName, roomSize, PLAN_MAX_BYTES, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
 import { roomArea, roomPerimeter } from "@/lib/survey/shape";
 import { RoomShapeEditor } from "./room-shape-editor";
 import { RoomSketch } from "./room-sketch";
 import { cn } from "@/lib/utils";
 
 export type PlanReading = ReturnType<typeof cleanPlanDraft>;
-type Row = PlanRoom & { key: number; repeated: boolean; pick: boolean; saved?: boolean; area_m2?: number | null; perimeter_m?: number | null; /** the reviewer opened a room the AI was sure of */ editing?: boolean };
+type Row = PlanRoom & { key: number; repeated: boolean; pick: boolean; saved?: boolean; area_m2?: number | null; perimeter_m?: number | null; /** bumped when a merge changes the parts (the shape editor starts again from them) */ version?: number; /** the reviewer opened a room the AI was sure of */ editing?: boolean };
 type Floor = { floor: string; page: number; height: number | null; rows: Row[]; conflicts: string[] };
 type Found = { page: number; title: string; rooms: number; pick: boolean };
 type Step = { kind: "file" } | { kind: "sheets"; found: Found[]; pages: number } | { kind: "review"; floors: Floor[]; failed: number[] };
@@ -183,15 +183,16 @@ export function SurveyPlanImport({
   /** «ادمجها مع …»: the row becomes a part of the first row with its tag (or the row above it) */
   const merge = (fi: number, ri: number) => {
     const rows = floors[fi].rows;
-    const target = rows.findIndex((x, j) => j !== ri && x.label === rows[ri].label);
-    const into = target >= 0 ? target : ri - 1;
+    const into = mergeTarget(rows, ri);
     if (into < 0) return;
-    const merged = mergeInto(rows[into], rows[ri]);
+    const merged = { ...mergeInto(rows[into], rows[ri]), version: (rows[into].version ?? 0) + 1 };
     // the other rows sharing the tag are no longer two
     const left = rows.filter((x) => x.label === rows[ri].label).length - 1;
     setFloor(fi, { rows: rows.flatMap((x, j) => (j === ri ? [] : j === into ? [{ ...merged, doubts: left > 1 ? merged.doubts : merged.doubts.filter((d) => d !== "sameTag") }] : left <= 1 && x.label === rows[ri].label ? [{ ...x, doubts: x.doubts.filter((d) => d !== "sameTag") }] : [x])) });
   };
 
+  /** the room a row merges into: another unsaved row with its tag that can take it whole (never just the row above) */
+  const mergeTarget = (rows: Row[], ri: number) => rows.findIndex((x, j) => j !== ri && x.label === rows[ri].label && !x.saved && canMerge(x, rows[ri]));
   const shapeOf = (r: Row) => ({ length_m: r.length_m ?? 0, width_m: r.width_m ?? 0, parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null });
   const ready = (f: Floor, r: Row) => r.pick && r.length_m != null && r.width_m != null && f.height != null;
   const chosen = floors.flatMap((f) => f.rows.filter((r) => ready(f, r)).map((r) => ({ f, r })));
@@ -329,7 +330,7 @@ export function SurveyPlanImport({
                         const open = doubt || r.editing;
                         const shape = shapeOf(r);
                         const sized = r.length_m != null && r.width_m != null;
-                        const merged = doubt && (r.doubts.includes("sameTag") || r.doubts.includes("checkJoin"));
+                        const into = doubt && r.doubts.includes("sameTag") ? mergeTarget(f.rows, ri) : -1;
                         return (
                           <li key={r.key} data-testid={doubt ? "plan-doubt" : "plan-sure"} className={cn("grid gap-2 rounded-xl border p-2", doubt ? "border-warning bg-warning-soft/40" : r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -378,19 +379,20 @@ export function SurveyPlanImport({
                                     ))}
                                   </div>
                                   <RoomShapeEditor
-                                    key={`${r.key}-${r.parts.length}`}
+                                    key={`${r.key}-${r.version ?? 0}`}
                                     length={r.length_m}
                                     width={r.width_m}
                                     value={{ parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null }}
                                     onChange={(v) => setRow(fi, ri, { parts: v.parts ?? [], open_m: v.open_m ?? 0, area_m2: v.area_m2 ?? null, perimeter_m: v.perimeter_m ?? null })}
                                   />
                                   <div className="flex flex-wrap gap-2">
-                                    {merged && ri > 0 && (
+                                    {into >= 0 && (
                                       <Button size="sm" variant="secondary" onClick={() => merge(fi, ri)}>
-                                        {t("planMerge", { name: (f.rows.find((x, j) => j !== ri && x.label === r.label) ?? f.rows[ri - 1]).name })}
+                                        {t("planMerge", { name: f.rows[into].name })}
                                       </Button>
                                     )}
-                                    <Button size="sm" variant="secondary" disabled={!sized} onClick={() => setRow(fi, ri, { doubts: [], editing: false, pick: true })}>
+                                    {/* a shaft is never painted and a room read twice is never added twice */}
+                                    <Button size="sm" variant="secondary" disabled={!sized} onClick={() => setRow(fi, ri, { doubts: [], editing: false, pick: r.finish && !r.repeated })}>
                                       <CircleCheck /> {t("planLooksRight")}
                                     </Button>
                                   </div>

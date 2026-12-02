@@ -333,7 +333,8 @@
       "wa_threads": "WhatsApp conversation",
       "wa_messages": "WhatsApp message",
       "input_vat_periods": "Purchase VAT recovered",
-      "brands": "Brands"
+      "brands": "Brands",
+      "survey_rooms": "Survey room"
     },
     "fields": {
       "bank_name": "Bank name",
@@ -408,7 +409,14 @@
       "period": "Quarter",
       "trade_name": "Maker's name",
       "cr_number": "Unified no.",
-      "address": "Address"
+      "address": "Address",
+      "parts": "Room parts (additions and corners)",
+      "open_m": "Open side (m)",
+      "area_m2": "Own area",
+      "perimeter_m": "Own wall length",
+      "length_m": "Length",
+      "width_m": "Width",
+      "height_m": "Height"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -981,7 +989,8 @@
     "vatBadDate": "The day received must be after the quarter ends and not after today.",
     "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first",
     "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
-    "addressShort": "Too short — write the district or street"
+    "addressShort": "Too short — write the district or street",
+    "partsTooBig": "The cut corner is bigger than the room — check the size"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1826,7 +1835,8 @@
     "planMerge": "Merge into {name}",
     "planLooksRight": "Looks right",
     "planEdit": "Edit",
-    "sketchNote": "Rough sketch of the shape — the dashed line is a side without a wall"
+    "sketchNote": "Rough sketch of the shape — the dashed line is a side without a wall",
+    "partsTooBig": "The cut corner is bigger than the room — check the size"
   },
   "quotes": {
     "service_gypsum": "Gypsum",
@@ -3937,7 +3947,8 @@
     "legendC": "C channel",
     "legendOmega": "Omega",
     "legendHanger": "Hanger",
-    "legendAngle": "Edge angle"
+    "legendAngle": "Edge angle",
+    "roomAngleWalls": "Edge angle on the walls only: {m} m (open sides have none)"
   },
   "maps": {
     "sitePin": "Site on the map",

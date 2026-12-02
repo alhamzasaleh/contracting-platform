@@ -287,11 +287,22 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
  * joins is unknown, so its shorter side is taken as the open one and the room is marked to check it.
  */
 export function mergeInto<T extends PlanRoom>(room: T, row: PlanRoom): T {
-  const l = row.length_m;
-  const w = row.width_m;
-  const part = l != null && w != null ? [{ kind: "add" as const, length: l, width: w, open: Math.min(l, w) }] : [];
+  const part = { kind: "add" as const, length: row.length_m!, width: row.width_m!, open: Math.min(row.length_m!, row.width_m!) };
   const rest = room.doubts.filter((x) => x !== "sameTag");
-  return { ...room, parts: [...room.parts, ...part, ...row.parts.filter((p) => p.kind === "add")].slice(0, MAX_PARTS), doubts: rest.includes("checkJoin") ? rest : [...rest, "checkJoin"] };
+  return {
+    ...room,
+    parts: [...room.parts, part, ...row.parts],
+    // its sides open to another space stay open
+    open_m: Math.min(400, room.open_m + row.open_m),
+    doubts: rest.includes("checkJoin") ? rest : [...rest, "checkJoin"],
+  };
+}
+
+/** A row can be merged only whole: its size known, no cut corners of its own (they'd lose their corner), within the part limit. */
+export function canMerge(room: PlanRoom, row: PlanRoom): boolean {
+  if (row.length_m == null || row.width_m == null) return false;
+  if (row.parts.some((p) => p.kind === "cut")) return false;
+  return room.parts.length + 1 + row.parts.length <= MAX_PARTS;
 }
 
 /** A label read on two sheets (the same room drawn twice): every copy after the first is flagged and left unticked. */

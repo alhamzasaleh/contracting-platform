@@ -7,6 +7,7 @@ import {
   labelRegion,
   markRepeats,
   mergeInto,
+  canMerge,
   metresPerPoint,
   planRoomName,
   planScale,
@@ -200,5 +201,22 @@ describe("review rows", () => {
     const sheet = { labels: [{ s: "GF-07", x: 5, y: 5 }], words: [{ s: "6.20", x: 3, y: 5 }, { s: "4.50", x: 5, y: 16 }] };
     const r = cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: [{ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null }] }, sheet, "GF").rooms[0];
     expect(r.confirmed).toBe(false);
+  });
+});
+
+describe("merging rows (review fixes)", () => {
+  const sheet = { labels: [{ s: "GF-03", x: 1, y: 1 }], words: [] };
+  const row = (r: Partial<PlanDraft["rooms"][number]>) => ({ label: "GF-03", name: "حمام", length_m: 4, width_m: 3, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high" as const, note: null, ...r });
+  const rows = (...r: Partial<PlanDraft["rooms"][number]>[]) => cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: r.map(row) }, sheet, "GF").rooms;
+  it("keeps the merged row's open sides; refuses a row it can't take whole", () => {
+    const [a, b] = rows({}, { name: "مغسلة", length_m: 2, width_m: 1.5, open_m: 2 });
+    expect(mergeInto(a, b).open_m).toBe(2);
+    const [c, d] = rows({}, { name: "مغسلة", length_m: null });
+    expect(canMerge(c, d)).toBe(false);
+    const [e, f] = rows({}, { name: "مغسلة", length_m: 3, width_m: 2, parts: [{ kind: "cut", length_m: 1, width_m: 1, open_m: 0 }] });
+    expect(canMerge(e, f)).toBe(false);
+    const [g, h] = rows({ parts: Array.from({ length: 12 }, () => ({ kind: "add" as const, length_m: 1, width_m: 1, open_m: 1 })) }, { name: "مغسلة" });
+    expect(canMerge(g, h)).toBe(false);
+    expect(canMerge(a, b)).toBe(true);
   });
 });

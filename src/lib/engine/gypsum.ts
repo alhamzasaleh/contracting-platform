@@ -205,7 +205,7 @@ export function computeGypsum(input: GypsumInput, cat: GypsumCatalogue, p: Gypsu
       const edges = r.edges ?? [r.L, r.L, r.W, r.W];
       perimeter += edges.reduce((s, x) => s + x, 0);
       const g = ceilingLayout(r, p, cat);
-      layouts.push({ id: r.id, name: r.name, unit: r.unit ?? null, L: r.L, W: r.W, ...g });
+      layouts.push({ id: r.id, name: r.name, unit: r.unit ?? null, L: r.L, W: r.W, ...g, ...(r.edges ? { edges: r.edges } : {}) });
       for (let i = 0; i < g.channels; i++) cRuns.push(g.channelLength);
       for (let i = 0; i < g.omegas; i++) omegaRuns.push(g.omegaLength);
       hangers += g.hangers;
