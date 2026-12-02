@@ -209,6 +209,9 @@ export const planDraftSchema = z.object({
 });
 export type PlanDraft = z.infer<typeof planDraftSchema>;
 
+/** Names that say a row is a piece of a space rather than a room of its own. */
+const PIECE_WORDS = /جزء|تجويف|ممر|امتداد|ركن|حنية|niche|recess|part|corridor/i;
+
 /** Why the reviewer should look at a room (owner, Dec 2026: «only what it isn't sure of»). */
 export type PlanDoubt = "missingSize" | "notPrinted" | "wallUnclear" | "areaDiffers" | "curved" | "lowConfidence" | "sameTag" | "repeated" | "checkJoin";
 
@@ -247,8 +250,16 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
   };
   const known = new Set(sheet.labels.map((l) => l.s));
   const list = d.rooms.slice(0, 120);
-  const tagCount = new Map<string, number>();
-  for (const r of list) tagCount.set(r.label.trim(), (tagCount.get(r.label.trim()) ?? 0) + 1);
+  // rows sharing a tag are a doubt only when they look like pieces of one space (a part, a recess, a
+  // corridor, the same name twice) — a wash area and its toilet behind a wall and a door are two rooms
+  const byTag = new Map<string, string[]>();
+  for (const r of list) byTag.set(r.label.trim(), [...(byTag.get(r.label.trim()) ?? []), r.name]);
+  const pieces = (names: string[]) => {
+    if (names.length < 2) return false;
+    if (names.some((n) => PIECE_WORDS.test(n))) return true;
+    const base = names.map((n) => n.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim());
+    return new Set(base).size < base.length;
+  };
   const rooms = list.map((r, i): PlanRoom => {
     const a = num(r.length_m, 60);
     const b = num(r.width_m, 60);
@@ -263,7 +274,8 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
     const confirmed = length_m != null && width_m != null && known.has(label) && ((printed) => printed(length_m) && printed(width_m))(near(label, Math.hypot(length_m, width_m) / 2 + 1));
     const doubts: PlanDoubt[] = [];
     if (length_m == null || width_m == null) doubts.push("missingSize");
-    else if (!confirmed) doubts.push("notPrinted");
+    // measured from the wall lines and sure of it: a size not printed is no doubt (owner, Dec 2026)
+    else if (!confirmed && r.confidence === "medium") doubts.push("notPrinted");
     if (r.wall_unclear) doubts.push("wallUnclear");
     if (r.curved) doubts.push("curved");
     const printed = num(r.printed_area_m2, 2000);
@@ -272,7 +284,7 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
       if (Math.abs(area - printed) / printed > 0.1) doubts.push("areaDiffers");
     }
     if (r.confidence === "low") doubts.push("lowConfidence");
-    if ((tagCount.get(r.label.trim()) ?? 0) > 1) doubts.push("sameTag");
+    if (pieces(byTag.get(r.label.trim()) ?? [])) doubts.push("sameTag");
     const notes = [r.note?.trim().slice(0, 200)].filter((x): x is string => !!x);
     return {
       label, name: r.name.trim().slice(0, 60) || `${floor} ${i + 1}`, unit_label: floor, length_m, width_m, parts,

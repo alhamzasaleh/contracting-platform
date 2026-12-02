@@ -128,7 +128,9 @@ describe("cleaning the AI's reading", () => {
   it("only what it isn't sure of is a doubt, with its reason", () => {
     const one = (r: Partial<PlanDraft["rooms"][number]>) => cleanPlanDraft(draft([r]), sheet, "GF").rooms[0].doubts;
     expect(one({})).toEqual([]);
-    expect(one({ width_m: 4.3 })).toEqual(["notPrinted"]);
+    // measured from the wall lines and sure of it: not printed is no doubt (owner, Dec 2026: 24 of 41 flagged)
+    expect(one({ width_m: 4.3 })).toEqual([]);
+    expect(one({ width_m: 4.3, confidence: "medium" })).toEqual(["notPrinted"]);
     expect(one({ width_m: null })).toEqual(["missingSize"]);
     expect(one({ wall_unclear: true })).toEqual(["wallUnclear"]);
     expect(one({ curved: true })).toEqual(["curved"]);
@@ -137,9 +139,13 @@ describe("cleaning the AI's reading", () => {
     expect(one({ printed_area_m2: 27.9 })).toEqual([]);
     expect(one({ printed_area_m2: 24 })).toEqual(["areaDiffers"]);
   });
-  it("two rows with one tag are both marked, to merge or keep", () => {
-    const rooms = cleanPlanDraft(draft([{ name: "مغسلة" }, { name: "حمام", length_m: 2, width_m: 1.5 }]), sheet, "GF").rooms;
-    expect(rooms.map((r) => r.doubts.includes("sameTag"))).toEqual([true, true]);
+  it("two rooms of one tag with a wall between (wash + toilet) are no doubt; pieces of one space are", () => {
+    const two = cleanPlanDraft(draft([{ name: "مغسلة" }, { name: "حمام", length_m: 2, width_m: 1.5 }]), sheet, "GF").rooms;
+    expect(two.map((r) => r.doubts.includes("sameTag"))).toEqual([false, false]);
+    const pieces = cleanPlanDraft(draft([{ name: "ردهة" }, { name: "ردهة (جزء 2)", length_m: 2, width_m: 1.5 }]), sheet, "GF").rooms;
+    expect(pieces.map((r) => r.doubts.includes("sameTag"))).toEqual([true, true]);
+    const recess = cleanPlanDraft(draft([{ name: "غرفة نوم" }, { name: "تجويف خزانة", length_m: 1.3, width_m: 0.55 }]), sheet, "GF").rooms;
+    expect(recess.map((r) => r.doubts.includes("sameTag"))).toEqual([true, true]);
   });
   it("a lift shaft isn't painted: kept, not ticked, no doubt", () => {
     const r = cleanPlanDraft(draft([{ name: "مصعد", finish: false }]), sheet, "GF").rooms[0];
@@ -209,7 +215,7 @@ describe("merging rows (review fixes)", () => {
   const row = (r: Partial<PlanDraft["rooms"][number]>) => ({ label: "GF-03", name: "حمام", length_m: 4, width_m: 3, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high" as const, note: null, ...r });
   const rows = (...r: Partial<PlanDraft["rooms"][number]>[]) => cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: r.map(row) }, sheet, "GF").rooms;
   it("keeps the merged row's open sides; refuses a row it can't take whole", () => {
-    const [a, b] = rows({}, { name: "مغسلة", length_m: 2, width_m: 1.5, open_m: 2 });
+    const [a, b] = rows({}, { name: "حمام (جزء 2)", length_m: 2, width_m: 1.5, open_m: 2 });
     expect(mergeInto(a, b).open_m).toBe(2);
     const [c, d] = rows({}, { name: "مغسلة", length_m: null });
     expect(canMerge(c, d)).toBe(false);

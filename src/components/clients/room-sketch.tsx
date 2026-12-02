@@ -27,8 +27,8 @@ export function RoomSketch({ length, width, parts, label }: { length: number; wi
   // where each added part starts along the bottom side
   const starts = adds.map((_, i) => adds.slice(0, i).reduce((s, p) => s + Math.max(p.length, p.width), 0));
   return (
-    <figure className="m-0 grid gap-1" data-testid="room-sketch">
-      <svg viewBox={`0 0 ${X(spanX) + P} ${Y(spanY) + P}`} className="h-auto w-full max-w-[260px]" role="img" aria-label={label}>
+    <figure className="m-0 grid justify-items-start gap-1" data-testid="room-sketch">
+      <svg viewBox={`0 0 ${X(spanX) + P} ${Y(spanY) + P}`} className="h-auto max-h-28 w-full max-w-[180px]" role="img" aria-label={label}>
         <polygon points={main} fill="var(--surface-2, transparent)" stroke="currentColor" strokeWidth="2.5" />
         {adds.map((p, i) => {
           const along = Math.max(p.length, p.width);

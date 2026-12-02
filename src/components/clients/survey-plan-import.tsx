@@ -72,7 +72,8 @@ export function SurveyPlanImport({
     markRepeats(readings.map((r) => r.rooms)).map((rooms, i) => ({
       floor: readings[i].floor,
       page: readings[i].page,
-      height: usualHeight,
+      // the floor's usual height until the owner changes it (3 m when the survey has no room yet)
+      height: usualHeight ?? 3,
       conflicts: readings[i].conflicts,
       // the room's own key (rows are merged / edited); never painted (lift shaft) or read twice → not ticked
       rows: rooms.map((r, j) => ({ ...r, key: i * 1000 + j, pick: !r.repeated && r.finish && r.length_m != null && r.width_m != null })),
@@ -192,7 +193,8 @@ export function SurveyPlanImport({
   };
 
   /** the room a row merges into: another unsaved row with its tag that can take it whole (never just the row above) */
-  const mergeTarget = (rows: Row[], ri: number) => rows.findIndex((x, j) => j !== ri && x.label === rows[ri].label && !x.saved && canMerge(x, rows[ri]));
+  // only a later row folds into an earlier one of its tag (never the main room into its own piece)
+  const mergeTarget = (rows: Row[], ri: number) => rows.findIndex((x, j) => j < ri && x.label === rows[ri].label && !x.saved && canMerge(x, rows[ri]));
   const shapeOf = (r: Row) => ({ length_m: r.length_m ?? 0, width_m: r.width_m ?? 0, parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null });
   const ready = (f: Floor, r: Row) => r.pick && r.length_m != null && r.width_m != null && f.height != null;
   const chosen = floors.flatMap((f) => f.rows.filter((r) => ready(f, r)).map((r) => ({ f, r })));
@@ -309,7 +311,7 @@ export function SurveyPlanImport({
                 {floors.map((f, fi) => (
                   <section key={`${f.page}-${fi}`} className="grid gap-2 rounded-2xl border border-border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="field-row grid w-full grid-cols-1 gap-x-3 sm:grid-cols-[minmax(0,16rem)_7rem] sm:justify-between">
+                      <div className="field-row grid w-full grid-cols-[minmax(0,1fr)_6rem] gap-x-3 sm:grid-cols-[minmax(0,16rem)_7rem] sm:justify-between">
                         <Field id={`pf-${fi}`} label={t("planFloorName")} hint={walls(f, f.rows) != null ? t("planFloorTotals", { c: fmt.number(area(f.rows), 1), w: fmt.number(walls(f, f.rows)!, 1), page: f.page }) : t("planFloorArea", { area: fmt.number(area(f.rows), 1), page: f.page })}>
                           <Input id={`pf-${fi}`} value={f.floor} maxLength={60} onChange={(e) => setFloor(fi, { floor: e.target.value })} className="font-bold" />
                         </Field>
@@ -328,6 +330,8 @@ export function SurveyPlanImport({
                       {f.rows.map((r, ri) => {
                         const doubt = r.doubts.length > 0 && !r.saved;
                         const open = doubt || r.editing;
+                        // a size to type (missing, or a curved room's own figures) opens the fields at once
+                        const editing = !!r.editing || (doubt && (r.doubts.includes("missingSize") || r.doubts.includes("curved")));
                         const shape = shapeOf(r);
                         const sized = r.length_m != null && r.width_m != null;
                         const into = doubt && r.doubts.includes("sameTag") ? mergeTarget(f.rows, ri) : -1;
@@ -361,10 +365,12 @@ export function SurveyPlanImport({
                                 ))}
                               </div>
                             )}
-                            {open && (
+                            {open && r.notes.length > 0 && <p className="text-[12px] text-muted-foreground">{r.notes.join(" · ")}</p>}
+                            {/* the shape at a glance; the fields only when the owner chooses to edit (or a size must be typed) */}
+                            {doubt && !editing && sized && (r.parts.length > 0 || r.open_m > 0) && <RoomSketch length={r.length_m!} width={r.width_m!} parts={r.parts} label={r.name} />}
+                            {editing && (
                               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                                 <div className="grid gap-2">
-                                  {r.notes.length > 0 && <p className="text-[12px] text-muted-foreground">{r.notes.join(" · ")}</p>}
                                   <div className="field-row grid grid-cols-2 gap-2">
                                     {(["length_m", "width_m"] as const).map((k) => (
                                       <Field key={k} id={`pr-${r.key}-${k}`} label={t(`ai_${k}`)}>
@@ -385,19 +391,26 @@ export function SurveyPlanImport({
                                     value={{ parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null }}
                                     onChange={(v) => setRow(fi, ri, { parts: v.parts ?? [], open_m: v.open_m ?? 0, area_m2: v.area_m2 ?? null, perimeter_m: v.perimeter_m ?? null })}
                                   />
-                                  <div className="flex flex-wrap gap-2">
-                                    {into >= 0 && (
-                                      <Button size="sm" variant="secondary" onClick={() => merge(fi, ri)}>
-                                        {t("planMerge", { name: f.rows[into].name })}
-                                      </Button>
-                                    )}
-                                    {/* a shaft is never painted and a room read twice is never added twice */}
-                                    <Button size="sm" variant="secondary" disabled={!sized} onClick={() => setRow(fi, ri, { doubts: [], editing: false, pick: r.finish && !r.repeated })}>
-                                      <CircleCheck /> {t("planLooksRight")}
-                                    </Button>
-                                  </div>
                                 </div>
                                 {sized && <RoomSketch length={r.length_m!} width={r.width_m!} parts={r.parts} label={r.name} />}
+                              </div>
+                            )}
+                            {open && (
+                              <div className="flex flex-wrap gap-2">
+                                {into >= 0 && (
+                                  <Button size="sm" variant="secondary" onClick={() => merge(fi, ri)}>
+                                    {t("planMerge", { name: f.rows[into].name })}
+                                  </Button>
+                                )}
+                                {!editing && (
+                                  <Button size="sm" variant="ghost" onClick={() => setRow(fi, ri, { editing: true })}>
+                                    {t("planEdit")}
+                                  </Button>
+                                )}
+                                {/* a shaft is never painted and a room read twice is never added twice */}
+                                <Button size="sm" variant="secondary" disabled={!sized} onClick={() => setRow(fi, ri, { doubts: [], editing: false, pick: r.finish && !r.repeated })}>
+                                  <CircleCheck /> {t("planLooksRight")}
+                                </Button>
                               </div>
                             )}
                           </li>

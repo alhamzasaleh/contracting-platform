@@ -22,7 +22,7 @@ export default function P() {
             // an open-plan family area with its corridor as one room (owner, Dec 2026)
             { label: "GF-11", name: "ردهة وجلسة العائلة", unit_label: "الدور الأرضي", length_m: 8.1, width_m: 3, confirmed: false, parts: [{ kind: "add" as const, length: 3.5, width: 1.8, open: 1.8 }], open_m: 2.4, finish: true, curved: false, doubts: ["wallUnclear"] as PlanDoubt[], notes: ["الحد العلوي عند خط الدرج"] },
             { label: "GF-03", name: "مغسلة", unit_label: "الدور الأرضي", length_m: 1.9, width_m: 1.7, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: ["sameTag"] as PlanDoubt[], notes: [] as string[] },
-            { label: "GF-03", name: "حمام", unit_label: "الدور الأرضي", length_m: 1.8, width_m: 1.7, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: ["sameTag"] as PlanDoubt[], notes: [] as string[] },
+            { label: "GF-03", name: "مغسلة (جزء 2)", unit_label: "الدور الأرضي", length_m: 1.8, width_m: 1.7, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: ["sameTag"] as PlanDoubt[], notes: [] as string[] },
             { label: "GF-09", name: "مصعد", unit_label: "الدور الأرضي", length_m: 1.6, width_m: 1.6, confirmed: true, parts: [], open_m: 0, finish: false, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
           ],
         },
