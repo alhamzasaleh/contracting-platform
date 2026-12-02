@@ -271,16 +271,9 @@ export function SupplierQuoteImport({
                           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("sqSupplierStopped", { name: known.name })}
                         </p>
                       ) : (
-                        <>
-                          <p className="flex items-center gap-2">
-                            <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierKnown", { name: known.name })}
-                          </p>
-                          {readDetails && (readDetails.cr_number || readDetails.address) && !otherName && (
-                            <p className="ps-6 text-[13px] text-muted-foreground" data-testid="quote-supplier-details">
-                              {t("sqSupplierDetails", { details: [readDetails.cr_number && t("sqCr", { n: readDetails.cr_number }), readDetails.address].filter(Boolean).join(" · ") })}
-                            </p>
-                          )}
-                        </>
+                        <p className="flex items-center gap-2">
+                          <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierKnown", { name: known.name })}
+                        </p>
                       )
                     ) : (
                       <>
@@ -304,6 +297,11 @@ export function SupplierQuoteImport({
                       </>
                     )}
                   </div>
+                )}
+                {known && !stopped && readDetails && (readDetails.cr_number || readDetails.address) && !otherName && (
+                  <p className="rounded-xl bg-surface-sunken px-3 py-2 text-[13px] text-muted-foreground" data-testid="quote-supplier-details">
+                    {t("sqSupplierDetails", { details: [readDetails.cr_number && t("sqCr", { n: readDetails.cr_number }), readDetails.address].filter(Boolean).join(" · ") })}
+                  </p>
                 )}
                 {otherName && (
                   <p className="flex gap-2 rounded-xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="quote-other-supplier">
