@@ -14,6 +14,7 @@ import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
 import { aliasKey, catalogueForAi, cleanQuoteDraft, matchQuoteLines, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { nameKey } from "@/lib/purchases";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
 
@@ -611,7 +612,8 @@ export async function deleteBrandRow(input: unknown): Promise<ActionResult> {
 
 // --- Supplier quotes read by AI, and the supplier's saved names (batch 3) --------------------
 
-export type SupplierQuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[] };
+/** `supplier`: the one on file (his page, or found by the VAT number / name on the document), else null = a new supplier made on approval */
+export type SupplierQuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier: { id: string; name: string; number: string | null } | null };
 
 /**
  * A supplier's price quote (PDF / photo, ≤ 4 MB): kept in the private supplier-docs folder and
@@ -621,7 +623,9 @@ export type SupplierQuoteRead = { path: string; draft: SupplierQuoteDraft; match
 export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<SupplierQuoteRead>> {
   const ctx = await authorize("catalogue.manage", "costs.view");
   if (!isCtx(ctx)) return ctx;
-  const supplierId = z.uuid().safeParse(fd.get("supplier_id"));
+  // from his page (his id), or from the suppliers list (none: found on the document, else a new one)
+  const rawSupplier = fd.get("supplier_id");
+  const supplierId = rawSupplier == null || rawSupplier === "" ? { success: true as const, data: null } : z.uuid().safeParse(rawSupplier);
   if (!supplierId.success) return { ok: false, error: "invalid" };
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "fileMissing" };
@@ -634,8 +638,10 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     : at([0x52, 0x49, 0x46, 0x46]) && at([0x57, 0x45, 0x42, 0x50], 8) ? "image/webp"
     : null;
   if (!type) return { ok: false, error: "fileType" };
-  const { data: supplier } = await ctx.supabase.from("suppliers").select("id").eq("organization_id", ctx.orgId).eq("id", supplierId.data).maybeSingle();
-  if (!supplier) return { ok: false, error: "invalid" };
+  if (supplierId.data) {
+    const { data: own } = await ctx.supabase.from("suppliers").select("id").eq("organization_id", ctx.orgId).eq("id", supplierId.data).maybeSingle();
+    if (!own) return { ok: false, error: "invalid" };
+  }
   const limit = await rateLimit(`ai:supplier-quote:${ctx.userId}`, 30, 3600);
   if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "aiFailed" };
   const ext = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[type];
@@ -646,7 +652,7 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     return { ok: false, error: "error" };
   }
   // our materials (names, brands, specs — never prices) so the AI can say which one each line is
-  const packs = await loadPackRefs(ctx.supabase, ctx.orgId);
+  const [packs, { data: brands }] = await Promise.all([loadPackRefs(ctx.supabase, ctx.orgId), ctx.supabase.from("brands").select("id, name").eq("organization_id", ctx.orgId)]);
   const r = await readSupplierQuote(bytes, type, catalogueForAi(packs));
   if (!r.ok) {
     // nothing will point at a file the AI couldn't read: take it away again
@@ -654,9 +660,24 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     return { ok: false, error: r.error };
   }
   const draft = cleanQuoteDraft(r.draft);
-  const { data: aliases } = await ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id);
-  const lines = draft.lines.map((l) => ({ ...l, ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null } }));
-  return { ok: true, data: { path, draft, matches: matchQuoteLines(lines, { aliases: aliases ?? [], packs }) } };
+  const supplier = await findQuoteSupplier(ctx.supabase, ctx.orgId, supplierId.data, draft);
+  const { data: aliases } = supplier ? await ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id) : { data: [] };
+  const lines = draft.lines.map((l) => ({
+    ...l,
+    ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null },
+  }));
+  const matches = matchQuoteLines(lines, { aliases: aliases ?? [], packs, brands: brands ?? [], documentBrand: draft.document_brand ?? null });
+  return { ok: true, data: { path, draft, matches, supplier } };
+}
+
+/** the supplier a quote is from: the one asked for, else the one with the VAT number on the document, else the same name */
+async function findQuoteSupplier(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, id: string | null, draft: SupplierQuoteDraft) {
+  const { data } = await supabase.from("suppliers").select("id, name, number, vat_number").eq("organization_id", orgId);
+  const all = data ?? [];
+  const vat = draft.supplier_vat && /^3\d{13}3$/.test(draft.supplier_vat) ? draft.supplier_vat : null;
+  const name = draft.supplier_name ? nameKey(draft.supplier_name) : "";
+  const hit = id ? all.find((x) => x.id === id) : (vat && all.find((x) => x.vat_number === vat)) || (name ? all.find((x) => nameKey(x.name) === name) : undefined);
+  return hit ? { id: hit.id, name: hit.name, number: hit.number ?? null } : null;
 }
 
 /** every pack with its line / brand names (matching and the review's pick list) */
@@ -665,7 +686,7 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
     supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId),
     // only products under a product line — the review's pick list holds exactly these
     supabase.from("products").select("id, name, equivalence_group_id, brand_id, purchase_unit").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
-    supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId),
+    supabase.from("equivalence_groups").select("id, name, category, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
   const product = new Map((products ?? []).map((p) => [p.id, p]));
@@ -677,6 +698,9 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
     const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
     return [{
       id: k.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, size: Number(k.size), label: k.label,
+      groupId: g?.id, productId: p.id, brandId: p.brand_id ?? null,
+      // paint, putty, primer…: sold by coverage, so a new pack size can be added; bars / boards / boxes keep the line's size
+      freeSize: !!g?.category && CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]?.kind === "coverage",
       unit: g?.purchase_unit ?? p.purchase_unit ?? null,
       specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
     }];
@@ -685,7 +709,9 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
 
 const quoteApplySchema = z
   .object({
-    supplier_id: z.uuid(),
+    /** null = a new supplier, made from the document (`new_supplier`) — or the one with that VAT number when he exists */
+    supplier_id: z.uuid().nullable(),
+    new_supplier: z.object({ name: z.string().trim().min(2).max(200), vat_number: z.string().regex(/^3\d{13}3$/).nullable() }).strict().nullable().optional(),
     path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/).nullable(),
     quote_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
@@ -693,17 +719,31 @@ const quoteApplySchema = z
     /** the VAT number read from his quote, saved on his record when it had none (so his prices carry VAT) */
     set_vat_number: z.string().regex(/^3\d{13}3$/).nullable().optional(),
     lines: z
-      .array(z.object({ pack_id: z.uuid(), price: z.number().positive().max(1_000_000), alias: z.string().trim().min(1).max(2000).nullable() }).strict())
+      .array(
+        z
+          .object({
+            /** one of our packs, or a pack added on approval (`new_pack`) */
+            pack_id: z.uuid().nullable(),
+            new_pack: z.object({ group_id: z.uuid(), brand_id: z.uuid().nullable(), size: z.number().positive().max(100_000) }).strict().nullable().optional(),
+            price: z.number().positive().max(1_000_000),
+            /** this line's own basis (its total with VAT); null / absent = the document's switch */
+            vat_included: z.boolean().nullable().optional(),
+            alias: z.string().trim().min(1).max(2000).nullable(),
+          })
+          .strict()
+          .refine((l) => !!l.pack_id !== !!l.new_pack),
+      )
       .min(1)
       .max(200),
   })
-  .strict();
+  .strict()
+  .refine((v) => !!v.supplier_id || !!v.new_supplier);
 
 /**
  * The ticked lines of a supplier's quote become his prices (source «عرض سعر مورد», with the
  * document and validity), and each line's name is remembered for this supplier when asked.
  */
-export async function applySupplierQuote(input: unknown): Promise<ActionResult<{ count: number }>> {
+export async function applySupplierQuote(input: unknown): Promise<ActionResult<{ count: number; supplier: string | null }>> {
   const ctx = await authorize("catalogue.manage", "costs.view");
   if (!isCtx(ctx)) return ctx;
   const parsed = quoteApplySchema.safeParse(input);
@@ -713,27 +753,42 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   if (v.quote_date > today) return { ok: false, error: "invalid", fieldErrors: { quote_date: "futureDate" } };
   if (v.valid_until && v.valid_until < v.quote_date) return { ok: false, error: "invalid", fieldErrors: { valid_until: "beforeQuote" } };
   if (v.path && !v.path.startsWith(`${ctx.orgId}/`)) return { ok: false, error: "invalid" };
-  const packIds = [...new Set(v.lines.map((l) => l.pack_id))];
-  if (packIds.length !== v.lines.length) return { ok: false, error: "quotePackTwice" };
-  const [{ data: supplier }, { data: packs }] = await Promise.all([
-    ctx.supabase.from("suppliers").select("id, vat_number").eq("organization_id", ctx.orgId).eq("id", v.supplier_id).maybeSingle(),
-    ctx.supabase.from("product_packs").select("id, product_id").eq("organization_id", ctx.orgId).in("id", packIds),
+  const newKey = (n: { group_id: string; brand_id: string | null; size: number }) => `${n.group_id}:${n.brand_id ?? ""}:${n.size}`;
+  const keys = v.lines.map((l) => l.pack_id ?? `new:${newKey(l.new_pack!)}`);
+  if (new Set(keys).size !== keys.length) return { ok: false, error: "quotePackTwice" };
+  const packIds = v.lines.flatMap((l) => (l.pack_id ? [l.pack_id] : []));
+  const [{ data: packs }, made] = await Promise.all([
+    packIds.length ? ctx.supabase.from("product_packs").select("id, product_id").eq("organization_id", ctx.orgId).in("id", packIds) : Promise.resolve({ data: [] as { id: string; product_id: string }[] }),
+    quoteSupplier(ctx, v.supplier_id, v.new_supplier ?? null),
   ]);
-  if (!supplier || (packs ?? []).length !== packIds.length) return { ok: false, error: "invalid" };
+  if ("error" in made) return made.error;
+  const supplier = made.supplier;
+  if ((packs ?? []).length !== packIds.length) return { ok: false, error: "invalid" };
   const productOf = new Map((packs ?? []).map((k) => [k.id, k.product_id]));
+  // sizes we didn't stock yet: the pack (and the brand row on that material when missing) is added now
+  const packOf = new Map<string, string>();
+  for (const l of v.lines) {
+    if (!l.new_pack) continue;
+    const r = await addQuotePack(ctx, l.new_pack);
+    if ("error" in r) return r.error;
+    packOf.set(newKey(l.new_pack), r.packId);
+    productOf.set(r.packId, r.productId);
+  }
+  const lines = v.lines.map((l) => ({ ...l, pack_id: l.pack_id ?? packOf.get(newKey(l.new_pack!))! }));
+  if (new Set(lines.map((l) => l.pack_id)).size !== lines.length) return { ok: false, error: "quotePackTwice" };
   if (v.set_vat_number && !supplier.vat_number) {
     const { error: vErr } = await ctx.supabase.from("suppliers").update({ vat_number: v.set_vat_number }).eq("id", supplier.id).eq("organization_id", ctx.orgId);
     const vBad = dbError(vErr);
     if (vBad) return vBad;
   }
   const { error } = await ctx.supabase.from("product_prices").insert(
-    v.lines.map((l) => ({
+    lines.map((l) => ({
       organization_id: ctx.orgId,
       product_id: productOf.get(l.pack_id)!,
       pack_id: l.pack_id,
-      supplier_id: v.supplier_id,
+      supplier_id: supplier.id,
       unit_price: l.price,
-      vat_included: v.vat_included,
+      vat_included: l.vat_included ?? v.vat_included,
       effective_from: v.quote_date,
       source_kind: "supplier_quote" as const,
       document_path: v.path,
@@ -744,14 +799,81 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   const bad = dbError(error);
   if (bad) return bad;
   // the key comes from the whole name (as matching reads it); the shown name is kept short
-  const aliases = v.lines.filter((l) => l.alias).map((l) => ({ organization_id: ctx.orgId, supplier_id: v.supplier_id, alias: l.alias!.slice(0, 300), alias_key: aliasKey(l.alias!), pack_id: l.pack_id }));
+  const aliases = lines.filter((l) => l.alias).map((l) => ({ organization_id: ctx.orgId, supplier_id: supplier.id, alias: l.alias!.slice(0, 300), alias_key: aliasKey(l.alias!), pack_id: l.pack_id }));
   const unique = [...new Map(aliases.filter((a) => a.alias_key).map((a) => [a.alias_key, a])).values()];
   if (unique.length) {
     const { error: aErr } = await ctx.supabase.from("supplier_aliases").upsert(unique, { onConflict: "supplier_id,alias_key" });
     if (aErr) console.error("[catalogue] supplier aliases failed", { code: aErr.code });
   }
   revalidatePath("/catalogue", "layout");
-  return { ok: true, data: { count: v.lines.length } };
+  return { ok: true, data: { count: lines.length, supplier: supplier.number } };
+}
+
+type QuoteCtx = Ctx;
+
+/**
+ * The quote's supplier: the one asked for; else the one with the document's VAT number (never a
+ * second record of him); else a new supplier with the name and VAT number read from the document.
+ */
+async function quoteSupplier(ctx: QuoteCtx, id: string | null, add: { name: string; vat_number: string | null } | null): Promise<{ supplier: { id: string; vat_number: string | null; number: string | null } } | { error: ActionResult<never> }> {
+  if (id) {
+    const { data } = await ctx.supabase.from("suppliers").select("id, vat_number, number").eq("organization_id", ctx.orgId).eq("id", id).maybeSingle();
+    return data ? { supplier: data } : { error: { ok: false, error: "invalid" } };
+  }
+  if (!add) return { error: { ok: false, error: "invalid" } };
+  if (add.vat_number) {
+    const { data } = await ctx.supabase.from("suppliers").select("id, vat_number, number").eq("organization_id", ctx.orgId).eq("vat_number", add.vat_number).limit(1).maybeSingle();
+    if (data) return { supplier: data };
+  }
+  const { data, error } = await ctx.supabase.from("suppliers").insert({ organization_id: ctx.orgId, name: add.name, vat_number: add.vat_number }).select("id, vat_number, number").single();
+  if (error || !data) return { error: dbError(error) ?? { ok: false, error: "error" } };
+  return { supplier: data };
+}
+
+/**
+ * A pack size read from a supplier's quote, added to a material sold by coverage (owner, Dec 2026:
+ * «the same material, not a new one»): under its brand row on that material — made when the brand
+ * isn't on it yet, as «add a brand» does — reusing a pack of that size when one exists.
+ */
+async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: string | null; size: number }): Promise<{ packId: string; productId: string } | { error: ActionResult<never> }> {
+  const bad = { error: { ok: false as const, error: "invalid" } };
+  const { data: line } = await ctx.supabase.from("equivalence_groups").select("*").eq("id", n.group_id).eq("organization_id", ctx.orgId).maybeSingle();
+  if (!line?.category || CATEGORY_SPEC[line.category].kind !== "coverage") return bad;
+  if (n.brand_id) {
+    const { data: brand } = await ctx.supabase.from("brands").select("id, families").eq("id", n.brand_id).eq("organization_id", ctx.orgId).maybeSingle();
+    if (!brand) return bad;
+    const fam = familyOf(line.category);
+    if (!brand.families.includes(fam)) await ctx.supabase.from("brands").update({ families: [...brand.families, fam] }).eq("id", brand.id);
+  }
+  const rows = ctx.supabase.from("products").select("id").eq("organization_id", ctx.orgId).eq("equivalence_group_id", line.id);
+  const { data: found } = await (n.brand_id ? rows.eq("brand_id", n.brand_id) : rows.is("brand_id", null)).order("created_at").limit(1).maybeSingle();
+  let productId = found?.id;
+  if (!productId) {
+    const { data: product, error } = await ctx.supabase
+      .from("products")
+      .insert({
+        organization_id: ctx.orgId,
+        equivalence_group_id: line.id,
+        brand_id: n.brand_id,
+        name: line.name,
+        category: line.category,
+        purchase_unit: line.purchase_unit ?? CATEGORY_SPEC[line.category].unit,
+        colour_specific: line.colour_specific,
+        length_m: line.length_m,
+        contents_per_pack: line.contents_per_pack,
+        area_m2: line.area_m2,
+      })
+      .select("id")
+      .single();
+    if (error || !product) return { error: dbError(error) ?? { ok: false, error: "error" } };
+    productId = product.id;
+  }
+  const { data: packs } = await ctx.supabase.from("product_packs").select("id, size").eq("organization_id", ctx.orgId).eq("product_id", productId);
+  const same = (packs ?? []).find((k) => Math.abs(Number(k.size) - n.size) < 1e-6);
+  if (same) return { packId: same.id, productId };
+  const { data: pack, error } = await ctx.supabase.from("product_packs").insert({ organization_id: ctx.orgId, product_id: productId, size: n.size }).select("id").single();
+  if (error || !pack) return { error: dbError(error) ?? { ok: false, error: "error" } };
+  return { packId: pack.id, productId };
 }
 
 /** Forgets one of the supplier's saved names. */

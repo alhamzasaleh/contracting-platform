@@ -752,7 +752,20 @@
     "boardType_fire": "مقاوم للحريق",
     "openMaterial": "صفحة المادة",
     "openSupplier": "صفحة المورد",
-    "sar": "ر.س"
+    "sar": "ر.س",
+    "vatNumberShort": "الرقم الضريبي",
+    "sqTitleAny": "قراءة عرض سعر مورد",
+    "sqSupplierKnown": "المورد مسجّل عندك: {name} — الأسعار تنحفظ له",
+    "sqSupplierNew": "مورد جديد — ينسجّل بالاعتماد",
+    "sqSupplierNameNeeded": "اكتب اسم المورد",
+    "sqVatFromTotals": "الأسعار من إجمالي كل سطر بعد الخصم شامل الضريبة",
+    "sqYes": "نعم",
+    "sqPriceFromTotal": "إجمالي السطر بعد الخصم شامل الضريبة ÷ {qty}",
+    "sqPriceFromNet": "مبلغ السطر بعد الخصم ÷ {qty}",
+    "sqNewPack": "＋ عبوة جديدة: {line} — {brand} · {size}",
+    "sqNewPackBadge": "عبوة جديدة",
+    "sqNewPackHint": "نفس المادة بعبوة ما كانت مسجّلة — تنضاف لها مع سعرها لما تعتمد",
+    "sqListButton": "قراءة عرض سعر"
   },
   "units": {
     "m2": "م²",

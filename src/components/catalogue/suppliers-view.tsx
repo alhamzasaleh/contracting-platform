@@ -11,6 +11,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { SwitchField } from "./services-view";
+import { SupplierQuoteImport, type QuotePack, type QuoteRead } from "./supplier-quote-import";
 
 export type Supplier = {
   id: string;
@@ -31,6 +32,7 @@ export function SuppliersView({
   canSeeCosts = false,
   base = "",
   onSave,
+  quote,
 }: {
   suppliers: Supplier[];
   canManage: boolean;
@@ -38,6 +40,13 @@ export function SuppliersView({
   canSeeCosts?: boolean;
   base?: string;
   onSave?: (i: Record<string, unknown>) => Promise<ActionResult>;
+  /** read a supplier's quote from here — he's found on the document, or added as a new supplier (catalogue.manage + costs.view, AI set) */
+  quote?: {
+    packs: QuotePack[];
+    read?: (fd: FormData) => Promise<ActionResult<QuoteRead>>;
+    apply?: (i: Record<string, unknown>) => Promise<ActionResult<{ count: number; supplier?: string | null }>>;
+    sample?: QuoteRead;
+  };
 }) {
   const t = useTranslations();
   const { run, pending, fieldText } = useActionRunner();
@@ -109,9 +118,12 @@ export function SuppliersView({
           description={t("catalogue.emptySuppliersBody")}
           action={
             canManage && (
-              <Button onClick={() => setEditing("new")}>
-                <Plus /> {t("catalogue.newSupplier")}
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => setEditing("new")}>
+                  <Plus /> {t("catalogue.newSupplier")}
+                </Button>
+                {quote && <SupplierQuoteImport packs={quote.packs} read={quote.read} apply={quote.apply} sample={quote.sample} base={base} />}
+              </div>
             )
           }
         />
@@ -123,7 +135,8 @@ export function SuppliersView({
   return (
     <div className="grid gap-4">
       {canManage && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          {quote && <SupplierQuoteImport packs={quote.packs} read={quote.read} apply={quote.apply} sample={quote.sample} base={base} />}
           <Button onClick={() => setEditing("new")}>
             <Plus /> {t("catalogue.newSupplier")}
           </Button>

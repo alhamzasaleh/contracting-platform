@@ -172,6 +172,12 @@ export async function loadMaterialPage(session: SessionContext, number: string):
   };
 }
 
+/** every pack under a product line, for picking which one a quote line is (the review's list) */
+export async function loadQuotePacks(session: SessionContext): Promise<SupplierPageData["packs"]> {
+  const { lines } = await loadProductLines(session);
+  return lines.flatMap((l) => l.brands.flatMap((b) => b.packs.map((k) => ({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label }))));
+}
+
 /** /catalogue/suppliers/<SU-…>: what he sells and at what price, now and before (costs.view). */
 export async function loadSupplierPage(session: SessionContext, number: string): Promise<SupplierPageData> {
   const supabase = await createClient();

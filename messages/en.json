@@ -752,7 +752,20 @@
     "boardType_fire": "Fire-resistant",
     "openMaterial": "Material page",
     "openSupplier": "Supplier page",
-    "sar": "SAR"
+    "sar": "SAR",
+    "vatNumberShort": "VAT number",
+    "sqTitleAny": "Read a supplier's quote",
+    "sqSupplierKnown": "Supplier on file: {name} — the prices are saved for him",
+    "sqSupplierNew": "New supplier — added on approval",
+    "sqSupplierNameNeeded": "Enter the supplier's name",
+    "sqVatFromTotals": "Prices from each line's total after the discount, with VAT",
+    "sqYes": "Yes",
+    "sqPriceFromTotal": "Line total after the discount, with VAT ÷ {qty}",
+    "sqPriceFromNet": "Line amount after the discount ÷ {qty}",
+    "sqNewPack": "＋ New pack: {line} — {brand} · {size}",
+    "sqNewPackBadge": "New pack",
+    "sqNewPackHint": "The same material in a pack not on file yet — added with its price when you approve",
+    "sqListButton": "Read a quote"
   },
   "units": {
     "m2": "m²",

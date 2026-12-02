@@ -143,3 +143,42 @@ test("supplier quote: the AI's suggestions wait for the owner, then one tap conf
   await expect(dialog.getByRole("button", { name: "اعتماد 2 من الأسعار" })).toBeEnabled();
   await expect(dialog.getByTestId("quote-ai-suggestions")).toHaveCount(0);
 });
+
+/**
+ * Owner report (Dec 2026): a dealer's quote (brand only on its header, «Piece» lines, a size not on
+ * file) asked for new materials, and kept the price before the discount. From the suppliers list:
+ * a new supplier from the document, each price = the line's total after the discount with VAT ÷
+ * its quantity, and a missing size offered as a new pack of the same material.
+ */
+test("suppliers list: a new supplier's quote — totals after the discount, a new pack of the same material", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/suppliers");
+  await page.getByRole("button", { name: "قراءة عرض سعر" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "قراءة عرض سعر مورد" })).toBeVisible();
+  await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  // the supplier isn't on file: added with the name and VAT number read
+  const sup = dialog.getByTestId("quote-supplier");
+  await expect(sup).toContainText("مورد جديد");
+  await expect(sup.getByRole("textbox").first()).toHaveValue("مؤسسة ألوان الخليج التجارية");
+  await expect(sup.getByRole("textbox").nth(1)).toHaveValue("310000000000013");
+  // every line priced from its own total with VAT: no document switch to guess
+  await expect(dialog.getByText("الأسعار من إجمالي كل سطر بعد الخصم شامل الضريبة")).toBeVisible();
+  const lines = dialog.getByTestId("quote-lines").locator("li");
+  await expect(lines).toHaveCount(3);
+  // NEWTEX: 4479.94 ÷ 40 = 112, the Al-Jazeera profile the AI pointed at
+  await expect(lines.nth(0).getByRole("textbox").last()).toHaveValue(/^112(\.00)?$/);
+  await expect(lines.nth(0).getByText("إجمالي السطر بعد الخصم شامل الضريبة ÷ 40")).toBeVisible();
+  await expect(lines.nth(0).getByRole("combobox")).toHaveValue("k-prof-z");
+  // MAX PRIMER 16.2 L: a new pack of «أساس خارجي — الجزيرة», not a new material
+  await expect(lines.nth(1).getByText("عبوة جديدة", { exact: true })).toBeVisible();
+  await expect(lines.nth(1).getByRole("combobox").locator("option:checked")).toHaveText(/عبوة جديدة: أساس خارجي — الجزيرة Al-Jazeera · 16.2/);
+  await expect(lines.nth(1).getByRole("textbox").last()).toHaveValue("130.41");
+  await expect(lines.nth(1).getByRole("checkbox").first()).not.toBeChecked();
+  await lines.nth(0).getByRole("checkbox").first().check();
+  await lines.nth(1).getByRole("checkbox").first().check();
+  await expect(dialog.getByRole("button", { name: "اعتماد 2 من الأسعار" })).toBeEnabled();
+  // no name, no new supplier
+  await sup.getByRole("textbox").first().fill("");
+  await expect(dialog.getByText("اكتب اسم المورد")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /من الأسعار/ })).toBeDisabled();
+});

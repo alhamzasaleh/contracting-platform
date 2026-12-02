@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { linePrice, matchQuoteLines, type PackRef } from "@/lib/catalogue/supplier-quote";
+
+/**
+ * Owner report (Dec 2026): a paint dealer's quote (one brand on the header — «دهانات الجزيرة» — none
+ * on the lines) linked to nothing, and the review asked for new materials. Root causes: the brand on
+ * the document's header was never read, so no line named one of our brands; every line said
+ * «Piece» (one pail), and a piece price only fitted packs of one / bars / sheets, never a 30 kg pail;
+ * and a size we don't stock yet (16.2 L) had no way in but «new material». Also the price kept was
+ * the printed one before the discount, while the owner pays the line total after the discount with
+ * VAT ÷ its quantity. The lines below are that quote's own figures.
+ */
+const NEWTEX = { description: "NEWTEX -LN-S.WHITE- 30.0KG 30.0KG LN-S.WHITE نيوتكس", unit: "Piece", price: 113, quantity: 40, discount: 624.4, net_total: 3895.6, vat_amount: 584.34, total: 4479.94 };
+const MAX_PRIMER = { description: "MAX PRIMER -WHITE BASE- 16.20L 16.20L WHITE BASE ماكس برايمر", unit: "Piece", price: 126, quantity: 2, discount: 25.2, net_total: 226.8, vat_amount: 34.02, total: 260.82 };
+const TAPE = { description: "BLUE BIRD 20 YARDS 2 IN TAPE شطرطون 2بوصة 20 ياردة BLUE BIRD", unit: "Piece", price: 2.5, quantity: 24, discount: 0, net_total: 60, vat_amount: 9, total: 69 };
+
+/** the owner's catalogue as it is: brands under the exterior lines, brandless interior lines */
+const PACKS: PackRef[] = [
+  { id: "profile_jotun", line: "بروفايل / تكسير خارجي", brand: "جوتن Jotun", size: 30, label: null, unit: "L", groupId: "g_profile", productId: "p_profile_jotun", brandId: "b_jotun", freeSize: true },
+  { id: "profile_jaz", line: "بروفايل / تكسير خارجي", brand: "الجزيرة Al-Jazeera", size: 30, label: null, unit: "L", groupId: "g_profile", productId: "p_profile_jaz", brandId: "b_jaz", freeSize: true },
+  { id: "ext_primer_jotun", line: "أساس خارجي", brand: "جوتن Jotun", size: 18, label: null, unit: "L", groupId: "g_ext_primer", productId: "p_ext_primer_jotun", brandId: "b_jotun", freeSize: true },
+  { id: "ext_primer_jaz", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", size: 18, label: null, unit: "L", groupId: "g_ext_primer", productId: "p_ext_primer_jaz", brandId: "b_jaz", freeSize: true },
+  { id: "ext_putty", line: "معجون خارجي", brand: null, size: 20, label: "20 كجم", unit: "kg", groupId: "g_ext_putty", productId: "p_ext_putty", brandId: null, freeSize: true },
+  { id: "tape", line: "شريط لاصق", brand: null, size: 60, label: "لفة", unit: "roll", groupId: "g_tape", productId: "p_tape", brandId: null, freeSize: false },
+];
+const BRANDS = [
+  { id: "b_jotun", name: "جوتن Jotun" },
+  { id: "b_jaz", name: "الجزيرة Al-Jazeera" },
+  { id: "b_national", name: "الوطنية National" },
+];
+const at = (id: string) => PACKS.findIndex((k) => k.id === id);
+const opts = (documentBrand: string | null = "دهانات الجزيرة") => ({ aliases: [], packs: PACKS, brands: BRANDS, documentBrand });
+
+describe("the price kept = the line total after the discount, with VAT ÷ its quantity (owner)", () => {
+  it("reads the quote's own figures", () => {
+    expect(linePrice(NEWTEX)).toEqual({ price: 112, vatIncluded: true, from: "total" });
+    expect(linePrice(MAX_PRIMER)).toEqual({ price: 130.41, vatIncluded: true, from: "total" });
+    expect(linePrice(TAPE)).toEqual({ price: 2.88, vatIncluded: true, from: "total" });
+  });
+  it("a total without a VAT column is after the discount, VAT as the document says", () => {
+    expect(linePrice({ price: 12, quantity: 10, discount: 20, net_total: 100, vat_amount: null, total: 100 })).toEqual({ price: 10, vatIncluded: null, from: "net" });
+    // a 0 % line: its total is not «with VAT»
+    expect(linePrice({ price: 12, quantity: 10, discount: 0, net_total: 120, vat_amount: 0, total: 120 })).toEqual({ price: 12, vatIncluded: null, from: "net" });
+  });
+  it("no quantity or totals → the printed price, as before", () => {
+    expect(linePrice({ price: 45 })).toEqual({ price: 45, vatIncluded: null, from: "printed" });
+    expect(linePrice({ price: 45, quantity: 0, total: 90 })).toEqual({ price: 45, vatIncluded: null, from: "printed" });
+  });
+});
+
+describe("the brand on the document's header counts for lines that name none", () => {
+  it("NEWTEX (one 30 kg pail, «Piece») is the Al-Jazeera profile the AI pointed at", () => {
+    const [m] = matchQuoteLines([{ ...NEWTEX, ai: { ref: at("profile_jaz"), confidence: "high" } }], opts());
+    expect(m).toMatchObject({ packId: "profile_jaz", how: "ai" });
+    expect(m.newPack).toBeUndefined();
+  });
+  it("…never the Jotun profile, even when the AI says so: the header names another brand", () => {
+    const [m] = matchQuoteLines([{ ...NEWTEX, ai: { ref: at("profile_jotun"), confidence: "high" } }], opts());
+    expect(m.packId).toBeNull();
+    expect(m.choices).toContain("profile_jotun");
+  });
+  it("a «Piece» line naming its pail size fits that pack (not only packs of one)", () => {
+    const [m] = matchQuoteLines([{ ...NEWTEX, ai: { ref: at("profile_jaz"), confidence: "medium" } }], opts(null));
+    expect(m.packId).toBe("profile_jaz");
+  });
+});
+
+describe("a size we don't stock yet is offered as a new pack of the same material, not a new material", () => {
+  it("MAX PRIMER 16.2 L → «add a 16.2 L pack to أساس خارجي — الجزيرة»", () => {
+    const [m] = matchQuoteLines([{ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 16.2, sizeUnit: "L" } }], opts());
+    expect(m.packId).toBeNull();
+    expect(m.newPack).toEqual({ groupId: "g_ext_primer", line: "أساس خارجي", productId: "p_ext_primer_jaz", brandId: "b_jaz", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L" });
+  });
+  it("a size we already have is that pack, not a new one", () => {
+    const [m] = matchQuoteLines([{ ...MAX_PRIMER, description: "MAX PRIMER 18L", ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 18, sizeUnit: "L" } }], opts());
+    expect(m.newPack).toBeUndefined();
+    expect(m.packId).toBe("ext_primer_jaz");
+  });
+  it("our brand not yet under that material → a new brand row on it (product null)", () => {
+    const [m] = matchQuoteLines([{ description: "NATIONAL EXT PUTTY 25KG", unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("ext_putty"), size: 25, sizeUnit: "kg" } }], opts(null));
+    expect(m.newPack).toEqual({ groupId: "g_ext_putty", line: "معجون خارجي", productId: null, brandId: "b_national", brand: "الوطنية National", size: 25, unit: "kg" });
+  });
+  it("never: another measure (kg for a litre material), a brand we don't have, a fixed-size material, no size", () => {
+    const one = (l: Parameters<typeof matchQuoteLines>[0][number], d: string | null = "دهانات الجزيرة") => matchQuoteLines([l], opts(d))[0].newPack;
+    expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 16.2, sizeUnit: "kg" } })).toBeUndefined();
+    expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 16.2, sizeUnit: "L" } }, "دهانات هيمبل")).toBeUndefined();
+    expect(one({ ...TAPE, ai: { ref: null, confidence: null, lineRef: at("tape"), size: 20, sizeUnit: "yard" } })).toBeUndefined();
+    expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: null, sizeUnit: null } })).toBeUndefined();
+    expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: 99, size: 16.2, sizeUnit: "L" } })).toBeUndefined();
+  });
+  it("a brandless line with a brandless material → a new pack of that material", () => {
+    const [m] = matchQuoteLines([{ description: "معجون خارجي 25 كجم", unit: "كيس", ai: { ref: null, confidence: null, lineRef: at("ext_putty"), size: 25, sizeUnit: "كجم" } }], opts(null));
+    expect(m.newPack).toMatchObject({ productId: "p_ext_putty", brandId: null, size: 25 });
+  });
+});
