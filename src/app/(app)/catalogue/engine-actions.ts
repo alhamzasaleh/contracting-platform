@@ -28,7 +28,7 @@ const isCtx = (x: Ctx | ActionResult): x is Ctx => "orgId" in x;
 
 function dbError(error: { code?: string; message: string } | null): ActionResult | null {
   if (!error) return null;
-  if (error.code === "23505") return { ok: false, error: "duplicate" };
+  if (error.code === "23505") return { ok: false, error: /products_one_active_brand_row/.test(error.message) ? "brandAlreadyActive" : "duplicate" };
   if (error.code === "42501") return { ok: false, error: "noAccess" };
   if (error.code === "23503")
     return { ok: false, error: /product has purchases/.test(error.message) ? "materialBought" : /product in a contract/.test(error.message) ? "materialInContract" : "inUse" };

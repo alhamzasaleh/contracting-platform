@@ -54,6 +54,12 @@ paint.splice(
     group_id: "g-wall_finish", group_name: GROUP_NAME.wall_finish, role: "wall_finish", ref_pack_size: 18, coverage_per_pack: 110, colour_specific: true,
     packs: [pack("jz-18", 18, "18 لتر", 165), pack("jz-3", 3.6, "جالون 3.6 لتر", null)],
   }),
+  // a brand hidden by mistake: «إظهار» brings it back (owner, Dec 2026)
+  base({
+    id: "national-finish", name: "دهان جدران مطفي", brand_id: "b-national", brand: "الوطنية National", category: "finish_paint", purchase_unit: "L",
+    group_id: "g-wall_finish", group_name: GROUP_NAME.wall_finish, role: "wall_finish", ref_pack_size: 18, coverage_per_pack: 110, colour_specific: true,
+    is_active: false, packs: [pack("nt-18", 18, "18 لتر", null)],
+  }),
 );
 
 const G = GYPSUM_CATALOGUE;
@@ -202,7 +208,7 @@ export const SAMPLE_LINES: ProductLine[] = SAMPLE_GROUPS.map((g) => {
           : null,
       // each maker's own name for the material (owner, Dec 2026)
       trade_name: p.id === "jotun-fenomastic" ? "Fenomastic" : null,
-      is_active: true,
+      is_active: p.is_active,
       packs: p.packs,
     })),
   };

@@ -214,7 +214,7 @@ test("material page: the maker's name shows on its brand and can be edited there
   await expect(page.getByRole("dialog").getByLabel("اسمه عند الشركة")).toHaveValue("Fenomastic");
   await page.getByRole("dialog").getByRole("button", { name: "إلغاء" }).click();
   // the other brand offers to add one
-  await expect(page.getByRole("button", { name: "+ اسمه عند الشركة" })).toBeVisible();
+  await expect(page.getByTestId("material-brand").filter({ hasText: "الجزيرة" }).getByRole("button", { name: "+ اسمه عند الشركة" })).toBeVisible();
 });
 
 /** Owner (Dec 2026): a brand hidden by mistake had no way back. */
@@ -223,4 +223,11 @@ test("material page: a hidden brand can be shown again", async ({ page }) => {
   const hidden = page.getByTestId("material-brand").filter({ hasText: "الوطنية" });
   await expect(hidden.getByText("مخفية")).toBeVisible();
   await expect(hidden.getByRole("button", { name: "إظهار" })).toBeVisible();
+});
+
+test("materials list: a hidden brand is listed under its material with «إظهار»", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/products");
+  const row = page.getByTestId("hidden-brands").first();
+  await expect(row).toContainText("ماركات مخفية");
+  await expect(row.getByRole("button", { name: /إظهار الوطنية/ })).toBeVisible();
 });

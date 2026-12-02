@@ -314,7 +314,8 @@ export function ProductLinesView({
   function brandForm(l: ProductLine) {
     const kind = CATEGORY_SPEC[l.category].kind;
     const fam = familyOf(l.category);
-    const taken = new Set(l.brands.filter((b) => b.is_active).map((b) => b.brand_id));
+    // a hidden brand comes back with «إظهار» (never a second row of it)
+    const taken = new Set(l.brands.map((b) => b.brand_id));
     const options = brands.filter((b) => b.families.includes(fam) && !taken.has(b.id));
     const unit = unitLabel(l.unit);
     return (

@@ -39,3 +39,22 @@ describe("a brand row's maker name", () => {
     expect(row.rows[0].trade_name).toBe("NEWTEX");
   });
 });
+
+describe("one active row per named brand under a material (review)", () => {
+  it("a hidden copy can't be shown while another copy of that brand is active", async () => {
+    const { g, brand, a, b } = await as({ userId: owner }, async (q) => {
+      const g = (await q<{ id: string }>("select equivalence_group_id id from public.products where id = $1", [product])).rows[0].id;
+      const brand = (await q<{ id: string }>("insert into public.brands (organization_id, name, families) values ($1,'الجزيرة','{paint}') returning id", [org])).rows[0].id;
+      const a = (await q<{ id: string }>("insert into public.products (organization_id, equivalence_group_id, brand_id, name, category, purchase_unit) values ($1,$2,$3,'بروفايل','profile_texture','kg') returning id", [org, g, brand])).rows[0].id;
+      const b = (await q<{ id: string }>("insert into public.products (organization_id, equivalence_group_id, brand_id, name, category, purchase_unit, is_active) values ($1,$2,$3,'بروفايل','profile_texture','kg', false) returning id", [org, g, brand])).rows[0].id;
+      return { g, brand, a, b };
+    });
+    expect(g && brand).toBeTruthy();
+    await expect(as({ userId: owner }, (q) => q("update public.products set is_active = true where id = $1", [b]))).rejects.toThrow(/products_one_active_brand_row/);
+    // hide the first, then the copy can come back
+    await as({ userId: owner }, async (q) => {
+      await q("update public.products set is_active = false where id = $1", [a]);
+      await q("update public.products set is_active = true where id = $1", [b]);
+    });
+  });
+});

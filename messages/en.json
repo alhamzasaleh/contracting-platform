@@ -965,7 +965,8 @@
     "vatTooMuch": "The amount is more than the quarter's VAT.",
     "vatAllProjects": "Closing a quarter needs access to every project — the owner closes it.",
     "vatBadDate": "The day received must be after the quarter ends and not after today.",
-    "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first"
+    "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first",
+    "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
