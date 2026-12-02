@@ -191,7 +191,11 @@ export function SupplierQuoteImport({
             new_supplier: known
               ? null
               : { name: newName.trim(), vat_number: typedVat || null, cr_number: typedCr || null, address: newAddress.trim() || null, city: readDetails?.city ?? null },
-            details: known && readDetails && (readDetails.cr_number || readDetails.address || readDetails.city) ? readDetails : null,
+            // filled on his record only when the document is his (checked again on the server)
+            details:
+              known && readDetails && (readDetails.cr_number || readDetails.address || readDetails.city)
+                ? { ...readDetails, doc_name: doc?.draft.supplier_name ?? null, doc_vat: doc?.draft.supplier_vat ?? null }
+                : null,
             path: doc?.path ?? null,
             quote_date: quoteDate,
             valid_until: validUntil || null,
@@ -271,7 +275,7 @@ export function SupplierQuoteImport({
                           <p className="flex items-center gap-2">
                             <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierKnown", { name: known.name })}
                           </p>
-                          {readDetails && (readDetails.cr_number || readDetails.address) && (
+                          {readDetails && (readDetails.cr_number || readDetails.address) && !otherName && (
                             <p className="ps-6 text-[13px] text-muted-foreground" data-testid="quote-supplier-details">
                               {t("sqSupplierDetails", { details: [readDetails.cr_number && t("sqCr", { n: readDetails.cr_number }), readDetails.address].filter(Boolean).join(" · ") })}
                             </p>

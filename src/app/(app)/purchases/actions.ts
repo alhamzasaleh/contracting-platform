@@ -1,5 +1,5 @@
 "use server";
-import { detailsToFill } from "@/lib/catalogue/supplier-details";
+import { fillSupplierDetails } from "@/lib/data/supplier-details";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 
 import { randomUUID } from "node:crypto";
@@ -132,6 +132,8 @@ const purchaseSchema = z
         cr_number: z.string().regex(/^\d{10}$/).nullable(),
         address: z.string().trim().min(4).max(300).nullable(),
         city: z.string().trim().min(2).max(80).nullable(),
+        doc_name: z.string().max(300).nullable(),
+        doc_vat: z.string().max(30).nullable(),
       })
       .strict()
       .nullable()
@@ -205,13 +207,9 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
     : await ctx.supabase.from("purchases").insert({ ...row, organization_id: ctx.orgId }).select("id, number").single();
   if (error || !saved) return fail(error, "save purchase");
   if (d.supplier_id && d.supplier_details) {
-    const { data: rec } = await ctx.supabase.from("suppliers").select("cr_number, address, city").eq("id", d.supplier_id).eq("organization_id", ctx.orgId).maybeSingle();
-    const fill = rec ? detailsToFill(rec, d.supplier_details) : {};
-    if (Object.keys(fill).length) {
-      const { error: sErr } = await ctx.supabase.from("suppliers").update(fill).eq("id", d.supplier_id).eq("organization_id", ctx.orgId);
-      // never fails the purchase itself: the details are a convenience, the owner can type them on his record
-      if (sErr) console.error("[purchases] supplier details not filled", sErr.code);
-    }
+    // only from his own invoice, never our company's details, each column only while empty; never fails the purchase
+    const r = await fillSupplierDetails(ctx.supabase, ctx.orgId, d.supplier_id, d.supplier_details);
+    if (r.error) console.error("[purchases] supplier details not filled", r.error);
   }
 
   const { error: delErr } = await ctx.supabase.from("purchase_lines").delete().eq("purchase_id", saved.id);

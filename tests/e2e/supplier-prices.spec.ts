@@ -115,6 +115,8 @@ test("supplier page: read his quote, review each line, remember his names", asyn
   await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
   const lines = dialog.getByTestId("quote-lines").locator("li");
   await expect(lines).toHaveCount(4);
+  // his unified number / address read from his own quote: saved only where his record is empty
+  await expect(dialog.getByTestId("quote-supplier-details")).toContainText("الرقم الموحد 1010123456");
   // a saved name is ticked by itself; a guess waits for the owner's tick; a line without a pack can't be ticked
   await expect(lines.nth(0).getByText("اسم محفوظ")).toBeVisible();
   await expect(lines.nth(0).getByRole("checkbox").first()).toBeChecked();

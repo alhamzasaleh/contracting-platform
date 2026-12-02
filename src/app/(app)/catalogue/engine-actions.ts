@@ -7,7 +7,8 @@ import { can, getSession } from "@/lib/auth/session";
 import type { Permission } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { familyOf, PRODUCT_CATEGORIES, PURCHASE_UNITS, type ProductRow } from "@/lib/supabase/database.types";
-import { detailsToFill } from "@/lib/catalogue/supplier-details";
+import { withoutBuyer } from "@/lib/catalogue/supplier-details";
+import { fillSupplierDetails, orgDetails } from "@/lib/data/supplier-details";
 import { CATEGORY_SPEC, DEFAULT_ROLE, rolesFor, firstPackSize, missingFields, normaliseProductFields } from "@/lib/catalogue/product-kinds";
 import { num, optionalNum, optionalText } from "@/lib/validation/numbers";
 import { readDatasheet } from "@/lib/ai/datasheet";
@@ -742,7 +743,11 @@ const quoteApplySchema = z
       .nullable()
       .optional(),
     /** his unified number / address read from the quote: fill only what his record lacks (owner, Dec 2026) */
-    details: z.object(supplierDetailsShape).strict().nullable().optional(),
+    details: z
+      .object({ ...supplierDetailsShape, doc_name: z.string().max(300).nullable(), doc_vat: z.string().max(30).nullable() })
+      .strict()
+      .nullable()
+      .optional(),
     path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/).nullable(),
     quote_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
@@ -834,13 +839,10 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   const lines = v.lines.map((l) => ({ ...l, pack_id: l.pack_id ?? packOf.get(newKey(l.new_pack!))! }));
   if (new Set(lines.map((l) => l.pack_id)).size !== lines.length) return { ok: false, error: "quotePackTwice" };
   if (v.details) {
-    const { data: rec } = await ctx.supabase.from("suppliers").select("cr_number, address, city").eq("id", supplier.id).eq("organization_id", ctx.orgId).maybeSingle();
-    const fill = rec ? detailsToFill(rec, { cr_number: v.details.cr_number ?? null, address: v.details.address ?? null, city: v.details.city ?? null }) : {};
-    if (Object.keys(fill).length) {
-      const { error: dErr } = await ctx.supabase.from("suppliers").update(fill).eq("id", supplier.id).eq("organization_id", ctx.orgId);
-      const dBad = dbError(dErr);
-      if (dBad) return dBad;
-    }
+    // only from his own document, never our company's details, each column only while empty
+    const d = v.details;
+    const r = await fillSupplierDetails(ctx.supabase, ctx.orgId, supplier.id, { cr_number: d.cr_number ?? null, address: d.address ?? null, city: d.city ?? null, doc_name: d.doc_name, doc_vat: d.doc_vat });
+    if (r.error) console.error("[supplier quote] details not filled", r.error);
   }
   if (v.set_vat_number && !supplier.vat_number) {
     const { error: vErr } = await ctx.supabase.from("suppliers").update({ vat_number: v.set_vat_number }).eq("id", supplier.id).eq("organization_id", ctx.orgId);
@@ -903,7 +905,9 @@ async function quoteSupplier(ctx: QuoteCtx, id: string | null, add: { name: stri
   if (hit && !hit.is_active) return { error: { ok: false, error: "supplierInactive" } };
   if (hit) return { supplier: { id: hit.id, vat_number: hit.vat_number, number: hit.number } };
   if (!add) return { error: { ok: false, error: "invalid" } };
-  const { data, error } = await ctx.supabase.from("suppliers").insert({ organization_id: ctx.orgId, name: add.name, vat_number: add.vat_number, cr_number: add.cr_number ?? null, address: add.address ?? null, city: add.city ?? null }).select("id, vat_number, number").single();
+  // never our company's own unified number / address (the AI may read the buyer's block)
+  const own = withoutBuyer({ cr_number: add.cr_number ?? null, address: add.address ?? null, city: add.city ?? null }, await orgDetails(ctx.supabase, ctx.orgId));
+  const { data, error } = await ctx.supabase.from("suppliers").insert({ organization_id: ctx.orgId, name: add.name, vat_number: add.vat_number, ...own }).select("id, vat_number, number").single();
   if (error || !data) return { error: dbError(error) ?? { ok: false, error: "error" } };
   return { supplier: data };
 }

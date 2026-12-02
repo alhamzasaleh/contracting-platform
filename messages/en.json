@@ -781,7 +781,7 @@
     "sqNewBrandBadge": "New brand",
     "sqNewBrandHint": "A brand not on file — added under the same material with its pack and price when you approve",
     "sqSizeDiffers": "This material is counted as «{size}» per pack, not by its length or width — check before approving",
-    "sqSupplierDetails": "From the quote, added where his record lacks it: {details}",
+    "sqSupplierDetails": "From the quote: {details} — saved on his record where the field is empty, never replacing what is there",
     "sqCr": "Unified no. {n}",
     "sqCrLabel": "Unified no. (CR)",
     "sqCrBad": "The unified number is 10 digits",
@@ -4040,7 +4040,6 @@
   "addendumDoc": {
     "cr": "CR {n}",
     "vatNo": "VAT no. {n}",
-    "crNo": "Unified no. {n}",
     "title": "Additional works addendum",
     "draft": "Draft — not sent to the client yet",
     "client": "Client",

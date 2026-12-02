@@ -177,6 +177,8 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
   draft: {
     supplier_name: "مؤسسة الدهانات الحديثة",
     supplier_vat: "310000000000003",
+    supplier_cr: "1010123456",
+    supplier_address: "الرياض — حي العليا، شارع التخصصي",
     quote_date: "2026-11-25",
     valid_until: "2026-12-10",
     prices_include_vat: false,

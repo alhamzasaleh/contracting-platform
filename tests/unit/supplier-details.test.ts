@@ -32,3 +32,23 @@ describe("supplier details read from a document", () => {
     expect(detailsToFill({ cr_number: null, address: null, city: null }, { cr_number: null, address: null, city: null })).toEqual({});
   });
 });
+
+describe("review fixes: only the seller's own details, only on his own record", () => {
+  it("never our company's own number / address (the AI read the buyer's block)", async () => {
+    const { withoutBuyer } = await import("@/lib/catalogue/supplier-details");
+    const org = { cr_number: "7009998887", address: "الرياض - حي الملقا، شارع أنس بن مالك", city: "الرياض" };
+    expect(withoutBuyer({ cr_number: "7009998887", address: "الرياض حي الملقا شارع أنس بن مالك", city: "الرياض" }, org)).toEqual({ cr_number: null, address: null, city: null });
+    // the supplier in the same city keeps his city when his address is his own
+    expect(withoutBuyer({ cr_number: "7001234567", address: "الرياض - حي السلي", city: "الرياض" }, org)).toEqual({ cr_number: "7001234567", address: "الرياض - حي السلي", city: "الرياض" });
+    expect(withoutBuyer({ cr_number: "7001234567", address: null, city: null }, { cr_number: null, address: null, city: null })).toEqual({ cr_number: "7001234567", address: null, city: null });
+  });
+  it("a document is the supplier's when the VAT numbers agree, else when the names do", async () => {
+    const { documentIsSupplier } = await import("@/lib/catalogue/supplier-details");
+    const rec = { name: "مؤسسة ألوان الخليج", vat_number: "310000000000013" };
+    expect(documentIsSupplier({ name: "شيء آخر", vat: "310000000000013" }, rec)).toBe(true);
+    expect(documentIsSupplier({ name: "مؤسسة ألوان الخليج التجارية", vat: "399999999999993" }, rec)).toBe(false);
+    expect(documentIsSupplier({ name: "مؤسسة ألوان الخليج التجارية", vat: null }, rec)).toBe(true);
+    expect(documentIsSupplier({ name: "مؤسسة النخبة", vat: null }, rec)).toBe(false);
+    expect(documentIsSupplier({ name: null, vat: null }, rec)).toBe(false);
+  });
+});

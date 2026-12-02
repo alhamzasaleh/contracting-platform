@@ -182,7 +182,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   const [supplierName, setSupplierName] = React.useState(p?.supplier ?? "");
   const [supplierVat, setSupplierVat] = React.useState(p?.supplier_vat ?? "");
   // the seller's unified number / address read from the invoice — fills what the chosen supplier's record lacks
-  const [supplierDetails, setSupplierDetails] = React.useState<SupplierDetails | null>(null);
+  const [supplierDetails, setSupplierDetails] = React.useState<(SupplierDetails & { doc_name: string | null; doc_vat: string | null }) | null>(null);
   const [invoiceNo, setInvoiceNo] = React.useState(p?.invoice_number ?? "");
   const [invoiceDate, setInvoiceDate] = React.useState(p?.invoice_date ?? "");
   const [project, setProject] = React.useState(p?.project?.id ?? initialProject ?? "");
@@ -251,7 +251,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
     }
     if (d.supplier_vat) setSupplierVat(d.supplier_vat.replace(/\D/g, ""));
     const det = cleanSupplierDetails(d);
-    setSupplierDetails(det.cr_number || det.address || det.city ? det : null);
+    setSupplierDetails(det.cr_number || det.address || det.city ? { ...det, doc_name: d.supplier_name, doc_vat: d.supplier_vat } : null);
     if (d.invoice_number) setInvoiceNo(d.invoice_number);
     if (d.invoice_date && /^\d{4}-\d{2}-\d{2}$/.test(d.invoice_date)) setInvoiceDate(d.invoice_date);
     if (d.vat != null) {
