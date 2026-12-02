@@ -14,6 +14,7 @@ import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
 import { aliasKey, catalogueForAi, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { nameKey } from "@/lib/purchases";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
 
@@ -672,7 +673,7 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
   const { data: aliases } = supplier ? await ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id) : { data: [] };
   const lines = draft.lines.map((l) => ({
     ...l,
-    ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null, brand: l.line_brand ?? null },
+    ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null, brand: l.line_brand ?? null, label: l.pack_label ?? null },
   }));
   const matches = matchQuoteLines(lines, { aliases: aliases ?? [], packs, brands: brands ?? [], documentBrand: draft.document_brand ?? null });
   return { ok: true, data: { path, draft, matches, supplier } };
@@ -730,7 +731,20 @@ const quoteApplySchema = z
           .object({
             /** one of our packs, or a pack added on approval (`new_pack`) */
             pack_id: z.uuid().nullable(),
-            new_pack: z.object({ group_id: z.uuid(), brand_id: z.uuid().nullable(), size: z.number().positive().max(100_000) }).strict().nullable().optional(),
+            new_pack: z
+              .object({
+                group_id: z.uuid(),
+                brand_id: z.uuid().nullable(),
+                /** a brand we don't carry yet (BLUE BIRD): found by name or added */
+                new_brand: z.string().trim().min(2).max(80).nullable().optional(),
+                size: z.number().positive().max(100_000),
+                /** the pack as bought, in metric units («لفة 18.3 م × 5 سم») */
+                label: z.string().trim().min(1).max(40).nullable().optional(),
+              })
+              .strict()
+              .refine((n) => !(n.brand_id && n.new_brand))
+              .nullable()
+              .optional(),
             price: z.number().positive().max(1_000_000),
             /** this line's own basis (its total with VAT); null / absent = the document's switch */
             vat_included: z.boolean().nullable().optional(),
@@ -761,7 +775,7 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   if (v.quote_date > today) return { ok: false, error: "invalid", fieldErrors: { quote_date: "futureDate" } };
   if (v.valid_until && v.valid_until < v.quote_date) return { ok: false, error: "invalid", fieldErrors: { valid_until: "beforeQuote" } };
   if (v.path && !v.path.startsWith(`${ctx.orgId}/`)) return { ok: false, error: "invalid" };
-  const newKey = (n: { group_id: string; brand_id: string | null; size: number }) => `${n.group_id}:${n.brand_id ?? ""}:${n.size}`;
+  const newKey = (n: { group_id: string; brand_id: string | null; new_brand?: string | null; size: number }) => `${n.group_id}:${n.brand_id ?? (n.new_brand ? `new:${nameKey(n.new_brand)}` : "")}:${n.size}`;
   const keys = v.lines.map((l) => l.pack_id ?? `new:${newKey(l.new_pack!)}`);
   if (new Set(keys).size !== keys.length) return { ok: false, error: "quotePackTwice" };
   const packIds = v.lines.flatMap((l) => (l.pack_id ? [l.pack_id] : []));
@@ -855,14 +869,30 @@ async function quoteSupplier(ctx: QuoteCtx, id: string | null, add: { name: stri
  * «the same material, not a new one»): under its brand row on that material — made when the brand
  * isn't on it yet, as «add a brand» does — reusing a pack of that size when one exists.
  */
-async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: string | null; size: number }): Promise<{ packId: string; productId: string } | { error: ActionResult<never> }> {
+async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: string | null; new_brand?: string | null; size: number; label?: string | null }): Promise<{ packId: string; productId: string } | { error: ActionResult<never> }> {
   const bad = { error: { ok: false as const, error: "invalid" } };
   const { data: line } = await ctx.supabase.from("equivalence_groups").select("*").eq("id", n.group_id).eq("organization_id", ctx.orgId).maybeSingle();
-  if (!line?.category || CATEGORY_SPEC[line.category].kind !== "coverage") return bad;
+  if (!line?.category) return bad;
+  const spec = CATEGORY_SPEC[line.category];
+  // a material sold by coverage takes the size read; a roll / bar / board / box keeps its material's own size (as «add a brand»)
+  const size = spec.kind === "coverage" ? n.size : spec.kind === "bar" ? line.length_m : spec.kind === "board" ? line.area_m2 : spec.kind === "contents" ? line.contents_per_pack : 1;
+  if (!size || !(Number(size) > 0)) return bad;
+  n = { ...n, size: Number(size) };
+  const fam = familyOf(line.category);
+  // a brand we don't carry yet (owner, Dec 2026: «BLUE BIRD» was ignored): the one of that name, else added
+  if (!n.brand_id && n.new_brand) {
+    const { data: all } = await ctx.supabase.from("brands").select("id, name").eq("organization_id", ctx.orgId);
+    const found = (all ?? []).find((b) => nameKey(b.name) === nameKey(n.new_brand!));
+    if (found) n = { ...n, brand_id: found.id };
+    else {
+      const { data: nb, error } = await ctx.supabase.from("brands").insert({ organization_id: ctx.orgId, name: n.new_brand, families: [fam] }).select("id").single();
+      if (error || !nb) return { error: dbError(error) ?? { ok: false, error: "error" } };
+      n = { ...n, brand_id: nb.id };
+    }
+  }
   if (n.brand_id) {
     const { data: brand } = await ctx.supabase.from("brands").select("id, families").eq("id", n.brand_id).eq("organization_id", ctx.orgId).maybeSingle();
     if (!brand) return bad;
-    const fam = familyOf(line.category);
     if (!brand.families.includes(fam)) {
       const { error } = await ctx.supabase.from("brands").update({ families: [...brand.families, fam] }).eq("id", brand.id);
       if (error) return { error: dbError(error)! };
@@ -894,7 +924,7 @@ async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: stri
   const { data: packs } = await ctx.supabase.from("product_packs").select("id, size").eq("organization_id", ctx.orgId).eq("product_id", productId);
   const same = (packs ?? []).find((k) => Math.abs(Number(k.size) - n.size) < 1e-6);
   if (same) return { packId: same.id, productId };
-  const { data: pack, error } = await ctx.supabase.from("product_packs").insert({ organization_id: ctx.orgId, product_id: productId, size: n.size }).select("id").single();
+  const { data: pack, error } = await ctx.supabase.from("product_packs").insert({ organization_id: ctx.orgId, product_id: productId, size: n.size, label: n.label ?? null }).select("id").single();
   if (error || !pack) return { error: dbError(error) ?? { ok: false, error: "error" } };
   return { packId: pack.id, productId };
 }

@@ -184,6 +184,9 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(lines.nth(1).getByRole("combobox").locator("option:checked")).toHaveText(/عبوة جديدة: أساس خارجي — الجزيرة Al-Jazeera · 16.2/);
   await expect(lines.nth(1).getByRole("textbox").last()).toHaveValue("130.41");
   await expect(lines.nth(1).getByRole("checkbox").first()).not.toBeChecked();
+  // BLUE BIRD 20 YARDS 2 IN: a new brand on «شريط لاصق», the roll in metres / cm — not «بدون ماركة»
+  await expect(lines.nth(2).getByText("ماركة جديدة", { exact: true })).toBeVisible();
+  await expect(lines.nth(2).getByRole("combobox").locator("option:checked")).toHaveText(/ماركة جديدة: BLUE BIRD — شريط لاصق · لفة 18.3 م × 5.1 سم/);
   await lines.nth(1).getByRole("checkbox").first().check();
   await expect(dialog.getByRole("button", { name: "اعتماد 2 من الأسعار" })).toBeEnabled();
   // no name, no new supplier

@@ -96,7 +96,9 @@ export function SupplierQuoteImport({
   const router = useRouter();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
   const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
-  const newPackText = (n: NewPack) => t("sqNewPack", { line: n.line, brand: n.brand ?? t("genericBrand"), size: `${fmt.number(n.size, Number.isInteger(n.size) ? 0 : 2)} ${unitText(n.unit)}` });
+  // a brand we don't carry yet reads «＋ ماركة جديدة …»; the pack as bought (metric) when the AI read it
+  const newPackText = (n: NewPack) =>
+    t(n.newBrand ? "sqNewBrand" : "sqNewPack", { line: n.line, brand: n.brand ?? t("genericBrand"), size: n.label ?? `${fmt.number(n.size, Number.isInteger(n.size) ? 0 : 2)} ${unitText(n.unit)}` });
   // the supplier these prices go to: his page's, the one found on the document, or a new one
   const known = supplierId ? { id: supplierId, name: supplierName, vat: supplierVat, active: true } : (doc?.supplier ?? null);
   const knownVat = known ? (known.vat ?? null) : null;
@@ -152,7 +154,7 @@ export function SupplierQuoteImport({
   // offered only where the row has none yet (a new pack's row too), never overwriting
   const canLearn = (r: Row) => !!r.productName && (r.pack === NEW ? !!r.newPack && !r.newPack.named : !!r.pack && !packs.find((k) => k.pack_id === r.pack)?.trade_name);
   const learnsName = (r: Row) => canLearn(r) && !!r.learn;
-  const packKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? ""}:${r.newPack.size}` : r.pack);
+  const packKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? r.newPack.newBrand ?? ""}:${r.newPack.size}` : r.pack);
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
   const vatSwitch = rows.some((r) => r.vat !== true && !r.perMeasure);
@@ -183,7 +185,10 @@ export function SupplierQuoteImport({
             set_vat_number: vatGap && readVat && saveVat ? readVat : null,
             lines: chosen.map((r) => ({
               pack_id: r.pack === NEW ? null : r.pack,
-              new_pack: r.pack === NEW && r.newPack ? { group_id: r.newPack.groupId, brand_id: r.newPack.brandId, size: r.newPack.size } : null,
+              new_pack:
+                r.pack === NEW && r.newPack
+                  ? { group_id: r.newPack.groupId, brand_id: r.newPack.brandId, new_brand: r.newPack.newBrand ?? null, size: r.newPack.size, label: r.newPack.label ?? null }
+                  : null,
               price: Number(r.price),
               vat_included: r.vat ?? null,
               trade_name: learnsName(r) ? r.productName : null,
@@ -341,7 +346,7 @@ export function SupplierQuoteImport({
                             )}
                             {r.pack === NEW && r.newPack && (
                               <Badge tone="info" className="ms-2">
-                                <PackagePlus className="size-3" /> {t("sqNewPackBadge")}
+                                <PackagePlus className="size-3" /> {t(r.newPack.newBrand ? "sqNewBrandBadge" : "sqNewPackBadge")}
                               </Badge>
                             )}
                           </span>
@@ -369,7 +374,7 @@ export function SupplierQuoteImport({
                             <NumberInput value={r.price} onChange={(e) => set(r.key, { price: e.target.value, vat: null, from: "printed" })} suffix={t("sar")} />
                           </Field>
                         </div>}
-                        {r.pack === NEW && r.newPack && <p className="ps-7 text-[12px] text-muted-foreground">{t("sqNewPackHint")}</p>}
+                        {r.pack === NEW && r.newPack && <p className="ps-7 text-[12px] text-muted-foreground">{t(r.newPack.newBrand ? "sqNewBrandHint" : "sqNewPackHint")}</p>}
                         {r.pack && !r.perMeasure && canLearn(r) && (
                           <label className="flex items-center gap-2 ps-7 text-[12px] text-muted-foreground" data-testid="quote-trade-name">
                             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={!!r.learn} onChange={(e) => set(r.key, { learn: e.target.checked })} />

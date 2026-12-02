@@ -37,7 +37,12 @@ export const supplierQuoteSchema = z.object({
           .describe("The maker's own product name on this line (e.g. NEWTEX, MAX PRIMER, Jotashield), without brand, size, colour or base; null when the line only says what it is"),
         line_brand: z.string().nullable().optional().describe("The brand printed on this line itself (e.g. «SIPES», «جوتن»); null when the line names none"),
         pack_size: z.number().nullable().optional().describe("The pack's size named in the description (30 for «30KG», 16.2 for «16.20L», 18 for «18 لتر»); null when none"),
-        pack_unit: z.string().nullable().optional().describe("The pack size's unit as written: L, KG, لتر, كجم…; null when none"),
+        pack_unit: z.string().nullable().optional().describe("The pack size's unit, in METRIC: L, kg, m, m2 (convert yards / feet to metres, gallons to litres, pounds to kg); null when none"),
+        pack_label: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("A short Arabic label of the pack as bought, in metric units (e.g. «لفة 18.3 م × 5 سم» for «20 YARDS 2 IN», «سطل 30 كجم», «جالون 3.8 لتر»); null when the line says nothing of the pack"),
         catalogue_ref: z
           .number()
           .int()
@@ -79,7 +84,12 @@ export type PackRef = {
   specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
 };
 /** a pack size we don't stock yet, of a material we have: added (with its brand row when missing) only when the owner approves */
-export type NewPack = { groupId: string; line: string; productId: string | null; brandId: string | null; brand: string | null; size: number; unit: string; /** its brand row already has a maker's name */ named?: boolean };
+export type NewPack = {
+  groupId: string; line: string; productId: string | null; brandId: string | null; brand: string | null; size: number; unit: string;
+  /** its brand row already has a maker's name */ named?: boolean;
+  /** a brand we don't carry yet (BLUE BIRD): added with the pack on approval */ newBrand?: string;
+  /** the pack as bought, in metric units («لفة 18.3 م × 5 سم») */ label?: string;
+};
 /** perMeasure = the line is priced per litre / kg / m / m² — never a pack price; ai = suggested by the AI (owner confirms) */
 export type QuoteMatch = {
   /** trade = the maker's name + a size we stock: that pack, whatever the colour / base code (ticked by itself) */
@@ -93,7 +103,17 @@ export type QuoteMatch = {
  * The AI's suggestion for a line: an index into the list sent to it (`catalogueForAi`), and how sure
  * it is; when no pack fits, `lineRef` = any item of the same material and the pack size it read.
  */
-export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null; lineRef?: number | null; size?: number | null; sizeUnit?: string | null; brand?: string | null };
+export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null; lineRef?: number | null; size?: number | null; sizeUnit?: string | null; brand?: string | null; label?: string | null };
+
+/** a brand name read by the AI, kept as a brand: 2–80 letters, spaces folded */
+export function cleanBrandName(raw: string | null | undefined): string | null {
+  const name = (raw ?? "").replace(/\s+/g, " ").trim();
+  return name.length >= 2 && name.length <= 80 ? name : null;
+}
+const cleanLabel = (raw: string | null | undefined) => {
+  const t = (raw ?? "").replace(/\s+/g, " ").trim();
+  return t.length >= 1 && t.length <= 40 ? t : undefined;
+};
 
 /** a VAT number typed or read with Arabic digits, spaces or dashes → its digits */
 export const vatDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "");
@@ -306,11 +326,13 @@ export function matchQuoteLines(
       if (!otherBrand && !otherTrade && !unknownBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf, ...flag(aiPack.id), ...learn(aiPack.id) };
       return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
     }
-    if (!pick && !unknownBrand) {
+    // a brand we don't carry (owner, Dec 2026: «BLUE BIRD» was ignored): offered as a new brand on that material
+    const newBrand = unknownBrand ? (cleanBrandName(l.ai?.brand) ?? cleanBrandName(o.documentBrand)) : null;
+    if (!pick && (!unknownBrand || newBrand)) {
       // the maker's name points at one brand row: its material and brand, whatever the AI said
       const rows = [...new Set(o.packs.filter((k) => byTradeName.has(k.id)).map((k) => k.productId))];
       const via = rows.length === 1 ? (o.packs.find((k) => byTradeName.has(k.id)) ?? null) : null;
-      const offer = sameMaterial(l.ai, o.packs, brands, brandKey, !!docKey && !namesOurs, via);
+      const offer = sameMaterial(l.ai, o.packs, brands, brandKey, !!docKey && !namesOurs, via, newBrand);
       if (offer && "packId" in offer) return { packId: offer.packId, how: "guess", choices: choices.includes(offer.packId) ? choices : [offer.packId, ...choices], ...learn(offer.packId) };
       if (offer) return { packId: null, how: null, choices, newPack: offer, ...(offer.named ? {} : learn(null, offer.brandId)) };
     }
@@ -325,13 +347,21 @@ export function matchQuoteLines(
  * material's own measure (litres stay litres), and only for a brand we know — or none at all, when
  * neither the line nor its header names one.
  */
-function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackRef[], brands: readonly { id: string; name: string }[], brandKey: string, headerUnknown: boolean, via: PackRef | null = null): NewPack | { packId: string } | null {
+function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackRef[], brands: readonly { id: string; name: string }[], brandKey: string, headerUnknown: boolean, via: PackRef | null = null, newBrand: string | null = null): NewPack | { packId: string } | null {
   const lr = ai?.lineRef;
   const of = via ?? (lr != null && Number.isInteger(lr) && lr >= 0 && lr < packs.length ? packs[lr] : null);
-  const size = ai?.size;
-  if (!of?.groupId || !of.freeSize || size == null || !Number.isFinite(size) || size <= 0 || size > 100_000) return null;
+  if (!of?.groupId) return null;
   const unit = of.unit ?? "";
-  if (!measureOf(ai?.sizeUnit) || measureOf(ai?.sizeUnit) !== measureOf(unit)) return null;
+  // a material sold by coverage takes the size read (in its own measure); a roll / bar / board / box keeps its material's size
+  let size = of.size;
+  if (of.freeSize) {
+    const read = ai?.size;
+    if (read == null || !Number.isFinite(read) || read <= 0 || read > 100_000) return null;
+    if (!measureOf(ai?.sizeUnit) || measureOf(ai?.sizeUnit) !== measureOf(unit)) return null;
+    size = read;
+  }
+  const label = cleanLabel(ai?.label);
+  if (newBrand) return { groupId: of.groupId, line: of.line, productId: null, brandId: null, brand: newBrand, newBrand, size: Math.round(size * 10_000) / 10_000, unit, ...(label ? { label } : {}) };
   const named = via ? (via.brandId ? [{ id: via.brandId, name: via.brand ?? "" }] : []) : brands.filter((b) => brandWords(b.name).some((w) => brandKey.includes(w)));
   // a header naming a brand we don't have: never filed under a brandless row
   if (named.length > 1 || (named.length === 0 && headerUnknown)) return null;
@@ -339,7 +369,7 @@ function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackR
   const rows = packs.filter((k) => k.groupId === of.groupId && (k.brandId ?? null) === (brand?.id ?? null));
   const same = rows.find((k) => Math.abs(k.size - size) < 1e-6);
   if (same) return { packId: same.id };
-  return { groupId: of.groupId, line: of.line, productId: rows[0]?.productId ?? null, brandId: brand?.id ?? null, brand: brand?.name ?? null, size: Math.round(size * 10_000) / 10_000, unit, ...(rows[0]?.tradeName ? { named: true } : {}) };
+  return { groupId: of.groupId, line: of.line, productId: rows[0]?.productId ?? null, brandId: brand?.id ?? null, brand: brand?.name ?? null, size: Math.round(size * 10_000) / 10_000, unit, ...(rows[0]?.tradeName ? { named: true } : {}), ...(label ? { label } : {}) };
 }
 
 /**

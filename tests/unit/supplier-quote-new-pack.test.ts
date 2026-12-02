@@ -80,11 +80,11 @@ describe("a size we don't stock yet is offered as a new pack of the same materia
     const [m] = matchQuoteLines([{ description: "NATIONAL EXT PUTTY 25KG", unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("ext_putty"), size: 25, sizeUnit: "kg" } }], opts(null));
     expect(m.newPack).toEqual({ groupId: "g_ext_putty", line: "معجون خارجي", productId: null, brandId: "b_national", brand: "الوطنية National", size: 25, unit: "kg" });
   });
-  it("never: another measure (kg for a litre material), a brand we don't have, a fixed-size material, no size", () => {
+  it("never: another measure (kg for a litre material), no size, no material", () => {
     const one = (l: Parameters<typeof matchQuoteLines>[0][number], d: string | null = "دهانات الجزيرة") => matchQuoteLines([l], opts(d))[0].newPack;
     expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 16.2, sizeUnit: "kg" } })).toBeUndefined();
-    expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 16.2, sizeUnit: "L" } }, "دهانات هيمبل")).toBeUndefined();
-    expect(one({ ...TAPE, ai: { ref: null, confidence: null, lineRef: at("tape"), size: 20, sizeUnit: "yard" } })).toBeUndefined();
+    // a header naming a brand we don't carry: offered as that new brand (never filed under ours / brandless)
+    expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 16.2, sizeUnit: "L" } }, "دهانات هيمبل")).toMatchObject({ brandId: null, newBrand: "دهانات هيمبل" });
     expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: null, sizeUnit: null } })).toBeUndefined();
     expect(one({ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: 99, size: 16.2, sizeUnit: "L" } })).toBeUndefined();
   });
@@ -104,7 +104,8 @@ describe("review fixes (Dec 2026)", () => {
     const one = (desc: string, size: number) =>
       matchQuoteLines([{ description: desc, unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("ext_putty"), size, sizeUnit: "kg", brand: "Sipes" } }], opts(null))[0];
     expect(one("SIPES EXT PUTTY 20KG", 20)).toMatchObject({ packId: null });
-    expect(one("SIPES EXT PUTTY 25KG", 25).newPack).toBeUndefined();
+    // owner (Dec 2026): a brand we don't carry is offered as a NEW brand on that material — never the brandless row
+    expect(one("SIPES EXT PUTTY 25KG", 25).newPack).toMatchObject({ groupId: "g_ext_putty", brandId: null, newBrand: "Sipes", productId: null, size: 25 });
   });
   it("a header naming a brand we don't carry: the AI's pick of a branded pack is only a choice", () => {
     const [m] = matchQuoteLines([{ ...NEWTEX, ai: { ref: at("profile_jotun"), confidence: "high" } }], opts("دهانات هيمبل"));
@@ -270,5 +271,42 @@ describe("known means that very pack, nothing more (review)", () => {
   });
   it("colours, base and codes are still known", () => {
     for (const d of ["NEWTEX -LN-S.WHITE- 30.0KG 30.0KG LN-S.WHITE نيوتكس", "NEWTEX OFF WHITE 30KG", "NEWTEX GREY RAL 7032 30KG", "NEWTEX BASE A 30KG"]) expect(one(d, "Piece").how, d).toBe("trade");
+  });
+});
+
+
+/**
+ * Owner (Dec 2026): «BLUE BIRD 20 YARDS 2 IN TAPE» — the brand, its length in metres and its width in cm
+ * were all ignored. A brand we don't carry is offered as a new brand on that material; the AI gives
+ * the pack in metric units (20 yd = 18.29 m, 2 in = 5.08 cm) with a label, and a material of a fixed
+ * pack (a roll, a bar, a board) keeps its own pack size.
+ */
+describe("a brand we don't carry, and its pack in metric units", () => {
+  const TAPE_LINE = "BLUE BIRD 20 YARDS 2 IN TAPE شطرطون 2بوصة 20 ياردة BLUE BIRD";
+  it("BLUE BIRD tape → «＋ new brand BLUE BIRD» on شريط لاصق, with its metric label", () => {
+    const [m] = matchQuoteLines(
+      [{ description: TAPE_LINE, unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("tape"), size: 18.29, sizeUnit: "m", brand: "BLUE BIRD", label: "لفة 18.3 م × 5 سم" } }],
+      opts(null),
+    );
+    expect(m.packId).toBeNull();
+    expect(m.newPack).toMatchObject({ groupId: "g_tape", line: "شريط لاصق", brandId: null, newBrand: "BLUE BIRD", productId: null, size: 60, label: "لفة 18.3 م × 5 سم" });
+  });
+  it("our own brand on a fixed-size material: a new brand row with the material's size", () => {
+    const [m] = matchQuoteLines(
+      [{ description: "JOTUN MASKING TAPE 2 IN", unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("tape"), size: 45.72, sizeUnit: "m", label: "لفة 45.7 م × 5 سم" } }],
+      opts(null),
+    );
+    expect(m.newPack).toMatchObject({ groupId: "g_tape", brandId: "b_jotun", size: 60, label: "لفة 45.7 م × 5 سم" });
+    expect(m.newPack?.newBrand).toBeUndefined();
+  });
+  it("no material from the AI → nothing is offered", () => {
+    const [m] = matchQuoteLines([{ description: TAPE_LINE, unit: "Piece", ai: { ref: null, confidence: null, brand: "BLUE BIRD" } }], opts(null));
+    expect(m.newPack).toBeUndefined();
+  });
+  it("a brand name read by the AI is kept short and clean", async () => {
+    const { cleanBrandName } = await import("@/lib/catalogue/supplier-quote");
+    expect(cleanBrandName("  BLUE   BIRD ")).toBe("BLUE BIRD");
+    expect(cleanBrandName("x")).toBeNull();
+    expect(cleanBrandName("y".repeat(90))).toBeNull();
   });
 });
