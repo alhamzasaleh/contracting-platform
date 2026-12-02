@@ -11,6 +11,9 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export const invoiceDraftSchema = z.object({
   supplier_name: z.string().nullable().describe("Seller / supplier name as printed"),
   supplier_vat: z.string().nullable().describe("Seller VAT number (15 digits starting and ending with 3), digits only"),
+  supplier_cr: z.string().nullable().optional().describe("The SELLER's (never the buyer's) unified number / commercial registration (الرقم الموحد / السجل التجاري / C.R. No.), 10 digits, digits only — never the VAT number"),
+  supplier_address: z.string().nullable().optional().describe("The SELLER's address as printed (building, street, district, city), one line — never the buyer's; null when not printed"),
+  supplier_city: z.string().nullable().optional().describe("The SELLER's city as printed"),
   invoice_number: z.string().nullable(),
   invoice_date: z.string().nullable().describe("Invoice date as YYYY-MM-DD (Gregorian)"),
   lines: z

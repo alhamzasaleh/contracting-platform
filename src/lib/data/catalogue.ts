@@ -176,7 +176,7 @@ export async function loadSuppliers(session: SessionContext) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("suppliers")
-    .select("id, number, name, contact_name, phone, vat_number, city, notes, is_active")
+    .select("id, number, name, contact_name, phone, vat_number, cr_number, address, city, notes, is_active")
     .eq("organization_id", session.organization.id)
     .order("is_active", { ascending: false })
     .order("name");

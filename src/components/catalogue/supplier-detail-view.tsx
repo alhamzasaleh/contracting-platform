@@ -155,8 +155,10 @@ export function SupplierDetailView({
         <p className="flex flex-wrap gap-x-3 text-[14px] text-muted-foreground">
           {s.contact_name && <span>{s.contact_name}</span>}
           {s.phone && <span className="ltr-inline font-latin">{displayPhone(s.phone)}</span>}
-          {s.city && <span>{s.city}</span>}
+          {s.city && !(s.address ?? "").includes(s.city) && <span>{s.city}</span>}
+          {s.address && <span data-testid="supplier-address">{s.address}</span>}
           {s.vat_number && <span className="font-latin">{t("vatNo", { n: s.vat_number })}</span>}
+          {s.cr_number && <span className="font-latin" data-testid="supplier-cr">{t("crNo", { n: s.cr_number })}</span>}
         </p>
         {data.purchases && data.purchases.count > 0 && (
           // his purchases (purchases.view) and what is still owed to him

@@ -422,6 +422,11 @@ const supplierSchema = z
       (v) => (typeof v === "string" ? v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\s/g, "") || null : v),
       z.string().regex(/^3\d{13}3$/, "vatInvalid").nullable(),
     ),
+    cr_number: z.preprocess(
+      (v) => (typeof v === "string" ? v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[\s-]/g, "") || null : v),
+      z.string().regex(/^\d{10}$/, "crInvalid").nullable(),
+    ),
+    address: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().min(4, "addressShort").max(300).nullable()),
     city: optionalText(80),
     notes: optionalText(1000),
     is_active: z.boolean(),

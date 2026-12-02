@@ -44,7 +44,7 @@ export type MaterialPageData = {
 };
 
 export type SupplierPageData = {
-  supplier: { id: string; number: string; name: string; contact_name: string | null; phone: string | null; vat_number: string | null; city: string | null; notes: string | null; is_active: boolean };
+  supplier: { id: string; number: string; name: string; contact_name: string | null; phone: string | null; vat_number: string | null; cr_number?: string | null; address?: string | null; city: string | null; notes: string | null; is_active: boolean };
   /** his current price per pack, with where the pack belongs */
   items: {
     pack_id: string;
@@ -186,7 +186,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
   const orgId = session.organization.id;
   const { data: s } = await supabase
     .from("suppliers")
-    .select("id, number, name, contact_name, phone, vat_number, city, notes, is_active")
+    .select("id, number, name, contact_name, phone, vat_number, cr_number, address, city, notes, is_active")
     .eq("organization_id", orgId)
     .eq("number", number)
     .maybeSingle();

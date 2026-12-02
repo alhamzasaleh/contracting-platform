@@ -11,6 +11,9 @@ import { nameKey, unitKey } from "@/lib/purchases";
 export const supplierQuoteSchema = z.object({
   supplier_name: z.string().nullable().describe("Supplier name as printed"),
   supplier_vat: z.string().nullable().describe("Supplier VAT number (15 digits starting and ending with 3), digits only"),
+  supplier_cr: z.string().nullable().optional().describe("The SELLER's (the supplier issuing the quote, never the customer's) unified number / commercial registration (الرقم الموحد / السجل التجاري / C.R. No.), 10 digits, digits only — never the VAT number"),
+  supplier_address: z.string().nullable().optional().describe("The SELLER's address as printed (building, street, district, city), one line — never the customer's; null when not printed"),
+  supplier_city: z.string().nullable().optional().describe("Supplier's city as printed, in the document's language"),
   quote_date: z.string().nullable().describe("Quote date as YYYY-MM-DD (Gregorian)"),
   valid_until: z.string().nullable().describe("Last day the prices hold, YYYY-MM-DD, when printed (or computed from «valid for N days»)"),
   prices_include_vat: z.boolean().nullable().describe("true when the line prices already include VAT, false when VAT is added on top, null when not stated"),

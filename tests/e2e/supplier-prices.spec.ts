@@ -29,6 +29,9 @@ test("supplier page: what he sells, compared with the cheapest, and his history"
   await page.goto("/dev/preview/catalogue/suppliers/SU-2026-001");
   await expect(page.getByRole("heading", { name: "مؤسسة الدهانات الحديثة" })).toBeVisible();
   await expect(page.getByTestId("supplier-item")).toHaveCount(2);
+  // his unified number and address (owner, Dec 2026)
+  await expect(page.getByTestId("supplier-cr")).toHaveText("الرقم الموحد 1010123456");
+  await expect(page.getByTestId("supplier-address")).toHaveText("الرياض — حي العليا، شارع التخصصي");
   await expect(page.getByText(/فيه مورد أرخص بـ/)).toBeVisible();
   await page.getByTestId("supplier-item").first().getByRole("button", { name: "سجل الأسعار" }).click();
   await expect(page.getByTestId("price-history").locator("li")).toHaveCount(3);
@@ -161,6 +164,9 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(sup).toContainText("مورد جديد");
   await expect(sup.getByRole("textbox").first()).toHaveValue("مؤسسة ألوان الخليج التجارية");
   await expect(sup.getByRole("textbox").nth(1)).toHaveValue("310000000000013");
+  // his unified number and address read too (owner, Dec 2026)
+  await expect(sup.getByRole("textbox").nth(2)).toHaveValue("7001234567");
+  await expect(sup.getByRole("textbox").nth(3)).toHaveValue("الرياض — حي السلي، طريق الخرج");
   // every line priced from its own total with VAT: no document switch to guess
   await expect(dialog.getByText("الأسعار من إجمالي كل سطر بعد الخصم شامل الضريبة")).toBeVisible();
   const lines = dialog.getByTestId("quote-lines").locator("li");

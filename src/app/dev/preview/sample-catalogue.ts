@@ -6,7 +6,7 @@ import type { CostItemRow } from "@/components/team/cost-items-view";
 
 /** Illustrative sample data for the design preview only. */
 export const SAMPLE_SUPPLIERS = [
-  { id: "sp1", name: "مؤسسة الدهانات الحديثة", contact_name: "أبو خالد", phone: "966551112233", vat_number: "310000000000003", city: "الرياض", notes: null, is_active: true },
+  { id: "sp1", name: "مؤسسة الدهانات الحديثة", contact_name: "أبو خالد", phone: "966551112233", vat_number: "310000000000003", cr_number: "1010123456", address: "الرياض — حي العليا، شارع التخصصي", city: "الرياض", notes: null, is_active: true },
   { id: "sp2", name: "مستودع مواد البناء", contact_name: null, phone: null, vat_number: null, city: "الرياض", notes: null, is_active: true },
 ];
 

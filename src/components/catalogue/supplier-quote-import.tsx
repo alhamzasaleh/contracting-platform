@@ -17,6 +17,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { shrinkImage } from "@/lib/client/image";
+import { cleanSupplierDetails } from "@/lib/catalogue/supplier-details";
 import { autoTicked, cleanTradeName, linePrice, vatDigits, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { nameKey } from "@/lib/purchases";
 
@@ -93,6 +94,9 @@ export function SupplierQuoteImport({
   // from the suppliers list: the supplier found on the document, else a new one with the name / VAT number read
   const [newName, setNewName] = React.useState("");
   const [newVat, setNewVat] = React.useState("");
+  // his unified number / address as read (owner, Dec 2026): a new supplier's fields, or filling what his record lacks
+  const [newCr, setNewCr] = React.useState("");
+  const [newAddress, setNewAddress] = React.useState("");
   const router = useRouter();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
   const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
@@ -105,6 +109,10 @@ export function SupplierQuoteImport({
   const stopped = known?.active === false;
   const typedVat = vatDigits(newVat);
   const typedVatBad = !known && typedVat !== "" && !/^3\d{13}3$/.test(typedVat);
+  const typedCr = vatDigits(newCr);
+  const typedCrBad = !known && typedCr !== "" && !/^\d{10}$/.test(typedCr);
+  const typedAddressBad = !known && newAddress.trim() !== "" && newAddress.trim().length < 4;
+  const readDetails = doc ? cleanSupplierDetails(doc.draft) : null;
 
   const brandNames = React.useMemo(() => [...new Set(packs.map((k) => k.brand).filter((b): b is string => !!b))].map((name) => ({ name })), [packs]);
   const load = (r: QuoteRead) => {
@@ -116,6 +124,9 @@ export function SupplierQuoteImport({
     setNewName(r.draft.supplier_name ?? "");
     const readVat = r.draft.supplier_vat ? vatDigits(r.draft.supplier_vat) : "";
     setNewVat(/^3\d{13}3$/.test(readVat) ? readVat : "");
+    const det = cleanSupplierDetails(r.draft);
+    setNewCr(det.cr_number ?? "");
+    setNewAddress(det.address ?? "");
     const built: Row[] = r.draft.lines.map((l, i) => {
         const m = r.matches[i] ?? { packId: null, how: null, choices: [] };
         // the price he pays: the line's total after the discount, with VAT, ÷ its quantity (owner, Dec 2026)
@@ -158,7 +169,7 @@ export function SupplierQuoteImport({
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
   const vatSwitch = rows.some((r) => r.vat !== true && !r.perMeasure);
-  const newSupplierOk = (!!known && !stopped) || (!known && newName.trim().length >= 2 && !typedVatBad);
+  const newSupplierOk = (!!known && !stopped) || (!known && newName.trim().length >= 2 && !typedVatBad && !typedCrBad && !typedAddressBad);
   const expired = !!validUntil && validUntil < today;
   // a supplier without a VAT number on file is saved at 0 % VAT: when his quote shows one, say so
   const readVat = doc?.draft.supplier_vat && /^3\d{13}3$/.test(doc.draft.supplier_vat) ? doc.draft.supplier_vat : null;
@@ -177,7 +188,10 @@ export function SupplierQuoteImport({
         (() =>
           apply({
             supplier_id: known?.id ?? null,
-            new_supplier: known ? null : { name: newName.trim(), vat_number: typedVat || null },
+            new_supplier: known
+              ? null
+              : { name: newName.trim(), vat_number: typedVat || null, cr_number: typedCr || null, address: newAddress.trim() || null, city: readDetails?.city ?? null },
+            details: known && readDetails && (readDetails.cr_number || readDetails.address || readDetails.city) ? readDetails : null,
             path: doc?.path ?? null,
             quote_date: quoteDate,
             valid_until: validUntil || null,
@@ -253,9 +267,16 @@ export function SupplierQuoteImport({
                           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("sqSupplierStopped", { name: known.name })}
                         </p>
                       ) : (
-                        <p className="flex items-center gap-2">
-                          <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierKnown", { name: known.name })}
-                        </p>
+                        <>
+                          <p className="flex items-center gap-2">
+                            <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierKnown", { name: known.name })}
+                          </p>
+                          {readDetails && (readDetails.cr_number || readDetails.address) && (
+                            <p className="ps-6 text-[13px] text-muted-foreground" data-testid="quote-supplier-details">
+                              {t("sqSupplierDetails", { details: [readDetails.cr_number && t("sqCr", { n: readDetails.cr_number }), readDetails.address].filter(Boolean).join(" · ") })}
+                            </p>
+                          )}
+                        </>
                       )
                     ) : (
                       <>
@@ -268,6 +289,12 @@ export function SupplierQuoteImport({
                           </Field>
                           <Field id="sq-new-vat" label={t("vatNumberShort")} optional={tc("optional")} error={typedVatBad ? t("sqVatBad") : undefined} hint={newVatMissing ? t("sqVatMissing") : undefined}>
                             <Input value={newVat} onChange={(e) => setNewVat(vatDigits(e.target.value).slice(0, 15))} dir="ltr" inputMode="numeric" />
+                          </Field>
+                          <Field id="sq-new-cr" label={t("sqCrLabel")} optional={tc("optional")} error={typedCrBad ? t("sqCrBad") : undefined}>
+                            <Input value={newCr} onChange={(e) => setNewCr(vatDigits(e.target.value).slice(0, 10))} dir="ltr" inputMode="numeric" />
+                          </Field>
+                          <Field id="sq-new-address" label={t("sqAddressLabel")} optional={tc("optional")} error={typedAddressBad ? t("sqAddressBad") : undefined}>
+                            <Input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} maxLength={300} />
                           </Field>
                         </div>
                       </>

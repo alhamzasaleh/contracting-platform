@@ -154,7 +154,7 @@ export const SAMPLE_BOARD_PAGE: MaterialPageData = {
 };
 
 export const SAMPLE_SUPPLIER_PAGE: SupplierPageData = {
-  supplier: { id: "sp1", number: "SU-2026-001", name: "مؤسسة الدهانات الحديثة", contact_name: "أبو خالد", phone: "966551112233", vat_number: "310000000000003", city: "الرياض", notes: null, is_active: true },
+  supplier: { id: "sp1", number: "SU-2026-001", name: "مؤسسة الدهانات الحديثة", contact_name: "أبو خالد", phone: "966551112233", vat_number: "310000000000003", cr_number: "1010123456", address: "الرياض — حي العليا، شارع التخصصي", city: "الرياض", notes: null, is_active: true },
   items: [
     { pack_id: "k-j18", product_id: "p-jotun", line_number: "MT-2026-004", line: LINE.name, brand: "جوتن Jotun", size: 18, unit: "L", label: "18 لتر", gross: 185, net: 160.87, since: "2026-11-20", source: "invoice", preferred: true, cheapest: 176 },
     { pack_id: "k-j4", product_id: "p-jotun", line_number: "MT-2026-004", line: LINE.name, brand: "جوتن Jotun", size: 4, unit: "L", label: "4 لتر", gross: 48, net: 41.74, since: "2026-11-01", source: "supplier_quote", valid_until: "2026-11-15", preferred: false, cheapest: 48 },
@@ -236,6 +236,9 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
   draft: {
     supplier_name: "مؤسسة ألوان الخليج التجارية",
     supplier_vat: "310000000000013",
+    supplier_cr: "7001234567",
+    supplier_address: "الرياض — حي السلي، طريق الخرج",
+    supplier_city: "الرياض",
     document_brand: "دهانات الجزيرة",
     quote_date: "2026-11-30",
     valid_until: null,

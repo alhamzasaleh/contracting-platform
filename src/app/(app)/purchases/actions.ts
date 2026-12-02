@@ -1,4 +1,5 @@
 "use server";
+import { detailsToFill } from "@/lib/catalogue/supplier-details";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 
 import { randomUUID } from "node:crypto";
@@ -125,6 +126,16 @@ const purchaseSchema = z
     vat: z.number().min(0).max(10_000_000),
     notes: optText(2000),
     attachment_path: z.string().max(300).nullable(),
+    /** his unified number / address read from the invoice: fill only what the chosen supplier's record lacks */
+    supplier_details: z
+      .object({
+        cr_number: z.string().regex(/^\d{10}$/).nullable(),
+        address: z.string().trim().min(4).max(300).nullable(),
+        city: z.string().trim().min(2).max(80).nullable(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     ai_extracted: z.boolean(),
     ai_flags: z.array(z.string().max(60)).max(40),
     lines: z.array(lineSchema).min(1).max(200),
@@ -193,6 +204,15 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
     ? await ctx.supabase.from("purchases").update({ ...row, status: "draft" }).eq("id", d.id).eq("organization_id", ctx.orgId).select("id, number").single()
     : await ctx.supabase.from("purchases").insert({ ...row, organization_id: ctx.orgId }).select("id, number").single();
   if (error || !saved) return fail(error, "save purchase");
+  if (d.supplier_id && d.supplier_details) {
+    const { data: rec } = await ctx.supabase.from("suppliers").select("cr_number, address, city").eq("id", d.supplier_id).eq("organization_id", ctx.orgId).maybeSingle();
+    const fill = rec ? detailsToFill(rec, d.supplier_details) : {};
+    if (Object.keys(fill).length) {
+      const { error: sErr } = await ctx.supabase.from("suppliers").update(fill).eq("id", d.supplier_id).eq("organization_id", ctx.orgId);
+      // never fails the purchase itself: the details are a convenience, the owner can type them on his record
+      if (sErr) console.error("[purchases] supplier details not filled", sErr.code);
+    }
+  }
 
   const { error: delErr } = await ctx.supabase.from("purchase_lines").delete().eq("purchase_id", saved.id);
   if (delErr) return fail(delErr, "replace lines");

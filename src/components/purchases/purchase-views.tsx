@@ -1,4 +1,5 @@
 "use client";
+import { cleanSupplierDetails, type SupplierDetails } from "@/lib/catalogue/supplier-details";
 import { DocNo } from "@/components/doc-no";
 import { AlertTriangle, ArrowLeftRight, Camera, Check, ClipboardList, Grid3x3, FileText, Package, Paperclip, Pencil, Plus, ShoppingCart, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
@@ -180,6 +181,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   const [supplierId, setSupplierId] = React.useState(p?.supplier_id ?? "");
   const [supplierName, setSupplierName] = React.useState(p?.supplier ?? "");
   const [supplierVat, setSupplierVat] = React.useState(p?.supplier_vat ?? "");
+  // the seller's unified number / address read from the invoice — fills what the chosen supplier's record lacks
+  const [supplierDetails, setSupplierDetails] = React.useState<SupplierDetails | null>(null);
   const [invoiceNo, setInvoiceNo] = React.useState(p?.invoice_number ?? "");
   const [invoiceDate, setInvoiceDate] = React.useState(p?.invoice_date ?? "");
   const [project, setProject] = React.useState(p?.project?.id ?? initialProject ?? "");
@@ -247,6 +250,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
       if (match) setSupplierId(match.id);
     }
     if (d.supplier_vat) setSupplierVat(d.supplier_vat.replace(/\D/g, ""));
+    const det = cleanSupplierDetails(d);
+    setSupplierDetails(det.cr_number || det.address || det.city ? det : null);
     if (d.invoice_number) setInvoiceNo(d.invoice_number);
     if (d.invoice_date && /^\d{4}-\d{2}-\d{2}$/.test(d.invoice_date)) setInvoiceDate(d.invoice_date);
     if (d.vat != null) {
@@ -274,6 +279,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
             vat: num(vatValue),
             notes,
             attachment_path: attachmentPath,
+            supplier_details: supplierId ? supplierDetails : null,
             ai_extracted: aiUsed,
             ai_flags: [...flags, ...unclear.map((u) => `unclear:${u}`)].slice(0, 40),
             submit,

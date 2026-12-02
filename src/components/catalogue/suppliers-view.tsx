@@ -21,6 +21,8 @@ export type Supplier = {
   contact_name: string | null;
   phone: string | null;
   vat_number: string | null;
+  cr_number?: string | null;
+  address?: string | null;
   city: string | null;
   notes: string | null;
   is_active: boolean;
@@ -71,6 +73,8 @@ export function SuppliersView({
                   contact_name: str(fd, "contact_name") || null,
                   phone: str(fd, "phone"),
                   vat_number: str(fd, "vat_number"),
+                  cr_number: str(fd, "cr_number"),
+                  address: str(fd, "address") || null,
                   city: str(fd, "city") || null,
                   notes: str(fd, "notes") || null,
                   is_active: s ? bool(fd, "is_active") : true,
@@ -92,10 +96,16 @@ export function SuppliersView({
           <Field id="sp-vat" label={t("settings.vatNumber")} optional={t("common.optional")} error={errors.vat_number ? t("settings.vatInvalid") : undefined}>
             <Input name="vat_number" defaultValue={s?.vat_number ?? ""} inputMode="numeric" dir="ltr" className="font-latin rtl:text-right" />
           </Field>
+          <Field id="sp-cr" label={t("settings.crNumber")} optional={t("common.optional")} error={errors.cr_number ? t("settings.crInvalid") : undefined}>
+            <Input name="cr_number" defaultValue={s?.cr_number ?? ""} inputMode="numeric" dir="ltr" className="font-latin rtl:text-right" />
+          </Field>
           <Field id="sp-city" label={t("settings.city")} optional={t("common.optional")}>
             <Input name="city" defaultValue={s?.city ?? ""} />
           </Field>
         </div>
+        <Field id="sp-address" label={t("settings.address")} optional={t("common.optional")} error={fieldText(errors.address)}>
+          <Input name="address" defaultValue={s?.address ?? ""} />
+        </Field>
         <Field id="sp-notes" label={t("catalogue.notes")} optional={t("common.optional")}>
           <Textarea name="notes" defaultValue={s?.notes ?? ""} rows={2} />
         </Field>

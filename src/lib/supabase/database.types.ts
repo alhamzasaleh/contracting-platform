@@ -174,6 +174,9 @@ export type SupplierRow = OrgRow & Upd & {
   contact_name: string | null;
   phone: string | null;
   vat_number: string | null;
+  /** unified number / commercial registration, 10 digits */
+  cr_number: string | null;
+  address: string | null;
   city: string | null;
   notes: string | null;
   is_active: boolean;
