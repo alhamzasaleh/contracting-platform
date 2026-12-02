@@ -30,6 +30,7 @@ export const supplierQuoteSchema = z.object({
         net_total: z.number().nullable().optional().describe("The line's amount after the discount and before VAT, as printed"),
         vat_amount: z.number().nullable().optional().describe("The line's VAT amount when the document has a VAT column per line; null when VAT is only in the document's totals"),
         total: z.number().nullable().optional().describe("The line's final total as printed (after the discount, with its VAT when there is a VAT column)"),
+        line_brand: z.string().nullable().optional().describe("The brand printed on this line itself (e.g. «SIPES», «جوتن»); null when the line names none"),
         pack_size: z.number().nullable().optional().describe("The pack's size named in the description (30 for «30KG», 16.2 for «16.20L», 18 for «18 لتر»); null when none"),
         pack_unit: z.string().nullable().optional().describe("The pack size's unit as written: L, KG, لتر, كجم…; null when none"),
         catalogue_ref: z
@@ -73,12 +74,30 @@ export type PackRef = {
 /** a pack size we don't stock yet, of a material we have: added (with its brand row when missing) only when the owner approves */
 export type NewPack = { groupId: string; line: string; productId: string | null; brandId: string | null; brand: string | null; size: number; unit: string };
 /** perMeasure = the line is priced per litre / kg / m / m² — never a pack price; ai = suggested by the AI (owner confirms) */
-export type QuoteMatch = { packId: string | null; how: "saved" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean; confidence?: "high" | "medium"; newPack?: NewPack };
+export type QuoteMatch = {
+  packId: string | null; how: "saved" | "guess" | "ai" | null; choices: string[]; perMeasure?: boolean; confidence?: "high" | "medium"; newPack?: NewPack;
+  /** the line's pack is in another measure than the material (a kg pail on a material kept in litres): linked, flagged for review */
+  unitMismatch?: boolean;
+};
 /**
  * The AI's suggestion for a line: an index into the list sent to it (`catalogueForAi`), and how sure
  * it is; when no pack fits, `lineRef` = any item of the same material and the pack size it read.
  */
-export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null; lineRef?: number | null; size?: number | null; sizeUnit?: string | null };
+export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null; lineRef?: number | null; size?: number | null; sizeUnit?: string | null; brand?: string | null };
+
+/** a VAT number typed or read with Arabic digits, spaces or dashes → its digits */
+export const vatDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "");
+
+/**
+ * The supplier a quote is from, among those on file: the one with its VAT number, else the same
+ * name (Arabic folded). Used when reading and again when approving — so approving twice (after a
+ * failure) never adds him twice.
+ */
+export function existingSupplier<T extends { name: string; vat_number: string | null }>(all: readonly T[], doc: { vat: string | null; name: string | null }): T | null {
+  const vat = doc.vat && /^3\d{13}3$/.test(doc.vat) ? doc.vat : null;
+  const name = doc.name ? nameKey(doc.name) : "";
+  return (vat ? all.find((x) => x.vat_number === vat) : undefined) ?? (name ? all.find((x) => nameKey(x.name) === name) : undefined) ?? null;
+}
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 /**
@@ -162,14 +181,22 @@ export function matchQuoteLines(
     const kind = lineUnitKind(l.unit ?? undefined);
     if (kind === null) return { packId: null, how: null, choices: [], perMeasure: true };
     const nums = numbersIn(l.description);
-    // one «Piece» of a line naming its pail size (30KG, 16.2L) is one pack of that size
-    const packs = kind === "piece" ? o.packs.filter((k) => packsForUnit(l.unit ?? undefined, [k]).length > 0 || nums.includes(k.size)) : packsForUnit(l.unit ?? undefined, o.packs);
+    // one «Piece» of a line naming its pail size (30KG, 16.2L) is one pack of that size — a pail of paint / putty only, never a box of many
+    const packs = kind === "piece" ? o.packs.filter((k) => packsForUnit(l.unit ?? undefined, [k]).length > 0 || (!!k.freeSize && nums.includes(k.size))) : packsForUnit(l.unit ?? undefined, o.packs);
     const key = aliasKey(l.description);
     const hit = saved.get(key);
     if (hit && packs.some((k) => k.id === hit)) return { packId: hit, how: "saved", choices: [hit] };
     // the line's own brand words, else the header's (a dealer of one brand prints it once, on top)
     const namesOurs = brands.some((b) => brandWords(b.name).some((w) => key.includes(w)));
     const brandKey = namesOurs || !docKey ? key : `${key} ${docKey}`;
+    // a brand we don't carry (on the line, or on the header of a line naming none of ours): nothing of ours is that product
+    const ours = (text: string) => brands.some((b) => brandWords(b.name).some((w) => nameKey(text).includes(w)));
+    const unknownBrand = !namesOurs && ((!!l.ai?.brand && !ours(l.ai.brand)) || (!!docKey && !ours(docKey)));
+    const flag = (packId: string | null) => {
+      const k = packId ? o.packs.find((x) => x.id === packId) : null;
+      const a = measureOf(l.ai?.sizeUnit), b = measureOf(k?.unit);
+      return a && b && a !== b ? { unitMismatch: true as const } : {};
+    };
     const scored = packs.map((k) => {
       // a brand written «كناوف Knauf» is found by either word alone
       const line = nameKey(k.line);
@@ -181,7 +208,7 @@ export function matchQuoteLines(
     const both = named.filter((x) => x.byBrand && x.byLine);
     const shown = (both.length ? both : named).filter((x, _, all) => !all.some((y) => y.sized) || x.sized);
     // a guess: our line's name + its brand (a brandless line: the name alone)
-    const sure = scored.filter((x) => x.byLine && (x.byBrand || !x.k.brand));
+    const sure = unknownBrand ? [] : scored.filter((x) => x.byLine && (x.byBrand || !x.k.brand));
     const sized = sure.filter((x) => x.sized);
     const onlyPack = (x: (typeof sure)[number]) => o.packs.filter((k) => k.line === x.k.line && k.brand === x.k.brand).length === 1;
     // the only pack stands in for a line that names no other size (a 25 kg line is never our 20 kg bag)
@@ -198,15 +225,15 @@ export function matchQuoteLines(
       const named = o.packs.some((k) => k.brand !== aiPack.brand && brandWords(k.brand).some((w) => brandKey.includes(w)));
       const otherBrand = named && !own.some((w) => brandKey.includes(w));
       const conf = l.ai?.confidence;
-      if (!otherBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf };
-      return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all };
+      if (!otherBrand && !unknownBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf, ...flag(aiPack.id) };
+      return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all, ...flag(pick?.k.id ?? null) };
     }
-    if (!pick) {
+    if (!pick && !unknownBrand) {
       const offer = sameMaterial(l.ai, o.packs, brands, brandKey, !!docKey && !namesOurs);
       if (offer && "packId" in offer) return { packId: offer.packId, how: "guess", choices: choices.includes(offer.packId) ? choices : [offer.packId, ...choices] };
       if (offer) return { packId: null, how: null, choices, newPack: offer };
     }
-    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices };
+    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null) };
   });
 }
 

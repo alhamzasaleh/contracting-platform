@@ -237,7 +237,8 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
     unclear_fields: [],
   },
   matches: [
-    { packId: "k-prof-z", how: "ai", choices: ["k-prof-z", "k-prof-j"], confidence: "high" },
+    // a 30 kg pail on a profile kept in litres: linked, flagged for the owner to check
+    { packId: "k-prof-z", how: "ai", choices: ["k-prof-z", "k-prof-j"], confidence: "high", unitMismatch: true },
     { packId: null, how: null, choices: ["k-xp-z"], newPack: { groupId: "g-xp", line: "أساس خارجي", productId: "p-xp-z", brandId: "b-z", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L" } },
     { packId: null, how: null, choices: [] },
   ],

@@ -17,11 +17,11 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { shrinkImage } from "@/lib/client/image";
-import { linePrice, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { linePrice, vatDigits, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { nameKey } from "@/lib/purchases";
 
 /** `supplier` = the one on file (null: a new supplier is made from the document on approval) */
-export type QuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier?: { id: string; name: string; number: string | null } | null };
+export type QuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier?: { id: string; name: string; number: string | null; vat?: string | null; active?: boolean } | null };
 export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null };
 /** the pick-list value of a line's «add this pack size» offer */
 const NEW = "new";
@@ -34,13 +34,15 @@ type Row = {
   /** how the price was worked out, and from what quantity */
   from?: "total" | "net" | "printed";
   qty?: number | null;
+  /** a kg pail on a material kept in litres (or the other way): linked, to be checked */
+  unitMismatch?: boolean;
   /** the AI's confidence in its suggestion */
   confidence?: QuoteMatch["confidence"];
   /** the owner changed this row himself: «confirm all» leaves it as he set it */
   touched?: boolean;
 };
 /** «confirm all» takes only sure, readable suggestions the owner didn't change (and never remembers names by itself) */
-export const bulkConfirmable = (r: Row) => r.how === "ai" && r.confidence === "high" && !!r.pack && !r.perMeasure && !r.unclear && !r.touched && !r.include;
+export const bulkConfirmable = (r: Row) => r.how === "ai" && r.confidence === "high" && !!r.pack && !r.perMeasure && !r.unclear && !r.touched && !r.include && !r.unitMismatch;
 
 /**
  * A supplier's price quote → AI draft → the owner's review (owner, Nov 2026): every line with its
@@ -92,7 +94,11 @@ export function SupplierQuoteImport({
   const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
   const newPackText = (n: NewPack) => t("sqNewPack", { line: n.line, brand: n.brand ?? t("genericBrand"), size: `${fmt.number(n.size, Number.isInteger(n.size) ? 0 : 2)} ${unitText(n.unit)}` });
   // the supplier these prices go to: his page's, the one found on the document, or a new one
-  const known = supplierId ? { id: supplierId, name: supplierName } : (doc?.supplier ?? null);
+  const known = supplierId ? { id: supplierId, name: supplierName, vat: supplierVat, active: true } : (doc?.supplier ?? null);
+  const knownVat = known ? (known.vat ?? null) : null;
+  const stopped = known?.active === false;
+  const typedVat = vatDigits(newVat);
+  const typedVatBad = !known && typedVat !== "" && !/^3\d{13}3$/.test(typedVat);
 
   const load = (r: QuoteRead) => {
     setDoc(r);
@@ -101,7 +107,8 @@ export function SupplierQuoteImport({
     setValidUntil(r.draft.valid_until ?? "");
     setVatIncluded(r.draft.prices_include_vat ?? true);
     setNewName(r.draft.supplier_name ?? "");
-    setNewVat(r.draft.supplier_vat && /^3\d{13}3$/.test(r.draft.supplier_vat) ? r.draft.supplier_vat : "");
+    const readVat = r.draft.supplier_vat ? vatDigits(r.draft.supplier_vat) : "";
+    setNewVat(/^3\d{13}3$/.test(readVat) ? readVat : "");
     setRows(
       r.draft.lines.map((l, i) => {
         const m = r.matches[i] ?? { packId: null, how: null, choices: [] };
@@ -110,8 +117,8 @@ export function SupplierQuoteImport({
         // only a saved name is ticked by itself; a guess / a new pack waits for the owner, and is remembered only once he confirms by picking
         return {
           key: i, include: m.how === "saved", description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
-          remember: !!m.newPack, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure,
-          newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null,
+          remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure,
+          newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch,
         };
       }),
     );
@@ -139,15 +146,18 @@ export function SupplierQuoteImport({
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
   const vatSwitch = rows.some((r) => r.vat !== true && !r.perMeasure);
-  const newSupplierOk = !!known || newName.trim().length >= 2;
+  const newSupplierOk = (!!known && !stopped) || (!known && newName.trim().length >= 2 && !typedVatBad);
   const expired = !!validUntil && validUntil < today;
   // a supplier without a VAT number on file is saved at 0 % VAT: when his quote shows one, say so
   const readVat = doc?.draft.supplier_vat && /^3\d{13}3$/.test(doc.draft.supplier_vat) ? doc.draft.supplier_vat : null;
   const otherName =
     !!supplierId && !!doc?.draft.supplier_name && !nameKey(doc.draft.supplier_name).includes(nameKey(supplierName)) && !nameKey(supplierName).includes(nameKey(doc.draft.supplier_name));
   const unclearField = (f: string) => !!doc?.draft.unclear_fields.includes(f);
-  // a new supplier gets the VAT number read from his document (no gap to warn about)
-  const vatGap = !!supplierId && !supplierVat && !!doc && (!!readVat || doc.draft.prices_include_vat === false);
+  // a supplier on file without a VAT number is saved at 0 % VAT: when his quote carries VAT, say so (and offer the number read)
+  const carriesVat = rows.some((r) => r.include && r.vat === true);
+  const vatGap = !!known && !knownVat && !!doc && (!!readVat || doc.draft.prices_include_vat === false || carriesVat);
+  // a new supplier without a number, on a quote with VAT
+  const newVatMissing = !known && typedVat === "" && (carriesVat || doc?.draft.prices_include_vat === false);
 
   const submit = () =>
     run(
@@ -155,7 +165,7 @@ export function SupplierQuoteImport({
         (() =>
           apply({
             supplier_id: known?.id ?? null,
-            new_supplier: known ? null : { name: newName.trim(), vat_number: /^3\d{13}3$/.test(newVat) ? newVat : null },
+            new_supplier: known ? null : { name: newName.trim(), vat_number: typedVat || null },
             path: doc?.path ?? null,
             quote_date: quoteDate,
             valid_until: validUntil || null,
@@ -222,20 +232,26 @@ export function SupplierQuoteImport({
                 {!supplierId && (
                   <div className="grid gap-3 rounded-xl border border-border px-3 py-3 text-[13px]" data-testid="quote-supplier">
                     {known ? (
-                      <p className="flex items-center gap-2">
-                        <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierKnown", { name: known.name })}
-                      </p>
+                      stopped ? (
+                        <p className="flex gap-2 rounded-xl bg-warning-soft px-3 py-2" data-testid="quote-supplier-stopped">
+                          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("sqSupplierStopped", { name: known.name })}
+                        </p>
+                      ) : (
+                        <p className="flex items-center gap-2">
+                          <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierKnown", { name: known.name })}
+                        </p>
+                      )
                     ) : (
                       <>
                         <p className="flex items-center gap-2 font-medium">
                           <Store className="size-4 shrink-0 text-muted-foreground" /> {t("sqSupplierNew")}
                         </p>
                         <div className="field-row grid gap-3 sm:grid-cols-2">
-                          <Field id="sq-new-name" label={t("supplierName")} error={!newSupplierOk ? t("sqSupplierNameNeeded") : undefined}>
-                            <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={200} />
+                          <Field id="sq-new-name" label={t("supplierName")} error={newName.trim().length < 2 ? t("sqSupplierNameNeeded") : undefined}>
+                            <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={160} />
                           </Field>
-                          <Field id="sq-new-vat" label={t("vatNumberShort")} optional={tc("optional")}>
-                            <Input value={newVat} onChange={(e) => setNewVat(e.target.value.replace(/\D/g, "").slice(0, 15))} dir="ltr" inputMode="numeric" />
+                          <Field id="sq-new-vat" label={t("vatNumberShort")} optional={tc("optional")} error={typedVatBad ? t("sqVatBad") : undefined} hint={newVatMissing ? t("sqVatMissing") : undefined}>
+                            <Input value={newVat} onChange={(e) => setNewVat(vatDigits(e.target.value).slice(0, 15))} dir="ltr" inputMode="numeric" />
                           </Field>
                         </div>
                       </>
@@ -315,9 +331,10 @@ export function SupplierQuoteImport({
                           </span>
                         </label>
                         {r.perMeasure && <p className="ps-7 text-[12px] text-warning">{t("sqPerMeasure")}</p>}
+                        {r.unitMismatch && r.pack && r.pack !== NEW && <p className="ps-7 text-[12px] text-warning">{t("sqUnitMismatch")}</p>}
                         {!r.perMeasure && <div className="field-row grid gap-3 ps-7 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                           <Field id={`sq-pack-${r.key}`} label={t("sqPack")}>
-                            <NativeSelect value={r.pack} onChange={(e) => set(r.key, { pack: e.target.value, include: !!e.target.value, how: null, remember: true })}>
+                            <NativeSelect value={r.pack} onChange={(e) => set(r.key, { pack: e.target.value, include: !!e.target.value, how: null, remember: true, unitMismatch: false })}>
                               <option value="">{t("sqNoPack")}</option>
                               {r.newPack && <option value={NEW}>{newPackText(r.newPack)}</option>}
                               {packs.map((k) => (

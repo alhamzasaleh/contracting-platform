@@ -13,8 +13,7 @@ import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
-import { aliasKey, catalogueForAi, cleanQuoteDraft, matchQuoteLines, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
-import { nameKey } from "@/lib/purchases";
+import { aliasKey, catalogueForAi, cleanQuoteDraft, existingSupplier, matchQuoteLines, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
 
@@ -613,7 +612,7 @@ export async function deleteBrandRow(input: unknown): Promise<ActionResult> {
 // --- Supplier quotes read by AI, and the supplier's saved names (batch 3) --------------------
 
 /** `supplier`: the one on file (his page, or found by the VAT number / name on the document), else null = a new supplier made on approval */
-export type SupplierQuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier: { id: string; name: string; number: string | null } | null };
+export type SupplierQuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier: { id: string; name: string; number: string | null; vat: string | null; active: boolean } | null };
 
 /**
  * A supplier's price quote (PDF / photo, ≤ 4 MB): kept in the private supplier-docs folder and
@@ -664,7 +663,7 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
   const { data: aliases } = supplier ? await ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id) : { data: [] };
   const lines = draft.lines.map((l) => ({
     ...l,
-    ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null },
+    ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null, brand: l.line_brand ?? null },
   }));
   const matches = matchQuoteLines(lines, { aliases: aliases ?? [], packs, brands: brands ?? [], documentBrand: draft.document_brand ?? null });
   return { ok: true, data: { path, draft, matches, supplier } };
@@ -672,12 +671,10 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
 
 /** the supplier a quote is from: the one asked for, else the one with the VAT number on the document, else the same name */
 async function findQuoteSupplier(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, id: string | null, draft: SupplierQuoteDraft) {
-  const { data } = await supabase.from("suppliers").select("id, name, number, vat_number").eq("organization_id", orgId);
+  const { data } = await supabase.from("suppliers").select("id, name, number, vat_number, is_active").eq("organization_id", orgId);
   const all = data ?? [];
-  const vat = draft.supplier_vat && /^3\d{13}3$/.test(draft.supplier_vat) ? draft.supplier_vat : null;
-  const name = draft.supplier_name ? nameKey(draft.supplier_name) : "";
-  const hit = id ? all.find((x) => x.id === id) : (vat && all.find((x) => x.vat_number === vat)) || (name ? all.find((x) => nameKey(x.name) === name) : undefined);
-  return hit ? { id: hit.id, name: hit.name, number: hit.number ?? null } : null;
+  const hit = id ? all.find((x) => x.id === id) : existingSupplier(all, { vat: draft.supplier_vat ? vatDigits(draft.supplier_vat) : null, name: draft.supplier_name });
+  return hit ? { id: hit.id, name: hit.name, number: hit.number ?? null, vat: hit.vat_number ?? null, active: hit.is_active } : null;
 }
 
 /** every pack with its line / brand names (matching and the review's pick list) */
@@ -711,7 +708,7 @@ const quoteApplySchema = z
   .object({
     /** null = a new supplier, made from the document (`new_supplier`) — or the one with that VAT number when he exists */
     supplier_id: z.uuid().nullable(),
-    new_supplier: z.object({ name: z.string().trim().min(2).max(200), vat_number: z.string().regex(/^3\d{13}3$/).nullable() }).strict().nullable().optional(),
+    new_supplier: z.object({ name: z.string().trim().min(2).max(160), vat_number: z.string().regex(/^3\d{13}3$/).nullable() }).strict().nullable().optional(),
     path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/).nullable(),
     quote_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
@@ -816,15 +813,14 @@ type QuoteCtx = Ctx;
  * second record of him); else a new supplier with the name and VAT number read from the document.
  */
 async function quoteSupplier(ctx: QuoteCtx, id: string | null, add: { name: string; vat_number: string | null } | null): Promise<{ supplier: { id: string; vat_number: string | null; number: string | null } } | { error: ActionResult<never> }> {
-  if (id) {
-    const { data } = await ctx.supabase.from("suppliers").select("id, vat_number, number").eq("organization_id", ctx.orgId).eq("id", id).maybeSingle();
-    return data ? { supplier: data } : { error: { ok: false, error: "invalid" } };
-  }
+  const { data: all } = await ctx.supabase.from("suppliers").select("id, name, vat_number, number, is_active").eq("organization_id", ctx.orgId);
+  // his page's id; else the one on file with that VAT number / name — approving again after a failure never adds him twice
+  const hit = id ? (all ?? []).find((x) => x.id === id) : add ? existingSupplier(all ?? [], { vat: add.vat_number, name: add.name }) : null;
+  if (id && !hit) return { error: { ok: false, error: "invalid" } };
+  // a stopped supplier's prices are never used in pricing: say so instead of saving them
+  if (hit && !hit.is_active) return { error: { ok: false, error: "supplierInactive" } };
+  if (hit) return { supplier: { id: hit.id, vat_number: hit.vat_number, number: hit.number } };
   if (!add) return { error: { ok: false, error: "invalid" } };
-  if (add.vat_number) {
-    const { data } = await ctx.supabase.from("suppliers").select("id, vat_number, number").eq("organization_id", ctx.orgId).eq("vat_number", add.vat_number).limit(1).maybeSingle();
-    if (data) return { supplier: data };
-  }
   const { data, error } = await ctx.supabase.from("suppliers").insert({ organization_id: ctx.orgId, name: add.name, vat_number: add.vat_number }).select("id, vat_number, number").single();
   if (error || !data) return { error: dbError(error) ?? { ok: false, error: "error" } };
   return { supplier: data };
@@ -843,7 +839,10 @@ async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: stri
     const { data: brand } = await ctx.supabase.from("brands").select("id, families").eq("id", n.brand_id).eq("organization_id", ctx.orgId).maybeSingle();
     if (!brand) return bad;
     const fam = familyOf(line.category);
-    if (!brand.families.includes(fam)) await ctx.supabase.from("brands").update({ families: [...brand.families, fam] }).eq("id", brand.id);
+    if (!brand.families.includes(fam)) {
+      const { error } = await ctx.supabase.from("brands").update({ families: [...brand.families, fam] }).eq("id", brand.id);
+      if (error) return { error: dbError(error)! };
+    }
   }
   const rows = ctx.supabase.from("products").select("id").eq("organization_id", ctx.orgId).eq("equivalence_group_id", line.id);
   const { data: found } = await (n.brand_id ? rows.eq("brand_id", n.brand_id) : rows.is("brand_id", null)).order("created_at").limit(1).maybeSingle();

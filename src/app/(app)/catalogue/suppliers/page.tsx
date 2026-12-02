@@ -17,7 +17,7 @@ export default async function SuppliersPage() {
       canManage={can(session, "catalogue.manage")}
       canSeeCosts={can(session, "costs.view")}
       onSave={saveSupplier}
-      quote={packs ? { packs, read: readSupplierQuoteAi, apply: applySupplierQuote } : undefined}
+      quote={packs?.length ? { packs, read: readSupplierQuoteAi, apply: applySupplierQuote } : undefined}
     />
   );
 }

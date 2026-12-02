@@ -332,7 +332,8 @@
       "transfer_proofs": "Client transfer receipt",
       "wa_threads": "WhatsApp conversation",
       "wa_messages": "WhatsApp message",
-      "input_vat_periods": "Purchase VAT recovered"
+      "input_vat_periods": "Purchase VAT recovered",
+      "brands": "Brands"
     },
     "fields": {
       "bank_name": "Bank name",
@@ -765,7 +766,11 @@
     "sqNewPack": "＋ New pack: {line} — {brand} · {size}",
     "sqNewPackBadge": "New pack",
     "sqNewPackHint": "The same material in a pack not on file yet — added with its price when you approve",
-    "sqListButton": "Read a quote"
+    "sqListButton": "Read a quote",
+    "sqSupplierStopped": "Supplier {name} is stopped — activate him on his page before saving his prices",
+    "sqVatBad": "A VAT number is 15 digits starting and ending with 3",
+    "sqVatMissing": "Without his VAT number his prices are saved at 0 % VAT — and this quote carries VAT",
+    "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit"
   },
   "units": {
     "m2": "m²",
@@ -957,7 +962,8 @@
     "vatQuarterClosed": "This quarter is closed already — refresh the page.",
     "vatTooMuch": "The amount is more than the quarter's VAT.",
     "vatAllProjects": "Closing a quarter needs access to every project — the owner closes it.",
-    "vatBadDate": "The day received must be after the quarter ends and not after today."
+    "vatBadDate": "The day received must be after the quarter ends and not after today.",
+    "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",

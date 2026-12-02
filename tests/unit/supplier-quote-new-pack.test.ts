@@ -93,3 +93,45 @@ describe("a size we don't stock yet is offered as a new pack of the same materia
     expect(m.newPack).toMatchObject({ productId: "p_ext_putty", brandId: null, size: 25 });
   });
 });
+
+describe("review fixes (Dec 2026)", () => {
+  it("a piece price is never the price of a box of many, even when the line names the box's count", () => {
+    const box: PackRef[] = [{ id: "screws", line: "براغي جبس", brand: null, size: 1000, label: "علبة 1000", unit: "box", groupId: "g_s", productId: "p_s", brandId: null, freeSize: false }];
+    const [m] = matchQuoteLines([{ description: "براغي جبس 25mm (1000 pcs)", unit: "حبة", ai: { ref: 0, confidence: "high" } }], { aliases: [], packs: box });
+    expect(m.packId).toBeNull();
+  });
+  it("a brand on the line we don't carry: never filed under the brandless row, no new pack", () => {
+    const one = (desc: string, size: number) =>
+      matchQuoteLines([{ description: desc, unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("ext_putty"), size, sizeUnit: "kg", brand: "Sipes" } }], opts(null))[0];
+    expect(one("SIPES EXT PUTTY 20KG", 20)).toMatchObject({ packId: null });
+    expect(one("SIPES EXT PUTTY 25KG", 25).newPack).toBeUndefined();
+  });
+  it("a header naming a brand we don't carry: the AI's pick of a branded pack is only a choice", () => {
+    const [m] = matchQuoteLines([{ ...NEWTEX, ai: { ref: at("profile_jotun"), confidence: "high" } }], opts("دهانات هيمبل"));
+    expect(m.packId).toBeNull();
+  });
+  it("a kg pail on a material kept in litres is linked but flagged for review (never confirmed by «confirm all»)", () => {
+    const [m] = matchQuoteLines([{ ...NEWTEX, ai: { ref: at("profile_jaz"), confidence: "high", size: 30, sizeUnit: "KG" } }], opts());
+    expect(m).toMatchObject({ packId: "profile_jaz", unitMismatch: true });
+    const [ok] = matchQuoteLines([{ ...NEWTEX, ai: { ref: at("profile_jaz"), confidence: "high", size: 30, sizeUnit: "L" } }], opts());
+    expect(ok.unitMismatch).toBeUndefined();
+  });
+});
+
+describe("the quote's supplier on file (retry after a failed approval never makes a second one)", () => {
+  const all = [
+    { id: "s1", name: "مؤسسة أسطورة الألوان التجارية", vat_number: null, is_active: true },
+    { id: "s2", name: "نقطة الاستواء", vat_number: "310415281800003", is_active: false },
+  ];
+  it("by VAT number first, else the same name (Arabic folded)", async () => {
+    const { existingSupplier } = await import("@/lib/catalogue/supplier-quote");
+    expect(existingSupplier(all, { vat: "310415281800003", name: "x" })?.id).toBe("s2");
+    expect(existingSupplier(all, { vat: null, name: "مؤسسة اسطورة الالوان التجارية" })?.id).toBe("s1");
+    expect(existingSupplier(all, { vat: "300000000000003", name: "مورد ثاني" })).toBeNull();
+  });
+  it("reads the VAT number in Arabic digits", async () => {
+    const { vatDigits } = await import("@/lib/catalogue/supplier-quote");
+    expect(vatDigits("٣١٠٤١٥٢٨١٨٠٠٠٠٣")).toBe("310415281800003");
+    expect(vatDigits("3104-1528 1800003")).toBe("310415281800003");
+  });
+});

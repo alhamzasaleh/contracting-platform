@@ -169,6 +169,9 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(lines.nth(0).getByRole("textbox").last()).toHaveValue(/^112(\.00)?$/);
   await expect(lines.nth(0).getByText("إجمالي السطر بعد الخصم شامل الضريبة ÷ 40")).toBeVisible();
   await expect(lines.nth(0).getByRole("combobox")).toHaveValue("k-prof-z");
+  // kg on the quote, litres on file: linked, flagged — and not taken by «confirm all»
+  await expect(lines.nth(0).getByText(/العرض بالكيلو والمادة مسجّلة باللتر/)).toBeVisible();
+  await expect(dialog.getByTestId("quote-ai-suggestions")).toHaveCount(0);
   // MAX PRIMER 16.2 L: a new pack of «أساس خارجي — الجزيرة», not a new material
   await expect(lines.nth(1).getByText("عبوة جديدة", { exact: true })).toBeVisible();
   await expect(lines.nth(1).getByRole("combobox").locator("option:checked")).toHaveText(/عبوة جديدة: أساس خارجي — الجزيرة Al-Jazeera · 16.2/);
