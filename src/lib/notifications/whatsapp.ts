@@ -98,17 +98,9 @@ export const whatsappOtpConfigured = () => Boolean(process.env.WHATSAPP_TOKEN &&
  * §3.17: the sign-in code by WhatsApp. Meta's authentication templates take the code
  * twice — in the body and in the copy-code button.
  */
-export async function sendWhatsAppOtp(phone: string, code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function sendWhatsAppOtp(phone: string, code: string): Promise<{ ok: true; waId: string | null } | { ok: false; error: string }> {
   if (!whatsappOtpConfigured()) return { ok: false, error: "not_configured" };
-  const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID!)}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify(whatsappOtpPayload(phone, code, process.env.WHATSAPP_OTP_TEMPLATE!, process.env.WHATSAPP_OTP_LANG || "ar")),
-    signal: AbortSignal.timeout(10_000),
-  }).catch(() => null);
-  if (!res) return { ok: false, error: "network" };
-  if (!res.ok) return { ok: false, error: `http_${res.status}` };
-  return { ok: true };
+  return postMessage(JSON.stringify(whatsappOtpPayload(phone, code, process.env.WHATSAPP_OTP_TEMPLATE!, process.env.WHATSAPP_OTP_LANG || "ar")));
 }
 
 /** SMS fallback (Twilio-compatible), only when its keys are set. */

@@ -4311,6 +4311,9 @@
     "err_sendFailed": "The reply wasn't sent — try again.",
     "kind_location": "Location",
     "kind_contacts": "Contact",
-    "kind_reaction": "Reaction"
+    "kind_reaction": "Reaction",
+    "reactedWith": "Client reacted: {emoji}",
+    "kind_outside": "A message sent outside the system",
+    "outsideNote": "Sent from the company's number outside the system (from Meta's pages, for example). Meta doesn't send us its text — only that it was sent and delivered."
   }
 }

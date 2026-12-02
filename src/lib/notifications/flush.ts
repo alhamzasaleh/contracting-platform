@@ -5,7 +5,7 @@ import { sendTemplate, sendWhatsApp, whatsappConfigured } from "@/lib/notificati
 import { createAdminClient } from "@/lib/supabase/admin";
 import { drainQueue, RetryLater } from "@/lib/notifications/drain";
 import { retryPlan } from "@/lib/whatsapp/retry";
-import { recordOutgoing } from "@/lib/whatsapp/record";
+import { noteSentElsewhere, recordOutgoing } from "@/lib/whatsapp/record";
 import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
 
 /**
@@ -41,6 +41,7 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         if (error) throw new RetryLater(); // a read that failed is tried again, never «failed»
         if (!n || !d.phone) return save("notification_deliveries", d.id, false, 4, "no message");
         const r = await sendWhatsApp(d.phone, whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>));
+        if (r.ok) await noteSentElsewhere(r.waId);
         await save("notification_deliveries", d.id, r.ok, d.attempts, r.ok ? undefined : r.error);
       },
     });

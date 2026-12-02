@@ -75,7 +75,7 @@ export async function POST(req: Request) {
     }
   }
   for (const s of statuses) {
-    const { error } = await admin.rpc("wa_status", { p_phone_id: s.phoneId, p_wa_id: s.waId, p_status: s.status, p_error: s.error });
+    const { error } = await admin.rpc("wa_status", { p_phone_id: s.phoneId, p_wa_id: s.waId, p_status: s.status, p_error: s.error, p_recipient: s.recipient, p_at: s.at });
     if (error) console.error("[whatsapp] status not kept", { code: error.code });
   }
   // files are copied from what the database still lacks (retried later if this fails); the bell's

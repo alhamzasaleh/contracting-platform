@@ -3,6 +3,7 @@ import { z } from "zod";
 import { verifyWebhook } from "@/lib/auth/webhook";
 import { sendSms, sendWhatsAppOtp } from "@/lib/notifications/whatsapp";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { noteSentElsewhere } from "@/lib/whatsapp/record";
 
 export const runtime = "nodejs";
 
@@ -47,7 +48,11 @@ export async function POST(req: Request) {
   const code = parsed.data.sms.otp;
 
   const wa = await sendWhatsAppOtp(phone, code);
-  if (wa.ok) return NextResponse.json({});
+  if (wa.ok) {
+    // a sign-in code is never shown in the inbox, nor as «sent from outside the system»
+    await noteSentElsewhere(wa.waId);
+    return NextResponse.json({});
+  }
   const sms = await sendSms(phone, `رمز الدخول: ${code}\nلا تشاركه مع أحد.`);
   if (sms.ok) return NextResponse.json({});
   console.error("[auth] code not delivered", { whatsapp: wa.error, sms: sms.error });
