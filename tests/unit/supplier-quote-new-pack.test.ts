@@ -227,3 +227,48 @@ describe("material + brand + size is enough: the colour never matters", () => {
     expect(m.how).not.toBe("trade");
   });
 });
+
+describe("known lines in the real path (review)", () => {
+  const named: PackRef[] = PACKS.map((k) => (k.id === "profile_jaz" ? { ...k, tradeName: "NEWTEX" } : k));
+  const o = { aliases: [], packs: named };
+  const idx = named.findIndex((k) => k.id === "profile_jaz");
+  it("the AI pointing at the same pack (any confidence) keeps it known", () => {
+    for (const confidence of ["high", "medium", "low"] as const) {
+      const [m] = matchQuoteLines([{ description: "NEWTEX -LN-S.WHITE- 30.0KG", unit: "Piece", ai: { ref: idx, confidence } }], o);
+      expect(m, confidence).toMatchObject({ packId: "profile_jaz", how: "trade" });
+    }
+  });
+  it("the AI pointing elsewhere doesn't override the maker's name + size", () => {
+    const [m] = matchQuoteLines([{ description: "NEWTEX 30KG", unit: "Piece", ai: { ref: named.findIndex((k) => k.id === "profile_jotun"), confidence: "high" } }], o);
+    expect(m).toMatchObject({ packId: "profile_jaz", how: "trade" });
+  });
+});
+
+describe("which known lines are ticked by themselves (review)", () => {
+  it("one per pack (colours share its price), never one flagged or unclear", async () => {
+    const { autoTicked } = await import("@/lib/catalogue/supplier-quote");
+    const rows = [
+      { packId: "p", how: "trade" as const },
+      { packId: "p", how: "trade" as const },
+      { packId: "q", how: "trade" as const, unitMismatch: true },
+      { packId: "r", how: "saved" as const, unclear: true },
+      { packId: "s", how: "saved" as const },
+      { packId: "t", how: "ai" as const },
+    ];
+    expect(autoTicked(rows)).toEqual([true, false, false, false, true, false]);
+  });
+});
+
+describe("known means that very pack, nothing more (review)", () => {
+  const named: PackRef[] = PACKS.map((k) => (k.id === "profile_jaz" ? { ...k, tradeName: "NEWTEX" } : k));
+  const one = (description: string, unit: string) => matchQuoteLines([{ description, unit }], { aliases: [], packs: named })[0];
+  it("a carton of several pails is never known as one pail's price", () => {
+    expect(one("NEWTEX 30KG (4 PCS/CTN)", "كرتون").how).not.toBe("trade");
+  });
+  it("the maker's other products (NEWTEX SUPER, … FLEX, … PRIMER) are never known as this one", () => {
+    for (const d of ["NEWTEX SUPER 30KG", "NEWTEX FLEX 30KG", "NEWTEX PRIMER 30KG", "NEWTEX PLUS 30KG"]) expect(one(d, "Piece").how, d).not.toBe("trade");
+  });
+  it("colours, base and codes are still known", () => {
+    for (const d of ["NEWTEX -LN-S.WHITE- 30.0KG 30.0KG LN-S.WHITE نيوتكس", "NEWTEX OFF WHITE 30KG", "NEWTEX GREY RAL 7032 30KG", "NEWTEX BASE A 30KG"]) expect(one(d, "Piece").how, d).toBe("trade");
+  });
+});

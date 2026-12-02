@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 import { lineUnitKind, packsForUnit } from "@/lib/catalogue/price-analysis";
-import { nameKey } from "@/lib/purchases";
+import { nameKey, unitKey } from "@/lib/purchases";
 
 export const supplierQuoteSchema = z.object({
   supplier_name: z.string().nullable().describe("Supplier name as printed"),
@@ -172,6 +172,23 @@ export function namesTrade(description: string, tradeName: string | null | undef
   return have.some((_, i) => want.every((w, j) => have[i + j] === w));
 }
 
+/** words that make another product of the same maker (NEWTEX SUPER, JOTASHIELD FLEX, … PRIMER) — never colours or codes */
+const VARIANT_WORDS = new Set(
+  ["super", "flex", "plus", "pro", "max", "ultra", "extra", "premium", "primer", "sealer", "smooth", "rough", "fine", "coarse", "filler", "top", "topcoat", "gloss", "matt", "matte", "silk", "satin", "elastic", "anti", "سوبر", "فلكس", "بلس", "برو", "ماكس", "الترا", "اكسترا", "برايمر", "اساس", "عازل", "ناعم", "خشن", "لامع", "مطفي", "حريري"].map(nameKey),
+);
+/** a carton / box of several pieces (the unit, or «4 PCS/CTN» in the name): never one pack's price */
+function manyInOne(unit: string | null | undefined, description: string): boolean {
+  const u = nameKey(unit ?? "");
+  if (unitKey(unit ?? "") === "box" || /^(كرتون|كرتونه|كراتين|صندوق|carton|cartons|ctn|ctns|case|box)$/.test(u)) return true;
+  return /\d+\s*(pcs|pc|pieces|حبه|حبة|قطعه|قطعة)\s*\/\s*(ctn|carton|box|كرتون|كرتونه)/i.test(description);
+}
+
+/** the line names another product of the maker: a variant word that isn't part of the maker's name itself */
+function namesVariant(description: string, tradeName: string | null | undefined): boolean {
+  const own = new Set(tradeName ? wordsOf(tradeName) : []);
+  return wordsOf(description).some((w) => VARIANT_WORDS.has(w) && !own.has(w));
+}
+
 /** words that only say what kind of paint it is — never a maker's name alone */
 const KIND_WORDS = new Set(
   ["primer", "paint", "base", "white", "silk", "matt", "matte", "gloss", "emulsion", "putty", "texture", "profile", "exterior", "interior", "acrylic", "water", "plastic", "sealer", "coat", "finish", "دهان", "اساس", "برايمر", "معجون", "بروفايل", "ابيض", "مطفي", "لامع", "داخلي", "خارجي", "مائي", "زيتي", "اكريليك", "عازل"].map(nameKey),
@@ -269,6 +286,11 @@ export function matchQuoteLines(
     const otherSize = (x: (typeof sure)[number]) => l.ai?.size != null && Math.abs(l.ai.size - x.k.size) > 1e-6;
     const pick = sized.length === 1 ? sized[0] : sized.length === 0 && sure.length === 1 && onlyPack(sure[0]) && !otherSize(sure[0]) ? sure[0] : null;
     const choices = shown.map((x) => x.k.id);
+    // the maker's own name + the size it names: that very pack — known, whatever the colour (owner, Dec 2026),
+    // whatever the AI suggested (the same pack, or another one the line's own words rule out)
+    // never a carton / box of several pails, never the maker's other product (NEWTEX SUPER, … FLEX, … PRIMER)
+    const known = !!pick && byTradeName.has(pick.k.id) && pick.sized && !otherSize(pick) && !manyInOne(l.unit, l.description) && !namesVariant(l.description, pick.k.tradeName);
+    if (known) return { packId: pick!.k.id, how: "trade", choices, ...flag(pick!.k.id), ...learn(pick!.k.id) };
     // the AI's suggestion: an index into our list, a pack this unit can be the price of; offered for the owner to confirm
     const ref = l.ai?.ref;
     const aiPack = ref != null && Number.isInteger(ref) && ref >= 0 && ref < o.packs.length ? o.packs[ref] : null;
@@ -292,9 +314,7 @@ export function matchQuoteLines(
       if (offer && "packId" in offer) return { packId: offer.packId, how: "guess", choices: choices.includes(offer.packId) ? choices : [offer.packId, ...choices], ...learn(offer.packId) };
       if (offer) return { packId: null, how: null, choices, newPack: offer, ...(offer.named ? {} : learn(null, offer.brandId)) };
     }
-    // the maker's own name + the size it names: that very pack — known, whatever the colour (owner, Dec 2026)
-    const known = pick && byTradeName.has(pick.k.id) && pick.sized && !otherSize(pick);
-    return { packId: pick?.k.id ?? null, how: known ? "trade" : pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
+    return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
   });
 }
 
@@ -320,6 +340,20 @@ function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackR
   const same = rows.find((k) => Math.abs(k.size - size) < 1e-6);
   if (same) return { packId: same.id };
   return { groupId: of.groupId, line: of.line, productId: rows[0]?.productId ?? null, brandId: brand?.id ?? null, brand: brand?.name ?? null, size: Math.round(size * 10_000) / 10_000, unit, ...(rows[0]?.tradeName ? { named: true } : {}) };
+}
+
+/**
+ * Which review rows are ticked by themselves: a saved name or a known line (the maker's name + a size
+ * we stock) — one per pack (a dealer lists several colours of one pail; the colour has no price), never
+ * one flagged for another measure or with an unclear price.
+ */
+export function autoTicked(rows: readonly { packId: string | null; how: QuoteMatch["how"]; unitMismatch?: boolean; unclear?: boolean }[]): boolean[] {
+  const taken = new Set<string>();
+  return rows.map((r) => {
+    if (!r.packId || (r.how !== "saved" && r.how !== "trade") || r.unitMismatch || r.unclear || taken.has(r.packId)) return false;
+    taken.add(r.packId);
+    return true;
+  });
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

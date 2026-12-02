@@ -17,7 +17,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { shrinkImage } from "@/lib/client/image";
-import { cleanTradeName, linePrice, vatDigits, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { autoTicked, cleanTradeName, linePrice, vatDigits, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { nameKey } from "@/lib/purchases";
 
 /** `supplier` = the one on file (null: a new supplier is made from the document on approval) */
@@ -114,19 +114,20 @@ export function SupplierQuoteImport({
     setNewName(r.draft.supplier_name ?? "");
     const readVat = r.draft.supplier_vat ? vatDigits(r.draft.supplier_vat) : "";
     setNewVat(/^3\d{13}3$/.test(readVat) ? readVat : "");
-    setRows(
-      r.draft.lines.map((l, i) => {
+    const built: Row[] = r.draft.lines.map((l, i) => {
         const m = r.matches[i] ?? { packId: null, how: null, choices: [] };
         // the price he pays: the line's total after the discount, with VAT, ÷ its quantity (owner, Dec 2026)
         const p = linePrice(l);
-        // only a saved name is ticked by itself; a guess / a new pack waits for the owner, and is remembered only once he confirms by picking
+        // a guess / a new pack waits for the owner, and is remembered only once he confirms by picking
         return {
-          key: i, include: m.how === "saved" || m.how === "trade", description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
+          key: i, include: false, description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
           remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure,
           newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch, productName: cleanTradeName(l.product_name, brandNames), learn: !!m.learnName,
         };
-      }),
-    );
+      });
+    // a saved name or a known line is ticked by itself — one per pack (colours share its price), never a flagged / unclear one
+    const tick = autoTicked(built.map((x, i) => ({ packId: x.pack || null, how: x.how, unitMismatch: x.unitMismatch, unclear: x.unclear || !r.matches[i]?.packId })));
+    setRows(built.map((x, i) => ({ ...x, include: tick[i] })));
   };
   const reset = () => (setDoc(null), setRows([]), setErrors({}));
 

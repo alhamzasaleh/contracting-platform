@@ -244,6 +244,10 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
       { description: "NEWTEX -LN-S.WHITE- 30.0KG نيوتكس", unit: "Piece", price: 113, quantity: 40, discount: 624.4, net_total: 3895.6, vat_amount: 584.34, total: 4479.94, pack_size: 30, pack_unit: "KG", catalogue_ref: 1, catalogue_confidence: "high" },
       { description: "MAX PRIMER -WHITE BASE- 16.20L ماكس برايمر", product_name: "MAX PRIMER", unit: "Piece", price: 126, quantity: 2, discount: 25.2, net_total: 226.8, vat_amount: 34.02, total: 260.82, pack_size: 16.2, pack_unit: "L", catalogue_ref: null, line_ref: 2 },
       { description: "BLUE BIRD 20 YARDS 2 IN TAPE شطرطون", unit: "Piece", price: 2.5, quantity: 24, discount: 0, net_total: 60, vat_amount: 9, total: 69 },
+      // another colour of the same pail: known too, not ticked twice (the colour has no price)
+      { description: "NEWTEX -LN-OFF WHITE- 30.0KG نيوتكس", unit: "Piece", price: 113, quantity: 10, discount: 156.1, net_total: 973.9, vat_amount: 146.09, total: 1119.99, pack_size: 30, pack_unit: "KG" },
+      // kg on the quote, litres on file: linked by the AI, flagged, never ticked by itself
+      { description: "EXT PRIMER 18KG", unit: "Piece", price: 120, quantity: 1, total: 138, vat_amount: 18, net_total: 120, pack_size: 18, pack_unit: "KG", catalogue_ref: 2, catalogue_confidence: "high" },
     ],
     unclear_fields: [],
   },
@@ -253,5 +257,7 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
     { packId: "k-prof-z", how: "trade", choices: ["k-prof-z", "k-prof-j"] },
     { packId: null, how: null, choices: ["k-xp-z"], newPack: { groupId: "g-xp", line: "أساس خارجي", productId: "p-xp-z", brandId: "b-z", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L" } },
     { packId: null, how: null, choices: [] },
+    { packId: "k-prof-z", how: "trade", choices: ["k-prof-z", "k-prof-j"] },
+    { packId: "k-xp-z", how: "ai", choices: ["k-xp-z"], confidence: "high", unitMismatch: true },
   ],
 };
