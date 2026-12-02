@@ -1,8 +1,14 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { CatalogueProduct } from "@/lib/engine";
 
 /** Seeded Appendix A.6 catalogue, parsed from the seed migration (keeps tests in sync with the SQL). */
-const MIGRATION = readFileSync("supabase/migrations/20261124000001_pricing_engine.sql", "utf8");
+/** the latest migration that (re)defines seed_pricing_engine() — what a new organization gets today */
+const MIGRATION = readdirSync("supabase/migrations")
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"))
+  .filter((s) => s.includes("function public.seed_pricing_engine"))
+  .at(-1)!;
 
 /** Products exactly as seed_pricing_engine() creates them (parsed from the migration). */
 export function seededProducts(): CatalogueProduct[] {

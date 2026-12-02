@@ -263,7 +263,7 @@ export type EmployeeCostItemRow = OrgRow & Upd & {
 
 export const PRODUCT_CATEGORIES = [
   "putty", "primer", "sealer", "finish_paint", "ceiling_paint", "profile_texture", "spray_paint", "moisture_paint",
-  "decorative", "exterior_primer", "exterior_putty", "exterior_paint", "crack_material", "sundry",
+  "decorative", "exterior_primer", "exterior_putty", "exterior_paint", "crack_material", "sundry", "masking_tape",
   "gypsum_board", "c_channel", "omega", "stud", "track", "hanger_rod", "vertical_hanger", "angle",
   "trough_angle", "shadow_profile", "screws", "washers", "anchors", "clips", "tape", "joint_compound",
   "insulation", "hatch", "other",

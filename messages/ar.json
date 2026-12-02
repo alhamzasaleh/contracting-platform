@@ -1067,6 +1067,7 @@
     "cat_exterior_paint": "دهان خارجي",
     "cat_crack_material": "مادة شقوق",
     "cat_sundry": "مستلزمات",
+    "cat_masking_tape": "شريط لاصق",
     "cat_gypsum_board": "لوح جبس",
     "cat_c_channel": "قطاع C",
     "cat_omega": "أوميغا",
@@ -1965,6 +1966,7 @@
     "sandpaper": "(مساحة المعجون × أوجهه) ÷ تغطية العبوة",
     "nylon": "≈ مساحة الأسقف ÷ مساحة اللفة",
     "maskTape": "المساحة المدهونة ÷ تغطية اللفة",
+    "maskTapeLength": "المساحة المدهونة × متر الشريط لكل م² ÷ طول اللفة",
     "consumables": "المساحة المدهونة × التكلفة للمتر",
     "protection": "مساحة الواجهات × التكلفة للمتر",
     "cracks": "أمتار الشقوق ÷ ما تغطيه العبوة",
@@ -2023,7 +2025,10 @@
     "walls": "الجدران",
     "ceilings": "الأسقف",
     "hangerSpacing": "تباعد العلاقات",
-    "troughHangers": "علاقات بيت الإنارة"
+    "troughHangers": "علاقات بيت الإنارة",
+    "painted": "المساحة المدهونة",
+    "metresPerM2": "متر طولي لكل م²",
+    "rollLength": "طول اللفة م"
   },
   "contract": {
     "invoicesTitle": "الفواتير",

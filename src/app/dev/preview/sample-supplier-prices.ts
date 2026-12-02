@@ -228,7 +228,7 @@ export const SAMPLE_QUOTE_PACKS: import("@/components/catalogue/supplier-quote-i
   { pack_id: "k-prof-j", line: "بروفايل / تكسير خارجي", brand: "جوتن Jotun", size: 30, unit: "L", label: null },
   { pack_id: "k-prof-z", line: "بروفايل / تكسير خارجي", brand: "الجزيرة Al-Jazeera", size: 30, unit: "kg", label: null, trade_name: "NEWTEX" },
   { pack_id: "k-xp-z", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", size: 18, unit: "L", label: null, trade_name: null },
-  { pack_id: "k-tape", line: "شريط لاصق", brand: null, size: 60, unit: "roll", label: "لفة" },
+  { pack_id: "k-tape", line: "شريط لاصق", brand: null, size: 18.3, unit: "roll", label: "لفة 18.3 م" },
 ];
 export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quote-import").QuoteRead = {
   path: "00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000002.pdf",
@@ -257,7 +257,7 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
     { packId: "k-prof-z", how: "trade", choices: ["k-prof-z", "k-prof-j"] },
     { packId: null, how: null, choices: ["k-xp-z"], newPack: { groupId: "g-xp", line: "أساس خارجي", productId: "p-xp-z", brandId: "b-z", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L" } },
     // BLUE BIRD isn't on file: offered as a new brand on «شريط لاصق», the roll in metric units (owner, Dec 2026)
-    { packId: null, how: null, choices: ["k-tape"], newPack: { groupId: "g-tape", line: "شريط لاصق", productId: null, brandId: null, brand: "BLUE BIRD", newBrand: "BLUE BIRD", size: 60, unit: "roll", label: "لفة 18.3 م × 5.1 سم", sizeDiffers: true } },
+    { packId: null, how: null, choices: ["k-tape"], newPack: { groupId: "g-tape", line: "شريط لاصق", productId: null, brandId: null, brand: "BLUE BIRD", newBrand: "BLUE BIRD", size: 18.3, unit: "roll", label: "لفة 18.3 م × 5.1 سم" } },
     { packId: "k-prof-z", how: "trade", choices: ["k-prof-z", "k-prof-j"] },
     { packId: "k-xp-z", how: "ai", choices: ["k-xp-z"], confidence: "high", unitMismatch: true },
   ],

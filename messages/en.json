@@ -1067,6 +1067,7 @@
     "cat_exterior_paint": "Exterior paint",
     "cat_crack_material": "Crack filler",
     "cat_sundry": "Sundries",
+    "cat_masking_tape": "Masking tape",
     "cat_gypsum_board": "Gypsum board",
     "cat_c_channel": "C channel",
     "cat_omega": "Omega",
@@ -1965,6 +1966,7 @@
     "sandpaper": "Putty m²-coats ÷ coverage per pack",
     "nylon": "≈ Ceiling area ÷ roll area",
     "maskTape": "Painted m² ÷ m² per roll",
+    "maskTapeLength": "Painted m² × tape m per m² ÷ roll length",
     "consumables": "Painted m² × cost per m²",
     "protection": "Façade m² × cost per m²",
     "cracks": "Crack m ÷ m per pack",
@@ -2023,7 +2025,10 @@
     "walls": "Walls",
     "ceilings": "Ceilings",
     "hangerSpacing": "Hanger spacing",
-    "troughHangers": "Light-trough hangers"
+    "troughHangers": "Light-trough hangers",
+    "painted": "Painted area",
+    "metresPerM2": "Metres per m²",
+    "rollLength": "Roll length m"
   },
   "contract": {
     "invoicesTitle": "Invoices",

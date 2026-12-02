@@ -79,7 +79,7 @@ export type PackRef = {
   freeSize?: boolean;
   /** the maker's own name for this material (Al-Jazeera's profile = «NEWTEX») — owner, Dec 2026 */
   tradeName?: string | null;
-  /** what a fixed pack's size measures (a roll in metres, a bar in metres, a board in m², a box in pieces); null = not a physical size (masking tape counted by m² of painting) */
+  /** what a fixed pack's size measures (a roll in metres, a bar in metres, a board in m², a box in pieces); null = not a physical size (floor plastic counted by m² per roll) */
   sizeMeasure?: "m" | "m2" | "kg" | "L" | "pcs" | null;
   /** the product line's unit (bar, sheet, L, kg, box…): a piece price fits a bar / a sheet */
   unit?: string | null;
@@ -91,7 +91,7 @@ export type NewPack = {
   /** its brand row already has a maker's name */ named?: boolean;
   /** a brand we don't carry yet (BLUE BIRD): added with the pack on approval */ newBrand?: string;
   /** the pack as bought, in metric units («لفة 18.3 م × 5 سم») */ label?: string;
-  /** the size read can't be compared with the material's own (masking tape counted by m² of painting): priced at the material's size — check it */
+  /** the size read can't be compared with the material's own (floor plastic counted by m² per roll): priced at the material's size — check it */
   sizeDiffers?: boolean;
 };
 /** perMeasure = the line is priced per litre / kg / m / m² — never a pack price; ai = suggested by the AI (owner confirms) */

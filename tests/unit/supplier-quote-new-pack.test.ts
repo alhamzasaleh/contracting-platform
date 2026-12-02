@@ -21,7 +21,8 @@ const PACKS: PackRef[] = [
   { id: "ext_primer_jotun", line: "أساس خارجي", brand: "جوتن Jotun", size: 18, label: null, unit: "L", groupId: "g_ext_primer", productId: "p_ext_primer_jotun", brandId: "b_jotun", freeSize: true },
   { id: "ext_primer_jaz", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", size: 18, label: null, unit: "L", groupId: "g_ext_primer", productId: "p_ext_primer_jaz", brandId: "b_jaz", freeSize: true },
   { id: "ext_putty", line: "معجون خارجي", brand: null, size: 20, label: "20 كجم", unit: "kg", groupId: "g_ext_putty", productId: "p_ext_putty", brandId: null, freeSize: true },
-  { id: "tape", line: "شريط لاصق", brand: null, size: 60, label: "لفة", unit: "roll", groupId: "g_tape", productId: "p_tape", brandId: null, freeSize: false },
+  // masking tape is counted by length (owner, Dec 2026): a roll of 18.3 m
+  { id: "tape", line: "شريط لاصق", brand: null, size: 18.3, label: "لفة 18.3 م", unit: "roll", groupId: "g_tape", productId: "p_tape", brandId: null, freeSize: false, sizeMeasure: "m" },
 ];
 const BRANDS = [
   { id: "b_jotun", name: "جوتن Jotun" },
@@ -289,15 +290,20 @@ describe("a brand we don't carry, and its pack in metric units", () => {
       opts(null),
     );
     expect(m.packId).toBeNull();
-    expect(m.newPack).toMatchObject({ groupId: "g_tape", line: "شريط لاصق", brandId: null, newBrand: "BLUE BIRD", productId: null, size: 60, label: "لفة 18.3 م × 5 سم" });
+    expect(m.newPack).toMatchObject({ groupId: "g_tape", line: "شريط لاصق", brandId: null, newBrand: "BLUE BIRD", productId: null, size: 18.3, label: "لفة 18.3 م × 5 سم" });
+    // the tape is kept in metres now: 20 yards = our 18.3 m roll, nothing to review
+    expect(m.newPack?.sizeDiffers).toBeUndefined();
   });
   it("our own brand on a fixed-size material: a new brand row with the material's size", () => {
-    const [m] = matchQuoteLines(
-      [{ description: "JOTUN MASKING TAPE 2 IN", unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("tape"), size: 45.72, sizeUnit: "m", label: "لفة 45.7 م × 5 سم" } }],
-      opts(null),
-    );
-    expect(m.newPack).toMatchObject({ groupId: "g_tape", brandId: "b_jotun", size: 60, label: "لفة 45.7 م × 5 سم" });
-    expect(m.newPack?.newBrand).toBeUndefined();
+    const one = (size: number) =>
+      matchQuoteLines(
+        [{ description: "JOTUN MASKING TAPE 2 IN", unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("tape"), size, sizeUnit: "m", label: `لفة ${size} م × 5 سم` } }],
+        opts(null),
+      )[0].newPack;
+    expect(one(18.29)).toMatchObject({ groupId: "g_tape", brandId: "b_jotun", size: 18.3 });
+    expect(one(18.29)?.newBrand).toBeUndefined();
+    // a 45.7 m roll is another length than our 18.3 m one: not offered as that roll
+    expect(one(45.72)).toBeUndefined();
   });
   it("no material from the AI → nothing is offered", () => {
     const [m] = matchQuoteLines([{ description: TAPE_LINE, unit: "Piece", ai: { ref: null, confidence: null, brand: "BLUE BIRD" } }], opts(null));
@@ -314,7 +320,9 @@ describe("a brand we don't carry, and its pack in metric units", () => {
 describe("new brands: review fixes", () => {
   const JOINT: PackRef = { id: "joint", line: "شريط فواصل", brand: null, size: 90, label: "لفة 90م", unit: "roll", groupId: "g_joint", productId: "p_joint", brandId: null, freeSize: false, sizeMeasure: "m" };
   const CHAN: PackRef = { id: "c3", line: "قطاع C", brand: "كناوف Knauf", size: 3, label: "عود 3م", unit: "bar", groupId: "g_c", productId: "p_c", brandId: "b_knauf", freeSize: false, sizeMeasure: "m" };
-  const packs = [...PACKS, JOINT, CHAN];
+  // a roll counted by its area (floor plastic): a length read can't be compared with it
+  const NYLON: PackRef = { id: "nylon", line: "نايلون حماية أرضيات", brand: null, size: 50, label: "لفة", unit: "roll", groupId: "g_nylon", productId: "p_nylon", brandId: null, freeSize: false, sizeMeasure: null };
+  const packs = [...PACKS, JOINT, CHAN, NYLON];
   const o = (doc: string | null = null, supplierName: string | null = null) => ({ aliases: [], packs, brands: [...BRANDS, { id: "b_knauf", name: "كناوف Knauf" }], documentBrand: doc, supplierName });
   const ref = (id: string) => packs.findIndex((k) => k.id === id);
   it("a fixed-size material in the same measure: offered only at its own size", () => {
@@ -325,9 +333,9 @@ describe("new brands: review fixes", () => {
     expect(c.newPack).toBeUndefined();
     expect(c.packId).not.toBe("c3");
   });
-  it("a material counted otherwise (masking tape by coverage per roll): offered with its own size, flagged", () => {
-    const [m] = matchQuoteLines([{ description: "BLUE BIRD 20 YARDS 2 IN TAPE", unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("tape"), size: 18.29, sizeUnit: "m", brand: "BLUE BIRD", label: "لفة 18.3 م × 5.1 سم" } }], o());
-    expect(m.newPack).toMatchObject({ newBrand: "BLUE BIRD", size: 60, sizeDiffers: true });
+  it("a material counted otherwise (floor plastic by m² per roll): offered with its own size, flagged", () => {
+    const [m] = matchQuoteLines([{ description: "BLUE BIRD FLOOR PLASTIC 4 X 50 M", unit: "Piece", ai: { ref: null, confidence: null, lineRef: ref("nylon"), size: 50, sizeUnit: "m", brand: "BLUE BIRD", label: "لفة 4 × 50 م" } }], o());
+    expect(m.newPack).toMatchObject({ newBrand: "BLUE BIRD", size: 50, sizeDiffers: true });
   });
   it("a carton of several rolls never becomes one roll's new pack", () => {
     const [m] = matchQuoteLines([{ description: "BLUE BIRD TAPE 36 PCS/CTN", unit: "كرتون", ai: { ref: null, confidence: null, lineRef: at("tape"), brand: "BLUE BIRD" } }], o());

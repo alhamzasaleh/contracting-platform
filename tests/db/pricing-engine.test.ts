@@ -117,7 +117,10 @@ describe("pricing engine seed (Appendix A.6)", () => {
     const { DEFAULT_ROLE } = await import("@/lib/catalogue/product-kinds");
     const sql = readFileSync("supabase/migrations/20261130000001_link_orphan_products.sql", "utf8");
     const pairs = Object.fromEntries([...sql.matchAll(/when '([a-z_]+)' then '([a-z_]+)'/g)].map(([, c, r]) => [c, r]));
-    expect(pairs).toEqual(DEFAULT_ROLE);
+    // categories added after that one-off migration (nothing of theirs was unlinked then)
+    const { masking_tape: added, ...before } = DEFAULT_ROLE;
+    expect(added).toBe("masking_tape");
+    expect(pairs).toEqual(before);
   });
 
   it("defines each product line once (type and coverage per litre) for all its brands", async () => {

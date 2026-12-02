@@ -116,11 +116,11 @@ function productLine(
   };
 }
 
-function sundryLine(key: string, label: string, need: number, perPack: number, price: number, parts: Share, formula: string): Line | null {
-  if (need <= 0) return null;
+function sundryLine(key: string, label: string, need: number, perPack: number, price: number, parts: Share, formula: string, extra?: { needUnit: string; inputs: Record<string, number> }): Line | null {
+  if (need <= 0 || !(perPack > 0)) return null;
   const qty = ceilInt(need / perPack);
   const { workType, allocation } = normalise(parts);
-  return { key, group: "material", label, need: Math.round(need * 100) / 100, needUnit: "m2", purchase: { kind: "units", count: qty, perPack }, qty, unit: "pack", unitPrice: price, cost: qty * price, formula, inputs: { need, perPack }, workType, allocation };
+  return { key, group: "material", label, need: Math.round(need * 100) / 100, needUnit: extra?.needUnit ?? "m2", purchase: { kind: "units", count: qty, perPack }, qty, unit: "pack", unitPrice: price, cost: qty * price, formula, inputs: extra?.inputs ?? { need, perPack }, workType, allocation };
 }
 
 function labourLine(key: string, label: string, qty: number, rate: number, workType: string, unit = "m2"): Line | null {
@@ -190,7 +190,8 @@ export type InteriorParams = {
   wastePercent: number;
   sandpaper: { coveragePerCoat: number; price: number };
   nylon: { area: number; price: number };
-  tape: { area: number; price: number };
+  /** masking tape: metres per painted m², roll length in metres */
+  tape: { metresPerM2: number; length: number; price: number };
   consumablesPerM2: number;
   crackMaterial: { metresPerPack: number; price: number };
   labour: { wallsFull: number; ceilingsFull: number; repaint: number; decorativeExtra: number; cracksPerM: number };
@@ -258,7 +259,15 @@ export function computeInterior(input: InteriorInput, products: PaintProduct[], 
     const puttyCoats = { walls: walls * p.coats.wallPutty * spot, ceilings: ceilings * p.coats.ceilingPutty * spot };
     if (putty && inc("sandpaper")) lines.push(sundryLine("sandpaper", "ورق صنفرة", sum(Object.values(puttyCoats)), p.sandpaper.coveragePerCoat, p.sandpaper.price, puttyCoats, "putty m²-coats ÷ coverage per pack"));
     if (inc("floor_nylon")) lines.push(sundryLine("nylon", "نايلون حماية أرضيات", ceilings, p.nylon.area, p.nylon.price, { ceilings }, "≈ ceiling area ÷ roll area"));
-    if (inc("masking_tape")) lines.push(sundryLine("masking_tape", "شريط لاصق", walls + ceilings, p.tape.area, p.tape.price, { walls, ceilings }, "painted m² ÷ m² per roll"));
+    // by length (owner, Dec 2026): edges of floor plastic, doors, windows, sockets, lights — ≥ 0.2 m per painted m²
+    if (inc("masking_tape")) {
+      const painted = walls + ceilings;
+      const metres = Math.round(painted * p.tape.metresPerM2 * 100) / 100;
+      lines.push(sundryLine("masking_tape", "شريط لاصق", metres, p.tape.length, p.tape.price, { walls, ceilings }, "painted m² × tape m per m² ÷ roll length", {
+        needUnit: "m",
+        inputs: { painted: Math.round(painted * 100) / 100, metresPerM2: p.tape.metresPerM2, need: metres, rollLength: p.tape.length },
+      }));
+    }
     if (p.consumablesPerM2 > 0 && walls + ceilings > 0) {
       const { workType, allocation } = normalise({ walls, ceilings });
       const amt = (walls + ceilings) * p.consumablesPerM2;

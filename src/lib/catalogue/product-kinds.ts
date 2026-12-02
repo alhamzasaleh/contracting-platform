@@ -34,6 +34,8 @@ export const CATEGORY_SPEC: Record<ProductCategory, CategorySpec> = {
   exterior_paint: coverage(),
   crack_material: { kind: "contents", unit: "pack", contents: "crackMetres" },
   sundry: { kind: "contents", unit: "pack", contents: "m2" },
+  // counted by length (owner, Dec 2026): metres per roll
+  masking_tape: { kind: "contents", unit: "roll", contents: "metres" },
   gypsum_board: { kind: "board", unit: "sheet" },
   c_channel: bar,
   omega: bar,
@@ -64,7 +66,7 @@ export const CATEGORIES_BY_FAMILY: Record<ProductFamily, ProductCategory[]> = {
     "gypsum_board", "c_channel", "omega", "stud", "track", "hanger_rod", "vertical_hanger", "angle", "trough_angle",
     "shadow_profile", "screws", "washers", "anchors", "clips", "tape", "joint_compound", "insulation", "hatch",
   ],
-  other: ["sundry", "other"],
+  other: ["sundry", "masking_tape", "other"],
 };
 
 type ProductFields = {
@@ -146,6 +148,7 @@ export const DEFAULT_ROLE: Partial<Record<ProductCategory, string>> = {
   profile_texture: "profile",
   spray_paint: "spray_acrylic",
   crack_material: "crack_material",
+  masking_tape: "masking_tape",
   c_channel: "c_channel",
   omega: "omega",
   stud: "stud",
@@ -168,7 +171,7 @@ export function rolesFor(category: ProductCategory): string[] {
   if (category === "gypsum_board") return ["board_normal", "board_moisture", "board_fire"];
   if (category === "screws") return ["board_screws", "angle_screws"];
   if (category === "hatch") return ["hatch_30x30", "hatch_40x40", "hatch_50x50", "hatch_60x60", "hatch_60x120"];
-  if (category === "sundry") return ["sandpaper", "floor_nylon", "masking_tape"];
+  if (category === "sundry") return ["sandpaper", "floor_nylon"];
   const r = DEFAULT_ROLE[category];
   return r ? [r] : [];
 }

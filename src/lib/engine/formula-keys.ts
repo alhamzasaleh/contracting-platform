@@ -33,7 +33,8 @@ export const FORMULA_KEYS: Record<string, string> = {
   "area × coats ÷ (coverage per pack ÷ pack size × surface factor) × (1 + waste) → cheapest packs": "paint",
   "putty m²-coats ÷ coverage per pack": "sandpaper",
   "≈ ceiling area ÷ roll area": "nylon",
-  "painted m² ÷ m² per roll": "maskTape",
+  "painted m² ÷ m² per roll": "maskTape", // quote versions saved before Dec 2026
+  "painted m² × tape m per m² ÷ roll length": "maskTapeLength",
   "painted m² × cost per m²": "consumables",
   "façade m² × cost per m²": "protection",
   "crack m ÷ m per pack": "cracks",

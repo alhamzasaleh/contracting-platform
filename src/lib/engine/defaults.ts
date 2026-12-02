@@ -59,7 +59,8 @@ export const INTERIOR_PARAMS: InteriorParams = {
   wastePercent: 5,
   sandpaper: { coveragePerCoat: 150, price: 40 },
   nylon: { area: 50, price: 35 },
-  tape: { area: 60, price: 6 },
+  // masking tape by length (owner, Dec 2026): at least 20 m per 100 m² painted; a 20-yard roll = 18.3 m
+  tape: { metresPerM2: 0.2, length: 18.3, price: 6 },
   consumablesPerM2: 0.5,
   crackMaterial: { metresPerPack: 20, price: 25 },
   labour: { wallsFull: 12, ceilingsFull: 14, repaint: 7, decorativeExtra: 15, cracksPerM: 5 },

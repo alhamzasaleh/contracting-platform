@@ -220,7 +220,11 @@ export function buildEngineConfig(data: CatalogueData, opts: { gypsumBrand?: str
     wastePercent: rate("interior.wastePercent", I.wastePercent),
     sandpaper: { coveragePerCoat: contents("sandpaper", I.sandpaper.coveragePerCoat), price: packOf("sandpaper", { size: 1, price: I.sandpaper.price }).price },
     nylon: { area: contents("floor_nylon", I.nylon.area), price: packOf("floor_nylon", { size: 1, price: I.nylon.price }).price },
-    tape: { area: contents("masking_tape", I.tape.area), price: packOf("masking_tape", { size: 1, price: I.tape.price }).price },
+    tape: {
+      metresPerM2: rate("interior.maskingTapePerM2", I.tape.metresPerM2),
+      length: contents("masking_tape", I.tape.length),
+      price: packOf("masking_tape", { size: I.tape.length, price: I.tape.price }).price,
+    },
     consumablesPerM2: rate("interior.consumablesPerM2", I.consumablesPerM2),
     crackMaterial: { metresPerPack: contents("crack_material", I.crackMaterial.metresPerPack), price: packOf("crack_material", { size: 1, price: I.crackMaterial.price }).price },
     labour: {
@@ -327,6 +331,7 @@ export function defaultRates(): Record<string, number> {
     "interior.coats.wallPutty": I.coats.wallPutty, "interior.coats.ceilingPutty": I.coats.ceilingPutty, "interior.coats.primer": I.coats.primer,
     "interior.coats.wallFinish": I.coats.wallFinish, "interior.coats.ceilingPaint": I.coats.ceilingPaint, "interior.coats.moisture": I.coats.moisture,
     "interior.repaintSpotPercent": I.repaintSpotPercent, "interior.wastePercent": I.wastePercent, "interior.consumablesPerM2": I.consumablesPerM2,
+    "interior.maskingTapePerM2": I.tape.metresPerM2,
     "interior.productivity": 120,
     "exterior.coats.primer": E.coats.primer, "exterior.coats.putty": E.coats.putty, "exterior.coats.finish": E.coats.finish,
     "exterior.wastePercent": E.wastePercent, "exterior.sprayWastePercent": E.sprayWastePercent, "exterior.scaffoldPerDay": E.scaffoldPerDay,

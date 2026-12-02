@@ -190,7 +190,10 @@ describe("golden — interior paint (A.7)", () => {
   it("adds sundries and labour", () => {
     expect(cost(r, "sandpaper")).toBe(400);
     expect(cost(r, "nylon")).toBe(175);
-    expect(cost(r, "masking_tape")).toBe(90);
+    // masking tape by length (owner, Dec 2026): 850 painted m² × 0.2 m = 170 m ÷ 18.3 m per roll → 10 rolls
+    expect(cost(r, "masking_tape")).toBe(60);
+    const tape = r.lines.find((l) => l.key === "masking_tape")!;
+    expect(tape).toMatchObject({ need: 170, needUnit: "m", qty: 10, purchase: { kind: "units", count: 10, perPack: 18.3 } });
     expect(cost(r, "consumables")).toBe(425);
     expect(cost(r, "labour_walls")).toBe(7200);
     expect(cost(r, "labour_ceilings")).toBe(3500);
@@ -199,15 +202,15 @@ describe("golden — interior paint (A.7)", () => {
 
   it("prices walls and ceilings separately", () => {
     const p = priceProject([r], PRICE);
-    expect(p.materials).toBeCloseTo(7795, 6);
+    expect(p.materials).toBeCloseTo(7765, 6); // masking tape by length: 60 (was 90)
     expect(p.labour).toBeCloseTo(11150, 6);
     const walls = p.byWorkType.find((w) => w.workType === "walls")!;
     const ceilings = p.byWorkType.find((w) => w.workType === "ceilings")!;
-    expect(walls.cost).toBeCloseTo(13629.2292, 3);
+    expect(walls.cost).toBeCloseTo(13608.0527, 3); // tape share 600/850 × 30 less
     expect(walls.pricePerM2).toBe(34);
-    expect(ceilings.cost).toBeCloseTo(5315.7708, 3);
-    expect(ceilings.pricePerM2).toBe(32);
-    expect(p.subtotal).toBe(28400);
+    expect(ceilings.cost).toBeCloseTo(5306.9473, 3); // tape share 250/850 × 30 less
+    expect(ceilings.pricePerM2).toBe(31); // 5306.95 × 1.05 ÷ 0.72 ÷ 250 = 30.96 → 31
+    expect(p.subtotal).toBe(28150); // 34 × 600 + 31 × 250
   });
 
   it("recalculates when switching brand (Al-Jazeera coverage and packs)", () => {
@@ -232,7 +235,7 @@ describe("golden — interior paint (A.7)", () => {
 
   it("applies VAT only when the company is VAT-registered", () => {
     expect(priceProject([r], { ...PRICE, vatPercent: 0 }).vat).toBe(0);
-    expect(priceProject([r], { ...PRICE, vatPercent: 15 }).vat).toBe(4260);
+    expect(priceProject([r], { ...PRICE, vatPercent: 15 }).vat).toBe(4222.5);
   });
 });
 
