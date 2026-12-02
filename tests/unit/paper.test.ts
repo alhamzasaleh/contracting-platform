@@ -52,7 +52,7 @@ describe("the A4 minimum height knows every document's width (review, Dec 2026)"
   it("each document's max width has its --doc-max rule", () => {
     const caps = new Set<string>();
     for (const f of files("src/components")) {
-      for (const m of readFileSync(f, "utf8").matchAll(/<article\b[^>]*\bbg-white\b[^>]*/g)) {
+      for (const m of readFileSync(f, "utf8").matchAll(/<article\b[^>]*\bbg-white\b[^>]*|const ARTICLE = "[^"]*\bbg-white\b[^"]*"/g)) {
         for (const w of m[0].matchAll(/\bmax-w-\[(\d+)px\]/g)) caps.add(w[1]);
         expect(/\bmax-w-(?!\[\d+px\]|none)/.test(m[0].replace(/print:max-w-\S+/g, "")), `${f}: a max width the A4 rule can't read`).toBe(false);
       }

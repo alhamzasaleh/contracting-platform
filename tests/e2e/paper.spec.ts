@@ -96,8 +96,8 @@ test("print: A4 pages, no sheet shape forced on them", async ({ page }) => {
   const pageSize = await page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).some((r) => r instanceof CSSPageRule && /A4/i.test(r.style.getPropertyValue("size"))));
   expect(pageSize).toBe(true);
   await page.emulateMedia({ media: "print" });
-  const ar = await page.locator(".paper-sheet article").first().evaluate((el) => getComputedStyle(el).aspectRatio);
-  expect(ar).toBe("auto");
+  const shape = await page.locator(".paper-sheet article").first().evaluate((el) => ({ ar: getComputedStyle(el).aspectRatio, minH: getComputedStyle(el).minHeight }));
+  expect(shape).toEqual({ ar: "auto", minH: "0px" });
 });
 
 /** A document longer than one A4 sheet grows (like more pages) — never cut off at the sheet's height. */
