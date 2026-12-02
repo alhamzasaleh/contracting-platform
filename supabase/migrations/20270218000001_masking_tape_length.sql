@@ -32,16 +32,19 @@ with lines as (
   returning id
 ), prods as (
   update public.products p
-     set category = 'masking_tape', contents_per_pack = 18.3, purchase_unit = 'roll'
+     set category = 'masking_tape', contents_per_pack = 18.3, purchase_unit = 'roll',
+         name = case when p.name = 'شريط لاصق (≈60 م²)' then 'شريط لاصق 18.3 م' else p.name end
     from lines
    where p.equivalence_group_id = lines.id and p.category = 'sundry'
   returning p.id
 )
+-- only rolls that named no size of their own (a pack labelled with another length keeps it for the
+-- owner to review on the material page — its price is that roll's)
 update public.product_packs k
-   set size = 18.3,
-       label = case when k.label is null or k.label in ('لفة', 'roll') then 'لفة 18.3 م' else k.label end
+   set size = 18.3, label = 'لفة 18.3 م'
   from prods
- where k.product_id = prods.id;
+ where k.product_id = prods.id and (k.label is null or k.label in ('لفة', 'roll'))
+   and not exists (select 1 from public.product_packs o where o.product_id = k.product_id and o.size = 18.3);
 
 -- the new rate for every organization that has the engine's rates
 insert into public.consumption_rates (organization_id, section, sort_order, key, value, unit, label)
