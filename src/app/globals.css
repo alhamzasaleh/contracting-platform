@@ -395,7 +395,15 @@
   .paper-sheet { container-type: inline-size; }
   /* the article may be narrower than the sheet (its own max-width, e.g. 820 px in a 944 px column):
      the ratio follows the article's width = min(sheet, its cap) */
-  .paper-sheet article { --doc-w: min(100cqw, var(--doc-max, 100cqw)); min-height: calc(var(--doc-w) * 297 / 210); align-content: start; }
+  /* while the sheet is laid out at its fixed width (and scaled with zoom) the basis is that width in
+     px — Safari's non-standard zoom never meets container units; cqw only when the sheet is 100 % wide */
+  .paper-sheet { --sheet-w: 100cqw; }
+  .paper-sheet[data-w="760"] { --sheet-w: 760px; }
+  .paper-sheet[data-w="1000"] { --sheet-w: 1000px; }
+  .paper-sheet[data-w="560"] { --sheet-w: 560px; }
+  @media (min-width: 1024px) { .paper-sheet:not([style*="zoom"]) { --sheet-w: 100cqw; } }
+  @supports not (zoom: 1) { .paper-sheet { --sheet-w: 100cqw; } }
+  .paper-sheet article { --doc-w: min(var(--sheet-w), var(--doc-max, var(--sheet-w))); min-height: calc(var(--doc-w) * 297 / 210); align-content: start; }
   .paper-sheet[data-landscape] article { min-height: calc(var(--doc-w) * 210 / 297); }
   .paper-sheet article.max-w-\[820px\] { --doc-max: 820px; }
   .paper-sheet article.max-w-\[1000px\] { --doc-max: 1000px; }
