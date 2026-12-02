@@ -1,3 +1,4 @@
+import { roomFromRow } from "@/lib/survey/shape";
 import "server-only";
 import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
 import { compareSuppliers } from "@/lib/data/supplier-prices";
@@ -67,11 +68,7 @@ async function surveySource(supabase: Awaited<ReturnType<typeof createClient>>, 
     supabase.from("survey_rooms").select("*").eq("survey_id", survey.id).order("sort_order"),
     supabase.from("clients").select("id, number, name, phone, city").eq("id", survey.client_id).maybeSingle(),
   ]);
-  const list: SurveyRoom[] = (rooms ?? []).map((r) => ({
-    id: r.id, name: r.name, unit_label: r.unit_label, length_m: n(r.length_m), width_m: n(r.width_m), height_m: n(r.height_m),
-    openings_m2: n(r.openings_m2), gypsum_ceiling: r.gypsum_ceiling, ceiling_board: r.ceiling_board, paint_walls: r.paint_walls,
-    paint_ceiling: r.paint_ceiling, wall_zone: r.wall_zone, c_along: r.c_along ?? null,
-  }));
+  const list: SurveyRoom[] = (rooms ?? []).map((r) => roomFromRow(r));
   const q = surveyQuantities(kind, survey.mode, list, (survey.totals ?? {}) as SurveyTotals);
   return { survey: { id: survey.id, number: survey.number, title: survey.title, mode: survey.mode }, client: client!, quantities: q, gaps: surveyGaps(kind, q) };
 }

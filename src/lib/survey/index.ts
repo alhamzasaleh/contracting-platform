@@ -6,6 +6,7 @@
  * entered as totals. In "total" mode every area is a total.
  */
 import { EMPTY_QUANTITIES, type Quantities, type ServiceKind } from "@/lib/pricing";
+import { mainArea, roomArea, roomEdges, roomPerimeter as shapePerimeter, type RoomPart } from "@/lib/survey/shape";
 
 export type BoardType = "normal" | "moisture" | "fire";
 export type WallZone = "normal" | "wet" | "decorative";
@@ -25,6 +26,11 @@ export type SurveyRoom = {
   wall_zone: WallZone;
   /** C channels along the length / width; null / missing = automatic (cheaper way) */
   c_along?: "length" | "width" | null;
+  /** the room's shape beyond its main rectangle (owner, Dec 2026 — `src/lib/survey/shape.ts`) */
+  parts?: RoomPart[];
+  open_m?: number;
+  area_m2?: number | null;
+  perimeter_m?: number | null;
 };
 
 /** Totals entered directly (always used for what rooms don't cover). */
@@ -32,8 +38,10 @@ export type SurveyTotals = Partial<Omit<Quantities, "gypsumRooms" | "framing">>;
 
 export type SurveyMode = "total" | "rooms";
 
-export const roomCeiling = (r: SurveyRoom) => r.length_m * r.width_m;
-export const roomPerimeter = (r: SurveyRoom) => 2 * (r.length_m + r.width_m);
+/** Ceiling / floor area of the room's whole shape. */
+export const roomCeiling = (r: SurveyRoom) => roomArea(r);
+/** Wall length around the room: open sides and the sides its parts join on are no walls. */
+export const roomPerimeter = (r: SurveyRoom) => shapePerimeter(r);
 /** Wall area = perimeter × height − openings (never below zero). */
 export const roomWalls = (r: SurveyRoom) => Math.max(0, roomPerimeter(r) * r.height_m - r.openings_m2);
 
@@ -50,7 +58,19 @@ export function surveyQuantities(kind: ServiceKind, mode: SurveyMode, rooms: Sur
     q.ceilMoisture = round2(g.filter((r) => r.ceiling_board === "moisture").reduce((s, r) => s + roomCeiling(r), 0));
     q.ceilFire = round2(g.filter((r) => r.ceiling_board === "fire").reduce((s, r) => s + roomCeiling(r), 0));
     // real dimensions → metal runs per room, real perimeters (A.4)
-    q.gypsumRooms = g.map((r) => ({ id: r.id, name: r.name, L: r.length_m, W: r.width_m, boardType: r.ceiling_board, ...(r.c_along ? { cAlong: r.c_along } : {}), ...(r.unit_label ? { unit: r.unit_label } : {}) }));
+    // each added part is laid as its own grid; the edge angle follows the room's outline
+    q.gypsumRooms = g.flatMap((r) => {
+      const edges = roomEdges(r);
+      const unit = r.unit_label ? { unit: r.unit_label } : {};
+      const adds = (r.parts ?? []).filter((p) => p.kind === "add");
+      const shaped = adds.length > 0 || (r.parts ?? []).length > 0 || (r.open_m ?? 0) > 0 || r.area_m2 != null || r.perimeter_m != null;
+      // the owner's own area: the main rectangle takes what the parts don't
+      const area = r.area_m2 != null ? Math.max(0, r.area_m2 - adds.reduce((s, p) => s + p.length * p.width, 0)) : mainArea(r);
+      return [
+        { id: r.id, name: r.name, L: r.length_m, W: r.width_m, boardType: r.ceiling_board, ...(r.c_along ? { cAlong: r.c_along } : {}), ...unit, ...(shaped ? { area, edges: edges.main } : {}) },
+        ...adds.map((p, i) => ({ id: `${r.id}~${i + 1}`, name: `${r.name} +${i + 1}`, L: Math.max(p.length, p.width), W: Math.min(p.length, p.width), boardType: r.ceiling_board, ...unit, edges: edges.parts[i]?.edges ?? [] })),
+      ];
+    });
   }
   if (kind === "interior") {
     const walls = rooms.filter((r) => r.paint_walls);

@@ -1,3 +1,4 @@
+import { roomFromRow } from "@/lib/survey/shape";
 import "server-only";
 import { loadClientThread } from "@/lib/data/inbox";
 import { loadMarketerChoices, type MarketerChoice } from "@/lib/data/marketers";
@@ -211,21 +212,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
     survey: { ...survey, totals: (survey.totals ?? {}) as SurveyTotals, facades: (survey.facades ?? null) as Facade[] | null },
     client,
     request,
-    rooms: (rooms ?? []).map((r) => ({
-      id: r.id,
-      name: r.name,
-      unit_label: r.unit_label,
-      length_m: n(r.length_m),
-      width_m: n(r.width_m),
-      height_m: n(r.height_m),
-      openings_m2: n(r.openings_m2),
-      gypsum_ceiling: r.gypsum_ceiling,
-      ceiling_board: r.ceiling_board,
-      c_along: r.c_along ?? null,
-      paint_walls: r.paint_walls,
-      paint_ceiling: r.paint_ceiling,
-      wall_zone: r.wall_zone,
-    })),
+    rooms: (rooms ?? []).map((r) => roomFromRow(r)),
     canDelete: owner,
     project: project.find((c) => c.status === "accepted")?.number ?? null,
     sentContract: project.find((c) => c.status === "sent")?.number ?? null,

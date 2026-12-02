@@ -56,7 +56,12 @@ export type GypsumParams = {
 
 import type { FramingRoom, GypsumFraming } from "./framing";
 
-export type CeilingRoom = { id: string; name: string; L: number; W: number; boardType: BoardType; zone?: string; cAlong?: "length" | "width"; unit?: string | null };
+export type CeilingRoom = {
+  id: string; name: string; L: number; W: number; boardType: BoardType; zone?: string; cAlong?: "length" | "width"; unit?: string | null;
+  /** a shaped room (owner, Dec 2026): its board area when not L × W (cut corners), and its wall segments for the edge angle (open sides and joins left out) */
+  area?: number;
+  edges?: number[];
+};
 
 /**
  * Grid lines across a span (owner, Nov 2026): channels and omegas are a square grid at one spacing;
@@ -194,17 +199,18 @@ export function computeGypsum(input: GypsumInput, cat: GypsumCatalogue, p: Gypsu
 
   if (measured) {
     for (const r of rooms) {
-      const area = r.L * r.W;
+      const area = r.area ?? r.L * r.W;
       ceilingArea += area;
       areaByType[r.boardType] += area;
-      perimeter += 2 * (r.L + r.W);
+      const edges = r.edges ?? [r.L, r.L, r.W, r.W];
+      perimeter += edges.reduce((s, x) => s + x, 0);
       const g = ceilingLayout(r, p, cat);
       layouts.push({ id: r.id, name: r.name, unit: r.unit ?? null, L: r.L, W: r.W, ...g });
       for (let i = 0; i < g.channels; i++) cRuns.push(g.channelLength);
       for (let i = 0; i < g.omegas; i++) omegaRuns.push(g.omegaLength);
       hangers += g.hangers;
       clips += g.channels * g.omegas;
-      angleRuns.push(r.L, r.L, r.W, r.W);
+      angleRuns.push(...edges.filter((x) => x > 0));
     }
   } else if (input.quickAreas) {
     for (const t of ["normal", "moisture", "fire"] as BoardType[]) areaByType[t] = input.quickAreas[t] ?? 0;

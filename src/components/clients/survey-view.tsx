@@ -14,6 +14,9 @@ import { Pills } from "./pills";
 import { SurveyAiDraft } from "./survey-ai-draft";
 import { SurveyBulkRooms } from "./survey-bulk-rooms";
 import { SurveyPlanImport, type PlanReading } from "./survey-plan-import";
+import { RoomShapeEditor } from "./room-shape-editor";
+import { isShaped } from "@/lib/survey/shape";
+import { roomSize } from "@/lib/survey/plan";
 import { Badge } from "@/components/ui/badge";
 import { DECISION_TONE } from "@/lib/portal-flow";
 import { Button } from "@/components/ui/button";
@@ -81,6 +84,13 @@ export function SurveyView({
   const [meta, setMeta] = React.useState({ title: survey.title ?? "", visit_date: survey.visit_date ?? "", visit_time: survey.visit_time?.slice(0, 5) ?? "", notes: survey.notes ?? "" });
   const [dirty, setDirty] = React.useState(false);
   const [room, setRoom] = React.useState<Partial<SurveyRoom> | null>(null);
+  // «+ تجويف 1.30 × 0.55 · ركن مقصوص · مفتوح 1.50 م»: what makes a room more than its rectangle
+  const shapeSummary = (r: SurveyRoom) =>
+    [
+      ...(r.parts ?? []).map((p) => t(p.kind === "add" ? "shapeAdd" : "shapeCut", { l: fmt.number(p.length, 2), w: fmt.number(p.width, 2) })),
+      ...((r.open_m ?? 0) > 0 ? [t("shapeOpen", { m: fmt.number(r.open_m!, 2) })] : []),
+      ...(r.area_m2 != null || r.perimeter_m != null ? [t("shapeOwn")] : []),
+    ].join(" · ");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   // re-mounts the totals inputs when the AI draft fills them
   const [totalsKey, setTotalsKey] = React.useState(0);
@@ -163,6 +173,10 @@ export function SurveyView({
                   paint_ceiling: r.paint_ceiling ?? true,
                   wall_zone: r.wall_zone ?? "normal",
                   c_along: r.gypsum_ceiling ? (r.c_along ?? null) : null,
+                  parts: r.parts ?? [],
+                  open_m: r.open_m ?? 0,
+                  area_m2: r.area_m2 ?? null,
+                  perimeter_m: r.perimeter_m ?? null,
                   sort_order: r.id ? undefined : rooms.length,
                 })),
             { onFieldErrors: setErrors, onSuccess: () => (setRoom(null), setErrors({})) },
@@ -179,10 +193,10 @@ export function SurveyView({
         </div>
         <div className="field-row grid grid-cols-3 gap-3">
           <Field id="rm-l" label={t("length")} error={fieldText(errors.length_m)}>
-            <NumberInput name="length_m" defaultValue={r.length_m ?? ""} suffix="m" />
+            <NumberInput name="length_m" defaultValue={r.length_m ?? ""} suffix="m" onChange={(e) => setRoom({ ...r, length_m: roomSize(e.currentTarget.value, 200) ?? undefined })} />
           </Field>
           <Field id="rm-w" label={t("width")} error={fieldText(errors.width_m)}>
-            <NumberInput name="width_m" defaultValue={r.width_m ?? ""} suffix="m" />
+            <NumberInput name="width_m" defaultValue={r.width_m ?? ""} suffix="m" onChange={(e) => setRoom({ ...r, width_m: roomSize(e.currentTarget.value, 200) ?? undefined })} />
           </Field>
           <Field id="rm-h" label={t("height")} error={fieldText(errors.height_m)}>
             <NumberInput name="height_m" defaultValue={r.height_m ?? 3} suffix="m" />
@@ -191,6 +205,12 @@ export function SurveyView({
         <Field id="rm-o" label={t("openings")} hint={t("openingsHint")} error={fieldText(errors.openings_m2)}>
           <NumberInput name="openings_m2" defaultValue={r.openings_m2 ?? ""} suffix="m²" />
         </Field>
+        <RoomShapeEditor
+          length={r.length_m ?? null}
+          width={r.width_m ?? null}
+          value={{ parts: r.parts ?? [], open_m: r.open_m ?? 0, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null }}
+          onChange={(v) => setRoom({ ...r, ...v })}
+        />
 
         <div className="grid gap-3 rounded-2xl bg-surface-sunken/70 p-4">
           <p className="text-[13px] font-bold">{t("appliesHere")}</p>
@@ -321,6 +341,7 @@ export function SurveyView({
                     <p className="font-latin text-[13px] text-muted-foreground" dir="ltr">
                       {fmt.number(r.length_m, 2)} × {fmt.number(r.width_m, 2)} × {fmt.number(r.height_m, 2)} m
                     </p>
+                    {isShaped(r) && <p className="text-[12px] text-muted-foreground" data-testid="room-shaped">{shapeSummary(r)}</p>}
                   </div>
                   {canManage && (
                     <div className="flex">

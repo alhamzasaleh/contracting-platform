@@ -1,4 +1,5 @@
 "use server";
+import { MAX_PARTS, roomPartSchema } from "@/lib/survey/shape";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { can, getSession } from "@/lib/auth/session";
 import type { Permission } from "@/lib/auth/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { num, optionalDate, optionalText } from "@/lib/validation/numbers";
+import { num, optionalDate, optionalNum, optionalText } from "@/lib/validation/numbers";
 import { draftSurvey, type SurveyPhoto } from "@/lib/ai/survey";
 import { rateLimit } from "@/lib/rate-limit";
 import { cleanDraft } from "@/lib/survey/ai-draft";
@@ -225,6 +226,11 @@ const roomSchema = z
     paint_ceiling: z.boolean(),
     wall_zone: z.enum(["normal", "wet", "decorative"]),
     c_along: z.enum(["length", "width"]).nullable().optional(),
+    // the room's shape (owner, Dec 2026): parts, sides open to another space, own area / perimeter
+    parts: z.array(roomPartSchema).max(MAX_PARTS).optional(),
+    open_m: optionalNum({ min: 0, max: 400 }).optional(),
+    area_m2: optionalNum({ min: 0.01, max: 40000 }).optional(),
+    perimeter_m: optionalNum({ min: 0.01, max: 4000 }).optional(),
     sort_order: z.number().int().min(0).max(10000).optional(),
   })
   .strict();
@@ -234,7 +240,8 @@ export async function saveRoom(input: unknown): Promise<ActionResult> {
   if (!isCtx(ctx)) return ctx;
   const parsed = roomSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const { id: roomId, ...data } = parsed.data;
+  const { id: roomId, open_m, ...rest } = parsed.data;
+  const data = { ...rest, ...(open_m !== undefined ? { open_m: open_m ?? 0 } : {}) };
   const { error } = roomId
     ? await ctx.supabase.from("survey_rooms").update(data).eq("id", roomId).eq("organization_id", ctx.orgId)
     : await ctx.supabase.from("survey_rooms").insert({ ...data, organization_id: ctx.orgId });

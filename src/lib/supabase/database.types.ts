@@ -485,6 +485,11 @@ export type SurveyRoomRow = OrgRow & Upd & {
   sort_order: number;
   /** C channels along the length / width; null = automatic (cheaper way) */
   c_along: "length" | "width" | null;
+  /** the room's shape beyond its main rectangle (owner, Dec 2026): [{kind, length, width, open}] */
+  parts: { kind: "add" | "cut"; length: number; width: number; open: number }[];
+  open_m: number;
+  area_m2: number | null;
+  perimeter_m: number | null;
 };
 export type QuoteStatus = "draft" | "pending_approval" | "issued" | "accepted" | "rejected" | "expired";
 export type QuoteOption = { version: number; label: string };
