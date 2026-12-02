@@ -154,7 +154,7 @@ export function SupplierQuoteImport({
   // offered only where the row has none yet (a new pack's row too), never overwriting
   const canLearn = (r: Row) => !!r.productName && (r.pack === NEW ? !!r.newPack && !r.newPack.named : !!r.pack && !packs.find((k) => k.pack_id === r.pack)?.trade_name);
   const learnsName = (r: Row) => canLearn(r) && !!r.learn;
-  const packKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? r.newPack.newBrand ?? ""}:${r.newPack.size}` : r.pack);
+  const packKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? (r.newPack.newBrand ? nameKey(r.newPack.newBrand) : "")}:${r.newPack.size}` : r.pack);
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
   const vatSwitch = rows.some((r) => r.vat !== true && !r.perMeasure);
@@ -375,6 +375,11 @@ export function SupplierQuoteImport({
                           </Field>
                         </div>}
                         {r.pack === NEW && r.newPack && <p className="ps-7 text-[12px] text-muted-foreground">{t(r.newPack.newBrand ? "sqNewBrandHint" : "sqNewPackHint")}</p>}
+                        {r.pack === NEW && r.newPack?.sizeDiffers && (
+                          <p className="ps-7 text-[12px] text-warning" data-testid="quote-size-differs">
+                            {t("sqSizeDiffers", { size: `${fmt.number(r.newPack.size, Number.isInteger(r.newPack.size) ? 0 : 2)} ${unitText(r.newPack.unit)}` })}
+                          </p>
+                        )}
                         {r.pack && !r.perMeasure && canLearn(r) && (
                           <label className="flex items-center gap-2 ps-7 text-[12px] text-muted-foreground" data-testid="quote-trade-name">
                             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={!!r.learn} onChange={(e) => set(r.key, { learn: e.target.checked })} />

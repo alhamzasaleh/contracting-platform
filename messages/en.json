@@ -776,7 +776,8 @@
     "sqKnown": "Known",
     "sqNewBrand": "＋ New brand: {brand} — {line} · {size}",
     "sqNewBrandBadge": "New brand",
-    "sqNewBrandHint": "A brand not on file — added under the same material with its pack and price when you approve"
+    "sqNewBrandHint": "A brand not on file — added under the same material with its pack and price when you approve",
+    "sqSizeDiffers": "This material is counted as «{size}» per pack, not by its length or width — check before approving"
   },
   "units": {
     "m2": "m²",

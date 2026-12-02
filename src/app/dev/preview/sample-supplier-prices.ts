@@ -257,7 +257,7 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
     { packId: "k-prof-z", how: "trade", choices: ["k-prof-z", "k-prof-j"] },
     { packId: null, how: null, choices: ["k-xp-z"], newPack: { groupId: "g-xp", line: "أساس خارجي", productId: "p-xp-z", brandId: "b-z", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L" } },
     // BLUE BIRD isn't on file: offered as a new brand on «شريط لاصق», the roll in metric units (owner, Dec 2026)
-    { packId: null, how: null, choices: ["k-tape"], newPack: { groupId: "g-tape", line: "شريط لاصق", productId: null, brandId: null, brand: "BLUE BIRD", newBrand: "BLUE BIRD", size: 60, unit: "roll", label: "لفة 18.3 م × 5.1 سم" } },
+    { packId: null, how: null, choices: ["k-tape"], newPack: { groupId: "g-tape", line: "شريط لاصق", productId: null, brandId: null, brand: "BLUE BIRD", newBrand: "BLUE BIRD", size: 60, unit: "roll", label: "لفة 18.3 م × 5.1 سم", sizeDiffers: true } },
     { packId: "k-prof-z", how: "trade", choices: ["k-prof-z", "k-prof-j"] },
     { packId: "k-xp-z", how: "ai", choices: ["k-xp-z"], confidence: "high", unitMismatch: true },
   ],

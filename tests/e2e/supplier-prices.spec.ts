@@ -187,6 +187,8 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   // BLUE BIRD 20 YARDS 2 IN: a new brand on «شريط لاصق», the roll in metres / cm — not «بدون ماركة»
   await expect(lines.nth(2).getByText("ماركة جديدة", { exact: true })).toBeVisible();
   await expect(lines.nth(2).getByRole("combobox").locator("option:checked")).toHaveText(/ماركة جديدة: BLUE BIRD — شريط لاصق · لفة 18.3 م × 5.1 سم/);
+  // the tape is still counted by coverage per roll: said, never hidden behind the label
+  await expect(lines.nth(2).getByTestId("quote-size-differs")).toBeVisible();
   await lines.nth(1).getByRole("checkbox").first().check();
   await expect(dialog.getByRole("button", { name: "اعتماد 2 من الأسعار" })).toBeEnabled();
   // no name, no new supplier

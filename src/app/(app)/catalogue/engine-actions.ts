@@ -13,7 +13,7 @@ import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
-import { aliasKey, catalogueForAi, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { aliasKey, brandWords, catalogueForAi, cleanBrandName, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { nameKey } from "@/lib/purchases";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
@@ -675,7 +675,7 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     ...l,
     ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null, brand: l.line_brand ?? null, label: l.pack_label ?? null },
   }));
-  const matches = matchQuoteLines(lines, { aliases: aliases ?? [], packs, brands: brands ?? [], documentBrand: draft.document_brand ?? null });
+  const matches = matchQuoteLines(lines, { aliases: aliases ?? [], packs, brands: brands ?? [], documentBrand: draft.document_brand ?? null, supplierName: supplier?.name ?? draft.supplier_name ?? null });
   return { ok: true, data: { path, draft, matches, supplier } };
 }
 
@@ -685,6 +685,16 @@ async function findQuoteSupplier(supabase: Awaited<ReturnType<typeof createClien
   const all = data ?? [];
   const hit = id ? all.find((x) => x.id === id) : existingSupplier(all, { vat: draft.supplier_vat ? vatDigits(draft.supplier_vat) : null, name: draft.supplier_name });
   return hit ? { id: hit.id, name: hit.name, number: hit.number ?? null, vat: hit.vat_number ?? null, active: hit.is_active } : null;
+}
+
+/** what a fixed pack's size measures (a roll's metres, a bar's length, a board's m², a box's pieces); null = not a physical size */
+function fixedSizeMeasure(spec: (typeof CATEGORY_SPEC)[keyof typeof CATEGORY_SPEC] | undefined): PackRef["sizeMeasure"] {
+  if (!spec) return null;
+  if (spec.kind === "bar") return "m";
+  if (spec.kind === "board") return "m2";
+  if (spec.kind === "unit") return "pcs";
+  if (spec.kind === "contents") return spec.contents === "pieces" ? "pcs" : spec.contents === "metres" ? "m" : spec.contents === "kg" ? "kg" : null;
+  return null;
 }
 
 /** every pack with its line / brand names (matching and the review's pick list) */
@@ -708,6 +718,7 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
       groupId: g?.id, productId: p.id, brandId: p.brand_id ?? null, tradeName: p.trade_name ?? null,
       // paint, putty, primer…: sold by coverage, so a new pack size can be added; bars / boards / boxes keep the line's size
       freeSize: !!g?.category && CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]?.kind === "coverage",
+      sizeMeasure: g?.category ? fixedSizeMeasure(CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]) : null,
       unit: g?.purchase_unit ?? p.purchase_unit ?? null,
       specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
     }];
@@ -775,7 +786,18 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   if (v.quote_date > today) return { ok: false, error: "invalid", fieldErrors: { quote_date: "futureDate" } };
   if (v.valid_until && v.valid_until < v.quote_date) return { ok: false, error: "invalid", fieldErrors: { valid_until: "beforeQuote" } };
   if (v.path && !v.path.startsWith(`${ctx.orgId}/`)) return { ok: false, error: "invalid" };
-  const newKey = (n: { group_id: string; brand_id: string | null; new_brand?: string | null; size: number }) => `${n.group_id}:${n.brand_id ?? (n.new_brand ? `new:${nameKey(n.new_brand)}` : "")}:${n.size}`;
+  // before anything is written: the same new pack twice (a fixed-size material's pack is one, whatever size was read),
+  // and never a new brand named like the supplier himself
+  const groupIds = [...new Set(v.lines.flatMap((l) => (l.new_pack ? [l.new_pack.group_id] : [])))];
+  const [{ data: groupRows }, { data: supplierRow }] = await Promise.all([
+    groupIds.length ? ctx.supabase.from("equivalence_groups").select("id, category").eq("organization_id", ctx.orgId).in("id", groupIds) : Promise.resolve({ data: [] as { id: string; category: string | null }[] }),
+    v.supplier_id ? ctx.supabase.from("suppliers").select("name").eq("organization_id", ctx.orgId).eq("id", v.supplier_id).maybeSingle() : Promise.resolve({ data: null as { name: string } | null }),
+  ]);
+  const coverage = new Set((groupRows ?? []).filter((g) => g.category && CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]?.kind === "coverage").map((g) => g.id));
+  const supplierKey = nameKey(supplierRow?.name ?? v.new_supplier?.name ?? "");
+  if (v.lines.some((l) => l.new_pack?.new_brand && supplierKey && (supplierKey.includes(nameKey(l.new_pack.new_brand)) || nameKey(l.new_pack.new_brand).includes(supplierKey)))) return { ok: false, error: "invalid" };
+  const newKey = (n: { group_id: string; brand_id: string | null; new_brand?: string | null; size: number }) =>
+    `${n.group_id}:${n.brand_id ?? (n.new_brand ? `new:${nameKey(n.new_brand)}` : "")}:${coverage.has(n.group_id) ? n.size : "fixed"}`;
   const keys = v.lines.map((l) => l.pack_id ?? `new:${newKey(l.new_pack!)}`);
   if (new Set(keys).size !== keys.length) return { ok: false, error: "quotePackTwice" };
   const packIds = v.lines.flatMap((l) => (l.pack_id ? [l.pack_id] : []));
@@ -881,8 +903,12 @@ async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: stri
   const fam = familyOf(line.category);
   // a brand we don't carry yet (owner, Dec 2026: «BLUE BIRD» was ignored): the one of that name, else added
   if (!n.brand_id && n.new_brand) {
+    const name = cleanBrandName(n.new_brand);
+    if (!name) return bad;
     const { data: all } = await ctx.supabase.from("brands").select("id, name").eq("organization_id", ctx.orgId);
-    const found = (all ?? []).find((b) => nameKey(b.name) === nameKey(n.new_brand!));
+    // the brand we already have under any of its names («جوتن Jotun» for «Jotun», «BlueBird» for «BLUE BIRD»)
+    const key = nameKey(name);
+    const found = (all ?? []).find((b) => nameKey(b.name) === key || brandWords(b.name).some((w) => w === key) || nameKey(b.name).replace(/\s/g, "") === key.replace(/\s/g, ""));
     if (found) n = { ...n, brand_id: found.id };
     else {
       const { data: nb, error } = await ctx.supabase.from("brands").insert({ organization_id: ctx.orgId, name: n.new_brand, families: [fam] }).select("id").single();
