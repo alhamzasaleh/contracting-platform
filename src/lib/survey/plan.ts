@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { toNumber } from "@/lib/validation/numbers";
+import { MAX_PARTS, roomArea, type RoomPart } from "@/lib/survey/shape";
 
 /**
  * Reading an architect's floor plan (CAD PDF) into survey rooms (owner, Nov 2026).
@@ -149,6 +150,9 @@ export function dimensionTokens(tokens: PlanToken[]): { v: number; x: number; y:
   return out;
 }
 
+export const PLAN_MAX_LINES = 300;
+const planLine = z.object({ at: z.number().min(-1).max(1000), from: z.number().min(-1).max(1000), to: z.number().min(-1).max(1000), length: z.number().min(0).max(1000) }).strict();
+
 /** What the sheet sends to the server, in metres from the region's top-left corner. */
 export const planSheetSchema = z
   .object({
@@ -159,6 +163,14 @@ export const planSheetSchema = z
     labels: z.array(z.object({ s: z.string().max(12), x: z.number().min(-1).max(1000), y: z.number().min(-1).max(1000) }).strict()).max(200),
     words: z.array(z.object({ s: z.string().max(40), x: z.number().min(-1).max(1000), y: z.number().min(-1).max(1000) }).strict()).max(3000),
     tiles: z.array(z.object({ x0: z.number(), y0: z.number(), x1: z.number(), y1: z.number() }).strict()).min(1).max(PLAN_MAX_TILES),
+    // the drawing's own straight lines (walls are pairs of them), in the same metres: at = x (vertical) / y (horizontal), from–to along it
+    lines: z
+      .object({
+        vertical: z.array(planLine).max(PLAN_MAX_LINES),
+        horizontal: z.array(planLine).max(PLAN_MAX_LINES),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type PlanSheet = z.infer<typeof planSheetSchema>;
@@ -169,19 +181,36 @@ export const planDraftSchema = z.object({
   rooms: z
     .array(
       z.object({
-        label: z.string().describe("The room tag exactly as printed, e.g. GF-07; for a part of an open space, the tag of the space it belongs to"),
-        name: z.string().describe("Room name in Arabic, e.g. مجلس، غرفة نوم، حمام، ردهة؛ add «(جزء 1)» for a rectangle of a split space"),
-        length_m: z.number().nullable().describe("Interior length in metres (wall face to wall face), the longer side; null if it can't be read"),
-        width_m: z.number().nullable().describe("Interior width in metres, the shorter side; null if it can't be read"),
-        open_space: z.boolean().describe("True when the room has no walls on at least one side (open-plan lobby, living, seating) — its limits are a judgement"),
-        confidence: z.enum(["high", "medium", "low"]).describe("high = both sides printed as dimensions and match the walls"),
+        label: z.string().describe("The room tag exactly as printed, e.g. GF-07 — ONE row per tag"),
+        name: z.string().describe("Room name in Arabic, e.g. مجلس، غرفة نوم، حمام، ردهة"),
+        length_m: z.number().nullable().describe("The room's main (largest) rectangle, interior length in metres wall face to wall face, the longer side; null if it can't be read"),
+        width_m: z.number().nullable().describe("The main rectangle's interior width in metres, the shorter side; null if it can't be read"),
+        parts: z
+          .array(
+            z.object({
+              kind: z.enum(["add", "cut"]).describe("add = a rectangle joined to the main one (recess, niche, wardrobe / closet niche, L leg, open dressing area, buffet niche, a corridor of the same space); cut = a corner cut at an angle"),
+              length_m: z.number().describe("add: the part's interior size along one side; cut: the first leg of the cut corner"),
+              width_m: z.number().describe("add: the part's other side; cut: the second leg"),
+              open_m: z.number().describe("add: metres of the part's side where it meets the main rectangle with NO wall between (usually that whole side); cut: 0"),
+            }),
+          )
+          .describe("What makes the room more than its main rectangle; [] for a plain rectangle"),
+        open_m: z.number().describe("Metres of this room's boundary open to ANOTHER tagged room with no wall (open-plan); 0 when walls close it"),
+        printed_area_m2: z.number().nullable().describe("The room's area when the drawing prints it (e.g. «A=24.50 m²»), else null"),
+        wall_unclear: z.boolean().describe("True when you can't tell whether some boundary of this room is a wall or open"),
+        curved: z.boolean().describe("True when the room has curved / round walls (its sizes are then a bounding rectangle)"),
+        finish: z.boolean().describe("False only for spaces never painted: lift shaft, service / duct shaft; true otherwise (stairs, closets and recesses ARE painted)"),
+        confidence: z.enum(["high", "medium", "low"]).describe("high = the sizes are printed and match the walls"),
         note: z.string().nullable().describe("Short Arabic note for the reviewer when something is uncertain, else null"),
       }),
     )
-    .describe("Every indoor room / space on this floor plan; outdoor areas (parking, garden, terrace, pool, deck, roof) excluded"),
+    .describe("Every indoor room on this floor plan, one row per tag; outdoor areas (parking, garden, terrace, pool, deck, roof) excluded"),
   conflicts: z.array(z.string()).describe("Short Arabic notes: labels printed twice, a dimension that disagrees with the walls, anything the reviewer must decide"),
 });
 export type PlanDraft = z.infer<typeof planDraftSchema>;
+
+/** Why the reviewer should look at a room (owner, Dec 2026: «only what it isn't sure of»). */
+export type PlanDoubt = "missingSize" | "notPrinted" | "wallUnclear" | "areaDiffers" | "curved" | "lowConfidence" | "sameTag" | "repeated" | "checkJoin";
 
 export type PlanRoom = {
   label: string;
@@ -189,18 +218,23 @@ export type PlanRoom = {
   unit_label: string;
   length_m: number | null;
   width_m: number | null;
-  open_space: boolean;
+  parts: RoomPart[];
+  open_m: number;
+  /** false = never painted (lift / service shaft): kept, not ticked */
+  finish: boolean;
+  curved: boolean;
   /** both sides found among the dimensions printed near the room's label */
   confirmed: boolean;
+  doubts: PlanDoubt[];
   notes: string[];
 };
 
 const num = (v: number | null | undefined, max: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= max ? Math.round(v * 100) / 100 : null);
 
 /**
- * Keep plausible numbers, mark a room «written on the plan» only when both its sides appear among
- * the printed dimensions within the room's reach of its label (same sheet, metres), and keep the
- * AI's notes. It tells the reviewer the number exists on the drawing — not that it is the right one.
+ * Keep plausible numbers, mark a room «written on the plan» only when both sides of its main
+ * rectangle appear among the printed dimensions within the room's reach of its label (same sheet,
+ * metres), and say why a room needs a look — nothing else is shown to the reviewer.
  */
 export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "words">, fallbackFloor: string): { floor: string; rooms: PlanRoom[]; conflicts: string[] } {
   const floor = d.floor_name.trim().slice(0, 60) || fallbackFloor;
@@ -212,26 +246,60 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
     return (v: number) => dims.some((dm) => Math.abs(dm.v - v) <= 0.025 && at.some((a) => Math.hypot(a.x - dm.x, a.y - dm.y) <= reach));
   };
   const known = new Set(sheet.labels.map((l) => l.s));
-  const rooms = d.rooms.slice(0, 120).map((r, i): PlanRoom => {
+  const list = d.rooms.slice(0, 120);
+  const tagCount = new Map<string, number>();
+  for (const r of list) tagCount.set(r.label.trim(), (tagCount.get(r.label.trim()) ?? 0) + 1);
+  const rooms = list.map((r, i): PlanRoom => {
     const a = num(r.length_m, 60);
     const b = num(r.width_m, 60);
     const [length_m, width_m] = a != null && b != null && b > a ? [b, a] : [a, b];
     const label = r.label.trim().slice(0, 12);
-    const confirmed =
-      length_m != null && width_m != null && known.has(label) && !r.open_space &&
-      ((printed) => printed(length_m) && printed(width_m))(near(label, Math.hypot(length_m, width_m) / 2 + 1));
+    const parts: RoomPart[] = (r.parts ?? []).slice(0, MAX_PARTS).flatMap((p) => {
+      const l = num(p.length_m, 60);
+      const w = num(p.width_m, 60);
+      if (l == null || w == null) return [];
+      return [{ kind: p.kind, length: l, width: w, open: p.kind === "add" ? Math.min(Math.max(0, num(p.open_m, 60) ?? 0), Math.max(l, w)) : 0 }];
+    });
+    const confirmed = length_m != null && width_m != null && known.has(label) && ((printed) => printed(length_m) && printed(width_m))(near(label, Math.hypot(length_m, width_m) / 2 + 1));
+    const doubts: PlanDoubt[] = [];
+    if (length_m == null || width_m == null) doubts.push("missingSize");
+    else if (!confirmed) doubts.push("notPrinted");
+    if (r.wall_unclear) doubts.push("wallUnclear");
+    if (r.curved) doubts.push("curved");
+    const printed = num(r.printed_area_m2, 2000);
+    if (printed != null && length_m != null && width_m != null) {
+      const area = roomArea({ length_m, width_m, parts });
+      if (Math.abs(area - printed) / printed > 0.1) doubts.push("areaDiffers");
+    }
+    if (r.confidence === "low") doubts.push("lowConfidence");
+    if ((tagCount.get(r.label.trim()) ?? 0) > 1) doubts.push("sameTag");
     const notes = [r.note?.trim().slice(0, 200)].filter((x): x is string => !!x);
-    return { label, name: r.name.trim().slice(0, 60) || `${floor} ${i + 1}`, unit_label: floor, length_m, width_m, open_space: r.open_space, confirmed, notes };
+    return {
+      label, name: r.name.trim().slice(0, 60) || `${floor} ${i + 1}`, unit_label: floor, length_m, width_m, parts,
+      open_m: Math.min(400, Math.max(0, num(r.open_m, 400) ?? 0)), finish: r.finish !== false, curved: !!r.curved, confirmed, doubts, notes,
+    };
   });
   return { floor, rooms, conflicts: d.conflicts.slice(0, 20).map((c) => c.slice(0, 200)) };
 }
 
+/**
+ * The reviewer joins a row into its room (owner: «زر دمج»): the row becomes an added part. Where it
+ * joins is unknown, so its shorter side is taken as the open one and the room is marked to check it.
+ */
+export function mergeInto<T extends PlanRoom>(room: T, row: PlanRoom): T {
+  const l = row.length_m;
+  const w = row.width_m;
+  const part = l != null && w != null ? [{ kind: "add" as const, length: l, width: w, open: Math.min(l, w) }] : [];
+  const rest = room.doubts.filter((x) => x !== "sameTag");
+  return { ...room, parts: [...room.parts, ...part, ...row.parts.filter((p) => p.kind === "add")].slice(0, MAX_PARTS), doubts: rest.includes("checkJoin") ? rest : [...rest, "checkJoin"] };
+}
+
 /** A label read on two sheets (the same room drawn twice): every copy after the first is flagged and left unticked. */
-export function markRepeats<T extends { label: string }>(sheets: T[][]): (T & { repeated: boolean })[][] {
+export function markRepeats<T extends { label: string; doubts?: PlanDoubt[] }>(sheets: T[][]): (T & { repeated: boolean })[][] {
   const seen = new Set<string>();
   return sheets.map((rooms) => {
     const here = new Set<string>();
-    const out = rooms.map((r) => ({ ...r, repeated: seen.has(r.label) }));
+    const out = rooms.map((r) => (seen.has(r.label) ? { ...r, repeated: true, ...(r.doubts ? { doubts: [...r.doubts, "repeated" as const] } : {}) } : { ...r, repeated: false }));
     for (const r of rooms) here.add(r.label);
     for (const l of here) seen.add(l);
     return out;

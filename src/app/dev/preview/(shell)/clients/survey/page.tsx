@@ -1,4 +1,5 @@
 import { SurveyView } from "@/components/clients/survey-view";
+import type { PlanDoubt } from "@/lib/survey/plan";
 import { SAMPLE_SURVEY, SAMPLE_FACADES } from "../../../sample-clients";
 import { previewMapLink, previewNoop, previewPlace } from "../../../preview-actions";
 
@@ -16,10 +17,13 @@ export default function P() {
           floor: "الدور الأرضي",
           conflicts: ["جدول التشطيبات يذكر GF-01 و GF-02 و GF-04 وهي غير موجودة في المسقط"],
           rooms: [
-            { label: "GF-07", name: "مجلس", unit_label: "الدور الأرضي", length_m: 6.2, width_m: 4.5, open_space: false, confirmed: true, notes: [] },
-            { label: "GF-06", name: "غرفة طعام", unit_label: "الدور الأرضي", length_m: 4.9, width_m: 4.6, open_space: false, confirmed: true, notes: [] },
-            { label: "GF-11", name: "ردهة وجلسة العائلة (جزء 1)", unit_label: "الدور الأرضي", length_m: 8.1, width_m: 3, open_space: true, confirmed: false, notes: ["الحد العلوي عند خط الدرج"] },
-            { label: "GF-19", name: "مطبخ خارجي", unit_label: "الدور الأرضي", length_m: 4.02, width_m: 3.7, open_space: false, confirmed: false, notes: ["العمق 4.02 أو 4.71"] },
+            { label: "GF-07", name: "مجلس", unit_label: "الدور الأرضي", length_m: 6.2, width_m: 4.5, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
+            { label: "GF-06", name: "غرفة طعام", unit_label: "الدور الأرضي", length_m: 4.9, width_m: 4.6, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
+            // an open-plan family area with its corridor as one room (owner, Dec 2026)
+            { label: "GF-11", name: "ردهة وجلسة العائلة", unit_label: "الدور الأرضي", length_m: 8.1, width_m: 3, confirmed: false, parts: [{ kind: "add" as const, length: 3.5, width: 1.8, open: 1.8 }], open_m: 2.4, finish: true, curved: false, doubts: ["wallUnclear"] as PlanDoubt[], notes: ["الحد العلوي عند خط الدرج"] },
+            { label: "GF-03", name: "مغسلة", unit_label: "الدور الأرضي", length_m: 1.9, width_m: 1.7, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: ["sameTag"] as PlanDoubt[], notes: [] as string[] },
+            { label: "GF-03", name: "حمام", unit_label: "الدور الأرضي", length_m: 1.8, width_m: 1.7, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: ["sameTag"] as PlanDoubt[], notes: [] as string[] },
+            { label: "GF-09", name: "مصعد", unit_label: "الدور الأرضي", length_m: 1.6, width_m: 1.6, confirmed: true, parts: [], open_m: 0, finish: false, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
           ],
         },
         {
@@ -27,9 +31,11 @@ export default function P() {
           floor: "الدور الأول",
           conflicts: [],
           rooms: [
-            { label: "F1-17", name: "غرفة النوم الرئيسية", unit_label: "الدور الأول", length_m: 7.5, width_m: 5.72, open_space: false, confirmed: true, notes: [] },
-            { label: "GF-07", name: "مجلس", unit_label: "الدور الأول", length_m: 6.2, width_m: 4.5, open_space: false, confirmed: true, notes: [] },
-            { label: "F1-04", name: "صالة", unit_label: "الدور الأول", length_m: 4.7, width_m: null, open_space: true, confirmed: false, notes: ["العرض لحد صندوق الدرج 4.30 أو 4.70"] },
+            // the bedroom with its closet recess: one room, sure of it
+            { label: "F1-08", name: "غرفة نوم", unit_label: "الدور الأول", length_m: 4.4, width_m: 3.9, confirmed: true, parts: [{ kind: "add" as const, length: 1.3, width: 0.55, open: 1.3 }], open_m: 0, finish: true, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
+            { label: "F1-17", name: "غرفة النوم الرئيسية", unit_label: "الدور الأول", length_m: 7.5, width_m: 5.72, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
+            { label: "GF-07", name: "مجلس", unit_label: "الدور الأول", length_m: 6.2, width_m: 4.5, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: ["repeated"] as PlanDoubt[], notes: [] as string[] },
+            { label: "F1-04", name: "صالة", unit_label: "الدور الأول", length_m: 4.7, width_m: null, confirmed: false, parts: [], open_m: 0, finish: true, curved: true, doubts: ["missingSize", "curved"] as PlanDoubt[], notes: ["الجدار الشمالي منحني"] },
           ],
         },
       ]}

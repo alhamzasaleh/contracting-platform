@@ -13,11 +13,14 @@ import { Field } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
-import { markRepeats, planRoomName, roomSize, PLAN_MAX_BYTES, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
+import { markRepeats, mergeInto, planRoomName, roomSize, PLAN_MAX_BYTES, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
+import { roomArea, roomPerimeter } from "@/lib/survey/shape";
+import { RoomShapeEditor } from "./room-shape-editor";
+import { RoomSketch } from "./room-sketch";
 import { cn } from "@/lib/utils";
 
 export type PlanReading = ReturnType<typeof cleanPlanDraft>;
-type Row = PlanRoom & { repeated: boolean; pick: boolean; saved?: boolean };
+type Row = PlanRoom & { key: number; repeated: boolean; pick: boolean; saved?: boolean; area_m2?: number | null; perimeter_m?: number | null; /** the reviewer opened a room the AI was sure of */ editing?: boolean };
 type Floor = { floor: string; page: number; height: number | null; rows: Row[]; conflicts: string[] };
 type Found = { page: number; title: string; rooms: number; pick: boolean };
 type Step = { kind: "file" } | { kind: "sheets"; found: Found[]; pages: number } | { kind: "review"; floors: Floor[]; failed: number[] };
@@ -71,7 +74,8 @@ export function SurveyPlanImport({
       page: readings[i].page,
       height: usualHeight,
       conflicts: readings[i].conflicts,
-      rows: rooms.map((r) => ({ ...r, pick: !r.repeated && r.length_m != null && r.width_m != null })),
+      // the room's own key (rows are merged / edited); never painted (lift shaft) or read twice → not ticked
+      rows: rooms.map((r, j) => ({ ...r, key: i * 1000 + j, pick: !r.repeated && r.finish && r.length_m != null && r.width_m != null })),
     }));
 
   const pickFile = async (file: File | undefined) => {
@@ -176,10 +180,25 @@ export function SurveyPlanImport({
   const setFloor = (fi: number, patch: Partial<Floor>) =>
     setStep((s) => (s.kind === "review" ? { ...s, floors: s.floors.map((f, j) => (j === fi ? { ...f, ...patch } : f)) } : s));
   const setRow = (fi: number, ri: number, patch: Partial<Row>) => setFloor(fi, { rows: floors[fi].rows.map((r, j) => (j === ri ? { ...r, ...patch } : r)) });
+  /** «ادمجها مع …»: the row becomes a part of the first row with its tag (or the row above it) */
+  const merge = (fi: number, ri: number) => {
+    const rows = floors[fi].rows;
+    const target = rows.findIndex((x, j) => j !== ri && x.label === rows[ri].label);
+    const into = target >= 0 ? target : ri - 1;
+    if (into < 0) return;
+    const merged = mergeInto(rows[into], rows[ri]);
+    // the other rows sharing the tag are no longer two
+    const left = rows.filter((x) => x.label === rows[ri].label).length - 1;
+    setFloor(fi, { rows: rows.flatMap((x, j) => (j === ri ? [] : j === into ? [{ ...merged, doubts: left > 1 ? merged.doubts : merged.doubts.filter((d) => d !== "sameTag") }] : left <= 1 && x.label === rows[ri].label ? [{ ...x, doubts: x.doubts.filter((d) => d !== "sameTag") }] : [x])) });
+  };
 
+  const shapeOf = (r: Row) => ({ length_m: r.length_m ?? 0, width_m: r.width_m ?? 0, parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null });
   const ready = (f: Floor, r: Row) => r.pick && r.length_m != null && r.width_m != null && f.height != null;
   const chosen = floors.flatMap((f) => f.rows.filter((r) => ready(f, r)).map((r) => ({ f, r })));
-  const area = (rows: Row[]) => rows.reduce((s, r) => s + (r.pick && r.length_m && r.width_m ? r.length_m * r.width_m : 0), 0);
+  const area = (rows: Row[]) => rows.reduce((s, r) => s + (r.pick && r.length_m && r.width_m ? roomArea(shapeOf(r)) : 0), 0);
+  const walls = (f: Floor, rows: Row[]) => (f.height == null ? null : rows.reduce((s, r) => s + (r.pick && r.length_m && r.width_m ? roomPerimeter(shapeOf(r)) * f.height! : 0), 0));
+  const total = floors.reduce((n, f) => n + f.rows.length, 0);
+  const doubtful = floors.reduce((n, f) => n + f.rows.filter((r) => r.doubts.length > 0).length, 0);
 
   const add = async () => {
     if (preview || !addRoom) {
@@ -195,6 +214,8 @@ export function SurveyPlanImport({
         addRoom({
           survey_id: surveyId, name: planRoomName(r), unit_label: f.floor || null, length_m: String(r.length_m), width_m: String(r.width_m), height_m: String(f.height),
           openings_m2: "0", gypsum_ceiling: false, ceiling_board: "normal", paint_walls: true, paint_ceiling: true, wall_zone: "normal",
+          // its shape: parts, open sides and, for a curved room, the figures the owner typed
+          parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null,
         }),
       );
       if (res.ok) {
@@ -278,11 +299,17 @@ export function SurveyPlanImport({
                   </div>
                 )}
                 {floors.length === 0 && <p className="text-sm text-muted-foreground">{t("aiNoRooms")}</p>}
+                {total > 0 && (
+                  // only what the AI isn't sure of asks for a look (owner, Dec 2026)
+                  <p className={cn("rounded-2xl p-3 text-[14px] font-bold", doubtful ? "bg-warning-soft" : "bg-success-soft")} data-testid="plan-summary">
+                    {doubtful ? t("planSummary", { n: total, m: doubtful }) : t("planSummarySure", { n: total })}
+                  </p>
+                )}
                 {floors.map((f, fi) => (
                   <section key={`${f.page}-${fi}`} className="grid gap-2 rounded-2xl border border-border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="field-row grid w-full grid-cols-1 gap-x-3 sm:grid-cols-[minmax(0,16rem)_7rem] sm:justify-between">
-                        <Field id={`pf-${fi}`} label={t("planFloorName")} hint={t("planFloorArea", { area: fmt.number(area(f.rows), 1), page: f.page })}>
+                        <Field id={`pf-${fi}`} label={t("planFloorName")} hint={walls(f, f.rows) != null ? t("planFloorTotals", { c: fmt.number(area(f.rows), 1), w: fmt.number(walls(f, f.rows)!, 1), page: f.page }) : t("planFloorArea", { area: fmt.number(area(f.rows), 1), page: f.page })}>
                           <Input id={`pf-${fi}`} value={f.floor} maxLength={60} onChange={(e) => setFloor(fi, { floor: e.target.value })} className="font-bold" />
                         </Field>
                         <Field id={`ph-${fi}`} label={t("height")}>
@@ -297,49 +324,83 @@ export function SurveyPlanImport({
                       </div>
                     </div>
                     <ul className="grid gap-1.5">
-                      {f.rows.map((r, ri) => (
-                        <li key={ri} className={cn("grid gap-2 rounded-xl border p-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center", r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
-                          <div className="grid gap-1">
-                            <label className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
-                              <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.pick} disabled={r.saved} onChange={() => setRow(fi, ri, { pick: !r.pick })} />
-                              {r.name}
-                              <bdi dir="ltr" className="font-latin text-[12px] font-normal text-muted-foreground">{r.label}</bdi>
-                              {r.saved ? (
-                                <Badge tone="success"><CircleCheck className="size-3.5" /> {t("planSaved")}</Badge>
-                              ) : r.repeated ? (
-                                <Badge tone="warning">{t("planRepeated")}</Badge>
-                              ) : r.open_space ? (
-                                <Badge tone="warning"><CircleAlert className="size-3.5" /> {t("planOpen")}</Badge>
-                              ) : r.confirmed ? (
-                                <Badge tone="success"><CircleCheck className="size-3.5" /> {t("planConfirmed")}</Badge>
-                              ) : (
-                                <Badge tone="warning"><CircleAlert className="size-3.5" /> {t("planCheck")}</Badge>
-                              )}
-                            </label>
-                            {r.notes.length > 0 && <p className="text-[12px] text-muted-foreground">{r.notes.join(" · ")}</p>}
-                          </div>
-                          <div className="grid grid-cols-[5rem_5rem_auto] items-center gap-x-2 gap-y-0.5">
-                            {(["length_m", "width_m"] as const).map((k) => (
-                              <span key={`l-${k}`} className="text-[11px] font-semibold text-muted-foreground">{t(`ai_${k}`)}</span>
-                            ))}
-                            <span />
-                            {(["length_m", "width_m"] as const).map((k) => (
-                              <Input
-                                key={k}
-                                inputMode="decimal"
-                                dir="ltr"
-                                aria-label={`${r.name} — ${t(`ai_${k}`)}`}
-                                defaultValue={r[k] ?? ""}
-                                onChange={(e) => setRow(fi, ri, { [k]: roomSize(e.target.value, 200) })}
-                                className={cn("h-9 font-latin", r[k] == null && "border-warning")}
-                              />
-                            ))}
-                            <span className="text-[12px] tabular-nums text-muted-foreground">
-                              {r.length_m && r.width_m ? t("planArea", { area: fmt.number(r.length_m * r.width_m, 1) }) : "—"}
-                            </span>
-                          </div>
-                        </li>
-                      ))}
+                      {f.rows.map((r, ri) => {
+                        const doubt = r.doubts.length > 0 && !r.saved;
+                        const open = doubt || r.editing;
+                        const shape = shapeOf(r);
+                        const sized = r.length_m != null && r.width_m != null;
+                        const merged = doubt && (r.doubts.includes("sameTag") || r.doubts.includes("checkJoin"));
+                        return (
+                          <li key={r.key} data-testid={doubt ? "plan-doubt" : "plan-sure"} className={cn("grid gap-2 rounded-xl border p-2", doubt ? "border-warning bg-warning-soft/40" : r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="flex min-w-0 flex-wrap items-center gap-2 text-[14px] font-semibold">
+                                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.pick} disabled={r.saved} onChange={() => setRow(fi, ri, { pick: !r.pick })} />
+                                {r.name}
+                                <bdi dir="ltr" className="font-latin text-[12px] font-normal text-muted-foreground">{r.label}</bdi>
+                                {r.saved && <Badge tone="success"><CircleCheck className="size-3.5" /> {t("planSaved")}</Badge>}
+                                {!r.finish && !r.saved && <Badge>{t("planNoFinish")}</Badge>}
+                              </label>
+                              <span className="flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground" data-testid="plan-room-total">
+                                {sized
+                                  ? f.height != null
+                                    ? t("roomTotals", { c: fmt.number(roomArea(shape), 1), w: fmt.number(roomPerimeter(shape) * f.height, 1) })
+                                    : t("roomCeilingOnly", { c: fmt.number(roomArea(shape), 1) })
+                                  : "—"}
+                                {!open && !r.saved && (
+                                  <Button size="sm" variant="ghost" onClick={() => setRow(fi, ri, { editing: true })}>
+                                    {t("planEdit")}
+                                  </Button>
+                                )}
+                              </span>
+                            </div>
+                            {doubt && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {r.doubts.map((d) => (
+                                  <Badge key={d} tone="warning"><CircleAlert className="size-3.5" /> {t(`doubt_${d}`)}</Badge>
+                                ))}
+                              </div>
+                            )}
+                            {open && (
+                              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                                <div className="grid gap-2">
+                                  {r.notes.length > 0 && <p className="text-[12px] text-muted-foreground">{r.notes.join(" · ")}</p>}
+                                  <div className="field-row grid grid-cols-2 gap-2">
+                                    {(["length_m", "width_m"] as const).map((k) => (
+                                      <Field key={k} id={`pr-${r.key}-${k}`} label={t(`ai_${k}`)}>
+                                        <Input
+                                          inputMode="decimal"
+                                          dir="ltr"
+                                          defaultValue={r[k] ?? ""}
+                                          onChange={(e) => setRow(fi, ri, { [k]: roomSize(e.target.value, 200) })}
+                                          className={cn("h-9 font-latin", r[k] == null && "border-warning")}
+                                        />
+                                      </Field>
+                                    ))}
+                                  </div>
+                                  <RoomShapeEditor
+                                    key={`${r.key}-${r.parts.length}`}
+                                    length={r.length_m}
+                                    width={r.width_m}
+                                    value={{ parts: r.parts, open_m: r.open_m, area_m2: r.area_m2 ?? null, perimeter_m: r.perimeter_m ?? null }}
+                                    onChange={(v) => setRow(fi, ri, { parts: v.parts ?? [], open_m: v.open_m ?? 0, area_m2: v.area_m2 ?? null, perimeter_m: v.perimeter_m ?? null })}
+                                  />
+                                  <div className="flex flex-wrap gap-2">
+                                    {merged && ri > 0 && (
+                                      <Button size="sm" variant="secondary" onClick={() => merge(fi, ri)}>
+                                        {t("planMerge", { name: (f.rows.find((x, j) => j !== ri && x.label === r.label) ?? f.rows[ri - 1]).name })}
+                                      </Button>
+                                    )}
+                                    <Button size="sm" variant="secondary" disabled={!sized} onClick={() => setRow(fi, ri, { doubts: [], editing: false, pick: true })}>
+                                      <CircleCheck /> {t("planLooksRight")}
+                                    </Button>
+                                  </div>
+                                </div>
+                                {sized && <RoomSketch length={r.length_m!} width={r.width_m!} parts={r.parts} label={r.name} />}
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                     {f.conflicts.length > 0 && (
                       <ul className="grid list-disc gap-1 rounded-xl bg-warning-soft px-6 py-2 text-[12px]">

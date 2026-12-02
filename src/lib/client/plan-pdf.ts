@@ -1,6 +1,6 @@
 "use client";
 
-import { floorLabels, isFloorPlan, labelRegion, metresPerPoint, planScale, planTitle, tileGrid, PLAN_SHEET_MAX_BYTES, PLAN_TILE_MAX_BYTES, type Box, type PlanSheet, type PlanToken } from "@/lib/survey/plan";
+import { floorLabels, isFloorPlan, labelRegion, metresPerPoint, planScale, planTitle, tileGrid, PLAN_MAX_LINES, PLAN_SHEET_MAX_BYTES, PLAN_TILE_MAX_BYTES, type Box, type PlanSheet, type PlanToken } from "@/lib/survey/plan";
 import { elevationRegions, elevationTitles, frameLines, lineInventory, materialsLegend, type Direction, type ElevationSheet } from "@/lib/survey/facade";
 
 /**
@@ -89,6 +89,8 @@ export async function sheetPayload(doc: PdfDoc, sheet: FoundSheet, surveyId: str
   // each tile gets its share of the request budget (the server refuses a bigger sheet)
   const budget = Math.min(PLAN_TILE_MAX_BYTES, Math.floor(PLAN_SHEET_MAX_BYTES / tiles.length));
   for (const tile of tiles) blobs.push(await renderTile(page, tile, zoom, budget));
+  // the drawing's own lines (walls are pairs of them): exact positions, so sizes are measured, not guessed
+  const lines = lineInventory(await pageSegments(page), region, mpp, PLAN_MAX_LINES);
   page.cleanup();
   const box = (b: Box) => ({ x0: round((b.x0 - region.x0) * mpp), y0: round((b.y0 - region.y0) * mpp), x1: round((b.x1 - region.x0) * mpp), y1: round((b.y1 - region.y0) * mpp) });
   return {
@@ -100,6 +102,7 @@ export async function sheetPayload(doc: PdfDoc, sheet: FoundSheet, surveyId: str
       labels: f.labels.map(toM).slice(0, 200),
       words: sheet.tokens.filter(inside).map(toM).slice(0, 3000),
       tiles: tiles.map(box),
+      lines,
     },
     tiles: blobs,
   };

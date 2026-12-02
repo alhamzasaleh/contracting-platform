@@ -6,6 +6,7 @@ import {
   isFloorPlan,
   labelRegion,
   markRepeats,
+  mergeInto,
   metresPerPoint,
   planRoomName,
   planScale,
@@ -90,7 +91,7 @@ describe("cleaning the AI's reading", () => {
   };
   const draft = (rooms: Partial<PlanDraft["rooms"][number]>[]): PlanDraft => ({
     floor_name: "الدور الأرضي",
-    rooms: rooms.map((r) => ({ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, open_space: false, confidence: "high", note: null, ...r })),
+    rooms: rooms.map((r) => ({ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null, ...r })),
     conflicts: [],
   });
 
@@ -98,9 +99,8 @@ describe("cleaning the AI's reading", () => {
     const r = cleanPlanDraft(draft([{}]), sheet, "GF").rooms[0];
     expect(r).toMatchObject({ label: "GF-07", length_m: 6.2, width_m: 4.5, confirmed: true, unit_label: "الدور الأرضي" });
   });
-  it("a side not printed near the label, an open space, or an unknown label → not confirmed", () => {
+  it("a side not printed near the label or an unknown label → not confirmed", () => {
     expect(cleanPlanDraft(draft([{ width_m: 4.3 }]), sheet, "GF").rooms[0].confirmed).toBe(false);
-    expect(cleanPlanDraft(draft([{ label: "GF-11", length_m: 8.1, width_m: 6.1, open_space: true }]), sheet, "GF").rooms[0].confirmed).toBe(false);
     expect(cleanPlanDraft(draft([{ label: "GF-99" }]), sheet, "GF").rooms[0].confirmed).toBe(false);
   });
   it("length is the longer side; implausible numbers become empty", () => {
@@ -110,6 +110,47 @@ describe("cleaning the AI's reading", () => {
   });
   it("an empty floor name falls back to the sheet's", () => {
     expect(cleanPlanDraft({ ...draft([]), floor_name: " " }, sheet, "GROUND FLOOR PLAN").floor).toBe("GROUND FLOOR PLAN");
+  });
+  it("one row per tag: a recess is a part of its room, the shared side is no wall (owner, Dec 2026)", () => {
+    const r = cleanPlanDraft(draft([{ parts: [{ kind: "add", length_m: 1.3, width_m: 0.55, open_m: 1.3 }] }]), sheet, "GF").rooms[0];
+    expect(r.parts).toEqual([{ kind: "add", length: 1.3, width: 0.55, open: 1.3 }]);
+    expect(r.doubts).toEqual([]);
+  });
+  it("implausible parts are dropped, an open stretch never longer than the part's side", () => {
+    const r = cleanPlanDraft(
+      draft([{ parts: [{ kind: "add", length_m: -1, width_m: 2, open_m: 0 }, { kind: "add", length_m: 2.8, width_m: 1, open_m: 9 }, { kind: "cut", length_m: 1, width_m: 1, open_m: 3 }] }]),
+      sheet,
+      "GF",
+    ).rooms[0];
+    expect(r.parts).toEqual([{ kind: "add", length: 2.8, width: 1, open: 2.8 }, { kind: "cut", length: 1, width: 1, open: 0 }]);
+  });
+  it("only what it isn't sure of is a doubt, with its reason", () => {
+    const one = (r: Partial<PlanDraft["rooms"][number]>) => cleanPlanDraft(draft([r]), sheet, "GF").rooms[0].doubts;
+    expect(one({})).toEqual([]);
+    expect(one({ width_m: 4.3 })).toEqual(["notPrinted"]);
+    expect(one({ width_m: null })).toEqual(["missingSize"]);
+    expect(one({ wall_unclear: true })).toEqual(["wallUnclear"]);
+    expect(one({ curved: true })).toEqual(["curved"]);
+    expect(one({ confidence: "low" })).toEqual(["lowConfidence"]);
+    // the architect's printed area against the shape: 27.9 m² read, 6.2 × 4.5 = 27.9 → fine; 24 → more than 10 % off
+    expect(one({ printed_area_m2: 27.9 })).toEqual([]);
+    expect(one({ printed_area_m2: 24 })).toEqual(["areaDiffers"]);
+  });
+  it("two rows with one tag are both marked, to merge or keep", () => {
+    const rooms = cleanPlanDraft(draft([{ name: "مغسلة" }, { name: "حمام", length_m: 2, width_m: 1.5 }]), sheet, "GF").rooms;
+    expect(rooms.map((r) => r.doubts.includes("sameTag"))).toEqual([true, true]);
+  });
+  it("a lift shaft isn't painted: kept, not ticked, no doubt", () => {
+    const r = cleanPlanDraft(draft([{ name: "مصعد", finish: false }]), sheet, "GF").rooms[0];
+    expect(r.finish).toBe(false);
+    expect(r.doubts).toEqual([]);
+  });
+  it("merging a row into its room makes it a part (the joined side to check)", () => {
+    const [a, b] = cleanPlanDraft(draft([{ name: "غرفة نوم" }, { name: "تجويف خزانة", length_m: 1.3, width_m: 0.55 }]), sheet, "GF").rooms;
+    const m = mergeInto(a, b);
+    expect(m.parts).toEqual([{ kind: "add", length: 1.3, width: 0.55, open: 0.55 }]);
+    expect(m.doubts).toContain("checkJoin");
+    expect(m.doubts).not.toContain("sameTag");
   });
   it("a label read on two sheets is flagged on the second", () => {
     const [a, b] = markRepeats([[{ label: "GF-07" }, { label: "GF-03" }, { label: "GF-03" }], [{ label: "GF-07" }, { label: "F1-01" }]]);
@@ -157,7 +198,7 @@ describe("review rows", () => {
   });
   it("a matching number printed by another room (far from the tag) doesn't make it «written on the plan»", () => {
     const sheet = { labels: [{ s: "GF-07", x: 5, y: 5 }], words: [{ s: "6.20", x: 3, y: 5 }, { s: "4.50", x: 5, y: 16 }] };
-    const r = cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: [{ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, open_space: false, confidence: "high", note: null }] }, sheet, "GF").rooms[0];
+    const r = cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: [{ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null }] }, sheet, "GF").rooms[0];
     expect(r.confirmed).toBe(false);
   });
 });
