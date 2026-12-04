@@ -23,7 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import type { ActionResult } from "@/lib/actions";
 import type { PastStats } from "@/lib/pricing/history";
 import { workItemLabel } from "@/components/quotes/quote-document";
-import {
+import { withDefaultSteps,
   defaultSelection,
   EMPTY_QUANTITIES,
   PRESETS,
@@ -117,7 +117,10 @@ export function PricingView({
   canSeeCrewCost,
   onSaveTemplate,
   quote,
+  linkBase = "",
 }: {
+  /** prefix of in-app links (the design preview) */
+  linkBase?: string;
   /** Quote mode: one service, quantities from the survey, and the quote's own actions. */
   quote?: {
     kind: ServiceKind;
@@ -138,6 +141,7 @@ export function PricingView({
 }) {
   const t = useTranslations("pricing");
   const te = useTranslations("engine");
+  const tErr = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const c = ctx.catalogue;
@@ -156,7 +160,8 @@ export function PricingView({
     [c, templates],
   );
   const [sels, setSels] = React.useState<Record<ServiceKind, Selection>>(() =>
-    quote?.initial ? { ...base, [quote.kind]: quote.initial } : base,
+    // a version saved before newer steps (cornice / frames) existed gets them from the defaults
+    quote?.initial ? { ...base, [quote.kind]: withDefaultSteps(quote.initial, base[quote.kind]) } : base,
   );
   const [qs, setQs] = React.useState<Record<ServiceKind, Quantities>>(() => {
     const sample = {
@@ -655,7 +660,7 @@ export function PricingView({
                   {/* ceiling levels, cornice, frames, curtain pockets (owner, Dec 2026) — loaded into the ceiling price */}
                   <div className="field-row grid grid-cols-2 gap-3">
                     {qty("levelEdgeM", te("levelEdge"), "m")}
-                    <Field id="q-levelDrop" label={te("levelDrop")}>
+                    <Field id="q-levelDrop" label={te("levelDrop")} error={(q.levelEdgeM ?? 0) > 0 && !(q.levelDrop ?? 0) ? tErr("levelDropNeeded") : undefined}>
                       <NumberInput
                         id="q-levelDrop"
                         key={`${kind}-levelDrop`}
@@ -941,7 +946,7 @@ export function PricingView({
           // levels / cornice / frames / curtain pockets priced at 0 (owner, Dec 2026): set the rate first
           <p key={p.role} className="flex flex-wrap items-center gap-2 rounded-2xl bg-danger-soft px-5 py-3 text-[13px] text-danger" data-testid="no-rate">
             <AlertTriangle className="size-4 shrink-0" /> {t("problem_no_rate", { what: t(`rateName_${p.role.split(".").pop()}`) })}{" "}
-            <Link href="/catalogue/rates" className="font-semibold underline">
+            <Link href={`${linkBase}/catalogue/rates`} className="font-semibold underline">
               {t("openRates")}
             </Link>
           </p>
@@ -968,7 +973,8 @@ export function PricingView({
           </p>
         )}
 
-        <ScopeSummary sel={sel} visible={visibleSteps} />
+        {/* the same rule as the client's quote: feature steps (cornice, frames) are features, not steps */}
+        <ScopeSummary sel={sel} visible={visibleSteps.filter((s) => !s.feature)} />
         <LinesTable
           lines={outcome.result.lines}
           suppliers={(l) => lineSuppliers(ctx.catalogue.products, l)}

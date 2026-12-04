@@ -84,12 +84,19 @@ export function surveyQuantities(kind: ServiceKind, mode: SurveyMode, rooms: Sur
         runs.push(...[...e.main, ...e.parts.flatMap((x) => x.edges)].filter((x) => x > 1e-6).map(round2));
       }
     }
+    // lengths typed among the survey's extras are added to the rooms' (never lost)
+    const typedEdge = totals.levelEdgeM ?? 0;
+    if (typedEdge > 0) {
+      edge += typedEdge;
+      dropArea += typedEdge * (totals.levelDrop ?? 0);
+    }
+    if ((totals.corniceM ?? 0) > 0) runs.push(totals.corniceM!);
     q.levelEdgeM = round2(edge);
     q.levelDrop = edge > 0 ? Math.round((dropArea / edge) * 10000) / 10000 : 0;
     q.corniceRuns = runs;
     q.corniceM = round2(runs.reduce((a, b) => a + b, 0));
-    q.frameM = round2(g.reduce((s, r) => s + (r.frames_m ?? 0), 0));
-    q.curtainM = round2(g.reduce((s, r) => s + (r.curtain_m ?? 0), 0));
+    q.frameM = round2(g.reduce((s, r) => s + (r.frames_m ?? 0), 0) + (totals.frameM ?? 0));
+    q.curtainM = round2(g.reduce((s, r) => s + (r.curtain_m ?? 0), 0) + (totals.curtainM ?? 0));
     // each added part is laid as its own grid; the edge angle follows the room's outline
     q.gypsumRooms = g.flatMap((r) => {
       const edges = roomEdges(r);

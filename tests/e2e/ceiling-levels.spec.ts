@@ -18,6 +18,8 @@ test("the survey room keeps its coffers, cornice and curtain pocket", async ({ p
   await levels.getByRole("button", { name: "إضافة تجويف (مستوى ثاني)" }).click();
   await expect(levels.getByTestId("coffer")).toHaveCount(2);
   await expect(levels.getByTestId("coffer").last().getByLabel("النزلة (سم)")).toHaveValue("20");
+  // a row left half-typed is said (never dropped silently)
+  await expect(levels.getByTestId("coffer-incomplete")).toBeVisible();
   // a coffer bigger than the room is said at once
   await levels.getByTestId("coffer").last().getByLabel("الطول (م)").fill("12");
   await levels.getByTestId("coffer").last().getByLabel("العرض (م)").fill("2");

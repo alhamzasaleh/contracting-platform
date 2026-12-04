@@ -40,6 +40,10 @@ describe("survey rooms", () => {
     const set = (sql: string, v: unknown[] = []) => as({ userId: owner }, (q) => q(`update public.survey_rooms set ${sql} where id = $1`, [room, ...v]));
     await expectDenied(set(`levels = '{"l":1}'::jsonb`), /check constraint/);
     await expectDenied(set("levels = $2::jsonb", [JSON.stringify(Array.from({ length: 7 }, () => ({ l: 1, w: 1, drop: 0.2, cornice: false })))]), /check constraint/);
+    // every coffer checked: size, a drop of 5 cm – 1.5 m, a yes/no cornice
+    await expectDenied(set("levels = $2::jsonb", [JSON.stringify([{ l: 150, w: 150, drop: 50, cornice: false }])]), /check constraint/);
+    await expectDenied(set("levels = $2::jsonb", [JSON.stringify([{ l: 2, w: 2, drop: 0.2, cornice: "yes" }])]), /check constraint/);
+    await expectDenied(set("levels = $2::jsonb", [JSON.stringify([{ l: 2, w: 2 }])]), /check constraint/);
     await expectDenied(set("frames_m = -1"), /check constraint/);
     await expectDenied(set("curtain_m = 5000"), /check constraint/);
   });

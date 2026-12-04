@@ -24,6 +24,9 @@ import { cn } from "@/lib/utils";
 import { DatasheetImport, type DatasheetPrefill } from "./datasheet-import";
 import { SwitchField } from "./services-view";
 
+/** mouldings bought by the piece (owner, Dec 2026) */
+const MOULDING = new Set<string>(["cornice", "frame"]);
+
 export type ProductLinesActions = {
   seed: () => Promise<ActionResult>;
   saveLine: (i: Record<string, unknown>) => Promise<ActionResult>;
@@ -262,12 +265,15 @@ export function ProductLinesView({
           )}
           {kind === "bar" && (
             <div className="field-row grid gap-4 sm:grid-cols-2">
-              <Field id="ln-len" label={t("length")} error={fieldText(errors.length_m)}>
-                <NumberInput name="length_m" defaultValue={l?.length_m ?? 3} suffix="m" />
+              {/* cornice / frames: a piece of the supplier's length (0.90 / 1 m), no steel gauge (owner, Dec 2026) */}
+              <Field id="ln-len" label={t(MOULDING.has(cat) ? "pieceLength" : "length")} error={fieldText(errors.length_m)}>
+                <NumberInput name="length_m" defaultValue={l?.length_m ?? (MOULDING.has(cat) ? 1 : 3)} suffix="m" />
               </Field>
-              <Field id="ln-gauge" label={t("gauge")} error={fieldText(errors.gauge_mm)}>
-                <NumberInput name="gauge_mm" defaultValue={l?.gauge_mm ?? ""} suffix="mm" />
-              </Field>
+              {!MOULDING.has(cat) && (
+                <Field id="ln-gauge" label={t("gauge")} error={fieldText(errors.gauge_mm)}>
+                  <NumberInput name="gauge_mm" defaultValue={l?.gauge_mm ?? ""} suffix="mm" />
+                </Field>
+              )}
             </div>
           )}
           {kind === "board" && (

@@ -37,6 +37,10 @@ export type GypsumFraming = {
   bars: { c: number; omega: number; angle: number; hanger: number };
   /** extra omega of the light troughs (m) */
   troughOmega: number;
+  /** levels / curtain pockets (owner, Dec 2026): their C and omega runs, so the cut plan equals the bill (missing on older versions) */
+  levelC?: number;
+  levelOmega?: number;
+  curtainC?: number;
   troughHangers: number;
   rooms: FramingRoom[];
   /** "inside" = hangers inside the channel only (owner, Nov 2026); missing = saved before: ends included */
@@ -122,7 +126,7 @@ export function cutPlan(runs: Piece[], stock: number): { bars: number; patterns:
 }
 
 /** The runs of the framing, labelled by room (and «trough» for the light-trough omega). */
-export function framingRuns(f: GypsumFraming, troughLabel: string) {
+export function framingRuns(f: GypsumFraming, troughLabel: string, labels: { levels: string; curtain: string } = { levels: "levels", curtain: "curtain" }) {
   const c: Piece[] = [];
   const omega: Piece[] = [];
   const angle: Piece[] = [];
@@ -133,6 +137,9 @@ export function framingRuns(f: GypsumFraming, troughLabel: string) {
     for (const length of r.edges ?? [r.L, r.L, r.W, r.W]) if (length > 0) angle.push({ length, label });
   }
   if (f.troughOmega > 0) omega.push({ length: f.troughOmega, label: troughLabel });
+  if ((f.levelC ?? 0) > 0) c.push({ length: f.levelC!, label: labels.levels });
+  if ((f.levelOmega ?? 0) > 0) omega.push({ length: f.levelOmega!, label: labels.levels });
+  if ((f.curtainC ?? 0) > 0) c.push({ length: f.curtainC!, label: labels.curtain });
   return { c, omega, angle };
 }
 

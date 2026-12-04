@@ -168,6 +168,7 @@ export function QuoteEditorView({
 
   return (
     <PricingView
+      linkBase={base}
       ctx={ctx}
       templates={templates}
       canManage={false}

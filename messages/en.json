@@ -416,7 +416,11 @@
       "perimeter_m": "Own wall length",
       "length_m": "Length",
       "width_m": "Width",
-      "height_m": "Height"
+      "height_m": "Height",
+      "levels": "Ceiling coffers (levels)",
+      "wall_cornice": "Wall cornice",
+      "frames_m": "Frames (m)",
+      "curtain_m": "Curtain pocket (m)"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -991,7 +995,9 @@
     "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
     "partsTooBig": "The cut corner is bigger than the room — check the size",
-    "cofferTooBig": "A coffer is bigger than the room — check its size."
+    "cofferTooBig": "A coffer is bigger than the room — check its size.",
+    "levelDropNeeded": "Enter the drop height with its length.",
+    "cofferIncomplete": "Finish the coffer's size and drop (5–150 cm) or remove it."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1407,7 +1413,8 @@
     "cornice": "Cornice",
     "frames": "Frame mouldings",
     "curtain": "Curtain pocket",
-    "unit_cm": "cm"
+    "unit_cm": "cm",
+    "pieceLength": "Piece length"
   },
   "pricing": {
     "service": "Service",
@@ -1876,7 +1883,8 @@
     "levelsBadge": "{n, plural, one {1 coffer} other {# coffers}}",
     "corniceBadge": "Cornice",
     "framesBadge": "Frames {m} m",
-    "curtainBadge": "Curtain pocket {m} m"
+    "curtainBadge": "Curtain pocket {m} m",
+    "cofferIncomplete": "Finish the coffer's size and drop (5–150 cm) or remove it."
   },
   "quotes": {
     "service_gypsum": "Gypsum",
@@ -2035,7 +2043,7 @@
     "specBoard_moisture": "moisture-resistant",
     "specBoard_fire": "fire-resistant",
     "specGauge": "{n} mm steel",
-    "featureLevels": "Multi-level ceiling: drops of {m} m, {cm} cm high",
+    "featureLevels": "Multi-level ceiling: drops of {m} m",
     "featureCornice": "Cornice {m} linear m",
     "featureFrames": "Frame mouldings {m} linear m",
     "featureCurtain": "Curtain pocket {m} linear m"
@@ -2142,7 +2150,15 @@
     "troughHangers": "Light-trough hangers",
     "painted": "Painted area",
     "metresPerM2": "Metres per m²",
-    "rollLength": "Roll length m"
+    "rollLength": "Roll length m",
+    "dropEdge": "Drop edges",
+    "cPerM": "C per metre",
+    "curtainM": "Curtain pocket (m)",
+    "dropStrips": "Drop strips (m²)",
+    "curtainBoard": "Curtain pocket board (m²)",
+    "corniceM": "Cornice (m)",
+    "piece": "Piece length",
+    "frameM": "Frames (m)"
   },
   "contract": {
     "invoicesTitle": "Invoices",
@@ -3998,7 +4014,9 @@
     "legendOmega": "Omega",
     "legendHanger": "Hanger",
     "legendAngle": "Edge angle",
-    "roomAngleWalls": "Edge angle on the walls only: {m} m (open sides have none)"
+    "roomAngleWalls": "Edge angle on the walls only: {m} m (open sides have none)",
+    "levelsRun": "Level drops",
+    "curtainRun": "Curtain pocket"
   },
   "maps": {
     "sitePin": "Site on the map",

@@ -1,12 +1,10 @@
 import { QuoteEditorView } from "@/components/quotes/quote-views";
 import { surveyQuantities } from "@/lib/survey";
 import { SAMPLE_SURVEY } from "../../../sample-clients";
-import { SAMPLE_CORNICE } from "../../../sample-engine";
 import { SAMPLE_PRICING_CTX } from "../../../sample-quotes";
 
 /** Gypsum pricing (owner, Dec 2026): the majlis on two levels — a coffer with a cornice, a cornice on the walls, curtains. */
 export default function P() {
-  const ctx = { ...SAMPLE_PRICING_CTX, catalogue: { ...SAMPLE_PRICING_CTX.catalogue, products: [...SAMPLE_PRICING_CTX.catalogue.products, SAMPLE_CORNICE] } };
   return (
     <QuoteEditorView
       kind="gypsum"
@@ -19,7 +17,7 @@ export default function P() {
       discount={0}
       method="unit"
       notes={null}
-      ctx={ctx}
+      ctx={SAMPLE_PRICING_CTX}
       templates={{}}
       canSeeCrewCost
       partners={[]}

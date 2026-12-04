@@ -155,8 +155,10 @@ export function SurveyView({
         onOpenChange={(v) => !v && (setRoom(null), setErrors({}))}
         title={r.id ? t("editRoom") : t("newRoom")}
         pending={pending}
-        onSubmit={(fd) =>
-          run(
+        onSubmit={(fd) => {
+          // a coffer row left half-typed is said, never dropped silently
+          if (r.gypsum_ceiling && (r as { incomplete?: boolean }).incomplete) return setErrors({ levels: "cofferIncomplete" });
+          return run(
             actions &&
               (() =>
                 actions.saveRoom({
@@ -184,9 +186,13 @@ export function SurveyView({
                   curtain_m: r.curtain_m ?? 0,
                   sort_order: r.id ? undefined : rooms.length,
                 })),
-            { onFieldErrors: setErrors, onSuccess: () => (setRoom(null), setErrors({})) },
-          )
-        }
+            {
+              // a coffer's own field (levels.0.drop) is said on the coffers' block
+              onFieldErrors: (e) => setErrors(Object.fromEntries(Object.entries(e).map(([k, v]) => [k.startsWith("levels.") ? "levels" : k, v]))),
+              onSuccess: () => (setRoom(null), setErrors({})),
+            },
+          );
+        }}
       >
         <div className="field-row grid gap-4 sm:grid-cols-2">
           <Field id="rm-name" label={t("roomName")} error={fieldText(errors.name)}>
@@ -406,7 +412,7 @@ export function SurveyView({
               {tot("troughM", t("trough"), "m")}
               {tot("shadowM", t("shadow"), "m")}
               {tot("levelEdgeM", t("levelEdgeTotal"), "m")}
-              <Field id="t-levelDrop" label={t("levelDropTotal")}>
+              <Field id="t-levelDrop" label={t("levelDropTotal")} error={(totals.levelEdgeM ?? 0) > 0 && !(totals.levelDrop ?? 0) ? fieldText("levelDropNeeded") : undefined}>
                 <NumberInput
                   id="t-levelDrop"
                   defaultValue={totals.levelDrop ? Math.round(totals.levelDrop * 1000) / 10 : ""}

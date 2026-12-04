@@ -57,7 +57,8 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 /** What an engine line says to buy, split by pack size (pricing screen and quote page). */
 export function buyParts(purchase: Purchase, needUnit: string | null, unit: string, qty: number): BuyPart[] {
   if (purchase.kind === "packs") return purchase.packs.filter((k) => k.count > 0).map((k) => ({ count: k.count, size: k.size, sizeUnit: needUnit, unit: "pack" }));
-  if (purchase.kind === "bars") return [{ count: purchase.bars, size: purchase.stockLength, sizeUnit: "m", unit: "bar" }];
+  // mouldings (cornice, frames) are pieces of a length; metal is bars
+  if (purchase.kind === "bars") return [{ count: purchase.bars, size: purchase.stockLength, sizeUnit: "m", unit: unit === "piece" ? "piece" : "bar" }];
   return [{ count: qty, size: purchase.perPack ?? null, sizeUnit: purchase.perPack ? needUnit : null, unit }];
 }
 
@@ -82,8 +83,8 @@ export function needsFromLines(lines: Line[], opts: { prices?: boolean } = {}): 
 export function itemParts(it: QtyItem, n: QtyNeed | undefined): BuyPart[] {
   const packs = it.packs.filter((p) => p.count > 0 && p.size > 0);
   if (packs.length) {
-    const bar = it.unit === "bar";
-    return packs.map((p) => ({ count: p.count, size: p.size, sizeUnit: bar ? "m" : (n?.needUnit ?? null), unit: bar ? "bar" : "pack" }));
+    const bar = it.unit === "bar" || it.unit === "piece";
+    return packs.map((p) => ({ count: p.count, size: p.size, sizeUnit: bar ? "m" : (n?.needUnit ?? null), unit: it.unit === "piece" ? "piece" : bar ? "bar" : "pack" }));
   }
   const perPack = n?.perPack ?? null;
   return [{ count: it.qty, size: perPack, sizeUnit: perPack ? (n?.needUnit ?? null) : null, unit: it.unit }];

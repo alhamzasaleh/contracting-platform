@@ -114,7 +114,7 @@ export function FramingDocument({ org, doc }: { org: DocOrg; doc: FramingDoc }) 
 function Summary({ f }: { f: GypsumFraming }) {
   const t = useTranslations("framing");
   const qn = useQtyNumber();
-  const runs = framingRuns(f, t("trough"));
+  const runs = framingRuns(f, t("trough"), { levels: t("levelsRun"), curtain: t("curtainRun") });
   const h = hangerCut(f);
   const off = (listed: boolean, v: string) => (listed ? v : `${v} · ${t("notListed")}`);
   const items = [
@@ -210,7 +210,7 @@ export function RoomDrawing({ r, f }: { r: FramingRoom; f: GypsumFraming }) {
 function CutSection({ f }: { f: GypsumFraming }) {
   const t = useTranslations("framing");
   const qn = useQtyNumber();
-  const runs = framingRuns(f, t("trough"));
+  const runs = framingRuns(f, t("trough"), { levels: t("levelsRun"), curtain: t("curtainRun") });
   const h = hangerCut(f);
   const block = (title: string, runs: Parameters<typeof cutPlan>[0], len: number, listed: boolean) => ({ title, len, listed, ...cutPlan(runs, len) });
   const blocks = [block(t("cutC"), runs.c, f.bars.c, f.listed.c), block(t("cutOmega"), runs.omega, f.bars.omega, f.listed.omega), block(t("cutAngle"), runs.angle, f.bars.angle, f.listed.angle)];

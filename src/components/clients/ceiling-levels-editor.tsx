@@ -10,11 +10,20 @@ import { Switch } from "@/components/ui/switch";
 import type { Coffer } from "@/lib/survey";
 import { roomSize } from "@/lib/survey/plan";
 
-export type LevelsValue = { levels: Coffer[]; wall_cornice: boolean; frames_m: number; curtain_m: number };
+/** `incomplete`: a coffer row the owner started but didn't finish (missing / out-of-range size or drop) — saving waits */
+export type LevelsValue = { levels: Coffer[]; wall_cornice: boolean; frames_m: number; curtain_m: number; incomplete?: boolean };
 
 type Row = { key: number; l: string; w: string; drop: string; cornice: boolean };
 const text = (v: number | null | undefined) => (v == null || v === 0 ? "" : String(v));
 export const MAX_COFFERS = 6;
+
+/** a row's coffer, or null while its size / drop isn't a valid number (drop 5–150 cm, as the server checks) */
+function rowValue(x: Row): Coffer | null {
+  const l = roomSize(x.l, 200);
+  const w = roomSize(x.w, 200);
+  const cm = roomSize(x.drop, 150);
+  return l == null || w == null || cm == null || cm < 5 ? null : { l, w, drop: Math.round(cm * 10) / 1000, cornice: x.cornice };
+}
 /** the usual drop (cm) a new coffer starts with — the owner's drawings use 20 cm */
 const USUAL_DROP_CM = "20";
 
@@ -35,14 +44,10 @@ export function CeilingLevelsEditor({ length, width, value, onChange, error }: {
   const [curtain, setCurtain] = React.useState(text(value.curtain_m));
 
   const emit = (next: { rows?: Row[]; wall?: boolean; frames?: string; curtain?: string }) => {
-    const levels = (next.rows ?? rows).flatMap((x) => {
-      const l = roomSize(x.l, 200);
-      const w = roomSize(x.w, 200);
-      const cm = roomSize(x.drop, 150);
-      return l == null || w == null || cm == null ? [] : [{ l, w, drop: Math.round(cm * 10) / 1000, cornice: x.cornice }];
-    });
+    const parsed = (next.rows ?? rows).map(rowValue);
     onChange({
-      levels,
+      levels: parsed.filter((c): c is Coffer => c != null),
+      incomplete: parsed.some((c) => c == null),
       wall_cornice: next.wall ?? value.wall_cornice,
       frames_m: roomSize(next.frames ?? frames, 2000) ?? 0,
       curtain_m: roomSize(next.curtain ?? curtain, 2000) ?? 0,
@@ -64,6 +69,7 @@ export function CeilingLevelsEditor({ length, width, value, onChange, error }: {
     emit({ rows: next });
   };
 
+  const bad = new Set(rows.filter((x) => rowValue(x) == null).map((x) => x.key));
   const big = Math.max(length ?? 0, width ?? 0);
   const small = Math.min(length ?? 0, width ?? 0);
   const tooBig = big > 0 && value.levels.some((c) => Math.max(c.l, c.w) > big + 1e-9 || Math.min(c.l, c.w) > small + 1e-9);
@@ -77,13 +83,18 @@ export function CeilingLevelsEditor({ length, width, value, onChange, error }: {
       </div>
       {rows.map((x, i) => (
         <div key={x.key} className="grid gap-2 rounded-xl bg-surface p-3" data-testid="coffer">
+          {bad.has(x.key) && (
+            <p className="text-[12px] text-danger" data-testid="coffer-incomplete">
+              {t("cofferIncomplete")}
+            </p>
+          )}
           <div className="flex items-center justify-between gap-2">
             <p className="text-[13px] font-semibold">{t("cofferN", { n: i + 1 })}</p>
             <Button type="button" size="icon" variant="ghost" aria-label={t("cofferRemove", { n: i + 1 })} onClick={() => remove(x.key)}>
               <Trash2 className="size-4" />
             </Button>
           </div>
-          <div className="field-row grid grid-cols-3 gap-3">
+          <div className="field-row grid grid-cols-2 gap-3 min-[400px]:grid-cols-3">
             <Field id={`cf-l-${x.key}`} label={t("cofferLength")}>
               <Input inputMode="decimal" dir="ltr" value={x.l} onChange={(e) => setRow(x.key, { l: e.target.value })} />
             </Field>

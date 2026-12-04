@@ -15,8 +15,26 @@ alter table public.survey_rooms
   add column frames_m numeric(8, 2) not null default 0,
   add column curtain_m numeric(8, 2) not null default 0;
 
+-- every coffer: {l, w} 0.1–200 m, drop 0.05–1.5 m, cornice true / false (as the app's cofferSchema)
+create or replace function private.room_levels_ok(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select jsonb_typeof(p) = 'array' and jsonb_array_length(p) <= 6 and pg_column_size(p) <= 4096
+    and not exists (
+      select 1 from jsonb_array_elements(p) c
+      where jsonb_typeof(c) <> 'object'
+         or jsonb_typeof(c -> 'l') is distinct from 'number' or jsonb_typeof(c -> 'w') is distinct from 'number'
+         or jsonb_typeof(c -> 'drop') is distinct from 'number' or jsonb_typeof(c -> 'cornice') is distinct from 'boolean'
+         or (c ->> 'l')::numeric not between 0.1 and 200 or (c ->> 'w')::numeric not between 0.1 and 200
+         or (c ->> 'drop')::numeric not between 0.05 and 1.5
+    )
+$$;
+
 alter table public.survey_rooms
-  add constraint survey_rooms_levels_check check (jsonb_typeof(levels) = 'array' and jsonb_array_length(levels) <= 6 and pg_column_size(levels) <= 4096),
+  add constraint survey_rooms_levels_check check (private.room_levels_ok(levels)),
   add constraint survey_rooms_frames_m_check check (frames_m >= 0 and frames_m <= 2000),
   add constraint survey_rooms_curtain_m_check check (curtain_m >= 0 and curtain_m <= 2000);
 
@@ -36,7 +54,7 @@ alter table public.products add constraint products_category_check check (catego
   'trough_angle', 'shadow_profile', 'cornice', 'frame', 'screws', 'washers', 'anchors', 'clips', 'tape', 'joint_compound',
   'insulation', 'hatch', 'other'));
 
--- the rates (labels as the rates page shows them); kept equal to the engine's defaults by tests/unit/ceiling-levels-seed.test.ts
+-- the rates (labels as the rates page shows them); kept equal to the engine's defaults by tests/unit/ceiling-levels.test.ts
 create or replace function private.seed_ceiling_level_rates(p_org uuid)
 returns void
 language sql

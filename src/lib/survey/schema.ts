@@ -20,7 +20,9 @@ export const surveyTotalsSchema = z
     facade: area, extColours: z.number().int().min(1).max(30), scaffoldDays: z.number().min(0).max(1000),
   })
   .partial()
-  .strict();
+  .strict()
+  // a drop edge without its height would price the metal and labour but no board
+  .refine((t) => !(t.levelEdgeM && t.levelEdgeM > 0) || (t.levelDrop ?? 0) > 0, { path: ["levelDrop"], message: "levelDropNeeded" });
 
 /** num() of the room form: Arabic digits, a comma decimal, the room form's limits */
 const height = z.preprocess((v) => (typeof v === "string" ? roomSize(v, 30) ?? Number.NaN : v), z.number().min(0.01).max(30));

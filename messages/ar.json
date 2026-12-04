@@ -416,7 +416,11 @@
       "perimeter_m": "طول الجدران اليدوي",
       "length_m": "الطول",
       "width_m": "العرض",
-      "height_m": "الارتفاع"
+      "height_m": "الارتفاع",
+      "levels": "تجاويف السقف (المستويات)",
+      "wall_cornice": "كرنيش على الجدار",
+      "frames_m": "براويز (م)",
+      "curtain_m": "بيت ستارة (م)"
     },
     "client_accept": "وافق العميل على العقد",
     "client_accept_quote": "وافق العميل على العرض",
@@ -991,7 +995,9 @@
     "brandAlreadyActive": "الماركة ظاهرة تحت هذي المادة بصف ثاني — أخفِ واحد منهم أولاً",
     "addressShort": "قصير جداً — اكتب الحي أو الشارع",
     "partsTooBig": "الركن المقصوص أكبر من الغرفة — راجع المقاس",
-    "cofferTooBig": "تجويف أكبر من الغرفة — راجع مقاسه."
+    "cofferTooBig": "تجويف أكبر من الغرفة — راجع مقاسه.",
+    "levelDropNeeded": "اكتب ارتفاع النزلة مع أطوالها.",
+    "cofferIncomplete": "أكمل مقاس التجويف وارتفاع نزلته (5–150 سم) أو احذفه."
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -1407,7 +1413,8 @@
     "cornice": "كرنيش",
     "frames": "براويز",
     "curtain": "بيت ستارة",
-    "unit_cm": "سم"
+    "unit_cm": "سم",
+    "pieceLength": "طول القطعة"
   },
   "pricing": {
     "service": "الخدمة",
@@ -1876,7 +1883,8 @@
     "levelsBadge": "{n, plural, one {تجويف واحد} two {تجويفين} few {# تجاويف} many {# تجويف} other {# تجويف}}",
     "corniceBadge": "كرنيش",
     "framesBadge": "براويز {m} م",
-    "curtainBadge": "بيت ستارة {m} م"
+    "curtainBadge": "بيت ستارة {m} م",
+    "cofferIncomplete": "أكمل مقاس التجويف وارتفاع نزلته (5–150 سم) أو احذفه."
   },
   "quotes": {
     "service_gypsum": "جبس",
@@ -2035,7 +2043,7 @@
     "specBoard_moisture": "مقاوم للرطوبة",
     "specBoard_fire": "مقاوم للحريق",
     "specGauge": "حديد بسماكة {n} مم",
-    "featureLevels": "سقف بمستويات: نزلات بطول {m} م وارتفاع {cm} سم",
+    "featureLevels": "سقف بمستويات: نزلات بطول {m} م",
     "featureCornice": "كرنيش {m} م طولي",
     "featureFrames": "براويز {m} م طولي",
     "featureCurtain": "بيت ستارة {m} م طولي"
@@ -2142,7 +2150,15 @@
     "troughHangers": "علاقات بيت الإنارة",
     "painted": "المساحة المدهونة",
     "metresPerM2": "متر طولي لكل م²",
-    "rollLength": "طول اللفة م"
+    "rollLength": "طول اللفة م",
+    "dropEdge": "طول حواف النزلات",
+    "cPerM": "C لكل متر",
+    "curtainM": "بيت الستارة (م)",
+    "dropStrips": "شرائح النزلات (م²)",
+    "curtainBoard": "ألواح بيت الستارة (م²)",
+    "corniceM": "الكرنيش (م)",
+    "piece": "طول القطعة",
+    "frameM": "البراويز (م)"
   },
   "contract": {
     "invoicesTitle": "الفواتير",
@@ -3998,7 +4014,9 @@
     "legendOmega": "أوميغا",
     "legendHanger": "علاقة",
     "legendAngle": "زاوية المحيط",
-    "roomAngleWalls": "زاوية المحيط على الجدران فقط: {m} م (الجهات المفتوحة بدون زاوية)"
+    "roomAngleWalls": "زاوية المحيط على الجدران فقط: {m} م (الجهات المفتوحة بدون زاوية)",
+    "levelsRun": "نزلات المستويات",
+    "curtainRun": "بيت الستارة"
   },
   "maps": {
     "sitePin": "الموقع على الخريطة",

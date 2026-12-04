@@ -166,3 +166,51 @@ describe("rooms read from the database", () => {
     expect(roomFromRow({ id: "b", name: "x" })).toMatchObject({ levels: [], wall_cornice: false, frames_m: 0, curtain_m: 0 });
   });
 });
+
+describe("review fixes", () => {
+  it("rooms mode: lengths typed among the extras are added to the rooms', never lost", () => {
+    const q = surveyQuantities("gypsum", "rooms", [rm({ levels: [{ l: 5.43, w: 2.91, drop: 0.2, cornice: true }], curtain_m: 6 })], { corniceM: 40, frameM: 10, curtainM: 5, levelEdgeM: 20, levelDrop: 0.4 });
+    expect(q.corniceM).toBeCloseTo(16.68 + 40, 2);
+    expect(q.corniceRuns).toEqual([5.43, 5.43, 2.91, 2.91, 40]);
+    expect(q.frameM).toBe(10);
+    expect(q.curtainM).toBe(11);
+    expect(q.levelEdgeM).toBeCloseTo(36.68, 2);
+    expect(q.levelDrop).toBeCloseTo((16.68 * 0.2 + 20 * 0.4) / 36.68, 4);
+  });
+
+  it("the drops' and curtain pockets' boards get tape, compound and screws", () => {
+    const base = computeGypsum({ rooms: [room] }, cat, p);
+    const r = computeGypsum({ rooms: [room], levels: { edgeM: 16.68, drop: 0.2 }, curtainM: 6 }, cat, p);
+    const extra = 16.68 * 0.2 + 6 * p.curtain.boardPerM;
+    expect(line(r, "joint_compound")!.need).toBeCloseTo(line(base, "joint_compound")!.need + extra * p.compoundPerM2 * 1.05, 2);
+    expect(line(r, "board_screws")!.need).toBeCloseTo(line(base, "board_screws")!.need + extra * p.screwsPerM2PerLayer * 1.05, 1);
+  });
+
+  it("the framing plan carries the drops' and curtain pockets' metal (bars equal the bill of quantities)", async () => {
+    const { framingRuns } = await import("@/lib/engine/framing");
+    const r = computeGypsum({ rooms: [room], levels: { edgeM: 16.68, drop: 0.2 }, curtainM: 6 }, cat, p) as ReturnType<typeof computeGypsum> & { framing: NonNullable<ReturnType<typeof computeGypsum>["framing"]> };
+    const runs = framingRuns(r.framing, "trough");
+    const { cutToBars } = await import("@/lib/engine/cutting");
+    expect(cutToBars(runs.c.map((x) => x.length), 3).bars).toBe(line(r, "c_channel")!.qty);
+    expect(cutToBars(runs.omega.map((x) => x.length), 3).bars).toBe(line(r, "omega")!.qty);
+  });
+
+  it("totals: a drop edge needs its height", () => {
+    expect(surveyTotalsSchema.safeParse({ levelEdgeM: 30 }).success).toBe(false);
+    expect(surveyTotalsSchema.safeParse({ levelEdgeM: 30, levelDrop: 0.2 }).success).toBe(true);
+  });
+});
+
+describe("an older saved selection", () => {
+  it("gets the steps added since (cornice, frames) from the defaults, keeping its own choices", async () => {
+    const { withDefaultSteps } = await import("@/lib/pricing");
+    const c = { products: seededProducts(), rates: seededRates() };
+    const defaults = defaultSelection("gypsum", c);
+    const oldSteps = Object.fromEntries(Object.entries(defaults.steps).filter(([k]) => k !== "cornice" && k !== "frame")) as typeof defaults.steps;
+    const old = { ...defaults, steps: { ...oldSteps, metal: { ...oldSteps.metal, brand: "Knauf" } } };
+    const merged = withDefaultSteps(old, defaults);
+    expect(merged.steps.cornice).toEqual(defaults.steps.cornice);
+    expect(merged.steps.frame).toEqual(defaults.steps.frame);
+    expect(merged.steps.metal.brand).toBe("Knauf");
+  });
+});

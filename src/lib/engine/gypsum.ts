@@ -143,7 +143,8 @@ export type GypsumInput = {
 
 const BOARD_LABEL: Record<BoardType, string> = { normal: "ألواح جبس عادي", moisture: "ألواح جبس مقاوم للرطوبة", fire: "ألواح جبس مقاوم للحريق" };
 
-function barLine(key: string, label: string, bar: Bar, cut: CutResult, formula: string, inputs: Line["inputs"], workType: string): Line {
+/** `unit`: "bar" for metal; "piece" for mouldings bought by the piece (cornice, frames) */
+function barLine(key: string, label: string, bar: Bar, cut: CutResult, formula: string, inputs: Line["inputs"], workType: string, unit: "bar" | "piece" = "bar"): Line {
   return {
     key,
     group: "material",
@@ -153,7 +154,7 @@ function barLine(key: string, label: string, bar: Bar, cut: CutResult, formula: 
     needUnit: "m",
     purchase: { kind: "bars", bars: cut.bars, stockLength: cut.stockLength, offcuts: cut.offcuts },
     qty: cut.bars,
-    unit: "bar",
+    unit,
     unitPrice: bar.price,
     cost: cut.bars * bar.price,
     formula,
@@ -285,7 +286,9 @@ export function computeGypsum(input: GypsumInput, cat: GypsumCatalogue, p: Gypsu
     if (pt.insulation) insulationArea += area;
   }
 
-  const finished = { ceilings: ceilingArea, partitions: partitionArea * 2 };
+  // the drops' strips and curtain pockets are finished board too (tape, compound, screws)
+  const featureBoard = levelArea + curtainM * p.curtain.boardPerM;
+  const finished = { ceilings: ceilingArea + featureBoard, partitions: partitionArea * 2 };
 
   if (materials) {
     // Boards, pooled per type (ceilings + troughs + partitions).
@@ -343,17 +346,17 @@ export function computeGypsum(input: GypsumInput, cat: GypsumCatalogue, p: Gypsu
       lines.push(barLine("shadow", "بروفايل شادو", cat.shadow, cutToBars([shadowM], cat.shadow.length), "shadow length onto profile bars", { shadowM }, "ceilings"));
     }
     if (corniceM > 0) {
-      lines.push(barLine("cornice", "كرنيش", cat.cornice, cutToBars(corniceRuns, cat.cornice.length), "each straight run cut onto cornice pieces (offcuts reused)", { corniceM: Math.round(corniceM * 100) / 100, runs: corniceRuns.length, piece: cat.cornice.length }, "ceilings"));
+      lines.push(barLine("cornice", "كرنيش", cat.cornice, cutToBars(corniceRuns, cat.cornice.length), "each straight run cut onto cornice pieces (offcuts reused)", { corniceM: Math.round(corniceM * 100) / 100, runs: corniceRuns.length, piece: cat.cornice.length }, "ceilings", "piece"));
     }
     if (frameM > 0) {
-      lines.push(barLine("frame", "براويز", cat.frame, cutToBars([frameM], cat.frame.length), "frame length onto frame pieces", { frameM, piece: cat.frame.length }, "ceilings"));
+      lines.push(barLine("frame", "براويز", cat.frame, cutToBars([frameM], cat.frame.length), "frame length onto frame pieces", { frameM, piece: cat.frame.length }, "ceilings", "piece"));
     }
     if (studRuns.length) {
       lines.push(barLine("studs", "قوائم (ستد)", cat.stud, cutToBars(studRuns, cat.stud.length), "studs = ceil(length ÷ stud spacing) + 1, each of partition height", { studs: studRuns.length, studSpacing: p.studSpacing }, "partitions"));
       lines.push(barLine("tracks", "مجاري (تراك)", cat.track, cutToBars(trackRuns, cat.track.length), "tracks = 2 × partition length", { length: Math.round(sum(trackRuns) * 50) / 100 }, "partitions"));
     }
 
-    const screwArea = { ceilings: ceilingArea * layers, partitions: sum(Object.values(partitionBoardArea)) };
+    const screwArea = { ceilings: ceilingArea * layers + featureBoard, partitions: sum(Object.values(partitionBoardArea)) };
     const screwNeed = (screwArea.ceilings + screwArea.partitions) * p.screwsPerM2PerLayer * w;
     if (screwNeed > 0) {
       lines.push(boxLine("board_screws", "مسامير ألواح", cat.boardScrews, screwNeed, "board m² × layers × screws per m² × (1 + waste)", { boardArea: screwArea.ceilings + screwArea.partitions, perM2: p.screwsPerM2PerLayer, waste: p.wastePercent }, primaryOf(screwArea), shares(screwArea)));
@@ -448,6 +451,8 @@ export function computeGypsum(input: GypsumInput, cat: GypsumCatalogue, p: Gypsu
             grid: p.cSpacing, hangerSpacing: p.hangerSpacing, hangingHeight: p.hangingHeight, cutAllowance: p.cutAllowance, suspension: p.suspension,
             bars: { c: cat.cChannel.length, omega: cat.omega.length, angle: cat.edgeAngle.length, hanger: p.suspension === "rod" ? cat.rod.length : cat.verticalHanger.length },
             troughOmega: troughM * p.trough.omegaPerM, troughHangers, rooms: layouts, hangerRule: "inside",
+            ...(levelEdge > 0 ? { levelC: levelEdge * p.level.cPerM, ...(levelArea > 0 ? { levelOmega: levelArea / p.omegaSpacing } : {}) } : {}),
+            ...(curtainM > 0 ? { curtainC: curtainM * p.curtain.cPerM } : {}),
             listed: { c: has("c_channel"), omega: has("omega"), angle: has("edge_angle"), hanger: has(p.suspension === "rod" ? "rod" : "vertical_c") },
           } satisfies GypsumFraming,
         }

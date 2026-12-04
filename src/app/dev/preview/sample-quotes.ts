@@ -6,11 +6,12 @@ import { defaultSelection, priceSelection, type PricingContext } from "@/lib/pri
 import { buildSnapshot } from "@/lib/quotes";
 import { surveyQuantities } from "@/lib/survey";
 import { SAMPLE_SURVEY } from "./sample-clients";
-import { SAMPLE_ENGINE_DATA, SAMPLE_LINES } from "./sample-engine";
+import { SAMPLE_CORNICE, SAMPLE_ENGINE_DATA, SAMPLE_LINES } from "./sample-engine";
 
 /** Illustrative quote built with the real pricing core from the sample survey. */
 export const SAMPLE_PRICING_CTX: PricingContext = {
-  catalogue: { ...SAMPLE_ENGINE_DATA, products: linesToCatalogue(SAMPLE_LINES) },
+  // + a cornice by the piece (owner, Dec 2026) so the gypsum previews price it
+  catalogue: { ...SAMPLE_ENGINE_DATA, products: [...linesToCatalogue(SAMPLE_LINES), SAMPLE_CORNICE] },
   external: [{ id: "00000000-0000-4000-8000-000000000001", name: "مقاول أبو فهد", service: "interior", basis: "external_per_unit", rate: 9 }],
   crew: [],
   vatPercent: 0,

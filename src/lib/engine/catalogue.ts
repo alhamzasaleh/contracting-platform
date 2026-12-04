@@ -180,7 +180,7 @@ export function buildEngineConfig(data: CatalogueData, opts: { gypsumBrand?: str
       extraLayerPerM2: rate("labour.gypsum.extraLayer", D.labour.extraLayerPerM2),
       troughPerM: rate("labour.gypsum.trough", D.labour.troughPerM),
       shadowPerM: rate("labour.gypsum.shadow", D.labour.shadowPerM),
-      // added Dec 2026 (rows inserted by 20270216000001_ceiling_levels.sql, not in the A.6 seed)
+      // added Dec 2026 (rows inserted by 20270221000001_ceiling_levels.sql, not in the A.6 seed)
       levelPerM: extraRate("labour.gypsum.level", D.labour.levelPerM),
       cornicePerM: extraRate("labour.gypsum.cornice", D.labour.cornicePerM),
       framePerM: extraRate("labour.gypsum.frame", D.labour.framePerM),

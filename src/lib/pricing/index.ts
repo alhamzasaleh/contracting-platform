@@ -106,6 +106,14 @@ export const STEPS: Record<ServiceKind, StepDef[]> = {
   ],
 };
 
+/**
+ * A selection saved before a step existed (cornice / frames, Dec 2026) gets that step from the defaults,
+ * keeping every choice it has — screens read every step of the service.
+ */
+export function withDefaultSteps(saved: Selection, defaults: Selection): Selection {
+  return { ...saved, steps: { ...defaults.steps, ...saved.steps } };
+}
+
 /** labour lines of the features added in Dec 2026 → the rate the owner sets on «المعدلات» */
 const FEATURE_RATE: Record<string, string> = {
   labour_level: "labour.gypsum.level", labour_cornice: "labour.gypsum.cornice", labour_frame: "labour.gypsum.frame", labour_curtain: "labour.gypsum.curtain",
