@@ -15,7 +15,7 @@ describe("AI survey draft cleaning", () => {
     );
     expect(d.rooms[0]).toMatchObject({ name: "المجلس", height_m: 3.2, missing: ["height"] });
     expect(d.rooms[1]).toMatchObject({ length_m: null, width_m: null, missing: ["length", "width"] });
-    expect(d.rooms[2].name).toBe("غرفة 3");
+    expect(d.rooms[2].name).toBe("منطقة 3");
     expect(d.totals).toEqual({ troughM: 12 });
   });
 });
