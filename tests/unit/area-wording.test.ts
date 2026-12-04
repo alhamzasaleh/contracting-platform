@@ -19,3 +19,16 @@ describe("area wording", () => {
   });
 
 });
+
+describe("area counts read as Arabic", async () => {
+  const { IntlMessageFormat } = await import("intl-messageformat");
+  const fmt = (key: keyof typeof ar.survey, v: Record<string, number>) => new IntlMessageFormat(ar.survey[key] as string, "ar-SA-u-nu-latn").format(v);
+  it("one / two / few / many", () => {
+    expect(fmt("planSummarySure", { n: 1 })).toBe("منطقة وحدة — كلها واضحة");
+    expect(fmt("planSummary", { n: 2, m: 1 })).toBe("منطقتين — 1 تحتاج نظرة منك");
+    expect(fmt("planSummary", { n: 10, m: 5 })).toBe("10 مناطق — 5 تحتاج نظرة منك");
+    expect(fmt("planSummary", { n: 41, m: 18 })).toBe("41 منطقة — 18 تحتاج نظرة منك");
+    expect(fmt("aiAdd", { n: 2 })).toBe("إضافة منطقتين");
+    expect(fmt("bulkApply", { n: 5 })).toBe("طبّق على 5 مناطق");
+  });
+});
