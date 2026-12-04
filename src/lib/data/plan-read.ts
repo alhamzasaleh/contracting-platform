@@ -19,6 +19,16 @@ const isJpeg = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xf
  * several at once).
  */
 export async function readPlanSheet(fd: FormData): Promise<PlanReadResult> {
+  const prep = await preparePlanRead(fd);
+  return prep.ok ? prep.run() : prep;
+}
+
+/**
+ * Everything checked before the AI is asked (session, permission, the sheet, the survey, the hourly
+ * limit) → the reading itself as `run`. The route answers as soon as this is done, so a renewed
+ * session cookie reaches the browser at once (sheets are read several at once, for minutes each).
+ */
+export async function preparePlanRead(fd: FormData): Promise<{ ok: false; error: string } | { ok: true; run: () => Promise<PlanReadResult> }> {
   const session = await getSession();
   if (!can(session, "clients.manage")) return { ok: false, error: "noAccess" };
   const meta = fd.get("meta");
@@ -45,7 +55,12 @@ export async function readPlanSheet(fd: FormData): Promise<PlanReadResult> {
   if (!survey) return { ok: false, error: "invalid" };
   const limit = await rateLimit(`ai:plan:${session.userId}`, 40, 3600);
   if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "aiFailed" };
-  const r = await readPlan(sheet, tiles);
-  if (!r.ok) return { ok: false, error: r.error };
-  return { ok: true, data: cleanPlanDraft(r.draft, sheet, sheet.title) };
+  return {
+    ok: true,
+    run: async () => {
+      const r = await readPlan(sheet, tiles);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, data: cleanPlanDraft(r.draft, sheet, sheet.title) };
+    },
+  };
 }

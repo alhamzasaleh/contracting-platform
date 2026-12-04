@@ -1683,7 +1683,7 @@
     "planNone": "No floor-plan sheets with room tags (like GF-01) were found. Try the architectural plan file.",
     "planSheetInfo": "page {page} · {rooms} rooms",
     "planRead": "Read sizes ({n})",
-    "planReading": "Reading the plan… {done} of {n} sheets read — {parallel} sheets are read at once, each can take one to three minutes",
+    "planReading": "Reading the plan… {done} of {n} sheets done{parallel, plural, =1 {} other { — {parallel} sheets are read at once}}, each can take one to three minutes",
     "planFailedPages": "Couldn't read pages: {pages}. Use the button to read just those again — what was read stays as it is.",
     "planFloorName": "Floor name",
     "planFloorArea": "{area} m² selected · page {page}",

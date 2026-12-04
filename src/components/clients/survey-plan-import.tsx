@@ -40,7 +40,7 @@ export function SurveyPlanImport({
   sample,
 }: {
   surveyId: string;
-  readPlan?: (fd: FormData) => Promise<ActionResult<PlanReading>>;
+  readPlan?: (fd: FormData, signal?: AbortSignal) => Promise<ActionResult<PlanReading>>;
   addRoom?: (room: Record<string, unknown>) => Promise<ActionResult>;
   usualHeight: number | null;
   preview?: boolean;
@@ -58,7 +58,11 @@ export function SurveyPlanImport({
   const doc = React.useRef<{ doc: import("pdfjs-dist").PDFDocumentProxy; sheets: import("@/lib/client/plan-pdf").FoundSheet[] } | null>(null);
 
   // one open PDF at a time (a 60 MB plan is heavy on an iPad): freed on close, on a new file and on leaving the page
+  // stops waiting for sheets still being read when the dialog is left or another file is opened
+  const reading = React.useRef<AbortController | null>(null);
   const dropDoc = () => {
+    reading.current?.abort();
+    reading.current = null;
     void doc.current?.doc.loadingTask.destroy();
     doc.current = null;
   };
@@ -109,15 +113,18 @@ export function SurveyPlanImport({
    * itself before it counts as not read; a stop for every sheet (offline, hourly limit, AI off, no
    * access) lets the sheets already sent finish, keeps what was read and lists the rest as not read.
    */
-  const readPages = async (pages: number[]): Promise<{ readings: (PlanReading & { page: number })[]; failed: number[] }> => {
+  const readPages = async (pages: number[]): Promise<{ readings: (PlanReading & { page: number })[]; failed: number[] } | null> => {
     if (!readPlan || !doc.current) return { readings: [], failed: pages };
     const { sheetPayload } = await import("@/lib/client/plan-pdf");
+    const abort = new AbortController();
+    reading.current?.abort();
+    reading.current = abort;
     let done = 0;
     const progress = () => setBusy(t("planReading", { done, n: pages.length, parallel: Math.min(PLAN_PARALLEL, pages.length) }));
     progress();
     let preparing: Promise<unknown> = Promise.resolve();
     const { results, stop } = await runPool(pages, PLAN_PARALLEL, async (page): Promise<PoolOutcome<PlanReading>> => {
-      if (!doc.current) return { kind: "stop", reason: "" }; // the dialog was left while reading
+      if (!doc.current || abort.signal.aborted) return { kind: "stop", reason: "" }; // the dialog was left while reading
       const current = doc.current;
       const sheet = current.sheets.find((s) => s.page === page)!;
       // one sheet rendered at a time
@@ -132,34 +139,43 @@ export function SurveyPlanImport({
       } catch {
         return { kind: "failed" };
       }
-      let r = await settle(() => readPlan(fd));
+      let r = await settle(() => readPlan(fd, abort.signal));
       // only a failure the server answered is retried: after a dropped connection the first read
       // may still be running there, and a second one would only double the cost
-      if (!r.ok && r.error === "aiFailed" && doc.current) {
+      if (!r.ok && r.error === "aiFailed" && !abort.signal.aborted) {
         await new Promise((res) => setTimeout(res, 3000));
-        r = await settle(() => readPlan(fd));
+        if (abort.signal.aborted) return { kind: "stop", reason: "" };
+        r = await settle(() => readPlan(fd, abort.signal));
       }
+      if (abort.signal.aborted) return { kind: "stop", reason: "" };
       const halt = !r.ok ? failure(r.error) ?? (["rateLimited", "aiNotConfigured"].includes(r.error) ? t(`ai_${r.error}`) : r.error === "noAccess" ? tErr("noAccess") : null) : null;
       if (halt) return { kind: "stop", reason: halt };
       done++;
-      if (doc.current) progress();
+      progress();
       return r.ok && r.data ? { kind: "ok", value: r.data } : { kind: "failed" };
     });
-    if (stop) toast.error(stop);
+    if (reading.current === abort) reading.current = null;
     setBusy(null);
+    // the dialog was left (or another file opened): nothing to show
+    if (abort.signal.aborted) return null;
+    if (stop) toast.error(stop);
     const readings = results.flatMap((r, i) => (r.kind === "ok" ? [{ ...r.value, page: pages[i] }] : []));
     return { readings, failed: pages.filter((_, i) => results[i].kind !== "ok") };
   };
 
   const read = async (found: Found[]) => {
-    const { readings, failed } = await readPages(found.filter((f) => f.pick).map((f) => f.page));
+    const got = await readPages(found.filter((f) => f.pick).map((f) => f.page));
+    if (!got) return;
+    const { readings, failed } = got;
     setStep({ kind: "review", floors: toFloors(readings), failed });
   };
 
   /** Read only the pages that failed; the floors already reviewed (and edited) stay as they are. */
   const retryFailed = async () => {
     if (step.kind !== "review") return;
-    const { readings, failed } = await readPages(step.failed);
+    const got = await readPages(step.failed);
+    if (!got) return;
+    const { readings, failed } = got;
     setStep((s) => {
       if (s.kind !== "review") return s;
       const seen = new Set(s.floors.flatMap((f) => f.rows.map((r) => r.label)));
@@ -296,7 +312,7 @@ export function SurveyPlanImport({
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-warning-soft p-3 text-[13px]">
                     <span>{t("planFailedPages", { pages: step.failed.join(sep) })}</span>
                     {(
-                      <Button size="sm" variant="secondary" onClick={preview ? () => toast(t("planRetryFailed", { n: step.failed.length })) : retryFailed}>
+                      <Button size="sm" variant="secondary" disabled={!!busy} onClick={preview ? () => toast(t("planRetryFailed", { n: step.failed.length })) : retryFailed}>
                         <FileScan /> {t("planRetryFailed", { n: step.failed.length })}
                       </Button>
                     )}

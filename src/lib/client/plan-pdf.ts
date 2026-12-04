@@ -6,7 +6,7 @@ import { elevationRegions, elevationTitles, frameLines, lineInventory, materials
 /**
  * Browser side of «قراءة من المخطط»: pdf.js opens the architect's PDF on the device (files of 30–60 MB
  * never travel), finds the floor-plan sheets from their text, and for a chosen sheet renders the
- * drawing around its room tags into JPEG tiles + the printed text in metres — what readPlanAi needs.
+ * drawing around its room tags into JPEG tiles + the printed text in metres — what `/api/survey/plan` needs.
  */
 
 type PdfDoc = import("pdfjs-dist").PDFDocumentProxy;

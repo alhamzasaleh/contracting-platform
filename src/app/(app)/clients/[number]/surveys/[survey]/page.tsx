@@ -5,7 +5,7 @@ import { can, requirePermission } from "@/lib/auth/session";
 import { loadSurvey } from "@/lib/data/clients";
 import { bulkUpdateRooms, deleteRoom, deleteSurvey, draftSurveyAi, readFacadeAi, readMapLink, readPlace, saveFacades, saveRoom, saveSurvey, saveSurveySite } from "../../../actions";
 
-/** reading a floor plan sheet with the AI can take a couple of minutes */
+/** reading an elevation with the AI can take a couple of minutes (floor plans: `/api/survey/plan`) */
 export const maxDuration = 300;
 
 export default async function SurveyPage({ params }: { params: Promise<{ number: string; survey: string }> }) {
