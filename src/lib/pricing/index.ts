@@ -45,6 +45,11 @@ export type StepDef = {
   defaultOn?: boolean;
   /** Only shown when this returns true. */
   when?: (o: Options) => boolean;
+  /**
+   * A feature step (cornice, frames — owner, Dec 2026): its product is chosen on the pricing screen only
+   * when the job has it; the client's quote names it with its length among the features, never as a step.
+   */
+  feature?: (q: Quantities) => boolean;
 };
 
 export type Options = {
@@ -94,9 +99,25 @@ export const STEPS: Record<ServiceKind, StepDef[]> = {
     { key: "fixings", roles: FIXINGS, brandOnly: true },
     { key: "joint_tape", roles: ["joint_tape"] },
     { key: "joint_compound", roles: ["joint_compound"] },
+    // owner, Dec 2026: priced only when the job has cornice / frames (no product → flagged, never dropped)
+    { key: "cornice", roles: ["cornice"], feature: (q) => (q.corniceM ?? 0) > 0 },
+    { key: "frame", roles: ["frame"], feature: (q) => (q.frameM ?? 0) > 0 },
     { key: "insulation", roles: ["insulation"], toggle: true, defaultOn: false },
   ],
 };
+
+/** labour lines of the features added in Dec 2026 → the rate the owner sets on «المعدلات» */
+const FEATURE_RATE: Record<string, string> = {
+  labour_level: "labour.gypsum.level", labour_cornice: "labour.gypsum.cornice", labour_frame: "labour.gypsum.frame", labour_curtain: "labour.gypsum.curtain",
+};
+
+/** The cornice's straight runs: the rooms' sides when they add up to the length, else one run of the typed length. */
+export function corniceRunsOf(q: Pick<Quantities, "corniceM" | "corniceRuns">): number[] {
+  const total = q.corniceM ?? 0;
+  if (total <= 0) return [];
+  const runs = q.corniceRuns ?? [];
+  return runs.length && Math.abs(runs.reduce((a, b) => a + b, 0) - total) < 0.01 ? runs : [total];
+}
 
 /** gaugeMm: the steel gauge for the metal step (lines of other gauges are left out; parts with no gauge stay) */
 export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null };
@@ -127,6 +148,15 @@ export type Quantities = {
   partitions: number;
   troughM: number;
   shadowM: number;
+  /** ceiling levels (owner, Dec 2026): total length of the coffers' drop edges (m) and their average drop (m) */
+  levelEdgeM?: number;
+  levelDrop?: number;
+  /** cornice along drops and walls (m); `corniceRuns` = its straight sides when the rooms give them */
+  corniceM?: number;
+  corniceRuns?: number[];
+  /** frames (براويز) and curtain pockets (بيت ستارة), m */
+  frameM?: number;
+  curtainM?: number;
   hatches: Record<string, number>;
   // interior
   walls: number;
@@ -280,7 +310,7 @@ export type PricingOutcome = {
   steps: StepResult[];
   /** Included roles with no usable product (shown as red lines). */
   /** Included roles with no usable product (shown as red lines), and labour that couldn't be priced as chosen ("labour"). */
-  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin"; product?: string }[];
+  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "no_rate"; product?: string }[];
   labourNote: string | null;
 };
 
@@ -378,6 +408,10 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
         ...(q.gypsumRooms?.length ? { rooms: q.gypsumRooms } : { quickAreas: { normal: q.ceilNormal, moisture: q.ceilMoisture, fire: q.ceilFire } }),
         partitions: q.partitions > 0 ? [{ id: "p", area: q.partitions, boardType: "normal", layersPerFace: 1, insulation: !!sel.steps.insulation?.on }] : [],
         troughM: q.troughM, shadowM: q.shadowM, hatches: q.hatches, scope, executeOnly: o.projectType === "labour",
+        levels: { edgeM: q.levelEdgeM ?? 0, drop: q.levelDrop ?? 0 },
+        corniceRuns: corniceRunsOf(q),
+        frameM: q.frameM ?? 0,
+        curtainM: q.curtainM ?? 0,
       },
       cfg.gypsum.catalogue,
       { ...cfg.gypsum.params, suspension: o.suspension, layers: Math.max(1, o.layers), hangingHeight: o.hangingHeight, cSpacing: o.omegaSpacing, omegaSpacing: o.omegaSpacing },
@@ -405,6 +439,12 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   if (note) problems.push({ step: "labour", role: "labour", reason: "labour" });
   // Supply only: no labour.
   const withLabour = o.projectType === "supply" ? { ...applied.result, lines: applied.result.lines.filter((l) => l.group !== "labour") } : applied.result;
+  // a feature whose labour rate was never set (levels, cornice, frames, curtain pockets — owner, Dec 2026) would be
+  // priced free: the quote can't be issued until the rate is on «المعدلات»
+  for (const l of withLabour.lines) {
+    const key = FEATURE_RATE[l.key];
+    if (key && l.group === "labour" && l.qty > 0 && !(l.unitPrice > 0)) problems.push({ step: "labour_rates", role: key, reason: "no_rate" });
+  }
 
   const marginPercent = Math.min(95, sel.marginPercent ?? cfg.commercial.targetMarginPercent);
   const commissionPercent = extra?.commissionPercent ?? 0;

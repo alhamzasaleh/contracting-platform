@@ -12,7 +12,7 @@ import { num, optionalDate, optionalNum, optionalText } from "@/lib/validation/n
 import { draftSurvey, type SurveyPhoto } from "@/lib/ai/survey";
 import { rateLimit } from "@/lib/rate-limit";
 import { cleanDraft } from "@/lib/survey/ai-draft";
-import { bulkRoomsSchema, surveyTotalsSchema } from "@/lib/survey/schema";
+import { bulkRoomsSchema, cofferSchema, roomSchemaLevels, surveyTotalsSchema } from "@/lib/survey/schema";
 import { deleteError } from "@/lib/deletion";
 import { readPlan, type PlanTile } from "@/lib/ai/plan";
 import { readFacade } from "@/lib/ai/facade";
@@ -231,9 +231,16 @@ const roomSchema = z
     open_m: optionalNum({ min: 0, max: 400 }).optional(),
     area_m2: optionalNum({ min: 0.01, max: 40000 }).optional(),
     perimeter_m: optionalNum({ min: 0.01, max: 4000 }).optional(),
+    // ceiling levels, cornice, frames, curtain pocket (owner, Dec 2026)
+    levels: z.array(cofferSchema).max(6).optional(),
+    wall_cornice: z.boolean().optional(),
+    frames_m: num({ min: 0, max: 2000 }).optional(),
+    curtain_m: num({ min: 0, max: 2000 }).optional(),
     sort_order: z.number().int().min(0).max(10000).optional(),
   })
   .strict()
+  // a coffer must fit its room (either way round)
+  .refine((r) => !r.levels || roomSchemaLevels(r.length_m, r.width_m).safeParse(r.levels).success, { path: ["levels"], message: "cofferTooBig" })
   // a cut corner bigger than the room (a typo: 15 for 1.5) would save a wrong area
   .refine((r) => partsFit({ length_m: r.length_m, width_m: r.width_m, parts: r.parts }), { path: ["parts"], message: "partsTooBig" });
 

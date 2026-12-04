@@ -162,7 +162,22 @@ export function roomFromRow<T extends Record<string, unknown>>(r: T) {
     open_m: n0(r.open_m),
     area_m2: area && area > 0 ? area : null,
     perimeter_m: perimeter && perimeter > 0 ? perimeter : null,
+    // ceiling levels, cornice, frames, curtain pocket (owner, Dec 2026)
+    levels: cleanLevels(r.levels),
+    wall_cornice: !!r.wall_cornice,
+    frames_m: n0(r.frames_m),
+    curtain_m: n0(r.curtain_m),
   };
+}
+
+/** A room's stored coffers: only well-formed ones (size, drop, cornice), at most 6. */
+export function cleanLevels(raw: unknown): { l: number; w: number; drop: number; cornice: boolean }[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+    .map((c) => ({ l: Number(c.l), w: Number(c.w), drop: Number(c.drop), cornice: c.cornice === true }))
+    .filter((c) => c.l > 0 && c.w > 0 && c.drop > 0 && Number.isFinite(c.l + c.w + c.drop))
+    .slice(0, 6);
 }
 
 /** Whether the room isn't a plain rectangle (its shape is shown / reviewed). */

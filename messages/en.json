@@ -990,7 +990,8 @@
     "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first",
     "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
-    "partsTooBig": "The cut corner is bigger than the room — check the size"
+    "partsTooBig": "The cut corner is bigger than the room — check the size",
+    "cofferTooBig": "A coffer is bigger than the room — check its size."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1145,7 +1146,7 @@
     "suspension": "Suspension",
     "suspRod": "Rod & washer",
     "suspVertical": "Vertical C hangers",
-    "layers": "Board layers",
+    "layers": "Double boarding (old) — set back to 1",
     "optionalFeatures": "Features on client request",
     "optionalFeaturesHint": "Loaded into the ceiling price per m² and listed on the quote as included features",
     "trough": "Light trough",
@@ -1396,7 +1397,17 @@
     "tradeNameShort": "At least 3 letters",
     "hiddenBrands": "Hidden brands:",
     "showBrand": "Show {brand}",
-    "showBrandShort": "Show"
+    "showBrandShort": "Show",
+    "cat_cornice": "Cornice",
+    "cat_frame": "Frame moulding",
+    "role_cornice": "Cornice",
+    "role_frame": "Frame moulding",
+    "levelEdge": "Level drop edges",
+    "levelDrop": "Drop height",
+    "cornice": "Cornice",
+    "frames": "Frame mouldings",
+    "curtain": "Curtain pocket",
+    "unit_cm": "cm"
   },
   "pricing": {
     "service": "Service",
@@ -1491,7 +1502,15 @@
     "problem_margin": "Margin plus the success partner's reward is {max}% or more — the price would be ten times the cost. Lower the margin before saving.",
     "gauge": "Steel",
     "gaugeMm": "{n} mm",
-    "gaugeAny": "Any gauge"
+    "gaugeAny": "Any gauge",
+    "problem_no_rate": "{what} is at 0 — the quote can't be issued until you set it.",
+    "openRates": "Open rates",
+    "rateName_level": "Labour for level drops",
+    "rateName_cornice": "Cornice fitting labour",
+    "rateName_frame": "Frame fitting labour",
+    "rateName_curtain": "Curtain pocket labour",
+    "step_cornice": "Cornice",
+    "step_frame": "Frame mouldings"
   },
   "clients": {
     "contracts": "Contracts & projects",
@@ -1836,7 +1855,28 @@
     "planLooksRight": "Looks right",
     "planEdit": "Edit",
     "sketchNote": "Rough sketch of the shape — the dashed line is a side without a wall",
-    "partsTooBig": "The cut corner is bigger than the room — check the size"
+    "partsTooBig": "The cut corner is bigger than the room — check the size",
+    "levelsTitle": "Ceiling levels",
+    "levelsHint": "A second level = a coffer recessed above the rest of the ceiling, with a dropped edge. For three levels add a second coffer inside the first.",
+    "cofferN": "Coffer {n}",
+    "cofferRemove": "Remove coffer {n}",
+    "cofferLength": "Length (m)",
+    "cofferWidth": "Width (m)",
+    "cofferDrop": "Drop (cm)",
+    "cofferCornice": "Cornice along the drop",
+    "addCoffer": "Add a coffer (second level)",
+    "levelsTotal": "Drop edges total {edge} m",
+    "cofferTooBig": "A coffer is bigger than the room — check its size.",
+    "wallCornice": "Cornice along the walls (room perimeter)",
+    "framesM": "Frame mouldings (linear m)",
+    "curtainM": "Curtain pocket (linear m)",
+    "levelEdgeTotal": "Level drop edges",
+    "levelDropTotal": "Drop height",
+    "corniceTotal": "Cornice (linear m)",
+    "levelsBadge": "{n, plural, one {1 coffer} other {# coffers}}",
+    "corniceBadge": "Cornice",
+    "framesBadge": "Frames {m} m",
+    "curtainBadge": "Curtain pocket {m} m"
   },
   "quotes": {
     "service_gypsum": "Gypsum",
@@ -1994,7 +2034,11 @@
     "specBoard_normal": "standard",
     "specBoard_moisture": "moisture-resistant",
     "specBoard_fire": "fire-resistant",
-    "specGauge": "{n} mm steel"
+    "specGauge": "{n} mm steel",
+    "featureLevels": "Multi-level ceiling: drops of {m} m, {cm} cm high",
+    "featureCornice": "Cornice {m} linear m",
+    "featureFrames": "Frame mouldings {m} linear m",
+    "featureCurtain": "Curtain pocket {m} linear m"
   },
   "formulas": {
     "boards": "Boards = (ceiling area × layers + trough board + partition faces × layers) ÷ board area × (1 + waste), rounded up",
@@ -2041,7 +2085,13 @@
     "extUnit": "Area × subcontractor rate per m²",
     "extLump": "Subcontractor lump sum split by area",
     "insulation": "Partition area",
-    "missing": "No complete product for this line (needs pack size, coverage and price)"
+    "missing": "No complete product for this line (needs pack size, coverage and price)",
+    "cornice": "Each straight run cut onto cornice pieces (offcuts reused)",
+    "frame": "Frame length onto frame pieces",
+    "lLevel": "Drop edge m × rate",
+    "lCornice": "Cornice m × rate",
+    "lFrame": "Frame m × rate",
+    "lCurtain": "Curtain pocket m × rate"
   },
   "inputs": {
     "grid": "Grid spacing",

@@ -12,6 +12,8 @@ const HATCH_SIZES = ["30x30", "40x40", "50x50", "60x60", "60x120"] as const;
 export const surveyTotalsSchema = z
   .object({
     ceilNormal: area, ceilMoisture: area, ceilFire: area, partitions: area, troughM: area, shadowM: area,
+    // ceiling levels: total drop edge (m) + drop height (m); cornice / frames / curtain pockets (m) — owner, Dec 2026
+    levelEdgeM: area, levelDrop: z.number().min(0).max(1.5), corniceM: area, frameM: area, curtainM: area,
     hatches: z.partialRecord(z.enum(HATCH_SIZES), z.number().int().min(0).max(1000)),
     walls: area, ceilings: area, wet: area, decorative: area,
     colours: z.number().int().min(1).max(30), ceilingColours: z.number().int().min(1).max(30), crackM: area,
@@ -81,4 +83,17 @@ export function bulkPatch(c: BulkChoice): Record<string, string | boolean | null
     ...(c.ceiling !== "keep" && { paint_ceiling: c.ceiling === "yes" }),
     ...(c.height != null && { height_m: String(c.height) }),
   };
+}
+
+/**
+ * A room's coffers (owner, Dec 2026: «مستويين / ثلاث مستويات»): each fits the room (either way round),
+ * drops 5 cm – 1.5 m; at most 6 per room.
+ */
+export const cofferSchema = z.object({ l: z.number().min(0.1).max(200), w: z.number().min(0.1).max(200), drop: z.number().min(0.05).max(1.5), cornice: z.boolean() }).strict();
+export function roomSchemaLevels(L: number, W: number) {
+  const big = Math.max(L, W), small = Math.min(L, W);
+  return z
+    .array(cofferSchema)
+    .max(6)
+    .refine((list) => list.every((c) => Math.max(c.l, c.w) <= big + 1e-9 && Math.min(c.l, c.w) <= small + 1e-9), "cofferTooBig");
 }

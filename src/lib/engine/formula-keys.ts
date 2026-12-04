@@ -27,6 +27,13 @@ export const FORMULA_KEYS: Record<string, string> = {
   "partition m² × rate": "lPart",
   "trough m × rate": "lTrough",
   "shadow m × rate": "lShadow",
+  // ceiling levels, cornice, frames, curtain pockets (owner, Dec 2026)
+  "each straight run cut onto cornice pieces (offcuts reused)": "cornice",
+  "frame length onto frame pieces": "frame",
+  "drop edge m × rate": "lLevel",
+  "cornice m × rate": "lCornice",
+  "frame m × rate": "lFrame",
+  "curtain pocket m × rate": "lCurtain",
   "count × supply & install price": "hatch",
   "ceiling m² × extra layers × rate": "lLayerCeil",
   "partition faces × extra layers × rate": "lLayerPart",

@@ -268,7 +268,7 @@ export const PRODUCT_CATEGORIES = [
   "putty", "primer", "sealer", "finish_paint", "ceiling_paint", "profile_texture", "spray_paint", "moisture_paint",
   "decorative", "exterior_primer", "exterior_putty", "exterior_paint", "crack_material", "sundry", "masking_tape",
   "gypsum_board", "c_channel", "omega", "stud", "track", "hanger_rod", "vertical_hanger", "angle",
-  "trough_angle", "shadow_profile", "screws", "washers", "anchors", "clips", "tape", "joint_compound",
+  "trough_angle", "shadow_profile", "cornice", "frame", "screws", "washers", "anchors", "clips", "tape", "joint_compound",
   "insulation", "hatch", "other",
 ] as const;
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
@@ -279,7 +279,7 @@ const PAINT_CATEGORIES: readonly ProductCategory[] = [
 ];
 const GYPSUM_CATEGORIES: readonly ProductCategory[] = [
   "gypsum_board", "c_channel", "omega", "stud", "track", "hanger_rod", "vertical_hanger", "angle", "trough_angle",
-  "shadow_profile", "screws", "washers", "anchors", "clips", "tape", "joint_compound", "insulation", "hatch",
+  "shadow_profile", "cornice", "frame", "screws", "washers", "anchors", "clips", "tape", "joint_compound", "insulation", "hatch",
 ];
 /** Which family a product category belongs to — brands supply families (paint brands don't make boards). */
 export function familyOf(c: ProductCategory): ProductFamily {
@@ -490,6 +490,11 @@ export type SurveyRoomRow = OrgRow & Upd & {
   open_m: number;
   area_m2: number | null;
   perimeter_m: number | null;
+  /** ceiling levels, cornice, frames, curtain pocket (owner, Dec 2026) */
+  levels: { l: number; w: number; drop: number; cornice: boolean }[];
+  wall_cornice: boolean;
+  frames_m: number;
+  curtain_m: number;
 };
 export type QuoteStatus = "draft" | "pending_approval" | "issued" | "accepted" | "rejected" | "expired";
 export type QuoteOption = { version: number; label: string };

@@ -46,6 +46,9 @@ export const CATEGORY_SPEC: Record<ProductCategory, CategorySpec> = {
   angle: bar,
   trough_angle: bar,
   shadow_profile: bar,
+  // owner, Dec 2026: bought by the piece; its length is the supplier's piece (0.90 m, 1 m …)
+  cornice: { kind: "bar", unit: "piece" },
+  frame: { kind: "bar", unit: "piece" },
   screws: box,
   washers: box,
   anchors: box,
@@ -64,7 +67,7 @@ export const CATEGORIES_BY_FAMILY: Record<ProductFamily, ProductCategory[]> = {
   ],
   gypsum: [
     "gypsum_board", "c_channel", "omega", "stud", "track", "hanger_rod", "vertical_hanger", "angle", "trough_angle",
-    "shadow_profile", "screws", "washers", "anchors", "clips", "tape", "joint_compound", "insulation", "hatch",
+    "shadow_profile", "cornice", "frame", "screws", "washers", "anchors", "clips", "tape", "joint_compound", "insulation", "hatch",
   ],
   other: ["sundry", "masking_tape", "other"],
 };
@@ -158,6 +161,8 @@ export const DEFAULT_ROLE: Partial<Record<ProductCategory, string>> = {
   angle: "edge_angle",
   trough_angle: "trough_angle",
   shadow_profile: "shadow",
+  cornice: "cornice",
+  frame: "frame",
   washers: "washers",
   anchors: "anchors",
   clips: "clips",

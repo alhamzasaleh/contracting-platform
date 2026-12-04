@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { commissionOnNet } from "@/lib/marketers";
 import {
   AlertTriangle,
@@ -200,8 +201,9 @@ export function PricingView({
   const { price } = outcome;
 
   const brandName = (b: string | null) => b ?? te("genericBrand");
+  // feature steps (cornice, frames) only when the job has them
   const visibleSteps = STEPS[kind].filter(
-    (s) => !s.when || s.when(sel.options),
+    (s) => (!s.when || s.when(sel.options)) && (!s.feature || s.feature(q)),
   );
   const changed = (a: unknown, b: unknown) =>
     JSON.stringify(a) !== JSON.stringify(b);
@@ -604,15 +606,18 @@ export function PricingView({
                   modified={sel.options.suspension !== tpl.options.suspension}
                 />
               </OptionRow>
-              <OptionRow label={te("layers")}>
-                <Chips
-                  label={te("layers")}
-                  value={sel.options.layers}
-                  options={PRESETS.layers}
-                  onChange={(m) => setOpt("layers", m)}
-                  modified={sel.options.layers !== tpl.options.layers}
-                />
-              </OptionRow>
+              {sel.options.layers > 1 && (
+                // owner, Dec 2026: «طبقتين» means levels, never two boards — kept only to put an older choice back to 1
+                <OptionRow label={te("layers")}>
+                  <Chips
+                    label={te("layers")}
+                    value={sel.options.layers}
+                    options={PRESETS.layers}
+                    onChange={(m) => setOpt("layers", m)}
+                    modified={sel.options.layers !== tpl.options.layers}
+                  />
+                </OptionRow>
+              )}
               <OptionRow label={t("hangingHeight")}>
                 <Chips
                   label={t("hangingHeight")}
@@ -646,6 +651,25 @@ export function PricingView({
                   <div className="field-row grid grid-cols-2 gap-3">
                     {qty("troughM", te("trough"), "m")}
                     {qty("shadowM", te("shadow"), "m")}
+                  </div>
+                  {/* ceiling levels, cornice, frames, curtain pockets (owner, Dec 2026) — loaded into the ceiling price */}
+                  <div className="field-row grid grid-cols-2 gap-3">
+                    {qty("levelEdgeM", te("levelEdge"), "m")}
+                    <Field id="q-levelDrop" label={te("levelDrop")}>
+                      <NumberInput
+                        id="q-levelDrop"
+                        key={`${kind}-levelDrop`}
+                        defaultValue={q.levelDrop ? Math.round(q.levelDrop * 1000) / 10 : ""}
+                        suffix="cm"
+                        onChange={(e) => {
+                          const n = toNumber(e.target.value);
+                          setQs((all) => ({ ...all, [kind]: { ...all[kind], levelDrop: typeof n === "number" && n > 0 ? Math.min(150, n) / 100 : 0 } }));
+                        }}
+                      />
+                    </Field>
+                    {qty("corniceM", te("cornice"), "m")}
+                    {qty("frameM", te("frames"), "m")}
+                    {qty("curtainM", te("curtain"), "m")}
                   </div>
                   <p className="text-[12px] text-muted-foreground">
                     {t("hatches")}
@@ -913,6 +937,15 @@ export function PricingView({
             <AlertTriangle className="size-4 shrink-0" /> {t("problem_margin", { max: MAX_MARGIN_AND_REWARD })}
           </p>
         )}
+        {outcome.problems.filter((p) => p.reason === "no_rate").map((p) => (
+          // levels / cornice / frames / curtain pockets priced at 0 (owner, Dec 2026): set the rate first
+          <p key={p.role} className="flex flex-wrap items-center gap-2 rounded-2xl bg-danger-soft px-5 py-3 text-[13px] text-danger" data-testid="no-rate">
+            <AlertTriangle className="size-4 shrink-0" /> {t("problem_no_rate", { what: t(`rateName_${p.role.split(".").pop()}`) })}{" "}
+            <Link href="/catalogue/rates" className="font-semibold underline">
+              {t("openRates")}
+            </Link>
+          </p>
+        ))}
         {(() => {
           const target = sel.marginPercent ?? c.rates["commercial.targetMarginPercent"] ?? 28;
           const step = c.rates["commercial.roundingStep"] ?? 1;

@@ -14,6 +14,7 @@ import { Pills } from "./pills";
 import { SurveyAiDraft } from "./survey-ai-draft";
 import { SurveyBulkRooms } from "./survey-bulk-rooms";
 import { SurveyPlanImport, type PlanReading } from "./survey-plan-import";
+import { CeilingLevelsEditor } from "./ceiling-levels-editor";
 import { RoomShapeEditor } from "./room-shape-editor";
 import { isShaped } from "@/lib/survey/shape";
 import { roomSize } from "@/lib/survey/plan";
@@ -177,6 +178,10 @@ export function SurveyView({
                   open_m: r.open_m ?? 0,
                   area_m2: r.area_m2 ?? null,
                   perimeter_m: r.perimeter_m ?? null,
+                  levels: r.levels ?? [],
+                  wall_cornice: !!r.wall_cornice,
+                  frames_m: r.frames_m ?? 0,
+                  curtain_m: r.curtain_m ?? 0,
                   sort_order: r.id ? undefined : rooms.length,
                 })),
             { onFieldErrors: setErrors, onSuccess: () => (setRoom(null), setErrors({})) },
@@ -226,6 +231,13 @@ export function SurveyView({
               <p className="text-[13px] font-semibold">{t("cAlong")}</p>
               <Pills label={t("cAlong")} value={r.c_along ?? "auto"} options={["auto", "length", "width"] as const} render={(d) => t(`cAlong_${d}`)} onChange={(d) => setRoom({ ...r, c_along: d === "auto" ? null : d })} />
               <p className="text-[12px] text-muted-foreground">{t("cAlongHint")}</p>
+              <CeilingLevelsEditor
+                length={r.length_m ?? null}
+                width={r.width_m ?? null}
+                value={{ levels: r.levels ?? [], wall_cornice: !!r.wall_cornice, frames_m: r.frames_m ?? 0, curtain_m: r.curtain_m ?? 0 }}
+                onChange={(v) => setRoom({ ...r, ...v })}
+                error={fieldText(errors.levels)}
+              />
             </>
           )}
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
@@ -360,6 +372,10 @@ export function SurveyView({
                 <div className="flex flex-wrap gap-1.5">
                   {r.gypsum_ceiling && <Badge tone="primary">{t("gypsumBadge", { type: t(`board_${r.ceiling_board}`) })}</Badge>}
                   {r.gypsum_ceiling && r.c_along && <Badge>{t("cAlongBadge", { dir: t(`cAlong_${r.c_along}`) })}</Badge>}
+                  {r.gypsum_ceiling && (r.levels?.length ?? 0) > 0 && <Badge>{t("levelsBadge", { n: r.levels!.length })}</Badge>}
+                  {r.gypsum_ceiling && (r.wall_cornice || r.levels?.some((c) => c.cornice)) && <Badge>{t("corniceBadge")}</Badge>}
+                  {r.gypsum_ceiling && (r.frames_m ?? 0) > 0 && <Badge>{t("framesBadge", { m: fmt.number(r.frames_m!, 1) })}</Badge>}
+                  {r.gypsum_ceiling && (r.curtain_m ?? 0) > 0 && <Badge>{t("curtainBadge", { m: fmt.number(r.curtain_m!, 1) })}</Badge>}
                   {r.paint_walls && <Badge tone={r.wall_zone === "normal" ? "neutral" : "info"}>{t("wallsBadge", { area: fmt.number(roomWalls(r), 1), zone: t(`zone_${r.wall_zone}`) })}</Badge>}
                   {r.paint_ceiling && <Badge>{t("ceilingBadge", { area: fmt.number(roomCeiling(r), 1) })}</Badge>}
                 </div>
@@ -389,6 +405,24 @@ export function SurveyView({
               {tot("partitions", t("partitions"), "m²")}
               {tot("troughM", t("trough"), "m")}
               {tot("shadowM", t("shadow"), "m")}
+              {tot("levelEdgeM", t("levelEdgeTotal"), "m")}
+              <Field id="t-levelDrop" label={t("levelDropTotal")}>
+                <NumberInput
+                  id="t-levelDrop"
+                  defaultValue={totals.levelDrop ? Math.round(totals.levelDrop * 1000) / 10 : ""}
+                  suffix="cm"
+                  disabled={!canManage}
+                  onChange={(e) => {
+                    // typed in cm (as on the room), kept in metres (≤ 1.5 m)
+                    const n = toNumber(e.target.value);
+                    setTotals((x) => ({ ...x, levelDrop: typeof n === "number" && n > 0 ? Math.min(150, n) / 100 : undefined }));
+                    setDirty(true);
+                  }}
+                />
+              </Field>
+              {tot("corniceM", t("corniceTotal"), "m")}
+              {tot("frameM", t("framesM"), "m")}
+              {tot("curtainM", t("curtainM"), "m")}
             </div>
             <p className="text-[13px] text-muted-foreground">{t("hatches")}</p>
             <div className="field-row grid-cols-5 gap-x-1.5 sm:gap-x-3">

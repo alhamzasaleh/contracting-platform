@@ -33,14 +33,15 @@ export const SAMPLE_CLIENT_DETAIL: ClientDetail = {
 const r = (id: string, name: string, L: number, W: number, extra: Partial<SurveyDetail["rooms"][number]> = {}) => ({
   id, name, unit_label: "الدور الأرضي", length_m: L, width_m: W, height_m: 3.2, openings_m2: 4,
   gypsum_ceiling: true, ceiling_board: "normal" as const, paint_walls: true, paint_ceiling: true, wall_zone: "normal" as const, c_along: null,
-  parts: [], open_m: 0, area_m2: null, perimeter_m: null, ...extra,
+  parts: [], open_m: 0, area_m2: null, perimeter_m: null, levels: [], wall_cornice: false, frames_m: 0, curtain_m: 0, ...extra,
 });
 
 export const SAMPLE_SURVEY: SurveyDetail = {
   survey: { id: "s1", number: "SV-2026-004", title: "فيلا النرجس", mode: "rooms", visit_date: "2026-11-21", visit_time: "09:30:00", latitude: 24.8031, longitude: 46.6105, site_city: "الرياض", site_district: "النرجس", notes: null, totals: { partitions: 24, troughM: 30, shadowM: 40, hatches: { "40x40": 2 }, colours: 2, facade: 420 } },
   client: { id: "c1", number: "CL-2026-003", name: "أبو محمد العتيبي", latitude: 24.7136, longitude: 46.6753, city: "الرياض", district: "العليا" },
   rooms: [
-    r("r1", "المجلس", 8, 6, { openings_m2: 8 }),
+    // two levels (owner's drawings, Dec 2026): a coffer with a cornice along its drop, a cornice on the walls, curtains
+    r("r1", "المجلس", 8, 6, { openings_m2: 8, levels: [{ l: 5.43, w: 2.91, drop: 0.2, cornice: true }], wall_cornice: true, curtain_m: 6 }),
     r("r2", "الصالة", 7, 6, { c_along: "width" }),
     r("r3", "المطبخ", 5, 4, { ceiling_board: "fire" }),
     r("r4", "حمام الضيوف", 2.5, 2, { ceiling_board: "moisture", wall_zone: "wet", openings_m2: 2 }),

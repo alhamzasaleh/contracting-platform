@@ -132,7 +132,7 @@ export function QuoteEditorView({
 
   const rows: [string, number, string][] =
     kind === "gypsum"
-      ? [[ts("board_normal"), quantities.ceilNormal, "m²"], [ts("board_moisture"), quantities.ceilMoisture, "m²"], [ts("board_fire"), quantities.ceilFire, "m²"], [ts("partitions"), quantities.partitions, "m²"], [ts("trough"), quantities.troughM, "m"], [ts("shadow"), quantities.shadowM, "m"]]
+      ? [[ts("board_normal"), quantities.ceilNormal, "m²"], [ts("board_moisture"), quantities.ceilMoisture, "m²"], [ts("board_fire"), quantities.ceilFire, "m²"], [ts("partitions"), quantities.partitions, "m²"], [ts("trough"), quantities.troughM, "m"], [ts("shadow"), quantities.shadowM, "m"], [ts("levelEdgeTotal"), quantities.levelEdgeM ?? 0, "m"], [ts("corniceTotal"), quantities.corniceM ?? 0, "m"], [ts("framesM"), quantities.frameM ?? 0, "m"], [ts("curtainM"), quantities.curtainM ?? 0, "m"]]
       : kind === "interior"
         ? [[ts("walls"), quantities.walls, "m²"], [ts("ceilings"), quantities.ceilings, "m²"], [ts("wet"), quantities.wet, "m²"], [ts("decorative"), quantities.decorative, "m²"], [ts("colours"), quantities.colours, ""]]
         : [[ts("facade"), quantities.facade, "m²"], [ts("colours"), quantities.extColours, ""]];

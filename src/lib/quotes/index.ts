@@ -25,7 +25,8 @@ export type ClientView = {
   included: { step: string; brand: string | null; coats: Record<string, number>; spec?: IncludedSpec }[];
   excluded: string[];
   options: Selection["options"];
-  features: { troughM: number; shadowM: number; hatches: Record<string, number> };
+  /** levels / cornice / frames / curtain pockets (owner, Dec 2026) — missing on versions saved before */
+  features: { troughM: number; shadowM: number; hatches: Record<string, number>; levelEdgeM?: number; levelDrop?: number; corniceM?: number; frameM?: number; curtainM?: number };
 };
 
 export type IncludedSpec = { thicknessMm?: number; gaugeMm?: number; boardType?: "normal" | "moisture" | "fire" };
@@ -90,7 +91,8 @@ export function buildSnapshot(
   const vat = r2((net * opts.vatPercent) / 100);
   const commissionPercent = Math.max(0, opts.commissionPercent ?? 0);
   const commission = commissionOnNet(p.subtotal, discountPercent, commissionPercent);
-  const visible = STEPS[sel.kind].filter((s) => !s.when || s.when(sel.options));
+  // feature steps (cornice, frames) are named among the features with their length, not as steps
+  const visible = STEPS[sel.kind].filter((s) => (!s.when || s.when(sel.options)) && !s.feature);
   const included: ClientView["included"] = [];
   const excluded: string[] = [];
   for (const s of visible) {
@@ -150,7 +152,13 @@ export function buildSnapshot(
       excluded,
       options: sel.options,
       // troughs, shadow gaps and hatches are gypsum features only
-      features: sel.kind === "gypsum" ? { troughM: q.troughM, shadowM: q.shadowM, hatches: q.hatches } : { troughM: 0, shadowM: 0, hatches: {} },
+      features:
+        sel.kind === "gypsum"
+          ? {
+              troughM: q.troughM, shadowM: q.shadowM, hatches: q.hatches,
+              levelEdgeM: q.levelEdgeM ?? 0, levelDrop: q.levelDrop ?? 0, corniceM: q.corniceM ?? 0, frameM: q.frameM ?? 0, curtainM: q.curtainM ?? 0,
+            }
+          : { troughM: 0, shadowM: 0, hatches: {} },
     },
     cost: r2(p.cost),
     costWithContingency: r2(p.costWithContingency),

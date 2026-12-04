@@ -31,7 +31,16 @@ export type SurveyRoom = {
   open_m?: number;
   area_m2?: number | null;
   perimeter_m?: number | null;
+  /** coffers recessed into this room's ceiling (owner, Dec 2026): size, drop (m), cornice along the drop */
+  levels?: Coffer[];
+  /** cornice along the walls (room perimeter) */
+  wall_cornice?: boolean;
+  /** frames (براويز) and curtain pocket (بيت ستارة), m */
+  frames_m?: number;
+  curtain_m?: number;
 };
+
+export type Coffer = { l: number; w: number; drop: number; cornice: boolean };
 
 /** Totals entered directly (always used for what rooms don't cover). */
 export type SurveyTotals = Partial<Omit<Quantities, "gypsumRooms" | "framing">>;
@@ -58,6 +67,29 @@ export function surveyQuantities(kind: ServiceKind, mode: SurveyMode, rooms: Sur
     q.ceilMoisture = round2(g.filter((r) => r.ceiling_board === "moisture").reduce((s, r) => s + roomCeiling(r), 0));
     q.ceilFire = round2(g.filter((r) => r.ceiling_board === "fire").reduce((s, r) => s + roomCeiling(r), 0));
     // real dimensions → metal runs per room, real perimeters (A.4)
+    // levels, cornices, frames and curtain pockets (owner, Dec 2026) — only rooms with a gypsum ceiling
+    let edge = 0;
+    let dropArea = 0;
+    const runs: number[] = [];
+    for (const r of g) {
+      for (const c of r.levels ?? []) {
+        const e = 2 * (c.l + c.w);
+        edge += e;
+        dropArea += e * c.drop;
+        if (c.cornice) runs.push(c.l, c.l, c.w, c.w);
+      }
+      // along the walls: the room's outline (its parts and cut corners; open sides have no wall)
+      if (r.wall_cornice) {
+        const e = roomEdges(r);
+        runs.push(...[...e.main, ...e.parts.flatMap((x) => x.edges)].filter((x) => x > 1e-6).map(round2));
+      }
+    }
+    q.levelEdgeM = round2(edge);
+    q.levelDrop = edge > 0 ? Math.round((dropArea / edge) * 10000) / 10000 : 0;
+    q.corniceRuns = runs;
+    q.corniceM = round2(runs.reduce((a, b) => a + b, 0));
+    q.frameM = round2(g.reduce((s, r) => s + (r.frames_m ?? 0), 0));
+    q.curtainM = round2(g.reduce((s, r) => s + (r.curtain_m ?? 0), 0));
     // each added part is laid as its own grid; the edge angle follows the room's outline
     q.gypsumRooms = g.flatMap((r) => {
       const edges = roomEdges(r);

@@ -99,12 +99,18 @@ const LABELS: Record<string, [RateItem["section"], string]> = {
   "interior.maskingTapePerM2": ["interior", "شريط لاصق: متر طولي لكل م² دهان (أقل شي)"],
   "exterior.sprayWastePercent": ["exterior", "نسبة الهدر (رش)"],
   "labour.gypsum.ceilings": ["labour", "مصنعية أسقف جبس"],
+  "labour.gypsum.level": ["labour", "مصنعية نزلات المستويات (لكل متر نزلة)"],
+  "labour.gypsum.cornice": ["labour", "مصنعية تركيب كرنيش"],
+  "labour.gypsum.frame": ["labour", "مصنعية تركيب براويز"],
+  "labour.gypsum.curtain": ["labour", "مصنعية بيت ستارة"],
   "labour.interior.wallsFull": ["labour", "مصنعية دهان جدران (نظام كامل)"],
   "commercial.targetMarginPercent": ["commercial", "الهامش المستهدف"],
   "commercial.contingencyPercent": ["commercial", "احتياطي المخاطر"],
 };
 const UNITS: Record<string, string> = { tapePerM2: "m", TapePerM2: "m", Spacing: "m", Height: "m", PerLayer: "pcs", PerM2: "kg", Percent: "%", coats: "coats", ceilings: "SAR/m2", wallsFull: "SAR/m2" };
 const rates = defaultRates();
+// levels / cornice / curtain pockets (owner, Dec 2026): rates added after the A.6 seed; frames left at 0 (shows the warning)
+Object.assign(rates, { "gypsum.level.cPerM": 2, "gypsum.curtain.boardPerM": 0.25, "gypsum.curtain.cPerM": 1, "labour.gypsum.level": 20, "labour.gypsum.cornice": 12, "labour.gypsum.frame": 0, "labour.gypsum.curtain": 25 });
 export const SAMPLE_RATES: RateItem[] = Object.entries(LABELS).map(([key, [section, label]], i) => ({
   id: `r${i}`,
   key,
@@ -179,6 +185,13 @@ const engineProducts: CatalogueData["products"] = SAMPLE_PRODUCTS.map((p) => ({
 // a cheaper 0.4 mm C channel: the pricing screen then offers the steel gauge
 const cSample = engineProducts.find((p) => p.role === "c_channel");
 if (cSample) engineProducts.push({ ...cSample, id: `${cSample.id}-04`, name: `${cSample.name} 0.4`, specs: { gaugeMm: 0.4 }, packs: cSample.packs.map((k) => ({ ...k, price: k.price == null ? null : Math.round(k.price * 0.85 * 100) / 100 })) });
+
+// cornice by the piece (owner, Dec 2026) and the labour rates of levels / cornice / frames / curtain pockets
+export const SAMPLE_CORNICE: CatalogueData["products"][number] = {
+  id: "p-cornice", lineId: "line-cornice", role: "cornice", brand: null, name: "كرنيش 10 سم", unit: "piece", refPackSize: null, coveragePerPack: null,
+  surfaceFactor: 1, lengthM: 1, contentsPerPack: null, areaM2: null, colourSpecific: false, wastePercent: null, packs: [{ size: 1, price: 18 }],
+};
+engineProducts.push(SAMPLE_CORNICE);
 
 export const SAMPLE_ENGINE_DATA: CatalogueData = { products: engineProducts, rates };
 

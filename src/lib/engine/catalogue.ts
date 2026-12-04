@@ -73,7 +73,7 @@ export const GENERIC_BRAND = "عام";
 
 const PAINT_ROLES: PaintRole[] = ["sealer", "putty", "primer", "wall_finish", "ceiling_paint", "moisture", "decorative", "ext_primer", "ext_putty", "acrylic", "profile", "spray_acrylic"];
 
-const GYPSUM_ROLES = new Set(["board_normal", "board_moisture", "board_fire", "c_channel", "omega", "rod", "vertical_hanger", "edge_angle", "trough_angle", "shadow", "stud", "track"]);
+const GYPSUM_ROLES = new Set(["board_normal", "board_moisture", "board_fire", "c_channel", "omega", "rod", "vertical_hanger", "edge_angle", "trough_angle", "shadow", "cornice", "frame", "stud", "track"]);
 
 
 const cheapestPack = (p: CatalogueProduct) =>
@@ -97,6 +97,11 @@ export function buildEngineConfig(data: CatalogueData, opts: { gypsumBrand?: str
     );
   };
 
+  /** a rate added after the A.6 seed: missing = its default, no warning (organizations seeded before get the row by migration) */
+  const extraRate = (key: string, fallback: number) => {
+    const v = data.rates[key];
+    return v == null || Number.isNaN(v) ? fallback : v;
+  };
   const rate = (key: string, fallback: number) => {
     const v = data.rates[key];
     if (v == null || Number.isNaN(v)) {
@@ -149,6 +154,9 @@ export function buildEngineConfig(data: CatalogueData, opts: { gypsumBrand?: str
     edgeAngle: bar("edge_angle", D.edgeAngle),
     troughAngle: bar("trough_angle", D.troughAngle),
     shadow: bar("shadow", D.shadow),
+    // optional features (owner, Dec 2026): a missing product is reported by pricing only when the job uses it
+    cornice: pick("cornice") ? bar("cornice", D.cornice) : D.cornice,
+    frame: pick("frame") ? bar("frame", D.frame) : D.frame,
     stud: bar("stud", D.stud),
     track: bar("track", D.track),
     washers: box("washers", D.washers),
@@ -172,6 +180,11 @@ export function buildEngineConfig(data: CatalogueData, opts: { gypsumBrand?: str
       extraLayerPerM2: rate("labour.gypsum.extraLayer", D.labour.extraLayerPerM2),
       troughPerM: rate("labour.gypsum.trough", D.labour.troughPerM),
       shadowPerM: rate("labour.gypsum.shadow", D.labour.shadowPerM),
+      // added Dec 2026 (rows inserted by 20270216000001_ceiling_levels.sql, not in the A.6 seed)
+      levelPerM: extraRate("labour.gypsum.level", D.labour.levelPerM),
+      cornicePerM: extraRate("labour.gypsum.cornice", D.labour.cornicePerM),
+      framePerM: extraRate("labour.gypsum.frame", D.labour.framePerM),
+      curtainPerM: extraRate("labour.gypsum.curtain", D.labour.curtainPerM),
     },
   };
 
@@ -202,6 +215,8 @@ export function buildEngineConfig(data: CatalogueData, opts: { gypsumBrand?: str
       protectionAnglePerM: rate("gypsum.trough.protectionAnglePerM", G.trough.protectionAnglePerM),
       hangersPerM: rate("gypsum.trough.hangersPerM", G.trough.hangersPerM),
     },
+    level: { cPerM: extraRate("gypsum.level.cPerM", G.level.cPerM) },
+    curtain: { boardPerM: extraRate("gypsum.curtain.boardPerM", G.curtain.boardPerM), cPerM: extraRate("gypsum.curtain.cPerM", G.curtain.cPerM) },
     cutAllowance: rate("gypsum.cutAllowance", G.cutAllowance),
     wastePercent: rate("gypsum.wastePercent", G.wastePercent),
   };

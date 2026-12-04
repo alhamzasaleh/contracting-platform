@@ -253,6 +253,12 @@ export function IncludedList({ view }: { view: ClientView }) {
       })}
       {view.features.troughM > 0 && <li>• {t("featureTrough", { m: fmt.number(view.features.troughM, 1) })}</li>}
       {view.features.shadowM > 0 && <li>• {t("featureShadow", { m: fmt.number(view.features.shadowM, 1) })}</li>}
+      {(view.features.levelEdgeM ?? 0) > 0 && (
+        <li>• {t("featureLevels", { m: fmt.number(view.features.levelEdgeM!, 1), cm: fmt.number((view.features.levelDrop ?? 0) * 100, 0) })}</li>
+      )}
+      {(view.features.corniceM ?? 0) > 0 && <li>• {t("featureCornice", { m: fmt.number(view.features.corniceM!, 1) })}</li>}
+      {(view.features.frameM ?? 0) > 0 && <li>• {t("featureFrames", { m: fmt.number(view.features.frameM!, 1) })}</li>}
+      {(view.features.curtainM ?? 0) > 0 && <li>• {t("featureCurtain", { m: fmt.number(view.features.curtainM!, 1) })}</li>}
       {hatches.map(([size, c]) => (
         <li key={size}>• {t("featureHatch", { size: size.replace("x", "×"), n: c })}</li>
       ))}

@@ -20,6 +20,9 @@ export const GYPSUM_PARAMS: GypsumParams = {
   angleScrewsPerM: 2.5,
   perimeterFactor: 0.7,
   trough: { boardPerM: 0.6, omegaPerM: 2, protectionAnglePerM: 2, hangersPerM: 1 },
+  // owner, Dec 2026: a drop's strip on C (top + bottom) and omegas; a curtain pocket's strip of board on one C
+  level: { cPerM: 2 },
+  curtain: { boardPerM: 0.25, cPerM: 1 },
   cutAllowance: 0.15,
   wastePercent: 5,
   suspension: "rod",
@@ -39,6 +42,9 @@ export const GYPSUM_CATALOGUE: GypsumCatalogue = {
   edgeAngle: { length: 3, price: 6 },
   troughAngle: { length: 3, price: 7 },
   shadow: { length: 3, price: 25 },
+  // no placeholder prices (owner: never invented figures) — a job that uses them without a product is flagged
+  cornice: { length: 1, price: 0 },
+  frame: { length: 1, price: 0 },
   stud: { length: 3, price: 14 },
   track: { length: 3, price: 11 },
   washers: { count: 100, price: 25 },
@@ -50,7 +56,8 @@ export const GYPSUM_CATALOGUE: GypsumCatalogue = {
   compound: { kg: 20, price: 28 },
   insulationPerM2: 18,
   hatches: { "30x30": 60, "40x40": 75, "50x50": 90, "60x60": 110, "60x120": 180 },
-  labour: { ceilingsPerM2: 12, partitionsPerM2: 15, extraLayerPerM2: 5, troughPerM: 15, shadowPerM: 8 },
+  // levels / cornice / frames / curtain pockets: no figures until the owner sets them (a job using them can't be issued at 0)
+  labour: { ceilingsPerM2: 12, partitionsPerM2: 15, extraLayerPerM2: 5, troughPerM: 15, shadowPerM: 8, levelPerM: 0, cornicePerM: 0, framePerM: 0, curtainPerM: 0 },
 };
 
 export const INTERIOR_PARAMS: InteriorParams = {

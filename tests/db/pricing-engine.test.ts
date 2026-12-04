@@ -118,8 +118,10 @@ describe("pricing engine seed (Appendix A.6)", () => {
     const sql = readFileSync("supabase/migrations/20261130000001_link_orphan_products.sql", "utf8");
     const pairs = Object.fromEntries([...sql.matchAll(/when '([a-z_]+)' then '([a-z_]+)'/g)].map(([, c, r]) => [c, r]));
     // categories added after that one-off migration (nothing of theirs was unlinked then)
-    const { masking_tape: added, ...before } = DEFAULT_ROLE;
+    const { masking_tape: added, cornice, frame, ...before } = DEFAULT_ROLE;
     expect(added).toBe("masking_tape");
+    // cornice / frames (owner, Dec 2026)
+    expect([cornice, frame]).toEqual(["cornice", "frame"]);
     expect(pairs).toEqual(before);
   });
 
