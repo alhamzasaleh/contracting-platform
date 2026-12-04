@@ -13,7 +13,8 @@ import { Field } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
-import { markRepeats, mergeInto, mergeTargetIndex, planRoomName, roomSize, PLAN_MAX_BYTES, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
+import { runPool, type PoolOutcome } from "@/lib/pool";
+import { markRepeats, mergeInto, mergeTargetIndex, planRoomName, roomSize, PLAN_MAX_BYTES, PLAN_PARALLEL, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
 import { roomArea, roomPerimeter } from "@/lib/survey/shape";
 import { RoomShapeEditor } from "./room-shape-editor";
 import { RoomSketch } from "./room-sketch";
@@ -102,51 +103,52 @@ export function SurveyPlanImport({
   };
 
   /**
-   * Read the given pages one by one. A sheet the AI failed to read is tried once
-   * more by itself before it counts as not read; a stop for every sheet (offline, hourly limit, AI
-   * off, no access) keeps what was read so far and lists the rest as not read.
+   * Read the given pages, up to `PLAN_PARALLEL` at once (one by one took several minutes per floor).
+   * The device prepares one sheet at a time (rendering several at once is heavy on an iPad) while
+   * the others are being read on the server. A sheet the AI failed to read is tried once more by
+   * itself before it counts as not read; a stop for every sheet (offline, hourly limit, AI off, no
+   * access) lets the sheets already sent finish, keeps what was read and lists the rest as not read.
    */
   const readPages = async (pages: number[]): Promise<{ readings: (PlanReading & { page: number })[]; failed: number[] }> => {
-    const readings: (PlanReading & { page: number })[] = [];
-    const failed: number[] = [];
-    if (!readPlan || !doc.current) return { readings, failed: pages };
+    if (!readPlan || !doc.current) return { readings: [], failed: pages };
     const { sheetPayload } = await import("@/lib/client/plan-pdf");
-    for (const [i, page] of pages.entries()) {
-      setBusy(t("planReading", { i: i + 1, n: pages.length, page }));
-      if (!doc.current) break; // the dialog was left while reading
-      const sheet = doc.current.sheets.find((s) => s.page === page)!;
+    let done = 0;
+    const progress = () => setBusy(t("planReading", { done, n: pages.length, parallel: Math.min(PLAN_PARALLEL, pages.length) }));
+    progress();
+    let preparing: Promise<unknown> = Promise.resolve();
+    const { results, stop } = await runPool(pages, PLAN_PARALLEL, async (page): Promise<PoolOutcome<PlanReading>> => {
+      if (!doc.current) return { kind: "stop", reason: "" }; // the dialog was left while reading
+      const current = doc.current;
+      const sheet = current.sheets.find((s) => s.page === page)!;
+      // one sheet rendered at a time
+      const prepared = preparing.then(() => sheetPayload(current.doc, sheet, surveyId));
+      preparing = prepared.catch(() => undefined);
       let fd: FormData;
       try {
-        const { meta, tiles } = await sheetPayload(doc.current.doc, sheet, surveyId);
+        const { meta, tiles } = await prepared;
         fd = new FormData();
         fd.set("meta", JSON.stringify(meta));
         tiles.forEach((b, j) => fd.append("tiles", b, `tile-${j + 1}.jpg`));
       } catch {
-        failed.push(page);
-        continue;
+        return { kind: "failed" };
       }
       let r = await settle(() => readPlan(fd));
       // only a failure the server answered is retried: after a dropped connection the first read
       // may still be running there, and a second one would only double the cost
-      if (!r.ok && r.error === "aiFailed") {
-        setBusy(t("planRetrying", { page }));
+      if (!r.ok && r.error === "aiFailed" && doc.current) {
         await new Promise((res) => setTimeout(res, 3000));
         r = await settle(() => readPlan(fd));
       }
-      const stop = !r.ok ? failure(r.error) ?? (["rateLimited", "aiNotConfigured"].includes(r.error) ? t(`ai_${r.error}`) : r.error === "noAccess" ? tErr("noAccess") : null) : null;
-      if (stop) {
-        toast.error(stop);
-        failed.push(...pages.slice(i));
-        break;
-      }
-      if (!r.ok || !r.data) {
-        failed.push(page);
-        continue;
-      }
-      readings.push({ ...r.data, page });
-    }
+      const halt = !r.ok ? failure(r.error) ?? (["rateLimited", "aiNotConfigured"].includes(r.error) ? t(`ai_${r.error}`) : r.error === "noAccess" ? tErr("noAccess") : null) : null;
+      if (halt) return { kind: "stop", reason: halt };
+      done++;
+      if (doc.current) progress();
+      return r.ok && r.data ? { kind: "ok", value: r.data } : { kind: "failed" };
+    });
+    if (stop) toast.error(stop);
     setBusy(null);
-    return { readings, failed };
+    const readings = results.flatMap((r, i) => (r.kind === "ok" ? [{ ...r.value, page: pages[i] }] : []));
+    return { readings, failed: pages.filter((_, i) => results[i].kind !== "ok") };
   };
 
   const read = async (found: Found[]) => {

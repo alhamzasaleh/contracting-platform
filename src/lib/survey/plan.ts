@@ -14,6 +14,8 @@ import { MAX_PARTS, roomArea, type RoomPart } from "@/lib/survey/shape";
  */
 
 export const PLAN_MAX_BYTES = 60 * 1024 * 1024;
+/** sheets read on the server at once (each takes a few minutes; one by one was very slow) */
+export const PLAN_PARALLEL = 3;
 /** tiles sent per sheet (server limit too) */
 export const PLAN_MAX_TILES = 9;
 export const PLAN_TILE_MAX_BYTES = 1_500_000;

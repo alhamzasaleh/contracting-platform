@@ -1,4 +1,5 @@
 "use client";
+import { readPlanRequest } from "@/lib/client/plan-read";
 import { ArrowLeft, Copy, Hammer, PaintBucket, PaintRoller, Pencil, Plus, Ruler, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -64,7 +65,7 @@ export function SurveyView({
   canManage: boolean;
   canQuote: boolean;
   /** deleteSurvey: owner only (detail.canDelete) */
-  actions?: { saveSurvey: Act; saveRoom: Act; deleteRoom: Act; draftAi?: (fd: FormData) => Promise<ActionResult<SurveyDraftResult>>; readPlan?: (fd: FormData) => Promise<ActionResult<PlanReading>>; bulkRooms?: (input: Record<string, unknown>) => Promise<ActionResult<{ n: number }>>; deleteSurvey?: Act; saveSite?: Act; readLink?: ReadMapLink; readPlace?: ReadPlace; readFacade?: (fd: FormData) => Promise<ActionResult<Facade>>; saveFacades?: (input: { id: string; facades: Facade[] | null }) => Promise<ActionResult<{ facade: number }>> };
+  actions?: { saveSurvey: Act; saveRoom: Act; deleteRoom: Act; draftAi?: (fd: FormData) => Promise<ActionResult<SurveyDraftResult>>; readPlan?: boolean; bulkRooms?: (input: Record<string, unknown>) => Promise<ActionResult<{ n: number }>>; deleteSurvey?: Act; saveSite?: Act; readLink?: ReadMapLink; readPlace?: ReadPlace; readFacade?: (fd: FormData) => Promise<ActionResult<Facade>>; saveFacades?: (input: { id: string; facades: Facade[] | null }) => Promise<ActionResult<{ facade: number }>> };
 }) {
   const unitText = useUnitText();
   const t = useTranslations("survey");
@@ -319,7 +320,7 @@ export function SurveyView({
             </h3>
             {canManage && (
               <div className="flex flex-wrap gap-2">
-                <SurveyPlanImport surveyId={survey.id} readPlan={actions?.readPlan} addRoom={actions?.saveRoom} usualHeight={rooms.at(-1)?.height_m ?? null} preview={!actions} sample={planSample} />
+                <SurveyPlanImport surveyId={survey.id} readPlan={actions?.readPlan ? readPlanRequest : undefined} addRoom={actions?.saveRoom} usualHeight={rooms.at(-1)?.height_m ?? null} preview={!actions} sample={planSample} />
                 {aiDraft}
                 <SurveyBulkRooms surveyId={survey.id} rooms={rooms} bulk={actions?.bulkRooms} />
                 <Button size="sm" onClick={() => setRoom({ height_m: rooms.at(-1)?.height_m ?? 3, paint_walls: true, paint_ceiling: true })}>
