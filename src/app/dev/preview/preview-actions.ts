@@ -102,5 +102,5 @@ export async function previewReadTransfer(_fd?: FormData): Promise<ActionResult<
 /** Design preview only: «اكتب التقرير بالذكاء الاصطناعي» answers with a fixed sample report. */
 export async function previewStageReport(_input?: unknown): Promise<ActionResult<{ text: string }>> {
   void _input;
-  return { ok: true, data: { text: "نفيدكم بإنجاز 50% من مرحلة توريد المواد، حيث تم توريد مواد المرحلة إلى الموقع. وسيبدأ الفريق أعمال تركيب الألواح وفق الجدول الزمني المعتمد." } };
+  return { ok: true, data: { text: "تم توريد مواد المرحلة إلى الموقع، وبلغت نسبة إنجاز المرحلة 50%. وسيستكمل الفريق أعمال المرحلة وفق الجدول الزمني المعتمد." } };
 }

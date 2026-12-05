@@ -115,7 +115,8 @@ describe("the brief tells the AI what it has", () => {
     expect(STAGE_REPORT_SYSTEM).toMatch(/Report exactly what was done/);
     expect(STAGE_REPORT_SYSTEM).toContain("وفق الجدول الزمني المعتمد");
     // Owner, Dec 2026: short, a seasoned site engineer's voice — never a description of the photo.
-    expect(STAGE_REPORT_SYSTEM).toMatch(/2–3 short sentences/);
+    expect(STAGE_REPORT_SYSTEM).toMatch(/1–2 short sentences/);
+    expect(STAGE_REPORT_SYSTEM).not.toMatch(/2–3/);
     expect(STAGE_REPORT_SYSTEM).toMatch(/never describe the photos/i);
     expect(STAGE_REPORT_SYSTEM).not.toMatch(/3–6/);
     // Owner, Dec 2026: the rest of an unfinished stage comes before the next one; no dates; varied opening; short stage name.
@@ -125,6 +126,11 @@ describe("the brief tells the AI what it has", () => {
     expect(STAGE_REPORT_SYSTEM).toMatch(/Never give a date/);
     expect(STAGE_REPORT_SYSTEM).toMatch(/Vary the opening/);
     expect(STAGE_REPORT_SYSTEM).toMatch(/never add the service name/i);
-    expect(stageReportBrief({ service: "جبس", stage: "توريد المواد", next: "تركيب الألواح", progress: 50, notes: [], photoCount: 0 })).toContain("المرحلة التالية في الخطة: تركيب الألواح");
+    // Owner, Dec 2026: an unfinished stage never mentions the next one — only once the stage is complete.
+    const half = stageReportBrief({ service: "جبس", stage: "توريد المواد", next: "تركيب الألواح", progress: 50, notes: [], photoCount: 0 });
+    expect(half).not.toContain("تركيب الألواح");
+    expect(stageReportBrief({ service: "جبس", stage: "توريد المواد", next: "تركيب الألواح", progress: 100, notes: [], photoCount: 0 })).toContain("المرحلة التالية في الخطة: تركيب الألواح");
+    expect(STAGE_REPORT_SYSTEM).not.toMatch(/ثم يبدأ/);
+    expect(STAGE_REPORT_SYSTEM).toMatch(/never mention the next stage/i);
   });
 });
