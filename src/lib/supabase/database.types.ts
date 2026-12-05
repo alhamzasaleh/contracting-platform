@@ -1102,6 +1102,8 @@ export type Database = {
       session_context: { Args: Record<string, never>; Returns: Json | null };
       quote_version_quantities: { Args: { p_version: string }; Returns: Json };
       reset_project_site: { Args: { p_contract: string }; Returns: undefined };
+      project_stage_sync: { Args: { p_contract: string }; Returns: { template: string[]; differs: boolean; started: boolean } | null };
+      resync_project_stages: { Args: { p_contract: string }; Returns: number };
       survey_contracts: { Args: { p_survey: string }; Returns: { number: string; status: string }[] };
       project_site_list: { Args: { p_org: string }; Returns: { contract_id: string; latitude: number | null; longitude: number | null; own: boolean; source: "project" | "survey" | "client" | null; city: string | null; district: string | null }[] };
       auth_phone_allowed: { Args: { p_phone: string }; Returns: boolean };

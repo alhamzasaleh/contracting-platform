@@ -3,7 +3,7 @@ import { ProjectView } from "@/components/projects/project-views";
 import { PageHeader } from "@/components/shell/app-shell";
 import { requirePermission } from "@/lib/auth/session";
 import { loadProject } from "@/lib/data/projects";
-import { checkIn, deleteMeasurement, draftReport, readSiteLink, recordMeasurementRefund, saveMeasurement, saveProgress, saveProjectSite, sendMeasurement, sendStage, updateNote, uploadPhoto } from "../actions";
+import { checkIn, deleteMeasurement, draftReport, readSiteLink, recordMeasurementRefund, resyncStages, saveMeasurement, saveProgress, saveProjectSite, sendMeasurement, sendStage, updateNote, uploadPhoto } from "../actions";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ m?: string }> }) {
   const session = await requirePermission("projects.view");
@@ -15,7 +15,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     <div className="min-w-0">
       <PageHeader title={t("projectTitle")} />
       <ProjectView data={data} actions={{
-          checkIn, uploadPhoto, saveProgress, draftReport, sendStage, updateNote, saveSite: saveProjectSite, readSiteLink,
+          checkIn, uploadPhoto, saveProgress, draftReport, sendStage, updateNote, saveSite: saveProjectSite, readSiteLink, resyncStages,
           measure: { save: saveMeasurement, send: sendMeasurement, remove: deleteMeasurement, refund: recordMeasurementRefund },
         }}
         focusMeasure={typeof m === "string" ? m : null}

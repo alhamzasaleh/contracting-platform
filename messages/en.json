@@ -990,7 +990,8 @@
     "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first",
     "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
-    "partsTooBig": "The cut corner is bigger than the room — check the size"
+    "partsTooBig": "The cut corner is bigger than the room — check the size",
+    "stagesStarted": "Work has started on this project — its stages can't change"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2776,7 +2777,13 @@
     "subsPaid": "Paid {v}",
     "confirmedAuto": "Deemed accepted — {date} (no remarks from the client within {period})",
     "autoAt": "Deemed accepted on {date} unless the client writes a remark on it",
-    "autoStopped": "The client wrote a remark — it won't be deemed accepted. Reply, resolve it, then send again."
+    "autoStopped": "The client wrote a remark — it won't be deemed accepted. Reply, resolve it, then send again.",
+    "stageSyncTitle": "The service's stages changed in Settings after this contract was accepted",
+    "stageSyncBody": "The project keeps the stages it was accepted with. Work hasn't started, so you can update them to the current stages:",
+    "stageSyncStarted": "Work has started on this project, so it keeps its stages. The new stages apply to future contracts.",
+    "stageSyncButton": "Update stages from service settings",
+    "stageSyncConfirm": "The project's current stages are replaced with the service's stages from Settings; the last one stays the final handover. Accepted additional-works stages stay before the handover.",
+    "stageSyncDo": "Update stages"
   },
   "addenda": {
     "estimate": "Estimated cost",

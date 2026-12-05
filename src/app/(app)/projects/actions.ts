@@ -105,6 +105,20 @@ export async function readSiteLink(input: unknown): Promise<ActionResult<{ lat: 
   return { ok: true, data: r.pin };
 }
 
+/** «تحديث المراحل من إعدادات الخدمة» (owner, Dec 2026): only while nothing has started — the database decides. */
+export async function resyncStages(input: unknown): Promise<ActionResult<{ count: number }>> {
+  const ctx = await authorize();
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ contract_id: id }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { data, error } = await ctx.supabase.rpc("resync_project_stages", { p_contract: parsed.data.contract_id });
+  if (error) {
+    if (error.message?.includes("work started")) return { ok: false, error: "stagesStarted" };
+    return fail(error, "resync stages");
+  }
+  return done({ count: Number(data) });
+}
+
 /** One site photo (already shrunk to JPEG in the browser) → private bucket. */
 export async function uploadPhoto(fd: FormData): Promise<ActionResult<{ path: string }>> {
   const ctx = await authorize();

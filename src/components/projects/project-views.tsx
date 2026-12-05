@@ -113,6 +113,8 @@ export type ProjectActions = {
   readSiteLink?: (i: { url: string }) => Promise<ActionResult<{ lat: number; lng: number } | null>>;
   /** measurement sheets (owner, Nov 2026) */
   measure?: Omit<MeasurementActions, "uploadPhoto">;
+  /** «تحديث المراحل من إعدادات الخدمة» (projects.manage, nothing started) */
+  resyncStages?: (i: { contract_id: string }) => Promise<ActionResult<{ count: number }>>;
 };
 
 export function ProjectView({ data, actions, base = "", focusMeasure }: { data: ProjectDetail; actions?: ProjectActions; base?: string; focusMeasure?: string | null }) {
@@ -302,6 +304,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
         {/* stages */}
         <section className="grid content-start gap-3">
           <p className="text-[15px] font-bold">{t("stages")}</p>
+          <StageSyncCard contractId={data.contract.id} sync={data.stageSync ?? null} canManage={data.canManage} resync={actions?.resyncStages} />
           {data.stages.map((s) => (
             <StageCard key={s.id} stage={s} open={open === s.id} onToggle={() => setOpen(open === s.id ? null : s.id)} data={data} actions={actions} />
           ))}
@@ -556,6 +559,68 @@ function FinalMeasureWarning({ data }: { data: ProjectDetail }) {
         {t("title")}
       </a>
     </p>
+  );
+}
+
+/**
+ * The service's stages changed after this contract was accepted (owner, Dec 2026): a project keeps
+ * the stages copied at acceptance; while nothing has started it can take the new list.
+ */
+export function StageSyncCard({
+  contractId,
+  sync,
+  canManage,
+  resync,
+}: {
+  contractId: string;
+  sync: ProjectDetail["stageSync"] | null;
+  canManage: boolean;
+  resync?: (i: { contract_id: string }) => Promise<ActionResult<{ count: number }>>;
+}) {
+  const t = useTranslations("projects");
+  const tc = useTranslations("common");
+  const { run, pending } = useActionRunner();
+  const [confirm, setConfirm] = React.useState(false);
+  if (!sync?.differs) return null;
+  const canUpdate = canManage && !sync.started;
+  return (
+    <div data-testid="stage-sync" className="grid gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]">
+      <p className="font-bold">{t("stageSyncTitle")}</p>
+      <p>{sync.started ? t("stageSyncStarted") : t("stageSyncBody")}</p>
+      {canUpdate && (
+        <>
+          <ol className="list-inside list-decimal text-muted-foreground">
+            {sync.template.map((name, i) => (
+              <li key={i}>{name}</li>
+            ))}
+          </ol>
+          <div>
+            <Button size="sm" variant="secondary" data-testid="stage-sync-button" onClick={() => setConfirm(true)}>
+              <ClipboardList /> {t("stageSyncButton")}
+            </Button>
+          </div>
+          <Dialog open={confirm} onOpenChange={setConfirm}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t("stageSyncButton")}</DialogTitle>
+                <DialogDescription>{t("stageSyncConfirm")}</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setConfirm(false)}>
+                  {tc("cancel")}
+                </Button>
+                <Button
+                  loading={pending}
+                  onClick={() => run(resync && (() => resync({ contract_id: contractId })), { onSuccess: () => setConfirm(false) })}
+                >
+                  {t("stageSyncDo")}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
+    </div>
   );
 }
 

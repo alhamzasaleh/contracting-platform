@@ -1,0 +1,38 @@
+import { describe, expect, it, vi } from "vitest";
+import { render } from "./helpers/render";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+
+/**
+ * Owner, Dec 2026: «غيّرت المراحل لكن ما تظهر» — the project page says when the service's stages
+ * changed after the contract was accepted, and offers to take them only while nothing has started.
+ */
+const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const sync = { template: ["حماية الأرضيات", "المعجون", "التسليم النهائي"], differs: true, started: false };
+const resync = async () => ({ ok: true as const, data: { count: 3 } });
+
+describe("the project page and the service's stages", () => {
+  it("says nothing when they match", async () => {
+    const { StageSyncCard } = await import("@/components/projects/project-views");
+    expect(render(<StageSyncCard contractId="c1" sync={{ ...sync, differs: false }} canManage resync={resync} />)).toBe("");
+    expect(render(<StageSyncCard contractId="c1" sync={null} canManage resync={resync} />)).toBe("");
+  });
+
+  it("offers the update with the new list while nothing has started", async () => {
+    const { StageSyncCard } = await import("@/components/projects/project-views");
+    const html = render(<StageSyncCard contractId="c1" sync={sync} canManage resync={resync} />);
+    expect(html).toContain('data-testid="stage-sync"');
+    expect(html).toContain('data-testid="stage-sync-button"');
+    expect(text(html)).toContain("حماية الأرضيات");
+  });
+
+  it("only explains once work started, or without projects.manage", async () => {
+    const { StageSyncCard } = await import("@/components/projects/project-views");
+    const started = render(<StageSyncCard contractId="c1" sync={{ ...sync, started: true }} canManage resync={resync} />);
+    expect(started).toContain('data-testid="stage-sync"');
+    expect(started).not.toContain('data-testid="stage-sync-button"');
+    expect(text(started)).toContain("بدأ");
+    const viewer = render(<StageSyncCard contractId="c1" sync={sync} canManage={false} resync={resync} />);
+    expect(viewer).not.toContain('data-testid="stage-sync-button"');
+  });
+});
