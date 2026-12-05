@@ -114,6 +114,10 @@ describe("the brief tells the AI what it has", () => {
     // materials delivered ≠ work under way: the next stage is a plan, said formally
     expect(STAGE_REPORT_SYSTEM).toMatch(/Report exactly what was done/);
     expect(STAGE_REPORT_SYSTEM).toContain("وفق الجدول الزمني المعتمد");
+    // Owner, Dec 2026: short, a seasoned site engineer's voice — never a description of the photo.
+    expect(STAGE_REPORT_SYSTEM).toMatch(/2–3 short sentences/);
+    expect(STAGE_REPORT_SYSTEM).toMatch(/never describe the photos/i);
+    expect(STAGE_REPORT_SYSTEM).not.toMatch(/3–6/);
     expect(stageReportBrief({ service: "جبس", stage: "توريد المواد", next: "تركيب الألواح", progress: 50, notes: [], photoCount: 0 })).toContain("المرحلة التالية في الخطة: تركيب الألواح");
   });
 });
