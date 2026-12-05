@@ -79,11 +79,60 @@ describe("progress on a stage that was replaced", () => {
 });
 
 describe("sending a stage that no longer exists", () => {
-  it("says the stages changed, never a false success", async () => {
-    const { sendStage } = await import("@/app/(app)/projects/actions");
-    expect(await sendStage({ stage_id: OLD, report: "تم", ai: false })).toEqual({ ok: false, error: "stagesChanged" });
-    expect(await sendStage({ stage_id: stages[0].id, report: "تم", ai: false })).toMatchObject({ ok: true });
+  it("says the stages changed, never a false success — and never hands over another stage", async () => {
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    const send = { contract_id: C, stage_name: "حماية الأرضيات", progress: 100, note: "تم", photos: [], visible: true, send: "handover", ai: false };
+    expect(await saveProgress({ ...send, stage_id: OLD })).toEqual({ ok: false, error: "stagesChanged" });
+    expect(inserted).toHaveLength(0);
+    expect(await saveProgress({ ...send, stage_id: stages[0].id })).toMatchObject({ ok: true });
     expect(stages[0].status).toBe("awaiting_client");
+  });
+});
+
+/**
+ * Owner, Dec 2026: a 50 % report sent with «إرسال للعميل» handed the stage over — the client was
+ * told «انتهينا من المرحلة، أكّد الاستلام». A report on an unfinished stage is a progress report;
+ * only a stage at 100 % is handed over. One form: «حفظ» / «حفظ وإرسال التقرير» / «تسليم المرحلة».
+ */
+describe("a report is not a handover", () => {
+  const base = { contract_id: C, stage_name: "حماية الأرضيات", photos: [], visible: true, ai: true };
+  it("an unfinished stage can't be handed over", async () => {
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 50, note: "تم توريد المواد", send: "handover" })).toEqual({ ok: false, error: "stageNotComplete" });
+    expect(inserted).toHaveLength(0);
+    expect(stages[0].status).toBe("pending");
+  });
+
+  it("a progress report: saved, shown to the client, no handover", async () => {
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 50, note: "تم توريد المواد", send: "update" })).toMatchObject({ ok: true });
+    expect(inserted[0]).toMatchObject({ progress: 50, note: "تم توريد المواد", visible_to_client: true });
+    expect(stages[0]).toMatchObject({ status: "in_progress", progress: 50, report: "تم توريد المواد", report_ai: true });
+    expect((stages[0] as Record<string, unknown>).report_sent_at).toBeTruthy();
+    expect((stages[0] as Record<string, unknown>).sent_at).toBeUndefined();
+  });
+
+  it("a report needs its text and must be visible to the client", async () => {
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 50, note: null, send: "update" })).toMatchObject({ ok: false, error: "reportRequired" });
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 50, note: "داخلي", visible: false, send: "update" })).toMatchObject({ ok: false, error: "invalid" });
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("a stage already handed over takes no progress report (only a new handover notice)", async () => {
+    stages[0].status = "awaiting_client";
+    stages[0].progress = 100;
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 100, note: "تم", send: "update" })).toMatchObject({ ok: false, error: "invalid" });
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 100, note: "تم التسليم", send: "handover" })).toMatchObject({ ok: true });
+    expect(stages[0]).toMatchObject({ status: "awaiting_client", report: "تم التسليم" });
+  });
+
+  it("a plain save never sends anything", async () => {
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 100, note: "ملاحظة", send: "none" })).toMatchObject({ ok: true });
+    expect(stages[0]).toMatchObject({ status: "in_progress", progress: 100 });
+    expect((stages[0] as Record<string, unknown>).report).toBeUndefined();
   });
 });
 

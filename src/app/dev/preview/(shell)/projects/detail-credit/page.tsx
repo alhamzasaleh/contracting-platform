@@ -9,7 +9,7 @@ export default function P() {
       data={SAMPLE_PROJECT_CREDIT}
       base="/dev/preview"
       actions={{
-        checkIn: previewNoop, uploadPhoto: previewNoop as never, saveProgress: previewNoop, draftReport: previewStageReport, sendStage: previewNoop, updateNote: previewNoop,
+        checkIn: previewNoop, uploadPhoto: previewNoop as never, saveProgress: previewNoop, draftReport: previewStageReport, updateNote: previewNoop,
         measure: { save: previewNoop as never, send: previewNoop, remove: previewNoop, refund: previewNoop },
       }}
     />

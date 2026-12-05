@@ -166,6 +166,14 @@ const ownPhoto = (p: string, org: string, contract: string) => {
   return !!m && m[1] === org && m[2] === contract;
 };
 
+/**
+ * One stage form (owner, Dec 2026: «حفظ التحديث» and «إرسال للعميل» clashed, and a 50 % report sent
+ * with «إرسال للعميل» handed the stage over). `send`:
+ * - `none` — the update is saved, nothing goes to the client (also the offline outbox);
+ * - `update` — a progress report on a stage still under way: the update's text becomes the stage's
+ *   report on the client's page and the client gets «يوجد تحديث على مراحل العمل» — no handover;
+ * - `handover` — only at 100 %: the stage is sent to the client to confirm (his deadline starts).
+ */
 export async function saveProgress(input: unknown): Promise<ActionResult> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
@@ -179,26 +187,50 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
       note: z.string().trim().max(1000).nullable(),
       photos: z.array(z.string().max(200)).max(12),
       visible: z.boolean(),
+      send: z.enum(["none", "update", "handover"]).optional(),
+      ai: z.boolean().optional(),
     })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const v = parsed.data;
+  const send = v.send ?? "none";
+  if (send !== "none") {
+    // what the client reads must be visible to him and say something
+    if (!v.visible) return { ok: false, error: "invalid" };
+    if (!v.note) return { ok: false, error: "reportRequired" };
+    if (send === "handover" && v.progress < 100) return { ok: false, error: "stageNotComplete" };
+  }
   let { data: stage } = await ctx.supabase.from("project_stages").select("id, contract_id, status").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
-  if (!stage && v.contract_id) stage = await replacedStage(ctx, v.contract_id, v.stage_name);
+  // a send never goes to another stage than the one on screen
+  if (!stage && v.contract_id && send === "none") stage = await replacedStage(ctx, v.contract_id, v.stage_name);
   if (!stage) return { ok: false, error: "stagesChanged" };
   if (stage.status === "confirmed") return { ok: false, error: "invalid" };
+  // a stage already with the client: only a new handover notice, never a progress report
+  if (send === "update" && stage.status === "awaiting_client") return { ok: false, error: "invalid" };
   // only this project's own staff photos (never the client's, a measurement sheet's or another project's)
   if (!v.photos.every((p) => ownPhoto(p, ctx.orgId, stage.contract_id))) return { ok: false, error: "invalid" };
   const { error } = await ctx.supabase.from("progress_updates").insert({
     organization_id: ctx.orgId, contract_id: stage.contract_id, stage_id: stage.id, progress: v.progress, note: v.note || null, photos: v.photos, visible_to_client: v.visible,
   });
   if (error) return fail(error, "progress");
-  const { error: e2 } = await ctx.supabase
+  const now = new Date().toISOString();
+  const patch =
+    send === "handover"
+      ? { status: "awaiting_client" as const, progress: v.progress, report: v.note, report_ai: v.ai ?? false, sent_at: now }
+      : send === "update"
+        ? { status: "in_progress" as const, progress: v.progress, report: v.note, report_ai: v.ai ?? false, report_sent_at: now }
+        : { progress: v.progress, ...(stage.status === "pending" ? { status: "in_progress" as const } : {}) };
+  const { data: updated, error: e2 } = await ctx.supabase
     .from("project_stages")
-    .update({ progress: v.progress, ...(stage.status === "pending" ? { status: "in_progress" as const } : {}) })
-    .eq("id", stage.id);
-  if (e2) return fail(e2, "stage progress");
+    .update(patch)
+    .eq("id", stage.id)
+    .eq("organization_id", ctx.orgId)
+    .in("status", ["pending", "in_progress", "awaiting_client"])
+    .select("id");
+  if (e2) return e2.message?.includes("stage not complete") ? { ok: false, error: "stageNotComplete" } : fail(e2, "stage progress");
+  // nothing updated: the stage was confirmed meanwhile / replaced — never a false success
+  if (!updated?.length) return { ok: false, error: "stagesChanged" };
   return done();
 }
 
@@ -254,24 +286,6 @@ export async function draftReport(input: unknown): Promise<ActionResult<{ text: 
 }
 
 /** Send a finished stage to the client page for confirmation. */
-export async function sendStage(input: unknown): Promise<ActionResult> {
-  const ctx = await authorize();
-  if (!isCtx(ctx)) return ctx;
-  const parsed = z.object({ stage_id: id, report: z.string().trim().min(1, "required").max(4000), ai: z.boolean() }).strict().safeParse(input);
-  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const { data, error } = await ctx.supabase
-    .from("project_stages")
-    .update({ status: "awaiting_client", progress: 100, report: parsed.data.report, report_ai: parsed.data.ai, sent_at: new Date().toISOString() })
-    .eq("id", parsed.data.stage_id)
-    .eq("organization_id", ctx.orgId)
-    .in("status", ["pending", "in_progress", "awaiting_client"])
-    .select("id");
-  if (error) return fail(error, "send stage");
-  // nothing updated: the stage was replaced («تحديث المراحل») or already confirmed — never a false success
-  if (!data?.length) return { ok: false, error: "stagesChanged" };
-  return done();
-}
-
 export async function updateNote(input: unknown): Promise<ActionResult> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;

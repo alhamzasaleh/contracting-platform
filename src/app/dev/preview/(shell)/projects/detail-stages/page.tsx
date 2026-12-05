@@ -14,7 +14,7 @@ export default function P() {
       }}
       base="/dev/preview"
       actions={{
-        checkIn: previewNoop, uploadPhoto: previewNoop as never, saveProgress: previewNoop, draftReport: previewStageReport, sendStage: previewNoop, updateNote: previewNoop,
+        checkIn: previewNoop, uploadPhoto: previewNoop as never, saveProgress: previewNoop, draftReport: previewStageReport, updateNote: previewNoop,
         saveSite: previewNoop, readSiteLink: previewNoop as never, resyncStages: previewNoop as never,
         measure: { save: previewNoop as never, send: previewNoop, remove: previewNoop, refund: previewNoop },
       }}

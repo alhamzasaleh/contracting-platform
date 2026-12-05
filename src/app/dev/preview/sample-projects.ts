@@ -56,8 +56,11 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   stages: [
     stage(1, "تجهيز الموقع وتحديد المناسيب", "confirmed", 100, { confirmed_at: "2026-11-21T15:00:00Z", confirmed_name: "م. خالد", report: "تم تجهيز الموقع وتحديد المناسيب في جميع الغرف." }),
     stage(2, "تركيب الهيكل المعدني", "awaiting_client", 100, { report: "اكتمل تركيب الهيكل المعدني للأسقف في الدور الأرضي والأول وفق المخطط.", sent_at: "2026-11-22T12:00:00Z", deemed_at: "2026-11-25T12:00:00Z" }),
+    // a progress report sent on a stage still under way (owner, Dec 2026): shown on the client's page, no handover
     stage(3, "تركيب الألواح", "in_progress", 60, {
       payment_event: "board_closing",
+      report: "تم تقفيل ألواح الصالة والمجلس، وبلغت نسبة إنجاز المرحلة 60%. وسيستكمل الفريق تقفيل الغرف العلوية وفق الجدول الزمني المعتمد.",
+      report_sent_at: "2026-11-22T13:05:00Z",
       updates: [{ id: "u1", progress: 60, note: "تم تقفيل ألواح الصالة والمجلس، والغرف العلوية بكرة.", photos: [{ path: "a", url: ph("#c9bfae") }, { path: "b", url: ph("#9aa79f") }], created_at: "2026-11-22T13:00:00Z", visible: true }],
     }),
     stage(4, "معالجة الفواصل والمعجون", "pending", 0),
@@ -106,7 +109,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   execution: {
     stages: SAMPLE_PROJECT.stages.map((s) => ({
       id: s.id, seq: s.seq, name: s.name, status: s.status, progress: s.progress, is_final: s.is_final,
-      report: s.status === "awaiting_client" || s.status === "confirmed" ? s.report : null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name,
+      report: s.status === "awaiting_client" || s.status === "confirmed" || s.report_sent_at ? s.report : null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name,
       photos: s.updates.flatMap((u) => u.photos.map((p) => p.url!)),
     })),
     notes: [{ id: "n1", body: "نبي فتحة التكييف في المجلس أكبر شوي لو سمحتوا.", photos: [], status: "resolved", reply: "أكيد، تم توسيعها اليوم.", stage_id: "s3", created_at: "2026-11-22T16:00:00Z" }],

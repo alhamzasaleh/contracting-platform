@@ -749,6 +749,7 @@ export type ProjectStageRow = OrgRow & Upd & {
   progress: number;
   report: string | null;
   report_ai: boolean;
+  report_sent_at?: string | null;
   sent_at: string | null;
   deemed_at: string | null;
   confirmed_at: string | null;
