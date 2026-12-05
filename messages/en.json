@@ -1634,7 +1634,7 @@
     "aiListening": "Listening… say the measurements",
     "aiSpeak": "Speak",
     "aiStop": "Stop",
-    "aiPhotos": "Photos (up to 4)",
+    "aiPhotos": "Take photos",
     "aiPhotoN": "Photo {n}",
     "aiRemovePhoto": "Remove photo",
     "aiPrivacy": "Speech is turned into text on your device; the text and photos are sent once to read the measurements and are not stored.",
@@ -1844,7 +1844,9 @@
     "planLooksRight": "Looks right",
     "planEdit": "Edit",
     "sketchNote": "Rough sketch of the shape — the dashed line is a side without a wall",
-    "partsTooBig": "The cut corner is bigger than the room — check the size"
+    "partsTooBig": "The cut corner is bigger than the room — check the size",
+    "aiPickPhotos": "From library",
+    "aiPhotosLimit": "Up to 4 photos"
   },
   "quotes": {
     "service_gypsum": "Gypsum",
@@ -2748,7 +2750,7 @@
     "progress": "Progress",
     "note": "Note",
     "optional": "optional",
-    "addPhotos": "Photos",
+    "addPhotos": "Take photos",
     "removePhoto": "Remove photo",
     "photoFailed": "A photo couldn't be uploaded — try again.",
     "visibleToClient": "Shown on the client page",
@@ -2795,7 +2797,8 @@
     "stageSyncDo": "Update stages",
     "stageSyncNoAccess": "Work hasn't started; someone with project management permission can update them to the current stages.",
     "stageSyncLost": "Note: the payments {payments} are tied to a stage that won't exist after the update, so they'll be requested by hand («Request payment») instead of with the client's confirmation.",
-    "stageSyncNotes": "The client left a remark on {stages} that is still open, and that stage won't remain after the update. Answer it under «Client notes» and mark it resolved, then the update button appears."
+    "stageSyncNotes": "The client left a remark on {stages} that is still open, and that stage won't remain after the update. Answer it under «Client notes» and mark it resolved, then the update button appears.",
+    "pickPhotos": "From library"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -2976,7 +2979,8 @@
     "description": "Description",
     "descHint_expense": "e.g. Tape and plastic",
     "descHint_topup": "e.g. Weekly top-up",
-    "descHint_return": "e.g. Returning the remainder"
+    "descHint_return": "e.g. Returning the remainder",
+    "pickReceipt": "From library"
   },
   "finance": {
     "outstanding": "Owed by clients",

@@ -3,7 +3,7 @@ import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
 import { usePaymentDue } from "@/components/contracts/contract-terms";
-import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
+import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, Images, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -658,6 +658,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
   const [drafting, setDrafting] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const camera = React.useRef<HTMLInputElement>(null);
+  const library = React.useRef<HTMLInputElement>(null);
   const locked = s.status === "confirmed" || !data.canManage;
 
   const addPhotos = async (files: FileList | null) => {
@@ -726,7 +727,12 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                 <Button type="button" variant="secondary" loading={uploading} onClick={() => camera.current?.click()}>
                   <Camera /> {t("addPhotos")}
                 </Button>
-                <input ref={camera} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} />
+                <Button type="button" variant="secondary" disabled={uploading} onClick={() => library.current?.click()}>
+                  <Images /> {t("pickPhotos")}
+                </Button>
+                {/* the camera on the first; the photo library on the second (capture hides it on iPhone / iPad) */}
+                <input ref={camera} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files).then(() => { e.target.value = ""; })} />
+                <input ref={library} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addPhotos(e.target.files).then(() => { e.target.value = ""; })} />
                 {photos.map((p) => (
                   <span key={p.key} className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
