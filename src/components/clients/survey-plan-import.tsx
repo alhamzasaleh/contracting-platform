@@ -14,7 +14,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { runPool, type PoolOutcome } from "@/lib/pool";
-import { markRepeats, mergeInto, mergeTargetIndex, planRoomName, roomSize, PLAN_MAX_BYTES, PLAN_PARALLEL, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
+import { canMerge, joinServing, markRepeats, mergeInto, mergeTargetIndex, planRoomName, roomSize, PLAN_MAX_BYTES, PLAN_PARALLEL, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
 import { roomArea, roomPerimeter } from "@/lib/survey/shape";
 import { RoomShapeEditor } from "./room-shape-editor";
 import { RoomSketch } from "./room-sketch";
@@ -60,9 +60,13 @@ export function SurveyPlanImport({
   // one open PDF at a time (a 60 MB plan is heavy on an iPad): freed on close, on a new file and on leaving the page
   // stops waiting for sheets still being read when the dialog is left or another file is opened
   const reading = React.useRef<AbortController | null>(null);
+  // the plan around each room, drawn once per file and one at a time (an iPad renders slowly)
+  const crops = React.useRef<{ queue: Promise<unknown>; urls: Map<string, Promise<string | null>> }>({ queue: Promise.resolve(), urls: new Map() });
   const dropDoc = () => {
     reading.current?.abort();
     reading.current = null;
+    for (const u of crops.current.urls.values()) void u.then((x) => x && URL.revokeObjectURL(x));
+    crops.current = { queue: Promise.resolve(), urls: new Map() };
     void doc.current?.doc.loadingTask.destroy();
     doc.current = null;
   };
@@ -178,8 +182,10 @@ export function SurveyPlanImport({
     const { readings, failed } = got;
     setStep((s) => {
       if (s.kind !== "review") return s;
-      const seen = new Set(s.floors.flatMap((f) => f.rows.map((r) => r.label)));
-      const added = toFloors(readings).map((f) => ({ ...f, rows: f.rows.map((r) => (seen.has(r.label) ? { ...r, repeated: true, pick: false } : r)) }));
+      // a tag already read — as a row or folded into one — is a repeat
+      const tags = (r: PlanRoom) => [r.label, ...(r.includes ?? []).map((x) => x.label)];
+      const seen = new Set(s.floors.flatMap((f) => f.rows.flatMap(tags)));
+      const added = toFloors(readings).map((f) => ({ ...f, rows: f.rows.map((r) => (tags(r).some((l) => seen.has(l)) ? { ...r, repeated: true, pick: false } : r)) }));
       return { ...s, floors: [...s.floors, ...added].sort((a, b) => a.page - b.page), failed };
     });
   };
@@ -208,6 +214,45 @@ export function SurveyPlanImport({
     // the other rows sharing the tag are no longer two
     const left = rows.filter((x) => x.label === rows[ri].label).length - 1;
     setFloor(fi, { rows: rows.flatMap((x, j) => (j === ri ? [] : j === into ? [{ ...merged, doubts: left > 1 ? merged.doubts : merged.doubts.filter((d) => d !== "sameTag") }] : left <= 1 && x.label === rows[ri].label ? [{ ...x, doubts: x.doubts.filter((d) => d !== "sameTag") }] : [x])) });
+  };
+
+  /** the plan around a row (its tag and the tags folded into it); null without the file or the tag. Refs are read only when it loads. */
+  const cropOf = (page: number, r: Row) => (): Promise<string | null> => {
+    const file = doc.current;
+    const sheet = file?.sheets.find((x) => x.page === page);
+    if (!file || !sheet || !r.label) return Promise.resolve(null);
+    const labels = [r.label, ...(r.includes ?? []).map((x) => x.label)];
+    const reach = Math.max(r.length_m ?? 0, r.width_m ?? 0, ...r.parts.map((p) => Math.max(p.length, p.width))) + 1.5;
+    const key = `${page}|${labels.join(",")}|${reach}`;
+    const c = crops.current;
+    let url = c.urls.get(key);
+    if (!url) {
+      url = c.queue
+        .then(async () => {
+          const { roomCrop } = await import("@/lib/client/plan-pdf");
+          const blob = await roomCrop(file.doc, sheet, labels, reach);
+          return blob ? URL.createObjectURL(blob) : null;
+        })
+        .catch(() => null);
+      c.queue = url;
+      c.urls.set(key, url);
+    }
+    return url;
+  };
+
+  /** a space that belongs to a room but couldn't fold (its size typed now): the room to join, else -1 */
+  const joinTarget = (rows: Row[], ri: number) => {
+    const r = rows[ri];
+    if (!r.belongs_to || !r.doubts.includes("notJoined") || r.saved || r.length_m == null || r.width_m == null) return -1;
+    return rows.findIndex((x, j) => j !== ri && x.label === r.belongs_to!.label && !x.saved && x.finish && x.length_m != null && x.width_m != null && canMerge(x, r));
+  };
+  /** «ادمجها مع …» for a space that belongs to a room: behind a wall with a door, like the automatic fold */
+  const join = (fi: number, ri: number) => {
+    const rows = floors[fi].rows;
+    const into = joinTarget(rows, ri);
+    if (into < 0) return;
+    const joined = { ...joinServing(rows[into], rows[ri]), version: (rows[into].version ?? 0) + 1 };
+    setFloor(fi, { rows: rows.flatMap((x, j) => (j === ri ? [] : j === into ? [joined] : [x])) });
   };
 
   /** the room a row merges into: another unsaved row with its tag that can take it whole (never just the row above) */
@@ -353,8 +398,11 @@ export function SurveyPlanImport({
                         const sized = r.length_m != null && r.width_m != null;
                         // merge is offered whenever another row shares the tag (open to review, doubt or not)
                         const into = open && !r.saved ? mergeTarget(f.rows, ri) : -1;
+                        const joinInto = open ? joinTarget(f.rows, ri) : -1;
+                        // a wet space tied to its room sits under it
+                        const tied = !!r.belongs_to && !r.doubts.includes("notJoined");
                         return (
-                          <li key={r.key} data-testid={doubt ? "plan-doubt" : "plan-sure"} className={cn("grid gap-2 rounded-xl border p-2", doubt ? "border-warning bg-warning-soft/40" : r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
+                          <li key={r.key} data-testid={doubt ? "plan-doubt" : "plan-sure"} className={cn("grid gap-2 rounded-xl border p-2", tied && "ms-4", doubt ? "border-warning bg-warning-soft/40" : r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <label className="flex min-w-0 flex-wrap items-center gap-2 text-[14px] font-semibold">
                                 <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.pick} disabled={r.saved} onChange={() => setRow(fi, ri, { pick: !r.pick })} />
@@ -383,9 +431,22 @@ export function SurveyPlanImport({
                                 ))}
                               </div>
                             )}
+                            {(r.includes?.length ?? 0) > 0 && (
+                              <p className="text-[12px] text-muted-foreground" data-testid="plan-includes">
+                                {t("planIncludes", { list: r.includes!.map((x) => `${x.name} (${x.label})`).join(sep) })}
+                              </p>
+                            )}
+                            {tied && <p className="text-[12px] text-muted-foreground" data-testid="plan-serves">{t("planServes", { name: `${r.belongs_to!.name} (${r.belongs_to!.label})` })}</p>}
+                            {doubt && r.doubts.includes("notJoined") && r.belongs_to && (
+                              <p className="text-[12px] text-warning-foreground">{t("planBelongsTo", { name: `${r.belongs_to.name} (${r.belongs_to.label})` })}</p>
+                            )}
                             {open && r.notes.length > 0 && <p className="text-[12px] text-muted-foreground">{r.notes.join(" · ")}</p>}
-                            {/* the shape at a glance; the fields only when the owner chooses to edit (or a size must be typed) */}
-                            {doubt && !editing && sized && (r.parts.length > 0 || r.open_m > 0) && <RoomSketch length={r.length_m!} width={r.width_m!} parts={r.parts} label={r.name} />}
+                            {/* the real drawing around the room (doors, walls); the sketch only without the file; the fields only when the owner chooses to edit (or a size must be typed) */}
+                            {open && !editing && (
+                              <PlanCrop key={`c-${r.key}`} load={cropOf(f.page, r)} alt={r.name}>
+                                {sized && (r.parts.length > 0 || r.open_m > 0) ? <RoomSketch length={r.length_m!} width={r.width_m!} parts={r.parts} label={r.name} /> : null}
+                              </PlanCrop>
+                            )}
                             {editing && (
                               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                                 <div className="grid gap-2">
@@ -410,12 +471,20 @@ export function SurveyPlanImport({
                                     onChange={(v) => setRow(fi, ri, { parts: v.parts ?? [], open_m: v.open_m ?? 0, area_m2: v.area_m2 ?? null, perimeter_m: v.perimeter_m ?? null })}
                                   />
                                 </div>
-                                {sized && <RoomSketch length={r.length_m!} width={r.width_m!} parts={r.parts} label={r.name} />}
+                                <div className="grid content-start gap-2">
+                                  <PlanCrop key={`e-${r.key}`} load={cropOf(f.page, r)} alt={r.name}>{null}</PlanCrop>
+                                  {sized && <RoomSketch length={r.length_m!} width={r.width_m!} parts={r.parts} label={r.name} />}
+                                </div>
                               </div>
                             )}
                             {open && (
                               <div className="flex flex-wrap gap-2">
-                                {into >= 0 && (
+                                {joinInto >= 0 && (
+                                  <Button size="sm" variant="secondary" onClick={() => join(fi, ri)}>
+                                    {t("planMerge", { name: f.rows[joinInto].name })}
+                                  </Button>
+                                )}
+                                {into >= 0 && joinInto < 0 && (
                                   <Button size="sm" variant="secondary" onClick={() => merge(fi, ri)}>
                                     {t("planMerge", { name: f.rows[into].name })}
                                   </Button>
@@ -469,5 +538,34 @@ export function SurveyPlanImport({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** The real plan around a room, drawn on the device; `children` (a sketch) when there is no file to draw from. */
+function PlanCrop({ load, alt, children }: { load: () => Promise<string | null>; alt: string; children: React.ReactNode }) {
+  const t = useTranslations("survey");
+  const [url, setUrl] = React.useState<string | null | undefined>(undefined);
+  // the first loader is kept: the row's key changes when its shape does
+  const [get] = React.useState(() => load);
+  React.useEffect(() => {
+    let live = true;
+    void get().then((u) => {
+      if (live) setUrl(u);
+    });
+    return () => {
+      live = false;
+    };
+  }, [get]);
+  if (url === null) return <>{children}</>;
+  return (
+    <figure className="m-0 grid gap-1" data-testid="plan-crop">
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a blob drawn on the device, never a remote image
+        <img src={url} alt={alt} className="max-h-72 w-auto max-w-full rounded-lg border border-border bg-white object-contain" />
+      ) : (
+        <div className="h-40 w-full max-w-xs animate-pulse rounded-lg bg-muted" aria-label={t("planOnPlanLoading")} />
+      )}
+      <figcaption className="text-[11px] text-muted-foreground">{t("planOnPlan")}</figcaption>
+    </figure>
   );
 }
