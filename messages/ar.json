@@ -1832,6 +1832,7 @@
     "doubt_checkJoin": "تأكد من الحد المفتوح بعد الدمج",
     "doubt_notJoined": "تتبع منطقة ثانية وما اندمجت فيها",
     "planBelongsTo": "تتبع «{name}» — راجع مقاسها، وتنضاف لحالها",
+    "planServes": "تتبع {name} — منطقة لحالها عشان تختار لها جبس ودهان الرطوبة",
     "planIncludes": "تشمل: {list}",
     "planOnPlan": "المنطقة في المخطط",
     "planOnPlanLoading": "جاري عرض المخطط…",

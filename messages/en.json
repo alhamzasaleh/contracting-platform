@@ -1832,6 +1832,7 @@
     "doubt_checkJoin": "Check the open side after merging",
     "doubt_notJoined": "Belongs to another area — not joined",
     "planBelongsTo": "Belongs to «{name}» — check its size; it's added on its own",
+    "planServes": "Belongs to {name} — its own area so you can give it moisture board and paint",
     "planIncludes": "Includes: {list}",
     "planOnPlan": "The area on the plan",
     "planOnPlanLoading": "Showing the plan…",

@@ -14,7 +14,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { runPool, type PoolOutcome } from "@/lib/pool";
-import { markRepeats, mergeInto, mergeTargetIndex, planRoomName, roomSize, PLAN_MAX_BYTES, PLAN_PARALLEL, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
+import { canMerge, joinServing, markRepeats, mergeInto, mergeTargetIndex, planRoomName, roomSize, PLAN_MAX_BYTES, PLAN_PARALLEL, type PlanRoom, type cleanPlanDraft } from "@/lib/survey/plan";
 import { roomArea, roomPerimeter } from "@/lib/survey/shape";
 import { RoomShapeEditor } from "./room-shape-editor";
 import { RoomSketch } from "./room-sketch";
@@ -182,8 +182,10 @@ export function SurveyPlanImport({
     const { readings, failed } = got;
     setStep((s) => {
       if (s.kind !== "review") return s;
-      const seen = new Set(s.floors.flatMap((f) => f.rows.map((r) => r.label)));
-      const added = toFloors(readings).map((f) => ({ ...f, rows: f.rows.map((r) => (seen.has(r.label) ? { ...r, repeated: true, pick: false } : r)) }));
+      // a tag already read — as a row or folded into one — is a repeat
+      const tags = (r: PlanRoom) => [r.label, ...(r.includes ?? []).map((x) => x.label)];
+      const seen = new Set(s.floors.flatMap((f) => f.rows.flatMap(tags)));
+      const added = toFloors(readings).map((f) => ({ ...f, rows: f.rows.map((r) => (tags(r).some((l) => seen.has(l)) ? { ...r, repeated: true, pick: false } : r)) }));
       return { ...s, floors: [...s.floors, ...added].sort((a, b) => a.page - b.page), failed };
     });
   };
@@ -236,6 +238,21 @@ export function SurveyPlanImport({
       c.urls.set(key, url);
     }
     return url;
+  };
+
+  /** a space that belongs to a room but couldn't fold (its size typed now): the room to join, else -1 */
+  const joinTarget = (rows: Row[], ri: number) => {
+    const r = rows[ri];
+    if (!r.belongs_to || !r.doubts.includes("notJoined") || r.saved || r.length_m == null || r.width_m == null) return -1;
+    return rows.findIndex((x, j) => j !== ri && x.label === r.belongs_to!.label && !x.saved && x.finish && x.length_m != null && x.width_m != null && canMerge(x, r));
+  };
+  /** «ادمجها مع …» for a space that belongs to a room: behind a wall with a door, like the automatic fold */
+  const join = (fi: number, ri: number) => {
+    const rows = floors[fi].rows;
+    const into = joinTarget(rows, ri);
+    if (into < 0) return;
+    const joined = { ...joinServing(rows[into], rows[ri]), version: (rows[into].version ?? 0) + 1 };
+    setFloor(fi, { rows: rows.flatMap((x, j) => (j === ri ? [] : j === into ? [joined] : [x])) });
   };
 
   /** the room a row merges into: another unsaved row with its tag that can take it whole (never just the row above) */
@@ -381,8 +398,11 @@ export function SurveyPlanImport({
                         const sized = r.length_m != null && r.width_m != null;
                         // merge is offered whenever another row shares the tag (open to review, doubt or not)
                         const into = open && !r.saved ? mergeTarget(f.rows, ri) : -1;
+                        const joinInto = open ? joinTarget(f.rows, ri) : -1;
+                        // a wet space tied to its room sits under it
+                        const tied = !!r.belongs_to && !r.doubts.includes("notJoined");
                         return (
-                          <li key={r.key} data-testid={doubt ? "plan-doubt" : "plan-sure"} className={cn("grid gap-2 rounded-xl border p-2", doubt ? "border-warning bg-warning-soft/40" : r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
+                          <li key={r.key} data-testid={doubt ? "plan-doubt" : "plan-sure"} className={cn("grid gap-2 rounded-xl border p-2", tied && "ms-4", doubt ? "border-warning bg-warning-soft/40" : r.pick ? "border-primary/40 bg-primary/5" : "border-border")}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <label className="flex min-w-0 flex-wrap items-center gap-2 text-[14px] font-semibold">
                                 <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.pick} disabled={r.saved} onChange={() => setRow(fi, ri, { pick: !r.pick })} />
@@ -416,6 +436,7 @@ export function SurveyPlanImport({
                                 {t("planIncludes", { list: r.includes!.map((x) => `${x.name} (${x.label})`).join(sep) })}
                               </p>
                             )}
+                            {tied && <p className="text-[12px] text-muted-foreground" data-testid="plan-serves">{t("planServes", { name: `${r.belongs_to!.name} (${r.belongs_to!.label})` })}</p>}
                             {doubt && r.doubts.includes("notJoined") && r.belongs_to && (
                               <p className="text-[12px] text-warning-foreground">{t("planBelongsTo", { name: `${r.belongs_to.name} (${r.belongs_to.label})` })}</p>
                             )}
@@ -458,7 +479,12 @@ export function SurveyPlanImport({
                             )}
                             {open && (
                               <div className="flex flex-wrap gap-2">
-                                {into >= 0 && (
+                                {joinInto >= 0 && (
+                                  <Button size="sm" variant="secondary" onClick={() => join(fi, ri)}>
+                                    {t("planMerge", { name: f.rows[joinInto].name })}
+                                  </Button>
+                                )}
+                                {into >= 0 && joinInto < 0 && (
                                   <Button size="sm" variant="secondary" onClick={() => merge(fi, ri)}>
                                     {t("planMerge", { name: f.rows[into].name })}
                                   </Button>

@@ -116,12 +116,25 @@ export function labelRegion(labels: PlanToken[], scale: number, page: { width: n
  * into it) ± `reachM` metres, kept inside the page. null when none of the tags is on the sheet.
  */
 export function cropBox(sheet: { tokens: PlanToken[]; scale: number; width: number; height: number }, labels: string[], reachM: number): Box | null {
-  const at = sheet.tokens.filter((t) => labels.includes(t.s.trim()));
-  if (!at.length) return null;
-  const m = Math.min(15, Math.max(3, reachM)) / metresPerPoint(sheet.scale);
+  const reach = Math.min(15, Math.max(3, reachM)) / metresPerPoint(sheet.scale);
+  const of = (l: string) => sheet.tokens.filter((t) => t.s.trim() === l);
+  const first = of(labels[0]);
+  if (!first.length) return null;
+  // a tag printed again elsewhere (a room schedule, a key plan): the copy among the floor's own tags
+  const floor = floorLabels(sheet.tokens)?.labels ?? [];
+  const mid = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+  const centre = floor.length ? { x: mid(floor.map((t) => t.x)), y: mid(floor.map((t) => t.y)) } : first[0];
+  const nearest = (list: PlanToken[], p: { x: number; y: number }) => list.reduce((b, t) => (Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? t : b));
+  const anchor = nearest(first, centre);
+  const at = [anchor, ...labels.slice(1).flatMap((l) => {
+    const c = of(l);
+    if (!c.length) return [];
+    const t = nearest(c, anchor);
+    return Math.hypot(t.x - anchor.x, t.y - anchor.y) <= 3 * reach ? [t] : [];
+  })];
   const xs = at.map((t) => t.x);
   const ys = at.map((t) => t.y);
-  const box = { x0: Math.max(0, Math.min(...xs) - m), y0: Math.max(0, Math.min(...ys) - m), x1: Math.min(sheet.width, Math.max(...xs) + m), y1: Math.min(sheet.height, Math.max(...ys) + m) };
+  const box = { x0: Math.max(0, Math.min(...xs) - reach), y0: Math.max(0, Math.min(...ys) - reach), x1: Math.min(sheet.width, Math.max(...xs) + reach), y1: Math.min(sheet.height, Math.max(...ys) + reach) };
   return box.x1 > box.x0 && box.y1 > box.y0 ? box : null;
 }
 
@@ -326,47 +339,84 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
   return { floor, rooms, conflicts: d.conflicts.slice(0, 20).map((c) => c.slice(0, 200)) };
 }
 
+/** A wet space: its walls / ceiling are priced as wet (moisture board / paint), set per area — never folded into a dry room. */
+export const isWet = (name: string) => /حمام|دورة\s*مياه|مرحاض|مغسل|toilet|bath|\bw\.?c\b|wash|lav/i.test(name);
+
 /**
- * A space that only serves one room (its ensuite bath, dressing room, wash area — owner, Dec 2026:
- * «تندمج في غرفتها») becomes a part of that room: behind a wall with a door, so the shared side
- * stays a wall (open 0 — both faces are painted). Followed through chains (wash → bath → bedroom);
- * a loop, an unknown tag or a shaft never folds. A space that can't be taken whole stays a row,
- * saying which room it belongs to.
+ * A space that only serves one room (owner, Dec 2026: «تندمج في غرفتها»): a dressing room, closet or
+ * lobby becomes a part of that room behind a wall with a door (open 0 — both faces painted). A WET
+ * space (bath, toilet, wash area) stays its own area, since moisture board and paint are chosen per
+ * area (review: folding it would price it as the bedroom), tied to its room by name and listed
+ * right after it. Followed through chains; a loop, itself or a shaft never folds; a space that
+ * can't be taken whole, whose room has no size or isn't on the sheet stays a row, said.
  */
 function foldServing(rows: PlanRoom[], serves: (string | null)[]): PlanRoom[] {
-  const root = (i: number): number => {
+  const piece = (x: PlanRoom) => PIECE_WORDS.test(x.name);
+  // the row a tag points at: its room (painted, not a piece, serving nothing), else any painted row of it
+  const rowOf = (to: string, seen: Set<number>) => {
+    const c = rows.flatMap((r, j) => (r.label === to && !seen.has(j) ? [j] : []));
+    return c.find((j) => rows[j].finish && !piece(rows[j]) && serves[j] == null) ?? c.find((j) => rows[j].finish) ?? -1;
+  };
+  type Root = { at: number } | { missing: string; at: number } | null;
+  const root = (i: number): Root => {
     const seen = new Set<number>([i]);
     let at = i;
     for (;;) {
       const to = serves[at];
-      if (to == null) return at === i ? -1 : at;
-      const next = rows.findIndex((r, j) => r.label === to && !seen.has(j));
-      if (next < 0 || !rows[next].finish) return -1;
-      if (serves[next] == null) return next;
+      const next = rowOf(to!, seen);
+      if (next < 0) {
+        // the tag isn't on this sheet: what was reached so far (said on the last row); a loop / a shaft: nothing
+        if (!rows.some((r) => r.label === to)) return at === i ? { missing: to!, at: -1 } : { at };
+        return null;
+      }
+      if (serves[next] == null || isWet(rows[next].name)) return { at: next };
       seen.add(next);
       at = next;
     }
   };
   const out = rows.map((r) => ({ ...r, parts: [...r.parts], doubts: [...r.doubts], notes: [...r.notes] }));
   const gone = new Set<number>();
+  const under = new Map<number, number[]>();
   rows.forEach((r, i) => {
-    if (serves[i] == null) return;
+    if (serves[i] == null || !r.finish) return;
     const to = root(i);
-    if (to < 0 || !r.finish) return;
-    const room = out[to];
-    if (!canMerge(room, r)) {
+    if (!to) return;
+    if ("missing" in to) {
+      out[i].doubts.push("notJoined");
+      out[i].belongs_to = { label: to.missing, name: to.missing };
+      return;
+    }
+    const room = out[to.at];
+    if (isWet(r.name)) {
+      out[i].belongs_to = { label: room.label, name: room.name };
+      under.set(to.at, [...(under.get(to.at) ?? []), i]);
+      return;
+    }
+    if (room.length_m == null || room.width_m == null || !canMerge(room, out[i])) {
       out[i].doubts.push("notJoined");
       out[i].belongs_to = { label: room.label, name: room.name };
       return;
     }
-    room.parts.push({ kind: "add", length: r.length_m!, width: r.width_m!, open: 0 }, ...r.parts);
-    room.open_m = Math.min(400, room.open_m + r.open_m);
-    for (const x of r.doubts) if (!room.doubts.includes(x)) room.doubts.push(x);
-    room.notes.push(...r.notes.map((n) => `${r.name}: ${n}`));
-    room.includes = [...(room.includes ?? []), { label: r.label, name: r.name }];
+    out[to.at] = joinServing(room, out[i]);
     gone.add(i);
   });
-  return out.filter((_, i) => !gone.has(i));
+  const placed = new Set([...under.values()].flat());
+  return out.flatMap((r, i) => (gone.has(i) || placed.has(i) ? [] : [r, ...(under.get(i) ?? []).map((j) => out[j])]));
+}
+
+/** A serving space joined to its room: a part behind a wall with a door, its own parts, doubts and notes with it. */
+export function joinServing<T extends PlanRoom>(room: T, row: PlanRoom): T {
+  const doubts = [...room.doubts];
+  const sized = row.length_m != null && row.width_m != null;
+  for (const x of row.doubts) if (x !== "notJoined" && x !== "sameTag" && !(sized && x === "missingSize") && !doubts.includes(x)) doubts.push(x);
+  return {
+    ...room,
+    parts: [...room.parts, { kind: "add" as const, length: row.length_m!, width: row.width_m!, open: 0 }, ...row.parts],
+    open_m: Math.min(400, room.open_m + row.open_m),
+    doubts,
+    notes: [...room.notes, ...row.notes.map((n) => `${row.name}: ${n}`)],
+    includes: [...(room.includes ?? []), { label: row.label, name: row.name }, ...(row.includes ?? [])],
+  };
 }
 
 /**
@@ -376,12 +426,16 @@ function foldServing(rows: PlanRoom[], serves: (string | null)[]): PlanRoom[] {
 export function mergeInto<T extends PlanRoom>(room: T, row: PlanRoom): T {
   const part = { kind: "add" as const, length: row.length_m!, width: row.width_m!, open: Math.min(row.length_m!, row.width_m!) };
   const rest = room.doubts.filter((x) => x !== "sameTag");
+  for (const x of row.doubts) if (x !== "sameTag" && !rest.includes(x)) rest.push(x);
+  const includes = [...(room.includes ?? []), ...(row.includes ?? [])];
   return {
     ...room,
     parts: [...room.parts, part, ...row.parts],
     // its sides open to another space stay open
     open_m: Math.min(400, room.open_m + row.open_m),
     doubts: rest.includes("checkJoin") ? rest : [...rest, "checkJoin"],
+    notes: [...room.notes, ...row.notes],
+    ...(includes.length ? { includes } : {}),
   };
 }
 
@@ -410,22 +464,25 @@ export function canMerge(room: PlanRoom, row: PlanRoom): boolean {
   return room.parts.length + 1 + row.parts.length <= MAX_PARTS;
 }
 
-/** A label read on two sheets (the same room drawn twice): every copy after the first is flagged and left unticked. */
-export function markRepeats<T extends { label: string; doubts?: PlanDoubt[] }>(sheets: T[][]): (T & { repeated: boolean })[][] {
+/** A label read on two sheets (the same room drawn twice) — its own tag or a tag folded into it: every copy after the first is flagged and left unticked. */
+export function markRepeats<T extends { label: string; doubts?: PlanDoubt[]; includes?: { label: string }[] }>(sheets: T[][]): (T & { repeated: boolean })[][] {
   const seen = new Set<string>();
+  const tags = (r: T) => [r.label, ...(r.includes ?? []).map((x) => x.label)];
   return sheets.map((rooms) => {
-    const here = new Set<string>();
-    const out = rooms.map((r) => (seen.has(r.label) ? { ...r, repeated: true, ...(r.doubts ? { doubts: [...r.doubts, "repeated" as const] } : {}) } : { ...r, repeated: false }));
-    for (const r of rooms) here.add(r.label);
-    for (const l of here) seen.add(l);
+    const out = rooms.map((r) => (tags(r).some((l) => seen.has(l)) ? { ...r, repeated: true, ...(r.doubts ? { doubts: [...r.doubts, "repeated" as const] } : {}) } : { ...r, repeated: false }));
+    for (const r of rooms) for (const l of tags(r)) seen.add(l);
     return out;
   });
 }
 
 /** The room name saved in the survey: «مجلس (GF-07)». */
-export const planRoomName = (r: { name: string; label: string; includes?: { label: string }[] }) => {
+export const planRoomName = (r: { name: string; label: string; includes?: { label: string }[]; belongs_to?: { label: string; name: string } }) => {
   const tags = [r.label, ...(r.includes ?? []).map((x) => x.label)].filter((x, i, a) => x && a.indexOf(x) === i && !r.name.includes(x));
-  return (tags.length ? `${r.name} (${tags.join(" + ")})` : r.name).slice(0, 80);
+  // a wet space tied to its room: «حمام غرفة نوم ماستر»
+  const of = r.belongs_to && r.belongs_to.name !== r.belongs_to.label && !r.name.includes(r.belongs_to.name) ? ` ${r.belongs_to.name}` : "";
+  const suffix = tags.length ? ` (${tags.join(" + ")})` : "";
+  // the tags are never cut: the name gives way
+  return `${`${r.name}${of}`.slice(0, Math.max(1, 80 - suffix.length)).trim()}${suffix}`.slice(0, 80);
 };
 
 /**
