@@ -70,6 +70,8 @@ describe("a progress report is not a handover", () => {
     await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, report = 'اكتملت', sent_at = now() where id = $1", [stage]));
     expect(await msgs("stage_done")).toHaveLength(1);
     await expect(as({ userId: owner }, (q) => q("update public.project_stages set progress = 80 where id = $1", [stage]))).rejects.toThrow(/stage not complete/);
+    // never pulled back to «under way» by a report
+    await expect(as({ userId: owner }, (q) => q("update public.project_stages set status = 'in_progress', progress = 50, report_sent_at = now() where id = $1", [stage]))).rejects.toThrow(/stage sent/);
     // no progress report on a stage with the client: the stamp stays
     const before = (await row()).report_sent_at;
     await as({ userId: owner }, (q) => q("update public.project_stages set report_sent_at = now() where id = $1", [stage]));

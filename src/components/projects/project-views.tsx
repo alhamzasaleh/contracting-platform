@@ -867,6 +867,10 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                     <Send /> {sentToClient ? t("resend") : s.is_final ? t("sendFinal") : t("sendToClient")}
                   </Button>
                 )}
+                {/* a progress report from the owner's own WhatsApp too (automatic messages may be off) */}
+                {!sentToClient && s.report_sent_at && (
+                  <WhatsAppButton phone={data.client.phone} label={tw("btnNotify")} text={tw("stageUpdate", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })} />
+                )}
                 {sentToClient && (
                   <WhatsAppButton
                     phone={data.client.phone}

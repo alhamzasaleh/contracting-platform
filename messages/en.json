@@ -2750,7 +2750,6 @@
     "confirmedBy": "Confirmed by {name} — {date}",
     "addUpdate": "Stage update",
     "progress": "Progress",
-    "note": "Note",
     "optional": "optional",
     "addPhotos": "Take photos",
     "removePhoto": "Remove photo",
@@ -2810,7 +2809,7 @@
     "lastReport": "Last report the client received",
     "sendNeedsConnection": "Sending to the client needs a connection — save the update on your device and send it when you're back online.",
     "sendPhotosWaiting": "Some photos aren't uploaded yet — wait for the connection, or remove them and send.",
-    "reportSent": "Update saved and the report sent to the client",
+    "reportSent": "Update saved and the report is on the client's page",
     "stageSent": "The stage was sent to the client to confirm"
   },
   "addenda": {
@@ -3728,7 +3727,8 @@
     "transferRejected": "Hello {name}, we checked the transfer receipt you uploaded for {amount} on contract {contract} and couldn’t confirm it arrived: {reason}. Details are on your project page. — {org}",
     "btnTransferRejected": "Tell the client",
     "stageFinal": "Hello {name}, we've finished the last stage “{stage}” of your project ({contract}). Please review it and sign the final handover on your project page. Thank you — {org}",
-    "stageUntil": " (until {date})"
+    "stageUntil": " (until {date})",
+    "stageUpdate": "Hello {name}, there's a new update on the work in your project ({contract}), stage «{stage}». The report and photos are on your project page. Thank you — {org}"
   },
   "materials": {
     "title": "Bill of quantities",

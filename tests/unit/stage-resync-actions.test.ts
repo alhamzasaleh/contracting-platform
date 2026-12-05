@@ -19,6 +19,7 @@ vi.mock("@/lib/auth/session", () => ({
 type Stage = { id: string; contract_id: string; seq: number; name: string; status: string; progress: number };
 let stages: Stage[] = [];
 const inserted: Record<string, unknown>[] = [];
+const inFilters: [string, string, unknown[]][] = [];
 
 /** A tiny stand-in for the Supabase query builder: filters on eq / in / neq, reads, inserts and updates. */
 function table(name: string) {
@@ -38,7 +39,7 @@ function table(name: string) {
     select: () => b,
     eq: (k: string, v: unknown) => (filters.push((r) => k === "organization_id" || r[k] === v), b),
     neq: (k: string, v: unknown) => (filters.push((r) => r[k] !== v), b),
-    in: (k: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[k])), b),
+    in: (k: string, vs: unknown[]) => (inFilters.push([name, k, vs]), filters.push((r) => vs.includes(r[k])), b),
     order: (k: string) => ((order = k), b),
     limit: () => b,
     insert: (row: Record<string, unknown>) => ((op = "insert"), inserted.push(row), b),
@@ -56,6 +57,7 @@ const C = "11111111-1111-4111-8111-111111111111";
 const OLD = "22222222-2222-4222-8222-222222222222";
 beforeEach(() => {
   inserted.length = 0;
+  inFilters.length = 0;
   stages = [
     { id: "33333333-3333-4333-8333-333333333331", contract_id: C, seq: 1, name: "حماية الأرضيات", status: "pending", progress: 0 },
     { id: "33333333-3333-4333-8333-333333333332", contract_id: C, seq: 2, name: "المعجون", status: "pending", progress: 0 },
@@ -116,6 +118,8 @@ describe("a report is not a handover", () => {
     const { saveProgress } = await import("@/app/(app)/projects/actions");
     expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 50, note: null, send: "update" })).toMatchObject({ ok: false, error: "reportRequired" });
     expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 50, note: "داخلي", visible: false, send: "update" })).toMatchObject({ ok: false, error: "invalid" });
+    // a complete stage is handed over, never «reported»
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 100, note: "اكتملت", send: "update" })).toMatchObject({ ok: false, error: "invalid" });
     expect(inserted).toHaveLength(0);
   });
 
@@ -126,6 +130,21 @@ describe("a report is not a handover", () => {
     expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 100, note: "تم", send: "update" })).toMatchObject({ ok: false, error: "invalid" });
     expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 100, note: "تم التسليم", send: "handover" })).toMatchObject({ ok: true });
     expect(stages[0]).toMatchObject({ status: "awaiting_client", report: "تم التسليم" });
+  });
+
+  it("an update saved offline before the handover never lowers a sent stage (and is kept)", async () => {
+    stages[0].status = "awaiting_client";
+    stages[0].progress = 100;
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    expect(await saveProgress({ ...base, stage_id: stages[0].id, progress: 60, note: "صور قديمة", send: "none" })).toMatchObject({ ok: true });
+    expect(stages[0]).toMatchObject({ status: "awaiting_client", progress: 100 });
+    expect(inserted).toHaveLength(1);
+  });
+
+  it("a report never pulls back a stage handed over meanwhile (the update only matches a stage still under way)", async () => {
+    const { saveProgress } = await import("@/app/(app)/projects/actions");
+    await saveProgress({ ...base, stage_id: stages[0].id, progress: 50, note: "تقرير", send: "update" });
+    expect(inFilters).toContainEqual(["project_stages", "status", ["pending", "in_progress"]]);
   });
 
   it("a plain save never sends anything", async () => {

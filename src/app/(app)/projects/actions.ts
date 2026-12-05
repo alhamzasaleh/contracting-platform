@@ -200,6 +200,8 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
     if (!v.visible) return { ok: false, error: "invalid" };
     if (!v.note) return { ok: false, error: "reportRequired" };
     if (send === "handover" && v.progress < 100) return { ok: false, error: "stageNotComplete" };
+    // a complete stage is handed over, never «reported»
+    if (send === "update" && v.progress >= 100) return { ok: false, error: "invalid" };
   }
   let { data: stage } = await ctx.supabase.from("project_stages").select("id, contract_id, status").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
   // a send never goes to another stage than the one on screen
@@ -210,27 +212,35 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
   if (send === "update" && stage.status === "awaiting_client") return { ok: false, error: "invalid" };
   // only this project's own staff photos (never the client's, a measurement sheet's or another project's)
   if (!v.photos.every((p) => ownPhoto(p, ctx.orgId, stage.contract_id))) return { ok: false, error: "invalid" };
-  const { error } = await ctx.supabase.from("progress_updates").insert({
-    organization_id: ctx.orgId, contract_id: stage.contract_id, stage_id: stage.id, progress: v.progress, note: v.note || null, photos: v.photos, visible_to_client: v.visible,
-  });
-  if (error) return fail(error, "progress");
   const now = new Date().toISOString();
+  // a stage already with the client is complete: an update saved for it (e.g. from the offline outbox,
+  // made before the handover) is kept, but never lowers its progress (the database refuses it)
   const patch =
     send === "handover"
       ? { status: "awaiting_client" as const, progress: v.progress, report: v.note, report_ai: v.ai ?? false, sent_at: now }
       : send === "update"
         ? { status: "in_progress" as const, progress: v.progress, report: v.note, report_ai: v.ai ?? false, report_sent_at: now }
-        : { progress: v.progress, ...(stage.status === "pending" ? { status: "in_progress" as const } : {}) };
-  const { data: updated, error: e2 } = await ctx.supabase
-    .from("project_stages")
-    .update(patch)
-    .eq("id", stage.id)
-    .eq("organization_id", ctx.orgId)
-    .in("status", ["pending", "in_progress", "awaiting_client"])
-    .select("id");
-  if (e2) return e2.message?.includes("stage not complete") ? { ok: false, error: "stageNotComplete" } : fail(e2, "stage progress");
-  // nothing updated: the stage was confirmed meanwhile / replaced — never a false success
-  if (!updated?.length) return { ok: false, error: "stagesChanged" };
+        : stage.status === "awaiting_client"
+          ? null
+          : { progress: v.progress, ...(stage.status === "pending" ? { status: "in_progress" as const } : {}) };
+  // the stage first: a refused send leaves no update behind on the client's page
+  if (patch) {
+    const { data: updated, error: e2 } = await ctx.supabase
+      .from("project_stages")
+      .update(patch)
+      .eq("id", stage.id)
+      .eq("organization_id", ctx.orgId)
+      // a report never pulls back a stage handed over meanwhile
+      .in("status", send === "update" ? ["pending", "in_progress"] : ["pending", "in_progress", "awaiting_client"])
+      .select("id");
+    if (e2) return e2.message?.includes("stage not complete") ? { ok: false, error: "stageNotComplete" } : fail(e2, "stage progress");
+    // nothing updated: the stage was confirmed / handed over meanwhile, or replaced — never a false success
+    if (!updated?.length) return { ok: false, error: "stagesChanged" };
+  }
+  const { error } = await ctx.supabase.from("progress_updates").insert({
+    organization_id: ctx.orgId, contract_id: stage.contract_id, stage_id: stage.id, progress: v.progress, note: v.note || null, photos: v.photos, visible_to_client: v.visible,
+  });
+  if (error) return fail(error, "progress");
   return done();
 }
 

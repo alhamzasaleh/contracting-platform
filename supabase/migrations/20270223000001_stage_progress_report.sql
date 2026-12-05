@@ -20,6 +20,10 @@ begin
     if new.status = 'awaiting_client' and new.progress < 100 then
       raise exception 'stage not complete' using errcode = '22023';
     end if;
+    -- a handover is never pulled back by a user (only the client's answer / a resync move it on)
+    if old.status = 'awaiting_client' and new.status in ('pending', 'in_progress') then
+      raise exception 'stage sent' using errcode = '22023';
+    end if;
     if new.report_sent_at is distinct from old.report_sent_at then
       -- only a report on a stage still under way; the database's clock, never a typed time
       if new.report_sent_at is null or new.status not in ('pending', 'in_progress') then
