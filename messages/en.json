@@ -992,7 +992,8 @@
     "addressShort": "Too short — write the district or street",
     "partsTooBig": "The cut corner is bigger than the room — check the size",
     "stagesStarted": "Work has started on this project — its stages can't change",
-    "stagesChanged": "The project stages changed — reload the page and try again"
+    "stagesChanged": "The project stages changed — reload the page and try again",
+    "stageNotesOpen": "A client's remark on a stage that would be removed is still open — answer it first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2434,7 +2435,8 @@
     "transfer_recorded": "Recorded",
     "stageDeemed": "Deemed accepted — {date} (the {period} after the notice passed with no remarks)",
     "stageDeemedAt": "Without remarks, this stage is deemed accepted on {date}. Have a remark? Write it under “Your notes” and pick this stage.",
-    "stageAlready": "This stage is already accepted — we refreshed the page."
+    "stageAlready": "This stage is already accepted — we refreshed the page.",
+    "errStagesChanged": "The project's stages were updated — pick the stage again and send your note."
   },
   "schedule": {
     "view": "View",
@@ -2786,7 +2788,8 @@
     "stageSyncConfirm": "The project's current stages are replaced with the service's stages from Settings; the last one stays the final handover. Accepted additional-works stages stay before the handover.",
     "stageSyncDo": "Update stages",
     "stageSyncNoAccess": "Work hasn't started; someone with project management permission can update them to the current stages.",
-    "stageSyncLost": "Note: the payments {payments} are tied to a stage that won't exist after the update, so they'll be requested by hand («Request payment») instead of with the client's confirmation."
+    "stageSyncLost": "Note: the payments {payments} are tied to a stage that won't exist after the update, so they'll be requested by hand («Request payment») instead of with the client's confirmation.",
+    "stageSyncNotes": "The client left a remark on {stages} that is still open, and that stage won't remain after the update. Answer it under «Client notes» and mark it resolved, then the update button appears."
   },
   "addenda": {
     "estimate": "Estimated cost",

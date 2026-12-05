@@ -121,6 +121,11 @@ export async function addNotePortal(fd: FormData): Promise<ActionResult> {
     paths.push(path);
   }
   const { data, error } = await admin.rpc("portal_add_note", { p_number: number, p_token: token, p_stage: stage || null, p_body: body, p_photos: paths });
+  if (error?.message?.includes("stages changed")) {
+    // the page was opened before the project's stages were updated: nothing kept, it reloads them
+    await admin.storage.from("project-photos").remove(paths);
+    return { ok: false, error: "stagesChanged" };
+  }
   if (error || !data) {
     console.error("[portal] add note failed", { code: error?.code });
     return { ok: false, error: "error" };

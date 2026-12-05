@@ -48,7 +48,9 @@ function table(name: string) {
   };
   return b;
 }
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: table }) }));
+let rpcError: { message: string } | null = null;
+const rpc = async () => ({ data: rpcError ? null : 5, error: rpcError });
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: table, rpc }) }));
 
 const C = "11111111-1111-4111-8111-111111111111";
 const OLD = "22222222-2222-4222-8222-222222222222";
@@ -82,5 +84,17 @@ describe("sending a stage that no longer exists", () => {
     expect(await sendStage({ stage_id: OLD, report: "تم", ai: false })).toEqual({ ok: false, error: "stagesChanged" });
     expect(await sendStage({ stage_id: stages[0].id, report: "تم", ai: false })).toMatchObject({ ok: true });
     expect(stages[0].status).toBe("awaiting_client");
+  });
+});
+
+describe("«تحديث المراحل» refused", () => {
+  it("says which reason: work started, or the client's open remark", async () => {
+    const { resyncStages } = await import("@/app/(app)/projects/actions");
+    rpcError = { message: "client notes open" };
+    expect(await resyncStages({ contract_id: C })).toEqual({ ok: false, error: "stageNotesOpen" });
+    rpcError = { message: "work started" };
+    expect(await resyncStages({ contract_id: C })).toEqual({ ok: false, error: "stagesStarted" });
+    rpcError = null;
+    expect(await resyncStages({ contract_id: C })).toMatchObject({ ok: true, data: { count: 5 } });
   });
 });

@@ -16,7 +16,7 @@ const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex")
 type Row = { name: string; seq: number; is_final: boolean; payment_event: string | null; addendum_id: string | null };
 const stages = () =>
   asAdmin(async (q) => (await q<Row>("select name, seq, is_final, payment_event, addendum_id from public.project_stages where contract_id = $1 order by seq", [contract])).rows);
-const sync = (who: string) => as({ userId: who }, async (q) => (await q<{ s: { template: string[]; differs: boolean; started: boolean; lost_payments: unknown[] } }>("select public.project_stage_sync($1) as s", [contract])).rows[0].s);
+const sync = (who: string) => as({ userId: who }, async (q) => (await q<{ s: { template: string[]; differs: boolean; started: boolean; lost_payments: unknown[]; open_notes: string[] } }>("select public.project_stage_sync($1) as s", [contract])).rows[0].s);
 const resync = (who: string) => as({ userId: who }, async (q) => (await q<{ n: number }>("select public.resync_project_stages($1) as n", [contract])).rows[0].n);
 
 beforeAll(async () => {
@@ -116,12 +116,27 @@ describe("«تحديث المراحل من إعدادات الخدمة»", () =>
     const note = (stage: string) => asAdmin(async (q) => (await q<{ id: string }>("insert into public.client_notes (organization_id, contract_id, stage_id, body) values ($1,$2,$3,'ملاحظة') returning id", [org, contract, stage])).rows[0].id);
     const [n1, n2] = [await note(kept.id), await note(gone.id)];
     await as({ userId: owner }, (q) => q("update public.service_stages set name_ar = 'الدهان النهائي طبقتين' where service_id = $1 and name_ar = 'الدهان النهائي'", [serviceId]));
+    // an open remark on a stage the new list doesn't have: answer it first (it would lose its stage
+    // and stop holding back that stage's «taken as received»)
+    expect((await sync(viewer)).open_notes).toEqual(["الدهان النهائي"]);
+    await expectDenied(resync(owner), /client notes open/);
+    await asAdmin((q) => q("update public.client_notes set status = 'resolved' where id = $1", [n2]));
+    expect((await sync(viewer)).open_notes).toEqual([]);
     await resync(owner);
     const stageOf = (id: string) => asAdmin(async (q) => (await q<{ name: string | null }>("select s.name from public.client_notes n left join public.project_stages s on s.id = n.stage_id where n.id = $1", [id])).rows[0].name);
     expect(await stageOf(n1)).toBe("المعجون");
     expect(await stageOf(n2)).toBeNull();
     await as({ userId: owner }, (q) => q("update public.service_stages set name_ar = 'الدهان النهائي' where service_id = $1 and name_ar = 'الدهان النهائي طبقتين'", [serviceId]));
     await resync(owner);
+  });
+
+  it("the client's page opened before the update can't put a note on a stage that's gone", async () => {
+    const gone = "00000000-0000-4000-8000-000000000001";
+    await expectDenied(as("service_role", (q) => q("select public.portal_add_note($1,$2,$3,'ملاحظة',null)", [`C-${year}-001`, TOKEN, gone])), /stages changed/);
+    const live = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.project_stages where contract_id = $1 and seq = 1", [contract])).rows[0].id);
+    const id = await as("service_role", async (q) => (await q<{ id: string }>("select public.portal_add_note($1,$2,$3,'ملاحظة',null) as id", [`C-${year}-001`, TOKEN, live])).rows[0].id);
+    expect(id).toBeTruthy();
+    await asAdmin((q) => q("delete from public.client_notes where id = $1", [id]));
   });
 
   it("a change of the payment a stage carries counts as a difference (same names)", async () => {

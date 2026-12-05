@@ -46,6 +46,14 @@ describe("the project page and the service's stages", () => {
     expect(text(html)).toContain("بعد تقفيل الألواح");
   });
 
+  it("asks to answer the client's open remark on a stage that would go, before the update", async () => {
+    const { StageSyncCard } = await import("@/components/projects/project-views");
+    const html = render(<StageSyncCard contractId="c1" sync={{ ...sync, open_notes: ["الدهان النهائي"] }} canManage resync={resync} />);
+    expect(html).toContain('data-testid="stage-sync-notes"');
+    expect(text(html)).toContain("الدهان النهائي");
+    expect(html).not.toContain('data-testid="stage-sync-button"');
+  });
+
   it("the service stages page says changes apply to contracts accepted after them", async () => {
     const ar = (await import("../../messages/ar.json")).default as { catalogue: { stagesHint: string } };
     expect(ar.catalogue.stagesHint).toContain("العقود");

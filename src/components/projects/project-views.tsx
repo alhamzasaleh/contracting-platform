@@ -585,6 +585,8 @@ export function StageSyncCard({
   if (!sync?.differs) return null;
   const canUpdate = canManage && !sync.started;
   const lost = sync.lost_payments ?? [];
+  // the client's open remarks on stages the new list doesn't have: answered first (else they'd lose their stage)
+  const openNotes = sync.open_notes ?? [];
   return (
     // once work started there's nothing to do: a quiet note, not a warning
     <div data-testid="stage-sync" className={cn("grid gap-2 rounded-2xl px-4 py-3 text-[13px]", sync.started ? "bg-surface-sunken text-muted-foreground" : "bg-warning-soft")}>
@@ -602,11 +604,17 @@ export function StageSyncCard({
               {t("stageSyncLost", { payments: lost.map((p) => `«${p.label}»`).join(sep) })}
             </p>
           )}
-          <div>
-            <Button size="sm" variant="secondary" data-testid="stage-sync-button" onClick={() => setConfirm(true)}>
-              <ClipboardList /> {t("stageSyncButton")}
-            </Button>
-          </div>
+          {openNotes.length > 0 ? (
+            <p data-testid="stage-sync-notes" className="font-bold">
+              {t("stageSyncNotes", { stages: openNotes.map((n) => `«${n}»`).join(sep) })}
+            </p>
+          ) : (
+            <div>
+              <Button size="sm" variant="secondary" data-testid="stage-sync-button" onClick={() => setConfirm(true)}>
+                <ClipboardList /> {t("stageSyncButton")}
+              </Button>
+            </div>
+          )}
           <Dialog open={confirm} onOpenChange={setConfirm}>
             <DialogContent>
               <DialogHeader>

@@ -114,6 +114,7 @@ export async function resyncStages(input: unknown): Promise<ActionResult<{ count
   const { data, error } = await ctx.supabase.rpc("resync_project_stages", { p_contract: parsed.data.contract_id });
   if (error) {
     if (error.message?.includes("work started")) return { ok: false, error: "stagesStarted" };
+    if (error.message?.includes("client notes open")) return { ok: false, error: "stageNotesOpen" };
     return fail(error, "resync stages");
   }
   return done({ count: Number(data) });
