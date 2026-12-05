@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-const calls: { progress: number; notes: string[]; photos: Uint8Array[]; formPhotos?: number }[] = [];
+const calls: { next?: string | null; progress: number; notes: string[]; photos: Uint8Array[]; formPhotos?: number }[] = [];
 vi.mock("@/lib/ai/stage-report", () => ({
   draftStageReport: async (i: (typeof calls)[number]) => (calls.push(i), { ok: true, text: "تقرير" }),
 }));
@@ -29,12 +29,14 @@ const downloaded: string[] = [];
 let saved: { note: string | null; photos: string[] }[] = [];
 
 function table(name: string) {
+  let next = false;
   const b = {
     select: () => b,
     eq: () => b,
+    gt: () => ((next = true), b),
     order: () => b,
     limit: () => b,
-    maybeSingle: async () => ({ data: name === "project_stages" ? { id: S, name: "توريد المواد", progress: 0, contract_id: C } : { service: "interior" }, error: null }),
+    maybeSingle: async () => ({ data: name === "project_stages" ? (next ? { name: "تركيب الألواح" } : { id: S, name: "توريد المواد", progress: 0, contract_id: C, seq: 2 }) : { service: "interior" }, error: null }),
     then: (res: (v: unknown) => unknown) => Promise.resolve({ data: name === "progress_updates" ? saved : [], error: null }).then(res),
   };
   return b;
@@ -56,6 +58,7 @@ describe("draftReport reads the form as it is now", () => {
     expect(calls[0].progress).toBe(50);
     expect(calls[0].notes).toEqual(["تم توريد المواد"]);
     expect(calls[0].photos).toHaveLength(1);
+    expect(calls[0].next).toBe("تركيب الألواح");
     expect(downloaded).toEqual([`${ORG}/${C}/${P1}.jpg`]);
   });
 
@@ -108,5 +111,9 @@ describe("the brief tells the AI what it has", () => {
     expect(brief).toContain("تم توريد المواد");
     expect(brief).toMatch(/صورة واحدة|1 صورة/);
     expect(STAGE_REPORT_SYSTEM).toMatch(/never (say|claim)/i);
+    // materials delivered ≠ work under way: the next stage is a plan, said formally
+    expect(STAGE_REPORT_SYSTEM).toMatch(/Report exactly what was done/);
+    expect(STAGE_REPORT_SYSTEM).toContain("وفق الجدول الزمني المعتمد");
+    expect(stageReportBrief({ service: "جبس", stage: "توريد المواد", next: "تركيب الألواح", progress: 50, notes: [], photoCount: 0 })).toContain("المرحلة التالية في الخطة: تركيب الألواح");
   });
 });

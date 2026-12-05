@@ -224,7 +224,7 @@ export async function draftReport(input: unknown): Promise<ActionResult<{ text: 
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const v = parsed.data;
-  const { data: stage } = await ctx.supabase.from("project_stages").select("id, name, progress, contract_id").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
+  const { data: stage } = await ctx.supabase.from("project_stages").select("id, name, progress, contract_id, seq").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
   // the page was opened before «تحديث المراحل»
   if (!stage) return { ok: false, error: "stagesChanged" };
   // the form's photos must be this project's own (checked before spending an AI call)
@@ -233,9 +233,11 @@ export async function draftReport(input: unknown): Promise<ActionResult<{ text: 
   const internal = v.visible === false;
   const limit = await rateLimit(`ai:report:${ctx.userId}`, 30, 3600);
   if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "error" };
-  const [{ data: contract }, { data: updates }] = await Promise.all([
+  const [{ data: contract }, { data: updates }, { data: next }] = await Promise.all([
     ctx.supabase.from("contracts").select("service").eq("id", stage.contract_id).maybeSingle(),
     ctx.supabase.from("progress_updates").select("note, photos").eq("stage_id", stage.id).eq("visible_to_client", true).order("created_at", { ascending: false }).limit(10),
+    // the next stage, so the report closes with the plan («وسيبدأ الفريق …»), never with work it didn't see
+    ctx.supabase.from("project_stages").select("name").eq("contract_id", stage.contract_id).gt("seq", stage.seq).order("seq").limit(1).maybeSingle(),
   ]);
   const saved = (updates ?? []).flatMap((u) => (u.photos as string[]).filter((p) => ownPhoto(p, ctx.orgId, stage.contract_id)));
   const photoPaths = [...new Set([...(internal ? [] : formPhotos), ...saved])].slice(0, 4);
@@ -246,7 +248,7 @@ export async function draftReport(input: unknown): Promise<ActionResult<{ text: 
   }
   const notes = [internal ? null : v.note, ...(updates ?? []).map((u) => u.note as string | null)].filter((n): n is string => !!n);
   const service = { gypsum: "جبس بورد", interior: "دهانات داخلية", exterior: "دهانات خارجية" }[contract?.service ?? "gypsum"] ?? "";
-  const r = await draftStageReport({ service, stage: stage.name, progress: v.progress ?? stage.progress, notes, photos });
+  const r = await draftStageReport({ service, stage: stage.name, next: next?.name ?? null, progress: v.progress ?? stage.progress, notes, photos });
   if (!r.ok) return { ok: false, error: r.error };
   return { ok: true, data: { text: r.text } };
 }
