@@ -10,7 +10,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { useFormatter } from "@/components/formatter-provider";
-import { useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -581,12 +581,15 @@ export function StageSyncCard({
   const tc = useTranslations("common");
   const { run, pending } = useActionRunner();
   const [confirm, setConfirm] = React.useState(false);
+  const sep = useListSep();
   if (!sync?.differs) return null;
   const canUpdate = canManage && !sync.started;
+  const lost = sync.lost_payments ?? [];
   return (
-    <div data-testid="stage-sync" className="grid gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]">
+    // once work started there's nothing to do: a quiet note, not a warning
+    <div data-testid="stage-sync" className={cn("grid gap-2 rounded-2xl px-4 py-3 text-[13px]", sync.started ? "bg-surface-sunken text-muted-foreground" : "bg-warning-soft")}>
       <p className="font-bold">{t("stageSyncTitle")}</p>
-      <p>{sync.started ? t("stageSyncStarted") : t("stageSyncBody")}</p>
+      <p>{sync.started ? t("stageSyncStarted") : canUpdate ? t("stageSyncBody") : t("stageSyncNoAccess")}</p>
       {canUpdate && (
         <>
           <ol className="list-inside list-decimal text-muted-foreground">
@@ -594,6 +597,11 @@ export function StageSyncCard({
               <li key={i}>{name}</li>
             ))}
           </ol>
+          {lost.length > 0 && (
+            <p data-testid="stage-sync-lost" className="font-bold">
+              {t("stageSyncLost", { payments: lost.map((p) => `«${p.label}»`).join(sep) })}
+            </p>
+          )}
           <div>
             <Button size="sm" variant="secondary" data-testid="stage-sync-button" onClick={() => setConfirm(true)}>
               <ClipboardList /> {t("stageSyncButton")}
@@ -742,7 +750,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                   run(
                     actions &&
                       (() =>
-                        actions.saveProgress({ stage_id: s.id, progress, note: draft.note, photos: draft.paths, visible }).catch(async (e: unknown): Promise<ActionResult> => {
+                        actions.saveProgress({ stage_id: s.id, contract_id: data.contract.id, stage_name: s.name, progress, note: draft.note, photos: draft.paths, visible }).catch(async (e: unknown): Promise<ActionResult> => {
                           // the connection dropped while sending: keep it on the device instead of losing it
                           if (!isNetworkError(e)) throw e;
                           await outboxAdd(draft);

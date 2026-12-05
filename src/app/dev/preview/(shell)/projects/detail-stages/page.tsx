@@ -10,7 +10,7 @@ export default function P() {
         ...SAMPLE_PROJECT,
         stages: SAMPLE_PROJECT.stages.map((s) => ({ ...s, status: "pending" as const, progress: 0, report: null, sent_at: null, deemed_at: null, confirmed_at: null, confirmed_name: null, signed: false, updates: [] })),
         visits: [],
-        stageSync: { template: ["حماية الأرضيات والنوافذ", "المعجون", "طبقة الأساس", "الدهان النهائي", "التنظيف والتسليم"], differs: true, started: false },
+        stageSync: { template: ["حماية الأرضيات والنوافذ", "المعجون", "طبقة الأساس", "الدهان النهائي", "التنظيف والتسليم"], differs: true, started: false, lost_payments: [{ seq: 3, label: "بعد تقفيل الألواح", due_event: "board_closing" }] },
       }}
       base="/dev/preview"
       actions={{

@@ -140,17 +140,45 @@ export async function uploadPhoto(fd: FormData): Promise<ActionResult<{ path: st
   return { ok: true, data: { path } };
 }
 
+/**
+ * The stages were replaced from the service's («تحديث المراحل», owner Dec 2026) after the page /
+ * offline update was made: the new stage of the same name, else the project's current stage —
+ * an update from site is never lost.
+ */
+async function replacedStage(ctx: Ctx, contractId: string, name: string | undefined) {
+  const { data } = await ctx.supabase
+    .from("project_stages")
+    .select("id, contract_id, status, name, seq")
+    .eq("contract_id", contractId)
+    .eq("organization_id", ctx.orgId)
+    .neq("status", "confirmed")
+    .order("seq");
+  const open = data ?? [];
+  return open.find((x) => name && x.name === name) ?? open[0] ?? null;
+}
+
 export async function saveProgress(input: unknown): Promise<ActionResult> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
   const parsed = z
-    .object({ stage_id: id, progress: z.number().int().min(0).max(100), note: z.string().trim().max(1000).nullable(), photos: z.array(z.string().max(200)).max(12), visible: z.boolean() })
+    .object({
+      stage_id: id,
+      // the stage as the page / the offline outbox knew it: after «تحديث المراحل» its id is gone
+      contract_id: id.optional(),
+      stage_name: z.string().trim().max(120).optional(),
+      progress: z.number().int().min(0).max(100),
+      note: z.string().trim().max(1000).nullable(),
+      photos: z.array(z.string().max(200)).max(12),
+      visible: z.boolean(),
+    })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const v = parsed.data;
-  const { data: stage } = await ctx.supabase.from("project_stages").select("id, contract_id, status").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
-  if (!stage || stage.status === "confirmed") return { ok: false, error: "invalid" };
+  let { data: stage } = await ctx.supabase.from("project_stages").select("id, contract_id, status").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
+  if (!stage && v.contract_id) stage = await replacedStage(ctx, v.contract_id, v.stage_name);
+  if (!stage) return { ok: false, error: "stagesChanged" };
+  if (stage.status === "confirmed") return { ok: false, error: "invalid" };
   const { error } = await ctx.supabase.from("progress_updates").insert({
     organization_id: ctx.orgId, contract_id: stage.contract_id, stage_id: stage.id, progress: v.progress, note: v.note || null, photos: v.photos, visible_to_client: v.visible,
   });
@@ -195,13 +223,16 @@ export async function sendStage(input: unknown): Promise<ActionResult> {
   if (!isCtx(ctx)) return ctx;
   const parsed = z.object({ stage_id: id, report: z.string().trim().min(1, "required").max(4000), ai: z.boolean() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const { error } = await ctx.supabase
+  const { data, error } = await ctx.supabase
     .from("project_stages")
     .update({ status: "awaiting_client", progress: 100, report: parsed.data.report, report_ai: parsed.data.ai, sent_at: new Date().toISOString() })
     .eq("id", parsed.data.stage_id)
     .eq("organization_id", ctx.orgId)
-    .in("status", ["pending", "in_progress", "awaiting_client"]);
+    .in("status", ["pending", "in_progress", "awaiting_client"])
+    .select("id");
   if (error) return fail(error, "send stage");
+  // nothing updated: the stage was replaced («تحديث المراحل») or already confirmed — never a false success
+  if (!data?.length) return { ok: false, error: "stagesChanged" };
   return done();
 }
 

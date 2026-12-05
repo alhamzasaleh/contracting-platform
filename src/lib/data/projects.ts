@@ -107,7 +107,7 @@ export type ProjectDetail = {
   orgName?: string;
   stages: StageView[];
   /** the service's stages now vs this project's (owner, Dec 2026): differs + nothing started → «تحديث المراحل من إعدادات الخدمة» */
-  stageSync?: { template: string[]; differs: boolean; started: boolean } | null;
+  stageSync?: { template: string[]; differs: boolean; started: boolean; lost_payments?: { seq: number; label: string; due_event: string }[] } | null;
   visits: { id: string; checked_in_at: string; latitude: number | null; longitude: number | null; accuracy_m: number | null; note: string | null; by: string | null }[];
   notes: { id: string; body: string; photos: { path: string; url: string | null }[]; status: "new" | "seen" | "resolved"; reply: string | null; stage_id: string | null; created_at: string }[];
   /** kind measurement = «تسوية الأمتار»; adjust = what measurement sheets took off this payment (≤ 0) */

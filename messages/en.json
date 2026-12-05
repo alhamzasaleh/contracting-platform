@@ -489,7 +489,7 @@
     "wasteHint": "Leave empty to use the default from pricing settings",
     "isActive": "Service is active",
     "stages": "Work stages",
-    "stagesHint": "In order, with daily team productivity to estimate duration automatically.",
+    "stagesHint": "In order, with daily team productivity to estimate duration automatically. Changes apply to contracts accepted afterwards; a project where work hasn't started can update its stages from its page.",
     "addStage": "Add stage",
     "editStage": "Edit stage",
     "kind": "Stage type",
@@ -991,7 +991,8 @@
     "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
     "partsTooBig": "The cut corner is bigger than the room — check the size",
-    "stagesStarted": "Work has started on this project — its stages can't change"
+    "stagesStarted": "Work has started on this project — its stages can't change",
+    "stagesChanged": "The project stages changed — reload the page and try again"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2783,7 +2784,9 @@
     "stageSyncStarted": "Work has started on this project, so it keeps its stages. The new stages apply to future contracts.",
     "stageSyncButton": "Update stages from service settings",
     "stageSyncConfirm": "The project's current stages are replaced with the service's stages from Settings; the last one stays the final handover. Accepted additional-works stages stay before the handover.",
-    "stageSyncDo": "Update stages"
+    "stageSyncDo": "Update stages",
+    "stageSyncNoAccess": "Work hasn't started; someone with project management permission can update them to the current stages.",
+    "stageSyncLost": "Note: the payments {payments} are tied to a stage that won't exist after the update, so they'll be requested by hand («Request payment») instead of with the client's confirmation."
   },
   "addenda": {
     "estimate": "Estimated cost",

@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }))
  * changed after the contract was accepted, and offers to take them only while nothing has started.
  */
 const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-const sync = { template: ["حماية الأرضيات", "المعجون", "التسليم النهائي"], differs: true, started: false };
+const sync = { template: ["حماية الأرضيات", "المعجون", "التسليم النهائي"], differs: true, started: false, lost_payments: [] };
 const resync = async () => ({ ok: true as const, data: { count: 3 } });
 
 describe("the project page and the service's stages", () => {
@@ -34,5 +34,20 @@ describe("the project page and the service's stages", () => {
     expect(text(started)).toContain("بدأ");
     const viewer = render(<StageSyncCard contractId="c1" sync={sync} canManage={false} resync={resync} />);
     expect(viewer).not.toContain('data-testid="stage-sync-button"');
+    // no «you can update them:» without a list or a button
+    expect(text(viewer)).toContain("إدارة المشاريع");
+    expect(text(viewer)).not.toContain("تقدر تحدّثها");
+  });
+
+  it("warns which payment would be asked by hand after the update", async () => {
+    const { StageSyncCard } = await import("@/components/projects/project-views");
+    const html = render(<StageSyncCard contractId="c1" sync={{ ...sync, lost_payments: [{ seq: 3, label: "بعد تقفيل الألواح", due_event: "board_closing" }] }} canManage resync={resync} />);
+    expect(html).toContain('data-testid="stage-sync-lost"');
+    expect(text(html)).toContain("بعد تقفيل الألواح");
+  });
+
+  it("the service stages page says changes apply to contracts accepted after them", async () => {
+    const ar = (await import("../../messages/ar.json")).default as { catalogue: { stagesHint: string } };
+    expect(ar.catalogue.stagesHint).toContain("العقود");
   });
 });

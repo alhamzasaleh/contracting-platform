@@ -45,7 +45,7 @@ export function OfflineSync() {
           item.blobs.shift();
           await outboxUpdate(item);
         }
-        const r = await saveProgress({ stage_id: item.stageId, progress: item.progress, note: item.note, photos: item.paths, visible: item.visible });
+        const r = await saveProgress({ stage_id: item.stageId, contract_id: item.contractId, stage_name: item.label, progress: item.progress, note: item.note, photos: item.paths, visible: item.visible });
         if (r.ok) {
           await outboxRemove(item.id);
           sent++;
