@@ -16,7 +16,7 @@ import { can, getSession } from "@/lib/auth/session";
 import { invoicePriceDate, packsForUnit } from "@/lib/catalogue/price-analysis";
 import { loadInvoiceRefs } from "@/lib/data/purchases";
 import { checkInvoiceSuggestions, invoiceCatalogueForAi, type InvoiceSuggestion } from "@/lib/purchases/invoice-match";
-import { invoiceFlags, itemsToLink, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
+import { invoiceFlags, itemsToLink, normalizeInvoice, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
 import { rateLimit } from "@/lib/rate-limit";
 import { subWorkError } from "@/lib/subcontractors";
 import { createClient } from "@/lib/supabase/server";
@@ -91,9 +91,10 @@ export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: 
   const r = await readInvoice(bytes, type, invoiceCatalogueForAi(refs.items, refs.products));
   if (!r.ok) return { ok: true, data: { path, draft: null, flags: [], aiError: r.error } };
   // every suggestion checked in code (index, unit, brand); the indices never reach the browser
-  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs) : undefined;
-  const draft = { ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount })) };
-  return { ok: true, data: { path, draft, flags: invoiceFlags(draft), suggestions } };
+  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs, { documentBrand: r.draft.document_brand }) : undefined;
+  // line prices that include VAT (or an invoice discount) are brought to before VAT — never VAT twice
+  const { draft, note } = normalizeInvoice({ ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount })) });
+  return { ok: true, data: { path, draft, flags: [...(note ? [note] : []), ...invoiceFlags(draft)], suggestions } };
 }
 
 const optText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(max).nullable());

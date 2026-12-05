@@ -43,7 +43,7 @@ export function invoiceCatalogueForAi(items: readonly InvoiceStockRef[], product
 const at = <T,>(list: readonly T[], ref: number | null | undefined): T | null => (ref != null && Number.isInteger(ref) && ref >= 0 && ref < list.length ? list[ref] : null);
 
 /** the line names one of our other brands, not this product's → not this product */
-function otherBrand(description: string, p: InvoiceProductRef | undefined, products: readonly InvoiceProductRef[]) {
+function lineOtherBrand(description: string, p: InvoiceProductRef | undefined, products: readonly InvoiceProductRef[]) {
   if (!p) return false;
   const key = nameKey(description);
   const own = brandWords(p.brand);
@@ -62,18 +62,34 @@ const unitFits = (unit: string | null, p: InvoiceProductRef) =>
  * brands. A stock item first; else a catalogue product — its own stock item when one is linked
  * with the same unit, else a new stock item linked to it.
  */
-export function checkInvoiceSuggestions(lines: readonly AiLine[], o: { items: readonly InvoiceStockRef[]; products: readonly InvoiceProductRef[] }): InvoiceSuggestion[] {
+export function checkInvoiceSuggestions(
+  lines: readonly AiLine[],
+  o: { items: readonly InvoiceStockRef[]; products: readonly InvoiceProductRef[] },
+  /** the maker the whole invoice is (header / footer): a line naming no brand is that maker's */
+  doc: { documentBrand?: string | null } = {},
+): InvoiceSuggestion[] {
   const product = new Map(o.products.map((p) => [p.id, p]));
+  const docKey = doc.documentBrand ? nameKey(doc.documentBrand) : "";
+  // the header names one of our brands → its brand; a maker we don't carry (or a store's name) says nothing
+  const docBrand = docKey ? (o.products.find((p) => brandWords(p.brand).some((w) => docKey.includes(w)))?.brand ?? null) : null;
+  const otherBrand = (description: string, p: InvoiceProductRef | undefined) => {
+    if (lineOtherBrand(description, p, o.products)) return true;
+    if (!p || !docBrand || p.brand === docBrand) return false;
+    // the line itself names this product's brand / maker name → it wins over the header
+    const key = nameKey(description);
+    if (namesTrade(description, p.tradeName) || brandWords(p.brand).some((w) => key.includes(w))) return false;
+    return true;
+  };
   return lines.map((l) => {
     const conf = l.match_confidence;
     if (conf !== "high" && conf !== "medium") return null;
     const it = at(o.items, l.stock_ref);
     // a line without a unit never takes the stock item's (1000 screws would become 1000 boxes)
-    if (it && l.unit?.trim() && sameUnit(it.unit, l.unit) && !otherBrand(l.description, it.product_id ? product.get(it.product_id) : undefined, o.products)) {
+    if (it && l.unit?.trim() && sameUnit(it.unit, l.unit) && !otherBrand(l.description, it.product_id ? product.get(it.product_id) : undefined)) {
       return { item_id: it.id, product_id: it.product_id, confidence: conf };
     }
     const p = at(o.products, l.catalogue_ref);
-    if (p && unitFits(l.unit, p) && !otherBrand(l.description, p, o.products)) {
+    if (p && unitFits(l.unit, p) && !otherBrand(l.description, p)) {
       // its stock item only when exactly one fits (two colours / pack sizes: a new item linked to the product)
       const own = l.unit?.trim() ? o.items.filter((x) => x.product_id === p.id && sameUnit(x.unit, l.unit)) : [];
       return { item_id: own.length === 1 ? own[0].id : null, product_id: p.id, confidence: conf };

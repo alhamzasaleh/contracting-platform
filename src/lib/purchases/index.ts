@@ -22,8 +22,9 @@ export const invoiceDraftSchema = z.object({
         description: z.string(),
         quantity: z.number(),
         unit: z.string().nullable().describe("Unit as printed, e.g. pcs, box, bag, pail, m"),
-        unit_price: z.number().describe("Price per unit before VAT"),
-        amount: z.number().describe("Line total before VAT"),
+        unit_price: z.number().describe("Price per unit as printed on the line (before VAT when the invoice prints both)"),
+        amount: z.number().describe("The line's amount AFTER its discount and before VAT (the «بعد الخصم» / After Dis column when there is one), else the line total as printed"),
+        discount: z.number().nullable().optional().describe("The line's discount amount as a positive number, when printed; null otherwise"),
         stock_ref: z.number().int().nullable().optional().describe("Index i of the contractor's stock item [S i] this line is, or null"),
         catalogue_ref: z.number().int().nullable().optional().describe("When no stock item fits: index i of the catalogue product [P i] this line is, or null"),
         match_confidence: z.enum(["high", "medium", "low"]).nullable().optional().describe("How sure stock_ref / catalogue_ref is; null when both are null"),
@@ -33,6 +34,14 @@ export const invoiceDraftSchema = z.object({
   subtotal: z.number().nullable().describe("Total before VAT"),
   vat: z.number().nullable().describe("VAT amount"),
   total: z.number().nullable().describe("Total including VAT"),
+  document_brand: z.string().nullable().optional().describe("The maker whose products the whole invoice is (its logo, footer or website, e.g. «دهانات الجزيرة» / jazeerapaints.com) — never the store's own name; null when the invoice doesn't name one"),
+  prices_include_vat: z.boolean().nullable().optional().describe("true when the line prices / amounts printed already include VAT (e.g. «السعر شامل الضريبة», or the lines add up to the total with VAT); false when they are before VAT; null when unsure"),
+  payment_status: z
+    .enum(["paid", "credit", "unknown"])
+    .nullable()
+    .optional()
+    .describe("paid = the invoice shows it was paid: «مدفوع» / «نقدي» / cash sale / paid by card «شبكة» «مدى» / amount paid = total / remaining 0; credit = «آجل» / on account / balance still due; unknown when the invoice doesn't say"),
+  payment_method: z.enum(["cash", "card", "transfer"]).nullable().optional().describe("How it was paid when paid: cash «نقدي», card «شبكة» / «مدى» / POS, transfer «تحويل»; null when not printed"),
   unclear_fields: z.array(z.string()).describe("Names of fields you could not read confidently, e.g. 'invoice_date', 'lines[2].quantity'"),
 });
 export type InvoiceDraft = z.infer<typeof invoiceDraftSchema>;
@@ -47,7 +56,67 @@ export function purchaseTotals(lines: DraftLine[], vat: number) {
   return { subtotal, vat: r2(vat), total: r2(subtotal + vat) };
 }
 
-export type InvoiceFlag = "linesVsSubtotal" | "totalMismatch" | "vatNot15" | "supplierVatInvalid" | "noLines" | "dateMissing";
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
+
+/**
+ * What was really charged per line, before VAT (owner, Dec 2026: the unit price before the line's
+ * discount was kept, and VAT-inclusive line prices got VAT added again).
+ * 1. A line whose amount after its discount is below quantity × printed price takes amount ÷ quantity.
+ * 2. Then the lines are brought to what the invoice charged before VAT — total − VAT when both were
+ *    read, else the printed subtotal, else (prices said to include VAT) lines − VAT — for prices
+ *    that include VAT or a discount on the whole invoice. Only ever DOWN, by a plausible ratio
+ *    (≥ 0.5): a missed line or a misread leaves the lines as read and the flag says so.
+ */
+export function normalizeInvoice(d: InvoiceDraft): { draft: InvoiceDraft; note: "linesDiscount" | "linesInclVat" | "linesScaled" | null } {
+  let discounted = false;
+  let lines = d.lines.map((l) => {
+    const gross = r2(l.quantity * l.unit_price);
+    if (l.quantity > 0 && l.amount > 0 && l.amount < gross - 0.01) {
+      discounted = true;
+      return { ...l, unit_price: r4(l.amount / l.quantity) };
+    }
+    return l;
+  });
+  const amountOf = (l: InvoiceDraft["lines"][number]) => (Number.isFinite(l.amount) && l.amount > 0 ? l.amount : r2(l.quantity * l.unit_price));
+  const printed = r2(lines.reduce((s, l) => s + amountOf(l), 0));
+  const target =
+    d.total != null && d.vat != null && d.total > d.vat
+      ? r2(d.total - d.vat)
+      : d.subtotal != null && d.subtotal > 0
+        ? d.subtotal
+        : d.prices_include_vat && d.vat != null && printed > d.vat
+          ? r2(printed - d.vat)
+          : null;
+  const f = target != null && printed > 0 ? target / printed : 1;
+  if (target == null || Math.abs(printed - target) <= 0.05 || f > 1 || f < 0.5) {
+    return discounted ? { draft: { ...d, lines, ...(target != null && Math.abs(printed - target) <= 0.05 ? { subtotal: target } : {}) }, note: "linesDiscount" } : { draft: d, note: null };
+  }
+  lines = lines.map((l) => {
+    const amount = r2(amountOf(l) * f);
+    const unit_price = l.quantity > 0 ? r4(amount / l.quantity) : r4(l.unit_price * f);
+    return { ...l, unit_price, amount };
+  });
+  // the halalas lost in rounding go to the last line with a quantity
+  const last = lines.findLastIndex((l) => l.quantity > 0);
+  const diff = r2(target - lines.reduce((s, l) => s + r2(l.quantity * l.unit_price), 0));
+  if (last >= 0 && Math.abs(diff) >= 0.01) {
+    const l = lines[last];
+    l.amount = r2(l.amount + diff);
+    l.unit_price = r4(l.amount / l.quantity);
+  }
+  const vat = d.vat ?? 0;
+  const inclVat = vat > 0 && Math.abs(printed - (target + vat)) <= Math.max(0.05, printed * 0.002);
+  return { draft: { ...d, lines, subtotal: target }, note: inclVat ? "linesInclVat" : "linesScaled" };
+}
+
+/** Whether the invoice says it was paid, and from where (cash → the box, card / transfer → the bank). */
+export function invoicePayment(d: Pick<InvoiceDraft, "payment_status" | "payment_method">): { paid: true; from: "cash" | "bank" | null } | { paid: false } | null {
+  if (d.payment_status === "credit") return { paid: false };
+  if (d.payment_status !== "paid") return null;
+  return { paid: true, from: d.payment_method === "cash" ? "cash" : d.payment_method ? "bank" : null };
+}
+
+export type InvoiceFlag = "linesDiscount" | "linesInclVat" | "linesScaled" | "linesVsSubtotal" | "totalMismatch" | "vatNot15" | "supplierVatInvalid" | "noLines" | "dateMissing";
 
 /** Things to double-check before saving (shown next to the AI draft). */
 export function invoiceFlags(d: InvoiceDraft): InvoiceFlag[] {

@@ -180,3 +180,16 @@ describe("each maker's own name — same brand, other product (review)", () => {
     expect(r[0]).toBeNull();
   });
 });
+
+describe("the invoice's maker (owner, Dec 2026: «MAX PRIMER» on an Al-Jazeera invoice was linked to Jotun's primer)", () => {
+  const run = (l: ReturnType<typeof line>, documentBrand: string | null) => checkInvoiceSuggestions([l], { items: ITEMS, products: PRODUCTS }, { documentBrand })[0];
+  it("a line naming no brand of ours, on a maker's invoice, never takes another maker's product", () => {
+    expect(run(line("MAX PRIMER -WHITE BASE- 16.20L", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات الجزيرة")).toBeNull();
+    expect(run(line("MAX PRIMER -WHITE BASE- 16.20L", null, { catalogue_ref: 4, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-paint2" });
+  });
+  it("a maker we don't carry on the header, or none, changes nothing; a line naming its own brand wins", () => {
+    expect(run(line("MAX PRIMER", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات سايبس")).toMatchObject({ product_id: "p-paint" });
+    expect(run(line("MAX PRIMER", null, { catalogue_ref: 3, match_confidence: "high" }), null)).toMatchObject({ product_id: "p-paint" });
+    expect(run(line("جوتن دهان داخلي", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-paint" });
+  });
+});

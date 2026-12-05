@@ -23,7 +23,7 @@ import { InvoicePricesCard } from "./invoice-prices";
 import { SupplierComparisonCard } from "./supplier-comparison";
 import { shrinkImage } from "@/lib/client/image";
 import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
-import { applyInvoiceToRows, costStatus, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
+import { applyInvoiceToRows, costStatus, invoicePayment, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
 import type { InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import type { PurchaseStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
@@ -198,6 +198,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   const [payNow, setPayNow] = React.useState(false);
   const [payFrom, setPayFrom] = React.useState<"bank" | "cash">("bank");
   const [payDate, setPayDate] = React.useState("");
+  // what the read invoice says about its payment (owner, Dec 2026) — a pre-filled choice to confirm
+  const [payRead, setPayRead] = React.useState<"cash" | "bank" | "paid" | "credit" | null>(null);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const payOn = payDate || (invoiceDate && invoiceDate <= today ? invoiceDate : today);
   const [rows, setRows] = React.useState<Row[]>(
@@ -254,6 +256,13 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
     setSupplierDetails(det.cr_number || det.address || det.city ? { ...det, doc_name: d.supplier_name, doc_vat: d.supplier_vat } : null);
     if (d.invoice_number) setInvoiceNo(d.invoice_number);
     if (d.invoice_date && /^\d{4}-\d{2}-\d{2}$/.test(d.invoice_date)) setInvoiceDate(d.invoice_date);
+    const pay = invoicePayment(d);
+    setPayRead(form.canPayNow && pay ? (pay.paid ? (pay.from ?? "paid") : "credit") : null);
+    if (form.canPayNow && pay) {
+      setPayNow(pay.paid);
+      if (pay.paid && pay.from) setPayFrom(pay.from);
+      setPayDate("");
+    }
     if (d.vat != null) {
       setVatAuto(false);
       setVat(String(d.vat));
@@ -615,8 +624,20 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           <div className="grid gap-3 rounded-2xl bg-surface-sunken/60 p-3">
             <label className="flex items-center justify-between gap-3 text-[14px] font-semibold">
               {t("payNow")}
-              <Switch checked={payNow} onCheckedChange={setPayNow} aria-label={t("payNow")} />
+              <Switch
+                checked={payNow}
+                onCheckedChange={(v) => {
+                  setPayNow(v);
+                  setPayRead(null);
+                }}
+                aria-label={t("payNow")}
+              />
             </label>
+            {payRead && (
+              <p className="flex gap-2 text-[12px] font-semibold text-primary" data-testid="pay-read">
+                <Sparkles className="mt-0.5 size-3.5 shrink-0" /> {t(`payRead_${payRead}`)}
+              </p>
+            )}
             {payNow && (
               <>
                 <Field id="pn-from" label={t("payFrom")}>
