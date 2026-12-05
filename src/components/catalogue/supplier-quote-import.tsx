@@ -18,7 +18,8 @@ import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { shrinkImage } from "@/lib/client/image";
 import { cleanSupplierDetails } from "@/lib/catalogue/supplier-details";
-import { autoTicked, cleanTradeName, linePrice, vatDigits, type NewPack, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { autoTicked, cleanTradeName, linePrice, specDefaults, vatDigits, type NewPack, type QuoteMatch, type SpecOffer, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { useSpecText } from "./material-detail-view";
 import { nameKey } from "@/lib/purchases";
 
 /** `supplier` = the one on file (null: a new supplier is made from the document on approval) */
@@ -26,6 +27,9 @@ export type QuoteRead = { path: string; draft: SupplierQuoteDraft; matches: Quot
 export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null };
 /** the pick-list value of a line's «add this pack size» offer */
 const NEW = "new";
+/** the pick-list value of a line's spec offer («spec:0»: set the gauge on ours / a material of that gauge) */
+const SPEC = "spec:";
+const specIndex = (pack: string) => (pack.startsWith(SPEC) ? Number(pack.slice(SPEC.length)) : -1);
 type Row = {
   key: number; include: boolean; description: string; unit: string | null; price: string; pack: string; how: QuoteMatch["how"]; remember: boolean; unclear: boolean; perMeasure: boolean;
   /** a pack size we don't stock yet, of a material we have (picked with `pack = "new"`) */
@@ -43,6 +47,10 @@ type Row = {
   unitMismatch?: boolean;
   /** the AI's confidence in its suggestion */
   confidence?: QuoteMatch["confidence"];
+  /** a gauge / width / thickness we don't have: our material takes it, or it becomes its own (owner, Dec 2026) */
+  specOffers?: SpecOffer[];
+  /** a maintenance hatch: the supplier's price is the panel, ours is supplied and fitted */
+  supplyOnly?: boolean;
   /** the owner changed this row himself: «confirm all» leaves it as he set it */
   touched?: boolean;
 };
@@ -103,6 +111,10 @@ export function SupplierQuoteImport({
   // a brand we don't carry yet reads «＋ ماركة جديدة …»; the pack as bought (metric) when the AI read it
   const newPackText = (n: NewPack) =>
     t(n.newBrand ? "sqNewBrand" : "sqNewPack", { line: n.line, brand: n.brand ?? t("genericBrand"), size: n.label ?? `${fmt.number(n.size, Number.isInteger(n.size) ? 0 : 2)} ${unitText(n.unit)}` });
+  const specText = useSpecText();
+  const specOfText = (o: SpecOffer) => specText({ ...o.specs, board_type: o.specs.board_type ?? null }).join(" · ");
+  const specOfferText = (o: SpecOffer) =>
+    t(o.mode === "set" ? "sqSpecSet" : "sqSpecNew", { line: o.line, spec: specOfText(o), brand: o.brand ?? t("genericBrand") });
   // the supplier these prices go to: his page's, the one found on the document, or a new one
   const known = supplierId ? { id: supplierId, name: supplierName, vat: supplierVat, active: true } : (doc?.supplier ?? null);
   const knownVat = known ? (known.vat ?? null) : null;
@@ -127,15 +139,17 @@ export function SupplierQuoteImport({
     const det = cleanSupplierDetails(r.draft);
     setNewCr(det.cr_number ?? "");
     setNewAddress(det.address ?? "");
+    const specStart = specDefaults(r.matches);
     const built: Row[] = r.draft.lines.map((l, i) => {
         const m = r.matches[i] ?? { packId: null, how: null, choices: [] };
         // the price he pays: the line's total after the discount, with VAT, ÷ its quantity (owner, Dec 2026)
         const p = linePrice(l);
         // a guess / a new pack waits for the owner, and is remembered only once he confirms by picking
         return {
-          key: i, include: false, description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : ""), how: m.how, confidence: m.confidence,
+          key: i, include: false, description: l.description, unit: l.unit, price: String(p.price), pack: m.packId ?? (m.newPack ? NEW : specStart[i] ? `${SPEC}${m.specOffers!.findIndex((o) => o.mode === specStart[i])}` : ""), how: m.how, confidence: m.confidence,
           remember: false, unclear: unclear.has(`lines[${i}].price`) || unclear.has(`lines[${i}]`), perMeasure: !!m.perMeasure,
           newPack: m.newPack, vat: p.vatIncluded, from: p.from, qty: l.quantity ?? null, unitMismatch: !!m.unitMismatch, productName: cleanTradeName(l.product_name, brandNames), learn: !!m.learnName,
+          specOffers: m.specOffers, supplyOnly: !!m.supplyOnly,
         };
       });
     // a saved name or a known line is ticked by itself — one per pack (colours share its price), never a flagged / unclear one
@@ -160,12 +174,17 @@ export function SupplierQuoteImport({
   };
 
   const set = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch, touched: true } : r)));
-  const chosen = rows.filter((r) => r.include && r.pack && !r.perMeasure && Number(r.price) > 0 && (r.pack !== NEW || !!r.newPack));
+  const offerOf = (r: Row) => r.specOffers?.[specIndex(r.pack)];
+  const chosen = rows.filter((r) => r.include && r.pack && !r.perMeasure && Number(r.price) > 0 && (r.pack !== NEW || !!r.newPack) && (!r.pack.startsWith(SPEC) || !!offerOf(r)));
   // the line's own product name, learnt for its brand row when that has none yet
   // offered only where the row has none yet (a new pack's row too), never overwriting
   const canLearn = (r: Row) => !!r.productName && (r.pack === NEW ? !!r.newPack && !r.newPack.named : !!r.pack && !packs.find((k) => k.pack_id === r.pack)?.trade_name);
   const learnsName = (r: Row) => canLearn(r) && !!r.learn;
-  const packKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? (r.newPack.newBrand ? nameKey(r.newPack.newBrand) : "")}:${r.newPack.size}` : r.pack);
+  const packKey = (r: Row) => {
+    const o = offerOf(r);
+    return o ? `spec:${o.mode}:${o.baseGroupId}:${JSON.stringify(o.specs)}:${o.brandId ?? (o.newBrand ? nameKey(o.newBrand) : "")}` : oldKey(r);
+  };
+  const oldKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? (r.newPack.newBrand ? nameKey(r.newPack.newBrand) : "")}:${r.newPack.size}` : r.pack);
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
   const vatSwitch = rows.some((r) => r.vat !== true && !r.perMeasure);
@@ -202,7 +221,10 @@ export function SupplierQuoteImport({
             vat_included: vatIncluded,
             set_vat_number: vatGap && readVat && saveVat ? readVat : null,
             lines: chosen.map((r) => ({
-              pack_id: r.pack === NEW ? null : r.pack,
+              pack_id: r.pack === NEW || offerOf(r) ? null : r.pack,
+              spec: offerOf(r)
+                ? { mode: offerOf(r)!.mode, base_group_id: offerOf(r)!.baseGroupId, ...offerOf(r)!.specs, brand_id: offerOf(r)!.brandId, new_brand: offerOf(r)!.newBrand ?? null }
+                : null,
               new_pack:
                 r.pack === NEW && r.newPack
                   ? { group_id: r.newPack.groupId, brand_id: r.newPack.brandId, new_brand: r.newPack.newBrand ?? null, size: r.newPack.size, label: r.newPack.label ?? null }
@@ -382,11 +404,22 @@ export function SupplierQuoteImport({
                         </label>
                         {r.perMeasure && <p className="ps-7 text-[12px] text-warning">{t("sqPerMeasure")}</p>}
                         {r.unitMismatch && r.pack && r.pack !== NEW && <p className="ps-7 text-[12px] text-warning">{t("sqUnitMismatch")}</p>}
+                        {r.supplyOnly && r.pack && <p className="ps-7 text-[12px] text-warning">{t("sqSupplyOnly")}</p>}
+                        {offerOf(r) && (
+                          <p className="ps-7 text-[12px] text-muted-foreground" data-testid="spec-hint">
+                            {t(offerOf(r)!.mode === "set" ? "sqSpecSetHint" : "sqSpecNewHint", { line: offerOf(r)!.line, spec: specOfText(offerOf(r)!) })}
+                          </p>
+                        )}
                         {!r.perMeasure && <div className="field-row grid gap-3 ps-7 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                           <Field id={`sq-pack-${r.key}`} label={t("sqPack")}>
                             <NativeSelect value={r.pack} onChange={(e) => set(r.key, { pack: e.target.value, include: !!e.target.value, how: null, remember: true, unitMismatch: false, learn: false })}>
                               <option value="">{t("sqNoPack")}</option>
                               {r.newPack && <option value={NEW}>{newPackText(r.newPack)}</option>}
+                              {r.specOffers?.map((o, i) => (
+                                <option key={`${SPEC}${i}`} value={`${SPEC}${i}`}>
+                                  {specOfferText(o)}
+                                </option>
+                              ))}
                               {packs.map((k) => (
                                 <option key={k.pack_id} value={k.pack_id}>
                                   {packText(k)}

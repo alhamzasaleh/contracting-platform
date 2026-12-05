@@ -195,7 +195,9 @@ export function ProductLinesView({
                   ...(kind === "board"
                     ? { thickness_mm: str(fd, "thickness_mm"), board_type: str(fd, "board_type") || null, sheet_size: str(fd, "sheet_size") || null }
                     : {}),
-                  ...(kind === "bar" ? { gauge_mm: str(fd, "gauge_mm") } : {}),
+                  // sent always: a line moved to another category drops a spec it no longer has
+                  gauge_mm: kind === "bar" ? str(fd, "gauge_mm") : "",
+                  width_mm: cat === "stud" || cat === "track" ? str(fd, "width_mm") : "",
                 })),
             {
               onFieldErrors: (e) => setErrors(e.coverage_per_unit ? { ...e, ref_area: e.coverage_per_unit } : e),
@@ -268,6 +270,11 @@ export function ProductLinesView({
               <Field id="ln-gauge" label={t("gauge")} error={fieldText(errors.gauge_mm)}>
                 <NumberInput name="gauge_mm" defaultValue={l?.gauge_mm ?? ""} suffix="mm" />
               </Field>
+              {(cat === "stud" || cat === "track") && (
+                <Field id="ln-width" label={t("profileWidth")} error={fieldText(errors.width_mm)}>
+                  <NumberInput name="width_mm" defaultValue={l?.width_mm ?? ""} suffix="mm" />
+                </Field>
+              )}
             </div>
           )}
           {kind === "board" && (

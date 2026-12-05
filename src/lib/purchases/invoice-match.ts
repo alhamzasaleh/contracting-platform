@@ -19,13 +19,13 @@ export type InvoiceProductRef = {
   unit: string | null;
   /** pack sizes (a bar's length, a sheet's area, a box's count) */
   packs: number[];
-  specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
+  specs?: { thickness_mm?: number | null; gauge_mm?: number | null; width_mm?: number | null; board_type?: string | null } | null;
 };
 export type InvoiceSuggestion = { item_id: string | null; product_id: string | null; confidence: "high" | "medium" } | null;
 type AiLine = { description: string; unit: string | null; stock_ref?: number | null; catalogue_ref?: number | null; match_confidence?: "high" | "medium" | "low" | null };
 
 const specText = (s: InvoiceProductRef["specs"]) =>
-  [s?.board_type && `type ${s.board_type}`, s?.thickness_mm != null && `thickness ${s.thickness_mm} mm`, s?.gauge_mm != null && `steel gauge ${s.gauge_mm} mm`].filter(Boolean).join(", ");
+  [s?.board_type && `type ${s.board_type}`, s?.thickness_mm != null && `thickness ${s.thickness_mm} mm`, s?.gauge_mm != null && `steel gauge ${s.gauge_mm} mm`, s?.width_mm != null && `width ${s.width_mm} mm`].filter(Boolean).join(", ");
 
 /** «[S i] stock item — unit — product» then «[P i] product line — brand — sold per unit — packs — specs»; never a price. */
 export function invoiceCatalogueForAi(items: readonly InvoiceStockRef[], products: readonly InvoiceProductRef[]): string {

@@ -259,6 +259,9 @@ function choose(c: CatalogueData, role: string, step: StepDef, choice: StepChoic
     list = list.filter((p) => p.specs?.gaugeMm == null || p.specs.gaugeMm === choice.gaugeMm);
     if (!list.length) return undefined;
   }
+  // a stud / track width added later (a supplier's 75 next to ours) never takes over by itself:
+  // the lines without a width on file come first (owner, Dec 2026: the width is chosen later)
+  if (step.brandOnly && list.some((p) => p.specs?.widthMm == null) && list.some((p) => p.specs?.widthMm != null)) list = list.filter((p) => p.specs?.widthMm == null);
   return (
     list.find((p) => p.brand === choice.brand && priced(p)) ??
     list.find((p) => p.brand === choice.brand) ??
@@ -280,7 +283,7 @@ export type PricingOutcome = {
   steps: StepResult[];
   /** Included roles with no usable product (shown as red lines). */
   /** Included roles with no usable product (shown as red lines), and labour that couldn't be priced as chosen ("labour"). */
-  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin"; product?: string }[];
+  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "gauge"; product?: string }[];
   labourNote: string | null;
 };
 
@@ -301,6 +304,7 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   const steps: StepResult[] = [];
   const problems: PricingOutcome["problems"] = [];
   const scope: Record<string, boolean> = {};
+  const gaugeAsk: PricingOutcome["problems"] = [];
 
   for (const s of defs) {
     const choice = sel.steps[s.key] ?? { lineId: null, brand: null, coats: {}, on: true };
@@ -312,6 +316,9 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
       scope[role] = included && !excluded;
       if (!scope[role]) continue;
       const p = choose(c, role, s, choice) ?? null;
+      // «any gauge» while this part comes in several: the client's gauge must be chosen (owner, Dec 2026)
+      if (s.brandOnly && choice.gaugeMm == null && new Set(productsFor(c, role).flatMap((x) => (x.specs?.gaugeMm != null ? [x.specs.gaugeMm] : []))).size > 1)
+        gaugeAsk.push({ step: s.key, role, reason: "gauge", product: p?.name });
       used.push({ role, product: p });
       if (p) chosen.push(p);
     }
@@ -329,6 +336,7 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   const coat = (step: string, slot: string, fallback = 0) => sel.steps[step]?.coats?.[slot] ?? fallback;
 
   // Report every included part the engine can't price, with the reason.
+  problems.push(...gaugeAsk);
   for (const s of steps) {
     for (const u of s.used) {
       const w = cfg.warnings.find((x) => (x.kind === "missing_data" || x.kind === "missing_price" || x.kind === "missing_product") && x.role === u.role);

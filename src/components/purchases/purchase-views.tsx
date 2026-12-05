@@ -23,7 +23,7 @@ import { InvoicePricesCard } from "./invoice-prices";
 import { SupplierComparisonCard } from "./supplier-comparison";
 import { shrinkImage } from "@/lib/client/image";
 import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
-import { applyInvoiceToRows, costStatus, invoicePayment, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
+import { applyInvoiceToRows, costStatus, invoicePayment, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, removeRow, unlinkRow, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
 import type { InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import type { PurchaseStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
@@ -308,6 +308,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
               unit: r.unit,
               unit_price: num(r.unit_price),
               product_id: r.kind === "material" && r.product ? r.product : null,
+              plan_product_id: r.kind === "material" && r.covers?.product ? r.covers.product : null,
+              plan_size: r.kind === "material" && r.covers?.product ? (r.covers.size ?? null) : null,
             })),
           })),
       { onSuccess: (r) => r.ok && r.data && router.push(`${base}/purchases/${r.data.number}`) },
@@ -492,9 +494,25 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           <ul className="grid gap-2">
             {rows.map((r, ri) => (
               <li key={r.key} className={cn("grid gap-3 rounded-2xl bg-surface-sunken/50 p-3", (r.unclear || r.ai === "medium") && "ring-2 ring-warning", r.include === false && "opacity-60")}>
-                {(r.suggested || isOutsideList(r, !!quoteList)) && (
+                {(r.suggested || r.covers || isOutsideList(r, !!quoteList)) && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    {r.suggested ? (
+                    {r.covers ? (
+                      // linked to a list line (owner, Dec 2026): what was bought stays as it is; it stands for that line
+                      <div className="grid gap-1 text-[13px]" data-testid="covers-line">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="success">{t("coversLine", { line: r.covers.description })}</Badge>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setRows((x) => unlinkRow(x, r.key))}>
+                            {t("unlinkLine")}
+                          </Button>
+                        </div>
+                        {(() => {
+                          const bought = r.product || (r.item !== "new" ? form.items.find((i) => i.id === r.item)?.product_id : null) || null;
+                          return bought && bought !== r.covers.product ? <p className="text-[12px] text-warning-foreground">{t("coversOther")}</p> : null;
+                        })()}
+                      </div>
+                    ) : r.suggested && r.coveredBy != null && rows.some((x) => x.key === r.coveredBy) ? (
+                      <span className="text-[13px] font-semibold" data-testid="covered-line">{t("coveredBy", { line: rows.find((x) => x.key === r.coveredBy)!.description })}</span>
+                    ) : r.suggested ? (
                       <label className="flex items-center gap-2 text-[13px] font-semibold">
                         <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.include !== false} onChange={(e) => setRow(r.key, { include: e.target.checked })} />
                         {t("includeLine")}
@@ -514,7 +532,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                         )}
                       </div>
                     )}
-                    {r.include === false && <span className="text-[12px] text-muted-foreground">{t("leftForLater")}</span>}
+                    {r.include === false && r.coveredBy == null && <span className="text-[12px] text-muted-foreground">{t("leftForLater")}</span>}
                   </div>
                 )}
                 {r.include === false ? (
@@ -527,7 +545,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                     label={t("description")}
                     // the row's delete button sits in the field's header (no column of its own: the name keeps the width on a phone)
                     action={
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("removeLine")} disabled={rows.length === 1} onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))}>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("removeLine")} disabled={rows.length === 1} onClick={() => setRows((x) => removeRow(x, r.key))}>
                         <Trash2 />
                       </Button>
                     }
@@ -830,6 +848,7 @@ export function PurchaseView({
                           {l.kind === "expense" ? t("expense") : it ? `${it.name} · ${it.is_general ? t("generalItem") : t("specificItem")}` : ""}
                           {l.colour && ` · ${l.colour}`}
                         </p>
+                        {l.plan_product_id && <p className="text-[12px] text-muted-foreground" data-testid="line-covers">{t("coversSaved")}</p>}
                       </td>
                       <td className="px-2 py-2.5 text-end font-latin tabular-nums">
                         {fmt.number(l.quantity, l.quantity % 1 ? 2 : 0)} {unitText(l.unit)}

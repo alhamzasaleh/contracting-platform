@@ -25,7 +25,7 @@ export type PurchaseListItem = {
   /** SU- of the linked supplier (filters the list by supplier) */
   supplierNumber?: string | null;
 };
-export type PurchaseLineView = { seq: number; kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; amount: number };
+export type PurchaseLineView = { seq: number; kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; amount: number; plan_product_id?: string | null; plan_size?: number | null };
 export type ItemRef = { id: string; name: string; unit: string; is_general: boolean; product_id?: string | null };
 export type PurchaseDetail = PurchaseListItem & {
   supplier_id: string | null; supplier_vat: string | null; subtotal: number; vat: number; notes: string | null; ai_extracted: boolean; ai_flags: Record<string, unknown>;
@@ -121,7 +121,7 @@ async function detail(session: SessionContext, number: string): Promise<Purchase
   if (!p) notFound();
   const links = projectLinks(session);
   const [{ data: lines }, { data: approval }, projects, signed, { data: sup }] = await Promise.all([
-    supabase.from("purchase_lines").select("seq, kind, item_id, description, colour, quantity, unit, unit_price, amount").eq("purchase_id", p.id).order("seq"),
+    supabase.from("purchase_lines").select("seq, kind, item_id, description, colour, quantity, unit, unit_price, amount, plan_product_id, plan_size").eq("purchase_id", p.id).order("seq"),
     supabase.from("approvals").select("id, status, details").eq("entity", "purchase").eq("entity_id", p.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     projectsMap(supabase, orgId, links.contracts || links.projects),
     p.attachment_path ? supabase.storage.from("purchase-docs").createSignedUrl(p.attachment_path, 300) : Promise.resolve({ data: null }),
@@ -177,7 +177,7 @@ export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProduct
   const [items, products, groups, brands, packs] = await Promise.all([
     loadStockItems(supabase, orgId),
     withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit, trade_name").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
-    withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, width_mm, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("brands").select("id, name").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("product_packs").select("product_id, size").eq("organization_id", orgId)) : Promise.resolve([]),
   ]);
@@ -192,7 +192,7 @@ export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProduct
       return {
         id: p.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, tradeName: p.trade_name ?? null,
         unit: g?.purchase_unit ?? p.purchase_unit ?? null, packs: (sizes.get(p.id) ?? []).sort((a, b) => b - a),
-        specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
+        specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, width_mm: g.width_mm ?? null, board_type: g.board_type ?? null } : null,
       };
     }),
   };
@@ -204,16 +204,17 @@ export async function loadStockItems(supabase: Supa, orgId: string): Promise<(It
   return items.map((i) => ({ ...i, product_id: i.product_id ?? null }));
 }
 
-type HeldMove = { item_id: string; contract_id: string | null; quantity: number; purchase_lines: { colour: string | null } | { colour: string | null }[] | null };
-type HeldPending = { item_id: string | null; colour: string | null; unit: string; quantity: number; purchases: { contract_id: string | null } | { contract_id: string | null }[] };
+type HeldLine = { colour: string | null; plan_product_id: string | null; plan_size: number | null };
+type HeldMove = { item_id: string; contract_id: string | null; quantity: number; purchase_lines: HeldLine | HeldLine[] | null };
+type HeldPending = { item_id: string | null; colour: string | null; unit: string; quantity: number; plan_product_id: string | null; plan_size: number | null; purchases: { contract_id: string | null } | { contract_id: string | null }[] };
 export type ProjectHoldings = { moves: HeldMove[]; pending: HeldPending[] };
 
 /** What the projects hold: their stock movements and the material lines of purchases waiting for approval. */
 export async function loadProjectHoldings(supabase: Supa, orgId: string, projectIds: string[]): Promise<ProjectHoldings> {
   if (!projectIds.length) return { moves: [], pending: [] };
   const [moves, pending] = await Promise.all([
-    rows(supabase.from("inventory_movements").select("item_id, contract_id, quantity, purchase_lines(colour)").eq("organization_id", orgId).in("contract_id", projectIds).limit(20000)),
-    rows(supabase.from("purchase_lines").select("item_id, colour, unit, quantity, purchases!inner(contract_id, status)").eq("organization_id", orgId).eq("kind", "material").in("purchases.contract_id", projectIds).eq("purchases.status", "pending_approval").limit(20000)),
+    rows(supabase.from("inventory_movements").select("item_id, contract_id, quantity, purchase_lines(colour, plan_product_id, plan_size)").eq("organization_id", orgId).in("contract_id", projectIds).limit(20000)),
+    rows(supabase.from("purchase_lines").select("item_id, colour, unit, quantity, plan_product_id, plan_size, purchases!inner(contract_id, status)").eq("organization_id", orgId).eq("kind", "material").in("purchases.contract_id", projectIds).eq("purchases.status", "pending_approval").limit(20000)),
   ]);
   return { moves: moves as unknown as HeldMove[], pending: pending as unknown as HeldPending[] };
 }
@@ -224,10 +225,10 @@ export function projectBoughtRows(held: ProjectHoldings, contractId: string, ite
   const moves = held.moves
     .filter((m) => m.contract_id === contractId)
     // a movement from a purchase line carries its colour; issues / returns / transfers carry none (null)
-    .map((m) => { const pl = first(m.purchase_lines); return { item_id: m.item_id, quantity: n(m.quantity), colour: pl ? (pl.colour ?? "") : null }; });
+    .map((m) => { const pl = first(m.purchase_lines); return { item_id: m.item_id, quantity: n(m.quantity), colour: pl ? (pl.colour ?? "") : null, plan_product_id: pl?.plan_product_id ?? null, plan_size: pl?.plan_size == null ? null : n(pl.plan_size) }; });
   const pending = held.pending
     .filter((b) => first(b.purchases)?.contract_id === contractId)
-    .map((b) => ({ item_id: b.item_id, colour: b.colour, unit: b.unit, quantity: n(b.quantity) }));
+    .map((b) => ({ item_id: b.item_id, colour: b.colour, unit: b.unit, quantity: n(b.quantity), plan_product_id: b.plan_product_id ?? null, plan_size: b.plan_size == null ? null : n(b.plan_size) }));
   return projectBought(moves, pending, items);
 }
 

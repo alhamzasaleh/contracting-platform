@@ -23,7 +23,8 @@ const detail = {
   approval: { id: "ap1", status: "pending", limit: 5000 }, canManage: true, canDecide: true, paid: null, canPay: true,
   lines: [
     { seq: 1, kind: "material" as const, item_id: "i1", description: "لوح جبس عادي 12.5 مم", colour: null, quantity: 250, unit: "board", unit_price: 22, amount: 5500 },
-    { seq: 2, kind: "material" as const, item_id: "i2", description: "مسامير ألواح", colour: null, quantity: 10, unit: "box", unit_price: 35, amount: 350 },
+    // bought instead of the quoted screws (another brand): stands for that bill-of-quantities line
+    { seq: 2, kind: "material" as const, item_id: "i2", description: "مسامير ألواح", colour: null, quantity: 10, unit: "box", unit_price: 35, amount: 350, plan_product_id: "pr-screws" },
     { seq: 3, kind: "expense" as const, item_id: null, description: "نقل للموقع", colour: null, quantity: 1, unit: "trip", unit_price: 450, amount: 450 },
   ],
 };

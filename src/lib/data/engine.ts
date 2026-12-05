@@ -149,6 +149,7 @@ export async function loadProductLines(session: SessionContext) {
       waste_percent: n(g.waste_percent),
       thickness_mm: n(g.thickness_mm),
       gauge_mm: n(g.gauge_mm),
+      width_mm: n(g.width_mm),
       board_type: g.board_type ?? null,
       sheet_size: g.sheet_size ?? null,
       brands: products.filter((p) => p.group_id === g.id).map(brandOf),

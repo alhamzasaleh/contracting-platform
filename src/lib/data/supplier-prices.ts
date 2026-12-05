@@ -32,7 +32,7 @@ export type PriceHistoryRow = {
 };
 
 export type MaterialPageData = {
-  line: ProductLine & { number: string; thickness_mm: number | null; gauge_mm: number | null; board_type: "normal" | "moisture" | "fire" | null; sheet_size: string | null };
+  line: ProductLine & { number: string; thickness_mm: number | null; gauge_mm: number | null; width_mm?: number | null; board_type: "normal" | "moisture" | "fire" | null; sheet_size: string | null };
   history: PriceHistoryRow[];
   /** every supplier (links); only active ones are offered when adding a price */
   suppliers: { id: string; number: string; name: string; is_active?: boolean }[];
@@ -147,7 +147,7 @@ export async function loadMaterialPage(session: SessionContext, number: string):
   const orgId = session.organization.id;
   const seeCosts = can(session, "costs.view");
   const [{ data: g }, { lines }, { data: suppliers }] = await Promise.all([
-    supabase.from("equivalence_groups").select("id, number, thickness_mm, gauge_mm, board_type, sheet_size").eq("organization_id", orgId).eq("number", number).maybeSingle(),
+    supabase.from("equivalence_groups").select("id, number, thickness_mm, gauge_mm, width_mm, board_type, sheet_size").eq("organization_id", orgId).eq("number", number).maybeSingle(),
     loadProductLines(session),
     seeCosts ? supabase.from("suppliers").select("id, number, name, is_active").eq("organization_id", orgId).order("name") : Promise.resolve({ data: [] as { id: string; number: string; name: string; is_active: boolean }[] }),
   ]);
@@ -162,6 +162,7 @@ export async function loadMaterialPage(session: SessionContext, number: string):
       number: g.number,
       thickness_mm: g.thickness_mm == null ? null : Number(g.thickness_mm),
       gauge_mm: g.gauge_mm == null ? null : Number(g.gauge_mm),
+      width_mm: g.width_mm == null ? null : Number(g.width_mm),
       board_type: g.board_type ?? null,
       sheet_size: g.sheet_size ?? null,
     },

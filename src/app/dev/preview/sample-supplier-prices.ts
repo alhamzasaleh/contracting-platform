@@ -188,6 +188,9 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
       { description: "فينوماستيك جالون", unit: "جالون", price: 42 },
       // a name of his own the AI recognised (offered, not ticked)
       { description: "جوتن فينو 4 - وحدة", unit: "وحدة", price: 41, catalogue_ref: 1, catalogue_confidence: "high" },
+      // the same profile in two steel gauges: our C channel has none on file (owner, Dec 2026)
+      { description: "MAIN CHANNEL 0.50MM 3.0M", unit: "PCS", price: 10.5, gauge_mm: 0.5 },
+      { description: "MAIN CHANNEL 0.40MM 3.0M", unit: "PCS", price: 8.75, gauge_mm: 0.4 },
     ],
     unclear_fields: ["lines[2].price"],
   },
@@ -196,6 +199,24 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
     { packId: "k-z18", how: "guess", choices: ["k-z18"] },
     { packId: null, how: null, choices: ["k-j18", "k-j4"] },
     { packId: "k-j4", how: "ai", choices: ["k-j4"], confidence: "high" },
+    {
+      packId: null,
+      how: null,
+      choices: [],
+      specOffers: [
+        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
+        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
+      ],
+    },
+    {
+      packId: null,
+      how: null,
+      choices: [],
+      specOffers: [
+        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
+        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
+      ],
+    },
   ],
 };
 

@@ -66,3 +66,29 @@ describe("review fixes", () => {
     expect(o.steps.find((x) => x.key === "metal")!.used.find((u) => u.role === "rod")?.product).not.toBeNull();
   });
 });
+
+/**
+ * Owner, Dec 2026: «every client picks the gauge». Once a part comes in more than one gauge (a
+ * supplier's quote added 0.40 next to our 0.50), «any gauge» would pick one silently — it must ask.
+ * A new width of studs (75 next to ours) never takes over pricing by itself.
+ */
+describe("several gauges: pricing asks, never picks silently", () => {
+  it("«any gauge» with two gauges of one part is a problem until the gauge is chosen", () => {
+    const sel = defaultSelection("gypsum", ctx.catalogue);
+    const any = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: null } } };
+    const out = priceSelection(any, q, ctx);
+    expect(out.problems).toContainEqual(expect.objectContaining({ step: "metal", role: "c_channel", reason: "gauge" }));
+    expect(out.problems.some((p) => p.role === "omega" && p.reason === "gauge")).toBe(false);
+    const chosen = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
+    expect(priceSelection(chosen, q, ctx).problems.some((p) => p.reason === "gauge")).toBe(false);
+  });
+  it("a stud line of another width added later doesn't replace ours", () => {
+    const stud = base.find((p) => p.role === "stud")!;
+    const wide = { ...stud, id: "stud-75", lineId: "line-stud-75", name: "ستاد 75", specs: { widthMm: 75 }, packs: stud.packs.map((k) => ({ ...k, price: (k.price ?? 0) * 0.5 })) };
+    const c2: PricingContext = { ...ctx, catalogue: { ...ctx.catalogue, products: [wide, ...ctx.catalogue.products] } };
+    const sel = defaultSelection("gypsum", c2.catalogue);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
+    const used = priceSelection(s, { ...q, partitions: 20 }, c2).steps.find((x) => x.key === "metal")!.used;
+    expect(used.find((u) => u.role === "stud")?.product?.id).toBe(stud.id);
+  });
+});

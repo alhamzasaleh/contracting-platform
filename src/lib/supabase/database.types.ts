@@ -306,6 +306,8 @@ export type EquivalenceGroupRow = OrgRow & Upd & {
   /** technical specs (owner, Nov 2026): each thickness / size is its own line */
   thickness_mm?: number | null;
   gauge_mm?: number | null;
+  /** studs / tracks: web width (owner, Dec 2026) */
+  width_mm?: number | null;
   board_type?: "normal" | "moisture" | "fire" | null;
   sheet_size?: string | null;
 };
@@ -725,6 +727,9 @@ export type PurchaseLineRow = OrgRow & {
   unit: string;
   unit_price: number;
   amount: number;
+  /** the bill-of-quantities product this line stands for (a substitute linked by the user) */
+  plan_product_id: string | null;
+  plan_size: number | null;
 };
 export type InventoryMovementRow = OrgRow & {
   item_id: string;

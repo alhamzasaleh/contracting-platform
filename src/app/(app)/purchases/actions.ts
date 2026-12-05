@@ -111,9 +111,14 @@ const lineSchema = z
     unit_price: z.number().min(0).max(10_000_000),
     /** the catalogue product of a suggested line (quote purchase list) — links an unlinked stock item */
     product_id: id.nullable().optional(),
+    /** the bill-of-quantities line's product this line stands for (another brand / pack bought instead) */
+    plan_product_id: id.nullable().optional(),
+    plan_size: z.number().positive().max(100_000).nullable().optional(),
   })
   .strict()
-  .refine((l) => l.kind === "expense" || l.item_id || l.new_item, { message: "itemRequired", path: ["item_id"] });
+  .refine((l) => l.kind === "expense" || l.item_id || l.new_item, { message: "itemRequired", path: ["item_id"] })
+  .refine((l) => l.kind === "material" || !l.plan_product_id, { path: ["plan_product_id"] })
+  .refine((l) => l.plan_size == null || !!l.plan_product_id, { path: ["plan_size"] });
 
 const purchaseSchema = z
   .object({
@@ -186,7 +191,7 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
         itemId = created.id;
       }
     }
-    lines.push({ kind: l.kind, item_id: itemId, description: l.description, colour: l.colour, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: lineAmount(l.quantity, l.unit_price) });
+    lines.push({ kind: l.kind, item_id: itemId, description: l.description, colour: l.colour, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: lineAmount(l.quantity, l.unit_price), plan_product_id: l.kind === "material" ? (l.plan_product_id ?? null) : null, plan_size: l.kind === "material" && l.plan_product_id ? (l.plan_size ?? null) : null });
   }
   // suggested lines that matched an existing, unlinked stock item carry its catalogue product: link it
   const picked = [...new Set(d.lines.filter((l) => l.kind === "material" && l.item_id && l.product_id).map((l) => l.item_id as string))];

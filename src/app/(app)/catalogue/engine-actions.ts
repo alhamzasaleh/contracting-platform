@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import type { Permission } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { familyOf, PRODUCT_CATEGORIES, PURCHASE_UNITS, type ProductRow } from "@/lib/supabase/database.types";
+import { familyOf, PRODUCT_CATEGORIES, PURCHASE_UNITS, type EquivalenceGroupRow, type ProductCategory, type ProductRow } from "@/lib/supabase/database.types";
 import { withoutBuyer } from "@/lib/catalogue/supplier-details";
 import { fillSupplierDetails, orgDetails } from "@/lib/data/supplier-details";
 import { CATEGORY_SPEC, DEFAULT_ROLE, rolesFor, firstPackSize, missingFields, normaliseProductFields } from "@/lib/catalogue/product-kinds";
@@ -15,7 +16,7 @@ import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
-import { aliasKey, brandWords, catalogueForAi, cleanBrandName, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { aliasKey, brandWords, catalogueForAi, cleanBrandName, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, planSpecLines, specLineName, type ReadSpecs, type SpecPlan, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { nameKey } from "@/lib/purchases";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
@@ -186,6 +187,7 @@ const lineSchema = z
     // technical specs (owner, Nov 2026): each thickness / size is its own product line
     thickness_mm: optionalNum({ min: 0.1, max: 100 }).optional(),
     gauge_mm: optionalNum({ min: 0.1, max: 10 }).optional(),
+    width_mm: optionalNum({ min: 10, max: 300 }).optional(),
     board_type: z.enum(["normal", "moisture", "fire"]).nullable().optional(),
     sheet_size: z.string().regex(/^[0-9]{2,3}x[0-9]{2,3}$/).nullable().optional(),
   })
@@ -217,6 +219,7 @@ export async function saveLine(input: unknown): Promise<ActionResult> {
     // a spec only where it means something: board thickness / type / size for boards, gauge for metal
     ...(v.thickness_mm !== undefined ? { thickness_mm: kind === "board" ? v.thickness_mm : null } : {}),
     ...(v.gauge_mm !== undefined ? { gauge_mm: kind === "bar" ? v.gauge_mm : null } : {}),
+    ...(v.width_mm !== undefined ? { width_mm: v.category === "stud" || v.category === "track" ? v.width_mm : null } : {}),
     ...(v.board_type !== undefined ? { board_type: kind === "board" ? v.board_type : null } : {}),
     ...(v.sheet_size !== undefined ? { sheet_size: kind === "board" ? v.sheet_size : null } : {}),
   };
@@ -675,7 +678,7 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
   const { data: aliases } = supplier ? await ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id) : { data: [] };
   const lines = draft.lines.map((l) => ({
     ...l,
-    ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null, brand: l.line_brand ?? null, label: l.pack_label ?? null },
+    ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null, brand: l.line_brand ?? null, label: l.pack_label ?? null, specs: { gauge_mm: l.gauge_mm ?? null, width_mm: l.width_mm ?? null, thickness_mm: l.thickness_mm ?? null, board_type: l.board_type ?? null } },
   }));
   const matches = matchQuoteLines(lines, { aliases: aliases ?? [], packs, brands: brands ?? [], documentBrand: draft.document_brand ?? null, supplierName: supplier?.name ?? draft.supplier_name ?? null });
   return { ok: true, data: { path, draft, matches, supplier } };
@@ -705,7 +708,7 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
     supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId),
     // only products under a product line — the review's pick list holds exactly these
     supabase.from("products").select("id, name, equivalence_group_id, brand_id, purchase_unit, trade_name").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
-    supabase.from("equivalence_groups").select("id, name, category, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId),
+    supabase.from("equivalence_groups").select("id, name, category, purchase_unit, thickness_mm, gauge_mm, width_mm, board_type").eq("organization_id", orgId),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
   const product = new Map((products ?? []).map((p) => [p.id, p]));
@@ -722,7 +725,8 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
       freeSize: !!g?.category && CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]?.kind === "coverage",
       sizeMeasure: g?.category ? fixedSizeMeasure(CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]) : null,
       unit: g?.purchase_unit ?? p.purchase_unit ?? null,
-      specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
+      specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, width_mm: g.width_mm ?? null, board_type: g.board_type ?? null } : null,
+      category: g?.category ?? null,
     }];
   });
 }
@@ -774,6 +778,22 @@ const quoteApplySchema = z
               .refine((n) => !(n.brand_id && n.new_brand))
               .nullable()
               .optional(),
+            /** a gauge / width / thickness we don't have (owner, Dec 2026): set on our material that lacks it, or a material of its own */
+            spec: z
+              .object({
+                mode: z.enum(["set", "new"]),
+                base_group_id: z.uuid(),
+                gauge_mm: z.number().min(0.2).max(2).nullable().optional(),
+                width_mm: z.number().min(20).max(200).nullable().optional(),
+                thickness_mm: z.number().min(6).max(30).nullable().optional(),
+                board_type: z.enum(["normal", "moisture", "fire"]).nullable().optional(),
+                brand_id: z.uuid().nullable(),
+                new_brand: z.string().trim().min(2).max(80).nullable().optional(),
+              })
+              .strict()
+              .refine((n) => !(n.brand_id && n.new_brand))
+              .nullable()
+              .optional(),
             price: z.number().positive().max(1_000_000),
             /** this line's own basis (its total with VAT); null / absent = the document's switch */
             vat_included: z.boolean().nullable().optional(),
@@ -782,7 +802,7 @@ const quoteApplySchema = z
             alias: z.string().trim().min(1).max(2000).nullable(),
           })
           .strict()
-          .refine((l) => !!l.pack_id !== !!l.new_pack),
+          .refine((l) => [l.pack_id, l.new_pack, l.spec].filter(Boolean).length === 1),
       )
       .min(1)
       .max(200),
@@ -806,17 +826,39 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   if (v.path && !v.path.startsWith(`${ctx.orgId}/`)) return { ok: false, error: "invalid" };
   // before anything is written: the same new pack twice (a fixed-size material's pack is one, whatever size was read),
   // and never a new brand named like the supplier himself
-  const groupIds = [...new Set(v.lines.flatMap((l) => (l.new_pack ? [l.new_pack.group_id] : [])))];
+  const specOf = (sp: NonNullable<(typeof v.lines)[number]["spec"]>): ReadSpecs =>
+    Object.fromEntries((["gauge_mm", "width_mm", "thickness_mm", "board_type"] as const).flatMap((k) => (sp[k] != null ? [[k, sp[k]]] : []))) as ReadSpecs;
+  const groupIds = [...new Set(v.lines.flatMap((l) => (l.new_pack ? [l.new_pack.group_id] : l.spec ? [l.spec.base_group_id] : [])))];
   const [{ data: groupRows }, { data: supplierRow }] = await Promise.all([
     groupIds.length ? ctx.supabase.from("equivalence_groups").select("id, category").eq("organization_id", ctx.orgId).in("id", groupIds) : Promise.resolve({ data: [] as { id: string; category: string | null }[] }),
     v.supplier_id ? ctx.supabase.from("suppliers").select("name").eq("organization_id", ctx.orgId).eq("id", v.supplier_id).maybeSingle() : Promise.resolve({ data: null as { name: string } | null }),
   ]);
   const coverage = new Set((groupRows ?? []).filter((g) => g.category && CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]?.kind === "coverage").map((g) => g.id));
   const supplierKey = nameKey(supplierRow?.name ?? v.new_supplier?.name ?? "");
-  if (v.lines.some((l) => l.new_pack?.new_brand && supplierKey && (supplierKey.includes(nameKey(l.new_pack.new_brand)) || nameKey(l.new_pack.new_brand).includes(supplierKey)))) return { ok: false, error: "invalid" };
+  const brandOfLine = (l: (typeof v.lines)[number]) => l.new_pack?.new_brand ?? l.spec?.new_brand ?? null;
+  if (v.lines.some((l) => { const b = brandOfLine(l); return b && supplierKey && (supplierKey.includes(nameKey(b)) || nameKey(b).includes(supplierKey)); })) return { ok: false, error: "invalid" };
+  // lines naming a spec: which material each becomes, checked against every material of those categories
+  let specPlans: (SpecPlan | null)[] = v.lines.map(() => null);
+  const specLines = v.lines.some((l) => l.spec);
+  const { data: catGroups } = specLines
+    ? await ctx.supabase.from("equivalence_groups").select("id, name, category, thickness_mm, gauge_mm, width_mm, board_type").eq("organization_id", ctx.orgId).in("category", [...new Set((groupRows ?? []).map((g) => g.category).filter((c): c is ProductCategory => !!c))])
+    : { data: [] as { id: string; name: string; category: string | null; thickness_mm: number | null; gauge_mm: number | null; width_mm: number | null; board_type: string | null }[] };
+  if (specLines) {
+    const planned = planSpecLines(
+      v.lines.map((l) => (l.spec ? { mode: l.spec.mode, baseGroupId: l.spec.base_group_id, specs: specOf(l.spec) } : null)),
+      (catGroups ?? []).map((g) => ({ id: g.id, category: g.category, specs: { gauge_mm: g.gauge_mm == null ? null : Number(g.gauge_mm), width_mm: g.width_mm == null ? null : Number(g.width_mm), thickness_mm: g.thickness_mm == null ? null : Number(g.thickness_mm), board_type: g.board_type } })),
+    );
+    if ("error" in planned) return { ok: false, error: planned.error === "specTwice" ? "quoteSpecTwice" : "invalid" };
+    specPlans = planned.plans;
+  }
   const newKey = (n: { group_id: string; brand_id: string | null; new_brand?: string | null; size: number }) =>
     `${n.group_id}:${n.brand_id ?? (n.new_brand ? `new:${nameKey(n.new_brand)}` : "")}:${coverage.has(n.group_id) ? n.size : "fixed"}`;
-  const keys = v.lines.map((l) => l.pack_id ?? `new:${newKey(l.new_pack!)}`);
+  const specLineKey = (l: (typeof v.lines)[number], i: number) => {
+    const p = specPlans[i]!;
+    const brand = l.spec!.brand_id ?? (l.spec!.new_brand ? `new:${nameKey(l.spec!.new_brand)}` : "");
+    return `spec:${p.kind === "new" ? p.key : p.groupId}:${brand}`;
+  };
+  const keys = v.lines.map((l, i) => l.pack_id ?? (l.spec ? specLineKey(l, i) : `new:${newKey(l.new_pack!)}`));
   if (new Set(keys).size !== keys.length) return { ok: false, error: "quotePackTwice" };
   const packIds = v.lines.flatMap((l) => (l.pack_id ? [l.pack_id] : []));
   const [{ data: packs }, made] = await Promise.all([
@@ -836,8 +878,56 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
     packOf.set(newKey(l.new_pack), r.packId);
     productOf.set(r.packId, r.productId);
   }
-  const lines = v.lines.map((l) => ({ ...l, pack_id: l.pack_id ?? packOf.get(newKey(l.new_pack!))! }));
+  const specWrites: { groupId: string; specs: ReadSpecs }[] = [];
+  // spec lines: the spec set on our material, or the material of that spec made once, then its brand's pack
+  if (specLines) {
+    const tc = await getTranslations({ locale: "ar", namespace: "catalogue" });
+    const made = new Map<string, string>();
+    const setDone = new Set<string>();
+    specWrites.length = 0;
+    for (const [i, l] of v.lines.entries()) {
+      const plan = specPlans[i];
+      if (!plan || !l.spec) continue;
+      let groupId: string;
+      if (plan.kind === "set") {
+        groupId = plan.groupId;
+        // written after every check below passed (a refused approval leaves our material as it was)
+        if (!setDone.has(groupId)) {
+          setDone.add(groupId);
+          specWrites.push({ groupId, specs: specOf(l.spec) });
+        }
+      } else if (plan.kind === "existing") groupId = plan.groupId;
+      else {
+        const done = made.get(plan.key);
+        if (done) groupId = done;
+        else {
+          const r = await addSpecLine(ctx, plan.baseGroupId, specOf(l.spec), {
+            gauge: (n) => tc("specGauge", { n }),
+            width: (n) => tc("specWidth", { n }),
+            thickness: (n) => tc("specThickness", { n }),
+          });
+          if ("error" in r) return r.error;
+          groupId = r.groupId;
+          made.set(plan.key, groupId);
+        }
+      }
+      const r = await addQuotePack(ctx, { group_id: groupId, brand_id: l.spec.brand_id, new_brand: l.spec.new_brand ?? null, size: 1 });
+      if ("error" in r) return r.error;
+      packOf.set(specLineKey(l, i), r.packId);
+      productOf.set(r.packId, r.productId);
+    }
+  }
+  const lines = v.lines.map((l, i) => ({ ...l, pack_id: l.pack_id ?? packOf.get(l.spec ? specLineKey(l, i) : newKey(l.new_pack!))! }));
   if (new Set(lines.map((l) => l.pack_id)).size !== lines.length) return { ok: false, error: "quotePackTwice" };
+  // our material takes the spec: only columns still empty — a spec given since the reading refuses
+  for (const w of specWrites) {
+    for (const [k, val] of Object.entries(w.specs)) {
+      const { data: upd, error } = await ctx.supabase.from("equivalence_groups").update({ [k]: val } as Partial<EquivalenceGroupRow>).eq("id", w.groupId).eq("organization_id", ctx.orgId).is(k, null).select("id");
+      const e = dbError(error);
+      if (e) return e;
+      if (!upd?.length) return { ok: false, error: "quoteSpecChanged" };
+    }
+  }
   if (v.details) {
     // only from his own document, never our company's details, each column only while empty
     const d = v.details;
@@ -979,6 +1069,40 @@ async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: stri
   const { data: pack, error } = await ctx.supabase.from("product_packs").insert({ organization_id: ctx.orgId, product_id: productId, size: n.size, label: n.label ?? null }).select("id").single();
   if (error || !pack) return { error: dbError(error) ?? { ok: false, error: "error" } };
   return { packId: pack.id, productId };
+}
+
+/**
+ * A material of its own for a spec read on a supplier's quote (0.40 mm C channel next to our 0.50):
+ * a copy of ours — same category, sizes, waste and pricing line — with that spec and a name that says it.
+ * The name is unique per pricing line: a clash takes «(2)».
+ */
+async function addSpecLine(ctx: QuoteCtx, baseId: string, specs: ReadSpecs, text: { gauge: (n: string) => string; width: (n: string) => string; thickness: (n: string) => string }): Promise<{ groupId: string } | { error: ActionResult<never> }> {
+  const { data: base } = await ctx.supabase.from("equivalence_groups").select("*").eq("id", baseId).eq("organization_id", ctx.orgId).maybeSingle();
+  if (!base) return { error: { ok: false, error: "invalid" } };
+  const name = specLineName({ name: base.name, specs: { gauge_mm: base.gauge_mm, width_mm: base.width_mm, thickness_mm: base.thickness_mm } }, specs, text);
+  const row = {
+    organization_id: ctx.orgId,
+    role: base.role,
+    category: base.category,
+    purchase_unit: base.purchase_unit,
+    coverage_per_unit: base.coverage_per_unit,
+    length_m: base.length_m,
+    contents_per_pack: base.contents_per_pack,
+    area_m2: base.area_m2,
+    colour_specific: base.colour_specific,
+    waste_percent: base.waste_percent,
+    thickness_mm: specs.thickness_mm ?? base.thickness_mm,
+    gauge_mm: specs.gauge_mm ?? base.gauge_mm,
+    width_mm: specs.width_mm ?? base.width_mm,
+    board_type: (specs.board_type ?? base.board_type) as EquivalenceGroupRow["board_type"],
+    sheet_size: base.sheet_size,
+  };
+  for (const n of [name, `${name} (2)`, `${name} (3)`]) {
+    const { data, error } = await ctx.supabase.from("equivalence_groups").insert({ ...row, name: n.slice(0, 160) }).select("id").single();
+    if (data) return { groupId: data.id };
+    if (error?.code !== "23505") return { error: dbError(error) ?? { ok: false, error: "error" } };
+  }
+  return { error: { ok: false, error: "error" } };
 }
 
 /** Forgets one of the supplier's saved names. */

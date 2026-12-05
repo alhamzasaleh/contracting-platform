@@ -74,6 +74,7 @@ export type ProductLine = {
   /** technical specs (owner, Nov 2026) */
   thickness_mm?: number | null;
   gauge_mm?: number | null;
+  width_mm?: number | null;
   board_type?: "normal" | "moisture" | "fire" | null;
   sheet_size?: string | null;
   brands: LineBrand[];
@@ -121,7 +122,7 @@ export function linesToCatalogue(lines: ProductLine[]): CatalogueProduct[] {
         wastePercent: line.waste_percent,
         // which supplier a pack's price is from, only when it has one (internal; frozen in the version)
         packs: b.packs.map((k) => ({ size: k.size, price: k.best, ...(k.pick?.source ? { supplierId: k.pick.supplierId, supplier: k.pick.supplierName, source: k.pick.source, ...(k.pick.validUntil ? { validUntil: k.pick.validUntil } : {}) } : {}) })),
-        specs: { thicknessMm: line.thickness_mm ?? null, gaugeMm: line.gauge_mm ?? null, boardType: line.board_type ?? null, sheetSize: line.sheet_size ?? null },
+        specs: { thicknessMm: line.thickness_mm ?? null, gaugeMm: line.gauge_mm ?? null, widthMm: line.width_mm ?? null, boardType: line.board_type ?? null, sheetSize: line.sheet_size ?? null },
       });
     }
   }

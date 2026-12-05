@@ -39,7 +39,7 @@ export type CatalogueProduct = {
   specs?: ProductSpecs;
 };
 
-export type ProductSpecs = { thicknessMm?: number | null; gaugeMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null; sheetSize?: string | null };
+export type ProductSpecs = { thicknessMm?: number | null; gaugeMm?: number | null; widthMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null; sheetSize?: string | null };
 
 export type CatalogueData = {
   products: CatalogueProduct[];

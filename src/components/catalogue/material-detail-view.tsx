@@ -39,12 +39,13 @@ export function useSpecText() {
   const { fmt } = useFormatter();
   // 12.5 → «12.5», 0.45 → «0.45», 3 → «3» (never padded: «12.50»)
   const n = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : Number.isInteger(x * 10) ? 1 : 2);
-  return (l: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null; sheet_size?: string | null; length_m?: number | null; category?: string }) =>
+  return (l: { thickness_mm?: number | null; gauge_mm?: number | null; width_mm?: number | null; board_type?: string | null; sheet_size?: string | null; length_m?: number | null; category?: string }) =>
     [
       l.thickness_mm ? t("specThickness", { n: n(l.thickness_mm) }) : null,
       l.board_type ? t(`boardType_${l.board_type}`) : null,
       l.sheet_size ? t("specSheet", { size: l.sheet_size.replace("x", "×") }) : null,
       l.gauge_mm ? t("specGauge", { n: n(l.gauge_mm) }) : null,
+      l.width_mm ? t("specWidth", { n: n(l.width_mm) }) : null,
       l.length_m && l.category !== "gypsum_board" ? t("specLength", { n: n(l.length_m) }) : null,
     ].filter((x): x is string => !!x);
 }

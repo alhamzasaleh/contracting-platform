@@ -114,7 +114,7 @@ test("supplier page: read his quote, review each line, remember his names", asyn
   const dialog = page.getByRole("dialog");
   await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
   const lines = dialog.getByTestId("quote-lines").locator("li");
-  await expect(lines).toHaveCount(4);
+  await expect(lines).toHaveCount(6);
   // his unified number / address read from his own quote: saved only where his record is empty
   await expect(dialog.getByTestId("quote-supplier-details")).toContainText("الرقم الموحد 1010123456");
   // a saved name is ticked by itself; a guess waits for the owner's tick; a line without a pack can't be ticked
@@ -249,4 +249,26 @@ test("materials list: a hidden brand is listed under its material with «إظه�
   const row = page.getByTestId("hidden-brands").first();
   await expect(row).toContainText("ماركات مخفية");
   await expect(row.getByRole("button", { name: /إظهار الوطنية/ })).toBeVisible();
+});
+
+/** Owner report (Dec 2026): a quote listing one profile in 0.40 and 0.50 mm was linked to our one C channel — each gauge is its own material. */
+test("supplier quote: two steel gauges of one profile become two materials, never our one channel", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/suppliers/SU-2026-001");
+  await page.getByRole("button", { name: "قراءة عرض سعر" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  const lines = dialog.getByTestId("quote-lines").locator("li");
+  const g5 = lines.nth(4);
+  const g4 = lines.nth(5);
+  // two gauges of one material: each starts as its own new material, waiting for the owner's tick
+  await expect(g5.getByRole("combobox")).toHaveValue("spec:1");
+  await expect(g5.getByRole("combobox").locator("option:checked")).toContainText("مادة جديدة: قطاع C رئيسي — حديد 0.5 مم");
+  await expect(g4.getByRole("combobox").locator("option:checked")).toContainText("حديد 0.4 مم");
+  await expect(g5.getByRole("checkbox").first()).not.toBeChecked();
+  // the owner may say ours is the 0.50 one: the gauge is saved on it
+  await g5.getByRole("combobox").selectOption("spec:0");
+  await expect(g5.getByTestId("spec-hint")).toContainText("بتنحفظ عليها حديد 0.5 مم");
+  await expect(g4.getByTestId("spec-hint")).toContainText("مادة جديدة");
+  await g4.getByRole("checkbox").first().check();
+  await expect(dialog.getByRole("button", { name: "اعتماد 3 من الأسعار" })).toBeEnabled();
 });

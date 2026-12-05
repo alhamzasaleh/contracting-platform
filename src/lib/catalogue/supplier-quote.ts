@@ -59,6 +59,10 @@ export const supplierQuoteSchema = z.object({
           .nullable()
           .optional()
           .describe("When catalogue_ref is null: index [i] of any catalogue item of the SAME MATERIAL (same kind of product — e.g. exterior primer, profile / texture, wall putty), whatever its brand or pack size; null when it is a material the catalogue doesn't have"),
+        gauge_mm: z.number().nullable().optional().describe("Metal profiles only (C channel, omega, stud, runner / track, angles, shadow): the steel thickness the line names in mm («0.50», «0.6», «06» = 0.6, «05» = 0.5, «04» = 0.4); null when none is named"),
+        width_mm: z.number().nullable().optional().describe("Studs and runners / tracks only: the profile's web width in mm («STUD 75», «7.5 سم» = 75, «ستاد صغير 48»); null when none is named"),
+        thickness_mm: z.number().nullable().optional().describe("Gypsum boards only: the board thickness in mm («12.5mm», «15 مم»); null when none is named"),
+        board_type: z.enum(["normal", "moisture", "fire"]).nullable().optional().describe("Gypsum boards only: moisture-resistant (MR, رطوبة, green), fire-resistant (FR, حريق, pink) or normal (عادي, standard); null when not a board"),
       }),
     )
     .describe("Every priced item line, in order"),
@@ -86,7 +90,27 @@ export type PackRef = {
   sizeMeasure?: "m" | "m2" | "kg" | "L" | "pcs" | null;
   /** the product line's unit (bar, sheet, L, kg, box…): a piece price fits a bar / a sheet */
   unit?: string | null;
-  specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
+  specs?: { thickness_mm?: number | null; gauge_mm?: number | null; width_mm?: number | null; board_type?: string | null } | null;
+  /** the product line's category (c_channel, stud, gypsum_board…): its specs are compared within it */
+  category?: string | null;
+};
+/** what a line's spec says, read by the AI (gauge / width / board thickness and type) */
+export type ReadSpecs = { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null; board_type?: string | null };
+/**
+ * A material of a spec we don't have (owner, Dec 2026: «each client picks the thickness — it is
+ * added»): the steel gauge / profile width / board thickness the supplier sells, as its own
+ * material, copied from ours (`mode: "new"`); or, when our material has no spec yet, that spec set
+ * on it (`mode: "set"`). Never a pack of a material with another spec.
+ */
+export type SpecOffer = {
+  mode: "new" | "set";
+  baseGroupId: string;
+  line: string;
+  specs: ReadSpecs;
+  /** the brand row it goes under (ours), or a brand we don't carry yet */
+  brandId: string | null;
+  brand: string | null;
+  newBrand?: string;
 };
 /** a pack size we don't stock yet, of a material we have: added (with its brand row when missing) only when the owner approves */
 export type NewPack = {
@@ -105,12 +129,16 @@ export type QuoteMatch = {
   unitMismatch?: boolean;
   /** the pack is of the brand the line (or its header) names: its maker's name may be learnt for that row */
   learnName?: boolean;
+  /** the line names a spec (gauge / width / board thickness / type) none of our materials has: add it, or set it on ours */
+  specOffers?: SpecOffer[];
+  /** a maintenance hatch: our item is priced supply + install, the supplier's price is the panel alone */
+  supplyOnly?: boolean;
 };
 /**
  * The AI's suggestion for a line: an index into the list sent to it (`catalogueForAi`), and how sure
  * it is; when no pack fits, `lineRef` = any item of the same material and the pack size it read.
  */
-export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null; lineRef?: number | null; size?: number | null; sizeUnit?: string | null; brand?: string | null; label?: string | null };
+export type AiSuggestion = { ref: number | null; confidence: "high" | "medium" | "low" | null; lineRef?: number | null; size?: number | null; sizeUnit?: string | null; brand?: string | null; label?: string | null; specs?: ReadSpecs | null };
 
 /** a brand name read by the AI, kept as a brand: 2–80 letters, spaces folded */
 export function cleanBrandName(raw: string | null | undefined): string | null {
@@ -192,6 +220,7 @@ export function catalogueForAi(packs: readonly PackRef[]): string {
         k.specs?.board_type && `type ${k.specs.board_type}`,
         k.specs?.thickness_mm != null && `thickness ${k.specs.thickness_mm} mm`,
         k.specs?.gauge_mm != null && `steel gauge ${k.specs.gauge_mm} mm`,
+        k.specs?.width_mm != null && `width ${k.specs.width_mm} mm`,
       ].filter(Boolean);
       const brand = k.tradeName ? `${k.brand ?? ""} «${k.tradeName}»`.trim() : k.brand;
       return [`[${i}] ${k.line}`, brand, k.label ?? `${k.size}${k.unit ? ` ${k.unit}` : ""}`, k.unit && `sold per ${k.unit}`, spec.length ? spec.join(", ") : null].filter(Boolean).join(" — ");
@@ -273,7 +302,12 @@ export function matchQuoteLines(
   const saved = new Map(o.aliases.map((a) => [a.alias_key, a.pack_id]));
   const brands = o.brands ?? [...new Map(o.packs.filter((k) => k.brand && k.brandId).map((k) => [k.brandId!, { id: k.brandId!, name: k.brand! }])).values()];
   const docKey = o.documentBrand ? nameKey(o.documentBrand) : "";
+  const groups = specGroups(o.packs);
   return lines.map((l) => {
+    const said: LineBrand = { known: false };
+    return withSpecs(matchOne(l, said), l, o.packs, groups, said);
+  });
+  function matchOne(l: (typeof lines)[number], said: LineBrand): QuoteMatch {
     const kind = lineUnitKind(l.unit ?? undefined);
     if (kind === null) return { packId: null, how: null, choices: [], perMeasure: true };
     const nums = numbersIn(l.description);
@@ -294,6 +328,8 @@ export function matchQuoteLines(
     const lineBrand = cleanBrandName(l.ai?.brand);
     const supplierKey = o.supplierName ? nameKey(o.supplierName) : "";
     const newBrand = unknownBrand && lineBrand && !brandsIn(nameKey(lineBrand)).length && !(supplierKey && (supplierKey.includes(nameKey(lineBrand)) || nameKey(lineBrand).includes(supplierKey))) ? lineBrand : null;
+    // what the line says of its brand, for a spec offer (never ours when it names another)
+    Object.assign(said, { known: true, unknown: unknownBrand && !newBrand, newBrand, ours: lineBrands.size === 1 ? brands.find((b) => lineBrands.has(b.id)) ?? null : null, several: lineBrands.size > 1 });
     // a carton / box of several pieces never becomes one piece's pack
     const oneInOne = !manyInOne(l.unit, l.description);
     // the AI's own reading of what material this is (its pick, or the material it named)
@@ -354,7 +390,10 @@ export function matchQuoteLines(
       // the line names another row's maker name: that row, not the AI's
       const otherTrade = byTradeName.size > 0 && !byTradeName.has(aiPack.id);
       const conf = l.ai?.confidence;
-      if (!otherBrand && !otherTrade && !unknownBrand && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf, ...flag(aiPack.id), ...learn(aiPack.id) };
+      // a box / roll / bar of another count or length than ours (500 clips, our box of 100) is another pack — only a choice
+      const readSize = l.ai?.size;
+      const countDiffers = !aiPack.freeSize && readSize != null && readSize > 0 && !!aiPack.sizeMeasure && fixedMeasureOf(l.ai?.sizeUnit) === aiPack.sizeMeasure && Math.abs(readSize - aiPack.size) > aiPack.size * 0.02;
+      if (!otherBrand && !otherTrade && !unknownBrand && !countDiffers && (conf === "high" || conf === "medium")) return { packId: aiPack.id, how: "ai", choices: all, confidence: conf, ...flag(aiPack.id), ...learn(aiPack.id) };
       return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices: all, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
     }
     if (!pick && oneInOne && (!unknownBrand || newBrand)) {
@@ -368,7 +407,136 @@ export function matchQuoteLines(
       if (offer) return { packId: null, how: null, choices, newPack: offer, ...(offer.named ? {} : learn(null, offer.brandId)) };
     }
     return { packId: pick?.k.id ?? null, how: pick ? "guess" : null, choices, ...flag(pick?.k.id ?? null), ...learn(pick?.k.id ?? null) };
+  }
+}
+
+/** the specs compared within each category (owner, Dec 2026): steel gauge on metal, web width on studs / tracks, thickness and type on boards */
+const GAUGE_CATEGORIES = new Set(["c_channel", "omega", "stud", "track", "angle", "trough_angle", "shadow_profile", "vertical_hanger"]);
+const WIDTH_CATEGORIES = new Set(["stud", "track"]);
+const BOARD_CATEGORIES = new Set(["gypsum_board"]);
+type SpecKey = "gauge_mm" | "width_mm" | "thickness_mm" | "board_type";
+const SPEC_TOLERANCE: Record<Exclude<SpecKey, "board_type">, number> = { gauge_mm: 0.005, width_mm: 0.5, thickness_mm: 0.05 };
+
+/** the specs a line's reading names that mean something for this category, plausible values only */
+export function cleanSpecs(read: ReadSpecs | null | undefined, category: string | null | undefined): ReadSpecs | null {
+  if (!read || !category) return null;
+  const ok = (n: number | null | undefined, lo: number, hi: number) => (n != null && Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : null);
+  const out: ReadSpecs = {};
+  if (GAUGE_CATEGORIES.has(category)) {
+    const g = ok(read.gauge_mm, 0.2, 2);
+    if (g != null) out.gauge_mm = g;
+  }
+  if (WIDTH_CATEGORIES.has(category)) {
+    const w = ok(read.width_mm, 20, 200);
+    if (w != null) out.width_mm = w;
+  }
+  if (BOARD_CATEGORIES.has(category)) {
+    const t = ok(read.thickness_mm, 6, 30);
+    if (t != null) out.thickness_mm = t;
+    if (read.board_type === "normal" || read.board_type === "moisture" || read.board_type === "fire") out.board_type = read.board_type;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+type SpecGroup = { id: string; line: string; category: string; specs: NonNullable<PackRef["specs"]> };
+function specGroups(packs: readonly PackRef[]): Map<string, SpecGroup> {
+  const out = new Map<string, SpecGroup>();
+  for (const k of packs) if (k.groupId && k.category && !out.has(k.groupId)) out.set(k.groupId, { id: k.groupId, line: k.line, category: k.category, specs: k.specs ?? {} });
+  return out;
+}
+/** same = every spec read is the material's; unset = the material lacks one (none differs); other = one differs */
+function specFit(g: SpecGroup, read: ReadSpecs): "same" | "unset" | "other" {
+  let unset = false;
+  for (const key of Object.keys(read) as SpecKey[]) {
+    const want = read[key];
+    const have = g.specs[key];
+    if (have == null) {
+      unset = true;
+      continue;
+    }
+    if (key === "board_type" ? have !== want : Math.abs(Number(have) - Number(want)) > SPEC_TOLERANCE[key]) return "other";
+  }
+  return unset ? "unset" : "same";
+}
+
+/**
+ * The line names a gauge / width / board thickness (owner, Dec 2026: suppliers list 0.40, 0.50 and
+ * 0.60 of every profile — all three were linked to our one C channel): only a material of that very
+ * spec is that item. Ours with another spec never is; ours without one may take it («set»), or the
+ * spec becomes its own material («new») — never a pack of the wrong one, never a duplicate.
+ */
+type LineBrand = { known: boolean; unknown?: boolean; newBrand?: string | null; ours?: { id: string; name: string } | null; several?: boolean };
+function withSpecs(m: QuoteMatch, l: { ai?: AiSuggestion | null }, packs: readonly PackRef[], groups: Map<string, SpecGroup>, said: LineBrand = { known: false }): QuoteMatch {
+  if (m.perMeasure) return m;
+  const at = m.packId ? packs.find((k) => k.id === m.packId) : undefined;
+  const idx = (i: number | null | undefined) => (i != null && Number.isInteger(i) && i >= 0 && i < packs.length ? packs[i] : undefined);
+  const named = idx(l.ai?.ref) ?? idx(l.ai?.lineRef);
+  const groupId = at?.groupId ?? m.newPack?.groupId ?? (m.how === null ? named?.groupId : undefined);
+  const group = groupId ? groups.get(groupId) : undefined;
+  const hatch = (packId: string | null) => (packId && packs.find((k) => k.id === packId)?.category === "hatch" ? { supplyOnly: true as const } : {});
+  // a name the owner confirmed for this supplier stands as he confirmed it
+  if (m.how === "saved" || !group) return { ...m, ...hatch(m.packId) };
+  const read = cleanSpecs(l.ai?.specs, group.category);
+  if (!read || specFit(group, read) === "same") return { ...m, ...hatch(m.packId) };
+  // the brand the line (or its header) names wins: a guess of our other brand's material never gives its brand;
+  // a brand we don't carry, or several, gets no offer under ours
+  if (!m.newPack?.newBrand && (said.unknown || said.several)) return { packId: null, how: null, choices: m.choices };
+  const viaPick = m.newPack ?? at;
+  const newBrand = m.newPack?.newBrand ?? said.newBrand ?? undefined;
+  const brandId = newBrand ? null : said.ours ? said.ours.id : (viaPick?.brandId ?? null);
+  const brand = newBrand ?? (said.ours ? said.ours.name : (viaPick?.brand ?? null));
+  const same = [...groups.values()].filter((g) => g.category === group.category && specFit(g, read) === "same");
+  // the material of that spec exists: its pack of the same brand (the size we stock), else that brand added on it
+  const inGroup = (g: SpecGroup) => packs.filter((k) => k.groupId === g.id);
+  const fits = same.flatMap((g) => inGroup(g).filter((k) => (k.brandId ?? null) === (newBrand ? null : brandId)));
+  const wrong = new Set([...groups.values()].filter((g) => g.category === group.category && specFit(g, read) === "other").map((g) => g.id));
+  const choices = [...new Set([...fits.map((k) => k.id), ...m.choices.filter((id) => !wrong.has(packs.find((k) => k.id === id)?.groupId ?? ""))])];
+  if (!newBrand && fits.length === 1) return { packId: fits[0].id, how: "guess", choices, ...hatch(fits[0].id) };
+  if (same.length === 1 && !fits.length) {
+    const ref = inGroup(same[0])[0];
+    if (ref) return { packId: null, how: null, choices, newPack: { groupId: same[0].id, line: same[0].line, productId: null, brandId: newBrand ? null : brandId, brand: newBrand ?? brand, ...(newBrand ? { newBrand } : {}), size: ref.size, unit: ref.unit ?? "" } };
+  }
+  if (same.length) return { packId: null, how: null, choices };
+  // none of ours has it: ours without that spec may take it, or it becomes its own material (a board type is never copied)
+  const typeDiffers = read.board_type != null && group.specs.board_type != null && group.specs.board_type !== read.board_type;
+  const unset = [...groups.values()].filter((g) => g.category === group.category && specFit(g, read) === "unset");
+  const offer = (mode: SpecOffer["mode"], g: SpecGroup): SpecOffer => ({ mode, baseGroupId: g.id, line: g.line, specs: read, brandId: newBrand ? null : brandId, brand: newBrand ?? brand, ...(newBrand ? { newBrand } : {}) });
+  const base = unset.find((g) => g.id === group.id) ?? unset[0] ?? (typeDiffers ? undefined : group);
+  const specOffers = [...unset.map((g) => offer("set", g)), ...(base && !typeDiffers ? [offer("new", base)] : [])];
+  return { packId: null, how: null, choices, ...(specOffers.length ? { specOffers } : {}) };
+}
+
+/**
+ * Which offer each row starts on: our material without the spec takes it when only one spec of it is
+ * in the document (Mada MR 12.5 → our moisture board is 12.5); several (0.40, 0.50, 0.60) → each its
+ * own material, the owner picks which one ours is.
+ */
+export function specDefaults(matches: readonly QuoteMatch[]): ("set" | "new" | null)[] {
+  const key = (sp: ReadSpecs) => JSON.stringify(Object.entries(sp).sort());
+  const perBase = new Map<string, Set<string>>();
+  for (const m of matches) for (const o of m.specOffers ?? []) if (o.mode === "set") perBase.set(o.baseGroupId, (perBase.get(o.baseGroupId) ?? new Set()).add(key(o.specs)));
+  return matches.map((m) => {
+    if (!m.specOffers?.length) return null;
+    const set = m.specOffers.find((o) => o.mode === "set");
+    if (set && perBase.get(set.baseGroupId)?.size === 1) return "set";
+    return m.specOffers.some((o) => o.mode === "new") ? "new" : "set";
   });
+}
+
+/** a new material's name: ours with its spec number replaced (12.5 → 15), else the spec added («قطاع C رئيسي — 0.5 مم») */
+export function specLineName(base: { name: string; specs: ReadSpecs | null | undefined }, read: ReadSpecs, text: { gauge: (n: string) => string; width: (n: string) => string; thickness: (n: string) => string }): string {
+  let name = base.name.trim();
+  const fmt = (n: number) => String(Math.round(n * 100) / 100);
+  const parts: string[] = [];
+  const swap = (have: number | null | undefined, want: number, label: string) => {
+    const old = have != null ? fmt(have) : null;
+    if (old && new RegExp(`(^|[^\\d.])${old.replace(".", "\\.")}(?![\\d.])`).test(name)) name = name.replace(new RegExp(`(^|[^\\d.])${old.replace(".", "\\.")}(?![\\d.])`), `$1${fmt(want)}`);
+    else parts.push(label);
+  };
+  if (read.width_mm != null) swap(base.specs?.width_mm, read.width_mm, text.width(fmt(read.width_mm)));
+  if (read.thickness_mm != null) swap(base.specs?.thickness_mm, read.thickness_mm, text.thickness(fmt(read.thickness_mm)));
+  if (read.gauge_mm != null) swap(base.specs?.gauge_mm, read.gauge_mm, text.gauge(fmt(read.gauge_mm)));
+  return [name, ...parts].join(" — ").slice(0, 160);
 }
 
 /**
@@ -445,4 +613,50 @@ export function cleanQuoteDraft(d: SupplierQuoteDraft): SupplierQuoteDraft {
     return at < 0 ? [] : [`lines[${at}]${m[2]}`];
   });
   return { ...d, quote_date: quote, valid_until: valid, lines: kept.map((i) => d.lines[i]), unclear_fields: unclear };
+}
+
+/** a spec line's choice as the review sends it */
+export type SpecChoice = { mode: "set" | "new"; baseGroupId: string; specs: ReadSpecs };
+type PlanGroup = { id: string; category: string | null; specs: ReadSpecs };
+/** what each spec line becomes on approval: our material taking the spec, an existing material of that spec, or a new one */
+export type SpecPlan = { kind: "set"; groupId: string } | { kind: "existing"; groupId: string } | { kind: "new"; baseGroupId: string; key: string };
+
+const specKey = (s: ReadSpecs) => JSON.stringify((["board_type", "gauge_mm", "thickness_mm", "width_mm"] as const).map((k) => s[k] ?? null));
+
+/**
+ * The approval plan for the lines that name a spec (owner, Dec 2026: «each thickness its own
+ * material, never a duplicate»): «set» fills only what our material lacks — two different specs on
+ * one material, or a spec it already has otherwise, are refused; «new» reuses a material of exactly
+ * that spec (one already there, or one another line sets), and several lines of one new spec share
+ * one new material. Specs that mean nothing for the category are refused.
+ */
+export function planSpecLines(choices: readonly (SpecChoice | null)[], groups: readonly PlanGroup[]): { plans: (SpecPlan | null)[] } | { error: "invalid" | "specTwice" } {
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const after = new Map(groups.map((g) => [g.id, { ...g, specs: { ...g.specs } }]));
+  const setOn = new Map<string, string>();
+  for (const c of choices) {
+    if (!c) continue;
+    const base = byId.get(c.baseGroupId);
+    if (!base?.category) return { error: "invalid" };
+    const clean = cleanSpecs(c.specs, base.category);
+    if (!clean || specKey(clean) !== specKey(c.specs)) return { error: "invalid" };
+    if (c.mode !== "set") continue;
+    const fit = specFit({ id: base.id, line: "", category: base.category, specs: base.specs as NonNullable<PackRef["specs"]> }, clean);
+    if (fit === "other") return { error: "invalid" };
+    const prev = setOn.get(base.id);
+    if (prev && prev !== specKey(clean)) return { error: "specTwice" };
+    setOn.set(base.id, specKey(clean));
+    Object.assign(after.get(base.id)!.specs, clean);
+  }
+  const plans = choices.map((c): SpecPlan | null => {
+    if (!c) return null;
+    if (c.mode === "set") return { kind: "set", groupId: c.baseGroupId };
+    const base = byId.get(c.baseGroupId)!;
+    // the new material = ours with the spec read over it (a 15 mm board stays a normal board)
+    const want: ReadSpecs = { ...Object.fromEntries(Object.entries(base.specs).filter(([, v]) => v != null)), ...c.specs };
+    const key = specKey(want);
+    const have = [...after.values()].find((g) => g.category === base.category && specKey(g.specs) === key);
+    return have ? { kind: "existing", groupId: have.id } : { kind: "new", baseGroupId: base.id, key: `${base.category}:${key}` };
+  });
+  return { plans };
 }

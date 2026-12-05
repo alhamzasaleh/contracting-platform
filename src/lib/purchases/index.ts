@@ -226,7 +226,7 @@ export function linesFromPurchaseList(list: ListItem[], items: { id: string; nam
 }
 
 /** What is already on (or on its way to) the project, compared with each suggested line. */
-export type BoughtRow = { item_id: string | null; product_id: string | null; colour: string | null; unit: string; quantity: number; name?: string | null };
+export type BoughtRow = { item_id: string | null; product_id: string | null; colour: string | null; unit: string; quantity: number; name?: string | null; /** the list line's product this purchase stands for (a substitute linked by the user) */ plan_product_id?: string | null; /** and its pack size (one product, two sizes: 18 L and 4 L) */ plan_size?: number | null };
 
 /**
  * G2: what is already bought for the project against each suggested line — by its stock item
@@ -246,21 +246,24 @@ export function markBought(lines: ListLine[], bought: BoughtRow[]): (ListLine & 
     const colour = l.colour ?? "";
     let need = l.quantity;
     let got = 0;
-    const take = (match: (b: (typeof pool)[number]) => boolean) => {
+    const take = (match: (b: (typeof pool)[number]) => boolean, anyColour = false) => {
       for (const b of pool) {
         if (need <= 0) break;
-        if (b.left <= 0 || b.colour !== colour || !match(b)) continue;
+        if (b.left <= 0 || (b.colour !== colour && !(anyColour && b.colour === "")) || !match(b)) continue;
         const q = Math.min(b.left, need);
         b.left -= q;
         need -= q;
         got += q;
       }
     };
-    if (l.item !== "new") take((b) => b.item_id === l.item);
+    // a substitute the user linked to this list line (another brand / pack than quoted) counts for it first
+    // whatever its unit (an invoice says «حبة», the list «عبوة») and, when the invoice named none, its colour
+    if (l.product_id) take((b) => !!b.plan_product_id && b.plan_product_id === l.product_id && (b.plan_size == null || l.size == null || Math.abs(b.plan_size - l.size) < 1e-6), true);
+    if (l.item !== "new") take((b) => !b.plan_product_id && b.item_id === l.item);
     else {
-      take((b) => !b.item_id && !!b.name && b.name === l.description && b.unit === l.unit);
+      take((b) => !b.plan_product_id && !b.item_id && !!b.name && b.name === l.description && b.unit === l.unit);
       if (l.product_id && sameProduct.get(key(l.product_id, l.unit, colour)) === 1) {
-        take((b) => b.product_id === l.product_id && b.unit === l.unit && !(b.item_id && lineItems.has(b.item_id)));
+        take((b) => !b.plan_product_id && b.product_id === l.product_id && b.unit === l.unit && !(b.item_id && lineItems.has(b.item_id)));
       }
     }
     return { ...l, bought: r2(got), remaining: r2(Math.max(0, l.quantity - got)) };
@@ -293,30 +296,33 @@ export function purchaseCharge(
  * used up → equally; no colours → "no colour") — never dropped. Never negative.
  */
 export function projectBought(
-  moves: { item_id: string; quantity: number; colour: string | null }[],
-  pending: { item_id: string | null; colour: string | null; unit: string; quantity: number }[],
+  moves: { item_id: string; quantity: number; colour: string | null; plan_product_id?: string | null; plan_size?: number | null }[],
+  pending: { item_id: string | null; colour: string | null; unit: string; quantity: number; plan_product_id?: string | null; plan_size?: number | null }[],
   items: { id: string; unit: string; product_id: string | null }[],
 ): BoughtRow[] {
   const item = new Map(items.map((i) => [i.id, i]));
-  // per item: the coloured balances (movements from purchase lines) and the colourless total
+  // per item: the coloured balances (movements from purchase lines, with the list line a substitute stands for) and the colourless total
+  const sep = "\u0000";
   const coloured = new Map<string, Map<string, number>>();
   const plain = new Map<string, number>();
   for (const m of moves) {
     if (m.colour == null) plain.set(m.item_id, (plain.get(m.item_id) ?? 0) + m.quantity);
     else {
       const c = coloured.get(m.item_id) ?? new Map<string, number>();
-      c.set(m.colour, (c.get(m.colour) ?? 0) + m.quantity);
+      const k = `${m.colour}${sep}${m.plan_product_id ?? ""}${sep}${m.plan_size ?? ""}`;
+      c.set(k, (c.get(k) ?? 0) + m.quantity);
       coloured.set(m.item_id, c);
     }
   }
-  const net = new Map<string, { item_id: string; colour: string; quantity: number }>();
-  const add = (item_id: string, colour: string, quantity: number) => {
-    const k = `${item_id}|${colour}`;
-    const b = net.get(k) ?? { item_id, colour, quantity: 0 };
+  const net = new Map<string, { item_id: string; colour: string; plan: string; size: number | null; quantity: number }>();
+  const add = (item_id: string, bucket: string, quantity: number) => {
+    const k = `${item_id}|${bucket}`;
+    const [colour, plan = "", size = ""] = bucket.split(sep);
+    const b = net.get(k) ?? { item_id, colour, plan, size: size === "" ? null : Number(size), quantity: 0 };
     b.quantity += quantity;
     net.set(k, b);
   };
-  for (const [id, c] of coloured) for (const [colour, q] of c) add(id, colour, q);
+  for (const [id, c] of coloured) for (const [bucket, q] of c) add(id, bucket, q);
   // a colourless movement (issue, return, transfer) is shared between the item's colours in
   // proportion to their positive balances; all used up → equally; no colours → "no colour"
   for (const [id, q] of plain) {
@@ -327,19 +333,19 @@ export function projectBought(
     }
     const positive = [...c].filter(([, b]) => b > 0);
     const total = positive.reduce((s, [, b]) => s + b, 0);
-    const shares = total > 0 ? positive.map(([colour, b]) => [colour, b / total] as const) : [...c.keys()].map((colour) => [colour, 1 / c.size] as const);
-    for (const [colour, share] of shares) add(id, colour, q * share);
+    const shares = total > 0 ? positive.map(([bucket, b]) => [bucket, b / total] as const) : [...c.keys()].map((bucket) => [bucket, 1 / c.size] as const);
+    for (const [bucket, share] of shares) add(id, bucket, q * share);
   }
   const out: BoughtRow[] = [];
   for (const b of net.values()) {
     const q = Math.round(b.quantity * 1000) / 1000;
     if (q <= 0) continue;
     const it = item.get(b.item_id);
-    out.push({ item_id: b.item_id, product_id: it?.product_id ?? null, colour: b.colour, unit: it?.unit ?? "", quantity: q });
+    out.push({ item_id: b.item_id, product_id: it?.product_id ?? null, colour: b.colour, unit: it?.unit ?? "", quantity: q, ...(b.plan ? { plan_product_id: b.plan, plan_size: b.size } : {}) });
   }
   for (const p of pending) {
     if (!(p.quantity > 0)) continue;
-    out.push({ item_id: p.item_id, product_id: p.item_id ? (item.get(p.item_id)?.product_id ?? null) : null, colour: p.colour ?? "", unit: p.unit, quantity: p.quantity });
+    out.push({ item_id: p.item_id, product_id: p.item_id ? (item.get(p.item_id)?.product_id ?? null) : null, colour: p.colour ?? "", unit: p.unit, quantity: p.quantity, ...(p.plan_product_id ? { plan_product_id: p.plan_product_id, plan_size: p.plan_size ?? null } : {}) });
   }
   return out;
 }
@@ -350,7 +356,7 @@ export function projectBought(
  */
 export function stillToAdd<L extends ListLine & { remaining: number }>(
   list: L[],
-  rows: { kind: "material" | "expense"; item: string; newName?: string; description: string; product?: string; colour: string; unit: string; quantity: string | number }[],
+  rows: { kind: "material" | "expense"; item: string; newName?: string; description: string; product?: string; colour: string; unit: string; quantity: string | number; covers?: { product: string; size?: number | null } }[],
 ): (L & { bought: number; remaining: number })[] {
   const held: BoughtRow[] = rows
     .filter((r) => r.kind === "material")
@@ -361,6 +367,8 @@ export function stillToAdd<L extends ListLine & { remaining: number }>(
       colour: r.colour.trim(),
       unit: r.unit.trim(),
       quantity: Number(r.quantity) || 0,
+      plan_product_id: r.covers?.product || null,
+      plan_size: r.covers?.size ?? null,
     }));
   const open = list.filter((l) => l.remaining > 0);
   const marked = markBought(open.map((l) => ({ ...l, quantity: l.remaining })), held);
@@ -498,7 +506,7 @@ export type PurchaseRow = {
   /** catalogue product for a new stock item (calibration) */
   product?: string;
   /** from the project's bill of quantities: the stock item and product it suggested */
-  suggested?: { item: string; product: string };
+  suggested?: { item: string; product: string; size?: number | null };
   /** «ضمن هذه الفاتورة» — a ready line left unticked isn't saved (still to buy next time) */
   include?: boolean;
   /** a ready line's quantity / price as it came from the list (what's left to buy, quoted price) */
@@ -510,6 +518,14 @@ export type PurchaseRow = {
   fromInvoice?: boolean;
   /** the stock item / product was suggested by the AI reading the invoice — shown for the owner to confirm */
   ai?: "high" | "medium";
+  /**
+   * linked by the user to a bill-of-quantities line (owner, Dec 2026): this line keeps what was
+   * really bought (Al-Jazeera MAX PRIMER) and stands for that list line (Jotun's primer) — saved as
+   * `plan_product_id`, so the list counts it as bought
+   */
+  covers?: { key: number; product: string; description: string; size?: number | null };
+  /** a ready line covered by another line of the form (its key) — left out of this invoice */
+  coveredBy?: number;
 };
 
 type ListRow = ListLine & { remaining: number };
@@ -531,7 +547,7 @@ export function listRows(list: ListRow[], next: () => number): PurchaseRow[] {
       return {
         key: next(), kind: "material" as const, item: l.item, newName: l.description, newUnit: l.unit, general: l.general,
         description: l.description, colour: l.colour, quantity: String(l.remaining), unit: l.unit, unit_price: price,
-        product: l.product_id ?? "", suggested: { item: l.item, product: l.product_id ?? "" }, include: true, planned: l.remaining, plannedPrice: price,
+        product: l.product_id ?? "", suggested: { item: l.item, product: l.product_id ?? "", ...(l.size != null ? { size: l.size } : {}) }, include: true, planned: l.remaining, plannedPrice: price,
       };
     });
 }
@@ -545,7 +561,8 @@ export function listRows(list: ListRow[], next: () => number): PurchaseRow[] {
 export function prefillRows(rows: PurchaseRow[], list: ListRow[], next: () => number, opts: { replaceList?: boolean } = {}): PurchaseRow[] {
   if (opts.replaceList) {
     const own = rows.flatMap((r) => {
-      if (!r.suggested) return isBlankRow(r) ? [] : [r];
+      // a link to the old project's list line goes with it
+      if (!r.suggested) return isBlankRow(r) ? [] : [r.covers ? (({ covers: _c, ...rest }) => rest)(r) : r];
       if (isEdited(r) && r.include !== false) {
         return [{ ...r, suggested: undefined, planned: undefined, plannedPrice: undefined, include: true }];
       }
@@ -564,18 +581,40 @@ export function prefillRows(rows: PurchaseRow[], list: ListRow[], next: () => nu
 export const includedRows = <T extends { include?: boolean }>(rows: T[]): T[] => rows.filter((r) => r.include !== false);
 
 /** A material line on a project with a bill of quantities that isn't one of its ready lines → «خارج جدول الكميات». */
-export const isOutsideList = (r: PurchaseRow, hasList: boolean) => hasList && r.kind === "material" && !r.suggested && !isBlankRow(r);
+export const isOutsideList = (r: PurchaseRow, hasList: boolean) => hasList && r.kind === "material" && !r.suggested && !r.covers && !isBlankRow(r);
 
 /** The ready lines a line outside the list can be linked to («اربطه بسطر من الجدول»). */
-export const readyCandidates = (rows: PurchaseRow[]) => rows.filter((r) => r.suggested);
+/** list lines a line can stand for: not covered yet, and with a catalogue product (the link is saved by product) */
+export const readyCandidates = (rows: PurchaseRow[]) => rows.filter((r) => !!r.suggested?.product && r.coveredBy == null);
 
 /** The user links a line (e.g. read from the invoice) to a ready line: it takes its quantity and price, the line goes. */
 export function linkToReady(rows: PurchaseRow[], fromKey: number, readyKey: number): PurchaseRow[] {
   const from = rows.find((r) => r.key === fromKey);
-  if (!from) return rows;
+  const ready = rows.find((r) => r.key === readyKey);
+  if (!from || !ready?.suggested) return rows;
+  // owner, Dec 2026: what was bought stays what was bought (Al-Jazeera, not the quoted Jotun); the list line is covered by it
+  return rows.map((r) => {
+    // the list line's colour comes along when the invoice line names none (a client's colour is bought for its line)
+    if (r.key === fromKey) return { ...r, colour: r.colour.trim() ? r.colour : ready.colour, covers: { key: readyKey, product: ready.suggested!.product, description: ready.description, size: ready.suggested!.size ?? null }, include: true };
+    if (r.key === readyKey) return { ...r, include: false, coveredBy: fromKey };
+    return r;
+  });
+}
+
+/** Undoes a link: the line goes back to being outside the list, the list line comes back into the invoice. */
+export function unlinkRow(rows: PurchaseRow[], key: number): PurchaseRow[] {
+  return rows.map((r) => {
+    if (r.key === key) return (({ covers: _c, ...rest }) => rest)(r);
+    if (r.coveredBy === key) return (({ coveredBy: _c, ...rest }) => ({ ...rest, include: true }))(r);
+    return r;
+  });
+}
+
+/** Removes a line; a list line it covered comes back into the invoice. */
+export function removeRow(rows: PurchaseRow[], key: number): PurchaseRow[] {
   return rows
-    .filter((r) => r.key !== fromKey)
-    .map((r) => (r.key === readyKey ? { ...r, quantity: from.quantity, unit_price: from.unit_price, include: true, filled: true, unclear: false } : r));
+    .filter((r) => r.key !== key)
+    .map((r) => (r.coveredBy === key ? (({ coveredBy: _c, ...rest }) => ({ ...rest, include: true }))(r) : r));
 }
 
 /** For «من قائمة مشتريات العرض»: a ready line counts at its planned quantity — the button only brings back removed lines. */
@@ -583,7 +622,7 @@ export const rowsForStillToAdd = (rows: PurchaseRow[]): PurchaseRow[] => rows.ma
 
 /** A saved draft's lines: those that are surely a line of the bill of quantities (same stock item and colour, one candidate) are recognised. */
 export function draftRows(
-  lines: { kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number }[],
+  lines: { kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; plan_product_id?: string | null; plan_size?: number | null }[],
   list: ListRow[],
   next: () => number,
 ): PurchaseRow[] {
@@ -592,6 +631,11 @@ export function draftRows(
       key: next(), kind: l.kind, item: l.kind === "expense" ? "" : (l.item_id ?? "new"), newName: "", newUnit: l.unit, general: true,
       description: l.description, colour: l.colour ?? "", quantity: String(l.quantity), unit: l.unit, unit_price: String(l.unit_price),
     };
+    // a substitute the user linked to a list line keeps that link (no ready line in a draft: key -1)
+    if (l.kind === "material" && l.plan_product_id) {
+      const planned = list.find((x) => x.product_id === l.plan_product_id && (l.plan_size == null || x.size == null || Math.abs(x.size - l.plan_size) < 1e-6));
+      return { ...row, covers: { key: -1, product: l.plan_product_id, description: planned?.description ?? "", size: l.plan_size ?? null } };
+    }
     if (l.kind !== "material" || !l.item_id) return row;
     const hits = list.filter((x) => x.item === l.item_id && (x.colour || "") === (l.colour || ""));
     return hits.length === 1 ? { ...row, suggested: { item: hits[0].item, product: hits[0].product_id ?? "" }, product: hits[0].product_id ?? "", include: true } : row;
@@ -677,7 +721,9 @@ export function applyInvoiceToRows(
       unclear: doubt || unclearAt(i), include: true, fromInvoice: true,
     };
   };
-  const base = rows.filter((r) => !r.fromInvoice);
+  // a new reading starts the user's links over: lines an earlier reading's line covered come back
+  // links start over: a list line is covered again only by a link made after this reading
+  const base = rows.filter((r) => !r.fromInvoice).map((r) => (({ coveredBy: _c, covers: _v, ...rest }) => rest)(r) as PurchaseRow);
   const ready = base.filter((r) => r.suggested);
   if (!ready.length) return lines.length ? lines.map((l, i) => fresh(l, i)) : rows;
   const used = new Map<number, PurchaseRow>();
