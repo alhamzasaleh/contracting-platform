@@ -2760,6 +2760,8 @@
     "reportPlaceholder": "What was done in this stage? Write it for the client…",
     "aiDraft": "Draft with AI",
     "aiFailed": "Couldn't draft the report — write it by hand.",
+    "aiPhotosNotSent": "Some photos aren't uploaded yet — the report was drafted without them. Try again once you're online.",
+    "unsavedUpdate": "There's an unsaved update — press «Save update» so its photos and note show to the client with the report.",
     "sendToClient": "Send to client to confirm",
     "resend": "Update and resend",
     "sendHint": "The stage appears on the client's page for him to confirm; its payment is requested once he confirms — or when the period ({period} from sending) passes with no remarks. Send him the WhatsApp now: the period starts when you send, and sending again restarts it.",

@@ -644,6 +644,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
   const tw = useTranslations("wa");
   const t = useTranslations("projects");
   const tk = useTranslations("contract");
+  const te = useTranslations("errors");
   const failure = useFailureText();
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -721,7 +722,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                 <input type="range" min={0} max={100} step={5} value={progress} onChange={(e) => setProgress(Number(e.target.value))} className="h-8 accent-[var(--primary)]" />
               </label>
               <Field id={`n-${s.id}`} label={t("note")} optional={t("optional")}>
-                <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} />
               </Field>
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="secondary" loading={uploading} onClick={() => camera.current?.click()}>
@@ -799,18 +800,41 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                     onClick={async () => {
                       if (!actions) return;
                       setDrafting(true);
-                      const r = await settle(() => actions.draftReport({
-                          // the form as it is now — the report must match the progress, note and photos just entered
+                      setErr(null);
+                      // photos kept on the device (taken offline) are uploaded first, so the draft sees them
+                      let paths = photos.flatMap((p) => (p.path ? [p.path] : []));
+                      const waiting = photos.filter((p) => p.blob && !p.path);
+                      if (visible && waiting.length && navigator.onLine) {
+                        const up = await Promise.all(
+                          waiting.map(async (p) => {
+                            const fd = new FormData();
+                            fd.set("contract_id", data.contract.id);
+                            fd.set("file", p.blob!);
+                            const r = await settle(() => actions.uploadPhoto(fd));
+                            return r.ok && r.data ? { key: p.key, path: r.data.path } : null;
+                          }),
+                        );
+                        const done = new Map(up.flatMap((u) => (u ? [[u.key, u.path] as const] : [])));
+                        if (done.size) setPhotos((x) => x.map((p) => (done.has(p.key) ? { key: p.key, preview: p.preview, path: done.get(p.key) } : p)));
+                        paths = [...paths, ...done.values()];
+                        if (done.size < waiting.length) setErr(t("aiPhotosNotSent"));
+                      } else if (visible && waiting.length) setErr(t("aiPhotosNotSent"));
+                      const r = await settle(() =>
+                        actions.draftReport({
+                          // the form as it is now — the report must match the progress, note and photos just entered;
+                          // «يظهر للعميل» off = an internal note / photos, kept out of the client's report
                           stage_id: s.id,
                           progress,
-                          ...(note.trim() ? { note: note.trim() } : {}),
-                          photos: photos.flatMap((p) => (p.path ? [p.path] : [])),
-                        }));
+                          visible,
+                          ...(visible && note.trim() ? { note: note.trim() } : {}),
+                          photos: visible ? paths : [],
+                        }),
+                      );
                       setDrafting(false);
                       if (r.ok && r.data) {
                         setReport(r.data.text);
                         setAiUsed(true);
-                      } else setErr((!r.ok && failure(r.error)) || t("aiFailed"));
+                      } else setErr((!r.ok && (r.error === "stagesChanged" ? te("stagesChanged") : failure(r.error))) || t("aiFailed"));
                     }}
                   >
                     <Sparkles /> {t("aiDraft")}
@@ -832,6 +856,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                   />
                 )}
               </div>
+              {(note.trim() || photos.length > 0) && <p className="text-[12px] text-warning-foreground">{t("unsavedUpdate")}</p>}
               <p className="text-[12px] text-muted-foreground">{s.is_final ? t("finalHint") : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}</p>
               {s.is_final && <FinalMeasureWarning data={data} />}
             </div>

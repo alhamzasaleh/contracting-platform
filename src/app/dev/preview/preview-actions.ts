@@ -98,3 +98,9 @@ export async function previewReadTransfer(_fd?: FormData): Promise<ActionResult<
   void _fd;
   return { ok: true, data: { amount: 2877.49, date: "2026-11-29", reference: "FT26333K7Q" } };
 }
+
+/** Design preview only: «اكتب التقرير بالذكاء الاصطناعي» answers with a fixed sample report. */
+export async function previewStageReport(_input?: unknown): Promise<ActionResult<{ text: string }>> {
+  void _input;
+  return { ok: true, data: { text: "تم توريد مواد المرحلة إلى الموقع، ونسبة الإنجاز الحالية 50%. الفريق يكمل العمل حسب الجدول، ونبلغكم بالمرحلة التالية أولاً بأول." } };
+}

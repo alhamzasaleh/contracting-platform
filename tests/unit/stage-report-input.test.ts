@@ -60,10 +60,10 @@ describe("draftReport reads the form as it is now", () => {
   });
 
   it("puts the form's photos first, then the saved ones, at most 4", async () => {
-    saved = [{ note: "قديمة", photos: [`${ORG}/${C}/a.jpg`, `${ORG}/${C}/b.jpg`, `${ORG}/${C}/c.jpg`] }];
+    saved = [{ note: "قديمة", photos: [`${ORG}/${C}/66666666-6666-4666-8666-66666666666a.jpg`, `${ORG}/${C}/66666666-6666-4666-8666-66666666666b.jpg`, `${ORG}/${C}/66666666-6666-4666-8666-66666666666c.jpg`] }];
     const { draftReport } = await import("@/app/(app)/projects/actions");
     await draftReport({ stage_id: S, progress: 50, note: "جديدة", photos: [`${ORG}/${C}/${P1}.jpg`, `${ORG}/${C}/${P2}.jpg`] });
-    expect(downloaded).toEqual([`${ORG}/${C}/${P1}.jpg`, `${ORG}/${C}/${P2}.jpg`, `${ORG}/${C}/a.jpg`, `${ORG}/${C}/b.jpg`]);
+    expect(downloaded).toEqual([`${ORG}/${C}/${P1}.jpg`, `${ORG}/${C}/${P2}.jpg`, `${ORG}/${C}/66666666-6666-4666-8666-66666666666a.jpg`, `${ORG}/${C}/66666666-6666-4666-8666-66666666666b.jpg`]);
     expect(calls[0].notes).toEqual(["جديدة", "قديمة"]);
   });
 
@@ -74,6 +74,21 @@ describe("draftReport reads the form as it is now", () => {
       expect(r.ok, p).toBe(false);
     }
     expect(downloaded).toEqual([]);
+  });
+
+  it("«يظهر للعميل» off: the form's note and photos stay out of the client's report", async () => {
+    const { draftReport } = await import("@/app/(app)/projects/actions");
+    await draftReport({ stage_id: S, progress: 40, visible: false, note: "تسريب بسبب السبّاك", photos: [`${ORG}/${C}/${P1}.jpg`] });
+    expect(calls[0].progress).toBe(40);
+    expect(calls[0].notes).toEqual([]);
+    expect(downloaded).toEqual([]);
+  });
+
+  it("drops a saved photo outside this project's staff folder", async () => {
+    saved = [{ note: null, photos: [`${ORG}/${C}/measure/${P1}.jpg`, `${ORG}/${C}/client/${P1}.jpg`, `${ORG}/${C}/${P2}.jpg`] }];
+    const { draftReport } = await import("@/app/(app)/projects/actions");
+    await draftReport({ stage_id: S });
+    expect(downloaded).toEqual([`${ORG}/${C}/${P2}.jpg`]);
   });
 
   it("without form values it keeps the saved stage (older pages / no change)", async () => {
