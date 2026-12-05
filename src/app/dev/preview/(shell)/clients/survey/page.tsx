@@ -33,7 +33,10 @@ export default function P() {
           rooms: [
             // the bedroom with its closet recess: one room, sure of it
             { label: "F1-08", name: "غرفة نوم", unit_label: "الدور الأول", length_m: 4.4, width_m: 3.9, confirmed: true, parts: [{ kind: "add" as const, length: 1.3, width: 0.55, open: 1.3 }], open_m: 0, finish: true, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
-            { label: "F1-17", name: "غرفة النوم الرئيسية", unit_label: "الدور الأول", length_m: 7.5, width_m: 5.72, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: [] as PlanDoubt[], notes: [] as string[] },
+            // the master bedroom with its own bath and dressing room folded in (owner, Dec 2026: «تندمج في غرفتها»)
+            { label: "F1-17", name: "غرفة النوم الرئيسية", unit_label: "الدور الأول", length_m: 7.5, width_m: 5.72, confirmed: true, parts: [{ kind: "add" as const, length: 3.1, width: 2.4, open: 0 }, { kind: "add" as const, length: 2.9, width: 2.2, open: 0 }], open_m: 0, finish: true, curved: false, doubts: ["lowConfidence"] as PlanDoubt[], notes: ["غرفة ملابس: الباب مو واضح"], includes: [{ label: "F1-18", name: "حمام" }, { label: "F1-19", name: "غرفة ملابس" }] },
+            // a wash area that belongs to the hall but its size wasn't read
+            { label: "F1-06", name: "مغسلة", unit_label: "الدور الأول", length_m: null, width_m: 1.4, confirmed: false, parts: [], open_m: 0, finish: true, curved: false, doubts: ["missingSize", "notJoined"] as PlanDoubt[], notes: [] as string[], belongs_to: { label: "F1-04", name: "صالة" } },
             { label: "GF-07", name: "مجلس", unit_label: "الدور الأول", length_m: 6.2, width_m: 4.5, confirmed: true, parts: [], open_m: 0, finish: true, curved: false, doubts: ["repeated"] as PlanDoubt[], notes: [] as string[] },
             { label: "F1-04", name: "صالة", unit_label: "الدور الأول", length_m: 4.7, width_m: null, confirmed: false, parts: [], open_m: 0, finish: true, curved: true, doubts: ["missingSize", "curved"] as PlanDoubt[], notes: ["الجدار الشمالي منحني"] },
           ],

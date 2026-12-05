@@ -1,6 +1,6 @@
 "use client";
 
-import { floorLabels, isFloorPlan, labelRegion, metresPerPoint, planScale, planTitle, tileGrid, PLAN_MAX_LINES, PLAN_SHEET_MAX_BYTES, PLAN_TILE_MAX_BYTES, type Box, type PlanSheet, type PlanToken } from "@/lib/survey/plan";
+import { cropBox, floorLabels, isFloorPlan, labelRegion, metresPerPoint, planScale, planTitle, tileGrid, PLAN_MAX_LINES, PLAN_SHEET_MAX_BYTES, PLAN_TILE_MAX_BYTES, type Box, type PlanSheet, type PlanToken } from "@/lib/survey/plan";
 import { elevationRegions, elevationTitles, frameLines, lineInventory, materialsLegend, type Direction, type ElevationSheet } from "@/lib/survey/facade";
 
 /**
@@ -123,6 +123,40 @@ async function renderTile(page: PdfPage, tile: Box, zoom: number, budget: number
   await page.render({ canvas, canvasContext: ctx, viewport, background: "#ffffff" }).promise;
   const blob = await toJpeg(canvas, budget);
   canvas.width = canvas.height = 0; // free the memory at once (iPad)
+  return blob;
+}
+
+/**
+ * The plan around one room for the reviewer (owner, Dec 2026: «rooms drawn without their doors —
+ * I see squares»): the real drawing (walls, doors, fixtures) within `reachM` metres of the room's
+ * tags (its own and the spaces folded into it), its tag ringed in clay. A JPEG on the device only.
+ */
+export async function roomCrop(doc: PdfDoc, sheet: FoundSheet, labels: string[], reachM: number, maxPx = 900): Promise<Blob | null> {
+  const box = cropBox(sheet, labels, reachM);
+  if (!box) return null;
+  const page = await doc.getPage(sheet.page);
+  const zoom = Math.min(4, maxPx / Math.max(box.x1 - box.x0, box.y1 - box.y0));
+  const w = Math.ceil((box.x1 - box.x0) * zoom);
+  const h = Math.ceil((box.y1 - box.y0) * zoom);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  const viewport = page.getViewport({ scale: zoom, offsetX: -box.x0 * zoom, offsetY: -box.y0 * zoom });
+  await page.render({ canvas, canvasContext: ctx, viewport, background: "#ffffff" }).promise;
+  page.cleanup();
+  // ring the tags so the eye finds the room at once
+  ctx.strokeStyle = "#B5653E";
+  ctx.lineWidth = Math.max(3, w / 220);
+  for (const t of sheet.tokens.filter((x) => labels.includes(x.s.trim()))) {
+    ctx.beginPath();
+    ctx.arc((t.x - box.x0) * zoom, (t.y - box.y0) * zoom, Math.max(18, w / 28), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const blob = await toJpeg(canvas, 600_000).catch(() => null);
+  canvas.width = canvas.height = 0;
   return blob;
 }
 

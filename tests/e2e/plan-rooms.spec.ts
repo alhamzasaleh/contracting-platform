@@ -8,9 +8,17 @@ test("plan review: sure rooms are one line of totals, doubts are shown with thei
   await page.goto("/dev/preview/clients/survey");
   await page.getByRole("button", { name: "قراءة من المخطط" }).click();
   const dialog = page.getByRole("dialog");
-  // 10 rows read, 5 with a doubt (an open side, a tag on two rows ×2, a room read twice, a curved room without its width)
-  await expect(dialog.getByTestId("plan-summary")).toHaveText("10 مناطق — 5 تحتاج نظرة منك");
-  await expect(dialog.getByTestId("plan-doubt")).toHaveCount(5);
+  // 11 rows read, 7 with a doubt (an open side, a tag on two rows ×2, a room read twice, a curved room without its width,
+  // the master bedroom unsure of its dressing room, a wash area that couldn't join its hall)
+  await expect(dialog.getByTestId("plan-summary")).toHaveText("11 منطقة — 7 تحتاج نظرة منك");
+  await expect(dialog.getByTestId("plan-doubt")).toHaveCount(7);
+  // its own bath and dressing room are folded into the master bedroom (owner, Dec 2026: «تندمج في غرفتها»)
+  const master = dialog.getByTestId("plan-doubt").filter({ hasText: "F1-17" });
+  await expect(master.getByTestId("plan-includes")).toHaveText("تشمل: حمام (F1-18)، غرفة ملابس (F1-19)");
+  // two parts behind walls: 7.5 × 5.72 + 3.1 × 2.4 + 2.9 × 2.2 = 56.72 m²
+  await expect(master.getByTestId("plan-room-total")).toContainText("56.7");
+  const washF1 = dialog.getByTestId("plan-doubt").filter({ hasText: "F1-06" });
+  await expect(washF1.getByText("تتبع «صالة (F1-04)» — راجع مقاسها، وتنضاف لحالها")).toBeVisible();
   // the bedroom with its closet recess: one line, the shared side isn't a wall (17.7 m × 3.2 m)
   const bedroom = dialog.getByTestId("plan-sure").filter({ hasText: "F1-08" });
   await expect(bedroom.getByTestId("plan-room-total")).toContainText("سقف 17.9 م² · جدران 56.6 م²");
@@ -27,17 +35,17 @@ test("plan review: sure rooms are one line of totals, doubts are shown with thei
   await open.getByRole("button", { name: "تعديل" }).click();
   await expect(open.getByTestId("room-shape")).toBeVisible();
   // a size to type opens the fields at once
-  await expect(dialog.getByTestId("plan-doubt").filter({ hasText: "F1-04" }).getByTestId("room-shape")).toBeVisible();
+  await expect(dialog.getByTestId("plan-doubt").filter({ hasText: "صالةF1-04" }).getByTestId("room-shape")).toBeVisible();
   // a piece of the wash area (same tag): it folds into the wash area, never the other way round
   await expect(dialog.getByTestId("plan-doubt").filter({ hasText: "GF-03" }).first().getByRole("button", { name: /ادمجها/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "ادمجها مع مغسلة" }).click();
-  await expect(dialog.getByTestId("plan-summary")).toHaveText("9 مناطق — 4 تحتاج نظرة منك");
-  const wash = dialog.getByTestId("plan-doubt").filter({ hasText: "مغسلة" });
+  await expect(dialog.getByTestId("plan-summary")).toHaveText("10 مناطق — 6 تحتاج نظرة منك");
+  const wash = dialog.getByTestId("plan-doubt").filter({ hasText: "GF-03" });
   await expect(wash.getByText("تأكد من الحد المفتوح بعد الدمج")).toBeVisible();
   // merged once: no «merge» left to fold it into an unrelated room
   await expect(wash.getByRole("button", { name: /ادمجها/ })).toHaveCount(0);
   await wash.getByRole("button", { name: "تمام" }).click();
-  await expect(dialog.getByTestId("plan-summary")).toHaveText("9 مناطق — 3 تحتاج نظرة منك");
+  await expect(dialog.getByTestId("plan-summary")).toHaveText("10 مناطق — 5 تحتاج نظرة منك");
 });
 
 test("room form: a recess joined to the room, the shared side isn't a wall", async ({ page }) => {

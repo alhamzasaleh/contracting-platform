@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanPlanDraft,
+  cropBox,
   dimensionTokens,
   floorLabels,
   isFloorPlan,
@@ -93,7 +94,7 @@ describe("cleaning the AI's reading", () => {
   };
   const draft = (rooms: Partial<PlanDraft["rooms"][number]>[]): PlanDraft => ({
     floor_name: "الدور الأرضي",
-    rooms: rooms.map((r) => ({ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null, ...r })),
+    rooms: rooms.map((r) => ({ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null, serves: null, ...r })),
     conflicts: [],
   });
 
@@ -206,14 +207,14 @@ describe("review rows", () => {
   });
   it("a matching number printed by another room (far from the tag) doesn't make it «written on the plan»", () => {
     const sheet = { labels: [{ s: "GF-07", x: 5, y: 5 }], words: [{ s: "6.20", x: 3, y: 5 }, { s: "4.50", x: 5, y: 16 }] };
-    const r = cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: [{ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null }] }, sheet, "GF").rooms[0];
+    const r = cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: [{ label: "GF-07", name: "مجلس", length_m: 6.2, width_m: 4.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null, serves: null }] }, sheet, "GF").rooms[0];
     expect(r.confirmed).toBe(false);
   });
 });
 
 describe("merging rows (review fixes)", () => {
   const sheet = { labels: [{ s: "GF-03", x: 1, y: 1 }], words: [] };
-  const row = (r: Partial<PlanDraft["rooms"][number]>) => ({ label: "GF-03", name: "حمام", length_m: 4, width_m: 3, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high" as const, note: null, ...r });
+  const row = (r: Partial<PlanDraft["rooms"][number]>) => ({ label: "GF-03", name: "حمام", length_m: 4, width_m: 3, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high" as const, note: null, serves: null, ...r });
   const rows = (...r: Partial<PlanDraft["rooms"][number]>[]) => cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: r.map(row) }, sheet, "GF").rooms;
   it("keeps the merged row's open sides; refuses a row it can't take whole", () => {
     const [a, b] = rows({}, { name: "حمام (جزء 2)", length_m: 2, width_m: 1.5, open_m: 2 });
@@ -230,7 +231,7 @@ describe("merging rows (review fixes)", () => {
 
 describe("which row folds into which (review fixes)", () => {
   const sheet = { labels: [{ s: "F1-08", x: 1, y: 1 }], words: [] };
-  const row = (r: Partial<PlanDraft["rooms"][number]>) => ({ label: "F1-08", name: "غرفة نوم", length_m: 4.2, width_m: 3.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high" as const, note: null, ...r });
+  const row = (r: Partial<PlanDraft["rooms"][number]>) => ({ label: "F1-08", name: "غرفة نوم", length_m: 4.2, width_m: 3.5, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high" as const, note: null, serves: null, ...r });
   const rows = (...r: Partial<PlanDraft["rooms"][number]>[]) => cleanPlanDraft({ floor_name: "x", conflicts: [], rooms: r.map(row) }, sheet, "F1").rooms;
   it("the piece folds into the room whatever the order the AI read them in", () => {
     const list = rows({ name: "تجويف خزانة", length_m: 1.3, width_m: 0.55 }, {});
@@ -245,5 +246,60 @@ describe("which row folds into which (review fixes)", () => {
   it("two rows of one tag open to each other are a doubt even with plain names", () => {
     const list = rows({ name: "صالة", length_m: 6, width_m: 5, open_m: 3 }, { name: "طعام", length_m: 3, width_m: 3, open_m: 3 });
     expect(list.map((r) => r.doubts.includes("sameTag"))).toEqual([true, true]);
+  });
+});
+
+describe("a space that belongs to a room folds into it (owner, Dec 2026: «تندمج في غرفتها»)", () => {
+  const sheet = { labels: [{ s: "F1-03", x: 5, y: 5 }, { s: "F1-01", x: 9, y: 5 }, { s: "F1-02", x: 9, y: 8 }], words: [] };
+  const row = (r: Partial<PlanDraft["rooms"][number]>): PlanDraft["rooms"][number] => ({ label: "F1-03", name: "غرفة نوم ماستر", length_m: 5, width_m: 4.2, parts: [], open_m: 0, printed_area_m2: null, wall_unclear: false, curved: false, finish: true, confidence: "high", note: null, serves: null, ...r });
+  const read = (rooms: PlanDraft["rooms"]) => cleanPlanDraft({ floor_name: "الدور الأول", rooms, conflicts: [] }, sheet, "F1").rooms;
+
+  it("an ensuite bath and a dressing room become parts of the bedroom, behind a wall (both faces painted)", () => {
+    const rooms = read([row({}), row({ label: "F1-01", name: "حمام", length_m: 2.6, width_m: 1.8, serves: "F1-03" }), row({ label: "F1-02", name: "غرفة ملابس", length_m: 2.4, width_m: 2, serves: "F1-03" })]);
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0].parts).toEqual([{ kind: "add", length: 2.6, width: 1.8, open: 0 }, { kind: "add", length: 2.4, width: 2, open: 0 }]);
+    expect(rooms[0].includes).toEqual([{ label: "F1-01", name: "حمام" }, { label: "F1-02", name: "غرفة ملابس" }]);
+    expect(rooms[0].doubts).toEqual([]);
+    expect(planRoomName(rooms[0])).toBe("غرفة نوم ماستر (F1-03 + F1-01 + F1-02)");
+  });
+  it("whatever the order, and through a chain (wash → bath → bedroom)", () => {
+    const rooms = read([row({ label: "F1-02", name: "مغسلة", length_m: 1.5, width_m: 1.2, serves: "F1-01" }), row({ label: "F1-01", name: "حمام", length_m: 2.6, width_m: 1.8, serves: "F1-03" }), row({})]);
+    expect(rooms.map((r) => r.label)).toEqual(["F1-03"]);
+    expect(rooms[0].parts).toHaveLength(2);
+  });
+  it("its doubts and notes go with it; its own parts too", () => {
+    const rooms = read([row({}), row({ label: "F1-02", name: "غرفة ملابس", length_m: 2.4, width_m: 2, serves: "F1-03", confidence: "low", note: "الجدار مو واضح", parts: [{ kind: "add", length_m: 1, width_m: 0.6, open_m: 1 }] })]);
+    expect(rooms[0].doubts).toEqual(["lowConfidence"]);
+    expect(rooms[0].notes).toEqual(["غرفة ملابس: الجدار مو واضح"]);
+    expect(rooms[0].parts).toEqual([{ kind: "add", length: 2.4, width: 2, open: 0 }, { kind: "add", length: 1, width: 0.6, open: 1 }]);
+  });
+  it("can't be taken whole (no size), a shaft, a loop, itself or an unknown tag → stays, said when it was meant to join", () => {
+    const missing = read([row({}), row({ label: "F1-02", name: "غرفة ملابس", length_m: null, serves: "F1-03" })]);
+    expect(missing).toHaveLength(2);
+    expect(missing[1].doubts).toContain("notJoined");
+    expect(missing[1].belongs_to).toEqual({ label: "F1-03", name: "غرفة نوم ماستر" });
+    const shaft = read([row({ name: "درج" }), row({ label: "F1-02", name: "مصعد", finish: false, serves: "F1-03" })]);
+    expect(shaft).toHaveLength(2);
+    expect(shaft[1].doubts).toEqual([]);
+    const loop = read([row({ serves: "F1-01" }), row({ label: "F1-01", name: "حمام", length_m: 2, width_m: 1.5, serves: "F1-03" })]);
+    expect(loop).toHaveLength(2);
+    expect(read([row({ serves: "F1-03" })])[0].doubts).toEqual([]);
+    expect(read([row({}), row({ label: "F1-01", name: "حمام", length_m: 2, width_m: 1.5, serves: "F1-99" })])).toHaveLength(2);
+  });
+});
+
+describe("the plan around a room (owner, Dec 2026: «I see squares»)", () => {
+  // scale 1:100 → 1 m ≈ 2.835 pt
+  const sheet = { scale: 100, width: 1000, height: 700, tokens: [{ s: "F1-03", x: 300, y: 300 }, { s: "F1-01 ", x: 330, y: 290 }, { s: "4.50", x: 310, y: 310 }] };
+  it("around every tag of the room, the reach in metres, inside the page", () => {
+    const b = cropBox(sheet, ["F1-03", "F1-01"], 5)!;
+    const m = 5 / metresPerPoint(100);
+    expect(b.x0).toBeCloseTo(300 - m);
+    expect(b.x1).toBeCloseTo(330 + m);
+    expect(b.y0).toBeCloseTo(290 - m);
+    expect(cropBox({ ...sheet, tokens: [{ s: "F1-03", x: 5, y: 5 }] }, ["F1-03"], 5)).toMatchObject({ x0: 0, y0: 0 });
+  });
+  it("no tag on the sheet → nothing to show", () => {
+    expect(cropBox(sheet, ["F2-01"], 5)).toBeNull();
   });
 });
