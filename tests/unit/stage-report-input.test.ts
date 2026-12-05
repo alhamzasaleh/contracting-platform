@@ -118,6 +118,13 @@ describe("the brief tells the AI what it has", () => {
     expect(STAGE_REPORT_SYSTEM).toMatch(/2–3 short sentences/);
     expect(STAGE_REPORT_SYSTEM).toMatch(/never describe the photos/i);
     expect(STAGE_REPORT_SYSTEM).not.toMatch(/3–6/);
+    // Owner, Dec 2026: the rest of an unfinished stage comes before the next one; no dates; varied opening; short stage name.
+    expect(brief).toContain("المرحلة الحالية ما اكتملت");
+    expect(stageReportBrief({ service: "دهان", stage: "التشطيب", next: null, progress: 100, notes: [], photoCount: 0 })).toContain("المرحلة الحالية مكتملة");
+    expect(STAGE_REPORT_SYSTEM).toContain("وسيستكمل الفريق");
+    expect(STAGE_REPORT_SYSTEM).toMatch(/Never give a date/);
+    expect(STAGE_REPORT_SYSTEM).toMatch(/Vary the opening/);
+    expect(STAGE_REPORT_SYSTEM).toMatch(/never add the service name/i);
     expect(stageReportBrief({ service: "جبس", stage: "توريد المواد", next: "تركيب الألواح", progress: 50, notes: [], photoCount: 0 })).toContain("المرحلة التالية في الخطة: تركيب الألواح");
   });
 });
