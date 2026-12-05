@@ -192,28 +192,50 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
   return done();
 }
 
-/** AI draft of the client report for a stage, from its latest photos and notes. */
+/** A stage photo of this contract taken by staff: <org>/<contract>/<uuid>.jpg (never the client's or the measurement folder). */
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const STAFF_PHOTO = new RegExp(`^(${UUID})/(${UUID})/${UUID}\\.jpg$`);
+
+/**
+ * AI draft of the client report for a stage. It reads the update form as it is on screen
+ * (progress, note, photos already uploaded — owner, Dec 2026: drafted before «حفظ التحديث» it
+ * reported 0 % and «no photos» against a photo of the delivered materials), then the saved
+ * updates the client can see. The form's photos come first; at most 4 photos in all.
+ */
 export async function draftReport(input: unknown): Promise<ActionResult<{ text: string }>> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
-  const parsed = z.object({ stage_id: id }).strict().safeParse(input);
+  const parsed = z
+    .object({
+      stage_id: id,
+      progress: z.number().int().min(0).max(100).optional(),
+      note: z.string().trim().max(2000).optional(),
+      photos: z.array(z.string().max(200).regex(STAFF_PHOTO)).max(12).optional(),
+    })
+    .strict()
+    .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const { data: stage } = await ctx.supabase.from("project_stages").select("id, name, progress, contract_id").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
+  if (!stage) return { ok: false, error: "invalid" };
+  // the form's photos must be this project's own (checked before spending an AI call)
+  const formPhotos = v.photos ?? [];
+  if (formPhotos.some((p) => { const m = STAFF_PHOTO.exec(p); return !m || m[1] !== ctx.orgId || m[2] !== stage.contract_id; })) return { ok: false, error: "invalid" };
   const limit = await rateLimit(`ai:report:${ctx.userId}`, 30, 3600);
   if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "error" };
-  const { data: stage } = await ctx.supabase.from("project_stages").select("id, name, progress, contract_id").eq("id", parsed.data.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
-  if (!stage) return { ok: false, error: "invalid" };
   const [{ data: contract }, { data: updates }] = await Promise.all([
     ctx.supabase.from("contracts").select("service").eq("id", stage.contract_id).maybeSingle(),
     ctx.supabase.from("progress_updates").select("note, photos").eq("stage_id", stage.id).eq("visible_to_client", true).order("created_at", { ascending: false }).limit(10),
   ]);
-  const photoPaths = (updates ?? []).flatMap((u) => u.photos).slice(0, 4);
+  const photoPaths = [...new Set([...formPhotos, ...(updates ?? []).flatMap((u) => u.photos as string[])])].slice(0, 4);
   const photos: Uint8Array[] = [];
   for (const p of photoPaths) {
     const { data } = await ctx.supabase.storage.from("project-photos").download(p);
     if (data) photos.push(new Uint8Array(await data.arrayBuffer()));
   }
+  const notes = [v.note, ...(updates ?? []).map((u) => u.note as string | null)].filter((n): n is string => !!n);
   const service = { gypsum: "جبس بورد", interior: "دهانات داخلية", exterior: "دهانات خارجية" }[contract?.service ?? "gypsum"] ?? "";
-  const r = await draftStageReport({ service, stage: stage.name, progress: stage.progress, notes: (updates ?? []).map((u) => u.note).filter((n): n is string => !!n), photos });
+  const r = await draftStageReport({ service, stage: stage.name, progress: v.progress ?? stage.progress, notes, photos });
   if (!r.ok) return { ok: false, error: r.error };
   return { ok: true, data: { text: r.text } };
 }

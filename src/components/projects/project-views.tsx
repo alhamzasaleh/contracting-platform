@@ -795,10 +795,17 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                     type="button"
                     variant="soft"
                     loading={drafting}
+                    disabled={uploading}
                     onClick={async () => {
                       if (!actions) return;
                       setDrafting(true);
-                      const r = await settle(() => actions.draftReport({ stage_id: s.id }));
+                      const r = await settle(() => actions.draftReport({
+                          // the form as it is now — the report must match the progress, note and photos just entered
+                          stage_id: s.id,
+                          progress,
+                          ...(note.trim() ? { note: note.trim() } : {}),
+                          photos: photos.flatMap((p) => (p.path ? [p.path] : [])),
+                        }));
                       setDrafting(false);
                       if (r.ok && r.data) {
                         setReport(r.data.text);
