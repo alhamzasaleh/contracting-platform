@@ -2696,9 +2696,9 @@
     "flag_linesDiscount": "Item prices are after each line's discount on the invoice — check them.",
     "flag_linesInclVat": "The invoice's item prices include VAT — converted to before VAT so VAT isn't counted twice.",
     "flag_linesScaled": "Item prices were adjusted by the same ratio to match the invoice's amount before VAT (an invoice discount or VAT-inclusive prices) — check them.",
-    "payRead_cash": "The invoice says it was paid in cash — «Paid now» from the cash box is selected; please confirm.",
+    "payRead_cash": "The invoice says it was paid in cash — «Paid now» from the cash box is selected. If it was paid from a staff member's petty cash, switch it off and record it there.",
     "payRead_bank": "The invoice says it was paid (card / transfer) — «Paid now» from the bank is selected; please confirm.",
-    "payRead_paid": "The invoice says it was paid — «Paid now» is selected; choose where it was paid from.",
+    "payRead_paid": "The invoice says it was paid but not how — switch «Paid now» on and choose where it was paid from.",
     "payRead_credit": "The invoice is on credit — «Paid now» isn't selected."
   },
   "projects": {

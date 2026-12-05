@@ -34,13 +34,14 @@ export const invoiceDraftSchema = z.object({
   subtotal: z.number().nullable().describe("Total before VAT"),
   vat: z.number().nullable().describe("VAT amount"),
   total: z.number().nullable().describe("Total including VAT"),
+  invoice_discount: z.number().nullable().optional().describe("A discount on the whole invoice that is NOT already taken off the lines' amounts, as a positive number; null when there is none or the discount is per line"),
   document_brand: z.string().nullable().optional().describe("The maker whose products the whole invoice is (its logo, footer or website, e.g. «دهانات الجزيرة» / jazeerapaints.com) — never the store's own name; null when the invoice doesn't name one"),
   prices_include_vat: z.boolean().nullable().optional().describe("true when the line prices / amounts printed already include VAT (e.g. «السعر شامل الضريبة», or the lines add up to the total with VAT); false when they are before VAT; null when unsure"),
   payment_status: z
     .enum(["paid", "credit", "unknown"])
     .nullable()
     .optional()
-    .describe("paid = the invoice shows it was paid: «مدفوع» / «نقدي» / cash sale / paid by card «شبكة» «مدى» / amount paid = total / remaining 0; credit = «آجل» / on account / balance still due; unknown when the invoice doesn't say"),
+    .describe("paid = the invoice shows it was paid: «مدفوع» / «نقدي» / cash sale / paid by card «شبكة» «مدى» / a payment method printed with the amount paid (e.g. «طرق الدفع: BANK_TRANSFER 4809.76», change due 0) / remaining 0; credit = «آجل» / on account / balance still due; unknown when the invoice doesn't say — a payment TERM («شروط الدفع: تحويل») alone is not a payment"),
   payment_method: z.enum(["cash", "card", "transfer"]).nullable().optional().describe("How it was paid when paid: cash «نقدي», card «شبكة» / «مدى» / POS, transfer «تحويل»; null when not printed"),
   unclear_fields: z.array(z.string()).describe("Names of fields you could not read confidently, e.g. 'invoice_date', 'lines[2].quantity'"),
 });
@@ -58,55 +59,84 @@ export function purchaseTotals(lines: DraftLine[], vat: number) {
 
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
+/** the halalas lost to 4-decimal unit prices go to the last line that can take them exactly */
+function balanceLines(lines: InvoiceDraft["lines"], target: number) {
+  const diff = r2(target - lines.reduce((s, l) => s + r2(l.quantity * l.unit_price), 0));
+  if (Math.abs(diff) < 0.01) return;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i];
+    if (!(l.quantity > 0)) continue;
+    const want = r2(r2(l.quantity * l.unit_price) + diff);
+    const p = r4(want / l.quantity);
+    if (p >= 0 && Math.abs(r2(l.quantity * p) - want) < 0.001) {
+      lines[i] = { ...l, unit_price: p, amount: want };
+      return;
+    }
+  }
+}
+
 /**
  * What was really charged per line, before VAT (owner, Dec 2026: the unit price before the line's
  * discount was kept, and VAT-inclusive line prices got VAT added again).
- * 1. A line whose amount after its discount is below quantity × printed price takes amount ÷ quantity.
- * 2. Then the lines are brought to what the invoice charged before VAT — total − VAT when both were
- *    read, else the printed subtotal, else (prices said to include VAT) lines − VAT — for prices
- *    that include VAT or a discount on the whole invoice. Only ever DOWN, by a plausible ratio
- *    (≥ 0.5): a missed line or a misread leaves the lines as read and the flag says so.
+ * 1. Each line's amount decides its unit price: amount ÷ quantity (an amount read before the
+ *    line's discount with its discount → amount − discount; a charge with no quantity → one).
+ * 2. The lines are brought to what the invoice charged before VAT (total − VAT, else the subtotal,
+ *    else lines − VAT) only with evidence: prices including VAT (said, or lines = before VAT + VAT),
+ *    or a discount on the whole invoice that was read and accounts for the difference — never when
+ *    the lines already match the subtotal read, never up, never below half. A missed or doubled
+ *    line, or a misread total, leaves the lines as read and the flag says so.
+ * 3. Prices said to include VAT with no VAT read, from a VAT-registered supplier: VAT = 15 % inside.
  */
 export function normalizeInvoice(d: InvoiceDraft): { draft: InvoiceDraft; note: "linesDiscount" | "linesInclVat" | "linesScaled" | null } {
   let discounted = false;
-  let lines = d.lines.map((l) => {
+  let changed = false;
+  const lines = d.lines.map((l) => {
+    if (!(l.quantity > 0)) {
+      if (l.quantity === 0 && l.amount > 0) {
+        changed = true;
+        return { ...l, quantity: 1, unit_price: r4(l.amount) };
+      }
+      return l;
+    }
     const gross = r2(l.quantity * l.unit_price);
-    if (l.quantity > 0 && l.amount > 0 && l.amount < gross - 0.01) {
-      discounted = true;
-      return { ...l, unit_price: r4(l.amount / l.quantity) };
+    let amount = l.amount;
+    if (l.discount && l.discount > 0 && l.discount < gross && Math.abs(amount - gross) <= 0.01) amount = r2(gross - l.discount);
+    if (amount > 0 && Math.abs(amount - gross) > 0.01) {
+      if (amount < gross) discounted = true;
+      changed = true;
+      return { ...l, amount, unit_price: r4(amount / l.quantity) };
     }
     return l;
   });
   const amountOf = (l: InvoiceDraft["lines"][number]) => (Number.isFinite(l.amount) && l.amount > 0 ? l.amount : r2(l.quantity * l.unit_price));
   const printed = r2(lines.reduce((s, l) => s + amountOf(l), 0));
-  const target =
-    d.total != null && d.vat != null && d.total > d.vat
-      ? r2(d.total - d.vat)
-      : d.subtotal != null && d.subtotal > 0
-        ? d.subtotal
-        : d.prices_include_vat && d.vat != null && printed > d.vat
-          ? r2(printed - d.vat)
-          : null;
+  if (changed) balanceLines(lines, printed);
+  const tol = Math.max(0.05, printed * 0.002);
+  let vat = d.vat;
+  let target: number | null = null;
+  if (d.total != null && vat != null && d.total > vat) target = r2(d.total - vat);
+  else if (d.subtotal != null && d.subtotal > 0) target = d.subtotal;
+  else if (d.prices_include_vat && vat != null && printed > vat) target = r2(printed - vat);
+  else if (d.prices_include_vat && vat == null && d.supplier_vat) {
+    const gross = d.total ?? printed;
+    target = r2(gross / 1.15);
+    vat = r2(gross - target);
+  }
   const f = target != null && printed > 0 ? target / printed : 1;
-  if (target == null || Math.abs(printed - target) <= 0.05 || f > 1 || f < 0.5) {
-    return discounted ? { draft: { ...d, lines, ...(target != null && Math.abs(printed - target) <= 0.05 ? { subtotal: target } : {}) }, note: "linesDiscount" } : { draft: d, note: null };
+  const matchesSubtotal = d.subtotal != null && Math.abs(printed - d.subtotal) <= tol;
+  const inclVat = !!d.prices_include_vat || ((vat ?? 0) > 0 && target != null && Math.abs(printed - (target + (vat ?? 0))) <= tol);
+  const wholeDiscount = !!d.invoice_discount && d.invoice_discount > 0 && target != null && Math.abs(printed - d.invoice_discount - target) <= tol;
+  if (target == null || Math.abs(printed - target) <= 0.05 || f > 1 || f < 0.5 || (matchesSubtotal && !wholeDiscount) || !(inclVat || wholeDiscount)) {
+    if (!changed) return { draft: d, note: null };
+    const fits = target != null && Math.abs(printed - target) <= 0.05;
+    return { draft: { ...d, lines, ...(fits ? { subtotal: target } : {}) }, note: discounted ? "linesDiscount" : null };
   }
-  lines = lines.map((l) => {
+  const scaled = lines.map((l) => {
     const amount = r2(amountOf(l) * f);
-    const unit_price = l.quantity > 0 ? r4(amount / l.quantity) : r4(l.unit_price * f);
-    return { ...l, unit_price, amount };
+    return { ...l, amount, unit_price: l.quantity > 0 ? r4(amount / l.quantity) : r4(l.unit_price * f) };
   });
-  // the halalas lost in rounding go to the last line with a quantity
-  const last = lines.findLastIndex((l) => l.quantity > 0);
-  const diff = r2(target - lines.reduce((s, l) => s + r2(l.quantity * l.unit_price), 0));
-  if (last >= 0 && Math.abs(diff) >= 0.01) {
-    const l = lines[last];
-    l.amount = r2(l.amount + diff);
-    l.unit_price = r4(l.amount / l.quantity);
-  }
-  const vat = d.vat ?? 0;
-  const inclVat = vat > 0 && Math.abs(printed - (target + vat)) <= Math.max(0.05, printed * 0.002);
-  return { draft: { ...d, lines, subtotal: target }, note: inclVat ? "linesInclVat" : "linesScaled" };
+  balanceLines(scaled, target);
+  return { draft: { ...d, lines: scaled, subtotal: target, vat }, note: inclVat && !wholeDiscount ? "linesInclVat" : "linesScaled" };
 }
 
 /** Whether the invoice says it was paid, and from where (cash → the box, card / transfer → the bank). */

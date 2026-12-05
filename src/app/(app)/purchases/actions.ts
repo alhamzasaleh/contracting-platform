@@ -91,9 +91,9 @@ export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: 
   const r = await readInvoice(bytes, type, invoiceCatalogueForAi(refs.items, refs.products));
   if (!r.ok) return { ok: true, data: { path, draft: null, flags: [], aiError: r.error } };
   // every suggestion checked in code (index, unit, brand); the indices never reach the browser
-  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs, { documentBrand: r.draft.document_brand }) : undefined;
+  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs, { documentBrand: r.draft.document_brand, supplierName: r.draft.supplier_name }) : undefined;
   // line prices that include VAT (or an invoice discount) are brought to before VAT — never VAT twice
-  const { draft, note } = normalizeInvoice({ ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount })) });
+  const { draft, note } = normalizeInvoice({ ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount, discount: l.discount ?? null })) });
   return { ok: true, data: { path, draft, flags: [...(note ? [note] : []), ...invoiceFlags(draft)], suggestions } };
 }
 

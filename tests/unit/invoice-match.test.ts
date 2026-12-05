@@ -182,14 +182,23 @@ describe("each maker's own name — same brand, other product (review)", () => {
 });
 
 describe("the invoice's maker (owner, Dec 2026: «MAX PRIMER» on an Al-Jazeera invoice was linked to Jotun's primer)", () => {
-  const run = (l: ReturnType<typeof line>, documentBrand: string | null) => checkInvoiceSuggestions([l], { items: ITEMS, products: PRODUCTS }, { documentBrand })[0];
+  const BRANDLESS: InvoiceProductRef = { id: "p-tape", line: "شريط لاصق", brand: null, unit: "roll", packs: [18.3] };
+  const run = (l: ReturnType<typeof line>, documentBrand: string | null, supplierName: string | null = null) =>
+    checkInvoiceSuggestions([l], { items: ITEMS, products: [...PRODUCTS, BRANDLESS] }, { documentBrand, supplierName })[0];
   it("a line naming no brand of ours, on a maker's invoice, never takes another maker's product", () => {
     expect(run(line("MAX PRIMER -WHITE BASE- 16.20L", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات الجزيرة")).toBeNull();
     expect(run(line("MAX PRIMER -WHITE BASE- 16.20L", null, { catalogue_ref: 4, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-paint2" });
   });
-  it("a maker we don't carry on the header, or none, changes nothing; a line naming its own brand wins", () => {
-    expect(run(line("MAX PRIMER", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات سايبس")).toMatchObject({ product_id: "p-paint" });
+  it("a maker we don't carry on the header: none of our branded products, a brandless one still; none on the header changes nothing; a line naming its own brand wins", () => {
+    expect(run(line("MAX PRIMER", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات سايبس")).toBeNull();
     expect(run(line("MAX PRIMER", null, { catalogue_ref: 3, match_confidence: "high" }), null)).toMatchObject({ product_id: "p-paint" });
     expect(run(line("جوتن دهان داخلي", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-paint" });
+  });
+  it("a brandless product of ours stays offered under any maker's header", () => {
+    expect(run(line("BLUE BIRD TAPE", null, { catalogue_ref: 5, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-tape" });
+    expect(run(line("BLUE BIRD TAPE", null, { catalogue_ref: 5, match_confidence: "high" }), "دهانات سايبس")).toMatchObject({ product_id: "p-tape" });
+  });
+  it("the store's own name read as the maker counts for nothing (a store called «الجزيرة» sells Jotun too)", () => {
+    expect(run(line("دهان داخلي مطفي", null, { catalogue_ref: 3, match_confidence: "high" }), "مؤسسة الجزيرة للتجارة", "مؤسسة الجزيرة للتجارة")).toMatchObject({ product_id: "p-paint" });
   });
 });

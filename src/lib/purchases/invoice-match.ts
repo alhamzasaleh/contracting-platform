@@ -65,16 +65,19 @@ const unitFits = (unit: string | null, p: InvoiceProductRef) =>
 export function checkInvoiceSuggestions(
   lines: readonly AiLine[],
   o: { items: readonly InvoiceStockRef[]; products: readonly InvoiceProductRef[] },
-  /** the maker the whole invoice is (header / footer): a line naming no brand is that maker's */
-  doc: { documentBrand?: string | null } = {},
+  /** the maker the whole invoice is (header / footer): a line naming no brand is that maker's; never the store's own name */
+  doc: { documentBrand?: string | null; supplierName?: string | null } = {},
 ): InvoiceSuggestion[] {
   const product = new Map(o.products.map((p) => [p.id, p]));
-  const docKey = doc.documentBrand ? nameKey(doc.documentBrand) : "";
-  // the header names one of our brands → its brand; a maker we don't carry (or a store's name) says nothing
-  const docBrand = docKey ? (o.products.find((p) => brandWords(p.brand).some((w) => docKey.includes(w)))?.brand ?? null) : null;
+  const supKey = doc.supplierName ? nameKey(doc.supplierName) : "";
+  const rawDoc = doc.documentBrand ? nameKey(doc.documentBrand) : "";
+  const docKey = rawDoc && !(supKey && (supKey.includes(rawDoc) || rawDoc.includes(supKey))) ? rawDoc : "";
+  // the header's maker: one of our brands, or one we don't carry (none of our branded products then)
+  const docBrand = docKey ? (o.products.find((p) => p.brand && brandWords(p.brand).some((w) => docKey.includes(w)))?.brand ?? "(other)") : null;
   const otherBrand = (description: string, p: InvoiceProductRef | undefined) => {
     if (lineOtherBrand(description, p, o.products)) return true;
-    if (!p || !docBrand || p.brand === docBrand) return false;
+    // a brandless product of ours (tape, sandpaper) fits any maker's invoice
+    if (!p || !docBrand || !p.brand || p.brand === docBrand) return false;
     // the line itself names this product's brand / maker name → it wins over the header
     const key = nameKey(description);
     if (namesTrade(description, p.tradeName) || brandWords(p.brand).some((w) => key.includes(w))) return false;

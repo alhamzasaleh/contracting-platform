@@ -200,6 +200,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   const [payDate, setPayDate] = React.useState("");
   // what the read invoice says about its payment (owner, Dec 2026) — a pre-filled choice to confirm
   const [payRead, setPayRead] = React.useState<"cash" | "bank" | "paid" | "credit" | null>(null);
+  const payByRead = React.useRef(false);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const payOn = payDate || (invoiceDate && invoiceDate <= today ? invoiceDate : today);
   const [rows, setRows] = React.useState<Row[]>(
@@ -256,11 +257,15 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
     setSupplierDetails(det.cr_number || det.address || det.city ? { ...det, doc_name: d.supplier_name, doc_vat: d.supplier_vat } : null);
     if (d.invoice_number) setInvoiceNo(d.invoice_number);
     if (d.invoice_date && /^\d{4}-\d{2}-\d{2}$/.test(d.invoice_date)) setInvoiceDate(d.invoice_date);
+    // paid with a known source → «مدفوعة الآن» from it; paid without one → said, the owner switches it on and picks;
+    // credit → off; nothing said → a choice an earlier reading made is undone (the owner's own stays)
     const pay = invoicePayment(d);
     setPayRead(form.canPayNow && pay ? (pay.paid ? (pay.from ?? "paid") : "credit") : null);
-    if (form.canPayNow && pay) {
-      setPayNow(pay.paid);
-      if (pay.paid && pay.from) setPayFrom(pay.from);
+    if (form.canPayNow) {
+      const on = !!pay?.paid && !!pay.from;
+      if (pay || payByRead.current) setPayNow(on);
+      if (on) setPayFrom(pay!.from!);
+      payByRead.current = on;
       setPayDate("");
     }
     if (d.vat != null) {
@@ -629,6 +634,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                 onCheckedChange={(v) => {
                   setPayNow(v);
                   setPayRead(null);
+                  payByRead.current = false;
                 }}
                 aria-label={t("payNow")}
               />
@@ -641,7 +647,16 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
             {payNow && (
               <>
                 <Field id="pn-from" label={t("payFrom")}>
-                  <Segmented name={t("payFrom")} value={payFrom} onChange={(v) => setPayFrom(v as "bank" | "cash")} options={[{ value: "bank", label: t("paidFrom_bank") }, { value: "cash", label: t("paidFrom_cash") }]} />
+                  <Segmented
+                    name={t("payFrom")}
+                    value={payFrom}
+                    onChange={(v) => {
+                      setPayFrom(v as "bank" | "cash");
+                      setPayRead(null);
+                      payByRead.current = false;
+                    }}
+                    options={[{ value: "bank", label: t("paidFrom_bank") }, { value: "cash", label: t("paidFrom_cash") }]}
+                  />
                 </Field>
                 <Field id="pn-date" label={t("payDate")}>
                   <Input id="pn-date" type="date" value={payOn} min={invoiceDate || undefined} max={today} onChange={(e) => setPayDate(e.target.value)} dir="ltr" />
