@@ -142,3 +142,30 @@ describe("a new gauge comes back as an option of our material", () => {
     expect(m.specOffers?.find((o) => o.mode === "new")).toMatchObject({ baseGroupId: "g-قطاع أوميغا", brandId: "b-Knauf", specs: { gauge_mm: 0.6 } });
   });
 });
+
+describe("review: line_ref onto a material with options", () => {
+  const KN: PackRef[] = [P("om5", "قطاع أوميغا", "omega", 3, "bar", { gauge_mm: 0.5 }, "Knauf")];
+  const go = (description: string, a: AiSuggestion) => matchQuoteLines([{ description, unit: null, ai: a }], { aliases: [], packs: KN, brands: [{ id: "b-Knauf", name: "Knauf" }] })[0];
+  it("a 0.6 bar 4 m long is not an option of our 3 m omega — only a choice (never priced at 3 m)", () => {
+    const m = go("Knauf Omega 0.60 x 4m", { ref: null, confidence: null, lineRef: 0, size: 4, sizeUnit: "m", specs: { gauge_mm: 0.6 } });
+    expect(m.packId).toBeNull();
+    expect(m.specOffers).toBeUndefined();
+    expect(m.newPack).toBeUndefined();
+  });
+  it("the same length (3 m) still offers the 0.6 option", () => {
+    const m = go("Knauf Omega 0.60 x 3m", { ref: null, confidence: null, lineRef: 0, size: 3, sizeUnit: "m", specs: { gauge_mm: 0.6 } });
+    expect(m.specOffers?.find((o) => o.mode === "new")?.specs.gauge_mm).toBe(0.6);
+  });
+  it("no gauge read, material named by line_ref only: a choice, never a guess of our 0.5 row", () => {
+    const m = go("Knauf Omega 3m", { ref: null, confidence: null, lineRef: 0, specs: null });
+    expect(m.packId).toBeNull();
+    expect(m.how).toBeNull();
+    expect(m.choices).toContain("om5");
+  });
+  it("a line naming no brand: the new option takes our material's brand, as through catalogue_ref", () => {
+    const viaLine = go("اوميغا 0.6 × 3م", { ref: null, confidence: null, lineRef: 0, specs: { gauge_mm: 0.6 } });
+    const viaRef = go("اوميغا 0.6 × 3م", { ref: 0, confidence: "high", specs: { gauge_mm: 0.6 } });
+    expect(viaLine.specOffers?.find((o) => o.mode === "new")?.brandId).toBe("b-Knauf");
+    expect(viaRef.specOffers?.find((o) => o.mode === "new")?.brandId).toBe("b-Knauf");
+  });
+});

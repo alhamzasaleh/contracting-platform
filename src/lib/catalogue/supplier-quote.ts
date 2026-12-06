@@ -102,9 +102,9 @@ export const supplierQuoteWire = z.object({
         pack_size: wireSize("The pack's size named in the description (30 for «30KG», 16.2 for «16.20L», 18 for «18 لتر»)"),
         pack_unit: wireText("The pack size's unit, in METRIC: L, kg, m, m2 (convert yards / feet to metres, gallons to litres, pounds to kg)"),
         pack_label: wireText("A short Arabic label of the pack as bought, in metric units (e.g. «لفة 18.3 م × 5 سم» for «20 YARDS 2 IN», «سطل 30 كجم», «جالون 3.8 لتر»); empty when the line says nothing of the pack"),
-        catalogue_ref: wireRef("Index [i] of the contractor's catalogue item this line is (same product, type, thickness / gauge, and brand when one is given); -1 when none clearly is"),
+        catalogue_ref: wireRef("Index [i] of the contractor's catalogue item this line is (same product, board type, bar length / board size, and brand when one is given; the same gauge / width / thickness when the item states one); -1 when none clearly is"),
         catalogue_confidence: wireChoice(["high", "medium", "low"] as const, "How sure the catalogue_ref is"),
-        line_ref: wireRef("When catalogue_ref is -1: index [i] of any catalogue item of the SAME MATERIAL (same kind of product — e.g. exterior primer, profile / texture, wall putty), whatever its brand or pack size; -1 when it is a material the catalogue doesn't have"),
+        line_ref: wireRef("When catalogue_ref is -1: index [i] of any catalogue item of the SAME MATERIAL (same kind of product — e.g. exterior primer, profile / texture, wall putty), whatever its brand, pack size, steel gauge, web width or board thickness (those are options of one material; a board type is not); -1 when it is a material the catalogue doesn't have"),
         gauge_mm: wireSize("Metal profiles only (C channel, omega, stud, runner / track, angles, shadow): the steel thickness the line names in mm («0.50», «0.6», «06» = 0.6, «05» = 0.5, «04» = 0.4)"),
         width_mm: wireSize("Studs and runners / tracks only: the profile's web width in mm («STUD 75», «7.5 سم» = 75, «ستاد صغير 48»)"),
         thickness_mm: wireSize("Gypsum boards only: the board thickness in mm («12.5mm», «15 مم»)"),
@@ -578,11 +578,23 @@ function withSpecs(m: QuoteMatch, l: { ai?: AiSuggestion | null }, packs: readon
   // a name the owner confirmed for this supplier stands as he confirmed it
   if (m.how === "saved" || !group) return { ...m, ...hatch(m.packId) };
   const read = cleanSpecs(l.ai?.specs, group.category);
+  // reached only through line_ref (the AI named the material, not this pack) with no spec read, on a material
+  // whose rows carry a gauge / width / thickness: which option it is is unknown — only a choice, never a guess
+  const viaLineRef = m.how === "guess" && !idx(l.ai?.ref) && !!idx(l.ai?.lineRef);
+  const hasOption = group.specs.gauge_mm != null || group.specs.width_mm != null || group.specs.thickness_mm != null;
+  if (!read && viaLineRef && hasOption) return { packId: null, how: null, choices: m.choices.includes(m.packId!) ? m.choices : [m.packId!, ...m.choices] };
   if (!read || specFit(group, read) === "same") return { ...m, ...hatch(m.packId) };
+  // a bar / board / box of another length or count than our material's (0.6 × 4 m, our omega 3 m) is not an
+  // option of it: the length stays on the material — only a choice, never «set» / «new» (priced at our length)
+  const ref = at ?? named ?? packs.find((k) => groupKeyOf(k) === group.id);
+  const readSize = l.ai?.size;
+  if (ref && !ref.freeSize && ref.sizeMeasure && readSize != null && readSize > 0 && fixedMeasureOf(l.ai?.sizeUnit) === ref.sizeMeasure && Math.abs(readSize - ref.size) > ref.size * 0.02) return { packId: null, how: null, choices: m.choices };
   // the brand the line (or its header) names wins: a guess of our other brand's material never gives its brand;
   // a brand we don't carry, or several, gets no offer under ours
   if (!m.newPack?.newBrand && (said.unknown || said.several)) return { packId: null, how: null, choices: m.choices };
-  const viaPick = m.newPack ?? at;
+  // the pack the AI named (catalogue_ref) or the material it named (line_ref): same brand either way when the line / header names none
+  // a brandless new pack (the line / header named none) takes the brand of the pack or material the AI named, as a pick would
+  const viaPick = (m.newPack?.brandId || m.newPack?.newBrand ? m.newPack : null) ?? at ?? named ?? m.newPack;
   const newBrand = m.newPack?.newBrand ?? said.newBrand ?? undefined;
   const brandId = newBrand ? null : said.ours ? said.ours.id : (viaPick?.brandId ?? null);
   const brand = newBrand ?? (said.ours ? said.ours.name : (viaPick?.brand ?? null));
