@@ -117,9 +117,17 @@ export function buildSnapshot(
   };
   // the buyer must know which width / gauge to buy (owner, Dec 2026: «عرض القطاع» changes the price):
   // the chosen product's spec goes into the line's name, before « — brand (colour)»
-  const withSpec = (label: string, productId: string | undefined) => {
+  const withSpec = (name: string, productId: string | undefined) => {
     const sp = productId ? productOf.get(productId)?.specs : undefined;
-    const parts = [sp?.widthMm != null ? `عرض ${sp.widthMm} مم` : null, sp?.gaugeMm != null ? `حديد ${sp.gaugeMm} مم` : null].filter(Boolean);
+    // a board's thickness is its row's (one material, several thicknesses): a thickness in the
+    // material's name («لوح جبس عادي 12.5 مم») gives way to the row's own
+    const head = name.indexOf(" — ");
+    const label = sp?.thicknessMm != null ? (head < 0 ? name : name.slice(0, head)).replace(/\s*[0-9]+(\.[0-9]+)?\s*(مم|mm)/gi, "") + (head < 0 ? "" : name.slice(head)) : name;
+    const parts = [
+      sp?.thicknessMm != null ? `سماكة ${sp.thicknessMm} مم` : null,
+      sp?.widthMm != null ? `عرض ${sp.widthMm} مم` : null,
+      sp?.gaugeMm != null ? `حديد ${sp.gaugeMm} مم` : null,
+    ].filter(Boolean);
     if (!parts.length) return label;
     const cut = label.indexOf(" — ");
     const add = ` (${parts.join(" · ")})`;

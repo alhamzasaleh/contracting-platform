@@ -100,7 +100,7 @@ export const STEPS: Record<ServiceKind, StepDef[]> = {
 
 /** gaugeMm: the steel gauge for the metal step (lines of other gauges are left out; parts with no gauge stay);
  *  widthMm: the stud / track width (owner, Dec 2026 — chosen per client like the gauge) */
-export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null; widthMm?: number | null };
+export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null; widthMm?: number | null; thicknessMm?: number | null };
 
 export type Labour =
   | { source: "rates" }
@@ -201,6 +201,22 @@ export function stepGauges(c: CatalogueData, step: StepDef): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+/** Board thicknesses under a step's chosen material (owner, Dec 2026: one material, its
+ *  thicknesses underneath — 12.5 / 15 mm rows of «لوح جبس عادي»), smallest first. */
+export function stepThicknesses(c: CatalogueData, step: StepDef, lineId: string | null): number[] {
+  if (step.brandOnly) return [];
+  const set = new Set<number>();
+  for (const p of productsFor(c, step.roles[0])) if ((!lineId || p.lineId === lineId) && p.specs?.thicknessMm != null) set.add(p.specs.thicknessMm);
+  return [...set].sort((a, b) => a - b);
+}
+
+/** The rows a non-brand-only step chooses among: its material, and its brand's rows when it has any. */
+function thicknessPool(list: CatalogueProduct[], brand: string | null): CatalogueProduct[] {
+  const own = list.filter((p) => p.brand === brand);
+  return own.length ? own : list;
+}
+const severalThicknesses = (list: CatalogueProduct[]) => new Set(list.map((p) => p.specs?.thicknessMm ?? null)).size > 1 && list.some((p) => p.specs?.thicknessMm != null);
+
 /** «بدون عرض مسجّل»: the width choice for a stud / track line with no width on file */
 export const WIDTH_UNSET = 0;
 
@@ -263,6 +279,7 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
       on: saved?.on ?? (s.toggle ? (s.defaultOn ?? true) : true),
       ...(s.brandOnly && saved?.gaugeMm != null ? { gaugeMm: saved.gaugeMm } : {}),
       ...(s.brandOnly && saved?.widthMm != null ? { widthMm: saved.widthMm } : {}),
+      ...(!s.brandOnly && saved?.thicknessMm != null ? { thicknessMm: saved.thicknessMm } : {}),
     };
   }
   return {
@@ -280,6 +297,18 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
 function choose(c: CatalogueData, role: string, step: StepDef, choice: StepChoice): CatalogueProduct | undefined {
   let list = productsFor(c, role);
   if (!step.brandOnly && choice.lineId) list = list.filter((p) => p.lineId === choice.lineId);
+  // the chosen board thickness: that thickness's row only (none → a problem, never another one);
+  // «any thickness» while the material has several: the thinnest, and pricing asks ("thickness")
+  if (!step.brandOnly && list.some((p) => p.specs?.thicknessMm != null)) {
+    if (choice.thicknessMm != null) {
+      list = list.filter((p) => p.specs?.thicknessMm === choice.thicknessMm);
+      if (!list.length) return undefined;
+    } else if (severalThicknesses(thicknessPool(list, choice.brand))) {
+      const pool = thicknessPool(list, choice.brand);
+      const thin = Math.min(...pool.flatMap((p) => (p.specs?.thicknessMm != null ? [p.specs.thicknessMm] : [])));
+      list = list.filter((p) => p.specs?.thicknessMm == null || p.specs.thicknessMm === thin);
+    }
+  }
   // the chosen steel gauge: parts that come in gauges must be that gauge (none → a problem,
   // never silently another gauge); parts without a gauge (rods, hangers…) stay as they are
   if (step.brandOnly && choice.gaugeMm != null) {
@@ -317,7 +346,7 @@ export type PricingOutcome = {
   steps: StepResult[];
   /** Included roles with no usable product (shown as red lines). */
   /** Included roles with no usable product (shown as red lines), and labour that couldn't be priced as chosen ("labour"). */
-  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "gauge" | "width"; product?: string }[];
+  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "gauge" | "width" | "thickness"; product?: string }[];
   labourNote: string | null;
 };
 
@@ -355,6 +384,11 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
         gaugeAsk.push({ step: s.key, role, reason: "gauge", product: p?.name });
       // «any width» while studs / tracks come in several widths: the client's width must be chosen
       if (s.brandOnly && choice.widthMm == null && severalWidths(c, role)) gaugeAsk.push({ step: s.key, role, reason: "width", product: p?.name });
+      // «any thickness» while the chosen material (and brand) comes in several board thicknesses
+      if (!s.brandOnly && choice.thicknessMm == null) {
+        const mine = productsFor(c, role).filter((x) => !choice.lineId || x.lineId === choice.lineId);
+        if (severalThicknesses(thicknessPool(mine, choice.brand))) gaugeAsk.push({ step: s.key, role, reason: "thickness", product: p?.name });
+      }
       used.push({ role, product: p });
       if (p) chosen.push(p);
     }

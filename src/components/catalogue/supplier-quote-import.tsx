@@ -24,7 +24,7 @@ import { nameKey } from "@/lib/purchases";
 
 /** `supplier` = the one on file (null: a new supplier is made from the document on approval) */
 export type QuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier?: { id: string; name: string; number: string | null; vat?: string | null; active?: boolean } | null };
-export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null };
+export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null; option?: { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null } | null };
 /** the pick-list value of a line's «add this pack size» offer */
 const NEW = "new";
 /** the pick-list value of a line's spec offer («spec:0»: set the gauge on ours / a material of that gauge) */
@@ -107,14 +107,16 @@ export function SupplierQuoteImport({
   const [newAddress, setNewAddress] = React.useState("");
   const router = useRouter();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
-  const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
+  const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""}${k.option ? specText(k.option).map((x) => ` · ${x}`).join("") : ""} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
   // a brand we don't carry yet reads «＋ ماركة جديدة …»; the pack as bought (metric) when the AI read it
   const newPackText = (n: NewPack) =>
     t(n.newBrand ? "sqNewBrand" : "sqNewPack", { line: n.line, brand: n.brand ?? t("genericBrand"), size: n.label ?? `${fmt.number(n.size, Number.isInteger(n.size) ? 0 : 2)} ${unitText(n.unit)}` });
   const specText = useSpecText();
   const specOfText = (o: SpecOffer) => specText({ ...o.specs, board_type: o.specs.board_type ?? null }).join(" · ");
+  // the option the offer starts from is named with its material («قائم (ستد) · عرض 75 مم»)
+  const baseLine = (o: SpecOffer) => [o.line, ...specText(o.baseOption ?? {})].join(" · ");
   const specOfferText = (o: SpecOffer) =>
-    t(o.mode === "set" ? "sqSpecSet" : "sqSpecNew", { line: o.line, spec: specOfText(o), brand: o.brand ?? t("genericBrand") });
+    t(o.mode === "set" ? "sqSpecSet" : "sqSpecNew", { line: o.mode === "set" ? baseLine(o) : o.line, spec: specOfText(o), brand: o.brand ?? t("genericBrand") });
   // the supplier these prices go to: his page's, the one found on the document, or a new one
   const known = supplierId ? { id: supplierId, name: supplierName, vat: supplierVat, active: true } : (doc?.supplier ?? null);
   const knownVat = known ? (known.vat ?? null) : null;
@@ -182,9 +184,9 @@ export function SupplierQuoteImport({
   const learnsName = (r: Row) => canLearn(r) && !!r.learn;
   const packKey = (r: Row) => {
     const o = offerOf(r);
-    return o ? `spec:${o.mode}:${o.baseGroupId}:${JSON.stringify(o.specs)}:${o.brandId ?? (o.newBrand ? nameKey(o.newBrand) : "")}` : oldKey(r);
+    return o ? `spec:${o.mode}:${o.baseGroupId}:${JSON.stringify(o.baseOption)}:${JSON.stringify(o.specs)}:${o.brandId ?? (o.newBrand ? nameKey(o.newBrand) : "")}` : oldKey(r);
   };
-  const oldKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${r.newPack.brandId ?? (r.newPack.newBrand ? nameKey(r.newPack.newBrand) : "")}:${r.newPack.size}` : r.pack);
+  const oldKey = (r: Row) => (r.pack === NEW && r.newPack ? `new:${r.newPack.groupId}:${JSON.stringify(r.newPack.option ?? null)}:${r.newPack.brandId ?? (r.newPack.newBrand ? nameKey(r.newPack.newBrand) : "")}:${r.newPack.size}` : r.pack);
   const twice = chosen.length !== new Set(chosen.map(packKey)).size;
   // the document's VAT switch matters only for lines priced without their own total with VAT
   const vatSwitch = rows.some((r) => r.vat !== true && !r.perMeasure);
@@ -223,11 +225,11 @@ export function SupplierQuoteImport({
             lines: chosen.map((r) => ({
               pack_id: r.pack === NEW || offerOf(r) ? null : r.pack,
               spec: offerOf(r)
-                ? { mode: offerOf(r)!.mode, base_group_id: offerOf(r)!.baseGroupId, ...offerOf(r)!.specs, brand_id: offerOf(r)!.brandId, new_brand: offerOf(r)!.newBrand ?? null }
+                ? { mode: offerOf(r)!.mode, base_group_id: offerOf(r)!.baseGroupId, base_option: offerOf(r)!.baseOption, ...offerOf(r)!.specs, brand_id: offerOf(r)!.brandId, new_brand: offerOf(r)!.newBrand ?? null }
                 : null,
               new_pack:
                 r.pack === NEW && r.newPack
-                  ? { group_id: r.newPack.groupId, brand_id: r.newPack.brandId, new_brand: r.newPack.newBrand ?? null, size: r.newPack.size, label: r.newPack.label ?? null }
+                  ? { group_id: r.newPack.groupId, brand_id: r.newPack.brandId, new_brand: r.newPack.newBrand ?? null, size: r.newPack.size, label: r.newPack.label ?? null, ...(r.newPack.option ? { option: r.newPack.option } : {}) }
                   : null,
               price: Number(r.price),
               vat_included: r.vat ?? null,
@@ -407,7 +409,7 @@ export function SupplierQuoteImport({
                         {r.supplyOnly && r.pack && <p className="ps-7 text-[12px] text-warning">{t("sqSupplyOnly")}</p>}
                         {offerOf(r) && (
                           <p className="ps-7 text-[12px] text-muted-foreground" data-testid="spec-hint">
-                            {t(offerOf(r)!.mode === "set" ? "sqSpecSetHint" : "sqSpecNewHint", { line: offerOf(r)!.line, spec: specOfText(offerOf(r)!) })}
+                            {t(offerOf(r)!.mode === "set" ? "sqSpecSetHint" : "sqSpecNewHint", { line: offerOf(r)!.mode === "set" ? baseLine(offerOf(r)!) : offerOf(r)!.line, spec: specOfText(offerOf(r)!) })}
                           </p>
                         )}
                         {!r.perMeasure && <div className="field-row grid gap-3 ps-7 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

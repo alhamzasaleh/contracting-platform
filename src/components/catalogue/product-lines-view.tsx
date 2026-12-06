@@ -16,7 +16,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import { CATEGORIES_BY_FAMILY, CATEGORY_SPEC, rolesFor } from "@/lib/catalogue/product-kinds";
-import { brandCoverage, lineMissing, type LineBrand, type LinePack, type ProductLine } from "@/lib/catalogue/product-lines";
+import { brandCoverage, hasOption, lineMissing, type LineBrand, type LinePack, type ProductLine } from "@/lib/catalogue/product-lines";
 import { familyOf, type ProductCategory, type ProductFamily, type PurchaseUnit } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
 import type { DatasheetResult } from "@/lib/catalogue/datasheet";
@@ -82,7 +82,8 @@ export function ProductLinesView({
   const [query, setQuery] = React.useState("");
   const [lineDialog, setLineDialog] = React.useState<ProductLine | "new" | null>(null);
   const [newCat, setNewCat] = React.useState<ProductCategory | null>(null);
-  const [brandFor, setBrandFor] = React.useState<ProductLine | null>(null);
+  const [brandFor, setBrandFor] = React.useState<{ line: ProductLine; brand?: LineBrand } | null>(null);
+  const [optionFor, setOptionFor] = React.useState<{ line: ProductLine; brand: LineBrand } | null>(null);
   const [packFor, setPackFor] = React.useState<{ line: ProductLine; brand: LineBrand } | null>(null);
   const [priceFor, setPriceFor] = React.useState<{ line: ProductLine; brand: LineBrand; pack: LinePack } | null>(null);
   const [coverageFor, setCoverageFor] = React.useState<{ line: ProductLine; brand: LineBrand } | null>(null);
@@ -192,12 +193,7 @@ export function ProductLinesView({
                   colour_specific: kind === "coverage" ? bool(fd, "colour_specific") : false,
                   waste_percent: str(fd, "waste_percent"),
                   ...(l ? {} : { role: str(fd, "role") || null }),
-                  ...(kind === "board"
-                    ? { thickness_mm: str(fd, "thickness_mm"), board_type: str(fd, "board_type") || null, sheet_size: str(fd, "sheet_size") || null }
-                    : {}),
-                  // sent always: a line moved to another category drops a spec it no longer has
-                  gauge_mm: kind === "bar" ? str(fd, "gauge_mm") : "",
-                  width_mm: cat === "stud" || cat === "track" ? str(fd, "width_mm") : "",
+                  ...(kind === "board" ? { board_type: str(fd, "board_type") || null, sheet_size: str(fd, "sheet_size") || null } : {}),
                 })),
             {
               onFieldErrors: (e) => setErrors(e.coverage_per_unit ? { ...e, ref_area: e.coverage_per_unit } : e),
@@ -263,25 +259,13 @@ export function ProductLinesView({
             </Field>
           )}
           {kind === "bar" && (
-            <div className="field-row grid gap-4 sm:grid-cols-2">
-              <Field id="ln-len" label={t("length")} error={fieldText(errors.length_m)}>
-                <NumberInput name="length_m" defaultValue={l?.length_m ?? 3} suffix="m" />
-              </Field>
-              <Field id="ln-gauge" label={t("gauge")} error={fieldText(errors.gauge_mm)}>
-                <NumberInput name="gauge_mm" defaultValue={l?.gauge_mm ?? ""} suffix="mm" />
-              </Field>
-              {(cat === "stud" || cat === "track") && (
-                <Field id="ln-width" label={t("profileWidth")} error={fieldText(errors.width_mm)}>
-                  <NumberInput name="width_mm" defaultValue={l?.width_mm ?? ""} suffix="mm" />
-                </Field>
-              )}
-            </div>
+            <Field id="ln-len" label={t("length")} error={fieldText(errors.length_m)}>
+              <NumberInput name="length_m" defaultValue={l?.length_m ?? 3} suffix="m" />
+            </Field>
           )}
+          {hasOptions(cat) && <p className="text-[12px] text-muted-foreground">{t("optionsOnBrands")}</p>}
           {kind === "board" && (
-            <div className="field-row grid gap-4 sm:grid-cols-3">
-              <Field id="ln-thick" label={t("thickness")} error={fieldText(errors.thickness_mm)}>
-                <NumberInput name="thickness_mm" defaultValue={l ? (l.thickness_mm ?? "") : 12.5} suffix="mm" />
-              </Field>
+            <div className="field-row grid gap-4 sm:grid-cols-2">
               <Field id="ln-btype" label={t("boardType")}>
                 <NativeSelect name="board_type" defaultValue={l?.board_type ?? ""}>
                   <option value="">{t("noSpec")}</option>
@@ -317,20 +301,22 @@ export function ProductLinesView({
     );
   }
 
-  // --- Add a brand under a product -------------------------------------------------
-  function brandForm(l: ProductLine) {
+  // --- Add a brand (or another option of one) under a product ------------------------------
+  function brandForm({ line: l, brand: preset }: { line: ProductLine; brand?: LineBrand }) {
     const kind = CATEGORY_SPEC[l.category].kind;
     const fam = familyOf(l.category);
-    // a hidden brand comes back with «إظهار» (never a second row of it)
+    const withOptions = hasOptions(l.category);
+    // a hidden brand comes back with «إظهار» (never a second row of it); with options, a brand may come again with another option
     const taken = new Set(l.brands.map((b) => b.brand_id));
-    const options = brands.filter((b) => b.families.includes(fam) && !taken.has(b.id));
+    const options = brands.filter((b) => b.families.includes(fam) && (withOptions || !taken.has(b.id)));
     const unit = unitLabel(l.unit);
+    const close = () => (setBrandFor(null), setErrors({}));
     return (
       <FormDialog
         open
-        onOpenChange={(v) => !v && (setBrandFor(null), setErrors({}))}
-        title={t("addBrandTo", { product: l.name })}
-        description={kind === "coverage" && l.coverage_per_unit ? t("addBrandHint", { area: qn(l.coverage_per_unit), unit }) : undefined}
+        onOpenChange={(v) => !v && close()}
+        title={preset ? t("addOptionTo", { brand: brandName(preset), product: l.name }) : t("addBrandTo", { product: l.name })}
+        description={preset ? t("optionHint") : kind === "coverage" && l.coverage_per_unit ? t("addBrandHint", { area: qn(l.coverage_per_unit), unit }) : undefined}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -338,20 +324,24 @@ export function ProductLinesView({
               (() =>
                 actions.addBrand({
                   line_id: l.id,
-                  brand_id: str(fd, "brand_id"),
-                  new_brand: str(fd, "new_brand") || null,
+                  brand_id: preset ? (preset.brand_id ?? "") : str(fd, "brand_id"),
+                  new_brand: preset ? null : str(fd, "new_brand") || null,
                   pack_size: kind === "coverage" ? str(fd, "pack_size") : "",
                   pack_label: null,
                   unit_price: canSeeCosts ? str(fd, "unit_price") : "",
                   supplier_id: canSeeCosts ? str(fd, "supplier_id") : "",
                   coverage_per_unit: "",
-                  trade_name: str(fd, "trade_name"),
+                  trade_name: preset ? (preset.trade_name ?? "") : str(fd, "trade_name"),
+                  ...optionInput(l.category, fd),
                 })),
-            { onFieldErrors: setErrors, onSuccess: () => (setBrandFor(null), setErrors({})) },
+            { onFieldErrors: setErrors, onSuccess: close },
           )
         }
       >
+        {withOptions && <OptionFields category={l.category} errors={errors} fieldText={fieldText} value={preset ? { gauge_mm: null, width_mm: null, thickness_mm: null } : undefined} />}
         <div className="grid gap-4 sm:grid-cols-2">
+          {!preset && (
+          <>
           <Field id="br-brand" label={t("brand")}>
             <NativeSelect name="brand_id" defaultValue={options[0]?.id ?? ""}>
               <option value="">{t("genericBrand")}</option>
@@ -368,6 +358,8 @@ export function ProductLinesView({
           <Field id="br-trade" label={t("tradeName")} optional={tc("optional")} hint={t("tradeNameHintShort")} error={errors.trade_name ? t("tradeNameShort") : undefined}>
             <Input name="trade_name" maxLength={120} placeholder={t("tradeNamePh")} />
           </Field>
+          </>
+          )}
           {kind === "coverage" && (
             <Field id="br-size" label={t("packSizeIn", { unit })} error={fieldText(errors.pack_size)}>
               <NumberInput name="pack_size" defaultValue={l.unit === "kg" ? 20 : 18} suffix={unit} />
@@ -392,7 +384,7 @@ export function ProductLinesView({
         open
         onOpenChange={(v) => !v && setPackFor(null)}
         title={t("addPack")}
-        description={`${line.name} — ${brandName(brand)}`}
+        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")}`}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -431,7 +423,7 @@ export function ProductLinesView({
         open
         onOpenChange={(v) => !v && setPriceFor(null)}
         title={t("newPrice")}
-        description={`${line.name} — ${brandName(brand)} · ${pack.label ?? `${qn(pack.size)} ${unitLabel(line.unit)}`}`}
+        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")} · ${pack.label ?? `${qn(pack.size)} ${unitLabel(line.unit)}`}`}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -470,6 +462,23 @@ export function ProductLinesView({
         <Field id="pp-src" label={tCat("priceNote")} optional={tc("optional")}>
           <Input name="source" placeholder={t("priceSourcePh")} maxLength={500} />
         </Field>
+      </FormDialog>
+    );
+  }
+
+  // the option of a brand row (0.5 mm, 75 mm, 15 mm): changed in place
+  function optionForm({ line, brand }: { line: ProductLine; brand: LineBrand }) {
+    const close = () => (setOptionFor(null), setErrors({}));
+    return (
+      <FormDialog
+        open
+        onOpenChange={(v) => !v && close()}
+        title={t("optionTitle", { brand: brandName(brand), product: line.name })}
+        description={t("optionHint")}
+        pending={pending}
+        onSubmit={(fd) => run(actions && (() => actions.updateBrand({ id: brand.id, option: optionInput(line.category, fd) })), { onSuccess: close, onFieldErrors: setErrors })}
+      >
+        <OptionFields category={line.category} errors={errors} fieldText={fieldText} value={brand} />
       </FormDialog>
     );
   }
@@ -651,8 +660,23 @@ export function ProductLinesView({
                   return (
                     <li key={b.id} className="grid gap-2 px-5 py-3">
                       <div className="flex items-center justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <span className="text-[14px] font-bold">{brandName(b)}</span>
+                          {hasOptions(l.category) && (
+                            <button
+                              type="button"
+                              disabled={!canManage}
+                              onClick={() => setOptionFor({ line: l, brand: b })}
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-[12px] font-medium",
+                                hasOption(b) ? "bg-primary-soft text-primary" : "border border-dashed border-border text-muted-foreground hover:text-foreground",
+                              )}
+                              aria-label={t("optionTitle", { brand: brandName(b), product: l.name })}
+                              data-testid="brand-option"
+                            >
+                              {hasOption(b) ? specText(b).join(" · ") : t("optionAdd")}
+                            </button>
+                          )}
                           {b.trade_name ? (
                             <button
                               type="button"
@@ -734,6 +758,16 @@ export function ProductLinesView({
                             )}
                           </span>
                         ))}
+                        {canManage && hasOptions(l.category) && (
+                          <button
+                            type="button"
+                            onClick={() => setBrandFor({ line: l, brand: b })}
+                            className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1 text-[13px] text-muted-foreground hover:text-foreground"
+                            data-testid="add-option"
+                          >
+                            <Plus className="size-3.5" /> {t("addOption")}
+                          </button>
+                        )}
                         {canManage && kind === "coverage" && (
                           <button type="button" onClick={() => setPackFor({ line: l, brand: b })} className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1 text-[13px] text-muted-foreground hover:text-foreground">
                             <Plus className="size-3.5" /> {t("addPack")}
@@ -758,7 +792,7 @@ export function ProductLinesView({
                         onClick={() => run(actions && (() => actions.updateBrand({ id: b.id, is_active: true })))}
                         className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-0.5 hover:text-foreground"
                       >
-                        <Eye className="size-3.5" /> {t("showBrand", { brand: brandName(b) })}
+                        <Eye className="size-3.5" /> {t("showBrand", { brand: [brandName(b), ...specText(b)].join(" · ") })}
                       </button>
                     ))}
                 </div>
@@ -766,7 +800,7 @@ export function ProductLinesView({
 
               {canManage && l.id && (
                 <footer className="border-t border-border px-5 py-2.5">
-                  <Button variant="ghost" size="sm" onClick={() => setBrandFor(l)}>
+                  <Button variant="ghost" size="sm" onClick={() => setBrandFor({ line: l })}>
                     <Plus /> {t("addBrand")}
                   </Button>
                 </footer>
@@ -778,10 +812,64 @@ export function ProductLinesView({
 
       {lineDialog && lineForm()}
       {brandFor && brandForm(brandFor)}
+      {optionFor && optionForm(optionFor)}
       {packFor && packForm(packFor)}
       {priceFor && priceForm(priceFor)}
       {coverageFor && coverageForm(coverageFor)}
       {tradeFor && tradeForm(tradeFor)}
+    </div>
+  );
+}
+
+/** Materials whose brand rows carry an option (owner, Dec 2026): steel gauge (metal), web width (studs / tracks), board thickness. */
+export function hasOptions(category: ProductCategory): boolean {
+  return CATEGORY_SPEC[category].kind === "bar" || CATEGORY_SPEC[category].kind === "board";
+}
+
+/** The option fields as the server takes them ("" = none), only those the category has. */
+function optionInput(category: ProductCategory, fd: FormData) {
+  const kind = CATEGORY_SPEC[category].kind;
+  return {
+    gauge_mm: kind === "bar" ? str(fd, "gauge_mm") : "",
+    width_mm: category === "stud" || category === "track" ? str(fd, "width_mm") : "",
+    thickness_mm: kind === "board" ? str(fd, "thickness_mm") : "",
+  };
+}
+
+/** Steel gauge / width / board thickness of one brand row. */
+function OptionFields({
+  category,
+  errors,
+  fieldText,
+  value,
+}: {
+  category: ProductCategory;
+  errors: Record<string, string>;
+  fieldText: (k: string | undefined) => string | undefined;
+  value?: { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null };
+}) {
+  const t = useTranslations("engine");
+  const kind = CATEGORY_SPEC[category].kind;
+  return (
+    <div className="grid gap-3 rounded-2xl bg-surface-sunken/70 p-4">
+      <p className="text-[13px] text-muted-foreground">{t("optionFieldsHint")}</p>
+      <div className="field-row grid gap-4 sm:grid-cols-2">
+        {kind === "bar" && (
+          <Field id="op-gauge" label={t("gauge")} error={fieldText(errors.gauge_mm)}>
+            <NumberInput name="gauge_mm" defaultValue={value?.gauge_mm ?? ""} suffix="mm" />
+          </Field>
+        )}
+        {(category === "stud" || category === "track") && (
+          <Field id="op-width" label={t("profileWidth")} error={fieldText(errors.width_mm)}>
+            <NumberInput name="width_mm" defaultValue={value?.width_mm ?? ""} suffix="mm" />
+          </Field>
+        )}
+        {kind === "board" && (
+          <Field id="op-thick" label={t("thickness")} error={fieldText(errors.thickness_mm)}>
+            <NumberInput name="thickness_mm" defaultValue={value ? (value.thickness_mm ?? "") : 12.5} suffix="mm" />
+          </Field>
+        )}
+      </div>
     </div>
   );
 }

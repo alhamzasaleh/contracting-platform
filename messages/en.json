@@ -787,9 +787,9 @@
     "sqVatMissing": "Without his VAT number his prices are saved at 0 % VAT — and this quote carries VAT",
     "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit",
     "sqSpecSet": "«{line}» = {spec} (the spec is saved on it)",
-    "sqSpecNew": "＋ New material: {line} — {spec} · {brand}",
+    "sqSpecNew": "＋ New option under «{line}»: {spec} · {brand}",
     "sqSpecSetHint": "«{line}» has no spec on file — approving saves {spec} on it, and its prices become this spec's.",
-    "sqSpecNewHint": "A new material is added with «{line}»'s settings but {spec} — once, however many lines name it.",
+    "sqSpecNewHint": "A {spec} option is added under «{line}» itself (the same material, another thickness / size) — once, however many lines name it.",
     "sqSupplyOnly": "The supplier prices the hatch itself (supply); yours is supplied and fitted — check before approving.",
     "sqTradeLearn": "Keep «{name}» as this brand's name",
     "sqKnown": "Known",
@@ -998,14 +998,15 @@
     "vatAllProjects": "Closing a quarter needs access to every project — the owner closes it.",
     "vatBadDate": "The day received must be after the quarter ends and not after today.",
     "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first",
-    "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
+    "brandAlreadyActive": "This brand, in the same thickness / size, already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
     "partsTooBig": "The cut corner is bigger than the room — check the size",
     "stagesStarted": "Work has started on this project — its stages can't change",
     "stagesChanged": "The project stages changed — reload the page and try again",
     "stageNotesOpen": "A client's remark on a stage that would be removed is still open — answer it first",
     "reportRequired": "Write the report for the client first",
-    "stageNotComplete": "A stage is handed over only at 100% — send a report at the current progress instead"
+    "stageNotComplete": "A stage is handed over only at 100% — send a report at the current progress instead",
+    "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1412,7 +1413,14 @@
     "tradeNameShort": "At least 3 letters",
     "hiddenBrands": "Hidden brands:",
     "showBrand": "Show {brand}",
-    "showBrandShort": "Show"
+    "showBrandShort": "Show",
+    "addOptionTo": "Another thickness / size of {brand} — «{product}»",
+    "addOption": "Another thickness / size",
+    "optionTitle": "{brand} thickness in «{product}»",
+    "optionHint": "The same material and brand — each thickness or size has its own prices and suppliers.",
+    "optionAdd": "+ Thickness",
+    "optionFieldsHint": "The thickness or size this brand sells of this material. Leave empty if it doesn't matter.",
+    "optionsOnBrands": "Steel gauge, profile width and board thickness are set under each brand — one material, its thicknesses underneath."
   },
   "pricing": {
     "service": "Service",
@@ -1513,7 +1521,11 @@
     "widthMm": "{n} mm",
     "widthAny": "Any width",
     "problem_width": "«{product}» comes in more than one width — pick the client's profile width in the metal step",
-    "widthUnset": "No width on file"
+    "widthUnset": "No width on file",
+    "thickness": "Board thickness",
+    "thicknessMm": "{n} mm",
+    "thicknessAny": "Any thickness",
+    "problem_thickness": "«{product}» comes in more than one thickness — pick the client's board thickness"
   },
   "clients": {
     "contracts": "Contracts & projects",

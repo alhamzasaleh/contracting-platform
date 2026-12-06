@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSelection, EMPTY_QUANTITIES, priceSelection, stepGauges, stepWidths, STEPS, type PricingContext } from "@/lib/pricing";
+import { defaultSelection, EMPTY_QUANTITIES, priceSelection, stepGauges, stepThicknesses, stepWidths, STEPS, type PricingContext } from "@/lib/pricing";
 import { buildSnapshot, stepSpec } from "@/lib/quotes";
 import { seededProducts, seededRates } from "./helpers/seed";
 
@@ -185,5 +185,61 @@ describe("profile width: chosen in pricing", () => {
   it("the template keeps the chosen width", () => {
     const sel = defaultSelection("gypsum", c2.catalogue, { steps: { metal: { lineId: null, brand: null, coats: {}, on: true, widthMm: 75 } } });
     expect(sel.steps.metal.widthMm).toBe(75);
+  });
+});
+
+/**
+ * Owner, Dec 2026: «one material, its thicknesses underneath» — a board material holds 12.5 and
+ * 15 mm rows; pricing asks which one the client wants, never picks one silently.
+ */
+describe("board thickness: an option under the same material", () => {
+  const b15 = { ...board, id: "board-15", specs: { thicknessMm: 15, boardType: "normal" as const }, packs: board.packs.map((k) => ({ ...k, price: (k.price ?? 0) + 8 })) };
+  const cat = { products: [...products, b15], rates: seededRates() };
+  const ctx2: PricingContext = { ...ctx, catalogue: cat };
+  const step = STEPS.gypsum.find((s) => s.key === "board_normal")!;
+  const pick = (t: number | null) => {
+    const sel = defaultSelection("gypsum", cat);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 }, board_normal: { ...sel.steps.board_normal, thicknessMm: t } } };
+    return priceSelection(s, q, ctx2);
+  };
+  it("lists the thicknesses of the chosen material", () => {
+    expect(stepThicknesses(cat, step, board.lineId ?? null)).toEqual([12.5, 15]);
+    expect(stepThicknesses(ctx.catalogue, step, board.lineId ?? null)).toEqual([12.5]);
+  });
+  it("«any thickness» with two is a problem; choosing one prices that row", () => {
+    expect(pick(null).problems).toContainEqual(expect.objectContaining({ step: "board_normal", reason: "thickness" }));
+    const at15 = pick(15);
+    expect(at15.problems.some((p) => p.reason === "thickness")).toBe(false);
+    expect(at15.steps.find((x) => x.key === "board_normal")!.used[0].product?.id).toBe("board-15");
+    expect(pick(12.5).steps.find((x) => x.key === "board_normal")!.used[0].product?.id).toBe(board.id);
+  });
+  it("a thickness nobody sells leaves the board without a product (never another thickness)", () => {
+    expect(pick(9.5).steps.find((x) => x.key === "board_normal")!.used[0].product).toBeNull();
+  });
+  it("one thickness only: nothing to ask", () => {
+    const sel = defaultSelection("gypsum", ctx.catalogue);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
+    expect(priceSelection(s, q, ctx).problems.some((p) => p.reason === "thickness")).toBe(false);
+  });
+  it("the template keeps the chosen thickness, and the quote names it", () => {
+    const sel = defaultSelection("gypsum", cat, { steps: { board_normal: { lineId: board.lineId ?? null, brand: board.brand, coats: {}, on: true, thicknessMm: 15 } } });
+    expect(sel.steps.board_normal.thicknessMm).toBe(15);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
+    const snap = buildSnapshot(s, q, priceSelection(s, q, ctx2), { discountPercent: 0, method: "unit", estimated: false, vatPercent: 15, catalogue: cat });
+    expect(snap.clientView.included.find((i) => i.step === "board_normal")?.spec).toEqual({ thicknessMm: 15, boardType: "normal" });
+  });
+});
+
+describe("the purchase list names the board thickness bought", () => {
+  it("the row's own thickness, never the one in the material's name", () => {
+    const b15 = { ...board, id: "board-15", name: "لوح جبس عادي 12.5 مم", specs: { thicknessMm: 15, boardType: "normal" as const } };
+    const cat = { products: [...products.filter((p) => p.id !== board.id), b15], rates: seededRates() };
+    const c2: PricingContext = { ...ctx, catalogue: cat };
+    const sel = defaultSelection("gypsum", cat);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
+    const snap = buildSnapshot(s, q, priceSelection(s, q, c2), { discountPercent: 0, method: "unit", estimated: false, vatPercent: 15, catalogue: cat });
+    const item = snap.purchaseList.find((i) => i.productId === "board-15")!;
+    expect(item.label).toContain("سماكة 15 مم");
+    expect(item.label).not.toContain("12.5");
   });
 });

@@ -211,6 +211,15 @@ export const SAMPLE_LINES: ProductLine[] = SAMPLE_GROUPS.map((g) => {
       trade_name: p.id === "jotun-fenomastic" ? "Fenomastic" : null,
       is_active: p.is_active,
       packs: p.packs,
+      // one material, its options under the brand (owner, Dec 2026)
+      gauge_mm: p.role ? (SAMPLE_SPECS[p.role]?.gaugeMm ?? null) : null,
+      thickness_mm: p.role ? (SAMPLE_SPECS[p.role]?.thicknessMm ?? null) : null,
+      width_mm: null,
     })),
   };
-});
+}).map((l) =>
+  // the omega also comes in 0.4 mm from the same brand: a second option under one material
+  l.role === "omega" && l.brands[0]
+    ? { ...l, brands: [...l.brands, { ...l.brands[0], id: `${l.brands[0].id}-04`, gauge_mm: 0.4, packs: l.brands[0].packs.map((k) => ({ ...k, id: `${k.id}-04` })) }] }
+    : l,
+);

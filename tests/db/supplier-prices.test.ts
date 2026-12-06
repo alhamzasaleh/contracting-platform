@@ -90,11 +90,12 @@ describe("preferred supplier per pack", () => {
 });
 
 describe("technical specs on product lines", () => {
-  it("thickness, gauge, board type and sheet size are fields with sane limits", async () => {
-    await price("update public.equivalence_groups set gauge_mm = 0.5 where id = $1", [line]);
+  it("board type and sheet size are fields with sane limits (thickness and gauge are on the option)", async () => {
     await expectDenied(price("update public.equivalence_groups set board_type = 'glass' where id = $1", [line]));
     await expectDenied(price("update public.equivalence_groups set sheet_size = '120 x 240' where id = $1", [line]));
     await price("update public.equivalence_groups set sheet_size = '120x240', thickness_mm = 12.5, board_type = 'moisture' where id = $1", [line]);
+    const r = await asAdmin((q) => q<{ thickness_mm: string | null; board_type: string }>("select thickness_mm, board_type from public.equivalence_groups where id = $1", [line]));
+    expect(r.rows).toEqual([{ thickness_mm: null, board_type: "moisture" }]);
   });
 });
 
@@ -178,8 +179,12 @@ describe("review fixes", () => {
     expect(r.rows[0].blocked).toBe(false);
   });
 
-  it("board lines get their type and thickness on insert (also from the seed)", async () => {
-    const r = await as({ userId: owner }, async (q) => (await q<{ board_type: string; thickness_mm: string }>("insert into public.equivalence_groups (organization_id, role, name, category, purchase_unit) values ($1,'board_fire','لوح جبس مقاوم للحريق 15 مم','gypsum_board','sheet') returning board_type, thickness_mm", [org])).rows[0]);
-    expect(r).toEqual({ board_type: "fire", thickness_mm: "15.00" });
+  it("board lines get their type on insert, their rows the thickness named (also from the seed)", async () => {
+    const r = await as({ userId: owner }, async (q) => {
+      const g = (await q<{ id: string; board_type: string; thickness_mm: string | null }>("insert into public.equivalence_groups (organization_id, role, name, category, purchase_unit) values ($1,'board_fire','لوح جبس مقاوم للحريق 15 مم','gypsum_board','sheet') returning id, board_type, thickness_mm", [org])).rows[0];
+      const p = (await q<{ thickness_mm: string }>("insert into public.products (organization_id, equivalence_group_id, name, category, purchase_unit) values ($1,$2,'لوح حريق 15مم','gypsum_board','sheet') returning thickness_mm", [org, g.id])).rows[0];
+      return { board_type: g.board_type, line: g.thickness_mm, row: p.thickness_mm };
+    });
+    expect(r).toEqual({ board_type: "fire", line: null, row: "15.00" });
   });
 });

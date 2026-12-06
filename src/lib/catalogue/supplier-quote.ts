@@ -173,21 +173,33 @@ export type PackRef = {
   sizeMeasure?: "m" | "m2" | "kg" | "L" | "pcs" | null;
   /** the product line's unit (bar, sheet, L, kg, box…): a piece price fits a bar / a sheet */
   unit?: string | null;
+  /** the row's option (gauge / width / thickness — owner, Dec 2026: on the brand row) and the material's board type */
   specs?: { thickness_mm?: number | null; gauge_mm?: number | null; width_mm?: number | null; board_type?: string | null } | null;
   /** the product line's category (c_channel, stud, gypsum_board…): its specs are compared within it */
   category?: string | null;
 };
 /** what a line's spec says, read by the AI (gauge / width / board thickness and type) */
 export type ReadSpecs = { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null; board_type?: string | null };
+/** an option under a material (owner, Dec 2026: «one material — its thicknesses underneath»): gauge / width / board thickness */
+export type OptionSpecs = { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null };
+export const optionOf = (s: ReadSpecs | null | undefined): OptionSpecs => ({ gauge_mm: s?.gauge_mm ?? null, width_mm: s?.width_mm ?? null, thickness_mm: s?.thickness_mm ?? null });
+const optKey = (s: ReadSpecs | null | undefined) => {
+  const o = optionOf(s);
+  return `${o.gauge_mm ?? ""}|${o.width_mm ?? ""}|${o.thickness_mm ?? ""}`;
+};
+/** one option of one material: what a spec is compared with (its rows share it) */
+export const optionGroupKey = (groupId: string, s: ReadSpecs | null | undefined) => `${groupId}#${optKey(s)}`;
 /**
- * A material of a spec we don't have (owner, Dec 2026: «each client picks the thickness — it is
- * added»): the steel gauge / profile width / board thickness the supplier sells, as its own
- * material, copied from ours (`mode: "new"`); or, when our material has no spec yet, that spec set
- * on it (`mode: "set"`). Never a pack of a material with another spec.
+ * An option we don't have (owner, Dec 2026: «each client picks the thickness — it is added», then
+ * «one material, its thicknesses underneath»): the steel gauge / profile width / board thickness the
+ * supplier sells, as a new option of the same material (`mode: "new"`); or, when our option has no
+ * spec yet, that spec set on it (`mode: "set"`). Never a pack of another option.
  */
 export type SpecOffer = {
   mode: "new" | "set";
+  /** the material, and the option of it the offer starts from */
   baseGroupId: string;
+  baseOption: OptionSpecs;
   line: string;
   specs: ReadSpecs;
   /** the brand row it goes under (ours), or a brand we don't carry yet */
@@ -198,6 +210,7 @@ export type SpecOffer = {
 /** a pack size we don't stock yet, of a material we have: added (with its brand row when missing) only when the owner approves */
 export type NewPack = {
   groupId: string; line: string; productId: string | null; brandId: string | null; brand: string | null; size: number; unit: string;
+  /** the option its brand row is (a 0.5 mm row of that brand) — none = the plain row */ option?: OptionSpecs;
   /** its brand row already has a maker's name */ named?: boolean;
   /** a brand we don't carry yet (BLUE BIRD): added with the pack on approval */ newBrand?: string;
   /** the pack as bought, in metric units («لفة 18.3 م × 5 سم») */ label?: string;
@@ -521,10 +534,15 @@ export function cleanSpecs(read: ReadSpecs | null | undefined, category: string 
   return Object.keys(out).length ? out : null;
 }
 
-type SpecGroup = { id: string; line: string; category: string; specs: NonNullable<PackRef["specs"]> };
+/** one option of one material (its id = optionGroupKey) */
+type SpecGroup = { id: string; materialId: string; line: string; category: string; specs: NonNullable<PackRef["specs"]> };
+const groupKeyOf = (k: PackRef) => (k.groupId ? optionGroupKey(k.groupId, k.specs) : "");
 function specGroups(packs: readonly PackRef[]): Map<string, SpecGroup> {
   const out = new Map<string, SpecGroup>();
-  for (const k of packs) if (k.groupId && k.category && !out.has(k.groupId)) out.set(k.groupId, { id: k.groupId, line: k.line, category: k.category, specs: k.specs ?? {} });
+  for (const k of packs) {
+    const key = groupKeyOf(k);
+    if (k.groupId && k.category && !out.has(key)) out.set(key, { id: key, materialId: k.groupId, line: k.line, category: k.category, specs: k.specs ?? {} });
+  }
   return out;
 }
 /** same = every spec read is the material's; unset = the material lacks one (none differs); other = one differs */
@@ -554,7 +572,7 @@ function withSpecs(m: QuoteMatch, l: { ai?: AiSuggestion | null }, packs: readon
   const at = m.packId ? packs.find((k) => k.id === m.packId) : undefined;
   const idx = (i: number | null | undefined) => (i != null && Number.isInteger(i) && i >= 0 && i < packs.length ? packs[i] : undefined);
   const named = idx(l.ai?.ref) ?? idx(l.ai?.lineRef);
-  const groupId = at?.groupId ?? m.newPack?.groupId ?? (m.how === null ? named?.groupId : undefined);
+  const groupId = at ? groupKeyOf(at) : m.newPack ? optionGroupKey(m.newPack.groupId, m.newPack.option) : m.how === null && named ? groupKeyOf(named) : undefined;
   const group = groupId ? groups.get(groupId) : undefined;
   const hatch = (packId: string | null) => (packId && packs.find((k) => k.id === packId)?.category === "hatch" ? { supplyOnly: true as const } : {});
   // a name the owner confirmed for this supplier stands as he confirmed it
@@ -570,20 +588,20 @@ function withSpecs(m: QuoteMatch, l: { ai?: AiSuggestion | null }, packs: readon
   const brand = newBrand ?? (said.ours ? said.ours.name : (viaPick?.brand ?? null));
   const same = [...groups.values()].filter((g) => g.category === group.category && specFit(g, read) === "same");
   // the material of that spec exists: its pack of the same brand (the size we stock), else that brand added on it
-  const inGroup = (g: SpecGroup) => packs.filter((k) => k.groupId === g.id);
+  const inGroup = (g: SpecGroup) => packs.filter((k) => groupKeyOf(k) === g.id);
   const fits = same.flatMap((g) => inGroup(g).filter((k) => (k.brandId ?? null) === (newBrand ? null : brandId)));
   const wrong = new Set([...groups.values()].filter((g) => g.category === group.category && specFit(g, read) === "other").map((g) => g.id));
-  const choices = [...new Set([...fits.map((k) => k.id), ...m.choices.filter((id) => !wrong.has(packs.find((k) => k.id === id)?.groupId ?? ""))])];
+  const choices = [...new Set([...fits.map((k) => k.id), ...m.choices.filter((id) => { const k = packs.find((x) => x.id === id); return !k || !wrong.has(groupKeyOf(k)); })])];
   if (!newBrand && fits.length === 1) return { packId: fits[0].id, how: "guess", choices, ...hatch(fits[0].id) };
   if (same.length === 1 && !fits.length) {
     const ref = inGroup(same[0])[0];
-    if (ref) return { packId: null, how: null, choices, newPack: { groupId: same[0].id, line: same[0].line, productId: null, brandId: newBrand ? null : brandId, brand: newBrand ?? brand, ...(newBrand ? { newBrand } : {}), size: ref.size, unit: ref.unit ?? "" } };
+    if (ref) return { packId: null, how: null, choices, newPack: { groupId: same[0].materialId, option: optionOf(same[0].specs), line: same[0].line, productId: null, brandId: newBrand ? null : brandId, brand: newBrand ?? brand, ...(newBrand ? { newBrand } : {}), size: ref.size, unit: ref.unit ?? "" } };
   }
   if (same.length) return { packId: null, how: null, choices };
-  // none of ours has it: ours without that spec may take it, or it becomes its own material (a board type is never copied)
+  // none of ours has it: our option without that spec may take it, or it becomes a new option of the material (a board type is never copied)
   const typeDiffers = read.board_type != null && group.specs.board_type != null && group.specs.board_type !== read.board_type;
   const unset = [...groups.values()].filter((g) => g.category === group.category && specFit(g, read) === "unset");
-  const offer = (mode: SpecOffer["mode"], g: SpecGroup): SpecOffer => ({ mode, baseGroupId: g.id, line: g.line, specs: read, brandId: newBrand ? null : brandId, brand: newBrand ?? brand, ...(newBrand ? { newBrand } : {}) });
+  const offer = (mode: SpecOffer["mode"], g: SpecGroup): SpecOffer => ({ mode, baseGroupId: g.materialId, baseOption: optionOf(g.specs), line: g.line, specs: read, brandId: newBrand ? null : brandId, brand: newBrand ?? brand, ...(newBrand ? { newBrand } : {}) });
   const base = unset.find((g) => g.id === group.id) ?? unset[0] ?? (typeDiffers ? undefined : group);
   const specOffers = [...unset.map((g) => offer("set", g)), ...(base && !typeDiffers ? [offer("new", base)] : [])];
   return { packId: null, how: null, choices, ...(specOffers.length ? { specOffers } : {}) };
@@ -597,30 +615,16 @@ function withSpecs(m: QuoteMatch, l: { ai?: AiSuggestion | null }, packs: readon
 export function specDefaults(matches: readonly QuoteMatch[]): ("set" | "new" | null)[] {
   const key = (sp: ReadSpecs) => JSON.stringify(Object.entries(sp).sort());
   const perBase = new Map<string, Set<string>>();
-  for (const m of matches) for (const o of m.specOffers ?? []) if (o.mode === "set") perBase.set(o.baseGroupId, (perBase.get(o.baseGroupId) ?? new Set()).add(key(o.specs)));
+  const base = (o: SpecOffer) => optionGroupKey(o.baseGroupId, o.baseOption);
+  for (const m of matches) for (const o of m.specOffers ?? []) if (o.mode === "set") perBase.set(base(o), (perBase.get(base(o)) ?? new Set()).add(key(o.specs)));
   return matches.map((m) => {
     if (!m.specOffers?.length) return null;
     const set = m.specOffers.find((o) => o.mode === "set");
-    if (set && perBase.get(set.baseGroupId)?.size === 1) return "set";
+    if (set && perBase.get(base(set))?.size === 1) return "set";
     return m.specOffers.some((o) => o.mode === "new") ? "new" : "set";
   });
 }
 
-/** a new material's name: ours with its spec number replaced (12.5 → 15), else the spec added («قطاع C رئيسي — 0.5 مم») */
-export function specLineName(base: { name: string; specs: ReadSpecs | null | undefined }, read: ReadSpecs, text: { gauge: (n: string) => string; width: (n: string) => string; thickness: (n: string) => string }): string {
-  let name = base.name.trim();
-  const fmt = (n: number) => String(Math.round(n * 100) / 100);
-  const parts: string[] = [];
-  const swap = (have: number | null | undefined, want: number, label: string) => {
-    const old = have != null ? fmt(have) : null;
-    if (old && new RegExp(`(^|[^\\d.])${old.replace(".", "\\.")}(?![\\d.])`).test(name)) name = name.replace(new RegExp(`(^|[^\\d.])${old.replace(".", "\\.")}(?![\\d.])`), `$1${fmt(want)}`);
-    else parts.push(label);
-  };
-  if (read.width_mm != null) swap(base.specs?.width_mm, read.width_mm, text.width(fmt(read.width_mm)));
-  if (read.thickness_mm != null) swap(base.specs?.thickness_mm, read.thickness_mm, text.thickness(fmt(read.thickness_mm)));
-  if (read.gauge_mm != null) swap(base.specs?.gauge_mm, read.gauge_mm, text.gauge(fmt(read.gauge_mm)));
-  return [name, ...parts].join(" — ").slice(0, 160);
-}
 
 /**
  * The AI says which material a line is (`lineRef`) and the size it read; we stock that material but
@@ -652,15 +656,17 @@ function sameMaterial(ai: AiSuggestion | null | undefined, packs: readonly PackR
   }
   const label = cleanLabel(ai?.label);
   const extra = { ...(label ? { label } : {}), ...(sizeDiffers ? { sizeDiffers: true } : {}) };
-  if (newBrand) return { groupId: of.groupId, line: of.line, productId: null, brandId: null, brand: newBrand, newBrand, size: Math.round(size * 10_000) / 10_000, unit, ...extra };
+  if (newBrand) return { groupId: of.groupId, option: optionOf(of.specs), line: of.line, productId: null, brandId: null, brand: newBrand, newBrand, size: Math.round(size * 10_000) / 10_000, unit, ...extra };
   const named = via ? (via.brandId ? [{ id: via.brandId, name: via.brand ?? "" }] : []) : brands.filter((b) => brandWords(b.name).some((w) => brandKey.includes(w)));
   // a header naming a brand we don't have: never filed under a brandless row
   if (named.length > 1 || (named.length === 0 && headerUnknown)) return null;
   const brand = named[0] ?? null;
-  const rows = packs.filter((k) => k.groupId === of.groupId && (k.brandId ?? null) === (brand?.id ?? null));
+  // the same option of the material (a 0.5 mm row stays 0.5 mm)
+  const option = optionOf(of.specs);
+  const rows = packs.filter((k) => groupKeyOf(k) === groupKeyOf(of) && (k.brandId ?? null) === (brand?.id ?? null));
   const same = rows.find((k) => Math.abs(k.size - size) < 1e-6);
   if (same) return { packId: same.id };
-  return { groupId: of.groupId, line: of.line, productId: rows[0]?.productId ?? null, brandId: brand?.id ?? null, brand: brand?.name ?? null, size: Math.round(size * 10_000) / 10_000, unit, ...(rows[0]?.tradeName ? { named: true } : {}), ...extra };
+  return { groupId: of.groupId, option, line: of.line, productId: rows[0]?.productId ?? null, brandId: brand?.id ?? null, brand: brand?.name ?? null, size: Math.round(size * 10_000) / 10_000, unit, ...(rows[0]?.tradeName ? { named: true } : {}), ...extra };
 }
 
 /**
@@ -698,48 +704,52 @@ export function cleanQuoteDraft(d: SupplierQuoteDraft): SupplierQuoteDraft {
   return { ...d, quote_date: quote, valid_until: valid, lines: kept.map((i) => d.lines[i]), unclear_fields: unclear };
 }
 
-/** a spec line's choice as the review sends it */
-export type SpecChoice = { mode: "set" | "new"; baseGroupId: string; specs: ReadSpecs };
-type PlanGroup = { id: string; category: string | null; specs: ReadSpecs };
-/** what each spec line becomes on approval: our material taking the spec, an existing material of that spec, or a new one */
-export type SpecPlan = { kind: "set"; groupId: string } | { kind: "existing"; groupId: string } | { kind: "new"; baseGroupId: string; key: string };
+/** a spec line's choice as the review sends it: the material, the option it starts from, the specs read */
+export type SpecChoice = { mode: "set" | "new"; baseGroupId: string; baseOption: OptionSpecs; specs: ReadSpecs };
+/** one option of one material as it is now: the material's id, its category, the option's specs + the material's board type */
+type PlanGroup = { materialId: string; category: string | null; specs: ReadSpecs };
+/** what each spec line becomes on approval: our option taking the spec («set»), or a pack of that option of the material (it exists, or is added) */
+export type SpecPlan =
+  | { kind: "set"; groupId: string; option: OptionSpecs; specs: ReadSpecs }
+  | { kind: "existing" | "new"; groupId: string; option: OptionSpecs; key: string };
 
 const specKey = (s: ReadSpecs) => JSON.stringify((["board_type", "gauge_mm", "thickness_mm", "width_mm"] as const).map((k) => s[k] ?? null));
 
 /**
- * The approval plan for the lines that name a spec (owner, Dec 2026: «each thickness its own
- * material, never a duplicate»): «set» fills only what our material lacks — two different specs on
- * one material, or a spec it already has otherwise, are refused; «new» reuses a material of exactly
- * that spec (one already there, or one another line sets), and several lines of one new spec share
- * one new material. Specs that mean nothing for the category are refused.
+ * The approval plan for the lines that name a spec (owner, Dec 2026: «one material, its thicknesses
+ * underneath, never a duplicate»): «set» fills only what our option lacks — two different specs on
+ * one option, or a spec it already has otherwise, are refused; «new» is the option of exactly that
+ * spec under the same material (one already there, or one another line sets / adds). Specs that mean
+ * nothing for the category are refused.
  */
 export function planSpecLines(choices: readonly (SpecChoice | null)[], groups: readonly PlanGroup[]): { plans: (SpecPlan | null)[] } | { error: "invalid" | "specTwice" } {
-  const byId = new Map(groups.map((g) => [g.id, g]));
-  const after = new Map(groups.map((g) => [g.id, { ...g, specs: { ...g.specs } }]));
+  const keyOf = (g: { materialId: string; specs: ReadSpecs }) => optionGroupKey(g.materialId, g.specs);
+  const byId = new Map(groups.map((g) => [keyOf(g), g]));
+  const after = new Map(groups.map((g) => [keyOf(g), { ...g, specs: { ...g.specs } }]));
   const setOn = new Map<string, string>();
   for (const c of choices) {
     if (!c) continue;
-    const base = byId.get(c.baseGroupId);
+    const base = byId.get(optionGroupKey(c.baseGroupId, c.baseOption));
     if (!base?.category) return { error: "invalid" };
     const clean = cleanSpecs(c.specs, base.category);
     if (!clean || specKey(clean) !== specKey(c.specs)) return { error: "invalid" };
     if (c.mode !== "set") continue;
-    const fit = specFit({ id: base.id, line: "", category: base.category, specs: base.specs as NonNullable<PackRef["specs"]> }, clean);
+    const fit = specFit({ id: "", materialId: base.materialId, line: "", category: base.category, specs: base.specs as NonNullable<PackRef["specs"]> }, clean);
     if (fit === "other") return { error: "invalid" };
-    const prev = setOn.get(base.id);
+    const k = keyOf(base);
+    const prev = setOn.get(k);
     if (prev && prev !== specKey(clean)) return { error: "specTwice" };
-    setOn.set(base.id, specKey(clean));
-    Object.assign(after.get(base.id)!.specs, clean);
+    setOn.set(k, specKey(clean));
+    Object.assign(after.get(k)!.specs, clean);
   }
   const plans = choices.map((c): SpecPlan | null => {
     if (!c) return null;
-    if (c.mode === "set") return { kind: "set", groupId: c.baseGroupId };
-    const base = byId.get(c.baseGroupId)!;
-    // the new material = ours with the spec read over it (a 15 mm board stays a normal board)
+    const base = byId.get(optionGroupKey(c.baseGroupId, c.baseOption))!;
+    // the option wanted = ours with the spec read over it (a 15 mm board stays a normal board)
     const want: ReadSpecs = { ...Object.fromEntries(Object.entries(base.specs).filter(([, v]) => v != null)), ...c.specs };
-    const key = specKey(want);
-    const have = [...after.values()].find((g) => g.category === base.category && specKey(g.specs) === key);
-    return have ? { kind: "existing", groupId: have.id } : { kind: "new", baseGroupId: base.id, key: `${base.category}:${key}` };
+    if (c.mode === "set") return { kind: "set", groupId: base.materialId, option: optionOf(base.specs), specs: c.specs };
+    const have = [...after.values()].find((g) => g.materialId === base.materialId && specKey(g.specs) === specKey(want));
+    return { kind: have ? "existing" : "new", groupId: base.materialId, option: optionOf(want), key: optionGroupKey(base.materialId, want) };
   });
   return { plans };
 }

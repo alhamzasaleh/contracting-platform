@@ -173,11 +173,13 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
  * with catalogue.view (the form's product picker), the active catalogue products — names, units,
  * pack sizes and specs only, never a price.
  */
+const num = (v: unknown) => (v == null ? null : Number(v));
+
 export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProducts: boolean): Promise<{ items: InvoiceStockRef[]; products: InvoiceProductRef[] }> {
   const [items, products, groups, brands, packs] = await Promise.all([
     loadStockItems(supabase, orgId),
-    withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit, trade_name").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
-    withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, width_mm, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit, trade_name, gauge_mm, width_mm, thickness_mm").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("brands").select("id, name").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("product_packs").select("product_id, size").eq("organization_id", orgId)) : Promise.resolve([]),
   ]);
@@ -192,7 +194,8 @@ export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProduct
       return {
         id: p.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, tradeName: p.trade_name ?? null,
         unit: g?.purchase_unit ?? p.purchase_unit ?? null, packs: (sizes.get(p.id) ?? []).sort((a, b) => b - a),
-        specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, width_mm: g.width_mm ?? null, board_type: g.board_type ?? null } : null,
+        // the option is the row's (owner, Dec 2026), the board type the material's
+        specs: { thickness_mm: num(p.thickness_mm), gauge_mm: num(p.gauge_mm), width_mm: num(p.width_mm), board_type: g?.board_type ?? null },
       };
     }),
   };

@@ -94,6 +94,8 @@ const hist = (id: string, pack_id: string, supplier_id: string | null, gross: nu
   created_at: `${since}T10:00:00Z`,
 });
 
+const NO_OPTION = { gauge_mm: null, width_mm: null, thickness_mm: null };
+
 export const SAMPLE_PRICE_HISTORY: PriceHistoryRow[] = [
   hist("h1", "k-j18", "sp1", 185, "2026-11-20", "invoice", "PO-2026-014"),
   { ...hist("h2", "k-j18", "sp2", 176, "2026-11-12", "supplier_quote"), valid_until: "2026-11-26" },
@@ -107,7 +109,7 @@ export const SAMPLE_PRICE_HISTORY: PriceHistoryRow[] = [
 ];
 
 export const SAMPLE_MATERIAL_PAGE: MaterialPageData = {
-  line: { ...LINE, number: "MT-2026-004", thickness_mm: null, gauge_mm: null, board_type: null, sheet_size: null },
+  line: { ...LINE, number: "MT-2026-004", board_type: null, sheet_size: null },
   history: SAMPLE_PRICE_HISTORY,
   suppliers: SUP,
   canManage: true,
@@ -136,13 +138,12 @@ export const SAMPLE_BOARD_PAGE: MaterialPageData = {
         brand: "كناوف Knauf",
         name: "لوح مقاوم للرطوبة",
         coverage_per_unit: null,
+        thickness_mm: 12.5,
         is_active: true,
         packs: [pack("k-km", 1, "لوح", [price("sp2", 30, "2026-11-10"), price("sp3", 31.5, "2026-11-01")], null)],
       },
     ],
     number: "MT-2026-011",
-    thickness_mm: 12.5,
-    gauge_mm: null,
     board_type: "moisture",
     sheet_size: "120x240",
   },
@@ -204,8 +205,8 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
       how: null,
       choices: [],
       specOffers: [
-        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
-        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
+        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
+        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
       ],
     },
     {
@@ -213,8 +214,8 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
       how: null,
       choices: [],
       specOffers: [
-        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
-        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
+        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
+        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
       ],
     },
   ],

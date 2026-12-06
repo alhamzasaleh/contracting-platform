@@ -33,7 +33,7 @@ export type MaterialActions = {
   updateBrand?: Act;
 };
 
-/** The spec chips of a product line: board thickness / type / sheet size, metal gauge, bar length. */
+/** The spec chips of a product line (board type / sheet size, bar length) or of a brand row's option (thickness, gauge, width). */
 export function useSpecText() {
   const t = useTranslations("catalogue");
   const { fmt } = useFormatter();
@@ -102,7 +102,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         open
         onOpenChange={(v) => !v && (setAdding(null), setErrors({}))}
         title={t("addSupplierPrice")}
-        description={`${line.name} — ${brandName(brand)} · ${packLabel(pack)}`}
+        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")} · ${packLabel(pack)}`}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -212,6 +212,12 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex min-w-0 flex-wrap items-center gap-2">
               {brandName(b)}
+              {/* its option (one material, its thicknesses underneath — owner, Dec 2026) */}
+              {specText(b).map((x) => (
+                <Badge key={x} tone="primary" data-testid="material-option">
+                  {x}
+                </Badge>
+              ))}
               {b.trade_name ? (
                 <button
                   type="button"

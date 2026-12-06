@@ -34,6 +34,7 @@ import {
   stepIncluded,
   stepLines,
   stepGauges,
+  stepThicknesses,
   stepWidths,
   WIDTH_UNSET,
   type Labour,
@@ -227,6 +228,7 @@ export function PricingView({
     const brands = stepBrands(c, s, choice.lineId);
     const gauges = s.brandOnly ? stepGauges(c, s) : [];
     const widths = s.brandOnly ? stepWidths(c, s, { unset: true }) : [];
+    const thicknesses = stepThicknesses(c, s, choice.lineId);
     const problems = outcome.problems.filter((p) => p.step === s.key);
     const off = s.toggle
       ? !choice.on
@@ -263,7 +265,7 @@ export function PricingView({
           <NativeSelect
             aria-label={t("product")}
             value={choice.lineId ?? ""}
-            onChange={(e) => setStep(s.key, { lineId: e.target.value || null })}
+            onChange={(e) => setStep(s.key, { lineId: e.target.value || null, thicknessMm: null })}
             className={cn(
               "h-10 text-[14px]",
               changed(choice.lineId, tplChoice.lineId) && "border-warning",
@@ -320,6 +322,20 @@ export function PricingView({
               render={(w) => (w === "" ? t("widthAny") : Number(w) === WIDTH_UNSET ? t("widthUnset") : t("widthMm", { n: fmt.number(Number(w), Number.isInteger(Number(w)) ? 0 : 1) }))}
               onChange={(w) => setStep(s.key, { widthMm: w === "" ? null : Number(w) })}
               modified={changed(choice.widthMm ?? null, tplChoice.widthMm ?? null)}
+            />
+          </div>
+        )}
+
+        {!off && thicknesses.length > 0 && (thicknesses.length > 1 || choice.thicknessMm != null) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-14 shrink-0 text-[12px] text-muted-foreground">{t("thickness")}</span>
+            <Chips
+              label={t("thickness")}
+              value={choice.thicknessMm == null ? "" : String(choice.thicknessMm)}
+              options={["", ...thicknesses.map(String)]}
+              render={(v) => (v === "" ? t("thicknessAny") : t("thicknessMm", { n: fmt.number(Number(v), Number.isInteger(Number(v)) ? 0 : 1) }))}
+              onChange={(v) => setStep(s.key, { thicknessMm: v === "" ? null : Number(v) })}
+              modified={changed(choice.thicknessMm ?? null, tplChoice.thicknessMm ?? null)}
             />
           </div>
         )}

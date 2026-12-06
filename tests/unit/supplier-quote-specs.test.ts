@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchQuoteLines, specDefaults, specLineName, type AiSuggestion, type PackRef } from "@/lib/catalogue/supplier-quote";
+import { matchQuoteLines, specDefaults, type AiSuggestion, type PackRef } from "@/lib/catalogue/supplier-quote";
 
 /**
  * Owner report (Dec 2026): two gypsum suppliers' quotes (Q20261129-8684 «نقطة الاستواء», ARTAL1498)
@@ -101,15 +101,6 @@ describe("a box of another count, a single piece", () => {
   it("one anchor at 2.50 is never the price of our box of 100", () => {
     const [m] = run([{ description: "بلاستك فيشر Fisher 6MM", unit: "حبة", ai: ai("anchors") }]);
     expect(m.packId).toBeNull();
-  });
-});
-
-describe("a new material's name", () => {
-  const text = { gauge: (n: string) => `${n} مم`, width: (n: string) => `عرض ${n} مم`, thickness: (n: string) => `${n} مم` };
-  it("adds the spec, or replaces ours in the name", () => {
-    expect(specLineName({ name: "قطاع C رئيسي", specs: {} }, { gauge_mm: 0.5 }, text)).toBe("قطاع C رئيسي — 0.5 مم");
-    expect(specLineName({ name: "قائم (ستد)", specs: {} }, { gauge_mm: 0.6, width_mm: 75 }, text)).toBe("قائم (ستد) — عرض 75 مم — 0.6 مم");
-    expect(specLineName({ name: "لوح جبس عادي 12.5 مم", specs: { thickness_mm: 12.5 } }, { thickness_mm: 15 }, text)).toBe("لوح جبس عادي 15 مم");
   });
 });
 

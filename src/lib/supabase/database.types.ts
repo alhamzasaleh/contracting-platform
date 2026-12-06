@@ -303,13 +303,12 @@ export type EquivalenceGroupRow = OrgRow & Upd & {
   area_m2: number | null;
   colour_specific: boolean;
   waste_percent: number | null;
-  /** technical specs (owner, Nov 2026): each thickness / size is its own line */
-  thickness_mm?: number | null;
-  gauge_mm?: number | null;
-  /** studs / tracks: web width (owner, Dec 2026) */
-  width_mm?: number | null;
+  /** the board type (normal / moisture / fire) and sheet size stay the material's; gauge / width /
+   *  thickness are the option's (products, Dec 2026) */
   board_type?: "normal" | "moisture" | "fire" | null;
   sheet_size?: string | null;
+  /** MT numbers of materials merged into this one (old links still open) */
+  former_numbers?: string[];
 };
 export type ProductRow = OrgRow & Upd & {
   brand_id: string | null;
@@ -336,6 +335,11 @@ export type ProductRow = OrgRow & Upd & {
   coverage_per_unit: number | null;
   /** the maker's own name for this material (NEWTEX…) */
   trade_name: string | null;
+  /** the option (owner, Dec 2026: one material, its thicknesses underneath): steel gauge (bars),
+   *  web width (studs / tracks), board thickness — null = none on file */
+  gauge_mm?: number | null;
+  width_mm?: number | null;
+  thickness_mm?: number | null;
 };
 export type ProductPackRow = OrgRow & { product_id: string; size: number; label: string | null };
 export type PriceSourceKind = "manual" | "invoice" | "supplier_quote";

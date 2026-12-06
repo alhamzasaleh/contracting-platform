@@ -16,8 +16,9 @@ import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
-import { aliasKey, brandWords, catalogueForAi, cleanBrandName, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, planSpecLines, specLineName, type ReadSpecs, type SpecPlan, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { aliasKey, brandWords, catalogueForAi, cleanBrandName, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, optionGroupKey, optionOf, planSpecLines, type OptionSpecs, type ReadSpecs, type SpecPlan, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { nameKey } from "@/lib/purchases";
+import { optionKey } from "@/lib/catalogue/product-lines";
 
 /** Server actions for the pricing-engine catalogue (Appendix A). */
 
@@ -46,6 +47,11 @@ function done(): ActionResult {
 }
 
 const id = z.uuid();
+const numOpt = (r: { gauge_mm?: unknown; width_mm?: unknown; thickness_mm?: unknown }) => ({
+  gauge_mm: r.gauge_mm == null ? null : Number(r.gauge_mm),
+  width_mm: r.width_mm == null ? null : Number(r.width_mm),
+  thickness_mm: r.thickness_mm == null ? null : Number(r.thickness_mm),
+});
 const optionalId = z.preprocess((v) => (v === "" || v === undefined ? null : v), id.nullable());
 
 export async function seedPricingEngine(): Promise<ActionResult> {
@@ -184,10 +190,7 @@ const lineSchema = z
     colour_specific: z.boolean(),
     waste_percent: optionalNum({ min: 0, max: 100 }),
     role: z.string().regex(/^[a-z0-9_]{2,40}$/).nullable().optional(),
-    // technical specs (owner, Nov 2026): each thickness / size is its own product line
-    thickness_mm: optionalNum({ min: 0.1, max: 100 }).optional(),
-    gauge_mm: optionalNum({ min: 0.1, max: 10 }).optional(),
-    width_mm: optionalNum({ min: 10, max: 300 }).optional(),
+    // the material's own specs: board type and sheet size (gauge / width / thickness are its options — the brand rows)
     board_type: z.enum(["normal", "moisture", "fire"]).nullable().optional(),
     sheet_size: z.string().regex(/^[0-9]{2,3}x[0-9]{2,3}$/).nullable().optional(),
   })
@@ -216,10 +219,7 @@ export async function saveLine(input: unknown): Promise<ActionResult> {
     area_m2: kind === "board" ? v.area_m2 : null,
     colour_specific: kind === "coverage" ? v.colour_specific : false,
     waste_percent: v.waste_percent,
-    // a spec only where it means something: board thickness / type / size for boards, gauge for metal
-    ...(v.thickness_mm !== undefined ? { thickness_mm: kind === "board" ? v.thickness_mm : null } : {}),
-    ...(v.gauge_mm !== undefined ? { gauge_mm: kind === "bar" ? v.gauge_mm : null } : {}),
-    ...(v.width_mm !== undefined ? { width_mm: v.category === "stud" || v.category === "track" ? v.width_mm : null } : {}),
+    // a spec only where it means something: board type / size for boards
     ...(v.board_type !== undefined ? { board_type: kind === "board" ? v.board_type : null } : {}),
     ...(v.sheet_size !== undefined ? { sheet_size: kind === "board" ? v.sheet_size : null } : {}),
   };
@@ -238,6 +238,23 @@ export async function saveLine(input: unknown): Promise<ActionResult> {
   return dbError(error) ?? done();
 }
 
+/** The option a brand row is (owner, Dec 2026: one material, its thicknesses underneath). */
+const OPTION_FIELDS = {
+  gauge_mm: optionalNum({ min: 0.1, max: 10 }).optional(),
+  width_mm: optionalNum({ min: 10, max: 300 }).optional(),
+  thickness_mm: optionalNum({ min: 0.1, max: 100 }).optional(),
+};
+
+/** Only the specs that mean something for the material (gauge for bars, width for studs / tracks, thickness for boards). */
+function optionOfCategory(category: ProductCategory, v: { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null }) {
+  const kind = CATEGORY_SPEC[category].kind;
+  return {
+    gauge_mm: kind === "bar" ? (v.gauge_mm ?? null) : null,
+    width_mm: category === "stud" || category === "track" ? (v.width_mm ?? null) : null,
+    thickness_mm: kind === "board" ? (v.thickness_mm ?? null) : null,
+  };
+}
+
 const addBrandSchema = z
   .object({
     line_id: id,
@@ -249,10 +266,11 @@ const addBrandSchema = z
     supplier_id: optionalId,
     coverage_per_unit: optionalNum({ min: 0.0001, max: 100000 }),
     trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 3, "min").transform((v) => v || null).optional(),
+    ...OPTION_FIELDS,
   })
   .strict();
 
-/** Adds a brand under a product, with its first pack size and price. */
+/** Adds a brand (or another option of a brand: 0.5 mm next to its 0.6 mm) under a product, with its first pack size and price. */
 export async function addBrandToLine(input: unknown): Promise<ActionResult> {
   const ctx = await authorize("catalogue.manage");
   if (!isCtx(ctx)) return ctx;
@@ -280,12 +298,18 @@ export async function addBrandToLine(input: unknown): Promise<ActionResult> {
     }
   }
 
+  // one row per brand and option: a hidden one comes back with «إظهار», never a second copy
+  const option = optionOfCategory(line.category, v);
+  const { data: same } = await ctx.supabase.from("products").select("id, brand_id, gauge_mm, width_mm, thickness_mm").eq("organization_id", ctx.orgId).eq("equivalence_group_id", line.id);
+  if ((same ?? []).some((r) => r.brand_id === (brandId ?? null) && optionKey(numOpt(r)) === optionKey(option))) return { ok: false, error: "brandOptionExists" };
+
   const { data: product, error } = await ctx.supabase
     .from("products")
     .insert({
       organization_id: ctx.orgId,
       equivalence_group_id: line.id,
       brand_id: brandId,
+      ...option,
       name: line.name,
       category: line.category,
       purchase_unit: line.purchase_unit ?? spec.unit,
@@ -325,6 +349,8 @@ const brandEditSchema = z
     line_id: id.optional(),
     /** the maker's own name for this material; "" = none */
     trade_name: z.string().trim().max(120).refine((v) => v === "" || v.length >= 3, "min").transform((v) => v || null).optional(),
+    /** its option (sent together: all three, "" = none) */
+    option: z.object(OPTION_FIELDS).strict().optional(),
   })
   .strict();
 
@@ -334,8 +360,18 @@ export async function updateBrandRow(input: unknown): Promise<ActionResult> {
   if (!isCtx(ctx)) return ctx;
   const parsed = brandEditSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const { id: productId, line_id, ...rest } = parsed.data;
+  const { id: productId, line_id, option, ...rest } = parsed.data;
   const patch: Partial<ProductRow> = { ...rest };
+  if (option) {
+    const { data: row } = await ctx.supabase.from("products").select("id, category, brand_id, equivalence_group_id").eq("id", productId).eq("organization_id", ctx.orgId).maybeSingle();
+    if (!row) return { ok: false, error: "invalid" };
+    const next = optionOfCategory(row.category, option);
+    if (row.equivalence_group_id) {
+      const { data: same } = await ctx.supabase.from("products").select("id, brand_id, gauge_mm, width_mm, thickness_mm").eq("organization_id", ctx.orgId).eq("equivalence_group_id", row.equivalence_group_id).neq("id", row.id);
+      if ((same ?? []).some((r) => r.brand_id === row.brand_id && optionKey(numOpt(r)) === optionKey(next))) return { ok: false, error: "brandOptionExists" };
+    }
+    Object.assign(patch, next);
+  }
   if (line_id) {
     const { data: line } = await ctx.supabase.from("equivalence_groups").select("id, category, name").eq("id", line_id).eq("organization_id", ctx.orgId).maybeSingle();
     if (!line) return { ok: false, error: "invalid" };
@@ -707,8 +743,8 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
   const [{ data: packs }, { data: products }, { data: groups }, { data: brands }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size, label").eq("organization_id", orgId),
     // only products under a product line — the review's pick list holds exactly these
-    supabase.from("products").select("id, name, equivalence_group_id, brand_id, purchase_unit, trade_name").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
-    supabase.from("equivalence_groups").select("id, name, category, purchase_unit, thickness_mm, gauge_mm, width_mm, board_type").eq("organization_id", orgId),
+    supabase.from("products").select("id, name, equivalence_group_id, brand_id, purchase_unit, trade_name, gauge_mm, width_mm, thickness_mm").eq("organization_id", orgId).not("equivalence_group_id", "is", null),
+    supabase.from("equivalence_groups").select("id, name, category, purchase_unit, board_type").eq("organization_id", orgId),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
   const product = new Map((products ?? []).map((p) => [p.id, p]));
@@ -725,7 +761,8 @@ async function loadPackRefs(supabase: Awaited<ReturnType<typeof createClient>>, 
       freeSize: !!g?.category && CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]?.kind === "coverage",
       sizeMeasure: g?.category ? fixedSizeMeasure(CATEGORY_SPEC[g.category as keyof typeof CATEGORY_SPEC]) : null,
       unit: g?.purchase_unit ?? p.purchase_unit ?? null,
-      specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, width_mm: g.width_mm ?? null, board_type: g.board_type ?? null } : null,
+      // the option is the row's (owner, Dec 2026: one material, its thicknesses underneath); the board type the material's
+      specs: g ? { ...numOpt(p), board_type: g.board_type ?? null } : null,
       category: g?.category ?? null,
     }];
   });
@@ -773,16 +810,32 @@ const quoteApplySchema = z
                 size: z.number().positive().max(100_000),
                 /** the pack as bought, in metric units («لفة 18.3 م × 5 سم») */
                 label: z.string().trim().min(1).max(40).nullable().optional(),
+                /** the option its brand row is (none = the plain row) */
+                option: z
+                  .object({
+                    gauge_mm: z.number().min(0.1).max(10).nullable(),
+                    width_mm: z.number().min(10).max(300).nullable(),
+                    thickness_mm: z.number().min(0.1).max(100).nullable(),
+                  })
+                  .strict()
+                  .optional(),
               })
               .strict()
               .refine((n) => !(n.brand_id && n.new_brand))
               .nullable()
               .optional(),
-            /** a gauge / width / thickness we don't have (owner, Dec 2026): set on our material that lacks it, or a material of its own */
+            /** a gauge / width / thickness we don't have (owner, Dec 2026): set on our option that lacks it, or a new option of the material */
             spec: z
               .object({
                 mode: z.enum(["set", "new"]),
                 base_group_id: z.uuid(),
+                base_option: z
+                  .object({
+                    gauge_mm: z.number().min(0.1).max(10).nullable(),
+                    width_mm: z.number().min(10).max(300).nullable(),
+                    thickness_mm: z.number().min(0.1).max(100).nullable(),
+                  })
+                  .strict(),
                 gauge_mm: z.number().min(0.2).max(2).nullable().optional(),
                 width_mm: z.number().min(20).max(200).nullable().optional(),
                 thickness_mm: z.number().min(6).max(30).nullable().optional(),
@@ -840,13 +893,27 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   // lines naming a spec: which material each becomes, checked against every material of those categories
   let specPlans: (SpecPlan | null)[] = v.lines.map(() => null);
   const specLines = v.lines.some((l) => l.spec);
-  const { data: catGroups } = specLines
-    ? await ctx.supabase.from("equivalence_groups").select("id, name, category, thickness_mm, gauge_mm, width_mm, board_type").eq("organization_id", ctx.orgId).in("category", [...new Set((groupRows ?? []).map((g) => g.category).filter((c): c is ProductCategory => !!c))])
-    : { data: [] as { id: string; name: string; category: string | null; thickness_mm: number | null; gauge_mm: number | null; width_mm: number | null; board_type: string | null }[] };
+  // every option of the materials of those categories (rows: their option; materials: their board type)
+  const cats = [...new Set((groupRows ?? []).map((g) => g.category).filter((c): c is ProductCategory => !!c))];
+  const [{ data: catGroups }, { data: catRows }] = specLines
+    ? await Promise.all([
+        ctx.supabase.from("equivalence_groups").select("id, category, board_type").eq("organization_id", ctx.orgId).in("category", cats),
+        ctx.supabase.from("products").select("equivalence_group_id, gauge_mm, width_mm, thickness_mm").eq("organization_id", ctx.orgId).in("category", cats).not("equivalence_group_id", "is", null),
+      ])
+    : [{ data: [] as { id: string; category: string | null; board_type: string | null }[] }, { data: [] as { equivalence_group_id: string | null; gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null }[] }];
   if (specLines) {
+    const material = new Map((catGroups ?? []).map((g) => [g.id, g]));
+    const options = [
+      // a material with no row yet still counts (its plain option)
+      ...(catGroups ?? []).map((g) => ({ materialId: g.id, category: g.category, specs: { gauge_mm: null, width_mm: null, thickness_mm: null, board_type: g.board_type } })),
+      ...(catRows ?? []).flatMap((r) => {
+        const g = r.equivalence_group_id ? material.get(r.equivalence_group_id) : undefined;
+        return g ? [{ materialId: g.id, category: g.category, specs: { ...numOpt(r), board_type: g.board_type } }] : [];
+      }),
+    ];
     const planned = planSpecLines(
-      v.lines.map((l) => (l.spec ? { mode: l.spec.mode, baseGroupId: l.spec.base_group_id, specs: specOf(l.spec) } : null)),
-      (catGroups ?? []).map((g) => ({ id: g.id, category: g.category, specs: { gauge_mm: g.gauge_mm == null ? null : Number(g.gauge_mm), width_mm: g.width_mm == null ? null : Number(g.width_mm), thickness_mm: g.thickness_mm == null ? null : Number(g.thickness_mm), board_type: g.board_type } })),
+      v.lines.map((l) => (l.spec ? { mode: l.spec.mode, baseGroupId: l.spec.base_group_id, baseOption: l.spec.base_option, specs: specOf(l.spec) } : null)),
+      options,
     );
     if ("error" in planned) return { ok: false, error: planned.error === "specTwice" ? "quoteSpecTwice" : "invalid" };
     specPlans = planned.plans;
@@ -856,7 +923,7 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
   const specLineKey = (l: (typeof v.lines)[number], i: number) => {
     const p = specPlans[i]!;
     const brand = l.spec!.brand_id ?? (l.spec!.new_brand ? `new:${nameKey(l.spec!.new_brand)}` : "");
-    return `spec:${p.kind === "new" ? p.key : p.groupId}:${brand}`;
+    return `spec:${p.kind === "set" ? optionGroupKey(p.groupId, { ...p.option, ...p.specs }) : p.key}:${brand}`;
   };
   const keys = v.lines.map((l, i) => l.pack_id ?? (l.spec ? specLineKey(l, i) : `new:${newKey(l.new_pack!)}`));
   if (new Set(keys).size !== keys.length) return { ok: false, error: "quotePackTwice" };
@@ -878,56 +945,58 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
     packOf.set(newKey(l.new_pack), r.packId);
     productOf.set(r.packId, r.productId);
   }
-  const specWrites: { groupId: string; specs: ReadSpecs }[] = [];
-  // spec lines: the spec set on our material, or the material of that spec made once, then its brand's pack
-  if (specLines) {
-    const tc = await getTranslations({ locale: "ar", namespace: "catalogue" });
-    const made = new Map<string, string>();
-    const setDone = new Set<string>();
-    specWrites.length = 0;
-    for (const [i, l] of v.lines.entries()) {
-      const plan = specPlans[i];
-      if (!plan || !l.spec) continue;
-      let groupId: string;
-      if (plan.kind === "set") {
-        groupId = plan.groupId;
-        // written after every check below passed (a refused approval leaves our material as it was)
-        if (!setDone.has(groupId)) {
-          setDone.add(groupId);
-          specWrites.push({ groupId, specs: specOf(l.spec) });
-        }
-      } else if (plan.kind === "existing") groupId = plan.groupId;
-      else {
-        const done = made.get(plan.key);
-        if (done) groupId = done;
-        else {
-          const r = await addSpecLine(ctx, plan.baseGroupId, specOf(l.spec), {
-            gauge: (n) => tc("specGauge", { n }),
-            width: (n) => tc("specWidth", { n }),
-            thickness: (n) => tc("specThickness", { n }),
-          });
-          if ("error" in r) return r.error;
-          groupId = r.groupId;
-          made.set(plan.key, groupId);
-        }
+  // «set»: our option takes the spec — written after every check below passed (a refused approval leaves it as it was)
+  const specWrites: { groupId: string; option: OptionSpecs; specs: ReadSpecs }[] = [];
+  const setDone = new Set<string>();
+  for (const [i, l] of v.lines.entries()) {
+    const plan = specPlans[i];
+    if (!plan || !l.spec) continue;
+    let option: OptionSpecs;
+    if (plan.kind === "set") {
+      const k = optionGroupKey(plan.groupId, plan.option);
+      if (!setDone.has(k)) {
+        setDone.add(k);
+        specWrites.push({ groupId: plan.groupId, option: plan.option, specs: specOf(l.spec) });
       }
-      const r = await addQuotePack(ctx, { group_id: groupId, brand_id: l.spec.brand_id, new_brand: l.spec.new_brand ?? null, size: 1 });
-      if ("error" in r) return r.error;
-      packOf.set(specLineKey(l, i), r.packId);
-      productOf.set(r.packId, r.productId);
-    }
+      // the brand's row of the option as it will be (its pack, or one added on it)
+      option = optionOf({ ...plan.option, ...specOf(l.spec) });
+    } else option = plan.option;
+    // «set» adds nothing: the row (and its pack) of the option is found after the spec is written, below
+    if (plan.kind === "set") continue;
+    const r = await addQuotePack(ctx, { group_id: plan.groupId, brand_id: l.spec.brand_id, new_brand: l.spec.new_brand ?? null, size: 1, option });
+    if ("error" in r) return r.error;
+    packOf.set(specLineKey(l, i), r.packId);
+    productOf.set(r.packId, r.productId);
   }
-  const lines = v.lines.map((l, i) => ({ ...l, pack_id: l.pack_id ?? packOf.get(l.spec ? specLineKey(l, i) : newKey(l.new_pack!))! }));
-  if (new Set(lines.map((l) => l.pack_id)).size !== lines.length) return { ok: false, error: "quotePackTwice" };
-  // our material takes the spec: only columns still empty — a spec given since the reading refuses
+  // our option takes the spec: only columns still empty — a spec given since the reading refuses
   for (const w of specWrites) {
-    for (const [k, val] of Object.entries(w.specs)) {
-      const { data: upd, error } = await ctx.supabase.from("equivalence_groups").update({ [k]: val } as Partial<EquivalenceGroupRow>).eq("id", w.groupId).eq("organization_id", ctx.orgId).is(k, null).select("id");
+    const { board_type, ...rowSpecs } = w.specs;
+    if (board_type) {
+      const { data: upd, error } = await ctx.supabase.from("equivalence_groups").update({ board_type } as Partial<EquivalenceGroupRow>).eq("id", w.groupId).eq("organization_id", ctx.orgId).is("board_type", null).select("id");
       const e = dbError(error);
       if (e) return e;
       if (!upd?.length) return { ok: false, error: "quoteSpecChanged" };
     }
+    const cols = Object.entries(rowSpecs).filter(([, val]) => val != null);
+    if (!cols.length) continue;
+    let q = ctx.supabase.from("products").update(Object.fromEntries(cols) as Partial<ProductRow>).eq("organization_id", ctx.orgId).eq("equivalence_group_id", w.groupId);
+    for (const k of ["gauge_mm", "width_mm", "thickness_mm"] as const) q = w.option[k] == null ? q.is(k, null) : q.eq(k, w.option[k]!);
+    const { data: upd, error } = await q.select("id");
+    const e = dbError(error);
+    if (e) return e;
+    if (!upd?.length) return { ok: false, error: "quoteSpecChanged" };
   }
+  // the «set» lines' packs: the brand's row of the option now holding the spec
+  for (const [i, l] of v.lines.entries()) {
+    const plan = specPlans[i];
+    if (!plan || plan.kind !== "set" || !l.spec) continue;
+    const r = await addQuotePack(ctx, { group_id: plan.groupId, brand_id: l.spec.brand_id, new_brand: l.spec.new_brand ?? null, size: 1, option: optionOf({ ...plan.option, ...specOf(l.spec) }) });
+    if ("error" in r) return r.error;
+    packOf.set(specLineKey(l, i), r.packId);
+    productOf.set(r.packId, r.productId);
+  }
+  const lines = v.lines.map((l, i) => ({ ...l, pack_id: l.pack_id ?? packOf.get(l.spec ? specLineKey(l, i) : newKey(l.new_pack!))! }));
+  if (new Set(lines.map((l) => l.pack_id)).size !== lines.length) return { ok: false, error: "quotePackTwice" };
   if (v.details) {
     // only from his own document, never our company's details, each column only while empty
     const d = v.details;
@@ -1007,7 +1076,7 @@ async function quoteSupplier(ctx: QuoteCtx, id: string | null, add: { name: stri
  * «the same material, not a new one»): under its brand row on that material — made when the brand
  * isn't on it yet, as «add a brand» does — reusing a pack of that size when one exists.
  */
-async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: string | null; new_brand?: string | null; size: number; label?: string | null }): Promise<{ packId: string; productId: string } | { error: ActionResult<never> }> {
+async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: string | null; new_brand?: string | null; size: number; label?: string | null; option?: OptionSpecs }): Promise<{ packId: string; productId: string } | { error: ActionResult<never> }> {
   const bad = { error: { ok: false as const, error: "invalid" } };
   const { data: line } = await ctx.supabase.from("equivalence_groups").select("*").eq("id", n.group_id).eq("organization_id", ctx.orgId).maybeSingle();
   if (!line?.category) return bad;
@@ -1040,8 +1109,13 @@ async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: stri
       if (error) return { error: dbError(error)! };
     }
   }
-  const rows = ctx.supabase.from("products").select("id").eq("organization_id", ctx.orgId).eq("equivalence_group_id", line.id);
-  const { data: found } = await (n.brand_id ? rows.eq("brand_id", n.brand_id) : rows.is("brand_id", null)).order("created_at").limit(1).maybeSingle();
+  // the brand's row of that option (a 0.5 mm row is another row than its 0.6 mm one)
+  const option = optionOfCategory(line.category, n.option ?? { gauge_mm: null, width_mm: null, thickness_mm: null });
+  let rows = ctx.supabase.from("products").select("id").eq("organization_id", ctx.orgId).eq("equivalence_group_id", line.id);
+  rows = n.brand_id ? rows.eq("brand_id", n.brand_id) : rows.is("brand_id", null);
+  for (const k of ["gauge_mm", "width_mm", "thickness_mm"] as const) rows = option[k] == null ? rows.is(k, null) : rows.eq(k, option[k]!);
+  // a visible row first (a hidden copy of it is never used for a new price)
+  const { data: found } = await rows.order("is_active", { ascending: false }).order("created_at").limit(1).maybeSingle();
   let productId = found?.id;
   if (!productId) {
     const { data: product, error } = await ctx.supabase
@@ -1050,6 +1124,7 @@ async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: stri
         organization_id: ctx.orgId,
         equivalence_group_id: line.id,
         brand_id: n.brand_id,
+        ...option,
         name: line.name,
         category: line.category,
         purchase_unit: line.purchase_unit ?? CATEGORY_SPEC[line.category].unit,
@@ -1069,40 +1144,6 @@ async function addQuotePack(ctx: QuoteCtx, n: { group_id: string; brand_id: stri
   const { data: pack, error } = await ctx.supabase.from("product_packs").insert({ organization_id: ctx.orgId, product_id: productId, size: n.size, label: n.label ?? null }).select("id").single();
   if (error || !pack) return { error: dbError(error) ?? { ok: false, error: "error" } };
   return { packId: pack.id, productId };
-}
-
-/**
- * A material of its own for a spec read on a supplier's quote (0.40 mm C channel next to our 0.50):
- * a copy of ours — same category, sizes, waste and pricing line — with that spec and a name that says it.
- * The name is unique per pricing line: a clash takes «(2)».
- */
-async function addSpecLine(ctx: QuoteCtx, baseId: string, specs: ReadSpecs, text: { gauge: (n: string) => string; width: (n: string) => string; thickness: (n: string) => string }): Promise<{ groupId: string } | { error: ActionResult<never> }> {
-  const { data: base } = await ctx.supabase.from("equivalence_groups").select("*").eq("id", baseId).eq("organization_id", ctx.orgId).maybeSingle();
-  if (!base) return { error: { ok: false, error: "invalid" } };
-  const name = specLineName({ name: base.name, specs: { gauge_mm: base.gauge_mm, width_mm: base.width_mm, thickness_mm: base.thickness_mm } }, specs, text);
-  const row = {
-    organization_id: ctx.orgId,
-    role: base.role,
-    category: base.category,
-    purchase_unit: base.purchase_unit,
-    coverage_per_unit: base.coverage_per_unit,
-    length_m: base.length_m,
-    contents_per_pack: base.contents_per_pack,
-    area_m2: base.area_m2,
-    colour_specific: base.colour_specific,
-    waste_percent: base.waste_percent,
-    thickness_mm: specs.thickness_mm ?? base.thickness_mm,
-    gauge_mm: specs.gauge_mm ?? base.gauge_mm,
-    width_mm: specs.width_mm ?? base.width_mm,
-    board_type: (specs.board_type ?? base.board_type) as EquivalenceGroupRow["board_type"],
-    sheet_size: base.sheet_size,
-  };
-  for (const n of [name, `${name} (2)`, `${name} (3)`]) {
-    const { data, error } = await ctx.supabase.from("equivalence_groups").insert({ ...row, name: n.slice(0, 160) }).select("id").single();
-    if (data) return { groupId: data.id };
-    if (error?.code !== "23505") return { error: dbError(error) ?? { ok: false, error: "error" } };
-  }
-  return { error: { ok: false, error: "error" } };
 }
 
 /** Forgets one of the supplier's saved names. */
