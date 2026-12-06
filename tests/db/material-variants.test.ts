@@ -64,6 +64,19 @@ describe("an option's specs are on its row", () => {
   });
 });
 
+describe("price alerts name the option", () => {
+  it("a rise on the 0.5 mm omega says «حديد 0.5 مم»", async () => {
+    const g = await line(org, "omega", "أوميغا للتنبيه", "omega", "bar");
+    const p = await row(org, g, null, "أوميغا للتنبيه", "omega", "bar", { gauge: 0.5 });
+    const pack = await id("insert into public.product_packs (organization_id, product_id, size) values ($1,$2,3) returning id", [org, p]);
+    const sup = await id("insert into public.suppliers (organization_id, name) values ($1,'مورد التنبيه') returning id", [org]);
+    await run("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price, effective_from) values ($1,$2,$3,$4,10,current_date - 10)", [org, p, pack, sup]);
+    await run("insert into public.product_prices (organization_id, product_id, pack_id, supplier_id, unit_price) values ($1,$2,$3,$4,13)", [org, p, pack, sup]);
+    const n = await asAdmin((q) => q<{ material: string }>("select params->>'material' material from public.notifications where kind = 'price_rise' and organization_id = $1", [org]));
+    expect(n.rows[0]?.material).toBe("أوميغا للتنبيه · حديد 0.5 مم");
+  });
+});
+
 describe("merging materials that differ only by their specs", () => {
   it("studs of three widths become one material; rows, packs, prices and stock links stay; old numbers kept", async () => {
     const k = await brand(org, "Gyproc");
@@ -126,6 +139,44 @@ describe("merging materials that differ only by their specs", () => {
     expect(kept.rows[0].id).toBe(h);
     const byOld = await run<{ id: string }>("select id from public.equivalence_groups where $1 = any(former_numbers)", [kept.rows[0].former_numbers[0]], ownerB);
     expect(byOld.rows).toEqual([{ id: h }]);
+  });
+
+  it("one brand on two merged materials with the same option: the later row is hidden, the merge never fails", async () => {
+    const k = await brand(org, "Siniat");
+    const a = await line(org, "omega", "زاوية أوميغا", "omega", "bar");
+    const b = await line(org, "omega", "زاوية أوميغا — حديد 0.5 مم", "omega", "bar");
+    const pa = await row(org, a, k, "زاوية أوميغا", "omega", "bar", { gauge: 0.5 });
+    const pb = await row(org, b, k, "زاوية أوميغا", "omega", "bar", { gauge: 0.5 });
+    await asAdmin((q) => q("select private.merge_material_options($1)", [org]));
+    const r = await run<{ id: string; equivalence_group_id: string; is_active: boolean }>("select id, equivalence_group_id, is_active from public.products where id = any($1) order by created_at", [[pa, pb]]);
+    expect(r.rows).toEqual([
+      { id: pa, equivalence_group_id: a, is_active: true },
+      { id: pb, equivalence_group_id: a, is_active: false },
+    ]);
+  });
+
+  it("a saved choice of the 15 mm board keeps 15 mm as its thickness after the merge", async () => {
+    const a = await line(org, "board_moisture", "لوح رطوبة 12.5 مم", "gypsum_board", "sheet");
+    const b = await line(org, "board_moisture", "لوح رطوبة 15 مم", "gypsum_board", "sheet");
+    await row(org, a, null, "لوح رطوبة 12.5مم", "gypsum_board", "sheet");
+    await row(org, b, null, "لوح رطوبة 15مم", "gypsum_board", "sheet");
+    await asAdmin((q) => q("delete from public.pricing_templates where organization_id = $1", [org]));
+    const tpl = await id("insert into public.pricing_templates (organization_id, service, data) values ($1,'gypsum',$2) returning id", [
+      org,
+      JSON.stringify({ steps: { board_moisture: { lineId: b, brand: null, coats: {}, on: true }, metal: { lineId: null, brand: null, coats: {}, on: true } } }),
+    ]);
+    await asAdmin((q) => q("select private.merge_material_options($1)", [org]));
+    const t = await run<{ data: { steps: Record<string, { lineId: string | null; thicknessMm?: number }> } }>("select data from public.pricing_templates where id = $1", [tpl]);
+    expect(t.rows[0].data.steps.board_moisture).toMatchObject({ lineId: a, thicknessMm: 15 });
+    expect(t.rows[0].data.steps.metal.thicknessMm).toBeUndefined();
+  });
+
+  it("two kept materials ending with one name: only one is renamed (never a clash that stops the merge)", async () => {
+    const a = await id("insert into public.equivalence_groups (organization_id, role, name, category, purchase_unit, length_m) values ($1,'track','مجرى — عرض 75 مم','track','bar',3) returning id", [org]);
+    const b = await id("insert into public.equivalence_groups (organization_id, role, name, category, purchase_unit, length_m) values ($1,'track','مجرى — عرض 50 مم','track','bar',4) returning id", [org]);
+    await asAdmin((q) => q("select private.merge_material_options($1)", [org]));
+    const r = await run<{ name: string }>("select name from public.equivalence_groups where id = any($1) order by name", [[a, b]]);
+    expect(r.rows.map((x) => x.name).sort()).toEqual(["مجرى", "مجرى — عرض 50 مم"].sort());
   });
 
   it("users can't run the merge themselves", async () => {

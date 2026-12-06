@@ -945,17 +945,18 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
     productOf.set(r.packId, r.productId);
   }
   // «set»: our option takes the spec — written after every check below passed (a refused approval leaves it as it was)
-  const specWrites: { groupId: string; option: OptionSpecs; specs: ReadSpecs }[] = [];
+  const specWrites: { groupId: string; option: OptionSpecs; specs: ReadSpecs; brandId: string | null }[] = [];
   const setDone = new Set<string>();
   for (const [i, l] of v.lines.entries()) {
     const plan = specPlans[i];
     if (!plan || !l.spec) continue;
     let option: OptionSpecs;
     if (plan.kind === "set") {
-      const k = optionGroupKey(plan.groupId, plan.option);
+      // the spec goes on the quoting brand's row only — another brand's unspecced row isn't his
+      const k = `${optionGroupKey(plan.groupId, plan.option)}@${l.spec.brand_id ?? ""}`;
       if (!setDone.has(k)) {
         setDone.add(k);
-        specWrites.push({ groupId: plan.groupId, option: plan.option, specs: specOf(l.spec) });
+        specWrites.push({ groupId: plan.groupId, option: plan.option, specs: specOf(l.spec), brandId: l.spec.brand_id ?? null });
       }
       // the brand's row of the option as it will be (its pack, or one added on it)
       option = optionOf({ ...plan.option, ...specOf(l.spec) });
@@ -978,12 +979,14 @@ export async function applySupplierQuote(input: unknown): Promise<ActionResult<{
     }
     const cols = Object.entries(rowSpecs).filter(([, val]) => val != null);
     if (!cols.length) continue;
-    let q = ctx.supabase.from("products").update(Object.fromEntries(cols) as Partial<ProductRow>).eq("organization_id", ctx.orgId).eq("equivalence_group_id", w.groupId);
+    // a new brand (no row yet) gets its row with the spec below, through addQuotePack
+    if (!w.brandId) continue;
+    let q = ctx.supabase.from("products").update(Object.fromEntries(cols) as Partial<ProductRow>).eq("organization_id", ctx.orgId).eq("equivalence_group_id", w.groupId).eq("brand_id", w.brandId);
     for (const k of ["gauge_mm", "width_mm", "thickness_mm"] as const) q = w.option[k] == null ? q.is(k, null) : q.eq(k, w.option[k]!);
-    const { data: upd, error } = await q.select("id");
+    // no such row of his (or its spec was given since the reading): addQuotePack finds / adds the row of that option
+    const { error } = await q.select("id");
     const e = dbError(error);
     if (e) return e;
-    if (!upd?.length) return { ok: false, error: "quoteSpecChanged" };
   }
   // the «set» lines' packs: the brand's row of the option now holding the spec
   for (const [i, l] of v.lines.entries()) {

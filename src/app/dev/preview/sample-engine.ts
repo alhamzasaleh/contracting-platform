@@ -180,6 +180,10 @@ const engineProducts: CatalogueData["products"] = SAMPLE_PRODUCTS.map((p) => ({
 const cSample = engineProducts.find((p) => p.role === "c_channel");
 if (cSample) engineProducts.push({ ...cSample, id: `${cSample.id}-04`, name: `${cSample.name} 0.4`, specs: { gaugeMm: 0.4 }, packs: cSample.packs.map((k) => ({ ...k, price: k.price == null ? null : Math.round(k.price * 0.85 * 100) / 100 })) });
 
+// the normal board also comes in 15 mm under the same material: the pricing screen offers «سماكة اللوح»
+const bSample = engineProducts.find((p) => p.role === "board_normal");
+if (bSample) engineProducts.push({ ...bSample, id: `${bSample.id}-15`, specs: { thicknessMm: 15, boardType: "normal" }, packs: bSample.packs.map((k) => ({ ...k, price: k.price == null ? null : k.price + 8 })) });
+
 export const SAMPLE_ENGINE_DATA: CatalogueData = { products: engineProducts, rates };
 
 /** The same sample catalogue in the owner's model: product (coverage once) → brands → packs. */
@@ -221,5 +225,7 @@ export const SAMPLE_LINES: ProductLine[] = SAMPLE_GROUPS.map((g) => {
   // the omega also comes in 0.4 mm from the same brand: a second option under one material
   l.role === "omega" && l.brands[0]
     ? { ...l, brands: [...l.brands, { ...l.brands[0], id: `${l.brands[0].id}-04`, gauge_mm: 0.4, packs: l.brands[0].packs.map((k) => ({ ...k, id: `${k.id}-04` })) }] }
-    : l,
+    : l.role === "board_normal" && l.brands[0]
+      ? { ...l, brands: [...l.brands, { ...l.brands[0], id: `${l.brands[0].id}-15`, thickness_mm: 15, packs: l.brands[0].packs.map((k) => ({ ...k, id: `${k.id}-15` })) }] }
+      : l,
 );

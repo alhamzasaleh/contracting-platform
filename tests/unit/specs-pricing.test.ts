@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSelection, EMPTY_QUANTITIES, priceSelection, stepGauges, stepThicknesses, stepWidths, STEPS, type PricingContext } from "@/lib/pricing";
+import { defaultSelection, EMPTY_QUANTITIES, priceSelection, stepGauges, stepLines, stepThicknesses, stepWidths, STEPS, type PricingContext } from "@/lib/pricing";
 import { buildSnapshot, stepSpec } from "@/lib/quotes";
 import { seededProducts, seededRates } from "./helpers/seed";
 
@@ -241,5 +241,14 @@ describe("the purchase list names the board thickness bought", () => {
     const item = snap.purchaseList.find((i) => i.productId === "board-15")!;
     expect(item.label).toContain("سماكة 15 مم");
     expect(item.label).not.toContain("12.5");
+  });
+});
+
+describe("the material list names the material, not one of its thicknesses", () => {
+  it("«لوح جبس عادي» holding 12.5 and 15 mm", () => {
+    const b15 = { ...board, id: "board-15", name: "لوح جبس عادي 15 مم", specs: { thicknessMm: 15, boardType: "normal" as const } };
+    const b125 = { ...board, name: "لوح جبس عادي 12.5 مم", specs: { thicknessMm: 12.5, boardType: "normal" as const } };
+    const cat = { products: [b125, b15], rates: seededRates() };
+    expect(stepLines(cat, STEPS.gypsum.find((s) => s.key === "board_normal")!)).toEqual([{ lineId: board.lineId, name: "لوح جبس عادي" }]);
   });
 });

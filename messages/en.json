@@ -418,7 +418,8 @@
       "perimeter_m": "Own wall length",
       "length_m": "Length",
       "width_m": "Width",
-      "height_m": "Height"
+      "height_m": "Height",
+      "former_numbers": "Former material numbers (merged into it)"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -788,7 +789,7 @@
     "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit",
     "sqSpecSet": "«{line}» = {spec} (the spec is saved on it)",
     "sqSpecNew": "＋ New option under «{line}»: {spec} · {brand}",
-    "sqSpecSetHint": "«{line}» has no spec on file — approving saves {spec} on it, and its prices become this spec's.",
+    "sqSpecSetHint": "«{line}» has no spec on file for this brand — approving saves {spec} on its row, and its prices become this spec's (other brands are unchanged).",
     "sqSpecNewHint": "A {spec} option is added under «{line}» itself (the same material, another thickness / size) — once, however many lines name it.",
     "sqSupplyOnly": "The supplier prices the hatch itself (supply); yours is supplied and fitted — check before approving.",
     "sqTradeLearn": "Keep «{name}» as this brand's name",

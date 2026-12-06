@@ -190,7 +190,9 @@ const priced = (p: CatalogueProduct) => p.packs.some((k) => k.price != null && k
 /** Product lines a step can use (for the "which product" choice). */
 export function stepLines(c: CatalogueData, step: StepDef): { lineId: string; name: string }[] {
   const seen = new Map<string, string>();
-  for (const p of productsFor(c, step.roles[0])) if (p.lineId && !seen.has(p.lineId)) seen.set(p.lineId, p.name);
+  // a board row's name carries its own thickness: the material (holding several) is named without it
+  for (const p of productsFor(c, step.roles[0]))
+    if (p.lineId && !seen.has(p.lineId)) seen.set(p.lineId, p.specs?.thicknessMm != null ? p.name.replace(/\s*[0-9]+(\.[0-9]+)?\s*(مم|mm)/gi, "").trim() : p.name);
   return [...seen].map(([lineId, name]) => ({ lineId, name }));
 }
 

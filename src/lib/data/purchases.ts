@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import "server-only";
 import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
 import { loadPackOffers, remainingComparison } from "@/lib/data/supplier-prices";
@@ -156,13 +157,22 @@ export async function loadProductOptions(session: SessionContext): Promise<{ id:
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: products }, { data: brands }] = await Promise.all([
-    supabase.from("products").select("id, name, brand_id, trade_name").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000),
+    supabase.from("products").select("id, name, brand_id, trade_name, gauge_mm, width_mm, thickness_mm").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
+  const t = await getTranslations("catalogue");
+  const n = (x: unknown) => String(Number(x));
+  // one material holds several options (0.4 / 0.5 mm…): each named by its own
+  const option = (p: { gauge_mm?: unknown; width_mm?: unknown; thickness_mm?: unknown }) =>
+    [
+      p.thickness_mm != null ? t("specThickness", { n: n(p.thickness_mm) }) : null,
+      p.gauge_mm != null ? t("specGauge", { n: n(p.gauge_mm) }) : null,
+      p.width_mm != null ? t("specWidth", { n: n(p.width_mm) }) : null,
+    ].filter(Boolean).map((x) => ` · ${x}`).join("");
   const brand = new Map((brands ?? []).map((b) => [b.id, b.name]));
   return (products ?? [])
     // «الجزيرة — بروفايل «NEWTEX»»: the maker's own name, as on the invoice
-    .map((p) => ({ id: p.id, label: `${p.brand_id && brand.get(p.brand_id) ? `${brand.get(p.brand_id)} — ${p.name}` : p.name}${p.trade_name ? ` «${p.trade_name}»` : ""}` }))
+    .map((p) => ({ id: p.id, label: `${p.brand_id && brand.get(p.brand_id) ? `${brand.get(p.brand_id)} — ${p.name}` : p.name}${p.trade_name ? ` «${p.trade_name}»` : ""}${option(p)}` }))
     .sort((a, b) => a.label.localeCompare(b.label, "ar"));
 }
 

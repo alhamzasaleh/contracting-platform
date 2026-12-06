@@ -85,7 +85,32 @@ k as (
     order by (g.name = g.base) desc, (g.gauge_mm is null and g.width_mm is null and g.thickness_mm is null) desc, g.created_at, g.id
   )
 )
-select id, keep_id, base, number, n from k where n > 1 or base <> name;
+select id, keep_id, base, number, n, category, organization_id, role,
+  -- a board material's own thickness (else its rows' single one): saved choices keep it
+  case when category = 'gypsum_board' then coalesce(thickness_mm, (
+    select case when count(distinct p.thickness_mm) = 1 then max(p.thickness_mm) end
+    from public.products p where p.equivalence_group_id = k.id and p.thickness_mm is not null
+  )) end as thickness,
+  -- one kept material per name: two kept ones that end with the same name keep theirs
+  row_number() over (partition by organization_id, role, base order by (id = keep_id) desc, (name = base) desc, created_at, id) as name_rank
+from k where n > 1 or base <> name;
+
+-- two rows of one brand and option under the kept material: the later is hidden, never deleted
+-- (before the move, so the unique index never sees two)
+update public.products p
+set is_active = false
+from (
+  select p2.id,
+    row_number() over (
+      partition by coalesce(m.keep_id, p2.equivalence_group_id), p2.brand_id, p2.gauge_mm, p2.width_mm, p2.thickness_mm
+      order by (m.keep_id is null or p2.equivalence_group_id = m.keep_id) desc, p2.created_at, p2.id
+    ) as rn
+  from public.products p2
+  left join pg_temp.merge_plan m on m.id = p2.equivalence_group_id
+  where p2.is_active and p2.brand_id is not null
+    and (m.id is not null or p2.equivalence_group_id in (select keep_id from pg_temp.merge_plan))
+) d
+where p.id = d.id and d.rn > 1;
 
 -- rows of a merged material move under the one kept
 update public.products p
@@ -98,6 +123,27 @@ update public.system_components c
 set equivalence_group_id = m.keep_id
 from pg_temp.merge_plan m
 where c.equivalence_group_id = m.id and m.id <> m.keep_id;
+
+  -- a step that chose a board material of one thickness keeps that thickness as its choice
+  -- (the material now holds several; without it pricing would ask again or take the thinnest)
+  for r in select id, thickness from pg_temp.merge_plan where thickness is not null loop
+    update public.pricing_templates t
+    set data = jsonb_set(t.data, '{steps}', (
+      select jsonb_object_agg(e.key, case
+        when jsonb_typeof(e.value) = 'object' and e.value->>'lineId' = r.id::text and not (e.value ? 'thicknessMm')
+          then e.value || jsonb_build_object('thicknessMm', r.thickness)
+        else e.value end)
+      from jsonb_each(t.data->'steps') e))
+    where jsonb_typeof(t.data->'steps') = 'object' and t.data->'steps' <> '{}'::jsonb and t.data::text like '%' || r.id::text || '%';
+    update public.quote_versions v
+    set selection = jsonb_set(v.selection, '{steps}', (
+      select jsonb_object_agg(e.key, case
+        when jsonb_typeof(e.value) = 'object' and e.value->>'lineId' = r.id::text and not (e.value ? 'thicknessMm')
+          then e.value || jsonb_build_object('thicknessMm', r.thickness)
+        else e.value end)
+      from jsonb_each(v.selection->'steps') e))
+    where jsonb_typeof(v.selection->'steps') = 'object' and v.selection->'steps' <> '{}'::jsonb and v.selection::text like '%' || r.id::text || '%';
+  end loop;
 
   for r in select id, keep_id from pg_temp.merge_plan where id <> keep_id loop
     update public.pricing_templates t
@@ -125,7 +171,7 @@ where g.id = m.id and m.id <> m.keep_id;
 update public.equivalence_groups g
 set name = m.base
 from pg_temp.merge_plan m
-where g.id = m.keep_id and m.id = m.keep_id and m.base <> g.name and char_length(m.base) >= 2
+where g.id = m.keep_id and m.id = m.keep_id and m.name_rank = 1 and m.base <> g.name and char_length(m.base) >= 2
   and not exists (
     select 1 from public.equivalence_groups o
     where o.organization_id = g.organization_id and o.role is not distinct from g.role and o.name = m.base and o.id <> g.id
@@ -213,9 +259,161 @@ create trigger products_spec_defaults before insert or update of category, gauge
 
 
 -- 6. Run it once for every organization, then one active row per brand AND option ------------------
+-- the old index (one active row per brand) would refuse two options of one brand under one material
+drop index if exists public.products_one_active_brand_row;
 select private.merge_material_options(null);
 
-drop index if exists public.products_one_active_brand_row;
 create unique index products_one_active_brand_row
   on public.products (equivalence_group_id, brand_id, coalesce(gauge_mm, 0), coalesce(width_mm, 0), coalesce(thickness_mm, 0))
   where is_active and equivalence_group_id is not null and brand_id is not null;
+
+
+-- 7. Price alerts name the option («قطاع أوميغا — Knauf · حديد 0.5 مم») ------------------------------
+create or replace function private.price_alerts()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_set public.pricing_settings;
+  v_today date := (now() at time zone 'Asia/Riyadh')::date;
+  v_new numeric;
+  v_prev numeric;
+  v_pref uuid;
+  v_ref numeric;
+  v_avg numeric;
+  v_line text;
+  v_number text;
+  v_size numeric;
+  v_unit text;
+  v_supplier text;
+  v_single boolean;
+  v_used record;
+  v_params jsonb;
+  v_link text;
+  q record;
+begin
+  -- (batch 3) a supplier quote already past its validity is history too: no alert
+  if new.pack_id is null or new.effective_from > v_today or new.valid_until < v_today then
+    return null;
+  end if;
+  -- an older-dated price (an old invoice) is history, not today's price: no alert
+  if exists (select 1 from public.product_prices pp
+             where pp.pack_id = new.pack_id and pp.supplier_id is not distinct from new.supplier_id and pp.id <> new.id
+               and (pp.effective_from, pp.created_at) > (new.effective_from, new.created_at)
+               and pp.effective_from <= v_today) then
+    return null;
+  end if;
+  -- a supplier the owner stopped is never used: his prices don't alert
+  if new.supplier_id is not null and not exists (select 1 from public.suppliers s where s.id = new.supplier_id and s.is_active) then
+    return null;
+  end if;
+  select * into v_set from public.pricing_settings where organization_id = new.organization_id;
+  v_set.price_rise_percent := coalesce(v_set.price_rise_percent, 10);
+  v_set.price_drop_percent := coalesce(v_set.price_drop_percent, 5);
+  v_new := private.price_cmp(new.organization_id, new.unit_price, new.price_net);
+
+  select coalesce(g.name, p.name) || coalesce(' — ' || b.name, '')
+    -- the option bought (one material holds several: 0.4 / 0.5 mm…)
+    || coalesce(' · سماكة ' || trim(trailing '.' from trim(trailing '0' from p.thickness_mm::text)) || ' مم', '')
+    || coalesce(' · حديد ' || trim(trailing '.' from trim(trailing '0' from p.gauge_mm::text)) || ' مم', '')
+    || coalesce(' · عرض ' || trim(trailing '.' from trim(trailing '0' from p.width_mm::text)) || ' مم', ''), g.number, k.size, coalesce(g.purchase_unit, p.purchase_unit)
+    into v_line, v_number, v_size, v_unit
+  from public.product_packs k
+  join public.products p on p.id = k.product_id
+  left join public.equivalence_groups g on g.id = p.equivalence_group_id
+  left join public.brands b on b.id = p.brand_id
+  where k.id = new.pack_id;
+  select count(*) = 1 into v_single from public.product_packs k where k.product_id = new.product_id;
+  select s.name into v_supplier from public.suppliers s where s.id = new.supplier_id;
+  v_link := case when v_number is not null then '/catalogue/products/' || v_number else '/catalogue/products' end;
+  v_params := jsonb_build_object('material', v_line, 'size', v_size, 'unit', v_unit, 'supplier', v_supplier, 'to', round(v_new, 2));
+
+  -- 1. a rise against the same supplier's previous price
+  if new.supplier_id is not null then
+    select private.price_cmp(new.organization_id, pp.unit_price, pp.price_net) into v_prev
+    from public.product_prices pp
+    where pp.pack_id = new.pack_id and pp.supplier_id = new.supplier_id and pp.id <> new.id
+      and (pp.effective_from, pp.created_at) <= (new.effective_from, new.created_at)
+    order by pp.effective_from desc, pp.created_at desc
+    limit 1;
+    if v_prev > 0 and v_new >= v_prev * (1 + v_set.price_rise_percent / 100) then
+      perform private.notify(new.organization_id, 'costs.view', 'price_rise',
+        v_params || jsonb_build_object('from', round(v_prev, 2), 'percent', round((v_new - v_prev) / v_prev * 100, 1)),
+        v_link, 'price_rise:' || new.id, null, 'catalogue.view');
+    end if;
+  end if;
+
+  -- 2. clearly cheaper than the preferred supplier (when he is active and priced); without one,
+  --    than the usual price = the 12 months' prices of active suppliers
+  if new.supplier_id is not null then
+    select ps.supplier_id into v_pref from public.pack_preferred_suppliers ps
+    join public.suppliers s on s.id = ps.supplier_id and s.is_active
+    where ps.pack_id = new.pack_id;
+    if v_pref is not null and v_pref <> new.supplier_id then
+      select private.price_cmp(new.organization_id, c.unit_price, c.price_net) into v_ref
+      from public.product_current_prices c where c.pack_id = new.pack_id and c.supplier_id = v_pref;
+    end if;
+    if v_ref > 0 then
+      if v_new <= v_ref * (1 - v_set.price_drop_percent / 100) then
+        perform private.notify(new.organization_id, 'costs.view', 'price_drop',
+          v_params || jsonb_build_object('from', round(v_ref, 2), 'percent', round((v_ref - v_new) / v_ref * 100, 1), 'basis', 'preferred'),
+          v_link, 'price_drop:' || new.id, null, 'catalogue.view');
+      end if;
+    elsif v_pref is null then
+      select avg(private.price_cmp(new.organization_id, pp.unit_price, pp.price_net)) into v_avg
+      from public.product_prices pp
+      join public.suppliers s on s.id = pp.supplier_id and s.is_active
+      where pp.pack_id = new.pack_id and pp.id <> new.id
+        and pp.effective_from > v_today - 365 and pp.effective_from <= v_today;
+      if v_avg > 0 and v_new <= v_avg * (1 - v_set.price_drop_percent / 100) then
+        perform private.notify(new.organization_id, 'costs.view', 'price_drop',
+          v_params || jsonb_build_object('from', round(v_avg, 2), 'percent', round((v_avg - v_new) / v_avg * 100, 1), 'basis', 'usual'),
+          v_link, 'price_drop:' || new.id, null, 'catalogue.view');
+      end if;
+    end if;
+  end if;
+
+  -- 3. open quotes priced on a lower price for this very pack — only when the new row IS the price
+  --    pricing uses now. "Open" = no contract yet (a contract freezes the quote), versions = the
+  --    current one and every offered option. The frozen price of the pack is the version's own:
+  --    a packs line's price for that size, a bar line's price per bar of that length, a units line's
+  --    price when the product has a single pack.
+  select * into v_used from private.pack_used_price(new.pack_id);
+  if v_used.price is not null and v_used.supplier_id is not distinct from new.supplier_id and v_used.price = v_new then
+    for q in
+      select distinct on (qu.id) qu.id, qu.number, fz.price
+      from public.quotes qu
+      join public.quote_versions v on v.quote_id = qu.id
+        and (v.version = qu.current_version
+             or exists (select 1 from jsonb_array_elements(coalesce(qu.options, '[]'::jsonb)) e where (e ->> 'version')::int = v.version))
+      join public.quote_version_costs c on c.quote_version_id = v.id
+      cross join lateral jsonb_array_elements(c.lines) as l (j)
+      cross join lateral (
+        select case l.j -> 'purchase' ->> 'kind'
+          when 'packs' then (select (pk ->> 'price')::numeric from jsonb_array_elements(l.j -> 'purchase' -> 'packs') pk
+                             where (pk ->> 'size')::numeric = v_size and (pk ->> 'count')::numeric > 0 limit 1)
+          when 'bars' then case when (l.j -> 'purchase' ->> 'stockLength')::numeric = v_size then (l.j ->> 'unitPrice')::numeric end
+          when 'units' then case when v_single then (l.j ->> 'unitPrice')::numeric end
+        end as price
+      ) fz
+      where qu.organization_id = new.organization_id
+        and qu.status in ('draft', 'pending_approval', 'issued', 'accepted')
+        and not exists (select 1 from public.contracts k where k.quote_id = qu.id and k.status <> 'cancelled')
+        and l.j ->> 'productId' = new.product_id::text
+        and l.j ->> 'group' in ('material', 'hatch')
+        and fz.price > 0
+      order by qu.id, fz.price
+    loop
+      if v_new >= q.price * (1 + v_set.price_rise_percent / 100) then
+        perform private.notify(new.organization_id, 'costs.view', 'quote_price_rise',
+          v_params || jsonb_build_object('number', q.number, 'from', round(q.price, 2), 'percent', round((v_new - q.price) / q.price * 100, 1)),
+          '/quotations/' || q.number, 'quote_price_rise:' || q.id || ':' || new.pack_id || ':' || v_today, null, 'quotes.view');
+      end if;
+    end loop;
+  end if;
+  return null;
+end;
+$$;
+
