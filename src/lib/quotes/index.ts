@@ -5,7 +5,7 @@
  */
 import type { CatalogueData } from "@/lib/engine";
 import { commissionOnNet } from "@/lib/marketers";
-import { stepIncluded, STEPS, type PricingOutcome, type Quantities, type Selection, type ServiceKind } from "@/lib/pricing";
+import { gypsumRolesUsed, stepIncluded, STEPS, type PricingOutcome, type Quantities, type Selection, type ServiceKind } from "@/lib/pricing";
 
 export type ClientView = {
   service: ServiceKind;
@@ -28,10 +28,10 @@ export type ClientView = {
   features: { troughM: number; shadowM: number; hatches: Record<string, number> };
 };
 
-export type IncludedSpec = { thicknessMm?: number; gaugeMm?: number; boardType?: "normal" | "moisture" | "fire" };
+export type IncludedSpec = { thicknessMm?: number; gaugeMm?: number; widthMm?: number; boardType?: "normal" | "moisture" | "fire" };
 
 /** the spec the client sees for a step: from the products it uses (one value each, or none) */
-export function stepSpec(used: readonly { product: { specs?: { thicknessMm?: number | null; gaugeMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null } } | null }[]): IncludedSpec | undefined {
+export function stepSpec(used: readonly { product: { specs?: { thicknessMm?: number | null; gaugeMm?: number | null; widthMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null } } | null }[]): IncludedSpec | undefined {
   const one = <T,>(vals: (T | null | undefined)[]) => {
     const set = [...new Set(vals.filter((v): v is T => v != null))];
     return set.length === 1 ? set[0] : undefined;
@@ -39,9 +39,11 @@ export function stepSpec(used: readonly { product: { specs?: { thicknessMm?: num
   const spec: IncludedSpec = {};
   const t = one(used.map((u) => u.product?.specs?.thicknessMm));
   const g = one(used.map((u) => u.product?.specs?.gaugeMm));
+  const w = one(used.map((u) => u.product?.specs?.widthMm));
   const b = one(used.map((u) => u.product?.specs?.boardType));
   if (t != null) spec.thicknessMm = t;
   if (g != null) spec.gaugeMm = g;
+  if (w != null) spec.widthMm = w;
   if (b != null) spec.boardType = b;
   return Object.keys(spec).length ? spec : undefined;
 }
@@ -97,7 +99,9 @@ export function buildSnapshot(
     const c = sel.steps[s.key];
     // parts the client supplies (excluded) aren't priced, so they're never promised as included
     if (stepIncluded(s, c, sel.excluded)) {
-      const spec = stepSpec(o.steps.find((x) => x.key === s.key)?.used ?? []);
+      // only parts the job really uses name their spec (no stud width on a ceilings-only quote)
+      const used = (o.steps.find((x) => x.key === s.key)?.used ?? []).filter((u) => sel.kind !== "gypsum" || gypsumRolesUsed(o.result).has(u.role));
+      const spec = stepSpec(used);
       included.push({ step: s.key, brand: s.brandOnly || s.roles.length ? c.brand : null, coats: c.coats, ...(spec ? { spec } : {}) });
     }
     else excluded.push(s.key);

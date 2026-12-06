@@ -98,8 +98,9 @@ export const STEPS: Record<ServiceKind, StepDef[]> = {
   ],
 };
 
-/** gaugeMm: the steel gauge for the metal step (lines of other gauges are left out; parts with no gauge stay) */
-export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null };
+/** gaugeMm: the steel gauge for the metal step (lines of other gauges are left out; parts with no gauge stay);
+ *  widthMm: the stud / track width (owner, Dec 2026 — chosen per client like the gauge) */
+export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null; widthMm?: number | null };
 
 export type Labour =
   | { source: "rates" }
@@ -200,6 +201,25 @@ export function stepGauges(c: CatalogueData, step: StepDef): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+/** Stud / track widths the catalogue offers for a step's parts (the metal step), smallest first. */
+export function stepWidths(c: CatalogueData, step: StepDef): number[] {
+  const set = new Set<number>();
+  for (const role of step.roles) for (const p of productsFor(c, role)) if (p.specs?.widthMm != null) set.add(p.specs.widthMm);
+  return [...set].sort((a, b) => a - b);
+}
+
+/** A part that comes in more than one width (an unspecced line next to a 75 one counts as two). */
+function severalWidths(c: CatalogueData, role: string): boolean {
+  const list = productsFor(c, role);
+  return list.some((p) => p.specs?.widthMm != null) && new Set(list.map((p) => p.specs?.widthMm ?? null)).size > 1;
+}
+
+/** Gypsum roles this job really uses (its engine lines): no studs without partitions… */
+export function gypsumRolesUsed(result: { lines: readonly { key: string }[] }): Set<string> {
+  const LINE_ROLE: Record<string, string> = { studs: "stud", tracks: "track", vertical_c: "vertical_hanger" };
+  return new Set(result.lines.map((l) => LINE_ROLE[l.key] ?? l.key));
+}
+
 /** Brands available for a step (in its chosen product line). */
 export function stepBrands(c: CatalogueData, step: StepDef, lineId: string | null): (string | null)[] {
   const roles = step.brandOnly ? step.roles : [step.roles[0]];
@@ -236,6 +256,7 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
       coats: Object.fromEntries((s.coats ?? []).map((k) => [k.key, saved?.coats?.[k.key] ?? (k.rateKey ? (c.rates[k.rateKey] ?? k.fallback) : k.fallback)])),
       on: saved?.on ?? (s.toggle ? (s.defaultOn ?? true) : true),
       ...(s.brandOnly && saved?.gaugeMm != null ? { gaugeMm: saved.gaugeMm } : {}),
+      ...(s.brandOnly && saved?.widthMm != null ? { widthMm: saved.widthMm } : {}),
     };
   }
   return {
@@ -259,8 +280,15 @@ function choose(c: CatalogueData, role: string, step: StepDef, choice: StepChoic
     list = list.filter((p) => p.specs?.gaugeMm == null || p.specs.gaugeMm === choice.gaugeMm);
     if (!list.length) return undefined;
   }
-  // a stud / track width added later (a supplier's 75 next to ours) never takes over by itself:
-  // the lines without a width on file come first (owner, Dec 2026: the width is chosen later)
+  // the chosen stud / track width (owner, Dec 2026): a part that comes in widths takes that width's
+  // line — never another width; an unspecced line serves only when no line has that width
+  if (step.brandOnly && choice.widthMm != null && list.some((p) => p.specs?.widthMm != null)) {
+    const exact = list.filter((p) => p.specs?.widthMm === choice.widthMm);
+    list = exact.length ? exact : list.filter((p) => p.specs?.widthMm == null);
+    if (!list.length) return undefined;
+  }
+  // «any width»: a width added later (a supplier's 75 next to ours) never takes over by itself —
+  // the lines without a width come first (and pricing asks for the width: problem "width")
   if (step.brandOnly && list.some((p) => p.specs?.widthMm == null) && list.some((p) => p.specs?.widthMm != null)) list = list.filter((p) => p.specs?.widthMm == null);
   return (
     list.find((p) => p.brand === choice.brand && priced(p)) ??
@@ -283,7 +311,7 @@ export type PricingOutcome = {
   steps: StepResult[];
   /** Included roles with no usable product (shown as red lines). */
   /** Included roles with no usable product (shown as red lines), and labour that couldn't be priced as chosen ("labour"). */
-  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "gauge"; product?: string }[];
+  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "gauge" | "width"; product?: string }[];
   labourNote: string | null;
 };
 
@@ -319,6 +347,8 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
       // «any gauge» while this part comes in several: the client's gauge must be chosen (owner, Dec 2026)
       if (s.brandOnly && choice.gaugeMm == null && new Set(productsFor(c, role).flatMap((x) => (x.specs?.gaugeMm != null ? [x.specs.gaugeMm] : []))).size > 1)
         gaugeAsk.push({ step: s.key, role, reason: "gauge", product: p?.name });
+      // «any width» while studs / tracks come in several widths: the client's width must be chosen
+      if (s.brandOnly && choice.widthMm == null && severalWidths(c, role)) gaugeAsk.push({ step: s.key, role, reason: "width", product: p?.name });
       used.push({ role, product: p });
       if (p) chosen.push(p);
     }
@@ -395,8 +425,7 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   // Gypsum parts are only a problem when this job actually needs them
   // (no vertical hangers with rod suspension, no studs without partitions…).
   if (sel.kind === "gypsum") {
-    const LINE_ROLE: Record<string, string> = { studs: "stud", tracks: "track", vertical_c: "vertical_hanger" };
-    const needed = new Set(result.lines.map((l) => LINE_ROLE[l.key] ?? l.key));
+    const needed = gypsumRolesUsed(result);
     for (let i = problems.length - 1; i >= 0; i--) if (!needed.has(problems[i].role)) problems.splice(i, 1);
   }
 

@@ -34,6 +34,7 @@ import {
   stepIncluded,
   stepLines,
   stepGauges,
+  stepWidths,
   type Labour,
   type Options,
   type PricingContext,
@@ -224,6 +225,7 @@ export function PricingView({
     const lines = stepLines(c, s);
     const brands = stepBrands(c, s, choice.lineId);
     const gauges = s.brandOnly ? stepGauges(c, s) : [];
+    const widths = s.brandOnly ? stepWidths(c, s) : [];
     const problems = outcome.problems.filter((p) => p.step === s.key);
     const off = s.toggle
       ? !choice.on
@@ -303,6 +305,20 @@ export function PricingView({
               render={(g) => (g ? t("gaugeMm", { n: fmt.number(Number(g), Number.isInteger(Number(g) * 10) ? 1 : 2) }) : t("gaugeAny"))}
               onChange={(g) => setStep(s.key, { gaugeMm: g ? Number(g) : null })}
               modified={changed(choice.gaugeMm ?? null, tplChoice.gaugeMm ?? null)}
+            />
+          </div>
+        )}
+
+        {!off && s.brandOnly && widths.length > 0 && (problems.some((p) => p.reason === "width") || widths.length > 1 || choice.widthMm != null) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-14 shrink-0 text-[12px] text-muted-foreground">{t("width")}</span>
+            <Chips
+              label={t("width")}
+              value={choice.widthMm == null ? "" : String(choice.widthMm)}
+              options={["", ...widths.map(String)]}
+              render={(w) => (w ? t("widthMm", { n: fmt.number(Number(w), Number.isInteger(Number(w)) ? 0 : 1) }) : t("widthAny"))}
+              onChange={(w) => setStep(s.key, { widthMm: w ? Number(w) : null })}
+              modified={changed(choice.widthMm ?? null, tplChoice.widthMm ?? null)}
             />
           </div>
         )}

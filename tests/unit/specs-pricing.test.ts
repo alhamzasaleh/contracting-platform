@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultSelection, EMPTY_QUANTITIES, priceSelection, stepGauges, STEPS, type PricingContext } from "@/lib/pricing";
-import { buildSnapshot } from "@/lib/quotes";
+import { defaultSelection, EMPTY_QUANTITIES, priceSelection, stepGauges, stepWidths, STEPS, type PricingContext } from "@/lib/pricing";
+import { buildSnapshot, stepSpec } from "@/lib/quotes";
 import { seededProducts, seededRates } from "./helpers/seed";
 
 /**
@@ -90,5 +90,71 @@ describe("several gauges: pricing asks, never picks silently", () => {
     const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
     const used = priceSelection(s, { ...q, partitions: 20 }, c2).steps.find((x) => x.key === "metal")!.used;
     expect(used.find((u) => u.role === "stud")?.product?.id).toBe(stud.id);
+  });
+});
+
+/**
+ * Owner, Dec 2026: «the profile width must be chosen in pricing, else the price isn't right». Once
+ * studs / tracks come in more than one width, the metal step asks for the width; the chosen width
+ * prices that width's line, and the quote names it to the client.
+ */
+describe("profile width: chosen in pricing", () => {
+  const stud = base.find((p) => p.role === "stud")!;
+  const track = base.find((p) => p.role === "track")!;
+  const w = (p: typeof stud, id: string, mm: number, k: number) => ({ ...p, id, lineId: `line-${id}`, name: `${p.name} ${mm}`, specs: { ...(p.specs ?? {}), widthMm: mm }, packs: p.packs.map((x) => ({ ...x, price: (x.price ?? 0) * k })) });
+  const products = ctx.catalogue.products.map((p) => (p.id === stud.id ? { ...p, specs: { ...(p.specs ?? {}), widthMm: 50 } } : p.id === track.id ? { ...p, specs: { ...(p.specs ?? {}), widthMm: 50 } } : p));
+  const c2: PricingContext = { ...ctx, catalogue: { ...ctx.catalogue, products: [...products, w(stud, "stud-75", 75, 1.4), w(track, "track-75", 75, 1.3)] } };
+  const withPart = { ...q, partitions: 20 };
+  const pick = (widthMm: number | null) => {
+    const sel = defaultSelection("gypsum", c2.catalogue);
+    return { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5, widthMm } } };
+  };
+
+  it("lists the widths the studs / tracks come in", () => {
+    const metal = STEPS.gypsum.find((s) => s.key === "metal")!;
+    expect(stepWidths(c2.catalogue, metal)).toEqual([50, 75]);
+    expect(stepWidths(ctx.catalogue, metal)).toEqual([]);
+  });
+  it("«any width» with two widths is a problem only when the job has partitions", () => {
+    const out = priceSelection(pick(null), withPart, c2);
+    expect(out.problems).toContainEqual(expect.objectContaining({ step: "metal", role: "stud", reason: "width" }));
+    expect(out.problems).toContainEqual(expect.objectContaining({ step: "metal", role: "track", reason: "width" }));
+    expect(priceSelection(pick(null), { ...q, partitions: 0 }, c2).problems.some((p) => p.reason === "width")).toBe(false);
+  });
+  it("the chosen width prices that width's line and the quote names it", () => {
+    for (const mm of [50, 75]) {
+      const out = priceSelection(pick(mm), withPart, c2);
+      expect(out.problems.some((p) => p.reason === "width")).toBe(false);
+      const used = out.steps.find((x) => x.key === "metal")!.used;
+      expect(used.find((u) => u.role === "stud")?.product?.specs?.widthMm).toBe(mm);
+      expect(used.find((u) => u.role === "track")?.product?.specs?.widthMm).toBe(mm);
+    }
+    const a = priceSelection(pick(50), withPart, c2).price.total;
+    const b = priceSelection(pick(75), withPart, c2).price.total;
+    expect(b).toBeGreaterThan(a);
+    const used = priceSelection(pick(75), withPart, c2).steps.find((x) => x.key === "metal")!.used;
+    expect(stepSpec(used)?.widthMm).toBe(75);
+  });
+  it("a width nobody sells leaves the stud without a product (never another width)", () => {
+    const used = priceSelection(pick(100), withPart, c2).steps.find((x) => x.key === "metal")!.used;
+    expect(used.find((u) => u.role === "stud")?.product).toBeNull();
+  });
+  it("an unspecced stud next to a 75 one: still asks", () => {
+    const c3: PricingContext = { ...ctx, catalogue: { ...ctx.catalogue, products: [...ctx.catalogue.products, w(stud, "stud-75", 75, 1.4)] } };
+    const sel = defaultSelection("gypsum", c3.catalogue);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5, widthMm: null } } };
+    expect(priceSelection(s, withPart, c3).problems.some((p) => p.role === "stud" && p.reason === "width")).toBe(true);
+    const s75 = { ...s, steps: { ...s.steps, metal: { ...s.steps.metal, widthMm: 75 } } };
+    expect(priceSelection(s75, withPart, c3).steps.find((x) => x.key === "metal")!.used.find((u) => u.role === "stud")?.product?.id).toBe("stud-75");
+  });
+  it("the client's quote names the width only when the job has partitions", () => {
+    const opts = { discountPercent: 0, method: "unit" as const, estimated: false, vatPercent: 15, catalogue: c2.catalogue };
+    const metal = (qq: typeof q) => buildSnapshot(pick(75), qq, priceSelection(pick(75), qq, c2), opts).clientView.included.find((i) => i.step === "metal")?.spec;
+    expect(metal(withPart)).toEqual({ gaugeMm: 0.5, widthMm: 75 });
+    expect(metal({ ...q, partitions: 0 })).toEqual({ gaugeMm: 0.5 });
+  });
+  it("the template keeps the chosen width", () => {
+    const sel = defaultSelection("gypsum", c2.catalogue, { steps: { metal: { lineId: null, brand: null, coats: {}, on: true, widthMm: 75 } } });
+    expect(sel.steps.metal.widthMm).toBe(75);
   });
 });
