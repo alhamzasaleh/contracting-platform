@@ -117,3 +117,28 @@ describe("spec offers keep the line's own brand", () => {
     for (const o of m.specOffers ?? []) expect(o.brandId).toBe("b-Knauf");
   });
 });
+
+/**
+ * Owner question (Dec 2026, after «one material, its options under the brand»): the reader's
+ * instructions still said line_ref must have the same gauge / thickness — so a 0.6 mm line against
+ * our 0.5 mm omega came back with no material at all, and «خيار جديد» was never offered.
+ */
+describe("a new gauge comes back as an option of our material", () => {
+  it("the instructions point a different gauge / width / thickness at the same material (line_ref)", async () => {
+    const { vi } = await import("vitest");
+    vi.doMock("server-only", () => ({}));
+    const { SUPPLIER_QUOTE_SYSTEM } = await import("@/lib/ai/supplier-quote");
+    expect(SUPPLIER_QUOTE_SYSTEM).not.toMatch(/line_ref = any catalogue item of the same material \(the same board thickness and type, the same steel gauge\)/);
+    expect(SUPPLIER_QUOTE_SYSTEM).toMatch(/options under one material/);
+    expect(SUPPLIER_QUOTE_SYSTEM).toMatch(/its steel gauge, web width or board thickness may differ/);
+  });
+  it("line_ref alone (no catalogue_ref) on our 0.5 omega → a 0.6 option of it is offered", () => {
+    const packs: PackRef[] = [P("om5", "قطاع أوميغا", "omega", 3, "bar", { gauge_mm: 0.5 }, "Knauf")];
+    const [m] = matchQuoteLines(
+      [{ description: "Knauf Omega 0.60 x 3m", unit: null, ai: { ref: null, confidence: null, lineRef: 0, specs: { gauge_mm: 0.6 } } }],
+      { aliases: [], packs, brands: [{ id: "b-Knauf", name: "Knauf" }] },
+    );
+    expect(m.packId).toBeNull();
+    expect(m.specOffers?.find((o) => o.mode === "new")).toMatchObject({ baseGroupId: "g-قطاع أوميغا", brandId: "b-Knauf", specs: { gauge_mm: 0.6 } });
+  });
+});
