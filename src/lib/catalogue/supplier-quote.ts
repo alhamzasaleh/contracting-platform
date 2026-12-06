@@ -5,6 +5,7 @@
  * reviews every line, and only ticked ones become prices.
  */
 import { z } from "zod";
+import { choiceOrNull, refOrNull, sizeOrNull, textOrNull, wireChoice, wireRef, wireSize, wireText, wireYesNo, yesNoOrNull } from "@/lib/ai-wire";
 import { lineUnitKind, packsForUnit } from "@/lib/catalogue/price-analysis";
 import { nameKey, unitKey } from "@/lib/purchases";
 
@@ -69,6 +70,88 @@ export const supplierQuoteSchema = z.object({
   unclear_fields: z.array(z.string()).describe("Fields you could not read confidently, e.g. 'valid_until', 'lines[3].price'"),
 });
 export type SupplierQuoteDraft = z.infer<typeof supplierQuoteSchema>;
+
+/**
+ * The same, as SENT to the AI (src/lib/ai-wire.ts): no null where a plain value says "none",
+ * so the schema stays under the API's limit of 16 nullable parameters. `quoteFromWire()` gives
+ * back the draft above.
+ */
+export const supplierQuoteWire = z.object({
+  supplier_name: wireText("Supplier name as printed"),
+  supplier_vat: wireText("Supplier VAT number (15 digits starting and ending with 3), digits only"),
+  supplier_cr: wireText("The SELLER's (the supplier issuing the quote, never the customer's) unified number / commercial registration (الرقم الموحد / السجل التجاري / C.R. No.), 10 digits, digits only — never the VAT number"),
+  supplier_address: wireText("The SELLER's address as printed (building, street, district, city), one line — never the customer's"),
+  supplier_city: wireText("Supplier's city as printed, in the document's language"),
+  quote_date: wireText("Quote date as YYYY-MM-DD (Gregorian)"),
+  valid_until: wireText("Last day the prices hold, YYYY-MM-DD, when printed (or computed from «valid for N days»)"),
+  prices_include_vat: wireYesNo("yes when the line prices already include VAT, no when VAT is added on top, unknown when not stated"),
+  document_brand: wireText("The one paint / material brand the whole document is for, when printed on its header, logo or store name (e.g. «دهانات الجزيرة», «Jotun»); empty when the lines name their own brands or none is printed"),
+  lines: z
+    .array(
+      z.object({
+        description: z.string().describe("Item name exactly as printed, with brand, size and colour"),
+        unit: wireText("Unit as printed: pail, bag, box, piece, sheet, roll…"),
+        price: z.number().describe("Price of one unit as printed"),
+        quantity: z.number().nullable().describe("Quantity as printed; null when none"),
+        discount: z.number().nullable().describe("The line's discount amount as printed (SAR), null when none"),
+        net_total: z.number().nullable().describe("The line's amount after the discount and before VAT, as printed; null when not printed"),
+        vat_amount: z.number().nullable().describe("The line's VAT amount when the document has a VAT column per line; null when VAT is only in the document's totals"),
+        total: z.number().nullable().describe("The line's final total as printed (after the discount, with its VAT when there is a VAT column); null when not printed"),
+        product_name: wireText("The maker's own product name on this line (e.g. NEWTEX, MAX PRIMER, Jotashield), without brand, size, colour or base; empty when the line only says what it is"),
+        line_brand: wireText("The brand printed on this line itself (e.g. «SIPES», «جوتن»); empty when the line names none"),
+        pack_size: wireSize("The pack's size named in the description (30 for «30KG», 16.2 for «16.20L», 18 for «18 لتر»)"),
+        pack_unit: wireText("The pack size's unit, in METRIC: L, kg, m, m2 (convert yards / feet to metres, gallons to litres, pounds to kg)"),
+        pack_label: wireText("A short Arabic label of the pack as bought, in metric units (e.g. «لفة 18.3 م × 5 سم» for «20 YARDS 2 IN», «سطل 30 كجم», «جالون 3.8 لتر»); empty when the line says nothing of the pack"),
+        catalogue_ref: wireRef("Index [i] of the contractor's catalogue item this line is (same product, type, thickness / gauge, and brand when one is given); -1 when none clearly is"),
+        catalogue_confidence: wireChoice(["high", "medium", "low"] as const, "How sure the catalogue_ref is"),
+        line_ref: wireRef("When catalogue_ref is -1: index [i] of any catalogue item of the SAME MATERIAL (same kind of product — e.g. exterior primer, profile / texture, wall putty), whatever its brand or pack size; -1 when it is a material the catalogue doesn't have"),
+        gauge_mm: wireSize("Metal profiles only (C channel, omega, stud, runner / track, angles, shadow): the steel thickness the line names in mm («0.50», «0.6», «06» = 0.6, «05» = 0.5, «04» = 0.4)"),
+        width_mm: wireSize("Studs and runners / tracks only: the profile's web width in mm («STUD 75», «7.5 سم» = 75, «ستاد صغير 48»)"),
+        thickness_mm: wireSize("Gypsum boards only: the board thickness in mm («12.5mm», «15 مم»)"),
+        board_type: wireChoice(["normal", "moisture", "fire"] as const, "Gypsum boards only: moisture-resistant (MR, رطوبة, green), fire-resistant (FR, حريق, pink) or normal (عادي, standard)"),
+      }),
+    )
+    .describe("Every priced item line, in order"),
+  unclear_fields: z.array(z.string()).describe("Fields you could not read confidently, e.g. 'valid_until', 'lines[3].price'"),
+});
+
+/** the AI's answer (wire) → the draft the app works with (null = none) */
+export function quoteFromWire(w: z.infer<typeof supplierQuoteWire>): SupplierQuoteDraft {
+  return {
+    supplier_name: textOrNull(w.supplier_name),
+    supplier_vat: textOrNull(w.supplier_vat),
+    supplier_cr: textOrNull(w.supplier_cr),
+    supplier_address: textOrNull(w.supplier_address),
+    supplier_city: textOrNull(w.supplier_city),
+    quote_date: textOrNull(w.quote_date),
+    valid_until: textOrNull(w.valid_until),
+    prices_include_vat: yesNoOrNull(w.prices_include_vat),
+    document_brand: textOrNull(w.document_brand),
+    lines: w.lines.map((l) => ({
+      description: l.description,
+      unit: textOrNull(l.unit),
+      price: l.price,
+      quantity: l.quantity,
+      discount: l.discount,
+      net_total: l.net_total,
+      vat_amount: l.vat_amount,
+      total: l.total,
+      product_name: textOrNull(l.product_name),
+      line_brand: textOrNull(l.line_brand),
+      pack_size: sizeOrNull(l.pack_size),
+      pack_unit: textOrNull(l.pack_unit),
+      pack_label: textOrNull(l.pack_label),
+      catalogue_ref: refOrNull(l.catalogue_ref),
+      catalogue_confidence: choiceOrNull(l.catalogue_confidence),
+      line_ref: refOrNull(l.line_ref),
+      gauge_mm: sizeOrNull(l.gauge_mm),
+      width_mm: sizeOrNull(l.width_mm),
+      thickness_mm: sizeOrNull(l.thickness_mm),
+      board_type: choiceOrNull(l.board_type),
+    })),
+    unclear_fields: w.unclear_fields,
+  };
+}
 
 export const aliasKey = (s: string) => nameKey(s).slice(0, 300);
 

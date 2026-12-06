@@ -3,6 +3,7 @@
  * returns), totals, review flags and estimated-vs-actual cost status.
  */
 import { z } from "zod";
+import { choiceOrNull, refOrNull, textOrNull, wireChoice, wireRef, wireText, wireYesNo, yesNoOrNull } from "@/lib/ai-wire";
 import { projectHref } from "@/lib/finance";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -46,6 +47,80 @@ export const invoiceDraftSchema = z.object({
   unclear_fields: z.array(z.string()).describe("Names of fields you could not read confidently, e.g. 'invoice_date', 'lines[2].quantity'"),
 });
 export type InvoiceDraft = z.infer<typeof invoiceDraftSchema>;
+
+/**
+ * The same, as SENT to the AI (src/lib/ai-wire.ts): no null where a plain value says "none",
+ * so the schema stays under the API's limit of 16 nullable parameters. `invoiceFromWire()` gives
+ * back the draft above.
+ */
+export const invoiceDraftWire = z.object({
+  supplier_name: wireText("Seller / supplier name as printed"),
+  supplier_vat: wireText("Seller VAT number (15 digits starting and ending with 3), digits only"),
+  supplier_cr: wireText("The SELLER's (never the buyer's) unified number / commercial registration (الرقم الموحد / السجل التجاري / C.R. No.), 10 digits, digits only — never the VAT number"),
+  supplier_address: wireText("The SELLER's address as printed (building, street, district, city), one line — never the buyer's"),
+  supplier_city: wireText("The SELLER's city as printed"),
+  invoice_number: wireText("Invoice number as printed"),
+  invoice_date: wireText("Invoice date as YYYY-MM-DD (Gregorian)"),
+  lines: z
+    .array(
+      z.object({
+        description: z.string(),
+        quantity: z.number(),
+        unit: wireText("Unit as printed, e.g. pcs, box, bag, pail, m"),
+        unit_price: z.number().describe("Price per unit as printed on the line (before VAT when the invoice prints both)"),
+        amount: z.number().describe("The line's amount AFTER its discount and before VAT (the «بعد الخصم» / After Dis column when there is one), else the line total as printed"),
+        discount: z.number().nullable().describe("The line's discount amount as a positive number, when printed; null otherwise"),
+        stock_ref: wireRef("Index i of the contractor's stock item [S i] this line is"),
+        catalogue_ref: wireRef("When no stock item fits: index i of the catalogue product [P i] this line is"),
+        match_confidence: wireChoice(["high", "medium", "low"] as const, "How sure stock_ref / catalogue_ref is (none when both are -1)"),
+      }),
+    )
+    .describe("Every item line on the invoice, in order"),
+  subtotal: z.number().nullable().describe("Total before VAT; null when not printed"),
+  vat: z.number().nullable().describe("VAT amount; null when not printed"),
+  total: z.number().nullable().describe("Total including VAT; null when not printed"),
+  invoice_discount: z.number().nullable().describe("A discount on the whole invoice that is NOT already taken off the lines' amounts, as a positive number; null when there is none or the discount is per line"),
+  document_brand: wireText("The maker whose products the whole invoice is (its logo, footer or website, e.g. «دهانات الجزيرة» / jazeerapaints.com) — never the store's own name; empty when the invoice doesn't name one"),
+  prices_include_vat: wireYesNo("yes when the line prices / amounts printed already include VAT (e.g. «السعر شامل الضريبة», or the lines add up to the total with VAT); no when they are before VAT; unknown when unsure"),
+  payment_status: z
+    .enum(["paid", "credit", "unknown"])
+    .describe("paid = the invoice shows it was paid: «مدفوع» / «نقدي» / cash sale / paid by card «شبكة» «مدى» / a payment method printed with the amount paid (e.g. «طرق الدفع: BANK_TRANSFER 4809.76», change due 0) / remaining 0; credit = «آجل» / on account / balance still due; unknown when the invoice doesn't say — a payment TERM («شروط الدفع: تحويل») alone is not a payment"),
+  payment_method: wireChoice(["cash", "card", "transfer"] as const, "How it was paid when paid: cash «نقدي», card «شبكة» / «مدى» / POS, transfer «تحويل»"),
+  unclear_fields: z.array(z.string()).describe("Names of fields you could not read confidently, e.g. 'invoice_date', 'lines[2].quantity'"),
+});
+
+/** the AI's answer (wire) → the draft the app works with (null = none) */
+export function invoiceFromWire(w: z.infer<typeof invoiceDraftWire>): InvoiceDraft {
+  return {
+    supplier_name: textOrNull(w.supplier_name),
+    supplier_vat: textOrNull(w.supplier_vat),
+    supplier_cr: textOrNull(w.supplier_cr),
+    supplier_address: textOrNull(w.supplier_address),
+    supplier_city: textOrNull(w.supplier_city),
+    invoice_number: textOrNull(w.invoice_number),
+    invoice_date: textOrNull(w.invoice_date),
+    lines: w.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unit: textOrNull(l.unit),
+      unit_price: l.unit_price,
+      amount: l.amount,
+      discount: l.discount,
+      stock_ref: refOrNull(l.stock_ref),
+      catalogue_ref: refOrNull(l.catalogue_ref),
+      match_confidence: choiceOrNull(l.match_confidence),
+    })),
+    subtotal: w.subtotal,
+    vat: w.vat,
+    total: w.total,
+    invoice_discount: w.invoice_discount,
+    document_brand: textOrNull(w.document_brand),
+    prices_include_vat: yesNoOrNull(w.prices_include_vat),
+    payment_status: w.payment_status,
+    payment_method: choiceOrNull(w.payment_method),
+    unclear_fields: w.unclear_fields,
+  };
+}
 
 export type DraftLine = { kind: "material" | "expense"; quantity: number; unit_price: number };
 
