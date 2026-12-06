@@ -1512,7 +1512,8 @@
     "width": "Profile width",
     "widthMm": "{n} mm",
     "widthAny": "Any width",
-    "problem_width": "«{product}» comes in more than one width — pick the client's profile width in the metal step"
+    "problem_width": "«{product}» comes in more than one width — pick the client's profile width in the metal step",
+    "widthUnset": "No width on file"
   },
   "clients": {
     "contracts": "Contracts & projects",

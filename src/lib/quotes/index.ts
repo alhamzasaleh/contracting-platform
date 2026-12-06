@@ -5,7 +5,7 @@
  */
 import type { CatalogueData } from "@/lib/engine";
 import { commissionOnNet } from "@/lib/marketers";
-import { gypsumRolesUsed, stepIncluded, STEPS, type PricingOutcome, type Quantities, type Selection, type ServiceKind } from "@/lib/pricing";
+import { stepIncluded, STEPS, type PricingOutcome, type Quantities, type Selection, type ServiceKind } from "@/lib/pricing";
 
 export type ClientView = {
   service: ServiceKind;
@@ -99,8 +99,8 @@ export function buildSnapshot(
     const c = sel.steps[s.key];
     // parts the client supplies (excluded) aren't priced, so they're never promised as included
     if (stepIncluded(s, c, sel.excluded)) {
-      // only parts the job really uses name their spec (no stud width on a ceilings-only quote)
-      const used = (o.steps.find((x) => x.key === s.key)?.used ?? []).filter((u) => sel.kind !== "gypsum" || gypsumRolesUsed(o.result).has(u.role));
+      // studs / tracks name their width only when the job has partitions (no stud width on a ceilings-only quote)
+      const used = (o.steps.find((x) => x.key === s.key)?.used ?? []).filter((u) => sel.kind !== "gypsum" || !(u.role === "stud" || u.role === "track") || q.partitions > 0);
       const spec = stepSpec(used);
       included.push({ step: s.key, brand: s.brandOnly || s.roles.length ? c.brand : null, coats: c.coats, ...(spec ? { spec } : {}) });
     }
@@ -115,6 +115,16 @@ export function buildSnapshot(
       ? { supplierId: k.supplierId ?? null, supplier: k.supplier ?? null, source: k.source ?? null, ...(k.validUntil ? { validUntil: k.validUntil } : {}) }
       : {};
   };
+  // the buyer must know which width / gauge to buy (owner, Dec 2026: «عرض القطاع» changes the price):
+  // the chosen product's spec goes into the line's name, before « — brand (colour)»
+  const withSpec = (label: string, productId: string | undefined) => {
+    const sp = productId ? productOf.get(productId)?.specs : undefined;
+    const parts = [sp?.widthMm != null ? `عرض ${sp.widthMm} مم` : null, sp?.gaugeMm != null ? `حديد ${sp.gaugeMm} مم` : null].filter(Boolean);
+    if (!parts.length) return label;
+    const cut = label.indexOf(" — ");
+    const add = ` (${parts.join(" · ")})`;
+    return cut < 0 ? label + add : label.slice(0, cut) + add + label.slice(cut);
+  };
   const purchaseList: PurchaseItem[] = o.result.lines
     // things to buy: materials and maintenance hatches with a quantity (also a product without a
     // price yet — its packs still have to be bought); not lines with no product and not the per-m²
@@ -122,7 +132,7 @@ export function buildSnapshot(
     .filter((l) => (l.group === "material" || l.group === "hatch") && l.qty > 0 && (l.cost > 0 || !!l.productId) && !l.key.startsWith("missing_") && !ALLOWANCES.has(l.key))
     .map((l) => ({
       key: l.key,
-      label: l.label,
+      label: withSpec(l.label, l.productId),
       brand: l.productId ? (brandOf.get(l.productId) ?? null) : null,
       colour: l.colour ?? null,
       packs:

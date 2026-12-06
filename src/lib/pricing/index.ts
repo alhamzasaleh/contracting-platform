@@ -201,11 +201,17 @@ export function stepGauges(c: CatalogueData, step: StepDef): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
-/** Stud / track widths the catalogue offers for a step's parts (the metal step), smallest first. */
-export function stepWidths(c: CatalogueData, step: StepDef): number[] {
+/** «بدون عرض مسجّل»: the width choice for a stud / track line with no width on file */
+export const WIDTH_UNSET = 0;
+
+/** Stud / track widths the catalogue offers for a step's parts (the metal step), smallest first;
+ *  `unset` adds WIDTH_UNSET first when a part has a line without a width next to lines with one. */
+export function stepWidths(c: CatalogueData, step: StepDef, opts?: { unset?: boolean }): number[] {
   const set = new Set<number>();
   for (const role of step.roles) for (const p of productsFor(c, role)) if (p.specs?.widthMm != null) set.add(p.specs.widthMm);
-  return [...set].sort((a, b) => a - b);
+  const list = [...set].sort((a, b) => a - b);
+  const unset = opts?.unset && step.roles.some((role) => severalWidths(c, role) && productsFor(c, role).some((p) => p.specs?.widthMm == null));
+  return unset ? [WIDTH_UNSET, ...list] : list;
 }
 
 /** A part that comes in more than one width (an unspecced line next to a 75 one counts as two). */
@@ -281,10 +287,10 @@ function choose(c: CatalogueData, role: string, step: StepDef, choice: StepChoic
     if (!list.length) return undefined;
   }
   // the chosen stud / track width (owner, Dec 2026): a part that comes in widths takes that width's
-  // line — never another width; an unspecced line serves only when no line has that width
+  // line (WIDTH_UNSET = the line with no width on file)
   if (step.brandOnly && choice.widthMm != null && list.some((p) => p.specs?.widthMm != null)) {
-    const exact = list.filter((p) => p.specs?.widthMm === choice.widthMm);
-    list = exact.length ? exact : list.filter((p) => p.specs?.widthMm == null);
+    // a width the part isn't sold in → no product (a problem), never another line silently
+    list = choice.widthMm === WIDTH_UNSET ? list.filter((p) => p.specs?.widthMm == null) : list.filter((p) => p.specs?.widthMm === choice.widthMm);
     if (!list.length) return undefined;
   }
   // «any width»: a width added later (a supplier's 75 next to ours) never takes over by itself —

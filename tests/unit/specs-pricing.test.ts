@@ -146,12 +146,41 @@ describe("profile width: chosen in pricing", () => {
     expect(priceSelection(s, withPart, c3).problems.some((p) => p.role === "stud" && p.reason === "width")).toBe(true);
     const s75 = { ...s, steps: { ...s.steps, metal: { ...s.steps.metal, widthMm: 75 } } };
     expect(priceSelection(s75, withPart, c3).steps.find((x) => x.key === "metal")!.used.find((u) => u.role === "stud")?.product?.id).toBe("stud-75");
+    // our own stud (no width on file) can be chosen: «بدون عرض مسجّل» = 0
+    const metal = STEPS.gypsum.find((x) => x.key === "metal")!;
+    expect(stepWidths(c3.catalogue, metal, { unset: true })).toEqual([0, 75]);
+    const s0 = { ...s, steps: { ...s.steps, metal: { ...s.steps.metal, widthMm: 0 } } };
+    const out0 = priceSelection(s0, withPart, c3);
+    expect(out0.problems.some((p) => p.reason === "width")).toBe(false);
+    expect(out0.steps.find((x) => x.key === "metal")!.used.find((u) => u.role === "stud")?.product?.id).toBe(stud.id);
+  });
+  it("a chosen width the stud lacks never falls back to the unspecced stud", () => {
+    const c4: PricingContext = { ...ctx, catalogue: { ...ctx.catalogue, products: [...ctx.catalogue.products, w(stud, "stud-50", 50, 1), w(track, "track-75", 75, 1.3)] } };
+    const sel = defaultSelection("gypsum", c4.catalogue);
+    const s = { ...sel, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5, widthMm: 75 } } };
+    const out = priceSelection(s, withPart, c4);
+    expect(out.steps.find((x) => x.key === "metal")!.used.find((u) => u.role === "stud")?.product).toBeNull();
+    expect(out.problems.some((p) => p.role === "stud")).toBe(true);
   });
   it("the client's quote names the width only when the job has partitions", () => {
     const opts = { discountPercent: 0, method: "unit" as const, estimated: false, vatPercent: 15, catalogue: c2.catalogue };
     const metal = (qq: typeof q) => buildSnapshot(pick(75), qq, priceSelection(pick(75), qq, c2), opts).clientView.included.find((i) => i.step === "metal")?.spec;
     expect(metal(withPart)).toEqual({ gaugeMm: 0.5, widthMm: 75 });
     expect(metal({ ...q, partitions: 0 })).toEqual({ gaugeMm: 0.5 });
+  });
+  it("a labour-only quote keeps its board and steel specs", () => {
+    const sel = defaultSelection("gypsum", ctx.catalogue);
+    const s = { ...sel, options: { ...sel.options, projectType: "labour" as const }, steps: { ...sel.steps, metal: { ...sel.steps.metal, gaugeMm: 0.5 } } };
+    const snap = buildSnapshot(s, q, priceSelection(s, q, ctx), { discountPercent: 0, method: "unit", estimated: false, vatPercent: 15, catalogue: ctx.catalogue });
+    const inc = (k: string) => snap.clientView.included.find((i) => i.step === k);
+    expect(inc("board_normal")?.spec).toEqual({ thicknessMm: 12.5, boardType: "normal" });
+    expect(inc("metal")?.spec).toEqual({ gaugeMm: 0.5 });
+  });
+  it("the purchase list names the stud width and steel gauge bought", () => {
+    const opts = { discountPercent: 0, method: "unit" as const, estimated: false, vatPercent: 15, catalogue: c2.catalogue };
+    const snap = buildSnapshot(pick(75), withPart, priceSelection(pick(75), withPart, c2), opts);
+    expect(snap.purchaseList.find((i) => i.key === "studs")?.label).toContain("عرض 75 مم");
+    expect(snap.purchaseList.find((i) => i.key === "c_channel")?.label).toContain("حديد 0.5 مم");
   });
   it("the template keeps the chosen width", () => {
     const sel = defaultSelection("gypsum", c2.catalogue, { steps: { metal: { lineId: null, brand: null, coats: {}, on: true, widthMm: 75 } } });
