@@ -1,6 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { aiConfigured } from "@/lib/ai/invoice";
+import { aiConfigured, aiErrorInfo } from "@/lib/ai/invoice";
 
 /**
  * §3.12 / §8.4: site photos + the supervisor's notes → a short, polite stage
@@ -69,8 +69,7 @@ export async function draftStageReport(input: {
       .trim();
     return text ? { ok: true, text: text.slice(0, 4000) } : { ok: false, error: "aiFailed" };
   } catch (error) {
-    if (error instanceof Anthropic.APIError) console.error("[ai] stage report failed", { status: error.status });
-    else console.error("[ai] stage report failed");
+    console.error("[ai] stage report failed", aiErrorInfo(error));
     return { ok: false, error: "aiFailed" };
   }
 }

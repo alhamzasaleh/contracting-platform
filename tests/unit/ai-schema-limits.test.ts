@@ -70,13 +70,19 @@ describe("AI structured-output schemas stay within the API's limits", () => {
     });
   }
 
-  it("every schema sent by src/lib/ai is checked here", () => {
-    const dir = join(process.cwd(), "src/lib/ai");
-    const used = new Set<string>();
-    for (const f of readdirSync(dir).filter((f) => f.endsWith(".ts"))) {
-      for (const m of readFileSync(join(dir, f), "utf8").matchAll(/betaZodOutputFormat\((\w+)\)/g)) used.add(m[1]);
-    }
-    expect([...used].sort()).toEqual(Object.keys(SENT).sort());
+  it("every schema sent anywhere in src is checked here", () => {
+    const used: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(e.name)) for (const m of readFileSync(p, "utf8").matchAll(/betaZodOutputFormat\(\s*([^)]*?)\s*\)/g)) used.push(m[1]);
+      }
+    };
+    walk(join(process.cwd(), "src"));
+    // a call whose argument isn't one of the names above (inline schema, `x.y`, another name) fails here
+    expect(used.filter((u) => !(u in SENT))).toEqual([]);
+    expect(new Set(used)).toEqual(new Set(Object.keys(SENT)));
   });
 });
 
