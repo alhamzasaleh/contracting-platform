@@ -183,3 +183,15 @@ describe("merging materials that differ only by their specs", () => {
     await expectDenied(run("select private.merge_material_options($1)", [org]));
   });
 });
+
+describe("a new organization's seed", () => {
+  it("names the normal board material without a thickness; its row carries 12.5 mm", async () => {
+    await run("select public.seed_pricing_engine($1)", [orgB], ownerB);
+    const r = await run<{ name: string; thickness_mm: string | null }>(
+      "select g.name, p.thickness_mm from public.equivalence_groups g join public.products p on p.equivalence_group_id = g.id where g.organization_id = $1 and g.role = 'board_normal'",
+      [orgB],
+      ownerB,
+    );
+    expect(r.rows).toEqual([{ name: "لوح جبس عادي", thickness_mm: "12.50" }]);
+  });
+});
