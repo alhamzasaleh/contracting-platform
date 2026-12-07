@@ -15,10 +15,15 @@ import type { Json } from "@/lib/supabase/database.types";
 import { readTransferReceipt, type TransferMedia } from "@/lib/ai/transfer";
 import { asRead, pdfPages, prefillFromRead, transferFlags, transferSendSchema, type TransferRead } from "@/lib/transfers";
 
-/** A link given to someone else (this project only) shows the page but never acts for the client (null = no live link). */
-async function sharedLink(number: string, token: string): Promise<boolean> {
+/**
+ * Why this link can't act for the client, or null when it can: a link given to someone else (this
+ * project only) shows the page but never answers for him; a stopped / expired link does nothing.
+ */
+async function sharedLink(number: string, token: string): Promise<"sharedLink" | "linkInvalid" | "error" | null> {
   const { data, error } = await createAdminClient().rpc("portal_link_single", { p_number: number, p_token: token });
-  return !!error || data !== false;
+  if (error) return "error";
+  if (data === null) return "linkInvalid";
+  return data === false ? null : "sharedLink";
 }
 
 const acceptSchema = z
@@ -45,7 +50,7 @@ export async function acceptPortal(input: unknown): Promise<ActionResult> {
   const ua = (await headers()).get("user-agent") ?? "";
   const v = parsed.data;
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_accept", {
     p_number: v.number, p_token: v.token, p_name: v.name, p_signature: v.signature, p_ip: ip, p_user_agent: ua, p_version: v.version ?? null, p_id_number: v.id_number ?? null,
   });
@@ -78,7 +83,7 @@ export async function confirmStagePortal(input: unknown): Promise<ActionResult> 
   const ua = (await headers()).get("user-agent") ?? "";
   const v = parsed.data;
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_confirm_stage", {
     p_number: v.number, p_token: v.token, p_stage: v.stage_id, p_name: v.name, p_signature: v.signature, p_ip: ip, p_user_agent: ua,
   });
@@ -111,7 +116,7 @@ export async function addNotePortal(fd: FormData): Promise<ActionResult> {
   const admin = createAdminClient();
   // the token decides which contract the photos belong to
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(number, token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(number, token); if (refused) return { ok: false, error: refused }; }
   const { data: ex } = await admin.rpc("portal_execution", { p_number: number, p_token: token });
   const e = ex as unknown as { org_id: string; contract_id: string } | null;
   if (!e) return { ok: false, error: "linkInvalid" };
@@ -166,7 +171,7 @@ export async function acceptAddendumPortal(input: unknown): Promise<ActionResult
   const ua = (await headers()).get("user-agent") ?? "";
   const v = parsed.data;
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_accept_addendum", {
     p_number: v.number, p_token: v.token, p_addendum: v.addendum_id, p_name: v.name, p_signature: v.signature, p_ip: ip, p_user_agent: ua,
   });
@@ -190,7 +195,7 @@ export async function addMaintenancePortal(fd: FormData): Promise<ActionResult> 
 
   const admin = createAdminClient();
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(number, token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(number, token); if (refused) return { ok: false, error: refused }; }
   const { data: w } = await admin.rpc("portal_warranty", { p_number: number, p_token: token });
   const x = w as unknown as { org_id: string; contract_id: string; active: boolean } | null;
   if (!x) return { ok: false, error: "linkInvalid" };
@@ -225,7 +230,7 @@ export async function confirmMaintenancePortal(input: unknown): Promise<ActionRe
   const ip = await clientIp();
   if ((await rateLimit(`portal:maintok:${ip}`, 20, 600)) !== "ok") return { ok: false, error: "rateLimited" };
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(parsed.data.number, parsed.data.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(parsed.data.number, parsed.data.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_confirm_maintenance", { p_number: parsed.data.number, p_token: parsed.data.token, p_request: parsed.data.request_id });
   if (error) {
     console.error("[portal] maintenance confirm failed", { code: error.code });
@@ -267,7 +272,7 @@ export async function acceptQuotePortal(input: unknown): Promise<ActionResult> {
   const ua = (await headers()).get("user-agent") ?? "";
   const v = parsed.data;
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_accept_quote", {
     p_number: v.number, p_token: v.token, p_name: v.name, p_ip: ip, p_user_agent: ua, p_version: v.version ?? null, p_id_number: v.id_number ?? null,
   });
@@ -287,7 +292,7 @@ export async function requestQuoteChangesPortal(input: unknown): Promise<ActionR
   const ua = (await headers()).get("user-agent") ?? "";
   const v = parsed.data;
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_request_quote_changes", { p_number: v.number, p_token: v.token, p_note: v.note, p_ip: ip, p_user_agent: ua });
   if (error) return quoteRefused(error, "changes");
   if (data) after(runBackground);
@@ -305,7 +310,7 @@ export async function rejectQuotePortal(input: unknown): Promise<ActionResult> {
   const ua = (await headers()).get("user-agent") ?? "";
   const v = parsed.data;
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_reject_quote", { p_number: v.number, p_token: v.token, p_reason: v.reason || null, p_ip: ip, p_user_agent: ua });
   if (error) return quoteRefused(error, "reject");
   if (data) after(runBackground);
@@ -335,7 +340,7 @@ export async function answerMeasurementPortal(input: unknown): Promise<ActionRes
   const ua = (await headers()).get("user-agent") ?? "";
   const v = parsed.data;
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data, error } = await createAdminClient().rpc("portal_answer_measurement", {
     p_number: v.number, p_token: v.token, p_measurement: v.measurement_id, p_approve: v.approve, p_name: v.name, p_note: v.note,
     p_signature: v.approve ? v.signature : null, p_ip: ip, p_user_agent: ua,
@@ -401,7 +406,7 @@ export async function readTransferPortal(fd: FormData): Promise<ActionResult<{ a
   if (!file.ok) return file;
   const admin = createAdminClient();
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(number, token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(number, token); if (refused) return { ok: false, error: refused }; }
   const { data } = await admin.rpc("portal_transfer_context", { p_number: number, p_token: token, p_hash: file.hash });
   const ctx = data as unknown as TransferContext | null;
   if (!ctx) return { ok: false, error: "linkInvalid" };
@@ -422,7 +427,7 @@ export async function sendTransferPortal(fd: FormData): Promise<ActionResult> {
   if (!file.ok) return file;
   const admin = createAdminClient();
   // a link shared with someone else (this project only) never answers for the client
-  if (await sharedLink(v.number, v.token)) return { ok: false, error: "sharedLink" };
+  { const refused = await sharedLink(v.number, v.token); if (refused) return { ok: false, error: refused }; }
   const { data } = await admin.rpc("portal_transfer_context", { p_number: v.number, p_token: v.token, p_hash: file.hash });
   const ctx = data as unknown as TransferContext | null;
   if (!ctx) return { ok: false, error: "linkInvalid" };

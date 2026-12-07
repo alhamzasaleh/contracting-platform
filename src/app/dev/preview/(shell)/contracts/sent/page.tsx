@@ -11,6 +11,8 @@ const SENT: ContractDetail = {
   payments: SAMPLE_CONTRACT.payments.map((p) => ({ ...p, id: `pay-${p.seq}`, status: "pending", paid_amount: 0, requestable: false })),
   addenda: [],
   receipts: [],
+  // a view-only link given to the client's engineer
+  shareLink: { expires_at: "2027-12-31T21:00:00Z", open_count: 2, last_opened_at: "2026-12-05T10:00:00Z" },
 };
 
 export default function P() {
@@ -19,7 +21,7 @@ export default function P() {
       detail={SENT}
       org={SAMPLE_ORG}
       base="/dev/preview"
-      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare }}
+      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare, revokeShare: previewNoop }}
       addendaActions={{ save: previewNoop, send: previewNoop, cancel: previewNoop, decide: previewNoop, paid: previewNoop }}
       termsSave={previewNoop}
       requestPayment={previewNoop}

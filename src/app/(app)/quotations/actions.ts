@@ -349,11 +349,34 @@ export async function shareProjectLink(input: unknown): Promise<ActionResult<{ u
     if (/quote not issued/.test(error.message ?? "")) return { ok: false, error: "quoteNotIssued" };
     if (/contract not sent/.test(error.message ?? "")) return { ok: false, error: "contractNotSent" };
     if (/a contract exists/.test(error.message ?? "")) return { ok: false, error: "quoteHasContract" };
+    if (/warranty_ended/.test(error.message ?? "")) return { ok: false, error: "warrantyEnded" };
     return fail(error, "link");
   }
+  revalidatePath(parsed.data.contract ? `/contracts/${doc.number}` : `/quotations/${doc.number}`);
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   return { ok: true, data: { url: `${base}/p/${doc.number}/${token}` } };
+}
+
+/** «إيقاف رابط المشاهدة»: stops the view-only link given to someone else — never the client's own. */
+export async function revokeShareLink(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "quotes.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ quote: id.optional(), contract: id.optional() }).strict().refine((v) => !!v.quote !== !!v.contract).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  let q = supabase
+    .from("client_portal_links")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("organization_id", session.organization.id)
+    .eq("single", true)
+    .is("revoked_at", null);
+  q = parsed.data.contract ? q.eq("contract_id", parsed.data.contract) : q.eq("quote_id", parsed.data.quote!).is("contract_id", null);
+  const { error } = await q;
+  if (error) return fail(error, "link");
+  revalidatePath("/quotations", "layout");
+  revalidatePath("/contracts", "layout");
+  return { ok: true };
 }
 
 /** Revokes the quote's open client-page link (before a contract takes it over). */

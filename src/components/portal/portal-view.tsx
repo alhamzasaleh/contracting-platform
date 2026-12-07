@@ -219,7 +219,7 @@ export function PortalView({
           />
         )}
         {/* a measurement sheet waiting for the client: say so at the top, the sheet sits after the work */}
-        {(data.measurements ?? []).some((m) => m.status === "sent") && (
+        {!readOnly && (data.measurements ?? []).some((m) => m.status === "sent") && (
           <a href="#measurements" className="justify-self-center rounded-full border border-primary/40 bg-surface px-4 py-2 text-[14px] font-semibold text-primary hover:bg-primary/5 print:hidden">
             {tms("jumpToMeasure")}
           </a>
@@ -462,7 +462,7 @@ function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, toke
                 {s.confirmed_name ? t("stageConfirmed", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("stageDeemed", { date: fmt.dateTime(s.confirmed_at), period: tc(`period_${stagePeriod(acceptedAt)}`) })}
               </p>
             )}
-            {deemedAt(s, notes) && <p className="text-[12px] text-muted-foreground">{t("stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes)!) })}</p>}
+            {deemedAt(s, notes) && <p className="text-[12px] text-muted-foreground">{t(readOnly ? "stageDeemedAtView" : "stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes)!) })}</p>}
             {s.status === "awaiting_client" && !readOnly && <ConfirmStage stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
           </li>
         ))}

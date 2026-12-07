@@ -3,6 +3,7 @@ import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import type { TransferProofItem } from "@/lib/transfers";
 import "server-only";
+import { loadShareLink, type ShareLinkState } from "./share-link";
 import { getTranslations } from "next-intl/server";
 import { measurementTotals } from "@/lib/measurements";
 import { loadContractCommission, type ContractCommission } from "@/lib/data/marketers";
@@ -153,6 +154,8 @@ export type ContractDetail = {
   creditNotes?: { number: string; label: string; amount: number; paid_on: string }[];
   measurements?: { sheets: { id?: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null }[]; net: number; total: number; owed: number };
   link: { active: boolean; expires_at: string | null; last_opened_at: string | null; open_count: number; first_seen_at?: string | null };
+  /** the live view-only link given to someone else */
+  shareLink?: ShareLinkState;
   /** the client accepted the quote on his page before this contract (one link for every stage) */
   quoteAccepted?: { at: string; name: string | null } | null;
   materialCost: number | null;
@@ -243,6 +246,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   const orgId = session.organization.id;
   const { data: c } = await supabase.from("contracts").select("*").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c) notFound();
+  const shareP = loadShareLink(supabase, { contract: c.id });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   // everything below depends only on the contract row: one parallel round (chained where one query needs another's answer)
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
@@ -329,6 +333,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
       requestable: requestable.has(p.id),
       late_days: p.status === "requested" ? lateDays(p.requested_at, today) : null,
     })),
+    shareLink: await shareP,
     link: { active: !!active, expires_at: active?.expires_at ?? null, last_opened_at: active?.last_opened_at ?? null, open_count: active?.open_count ?? 0, first_seen_at: active?.first_seen_at ?? null },
     quoteAccepted: q?.client_decision === "accepted" && q.client_decided_at ? { at: q.client_decided_at, name: q.client_name ?? null } : null,
     materialCost: materialCostValue,

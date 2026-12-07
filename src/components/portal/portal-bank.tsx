@@ -39,6 +39,8 @@ export function PortalBank({ org, due, proofs = [], number, token, transfer }: {
   const tm = useTranslations("measure");
   const { fmt } = useFormatter();
   const [copied, setCopied] = React.useState(false);
+  // paying and the client's own transfer receipts are his business, not a viewer's
+  if (readOnly) return null;
   if (!org.bank_name || !org.bank_account_name || !org.bank_iban || (!due.length && !proofs.length)) return null;
   const iban = org.bank_iban;
   const label = (d: BankDue) => (d.kind === "measurement" ? tm("settlementLabel") : d.label);
@@ -94,7 +96,7 @@ export function PortalBank({ org, due, proofs = [], number, token, transfer }: {
         </div>
       </dl>
       <p className="text-[13px] text-muted-foreground">{t("bankWarning")}</p>
-      {due.some((d) => d.target) && number && token && !readOnly && <TransferUpload key={due.map((d) => `${d.target}:${d.amount}`).join("|")} due={due.filter((d) => d.target)} label={label} number={number} token={token} actions={transfer} />}
+      {due.some((d) => d.target) && number && token && <TransferUpload key={due.map((d) => `${d.target}:${d.amount}`).join("|")} due={due.filter((d) => d.target)} label={label} number={number} token={token} actions={transfer} />}
       {proofs.length > 0 && <ProofList proofs={proofs} due={due} label={label} />}
     </section>
   );

@@ -419,7 +419,8 @@
       "length_m": "Length",
       "width_m": "Width",
       "height_m": "Height",
-      "former_numbers": "Former material numbers (merged into it)"
+      "former_numbers": "Former material numbers (merged into it)",
+      "single": "View only (someone else)"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -2490,7 +2491,10 @@
     "shareCopy": "Copy",
     "shareCopied": "Copied",
     "shareWhatsapp": "Share on WhatsApp",
-    "errStagesChanged": "The project's stages were updated — pick the stage again and send your note."
+    "errStagesChanged": "The project's stages were updated — pick the stage again and send your note.",
+    "shareActive": "A view-only link is live until {date} — opened {count, plural, =0 {never} one {once} other {# times}}",
+    "shareStop": "Stop the view-only link",
+    "stageDeemedAtView": "This stage is taken as received on {date} unless the project owner writes remarks."
   },
   "schedule": {
     "view": "View",

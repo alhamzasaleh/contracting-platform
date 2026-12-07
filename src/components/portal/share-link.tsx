@@ -1,18 +1,28 @@
 "use client";
-import { Check, Copy, Share2 } from "lucide-react";
+import { Check, Copy, Share2, X } from "lucide-react";
+import { useFormatter } from "@/components/formatter-provider";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useActionRunner } from "@/components/forms/form-kit";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/actions";
+import type { ShareLinkState } from "@/lib/data/share-link";
 
 /**
  * «رابط لغير العميل — هذا المشروع بس» (owner, Dec 2026): a view-only link to this one project for
  * someone else (the client's engineer, an agent). Shown once; a new one replaces the earlier one,
  * never the client's own link.
  */
-export function ShareProjectLink({ input, share }: { input: { quote: string } | { contract: string }; share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>> }) {
+export function ShareProjectLink({ input, share, current, revoke }: {
+  input: { quote: string } | { contract: string };
+  share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
+  /** the live view-only link, if any (its state only) */
+  current?: ShareLinkState;
+  /** «إيقاف رابط المشاهدة»: stops it alone — the client's link stays */
+  revoke?: (i: Record<string, unknown>) => Promise<ActionResult>;
+}) {
   const t = useTranslations("portal");
+  const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [url, setUrl] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -34,6 +44,16 @@ export function ShareProjectLink({ input, share }: { input: { quote: string } | 
           </div>
         </div>
       ) : null}
+      {current && (
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground" data-testid="share-current">
+          <span>{t("shareActive", { date: fmt.date(current.expires_at), count: current.open_count })}</span>
+          {revoke && (
+            <Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => revoke(input), { onSuccess: (r) => { if (r.ok) setUrl(null); } })}>
+              <X /> {t("shareStop")}
+            </Button>
+          )}
+        </div>
+      )}
       <Button
         size="sm"
         variant="ghost"
@@ -41,7 +61,7 @@ export function ShareProjectLink({ input, share }: { input: { quote: string } | 
         loading={pending}
         onClick={() => run(() => share(input), { onSuccess: (r) => { if (r.ok && r.data) { setUrl(r.data.url); setCopied(false); } } })}
       >
-        <Share2 /> {url ? t("shareRenew") : t("shareIssue")}
+        <Share2 /> {url || current ? t("shareRenew") : t("shareIssue")}
       </Button>
     </div>
   );

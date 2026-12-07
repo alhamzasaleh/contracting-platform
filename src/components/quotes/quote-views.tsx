@@ -278,6 +278,7 @@ export function QuoteView({
     revokeLink?: (i: Record<string, unknown>) => Promise<ActionResult>;
     /** a view-only link to this project for someone else */
     share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
+    revokeShare?: (i: Record<string, unknown>) => Promise<ActionResult>;
     /** owner only (detail.canDelete) */
     deleteQuote?: (i: Record<string, unknown>) => Promise<ActionResult>;
   };
@@ -385,7 +386,7 @@ export function QuoteView({
           <Link2 className="size-4 shrink-0" /> {t("linkOnContract", { number: ltr(detail.contract.number) })}
         </p>
       )}
-      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} />}
+      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} revokeShare={actions?.revokeShare} />}
 
       {(open.length > 0 || rejected.length > 0) && (
         <section className="grid gap-3 rounded-3xl border border-warning/40 bg-warning-soft/40 p-5">
@@ -557,8 +558,10 @@ function QuoteClientPage({
   send,
   revoke,
   share,
+  revokeShare,
 }: {
   share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
+  revokeShare?: (i: Record<string, unknown>) => Promise<ActionResult>;
   detail: QuoteDetail;
   orgName: string;
   send?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
@@ -635,7 +638,7 @@ function QuoteClientPage({
           </Button>
         )}
       </div>
-      {(link.active || issued) && <ShareProjectLink input={{ quote: detail.quote.id }} share={share} />}
+      {issued && <ShareProjectLink input={{ quote: detail.quote.id }} share={share} current={detail.shareLink ?? null} revoke={revokeShare} />}
     </section>
   );
 }

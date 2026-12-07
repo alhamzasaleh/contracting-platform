@@ -10,6 +10,9 @@ import type { CallFailure } from "./action";
 export function failureKey(error: string, opts: { clientPage?: boolean } = {}): string | null {
   if (error === "connection") return "errors.connection";
   if (error === "appUpdated") return opts.clientPage ? "errors.sendLater" : "errors.appUpdated";
+  // the client page: a link given to someone else can't answer; a stopped / expired one can't either
+  if (opts.clientPage && error === "sharedLink") return "errors.sharedLink";
+  if (opts.clientPage && error === "linkInvalid") return "portal.errLink";
   return null;
 }
 

@@ -301,6 +301,7 @@ export function ContractView({
     cancel: (i: Record<string, unknown>) => Promise<ActionResult>;
     /** a view-only link to this project for someone else */
     share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
+    revokeShare?: (i: Record<string, unknown>) => Promise<ActionResult>;
   };
   addendaActions?: AddendaActions;
   termsSave?: (i: { contract_id: string; terms: ContractTermsConfig }) => Promise<ActionResult>;
@@ -561,7 +562,7 @@ export function ContractView({
               </Button>
             )}
           </div>
-          {(c.status === "sent" || c.status === "accepted") && <ShareProjectLink input={{ contract: c.id }} share={actions?.share} />}
+          {(c.status === "sent" || c.status === "accepted") && !linkState.warrantyEnded && <ShareProjectLink input={{ contract: c.id }} share={actions?.share} current={detail.shareLink ?? null} revoke={actions?.revokeShare} />}
         </section>
       )}
 

@@ -1,5 +1,6 @@
 import { roomFromRow } from "@/lib/survey/shape";
 import "server-only";
+import { loadShareLink, type ShareLinkState } from "./share-link";
 import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
 import { compareSuppliers } from "@/lib/data/supplier-prices";
 import { loadMarketerChoices } from "@/lib/data/marketers";
@@ -210,6 +211,8 @@ export type QuoteDetail = {
   clientDecision?: { decision: QuoteDecision; at: string; name: string | null; note: string | null; version: number | null; ip: string | null } | null;
   /** the quote's client-page link (issued from the quote; then it follows the contract made from it) */
   link?: { active: boolean; expires_at: string | null; open_count: number; last_opened_at: string | null; first_seen_at?: string | null; onContract: boolean };
+  /** the live view-only link given to someone else (before a contract) */
+  shareLink?: ShareLinkState;
   /** the owner may delete it (public.delete_quote); anyContract = a contract of any status, cancelled included */
   canDelete?: boolean;
   anyContract?: boolean;
@@ -221,6 +224,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
   const { data: q } = await supabase.from("quotes").select("*").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!q) notFound();
   const owner = session.role === "owner";
+  const shareP = loadShareLink(supabase, { quote: q.id });
   const [{ data: client }, { data: survey }, { data: versions }, { data: approvals }, { data: contract }, { data: links }, allContracts] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city").eq("id", q.client_id).maybeSingle(),
     q.survey_id ? supabase.from("surveys").select("number, latitude, site_city, site_district").eq("id", q.survey_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -269,6 +273,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     clientDecision: q.client_decision && q.client_decided_at
       ? { decision: q.client_decision, at: q.client_decided_at, name: q.client_name ?? null, note: q.client_note ?? null, version: q.client_version ?? null, ip: q.client_ip ?? null }
       : null,
+    shareLink: await shareP,
     link: { active: !!activeLink, expires_at: activeLink?.expires_at ?? null, open_count: activeLink?.open_count ?? 0, last_opened_at: activeLink?.last_opened_at ?? null, first_seen_at: activeLink?.first_seen_at ?? null, onContract: !!activeLink?.contract_id },
     canDelete: owner,
     ...(owner ? { anyContract: allContracts.length > 0 } : {}),

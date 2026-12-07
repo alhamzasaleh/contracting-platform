@@ -121,7 +121,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   }
 
   if (!parsed.data.renew) {
-    const { data: open } = await supabase.from("client_portal_links").select("id, wa_sent_at").eq("contract_id", c.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).limit(1);
+    const { data: open } = await supabase.from("client_portal_links").select("id, wa_sent_at").eq("contract_id", c.id).eq("single", false).is("revoked_at", null).gt("expires_at", new Date().toISOString()).limit(1);
     if (open?.length) {
       if (c.status === "draft") {
         const { count } = await supabase.from("contract_payments").select("id", { count: "exact", head: true }).eq("contract_id", c.id);

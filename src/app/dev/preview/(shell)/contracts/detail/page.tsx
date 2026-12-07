@@ -51,7 +51,7 @@ export default function P() {
       detail={ACCEPTED}
       org={SAMPLE_ORG}
       base="/dev/preview"
-      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare }}
+      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare, revokeShare: previewNoop }}
       addendaActions={{ save: previewNoop, send: previewNoop, cancel: previewNoop, decide: previewNoop, paid: previewNoop, saveCost: previewNoop }}
       termsSave={previewNoop}
       requestPayment={previewNoop}

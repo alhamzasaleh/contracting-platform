@@ -125,3 +125,30 @@ describe("a link for someone else: this project only", () => {
     void clientB;
   });
 });
+
+describe("review: the view-only flag is the database's", () => {
+  it("staff can't turn a view-only link into the client's link, or the client's into view-only, nor insert one", async () => {
+    const a = await issuedQuote(client, "حارس الرابط");
+    await quoteLink(owner, a.id, tok("q"));
+    await shareQuote(owner, a.id, tok("r"));
+    await expectDenied(as({ userId: owner }, (q) => q("update public.client_portal_links set single = false where token_hash = $1", [hash(tok("r"))])), /only be revoked/);
+    await expectDenied(as({ userId: owner }, (q) => q("update public.client_portal_links set single = true where token_hash = $1", [hash(tok("q"))])), /only be revoked/);
+    // revoking still works
+    await as({ userId: owner }, (q) => q("update public.client_portal_links set revoked_at = now() where token_hash = $1", [hash(tok("r"))]));
+    expect(await view(a.number, tok("r"))).toBeNull();
+    expect(await single(a.number, tok("q"))).toBe(false);
+  });
+
+  it("a quote with a draft contract gets no view-only quote link (it would never follow the contract)", async () => {
+    const q = await issuedQuote(client, "مسودة عقد");
+    await quoteLink(owner, q.id, tok("s"));
+    await as({ userId: owner }, (x) => x("select public.create_contract($1, current_date, 10, 6, null, $2::jsonb)", [q.id, PAY]));
+    await expectDenied(shareQuote(owner, q.id, tok("t")), /a contract exists/);
+  });
+
+  it("a view-only link alone never tells the partner's page the client has the offer", async () => {
+    const src = await svc<{ d: string }>("select pg_get_functiondef('public.marketer_portal_view(text,text,text)'::regprocedure) as d", []).then((r) => r.rows[0].d).catch(async () =>
+      svc<{ d: string }>("select pg_get_functiondef(p.oid) as d from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'marketer_portal_view'", []).then((r) => r.rows[0].d));
+    expect(src).toMatch(/pl\.quote_id = q\.id and not pl\.single/);
+  });
+});

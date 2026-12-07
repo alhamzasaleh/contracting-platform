@@ -24,7 +24,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
     return (
       <>
         <BrandStyle primary={here.org.brand.primary} accent={here.org.brand.accent} />
-        <PortalSeen number={n} token={token} />
+        {/* the list alone isn't «the client opened the quote / contract» — that is stamped when he opens one */}
         <ProjectsListView org={here.org} clientName={here.client.name} projects={here.projects!} token={token} logoUrl={logoUrl} />
       </>
     );

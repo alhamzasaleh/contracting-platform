@@ -19,7 +19,7 @@ export default function P() {
       org={SAMPLE_ORG}
       warrantyMonths={6}
       base="/dev/preview"
-      actions={{ issue: previewNoop, decide: previewNoop, options: previewNoop, send: previewNoop, revokeLink: previewNoop, share: previewShare }}
+      actions={{ issue: previewNoop, decide: previewNoop, options: previewNoop, send: previewNoop, revokeLink: previewNoop, share: previewShare, revokeShare: previewNoop }}
     />
   );
 }
