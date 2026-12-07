@@ -3,6 +3,7 @@
  * returns), totals, review flags and estimated-vs-actual cost status.
  */
 import { z } from "zod";
+import { choiceOrNull, refOrNull, textOrNull, wireChoice, wireRef, wireText, wireSize, wireYesNo, yesNoOrNull } from "@/lib/ai-wire";
 import { projectHref } from "@/lib/finance";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -22,20 +23,117 @@ export const invoiceDraftSchema = z.object({
         description: z.string(),
         quantity: z.number(),
         unit: z.string().nullable().describe("Unit as printed, e.g. pcs, box, bag, pail, m"),
-        unit_price: z.number().describe("Price per unit before VAT"),
-        amount: z.number().describe("Line total before VAT"),
+        unit_price: z.number().describe("Price per unit as printed on the line (before VAT when the invoice prints both)"),
+        amount: z.number().describe("The line's amount AFTER its discount and before VAT (the «بعد الخصم» / After Dis column when there is one), else the line total as printed"),
+        discount: z.number().nullable().optional().describe("The line's discount amount as a positive number, when printed; null otherwise"),
         stock_ref: z.number().int().nullable().optional().describe("Index i of the contractor's stock item [S i] this line is, or null"),
         catalogue_ref: z.number().int().nullable().optional().describe("When no stock item fits: index i of the catalogue product [P i] this line is, or null"),
         match_confidence: z.enum(["high", "medium", "low"]).nullable().optional().describe("How sure stock_ref / catalogue_ref is; null when both are null"),
+        specs: z.object({ gauge_mm: z.number().optional(), width_mm: z.number().optional(), thickness_mm: z.number().optional() }).nullable().optional().describe("The steel gauge / web width / board thickness the line names (mm); null when it names none"),
       }),
     )
     .describe("Every item line on the invoice, in order"),
   subtotal: z.number().nullable().describe("Total before VAT"),
   vat: z.number().nullable().describe("VAT amount"),
   total: z.number().nullable().describe("Total including VAT"),
+  invoice_discount: z.number().nullable().optional().describe("A discount on the whole invoice that is NOT already taken off the lines' amounts, as a positive number; null when there is none or the discount is per line"),
+  document_brand: z.string().nullable().optional().describe("The maker whose products the whole invoice is (its logo, footer or website, e.g. «دهانات الجزيرة» / jazeerapaints.com) — never the store's own name; null when the invoice doesn't name one"),
+  prices_include_vat: z.boolean().nullable().optional().describe("true when the line prices / amounts printed already include VAT (e.g. «السعر شامل الضريبة», or the lines add up to the total with VAT); false when they are before VAT; null when unsure"),
+  payment_status: z
+    .enum(["paid", "credit", "unknown"])
+    .nullable()
+    .optional()
+    .describe("paid = the invoice shows it was paid: «مدفوع» / «نقدي» / cash sale / paid by card «شبكة» «مدى» / a payment method printed with the amount paid (e.g. «طرق الدفع: BANK_TRANSFER 4809.76», change due 0) / remaining 0; credit = «آجل» / on account / balance still due; unknown when the invoice doesn't say — a payment TERM («شروط الدفع: تحويل») alone is not a payment"),
+  payment_method: z.enum(["cash", "card", "transfer"]).nullable().optional().describe("How it was paid when paid: cash «نقدي», card «شبكة» / «مدى» / POS, transfer «تحويل»; null when not printed"),
   unclear_fields: z.array(z.string()).describe("Names of fields you could not read confidently, e.g. 'invoice_date', 'lines[2].quantity'"),
 });
 export type InvoiceDraft = z.infer<typeof invoiceDraftSchema>;
+
+/**
+ * The same, as SENT to the AI (src/lib/ai-wire.ts): no null where a plain value says "none",
+ * so the schema stays under the API's limit of 16 nullable parameters. `invoiceFromWire()` gives
+ * back the draft above.
+ */
+export const invoiceDraftWire = z.object({
+  supplier_name: wireText("Seller / supplier name as printed"),
+  supplier_vat: wireText("Seller VAT number (15 digits starting and ending with 3), digits only"),
+  supplier_cr: wireText("The SELLER's (never the buyer's) unified number / commercial registration (الرقم الموحد / السجل التجاري / C.R. No.), 10 digits, digits only — never the VAT number"),
+  supplier_address: wireText("The SELLER's address as printed (building, street, district, city), one line — never the buyer's"),
+  supplier_city: wireText("The SELLER's city as printed"),
+  invoice_number: wireText("Invoice number as printed"),
+  invoice_date: wireText("Invoice date as YYYY-MM-DD (Gregorian)"),
+  lines: z
+    .array(
+      z.object({
+        description: z.string(),
+        quantity: z.number(),
+        unit: wireText("Unit as printed, e.g. pcs, box, bag, pail, m"),
+        unit_price: z.number().describe("Price per unit as printed on the line (before VAT when the invoice prints both)"),
+        amount: z.number().describe("The line's amount AFTER its discount and before VAT (the «بعد الخصم» / After Dis column when there is one), else the line total as printed"),
+        discount: z.number().nullable().describe("The line's discount amount as a positive number, when printed; null otherwise"),
+        stock_ref: wireRef("Index i of the contractor's stock item [S i] this line is"),
+        catalogue_ref: wireRef("When no stock item fits: index i of the catalogue product [P i] this line is"),
+        match_confidence: wireChoice(["high", "medium", "low"] as const, "How sure stock_ref / catalogue_ref is (none when both are -1)"),
+        gauge_mm: wireSize("Metal profiles only (C channel, omega, stud, runner / track, angles): the steel thickness the line names in mm («0.50», «0.6», «06» = 0.6)"),
+        width_mm: wireSize("Studs and runners / tracks only: the profile's web width in mm («STUD 75», «7.5 سم» = 75)"),
+        thickness_mm: wireSize("Gypsum boards only: the board thickness in mm («12.5mm», «15 مم»)"),
+      }),
+    )
+    .describe("Every item line on the invoice, in order"),
+  subtotal: z.number().nullable().describe("Total before VAT; null when not printed"),
+  vat: z.number().nullable().describe("VAT amount; null when not printed"),
+  total: z.number().nullable().describe("Total including VAT; null when not printed"),
+  invoice_discount: z.number().nullable().describe("A discount on the whole invoice that is NOT already taken off the lines' amounts, as a positive number; null when there is none or the discount is per line"),
+  document_brand: wireText("The maker whose products the whole invoice is (its logo, footer or website, e.g. «دهانات الجزيرة» / jazeerapaints.com) — never the store's own name; empty when the invoice doesn't name one"),
+  prices_include_vat: wireYesNo("yes when the line prices / amounts printed already include VAT (e.g. «السعر شامل الضريبة», or the lines add up to the total with VAT); no when they are before VAT; unknown when unsure"),
+  payment_status: z
+    .enum(["paid", "credit", "unknown"])
+    .describe("paid = the invoice shows it was paid: «مدفوع» / «نقدي» / cash sale / paid by card «شبكة» «مدى» / a payment method printed with the amount paid (e.g. «طرق الدفع: BANK_TRANSFER 4809.76», change due 0) / remaining 0; credit = «آجل» / on account / balance still due; unknown when the invoice doesn't say — a payment TERM («شروط الدفع: تحويل») alone is not a payment"),
+  payment_method: wireChoice(["cash", "card", "transfer"] as const, "How it was paid when paid: cash «نقدي», card «شبكة» / «مدى» / POS, transfer «تحويل»"),
+  unclear_fields: z.array(z.string()).describe("Names of fields you could not read confidently, e.g. 'invoice_date', 'lines[2].quantity'"),
+});
+
+/** the specs a line names (0 = none named), plausible values only; null when none */
+function readSpecs(l: { gauge_mm: number; width_mm: number; thickness_mm: number }) {
+  const ok = (n: number, lo: number, hi: number) => (Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : undefined);
+  const out = { gauge_mm: ok(l.gauge_mm, 0.2, 3), width_mm: ok(l.width_mm, 10, 300), thickness_mm: ok(l.thickness_mm, 5, 30) };
+  const kept = Object.fromEntries(Object.entries(out).filter(([, v]) => v != null)) as { gauge_mm?: number; width_mm?: number; thickness_mm?: number };
+  return Object.keys(kept).length ? kept : null;
+}
+
+/** the AI's answer (wire) → the draft the app works with (null = none) */
+export function invoiceFromWire(w: z.infer<typeof invoiceDraftWire>): InvoiceDraft {
+  return {
+    supplier_name: textOrNull(w.supplier_name),
+    supplier_vat: textOrNull(w.supplier_vat),
+    supplier_cr: textOrNull(w.supplier_cr),
+    supplier_address: textOrNull(w.supplier_address),
+    supplier_city: textOrNull(w.supplier_city),
+    invoice_number: textOrNull(w.invoice_number),
+    invoice_date: textOrNull(w.invoice_date),
+    lines: w.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unit: textOrNull(l.unit),
+      unit_price: l.unit_price,
+      amount: l.amount,
+      discount: l.discount,
+      stock_ref: refOrNull(l.stock_ref),
+      catalogue_ref: refOrNull(l.catalogue_ref),
+      match_confidence: choiceOrNull(l.match_confidence),
+      specs: readSpecs(l),
+    })),
+    subtotal: w.subtotal,
+    vat: w.vat,
+    total: w.total,
+    invoice_discount: w.invoice_discount,
+    document_brand: textOrNull(w.document_brand),
+    prices_include_vat: yesNoOrNull(w.prices_include_vat),
+    payment_status: w.payment_status,
+    payment_method: choiceOrNull(w.payment_method),
+    unclear_fields: w.unclear_fields,
+  };
+}
 
 export type DraftLine = { kind: "material" | "expense"; quantity: number; unit_price: number };
 
@@ -47,7 +145,96 @@ export function purchaseTotals(lines: DraftLine[], vat: number) {
   return { subtotal, vat: r2(vat), total: r2(subtotal + vat) };
 }
 
-export type InvoiceFlag = "linesVsSubtotal" | "totalMismatch" | "vatNot15" | "supplierVatInvalid" | "noLines" | "dateMissing";
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
+
+/** the halalas lost to 4-decimal unit prices go to the last line that can take them exactly */
+function balanceLines(lines: InvoiceDraft["lines"], target: number) {
+  const diff = r2(target - lines.reduce((s, l) => s + r2(l.quantity * l.unit_price), 0));
+  if (Math.abs(diff) < 0.01) return;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i];
+    if (!(l.quantity > 0)) continue;
+    const want = r2(r2(l.quantity * l.unit_price) + diff);
+    const p = r4(want / l.quantity);
+    if (p >= 0 && Math.abs(r2(l.quantity * p) - want) < 0.001) {
+      lines[i] = { ...l, unit_price: p, amount: want };
+      return;
+    }
+  }
+}
+
+/**
+ * What was really charged per line, before VAT (owner, Dec 2026: the unit price before the line's
+ * discount was kept, and VAT-inclusive line prices got VAT added again).
+ * 1. Each line's amount decides its unit price: amount ÷ quantity (an amount read before the
+ *    line's discount with its discount → amount − discount; a charge with no quantity → one).
+ * 2. The lines are brought to what the invoice charged before VAT (total − VAT, else the subtotal,
+ *    else lines − VAT) only with evidence: prices including VAT (said, or lines = before VAT + VAT),
+ *    or a discount on the whole invoice that was read and accounts for the difference — never when
+ *    the lines already match the subtotal read, never up, never below half. A missed or doubled
+ *    line, or a misread total, leaves the lines as read and the flag says so.
+ * 3. Prices said to include VAT with no VAT read, from a VAT-registered supplier: VAT = 15 % inside.
+ */
+export function normalizeInvoice(d: InvoiceDraft): { draft: InvoiceDraft; note: "linesDiscount" | "linesInclVat" | "linesScaled" | null } {
+  let discounted = false;
+  let changed = false;
+  const lines = d.lines.map((l) => {
+    if (!(l.quantity > 0)) {
+      if (l.quantity === 0 && l.amount > 0) {
+        changed = true;
+        return { ...l, quantity: 1, unit_price: r4(l.amount) };
+      }
+      return l;
+    }
+    const gross = r2(l.quantity * l.unit_price);
+    let amount = l.amount;
+    if (l.discount && l.discount > 0 && l.discount < gross && Math.abs(amount - gross) <= 0.01) amount = r2(gross - l.discount);
+    if (amount > 0 && Math.abs(amount - gross) > 0.01) {
+      if (amount < gross) discounted = true;
+      changed = true;
+      return { ...l, amount, unit_price: r4(amount / l.quantity) };
+    }
+    return l;
+  });
+  const amountOf = (l: InvoiceDraft["lines"][number]) => (Number.isFinite(l.amount) && l.amount > 0 ? l.amount : r2(l.quantity * l.unit_price));
+  const printed = r2(lines.reduce((s, l) => s + amountOf(l), 0));
+  if (changed) balanceLines(lines, printed);
+  const tol = Math.max(0.05, printed * 0.002);
+  let vat = d.vat;
+  let target: number | null = null;
+  if (d.total != null && vat != null && d.total > vat) target = r2(d.total - vat);
+  else if (d.subtotal != null && d.subtotal > 0) target = d.subtotal;
+  else if (d.prices_include_vat && vat != null && printed > vat) target = r2(printed - vat);
+  else if (d.prices_include_vat && vat == null && d.supplier_vat) {
+    const gross = d.total ?? printed;
+    target = r2(gross / 1.15);
+    vat = r2(gross - target);
+  }
+  const f = target != null && printed > 0 ? target / printed : 1;
+  const matchesSubtotal = d.subtotal != null && Math.abs(printed - d.subtotal) <= tol;
+  const inclVat = !!d.prices_include_vat || ((vat ?? 0) > 0 && target != null && Math.abs(printed - (target + (vat ?? 0))) <= tol);
+  const wholeDiscount = !!d.invoice_discount && d.invoice_discount > 0 && target != null && Math.abs(printed - d.invoice_discount - target) <= tol;
+  if (target == null || Math.abs(printed - target) <= 0.05 || f > 1 || f < 0.5 || (matchesSubtotal && !wholeDiscount) || !(inclVat || wholeDiscount)) {
+    if (!changed) return { draft: d, note: null };
+    const fits = target != null && Math.abs(printed - target) <= 0.05;
+    return { draft: { ...d, lines, ...(fits ? { subtotal: target } : {}) }, note: discounted ? "linesDiscount" : null };
+  }
+  const scaled = lines.map((l) => {
+    const amount = r2(amountOf(l) * f);
+    return { ...l, amount, unit_price: l.quantity > 0 ? r4(amount / l.quantity) : r4(l.unit_price * f) };
+  });
+  balanceLines(scaled, target);
+  return { draft: { ...d, lines: scaled, subtotal: target, vat }, note: inclVat && !wholeDiscount ? "linesInclVat" : "linesScaled" };
+}
+
+/** Whether the invoice says it was paid, and from where (cash → the box, card / transfer → the bank). */
+export function invoicePayment(d: Pick<InvoiceDraft, "payment_status" | "payment_method">): { paid: true; from: "cash" | "bank" | null } | { paid: false } | null {
+  if (d.payment_status === "credit") return { paid: false };
+  if (d.payment_status !== "paid") return null;
+  return { paid: true, from: d.payment_method === "cash" ? "cash" : d.payment_method ? "bank" : null };
+}
+
+export type InvoiceFlag = "linesDiscount" | "linesInclVat" | "linesScaled" | "linesVsSubtotal" | "totalMismatch" | "vatNot15" | "supplierVatInvalid" | "noLines" | "dateMissing";
 
 /** Things to double-check before saving (shown next to the AI draft). */
 export function invoiceFlags(d: InvoiceDraft): InvoiceFlag[] {
@@ -127,7 +314,7 @@ export function linesFromPurchaseList(list: ListItem[], items: { id: string; nam
 }
 
 /** What is already on (or on its way to) the project, compared with each suggested line. */
-export type BoughtRow = { item_id: string | null; product_id: string | null; colour: string | null; unit: string; quantity: number; name?: string | null };
+export type BoughtRow = { item_id: string | null; product_id: string | null; colour: string | null; unit: string; quantity: number; name?: string | null; /** the list line's product this purchase stands for (a substitute linked by the user) */ plan_product_id?: string | null; /** and its pack size (one product, two sizes: 18 L and 4 L) */ plan_size?: number | null };
 
 /**
  * G2: what is already bought for the project against each suggested line — by its stock item
@@ -147,21 +334,24 @@ export function markBought(lines: ListLine[], bought: BoughtRow[]): (ListLine & 
     const colour = l.colour ?? "";
     let need = l.quantity;
     let got = 0;
-    const take = (match: (b: (typeof pool)[number]) => boolean) => {
+    const take = (match: (b: (typeof pool)[number]) => boolean, anyColour = false) => {
       for (const b of pool) {
         if (need <= 0) break;
-        if (b.left <= 0 || b.colour !== colour || !match(b)) continue;
+        if (b.left <= 0 || (b.colour !== colour && !(anyColour && b.colour === "")) || !match(b)) continue;
         const q = Math.min(b.left, need);
         b.left -= q;
         need -= q;
         got += q;
       }
     };
-    if (l.item !== "new") take((b) => b.item_id === l.item);
+    // a substitute the user linked to this list line (another brand / pack than quoted) counts for it first
+    // whatever its unit (an invoice says «حبة», the list «عبوة») and, when the invoice named none, its colour
+    if (l.product_id) take((b) => !!b.plan_product_id && b.plan_product_id === l.product_id && (b.plan_size == null || l.size == null || Math.abs(b.plan_size - l.size) < 1e-6), true);
+    if (l.item !== "new") take((b) => !b.plan_product_id && b.item_id === l.item);
     else {
-      take((b) => !b.item_id && !!b.name && b.name === l.description && b.unit === l.unit);
+      take((b) => !b.plan_product_id && !b.item_id && !!b.name && b.name === l.description && b.unit === l.unit);
       if (l.product_id && sameProduct.get(key(l.product_id, l.unit, colour)) === 1) {
-        take((b) => b.product_id === l.product_id && b.unit === l.unit && !(b.item_id && lineItems.has(b.item_id)));
+        take((b) => !b.plan_product_id && b.product_id === l.product_id && b.unit === l.unit && !(b.item_id && lineItems.has(b.item_id)));
       }
     }
     return { ...l, bought: r2(got), remaining: r2(Math.max(0, l.quantity - got)) };
@@ -194,30 +384,33 @@ export function purchaseCharge(
  * used up → equally; no colours → "no colour") — never dropped. Never negative.
  */
 export function projectBought(
-  moves: { item_id: string; quantity: number; colour: string | null }[],
-  pending: { item_id: string | null; colour: string | null; unit: string; quantity: number }[],
+  moves: { item_id: string; quantity: number; colour: string | null; plan_product_id?: string | null; plan_size?: number | null }[],
+  pending: { item_id: string | null; colour: string | null; unit: string; quantity: number; plan_product_id?: string | null; plan_size?: number | null }[],
   items: { id: string; unit: string; product_id: string | null }[],
 ): BoughtRow[] {
   const item = new Map(items.map((i) => [i.id, i]));
-  // per item: the coloured balances (movements from purchase lines) and the colourless total
+  // per item: the coloured balances (movements from purchase lines, with the list line a substitute stands for) and the colourless total
+  const sep = "\u0000";
   const coloured = new Map<string, Map<string, number>>();
   const plain = new Map<string, number>();
   for (const m of moves) {
     if (m.colour == null) plain.set(m.item_id, (plain.get(m.item_id) ?? 0) + m.quantity);
     else {
       const c = coloured.get(m.item_id) ?? new Map<string, number>();
-      c.set(m.colour, (c.get(m.colour) ?? 0) + m.quantity);
+      const k = `${m.colour}${sep}${m.plan_product_id ?? ""}${sep}${m.plan_size ?? ""}`;
+      c.set(k, (c.get(k) ?? 0) + m.quantity);
       coloured.set(m.item_id, c);
     }
   }
-  const net = new Map<string, { item_id: string; colour: string; quantity: number }>();
-  const add = (item_id: string, colour: string, quantity: number) => {
-    const k = `${item_id}|${colour}`;
-    const b = net.get(k) ?? { item_id, colour, quantity: 0 };
+  const net = new Map<string, { item_id: string; colour: string; plan: string; size: number | null; quantity: number }>();
+  const add = (item_id: string, bucket: string, quantity: number) => {
+    const k = `${item_id}|${bucket}`;
+    const [colour, plan = "", size = ""] = bucket.split(sep);
+    const b = net.get(k) ?? { item_id, colour, plan, size: size === "" ? null : Number(size), quantity: 0 };
     b.quantity += quantity;
     net.set(k, b);
   };
-  for (const [id, c] of coloured) for (const [colour, q] of c) add(id, colour, q);
+  for (const [id, c] of coloured) for (const [bucket, q] of c) add(id, bucket, q);
   // a colourless movement (issue, return, transfer) is shared between the item's colours in
   // proportion to their positive balances; all used up → equally; no colours → "no colour"
   for (const [id, q] of plain) {
@@ -228,19 +421,19 @@ export function projectBought(
     }
     const positive = [...c].filter(([, b]) => b > 0);
     const total = positive.reduce((s, [, b]) => s + b, 0);
-    const shares = total > 0 ? positive.map(([colour, b]) => [colour, b / total] as const) : [...c.keys()].map((colour) => [colour, 1 / c.size] as const);
-    for (const [colour, share] of shares) add(id, colour, q * share);
+    const shares = total > 0 ? positive.map(([bucket, b]) => [bucket, b / total] as const) : [...c.keys()].map((bucket) => [bucket, 1 / c.size] as const);
+    for (const [bucket, share] of shares) add(id, bucket, q * share);
   }
   const out: BoughtRow[] = [];
   for (const b of net.values()) {
     const q = Math.round(b.quantity * 1000) / 1000;
     if (q <= 0) continue;
     const it = item.get(b.item_id);
-    out.push({ item_id: b.item_id, product_id: it?.product_id ?? null, colour: b.colour, unit: it?.unit ?? "", quantity: q });
+    out.push({ item_id: b.item_id, product_id: it?.product_id ?? null, colour: b.colour, unit: it?.unit ?? "", quantity: q, ...(b.plan ? { plan_product_id: b.plan, plan_size: b.size } : {}) });
   }
   for (const p of pending) {
     if (!(p.quantity > 0)) continue;
-    out.push({ item_id: p.item_id, product_id: p.item_id ? (item.get(p.item_id)?.product_id ?? null) : null, colour: p.colour ?? "", unit: p.unit, quantity: p.quantity });
+    out.push({ item_id: p.item_id, product_id: p.item_id ? (item.get(p.item_id)?.product_id ?? null) : null, colour: p.colour ?? "", unit: p.unit, quantity: p.quantity, ...(p.plan_product_id ? { plan_product_id: p.plan_product_id, plan_size: p.plan_size ?? null } : {}) });
   }
   return out;
 }
@@ -251,7 +444,7 @@ export function projectBought(
  */
 export function stillToAdd<L extends ListLine & { remaining: number }>(
   list: L[],
-  rows: { kind: "material" | "expense"; item: string; newName?: string; description: string; product?: string; colour: string; unit: string; quantity: string | number }[],
+  rows: { kind: "material" | "expense"; item: string; newName?: string; description: string; product?: string; colour: string; unit: string; quantity: string | number; covers?: { product: string; size?: number | null } }[],
 ): (L & { bought: number; remaining: number })[] {
   const held: BoughtRow[] = rows
     .filter((r) => r.kind === "material")
@@ -262,6 +455,8 @@ export function stillToAdd<L extends ListLine & { remaining: number }>(
       colour: r.colour.trim(),
       unit: r.unit.trim(),
       quantity: Number(r.quantity) || 0,
+      plan_product_id: r.covers?.product || null,
+      plan_size: r.covers?.size ?? null,
     }));
   const open = list.filter((l) => l.remaining > 0);
   const marked = markBought(open.map((l) => ({ ...l, quantity: l.remaining })), held);
@@ -399,7 +594,7 @@ export type PurchaseRow = {
   /** catalogue product for a new stock item (calibration) */
   product?: string;
   /** from the project's bill of quantities: the stock item and product it suggested */
-  suggested?: { item: string; product: string };
+  suggested?: { item: string; product: string; size?: number | null };
   /** «ضمن هذه الفاتورة» — a ready line left unticked isn't saved (still to buy next time) */
   include?: boolean;
   /** a ready line's quantity / price as it came from the list (what's left to buy, quoted price) */
@@ -411,6 +606,14 @@ export type PurchaseRow = {
   fromInvoice?: boolean;
   /** the stock item / product was suggested by the AI reading the invoice — shown for the owner to confirm */
   ai?: "high" | "medium";
+  /**
+   * linked by the user to a bill-of-quantities line (owner, Dec 2026): this line keeps what was
+   * really bought (Al-Jazeera MAX PRIMER) and stands for that list line (Jotun's primer) — saved as
+   * `plan_product_id`, so the list counts it as bought
+   */
+  covers?: { key: number; product: string; description: string; size?: number | null };
+  /** a ready line covered by another line of the form (its key) — left out of this invoice */
+  coveredBy?: number;
 };
 
 type ListRow = ListLine & { remaining: number };
@@ -432,7 +635,7 @@ export function listRows(list: ListRow[], next: () => number): PurchaseRow[] {
       return {
         key: next(), kind: "material" as const, item: l.item, newName: l.description, newUnit: l.unit, general: l.general,
         description: l.description, colour: l.colour, quantity: String(l.remaining), unit: l.unit, unit_price: price,
-        product: l.product_id ?? "", suggested: { item: l.item, product: l.product_id ?? "" }, include: true, planned: l.remaining, plannedPrice: price,
+        product: l.product_id ?? "", suggested: { item: l.item, product: l.product_id ?? "", ...(l.size != null ? { size: l.size } : {}) }, include: true, planned: l.remaining, plannedPrice: price,
       };
     });
 }
@@ -446,7 +649,8 @@ export function listRows(list: ListRow[], next: () => number): PurchaseRow[] {
 export function prefillRows(rows: PurchaseRow[], list: ListRow[], next: () => number, opts: { replaceList?: boolean } = {}): PurchaseRow[] {
   if (opts.replaceList) {
     const own = rows.flatMap((r) => {
-      if (!r.suggested) return isBlankRow(r) ? [] : [r];
+      // a link to the old project's list line goes with it
+      if (!r.suggested) return isBlankRow(r) ? [] : [r.covers ? (({ covers: _c, ...rest }) => rest)(r) : r];
       if (isEdited(r) && r.include !== false) {
         return [{ ...r, suggested: undefined, planned: undefined, plannedPrice: undefined, include: true }];
       }
@@ -465,18 +669,40 @@ export function prefillRows(rows: PurchaseRow[], list: ListRow[], next: () => nu
 export const includedRows = <T extends { include?: boolean }>(rows: T[]): T[] => rows.filter((r) => r.include !== false);
 
 /** A material line on a project with a bill of quantities that isn't one of its ready lines → «خارج جدول الكميات». */
-export const isOutsideList = (r: PurchaseRow, hasList: boolean) => hasList && r.kind === "material" && !r.suggested && !isBlankRow(r);
+export const isOutsideList = (r: PurchaseRow, hasList: boolean) => hasList && r.kind === "material" && !r.suggested && !r.covers && !isBlankRow(r);
 
 /** The ready lines a line outside the list can be linked to («اربطه بسطر من الجدول»). */
-export const readyCandidates = (rows: PurchaseRow[]) => rows.filter((r) => r.suggested);
+/** list lines a line can stand for: not covered yet, and with a catalogue product (the link is saved by product) */
+export const readyCandidates = (rows: PurchaseRow[]) => rows.filter((r) => !!r.suggested?.product && r.coveredBy == null);
 
 /** The user links a line (e.g. read from the invoice) to a ready line: it takes its quantity and price, the line goes. */
 export function linkToReady(rows: PurchaseRow[], fromKey: number, readyKey: number): PurchaseRow[] {
   const from = rows.find((r) => r.key === fromKey);
-  if (!from) return rows;
+  const ready = rows.find((r) => r.key === readyKey);
+  if (!from || !ready?.suggested) return rows;
+  // owner, Dec 2026: what was bought stays what was bought (Al-Jazeera, not the quoted Jotun); the list line is covered by it
+  return rows.map((r) => {
+    // the list line's colour comes along when the invoice line names none (a client's colour is bought for its line)
+    if (r.key === fromKey) return { ...r, colour: r.colour.trim() ? r.colour : ready.colour, covers: { key: readyKey, product: ready.suggested!.product, description: ready.description, size: ready.suggested!.size ?? null }, include: true };
+    if (r.key === readyKey) return { ...r, include: false, coveredBy: fromKey };
+    return r;
+  });
+}
+
+/** Undoes a link: the line goes back to being outside the list, the list line comes back into the invoice. */
+export function unlinkRow(rows: PurchaseRow[], key: number): PurchaseRow[] {
+  return rows.map((r) => {
+    if (r.key === key) return (({ covers: _c, ...rest }) => rest)(r);
+    if (r.coveredBy === key) return (({ coveredBy: _c, ...rest }) => ({ ...rest, include: true }))(r);
+    return r;
+  });
+}
+
+/** Removes a line; a list line it covered comes back into the invoice. */
+export function removeRow(rows: PurchaseRow[], key: number): PurchaseRow[] {
   return rows
-    .filter((r) => r.key !== fromKey)
-    .map((r) => (r.key === readyKey ? { ...r, quantity: from.quantity, unit_price: from.unit_price, include: true, filled: true, unclear: false } : r));
+    .filter((r) => r.key !== key)
+    .map((r) => (r.coveredBy === key ? (({ coveredBy: _c, ...rest }) => ({ ...rest, include: true }))(r) : r));
 }
 
 /** For «من قائمة مشتريات العرض»: a ready line counts at its planned quantity — the button only brings back removed lines. */
@@ -484,7 +710,7 @@ export const rowsForStillToAdd = (rows: PurchaseRow[]): PurchaseRow[] => rows.ma
 
 /** A saved draft's lines: those that are surely a line of the bill of quantities (same stock item and colour, one candidate) are recognised. */
 export function draftRows(
-  lines: { kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number }[],
+  lines: { kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; plan_product_id?: string | null; plan_size?: number | null }[],
   list: ListRow[],
   next: () => number,
 ): PurchaseRow[] {
@@ -493,6 +719,11 @@ export function draftRows(
       key: next(), kind: l.kind, item: l.kind === "expense" ? "" : (l.item_id ?? "new"), newName: "", newUnit: l.unit, general: true,
       description: l.description, colour: l.colour ?? "", quantity: String(l.quantity), unit: l.unit, unit_price: String(l.unit_price),
     };
+    // a substitute the user linked to a list line keeps that link (no ready line in a draft: key -1)
+    if (l.kind === "material" && l.plan_product_id) {
+      const planned = list.find((x) => x.product_id === l.plan_product_id && (l.plan_size == null || x.size == null || Math.abs(x.size - l.plan_size) < 1e-6));
+      return { ...row, covers: { key: -1, product: l.plan_product_id, description: planned?.description ?? "", size: l.plan_size ?? null } };
+    }
     if (l.kind !== "material" || !l.item_id) return row;
     const hits = list.filter((x) => x.item === l.item_id && (x.colour || "") === (l.colour || ""));
     return hits.length === 1 ? { ...row, suggested: { item: hits[0].item, product: hits[0].product_id ?? "" }, product: hits[0].product_id ?? "", include: true } : row;
@@ -553,7 +784,7 @@ export function applyInvoiceToRows(
   items: { id: string; name: string; unit: string }[],
   next: () => number,
   /** per invoice line, the AI's checked suggestion (`checkInvoiceSuggestions`) — an exact name match wins over it */
-  suggestions: readonly ({ item_id: string | null; product_id: string | null; confidence: "high" | "medium" } | null)[] = [],
+  suggestions: readonly ({ item_id: string | null; product_id: string | null; confidence: "high" | "medium"; otherOption?: true } | null)[] = [],
 ): PurchaseRow[] {
   const unclearAt = (i: number) => unclear.some((u) => u.startsWith(`lines[${i}]`));
   const exact = (l: (typeof lines)[number]) => items.find((it) => it.name === l.description);
@@ -567,6 +798,8 @@ export function applyInvoiceToRows(
     if (!s.item_id && s.product_id) return { item: null, product: s.product_id, confidence: s.confidence };
     return null;
   };
+  /** refused for another gauge / width / thickness than ours: its own line, flagged, never a ready line by name */
+  const otherOption = (l: (typeof lines)[number], i: number) => !exact(l) && !!suggestions[i]?.otherOption;
   const fresh = (l: (typeof lines)[number], i: number, doubt = false): PurchaseRow => {
     const match = exact(l);
     const ai = aiPick(l, i);
@@ -575,10 +808,12 @@ export function applyInvoiceToRows(
       key: next(), kind: "material", item: match?.id ?? ai?.item?.id ?? "new", newName: l.description, newUnit: l.unit || "pcs", general: true,
       description: l.description, colour: "", quantity: String(l.quantity), unit, unit_price: String(l.unit_price),
       ...(ai ? { ai: ai.confidence, ...(ai.item ? {} : { product: ai.product }) } : {}),
-      unclear: doubt || unclearAt(i), include: true, fromInvoice: true,
+      unclear: doubt || unclearAt(i) || otherOption(l, i), include: true, fromInvoice: true,
     };
   };
-  const base = rows.filter((r) => !r.fromInvoice);
+  // a new reading starts the user's links over: lines an earlier reading's line covered come back
+  // links start over: a list line is covered again only by a link made after this reading
+  const base = rows.filter((r) => !r.fromInvoice).map((r) => (({ coveredBy: _c, covers: _v, ...rest }) => rest)(r) as PurchaseRow);
   const ready = base.filter((r) => r.suggested);
   if (!ready.length) return lines.length ? lines.map((l, i) => fresh(l, i)) : rows;
   const used = new Map<number, PurchaseRow>();
@@ -592,7 +827,7 @@ export function applyInvoiceToRows(
       ? free.filter((r) => r.item === itemId)
       : ai?.product ? free.filter((r) => r.suggested?.product === ai.product) : [];
     // the AI named another item than every ready line → never fill one of them by name instead (its own line)
-    const byName = byItem.length ? byItem : ai ? [] : free.filter((r) => sameName(r.description, l.description));
+    const byName = byItem.length ? byItem : ai || otherOption(l, i) ? [] : free.filter((r) => sameName(r.description, l.description));
     const fit = byName.filter((r) => sameUnit(r.unit, l.unit));
     if (fit.length === 1) {
       const t = fit[0];

@@ -303,11 +303,12 @@ export type EquivalenceGroupRow = OrgRow & Upd & {
   area_m2: number | null;
   colour_specific: boolean;
   waste_percent: number | null;
-  /** technical specs (owner, Nov 2026): each thickness / size is its own line */
-  thickness_mm?: number | null;
-  gauge_mm?: number | null;
+  /** the board type (normal / moisture / fire) and sheet size stay the material's; gauge / width /
+   *  thickness are the option's (products, Dec 2026) */
   board_type?: "normal" | "moisture" | "fire" | null;
   sheet_size?: string | null;
+  /** MT numbers of materials merged into this one (old links still open) */
+  former_numbers?: string[];
 };
 export type ProductRow = OrgRow & Upd & {
   brand_id: string | null;
@@ -334,6 +335,11 @@ export type ProductRow = OrgRow & Upd & {
   coverage_per_unit: number | null;
   /** the maker's own name for this material (NEWTEX…) */
   trade_name: string | null;
+  /** the option (owner, Dec 2026: one material, its thicknesses underneath): steel gauge (bars),
+   *  web width (studs / tracks), board thickness — null = none on file */
+  gauge_mm?: number | null;
+  width_mm?: number | null;
+  thickness_mm?: number | null;
 };
 export type ProductPackRow = OrgRow & { product_id: string; size: number; label: string | null };
 export type PriceSourceKind = "manual" | "invoice" | "supplier_quote";
@@ -729,6 +735,9 @@ export type PurchaseLineRow = OrgRow & {
   unit: string;
   unit_price: number;
   amount: number;
+  /** the bill-of-quantities product this line stands for (a substitute linked by the user) */
+  plan_product_id: string | null;
+  plan_size: number | null;
 };
 export type InventoryMovementRow = OrgRow & {
   item_id: string;
@@ -753,6 +762,7 @@ export type ProjectStageRow = OrgRow & Upd & {
   progress: number;
   report: string | null;
   report_ai: boolean;
+  report_sent_at?: string | null;
   sent_at: string | null;
   deemed_at: string | null;
   confirmed_at: string | null;
@@ -1106,6 +1116,8 @@ export type Database = {
       session_context: { Args: Record<string, never>; Returns: Json | null };
       quote_version_quantities: { Args: { p_version: string }; Returns: Json };
       reset_project_site: { Args: { p_contract: string }; Returns: undefined };
+      project_stage_sync: { Args: { p_contract: string }; Returns: { template: string[]; differs: boolean; started: boolean; lost_payments: { seq: number; label: string; due_event: string }[] } | null };
+      resync_project_stages: { Args: { p_contract: string }; Returns: number };
       survey_contracts: { Args: { p_survey: string }; Returns: { number: string; status: string }[] };
       project_site_list: { Args: { p_org: string }; Returns: { contract_id: string; latitude: number | null; longitude: number | null; own: boolean; source: "project" | "survey" | "client" | null; city: string | null; district: string | null }[] };
       auth_phone_allowed: { Args: { p_phone: string }; Returns: boolean };

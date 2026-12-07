@@ -180,3 +180,96 @@ describe("each maker's own name — same brand, other product (review)", () => {
     expect(r[0]).toBeNull();
   });
 });
+
+describe("the invoice's maker (owner, Dec 2026: «MAX PRIMER» on an Al-Jazeera invoice was linked to Jotun's primer)", () => {
+  const BRANDLESS: InvoiceProductRef = { id: "p-tape", line: "شريط لاصق", brand: null, unit: "roll", packs: [18.3] };
+  const run = (l: ReturnType<typeof line>, documentBrand: string | null, supplierName: string | null = null) =>
+    checkInvoiceSuggestions([l], { items: ITEMS, products: [...PRODUCTS, BRANDLESS] }, { documentBrand, supplierName })[0];
+  it("a line naming no brand of ours, on a maker's invoice, never takes another maker's product", () => {
+    expect(run(line("MAX PRIMER -WHITE BASE- 16.20L", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات الجزيرة")).toBeNull();
+    expect(run(line("MAX PRIMER -WHITE BASE- 16.20L", null, { catalogue_ref: 4, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-paint2" });
+  });
+  it("a maker we don't carry on the header: none of our branded products, a brandless one still; none on the header changes nothing; a line naming its own brand wins", () => {
+    expect(run(line("MAX PRIMER", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات سايبس")).toBeNull();
+    expect(run(line("MAX PRIMER", null, { catalogue_ref: 3, match_confidence: "high" }), null)).toMatchObject({ product_id: "p-paint" });
+    expect(run(line("جوتن دهان داخلي", null, { catalogue_ref: 3, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-paint" });
+  });
+  it("a brandless product of ours stays offered under any maker's header", () => {
+    expect(run(line("BLUE BIRD TAPE", null, { catalogue_ref: 5, match_confidence: "high" }), "دهانات الجزيرة")).toMatchObject({ product_id: "p-tape" });
+    expect(run(line("BLUE BIRD TAPE", null, { catalogue_ref: 5, match_confidence: "high" }), "دهانات سايبس")).toMatchObject({ product_id: "p-tape" });
+  });
+  it("the store's own name read as the maker counts for nothing (a store called «الجزيرة» sells Jotun too)", () => {
+    expect(run(line("دهان داخلي مطفي", null, { catalogue_ref: 3, match_confidence: "high" }), "مؤسسة الجزيرة للتجارة", "مؤسسة الجزيرة للتجارة")).toMatchObject({ product_id: "p-paint" });
+  });
+});
+
+/**
+ * Owner (Dec 2026): «اصلحها» — the reader was only TOLD that another gauge / width / thickness is
+ * another item; the code never checked it, so a 0.6 mm line could be linked to our 0.5 mm option.
+ * Now the AI reads each line's specs and the code compares them with the row it picked.
+ */
+describe("specs are checked in code", () => {
+  const OM: InvoiceProductRef[] = [
+    { id: "om5", groupId: "g-om", line: "قطاع أوميغا", brand: "كناوف Knauf", unit: "bar", packs: [3], specs: { gauge_mm: 0.5 } },
+    { id: "om6", groupId: "g-om", line: "قطاع أوميغا", brand: "كناوف Knauf", unit: "bar", packs: [3], specs: { gauge_mm: 0.6 } },
+    { id: "om-plain", groupId: "g-om2", line: "أوميغا عادي", brand: null, unit: "bar", packs: [3], specs: {} },
+    { id: "st75", groupId: "g-st", line: "قائم (ستد)", brand: "كناوف Knauf", unit: "bar", packs: [3], specs: { width_mm: 75, gauge_mm: 0.5 } },
+    { id: "b125", groupId: "g-b", line: "لوح جبس عادي", brand: "كناوف Knauf", unit: "sheet", packs: [2.88], specs: { thickness_mm: 12.5, board_type: "normal" } },
+  ];
+  const IT: InvoiceStockRef[] = [{ id: "s-om5", name: "أوميغا 0.5", unit: "bar", product_id: "om5" }];
+  const run = (l: Parameters<typeof checkInvoiceSuggestions>[0][number]) => checkInvoiceSuggestions([l], { items: IT, products: OM })[0];
+  it("a 0.6 line the AI pointed at our 0.5 row → the 0.6 row of the same material and brand", () => {
+    expect(run({ description: "Knauf omega 0.6", unit: "pcs", catalogue_ref: 0, match_confidence: "high", specs: { gauge_mm: 0.6 } })).toMatchObject({ product_id: "om6" });
+  });
+  it("…and through our 0.5 stock item: never that item", () => {
+    expect(run({ description: "Knauf omega 0.6", unit: "bar", stock_ref: 0, match_confidence: "high", specs: { gauge_mm: 0.6 } })).toMatchObject({ product_id: "om6", item_id: null });
+  });
+  it("a gauge none of the rows has → no pick, marked another option (the owner picks)", () => {
+    expect(run({ description: "Knauf omega 0.4", unit: "pcs", catalogue_ref: 0, match_confidence: "high", specs: { gauge_mm: 0.4 } })).toEqual({ item_id: null, product_id: null, confidence: "high", otherOption: true });
+  });
+  it("review: a line refused for its gauge never fills a ready line by name — its own flagged line", () => {
+    let k = 100;
+    const ready: PurchaseRow = { key: 1, kind: "material", item: "s-om5", newName: "", newUnit: "bar", general: true, description: "Knauf omega", colour: "", quantity: "20", unit: "bar", unit_price: "9", include: true, suggested: { item: "s-om5", product: "om5" } };
+    const out = applyInvoiceToRows([ready], [{ description: "Knauf omega", quantity: 30, unit: "bar", unit_price: 12 }], [], [], () => ++k, [{ item_id: null, product_id: null, confidence: "high", otherOption: true }]);
+    expect(out.find((r) => r.key === 1)).toMatchObject({ quantity: "20", include: false });
+    expect(out.find((r) => r.fromInvoice)).toMatchObject({ quantity: "30", unclear: true, item: "new" });
+  });
+  it("the same gauge read → kept; nothing read → kept as before", () => {
+    expect(run({ description: "Knauf omega 0.5", unit: "pcs", catalogue_ref: 0, match_confidence: "high", specs: { gauge_mm: 0.5 } })).toMatchObject({ product_id: "om5" });
+    expect(run({ description: "Knauf omega", unit: "pcs", catalogue_ref: 0, match_confidence: "high" })).toMatchObject({ product_id: "om5" });
+  });
+  it("a material with no options takes any gauge (nothing to tell apart)", () => {
+    expect(run({ description: "omega 0.6", unit: "pcs", catalogue_ref: 2, match_confidence: "high", specs: { gauge_mm: 0.6 } })).toMatchObject({ product_id: "om-plain" });
+  });
+  it("width and board thickness too", () => {
+    expect(run({ description: "stud 50", unit: "pcs", catalogue_ref: 3, match_confidence: "high", specs: { width_mm: 50 } })).toMatchObject({ otherOption: true, product_id: null });
+    expect(run({ description: "stud 75 0.5", unit: "pcs", catalogue_ref: 3, match_confidence: "high", specs: { width_mm: 75, gauge_mm: 0.5 } })).toMatchObject({ product_id: "st75" });
+    expect(run({ description: "board 15mm", unit: "sheet", catalogue_ref: 4, match_confidence: "high", specs: { thickness_mm: 15 } })).toMatchObject({ otherOption: true, product_id: null });
+  });
+  it("review: a stock item whose product can't be checked (no catalogue.view, or none linked) → kept, but medium for the owner to confirm", () => {
+    const line = { description: "Knauf omega 0.6", unit: "bar", stock_ref: 0, match_confidence: "high" as const, specs: { gauge_mm: 0.6 } };
+    expect(checkInvoiceSuggestions([line], { items: IT, products: [] })[0]).toMatchObject({ item_id: "s-om5", confidence: "medium" });
+    const free: InvoiceStockRef[] = [{ id: "s-free", name: "أوميغا", unit: "bar", product_id: null }];
+    expect(checkInvoiceSuggestions([line], { items: free, products: OM })[0]).toMatchObject({ item_id: "s-free", confidence: "medium" });
+    // nothing read → as before
+    expect(checkInvoiceSuggestions([{ ...line, specs: null }], { items: IT, products: [] })[0]).toMatchObject({ confidence: "high" });
+  });
+  it("review: another brand's options say nothing about a brand with one row", () => {
+    const withGyproc = [...OM, { id: "om-gy", groupId: "g-om", line: "قطاع أوميغا", brand: "جيبروك Gyproc", unit: "bar", packs: [3], specs: {} }];
+    const r = checkInvoiceSuggestions([{ description: "Gyproc omega 0.6", unit: "pcs", catalogue_ref: 5, match_confidence: "high", specs: { gauge_mm: 0.6 } }], { items: IT, products: withGyproc })[0];
+    expect(r).toMatchObject({ product_id: "om-gy" });
+  });
+  it("the wire answer carries the specs (0 = not named)", async () => {
+    const { invoiceFromWire } = await import("@/lib/purchases");
+    const d = invoiceFromWire({
+      supplier_name: "", supplier_vat: "", supplier_cr: "", supplier_address: "", supplier_city: "", invoice_number: "", invoice_date: "",
+      lines: [
+        { description: "omega 0.6", quantity: 1, unit: "", unit_price: 1, amount: 1, discount: null, stock_ref: -1, catalogue_ref: -1, match_confidence: "none", gauge_mm: 0.6, width_mm: 0, thickness_mm: 0 },
+        { description: "tape", quantity: 1, unit: "", unit_price: 1, amount: 1, discount: null, stock_ref: -1, catalogue_ref: -1, match_confidence: "none", gauge_mm: 0, width_mm: 0, thickness_mm: 0 },
+      ],
+      subtotal: null, vat: null, total: null, invoice_discount: null, document_brand: "", prices_include_vat: "unknown", payment_status: "unknown", payment_method: "none", unclear_fields: [],
+    });
+    expect(d.lines[0].specs).toEqual({ gauge_mm: 0.6 });
+    expect(d.lines[1].specs).toBeNull();
+  });
+});

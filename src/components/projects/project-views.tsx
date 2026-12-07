@@ -3,14 +3,14 @@ import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
 import { usePaymentDue } from "@/components/contracts/contract-terms";
-import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
+import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, Images, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { useFormatter } from "@/components/formatter-provider";
-import { useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -107,13 +107,14 @@ export type ProjectActions = {
   uploadPhoto: (fd: FormData) => Promise<ActionResult<{ path: string }>>;
   saveProgress: (i: Record<string, unknown>) => Promise<ActionResult>;
   draftReport: (i: Record<string, unknown>) => Promise<ActionResult<{ text: string }>>;
-  sendStage: (i: Record<string, unknown>) => Promise<ActionResult>;
   updateNote: (i: Record<string, unknown>) => Promise<ActionResult>;
   /** this project's own site (projects.manage); null = back to the client's */
   saveSite?: (i: Record<string, unknown>) => Promise<ActionResult>;
   readSiteLink?: (i: { url: string }) => Promise<ActionResult<{ lat: number; lng: number } | null>>;
   /** measurement sheets (owner, Nov 2026) */
   measure?: Omit<MeasurementActions, "uploadPhoto">;
+  /** «تحديث المراحل من إعدادات الخدمة» (projects.manage, nothing started) */
+  resyncStages?: (i: { contract_id: string }) => Promise<ActionResult<{ count: number }>>;
 };
 
 export function ProjectView({ data, actions, base = "", focusMeasure }: { data: ProjectDetail; actions?: ProjectActions; base?: string; focusMeasure?: string | null }) {
@@ -304,6 +305,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
         {/* stages */}
         <section className="grid content-start gap-3">
           <p className="text-[15px] font-bold">{t("stages")}</p>
+          <StageSyncCard contractId={data.contract.id} sync={data.stageSync ?? null} canManage={data.canManage} resync={actions?.resyncStages} />
           {data.stages.map((s) => (
             <StageCard key={s.id} stage={s} open={open === s.id} onToggle={() => setOpen(open === s.id ? null : s.id)} data={data} actions={actions} />
           ))}
@@ -561,10 +563,89 @@ function FinalMeasureWarning({ data }: { data: ProjectDetail }) {
   );
 }
 
+/**
+ * The service's stages changed after this contract was accepted (owner, Dec 2026): a project keeps
+ * the stages copied at acceptance; while nothing has started it can take the new list.
+ */
+export function StageSyncCard({
+  contractId,
+  sync,
+  canManage,
+  resync,
+}: {
+  contractId: string;
+  sync: ProjectDetail["stageSync"] | null;
+  canManage: boolean;
+  resync?: (i: { contract_id: string }) => Promise<ActionResult<{ count: number }>>;
+}) {
+  const t = useTranslations("projects");
+  const tc = useTranslations("common");
+  const { run, pending } = useActionRunner();
+  const [confirm, setConfirm] = React.useState(false);
+  const sep = useListSep();
+  if (!sync?.differs) return null;
+  const canUpdate = canManage && !sync.started;
+  const lost = sync.lost_payments ?? [];
+  // the client's open remarks on stages the new list doesn't have: answered first (else they'd lose their stage)
+  const openNotes = sync.open_notes ?? [];
+  return (
+    // once work started there's nothing to do: a quiet note, not a warning
+    <div data-testid="stage-sync" className={cn("grid gap-2 rounded-2xl px-4 py-3 text-[13px]", sync.started ? "bg-surface-sunken text-muted-foreground" : "bg-warning-soft")}>
+      <p className="font-bold">{t("stageSyncTitle")}</p>
+      <p>{sync.started ? t("stageSyncStarted") : canUpdate ? t("stageSyncBody") : t("stageSyncNoAccess")}</p>
+      {canUpdate && (
+        <>
+          <ol className="list-inside list-decimal text-muted-foreground">
+            {sync.template.map((name, i) => (
+              <li key={i}>{name}</li>
+            ))}
+          </ol>
+          {lost.length > 0 && (
+            <p data-testid="stage-sync-lost" className="font-bold">
+              {t("stageSyncLost", { payments: lost.map((p) => `«${p.label}»`).join(sep) })}
+            </p>
+          )}
+          {openNotes.length > 0 ? (
+            <p data-testid="stage-sync-notes" className="font-bold">
+              {t("stageSyncNotes", { stages: openNotes.map((n) => `«${n}»`).join(sep) })}
+            </p>
+          ) : (
+            <div>
+              <Button size="sm" variant="secondary" data-testid="stage-sync-button" onClick={() => setConfirm(true)}>
+                <ClipboardList /> {t("stageSyncButton")}
+              </Button>
+            </div>
+          )}
+          <Dialog open={confirm} onOpenChange={setConfirm}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t("stageSyncButton")}</DialogTitle>
+                <DialogDescription>{t("stageSyncConfirm")}</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setConfirm(false)}>
+                  {tc("cancel")}
+                </Button>
+                <Button
+                  loading={pending}
+                  onClick={() => run(resync && (() => resync({ contract_id: contractId })), { onSuccess: () => setConfirm(false) })}
+                >
+                  {t("stageSyncDo")}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
+    </div>
+  );
+}
+
 function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageView; open: boolean; onToggle: () => void; data: ProjectDetail; actions?: ProjectActions }) {
   const tw = useTranslations("wa");
   const t = useTranslations("projects");
   const tk = useTranslations("contract");
+  const te = useTranslations("errors");
   const failure = useFailureText();
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -574,12 +655,80 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
   const [photos, setPhotos] = React.useState<{ key: string; path?: string; blob?: Blob; preview: string }[]>([]);
   const [uploading, setUploading] = React.useState(false);
   const [visible, setVisible] = React.useState(true);
-  const [report, setReport] = React.useState(s.report ?? "");
-  const [aiUsed, setAiUsed] = React.useState(s.report_ai);
+  const [aiUsed, setAiUsed] = React.useState(false);
   const [drafting, setDrafting] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const camera = React.useRef<HTMLInputElement>(null);
+  const library = React.useRef<HTMLInputElement>(null);
   const locked = s.status === "confirmed" || !data.canManage;
+  const sentToClient = s.status === "awaiting_client";
+
+  /** Photos kept on the device (taken offline) are uploaded first; `missing` = some still aren't. */
+  const uploadWaiting = async (): Promise<{ paths: string[]; missing: boolean }> => {
+    let paths = photos.flatMap((p) => (p.path ? [p.path] : []));
+    const waiting = photos.filter((p) => p.blob && !p.path);
+    if (!waiting.length || !actions) return { paths, missing: false };
+    if (!navigator.onLine) return { paths, missing: true };
+    const up = await Promise.all(
+      waiting.map(async (p) => {
+        const fd = new FormData();
+        fd.set("contract_id", data.contract.id);
+        fd.set("file", p.blob!);
+        const r = await settle(() => actions.uploadPhoto(fd));
+        return r.ok && r.data ? { key: p.key, path: r.data.path } : null;
+      }),
+    );
+    const sent = new Map(up.flatMap((u) => (u ? [[u.key, u.path] as const] : [])));
+    if (sent.size) setPhotos((x) => x.map((p) => (sent.has(p.key) ? { key: p.key, preview: p.preview, path: sent.get(p.key) } : p)));
+    paths = [...paths, ...sent.values()];
+    return { paths, missing: sent.size < waiting.length };
+  };
+
+  const clear = () => {
+    setNote("");
+    setPhotos([]);
+    setAiUsed(false);
+  };
+
+  /**
+   * One form (owner, Dec 2026): «حفظ التحديث» saves it; «إرسال التقرير» also shows the text on the
+   * client's page and tells him there's an update (no handover); «تسليم المرحلة» only at 100 %.
+   */
+  const save = async (send: "none" | "update" | "handover") => {
+    setErr(null);
+    const text = note.trim() || null;
+    if (send !== "none") {
+      if (actions && !navigator.onLine) return setErr(t("sendNeedsConnection"));
+      const { paths, missing } = await uploadWaiting();
+      if (missing) return setErr(t("sendPhotosWaiting"));
+      run(actions && (() => actions.saveProgress({ stage_id: s.id, contract_id: data.contract.id, stage_name: s.name, progress, note: text, photos: paths, visible, send, ai: aiUsed })), {
+        silent: true,
+        onSuccess: () => {
+          clear();
+          toast.success(t(send === "update" ? "reportSent" : "stageSent"));
+        },
+      });
+      return;
+    }
+    const draft = { contractId: data.contract.id, stageId: s.id, label: s.name, progress, note: text, visible, paths: photos.flatMap((p) => (p.path ? [p.path] : [])), blobs: photos.flatMap((p) => (p.blob ? [p.blob] : [])) };
+    const keepOffline = async () => {
+      await outboxAdd(draft);
+      clear();
+      toast(t("savedOffline"));
+    };
+    if (actions && (!navigator.onLine || draft.blobs.length)) return keepOffline();
+    run(
+      actions &&
+        (() =>
+          actions.saveProgress({ stage_id: s.id, contract_id: data.contract.id, stage_name: s.name, progress, note: draft.note, photos: draft.paths, visible }).catch(async (e: unknown): Promise<ActionResult> => {
+            // the connection dropped while sending: keep it on the device instead of losing it
+            if (!isNetworkError(e)) throw e;
+            await outboxAdd(draft);
+            return { ok: true };
+          })),
+      { onSuccess: clear },
+    );
+  };
 
   const addPhotos = async (files: FileList | null) => {
     if (!files?.length || !actions) return;
@@ -633,21 +782,24 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
         <div className="grid gap-4 border-t border-border p-5">
           {!locked && (
             <div className="grid gap-3 rounded-2xl bg-surface-sunken/50 p-4">
-              <p className="text-[14px] font-bold">{t("addUpdate")}</p>
+              <p className="text-[14px] font-bold">{s.is_final ? t("finalReportTitle") : t("addUpdate")}</p>
               <label className="grid gap-2 text-[13px]">
                 <span className="flex justify-between">
                   {t("progress")} <span className="font-latin font-bold tabular-nums">{progress}%</span>
                 </span>
-                <input type="range" min={0} max={100} step={5} value={progress} onChange={(e) => setProgress(Number(e.target.value))} className="h-8 accent-[var(--primary)]" />
+                {/* a stage with the client is complete: its progress stays 100 % (the database refuses less) */}
+                <input type="range" min={0} max={100} step={5} value={progress} disabled={sentToClient} onChange={(e) => setProgress(Number(e.target.value))} className="h-8 accent-[var(--primary)]" />
               </label>
-              <Field id={`n-${s.id}`} label={t("note")} optional={t("optional")}>
-                <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-              </Field>
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="secondary" loading={uploading} onClick={() => camera.current?.click()}>
                   <Camera /> {t("addPhotos")}
                 </Button>
-                <input ref={camera} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} />
+                <Button type="button" variant="secondary" disabled={uploading} onClick={() => library.current?.click()}>
+                  <Images /> {t("pickPhotos")}
+                </Button>
+                {/* the camera on the first; the photo library on the second (capture hides it on iPhone / iPad) */}
+                <input ref={camera} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files).then(() => { e.target.value = ""; })} />
+                <input ref={library} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addPhotos(e.target.files).then(() => { e.target.value = ""; })} />
                 {photos.map((p) => (
                   <span key={p.key} className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -658,76 +810,70 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                   </span>
                 ))}
               </div>
-              {err && <p className="text-[13px] text-danger">{err}</p>}
               <label className="flex items-center justify-between gap-3 text-[13px]">
                 <span>{t("visibleToClient")}</span>
                 <Switch checked={visible} onCheckedChange={setVisible} aria-label={t("visibleToClient")} />
               </label>
-              <Button
-                className="justify-self-start"
-                loading={pending}
-                disabled={uploading}
-                onClick={async () => {
-                  const draft = { contractId: data.contract.id, stageId: s.id, label: s.name, progress, note: note.trim() || null, visible, paths: photos.flatMap((p) => (p.path ? [p.path] : [])), blobs: photos.flatMap((p) => (p.blob ? [p.blob] : [])) };
-                  const keepOffline = async () => {
-                    await outboxAdd(draft);
-                    setNote("");
-                    setPhotos([]);
-                    toast(t("savedOffline"));
-                  };
-                  if (actions && (!navigator.onLine || draft.blobs.length)) return keepOffline();
-                  run(
-                    actions &&
-                      (() =>
-                        actions.saveProgress({ stage_id: s.id, progress, note: draft.note, photos: draft.paths, visible }).catch(async (e: unknown): Promise<ActionResult> => {
-                          // the connection dropped while sending: keep it on the device instead of losing it
-                          if (!isNetworkError(e)) throw e;
-                          await outboxAdd(draft);
-                          return { ok: true };
-                        })),
-                    {
-                      onSuccess: () => {
-                        setNote("");
-                        setPhotos([]);
-                      },
-                    },
-                  );
-                }}
-              >
-                <Check /> {t("saveUpdate")}
-              </Button>
-            </div>
-          )}
-
-          {/* report to the client */}
-          {!locked && (
-            <div className="grid gap-3 rounded-2xl border border-primary/30 p-4">
-              <p className="text-[14px] font-bold">{s.is_final ? t("finalReportTitle") : t("reportTitle")}</p>
-              <Textarea value={report} onChange={(e) => setReport(e.target.value)} rows={4} placeholder={t("reportPlaceholder")} />
+              {/* one text: the client's report when visible, an internal note otherwise (owner, Dec 2026) */}
+              <Field id={`n-${s.id}`} label={visible ? t("reportTitle") : t("internalNote")} optional={t("optional")}>
+                <Textarea value={note} onChange={(e) => { setNote(e.target.value); setAiUsed(false); }} rows={3} maxLength={1000} placeholder={visible ? t("reportPlaceholder") : undefined} />
+              </Field>
+              {visible && data.aiEnabled && (
+                <Button
+                  type="button"
+                  variant="soft"
+                  className="justify-self-start"
+                  loading={drafting}
+                  disabled={uploading || pending}
+                  onClick={async () => {
+                    if (!actions) return;
+                    setDrafting(true);
+                    setErr(null);
+                    // photos kept on the device (taken offline) are uploaded first, so the draft sees them
+                    const { paths, missing } = await uploadWaiting();
+                    if (missing) setErr(t("aiPhotosNotSent"));
+                    const r = await settle(() =>
+                      actions.draftReport({
+                        // the form as it is now — the report must match the progress, note and photos just entered
+                        stage_id: s.id,
+                        progress,
+                        visible: true,
+                        ...(note.trim() ? { note: note.trim() } : {}),
+                        photos: paths,
+                      }),
+                    );
+                    setDrafting(false);
+                    if (r.ok && r.data) {
+                      setNote(r.data.text.slice(0, 1000));
+                      setAiUsed(true);
+                    } else setErr((!r.ok && (r.error === "stagesChanged" ? te("stagesChanged") : failure(r.error))) || t("aiFailed"));
+                  }}
+                >
+                  <Sparkles /> {t("aiDraft")}
+                </Button>
+              )}
+              {err && <p className="text-[13px] text-danger">{err}</p>}
               <div className="flex flex-wrap gap-2">
-                {data.aiEnabled && (
-                  <Button
-                    type="button"
-                    variant="soft"
-                    loading={drafting}
-                    onClick={async () => {
-                      if (!actions) return;
-                      setDrafting(true);
-                      const r = await settle(() => actions.draftReport({ stage_id: s.id }));
-                      setDrafting(false);
-                      if (r.ok && r.data) {
-                        setReport(r.data.text);
-                        setAiUsed(true);
-                      } else setErr((!r.ok && failure(r.error)) || t("aiFailed"));
-                    }}
-                  >
-                    <Sparkles /> {t("aiDraft")}
+                <Button variant={visible && note.trim() ? "secondary" : "primary"} loading={pending} disabled={uploading} onClick={() => save("none")}>
+                  <Check /> {t("saveUpdate")}
+                </Button>
+                {/* a report on a stage still under way — never a handover */}
+                {visible && !sentToClient && progress < 100 && (
+                  <Button data-testid="send-report" loading={pending} disabled={uploading || !note.trim()} onClick={() => save("update")}>
+                    <Send /> {t("sendReport")}
                   </Button>
                 )}
-                <Button loading={pending} disabled={!report.trim()} onClick={() => run(actions && (() => actions.sendStage({ stage_id: s.id, report: report.trim(), ai: aiUsed })))}>
-                  <Send /> {s.status === "awaiting_client" ? t("resend") : t("sendToClient")}
-                </Button>
-                {s.status === "awaiting_client" && (
+                {/* only a complete stage goes to the client to confirm */}
+                {visible && progress === 100 && (
+                  <Button data-testid="send-stage" loading={pending} disabled={uploading || !note.trim()} onClick={() => save("handover")}>
+                    <Send /> {sentToClient ? t("resend") : s.is_final ? t("sendFinal") : t("sendToClient")}
+                  </Button>
+                )}
+                {/* a progress report from the owner's own WhatsApp too (automatic messages may be off) */}
+                {!sentToClient && s.report_sent_at && (
+                  <WhatsAppButton phone={data.client.phone} label={tw("btnNotify")} text={tw("stageUpdate", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })} />
+                )}
+                {sentToClient && (
                   <WhatsAppButton
                     phone={data.client.phone}
                     label={tw("btnNotify")}
@@ -740,8 +886,23 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                   />
                 )}
               </div>
-              <p className="text-[12px] text-muted-foreground">{s.is_final ? t("finalHint") : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}</p>
-              {s.is_final && <FinalMeasureWarning data={data} />}
+              <p className="text-[12px] text-muted-foreground">
+                {!visible
+                  ? t("internalHint")
+                  : progress < 100 && !sentToClient
+                    ? t("reportHint")
+                    : s.is_final
+                      ? t("finalHint")
+                      : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}
+              </p>
+              {s.is_final && progress === 100 && <FinalMeasureWarning data={data} />}
+            </div>
+          )}
+          {/* what the client reads on his page now */}
+          {!locked && s.report && (
+            <div className="grid gap-1 rounded-2xl border border-border p-4">
+              <p className="text-[12px] text-muted-foreground">{t("lastReport")}</p>
+              <p className="whitespace-pre-line text-[14px] leading-7">{s.report}</p>
             </div>
           )}
           {locked && s.report && <p className="whitespace-pre-line rounded-2xl bg-surface-sunken/60 p-4 text-[14px] leading-7">{s.report}</p>}

@@ -1,5 +1,6 @@
 "use server";
 import type { ActionResult } from "@/lib/actions";
+import { normalizeInvoice } from "@/lib/purchases";
 
 /** Design preview only: «من الرابط» answers with a fixed pin in Riyadh. */
 export async function previewMapLink(_input?: unknown): Promise<ActionResult<{ lat: number; lng: number } | null>> {
@@ -70,20 +71,22 @@ export async function previewCityCenter(_input?: unknown): Promise<ActionResult<
  */
 export async function previewReadInvoice(_fd?: FormData) {
   void _fd;
+  // as the server does: each line at its price after its discount (the paint: 720 − 72), paid by card
+  const { draft, note } = normalizeInvoice({
+    supplier_name: "مؤسسة مواد البناء الحديثة", supplier_vat: "300123456700003", invoice_number: "8841", invoice_date: "2026-11-28",
+    lines: [
+      { description: "مسامير لوح جبس كرتون 1000", quantity: 6, unit: "صندوق", unit_price: 35, amount: 210 },
+      { description: "فينوماستيك جوتن مطفي 18 لتر", quantity: 4, unit: "سطل", unit_price: 180, amount: 648, discount: 72 },
+      { description: "أجرة نقل", quantity: 1, unit: null, unit_price: 50, amount: 50 },
+    ],
+    subtotal: 980, vat: 136.2, total: 1044.2, unclear_fields: [], payment_status: "paid", payment_method: "card",
+  });
   return {
     ok: true as const,
     data: {
       path: "preview/invoice.jpg",
-      flags: [],
-      draft: {
-        supplier_name: "مؤسسة مواد البناء الحديثة", supplier_vat: "300123456700003", invoice_number: "8841", invoice_date: "2026-11-28",
-        lines: [
-          { description: "مسامير لوح جبس كرتون 1000", quantity: 6, unit: "صندوق", unit_price: 35, amount: 210 },
-          { description: "فينوماستيك جوتن مطفي 18 لتر", quantity: 4, unit: "سطل", unit_price: 180, amount: 720 },
-          { description: "أجرة نقل", quantity: 1, unit: null, unit_price: 50, amount: 50 },
-        ],
-        subtotal: 980, vat: 147, total: 1127, unclear_fields: [],
-      },
+      flags: note ? [note] : [],
+      draft,
       suggestions: [
         { item_id: "i2", product_id: null, confidence: "high" as const },
         { item_id: null, product_id: "pr2", confidence: "medium" as const },
@@ -104,4 +107,10 @@ export async function previewReadTransfer(_fd?: FormData): Promise<ActionResult<
 export async function previewShare(_input?: unknown): Promise<ActionResult<{ url: string }>> {
   void _input;
   return { ok: true, data: { url: "https://lastcoat.sa/p/C-2026-004/Xk3pR9vQ2mT7wL1a" } };
+}
+
+/** Design preview only: «اكتب التقرير بالذكاء الاصطناعي» answers with a fixed sample report. */
+export async function previewStageReport(_input?: unknown): Promise<ActionResult<{ text: string }>> {
+  void _input;
+  return { ok: true, data: { text: "تم توريد مواد المرحلة إلى الموقع، وبلغت نسبة إنجاز المرحلة 50%. وسيستكمل الفريق أعمال المرحلة وفق الجدول الزمني المعتمد." } };
 }

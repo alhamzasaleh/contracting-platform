@@ -587,6 +587,10 @@ function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number:
               setFiles([]);
               setMsg({ ok: true, text: t("noteSent") });
               router.refresh();
+            } else if (r.error === "stagesChanged") {
+              // the project's stages were updated since the page opened: show the new ones, text kept
+              setMsg({ ok: false, text: t("errStagesChanged") });
+              router.refresh();
             } else setMsg({ ok: false, text: failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : t("errGeneric")) });
           })
         }

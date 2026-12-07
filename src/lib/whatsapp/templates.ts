@@ -83,6 +83,11 @@ export const WA_TEMPLATES = {
     body: "مرحباً {{1}}، انتهينا من مرحلة «{{2}}» في مشروعك {{3}}. فضلاً راجعها من صفحة مشروعك وأكّد الاستلام أو اكتب ملاحظاتك خلال {{4}} (حتى {{5}})، وإذا ما وصلتنا ملاحظات خلالها تُعتبر المرحلة مستلمة حسب العقد.",
     examples: ["محمد", "تقفيل ألواح الجبس", "C-2026-001", "يومي عمل", "الأحد 6 ديسمبر 3:00 م"],
   },
+  // a progress report on a stage still under way (owner, Dec 2026): no handover, nothing to confirm
+  lc_stage_update: {
+    body: "مرحباً {{1}}، يوجد تحديث جديد على مراحل العمل في مشروعك {{2}} (مرحلة «{{3}}»). تجد التقرير والصور في صفحة مشروعك، ولأي استفسار رد على هذه الرسالة.",
+    examples: ["محمد", "C-2026-001", "توريد المواد والحماية"],
+  },
   lc_stage_final: {
     body: "مرحباً {{1}}، انتهينا من المرحلة الأخيرة «{{2}}» في مشروعك {{3}}. فضلاً راجعها ووقّع محضر الاستلام النهائي من صفحة مشروعك. شكراً لك.",
     examples: ["محمد", "التسليم النهائي", "C-2026-001"],
@@ -221,7 +226,7 @@ export function renderTemplate(name: WaTemplateName, params: readonly string[]):
 const CLIENT_TEMPLATES = new Set<WaTemplateName>([
   "lc_survey_booked", "lc_request_declined", "lc_quote_link", "lc_quote_pending", "lc_contract_link", "lc_contract_reminder", "lc_project_link",
   "lc_payment_due", "lc_payment_overdue", "lc_credit_due", "lc_refund_paid", "lc_receipt", "lc_transfer_rejected",
-  "lc_stage_done", "lc_stage_final", "lc_stage_received", "lc_handover_done", "lc_measurement", "lc_addendum",
+  "lc_stage_done", "lc_stage_update", "lc_stage_final", "lc_stage_received", "lc_handover_done", "lc_measurement", "lc_addendum",
   "lc_maintenance_received", "lc_maintenance_done", "lc_maintenance_closed", "lc_maintenance_declined", "lc_maintenance_update", "lc_warranty_ending",
 ]);
 export const keptInInbox = (name: WaTemplateName) => CLIENT_TEMPLATES.has(name);

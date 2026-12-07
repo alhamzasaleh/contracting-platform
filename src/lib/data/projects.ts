@@ -88,7 +88,7 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
 
 export type StageView = {
   id: string; seq: number; name: string; status: StageStatus; progress: number; is_final: boolean; payment_event: string | null;
-  report: string | null; report_ai: boolean; sent_at: string | null; deemed_at?: string | null; confirmed_at: string | null; confirmed_name: string | null; signed: boolean;
+  report: string | null; report_ai: boolean; report_sent_at?: string | null; sent_at: string | null; deemed_at?: string | null; confirmed_at: string | null; confirmed_name: string | null; signed: boolean;
   updates: { id: string; progress: number; note: string | null; photos: { path: string; url: string | null }[]; created_at: string; visible: boolean }[];
 };
 export type ProjectDetail = {
@@ -109,6 +109,8 @@ export type ProjectDetail = {
   /** company name, signs the ready WhatsApp messages */
   orgName?: string;
   stages: StageView[];
+  /** the service's stages now vs this project's (owner, Dec 2026): differs + nothing started → «تحديث المراحل من إعدادات الخدمة» */
+  stageSync?: { template: string[]; differs: boolean; started: boolean; lost_payments?: { seq: number; label: string; due_event: string }[]; open_notes?: string[] } | null;
   visits: { id: string; checked_in_at: string; latitude: number | null; longitude: number | null; accuracy_m: number | null; note: string | null; by: string | null }[];
   notes: { id: string; body: string; photos: { path: string; url: string | null }[]; status: "new" | "seen" | "resolved"; reply: string | null; stage_id: string | null; created_at: string }[];
   /** kind measurement = «تسوية الأمتار»; adjust = what measurement sheets took off this payment (≤ 0) */
@@ -175,7 +177,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const notesP = Promise.resolve(supabase.from("client_notes").select("id, body, photos, status, reply, stage_id, created_at").eq("contract_id", c.id).order("created_at", { ascending: false }));
   const [
     { data: client }, { data: stages }, { data: updates }, { data: visits }, { data: notes }, { data: payments }, who,
-    { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting },
+    { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting }, { data: stageSync },
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, location_url").eq("id", c.client_id).maybeSingle(),
     supabase.from("project_stages").select("*").eq("contract_id", c.id).order("seq"),
@@ -210,6 +212,8 @@ export async function loadProject(session: SessionContext, number: string): Prom
     can(session, "finance.view")
       ? supabase.from("transfer_proofs").select("id", { count: "exact", head: true }).eq("contract_id", c.id).eq("status", "pending")
       : Promise.resolve({ count: 0 }),
+    // the service's stages now (projects.view + project access, checked by the database)
+    supabase.rpc("project_stage_sync", { p_contract: c.id }),
   ]);
   const surveyHref = await surveyP;
   const extraDays = (addenda ?? []).reduce((s, a) => s + a.extra_days, 0);
@@ -229,9 +233,10 @@ export async function loadProject(session: SessionContext, number: string): Prom
     orgName: session.organization.name,
     stages: (stages ?? []).map((s) => ({
       id: s.id, seq: s.seq, name: s.name, status: s.status, progress: s.progress, is_final: s.is_final, payment_event: s.payment_event,
-      report: s.report, report_ai: s.report_ai, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name, signed: !!s.confirmed_signature,
+      report: s.report, report_ai: s.report_ai, report_sent_at: s.report_sent_at ?? null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name, signed: !!s.confirmed_signature,
       updates: (updates ?? []).filter((u) => u.stage_id === s.id).map((u) => ({ id: u.id, progress: u.progress, note: u.note, photos: u.photos.map(photo), created_at: u.created_at, visible: u.visible_to_client })),
     })),
+    stageSync: (stageSync as ProjectDetail["stageSync"]) ?? null,
     visits: (visits ?? []).map((v) => ({ ...v, latitude: v.latitude == null ? null : Number(v.latitude), longitude: v.longitude == null ? null : Number(v.longitude), accuracy_m: v.accuracy_m == null ? null : Number(v.accuracy_m), by: v.created_by ? (who.get(v.created_by) ?? null) : null })),
     notes: (notes ?? []).map((n) => ({ ...n, photos: n.photos.map(photo) })),
     payments: (payments ?? []).map((p) => ({ seq: p.seq, label: p.label, amount: Number(p.amount), due_event: p.due_event, status: p.status, kind: p.kind, adjust: Number(p.measure_adjust ?? 0), paid_amount: Number(p.paid_amount ?? 0) })),

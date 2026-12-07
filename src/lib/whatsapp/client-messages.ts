@@ -10,7 +10,7 @@ import type { WaTemplateName } from "@/lib/whatsapp/templates";
  */
 export type ClientMessageKind =
   | "receipt" | "maintenance_done" | "maintenance_received" | "maintenance_closed" | "maintenance_rejected"
-  | "payment_request" | "payment_late" | "transfer_rejected" | "stage_done" | "stage_final" | "measurement" | "addendum"
+  | "payment_request" | "payment_late" | "transfer_rejected" | "stage_done" | "stage_update" | "stage_final" | "measurement" | "addendum"
   | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid"
   | "maintenance_update" | "stage_received" | "handover_done" | "warranty_ending" | "credit_due" | "refund_paid"
   | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "salary_paid" | "document_expiry";
@@ -92,6 +92,8 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
       return { name: "lc_transfer_rejected", values: [name, waMoney(p.amount), s(p.contract), s(p.reason) || "ما وصلنا المبلغ"] };
     case "stage_done":
       return { name: "lc_stage_done", values: [name, s(p.stage), s(p.contract), c[`period_${stagePeriod(s(p.accepted_at) || null)}`], waMoment(p.deemed_at)] };
+    case "stage_update":
+      return { name: "lc_stage_update", values: [name, s(p.contract), s(p.stage)] };
     case "stage_final":
       return { name: "lc_stage_final", values: [name, s(p.stage), s(p.contract)] };
     case "measurement":

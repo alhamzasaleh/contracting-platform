@@ -377,6 +377,8 @@
       "note": "Note",
       "thickness_mm": "Thickness",
       "gauge_mm": "Steel gauge",
+      "width_mm": "Profile width",
+      "plan_product_id": "Stands for bill-of-quantities line",
       "board_type": "Board type",
       "sheet_size": "Sheet size",
       "supplier_id": "Supplier",
@@ -416,7 +418,8 @@
       "perimeter_m": "Own wall length",
       "length_m": "Length",
       "width_m": "Width",
-      "height_m": "Height"
+      "height_m": "Height",
+      "former_numbers": "Former material numbers (merged into it)"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -489,7 +492,7 @@
     "wasteHint": "Leave empty to use the default from pricing settings",
     "isActive": "Service is active",
     "stages": "Work stages",
-    "stagesHint": "In order, with daily team productivity to estimate duration automatically.",
+    "stagesHint": "In order, with daily team productivity to estimate duration automatically. Changes apply to contracts accepted afterwards; a project where work hasn't started can update its stages from its page.",
     "addStage": "Add stage",
     "editStage": "Edit stage",
     "kind": "Stage type",
@@ -758,6 +761,7 @@
     "cheapestNow": "Cheapest now",
     "specThickness": "{n} mm thick",
     "specGauge": "{n} mm steel",
+    "specWidth": "{n} mm wide",
     "specSheet": "{size} cm sheet",
     "specLength": "{n} m long",
     "boardType_normal": "Standard",
@@ -783,6 +787,11 @@
     "sqVatBad": "A VAT number is 15 digits starting and ending with 3",
     "sqVatMissing": "Without his VAT number his prices are saved at 0 % VAT — and this quote carries VAT",
     "sqUnitMismatch": "The quote is in kg and the material in litres (or the other way) — check the material and its unit",
+    "sqSpecSet": "«{line}» = {spec} (the spec is saved on it)",
+    "sqSpecNew": "＋ New option under «{line}»: {spec} · {brand}",
+    "sqSpecSetHint": "«{line}» has no spec on file for this brand — approving saves {spec} on its row, and its prices become this spec's (other brands are unchanged).",
+    "sqSpecNewHint": "A {spec} option is added under «{line}» itself (the same material, another thickness / size) — once, however many lines name it.",
+    "sqSupplyOnly": "The supplier prices the hatch itself (supply); yours is supplied and fitted — check before approving.",
     "sqTradeLearn": "Keep «{name}» as this brand's name",
     "sqKnown": "Known",
     "sqNewBrand": "＋ New brand: {brand} — {line} · {size}",
@@ -906,6 +915,8 @@
   "errors": {
     "duplicate": "This item already exists",
     "quotePackTwice": "The same material on two lines of one quote",
+    "quoteSpecTwice": "Two different specs set on one material — make one of them a new material",
+    "quoteSpecChanged": "The material got a spec since the reading — read the quote again",
     "quoteAlreadyTaken": "This quote's prices were already saved — refresh the page",
     "pricesAlreadyTaken": "This invoice's prices were already taken — refresh the page",
     "inUse": "Can't delete — it's in use",
@@ -988,11 +999,17 @@
     "vatAllProjects": "Closing a quarter needs access to every project — the owner closes it.",
     "vatBadDate": "The day received must be after the quarter ends and not after today.",
     "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first",
-    "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
+    "brandAlreadyActive": "This brand, in the same thickness / size, already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
     "partsTooBig": "The cut corner is bigger than the room — check the size",
     "sharedLink": "This is a view-only link — answering or signing isn't possible from it",
-    "contractNotSent": "Send the contract to the client first"
+    "contractNotSent": "Send the contract to the client first",
+    "stagesStarted": "Work has started on this project — its stages can't change",
+    "stagesChanged": "The project stages changed — reload the page and try again",
+    "stageNotesOpen": "A client's remark on a stage that would be removed is still open — answer it first",
+    "reportRequired": "Write the report for the client first",
+    "stageNotComplete": "A stage is handed over only at 100% — send a report at the current progress instead",
+    "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1388,6 +1405,7 @@
     "boardType": "Board type",
     "sheetSize": "Sheet size",
     "gauge": "Steel gauge",
+    "profileWidth": "Profile width",
     "noSpec": "—",
     "tradeName": "Maker's name",
     "tradeNameTitle": "{brand}'s name for {product}",
@@ -1398,7 +1416,14 @@
     "tradeNameShort": "At least 3 letters",
     "hiddenBrands": "Hidden brands:",
     "showBrand": "Show {brand}",
-    "showBrandShort": "Show"
+    "showBrandShort": "Show",
+    "addOptionTo": "Another thickness / size of {brand} — «{product}»",
+    "addOption": "Another thickness / size",
+    "optionTitle": "{brand} thickness in «{product}»",
+    "optionHint": "The same material and brand — each thickness or size has its own prices and suppliers.",
+    "optionAdd": "+ Thickness",
+    "optionFieldsHint": "The thickness or size this brand sells of this material. Leave empty if it doesn't matter.",
+    "optionsOnBrands": "Steel gauge, profile width and board thickness are set under each brand — one material, its thicknesses underneath."
   },
   "pricing": {
     "service": "Service",
@@ -1450,6 +1475,7 @@
     "problem_no_product": "“{product}” has no product in Materials — add it so it's priced",
     "problem_incomplete": "“{product}” is missing coverage or pack size — complete it in Materials",
     "problem_no_price": "“{product}” has no price — add it in Materials",
+    "problem_gauge": "«{product}» comes in more than one steel gauge — pick the client's gauge in the metal step",
     "problemsSummary": "{n} chosen items aren't priced — see the red notes in the steps",
     "modifiedLegend": "Yellow = changed from the template for this client",
     "labour": "Labour",
@@ -1493,7 +1519,16 @@
     "problem_margin": "Margin plus the success partner's reward is {max}% or more — the price would be ten times the cost. Lower the margin before saving.",
     "gauge": "Steel",
     "gaugeMm": "{n} mm",
-    "gaugeAny": "Any gauge"
+    "gaugeAny": "Any gauge",
+    "width": "Profile width",
+    "widthMm": "{n} mm",
+    "widthAny": "Any width",
+    "problem_width": "«{product}» comes in more than one width — pick the client's profile width in the metal step",
+    "widthUnset": "No width on file",
+    "thickness": "Board thickness",
+    "thicknessMm": "{n} mm",
+    "thicknessAny": "Any thickness",
+    "problem_thickness": "«{product}» comes in more than one thickness — pick the client's board thickness"
   },
   "clients": {
     "contracts": "Contracts & projects",
@@ -1633,7 +1668,7 @@
     "aiListening": "Listening… say the measurements",
     "aiSpeak": "Speak",
     "aiStop": "Stop",
-    "aiPhotos": "Photos (up to 4)",
+    "aiPhotos": "Take photos",
     "aiPhotoN": "Photo {n}",
     "aiRemovePhoto": "Remove photo",
     "aiPrivacy": "Speech is turned into text on your device; the text and photos are sent once to read the measurements and are not stored.",
@@ -1843,7 +1878,9 @@
     "planLooksRight": "Looks right",
     "planEdit": "Edit",
     "sketchNote": "Rough sketch of the shape — the dashed line is a side without a wall",
-    "partsTooBig": "The cut corner is bigger than the room — check the size"
+    "partsTooBig": "The cut corner is bigger than the room — check the size",
+    "aiPickPhotos": "From library",
+    "aiPhotosLimit": "Up to 4 photos"
   },
   "quotes": {
     "service_gypsum": "Gypsum",
@@ -2002,7 +2039,8 @@
     "specBoard_normal": "standard",
     "specBoard_moisture": "moisture-resistant",
     "specBoard_fire": "fire-resistant",
-    "specGauge": "{n} mm steel"
+    "specGauge": "{n} mm steel",
+    "specWidth": "{n} mm wide"
   },
   "formulas": {
     "boards": "Boards = (ceiling area × layers + trough board + partition faces × layers) ÷ board area × (1 + waste), rounded up",
@@ -2451,7 +2489,8 @@
     "shareOnce": "Copy the link now — it is shown only once.",
     "shareCopy": "Copy",
     "shareCopied": "Copied",
-    "shareWhatsapp": "Share on WhatsApp"
+    "shareWhatsapp": "Share on WhatsApp",
+    "errStagesChanged": "The project's stages were updated — pick the stage again and send your note."
   },
   "schedule": {
     "view": "View",
@@ -2695,9 +2734,21 @@
     "addOutside": "Add a material outside the bill of quantities",
     "noLinesTicked": "Tick at least one line on this invoice.",
     "linkToList": "Link to a line of the list…",
+    "coversLine": "Instead of list line: {line}",
+    "unlinkLine": "Unlink",
+    "coversOther": "You bought another product than the quoted one — it is saved as bought and counts for the list line.",
+    "coveredBy": "Covered by the invoice line: {line}",
+    "coversSaved": "Stands for a bill-of-quantities line (another brand or pack than quoted)",
     "projectDrafts": "This project has purchase drafts not subtracted from what's left — check them before recording the same materials:",
     "supplierVatNeeded": "The invoice has VAT — without the supplier's VAT number it can't be recovered.",
-    "vatRecoveredCost": "VAT recovered"
+    "vatRecoveredCost": "VAT recovered",
+    "flag_linesDiscount": "Item prices are after each line's discount on the invoice — check them.",
+    "flag_linesInclVat": "The invoice's item prices include VAT — converted to before VAT so VAT isn't counted twice.",
+    "flag_linesScaled": "Item prices were adjusted by the same ratio to match the invoice's amount before VAT (an invoice discount or VAT-inclusive prices) — check them.",
+    "payRead_cash": "The invoice says it was paid in cash — «Paid now» from the cash box is selected. If it was paid from a staff member's petty cash, switch it off and record it there.",
+    "payRead_bank": "The invoice says it was paid (card / transfer) — «Paid now» from the bank is selected; please confirm.",
+    "payRead_paid": "The invoice says it was paid but not how — switch «Paid now» on and choose where it was paid from.",
+    "payRead_credit": "The invoice is on credit — «Paid now» isn't selected."
   },
   "projects": {
     "startDate": "Start",
@@ -2753,22 +2804,22 @@
     "st_awaiting_client": "Awaiting client",
     "st_confirmed": "Confirmed by client",
     "confirmedBy": "Confirmed by {name} — {date}",
-    "addUpdate": "Progress update",
+    "addUpdate": "Stage update",
     "progress": "Progress",
-    "note": "Note",
     "optional": "optional",
-    "addPhotos": "Photos",
+    "addPhotos": "Take photos",
     "removePhoto": "Remove photo",
     "photoFailed": "A photo couldn't be uploaded — try again.",
     "visibleToClient": "Shown on the client page",
     "saveUpdate": "Save update",
-    "reportTitle": "Stage report for the client",
+    "reportTitle": "Report to the client",
     "finalReportTitle": "Final handover report",
     "reportPlaceholder": "What was done in this stage? Write it for the client…",
     "aiDraft": "Draft with AI",
     "aiFailed": "Couldn't draft the report — write it by hand.",
-    "sendToClient": "Send to client to confirm",
-    "resend": "Update and resend",
+    "aiPhotosNotSent": "Some photos aren't uploaded yet — the report was drafted without them. Try again once you're online.",
+    "sendToClient": "Hand the stage over",
+    "resend": "Send the handover again",
     "sendHint": "The stage appears on the client's page for him to confirm; its payment is requested once he confirms — or when the period ({period} from sending) passes with no remarks. Send him the WhatsApp now: the period starts when you send, and sending again restarts it.",
     "finalHint": "The client signs the final handover; the certificate is issued and the warranty starts.",
     "internal": "internal",
@@ -2795,7 +2846,27 @@
     "subsPaid": "Paid {v}",
     "confirmedAuto": "Deemed accepted — {date} (no remarks from the client within {period})",
     "autoAt": "Deemed accepted on {date} unless the client writes a remark on it",
-    "autoStopped": "The client wrote a remark — it won't be deemed accepted. Reply, resolve it, then send again."
+    "autoStopped": "The client wrote a remark — it won't be deemed accepted. Reply, resolve it, then send again.",
+    "stageSyncTitle": "The service's stages changed in Settings after this contract was accepted",
+    "stageSyncBody": "The project keeps the stages it was accepted with. Work hasn't started, so you can update them to the current stages:",
+    "stageSyncStarted": "Work has started on this project, so it keeps its stages. The new stages apply to future contracts.",
+    "stageSyncButton": "Update stages from service settings",
+    "stageSyncConfirm": "The project's current stages are replaced with the service's stages from Settings; the last one stays the final handover. Accepted additional-works stages stay before the handover.",
+    "stageSyncDo": "Update stages",
+    "stageSyncNoAccess": "Work hasn't started; someone with project management permission can update them to the current stages.",
+    "stageSyncLost": "Note: the payments {payments} are tied to a stage that won't exist after the update, so they'll be requested by hand («Request payment») instead of with the client's confirmation.",
+    "stageSyncNotes": "The client left a remark on {stages} that is still open, and that stage won't remain after the update. Answer it under «Client notes» and mark it resolved, then the update button appears.",
+    "pickPhotos": "From library",
+    "internalNote": "Internal note",
+    "sendReport": "Save and send the report",
+    "sendFinal": "Send for final handover",
+    "reportHint": "«Save and send the report» saves the update, shows the report and photos on the client's page and tells him there's an update on the work. It is not a handover and asks him to confirm nothing. A stage is handed over at 100%.",
+    "internalHint": "Internal update: the client doesn't see it and gets nothing.",
+    "lastReport": "Last report the client received",
+    "sendNeedsConnection": "Sending to the client needs a connection — save the update on your device and send it when you're back online.",
+    "sendPhotosWaiting": "Some photos aren't uploaded yet — wait for the connection, or remove them and send.",
+    "reportSent": "Update saved and the report is on the client's page",
+    "stageSent": "The stage was sent to the client to confirm"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -2976,7 +3047,8 @@
     "description": "Description",
     "descHint_expense": "e.g. Tape and plastic",
     "descHint_topup": "e.g. Weekly top-up",
-    "descHint_return": "e.g. Returning the remainder"
+    "descHint_return": "e.g. Returning the remainder",
+    "pickReceipt": "From library"
   },
   "finance": {
     "outstanding": "Owed by clients",
@@ -3713,7 +3785,8 @@
     "transferRejected": "Hello {name}, we checked the transfer receipt you uploaded for {amount} on contract {contract} and couldn’t confirm it arrived: {reason}. Details are on your project page. — {org}",
     "btnTransferRejected": "Tell the client",
     "stageFinal": "Hello {name}, we've finished the last stage “{stage}” of your project ({contract}). Please review it and sign the final handover on your project page. Thank you — {org}",
-    "stageUntil": " (until {date})"
+    "stageUntil": " (until {date})",
+    "stageUpdate": "Hello {name}, there's a new update on the work in your project ({contract}), stage «{stage}». The report and photos are on your project page. Thank you — {org}"
   },
   "materials": {
     "title": "Bill of quantities",

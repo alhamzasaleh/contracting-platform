@@ -1,7 +1,7 @@
 "use client";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { phoneForInput } from "@/lib/validation/client-phone";
-import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Link2, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
@@ -736,6 +736,7 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
   const [reading, setReading] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const camera = React.useRef<HTMLInputElement>(null);
+  const library = React.useRef<HTMLInputElement>(null);
 
   const onPhoto = async (file: File | undefined) => {
     if (!file || !actions) return;
@@ -778,10 +779,16 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
     >
       {kind === "expense" && (
         <div className="grid gap-2">
-          <Button type="button" variant="secondary" loading={reading} onClick={() => camera.current?.click()}>
-            <Camera /> {t("photoReceipt")}
-          </Button>
-          <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" loading={reading} onClick={() => camera.current?.click()}>
+              <Camera /> {t("photoReceipt")}
+            </Button>
+            <Button type="button" variant="secondary" disabled={reading} onClick={() => library.current?.click()}>
+              <Images /> {t("pickReceipt")}
+            </Button>
+          </div>
+          <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={library} type="file" accept="image/*" className="hidden" onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
           {note && <p className="text-[13px] text-muted-foreground">{note}</p>}
         </div>
       )}

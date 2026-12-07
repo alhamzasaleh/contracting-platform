@@ -11,6 +11,8 @@ import { nameKey, sameUnit } from "@/lib/purchases";
 export type InvoiceStockRef = { id: string; name: string; unit: string; product_id: string | null };
 export type InvoiceProductRef = {
   id: string;
+  /** its material (equivalence group): rows of one material are its options (gauge / width / thickness) */
+  groupId?: string | null;
   line: string;
   brand: string | null;
   /** the maker's own name for this material (NEWTEX…) */
@@ -19,13 +21,45 @@ export type InvoiceProductRef = {
   unit: string | null;
   /** pack sizes (a bar's length, a sheet's area, a box's count) */
   packs: number[];
-  specs?: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null } | null;
+  specs?: { thickness_mm?: number | null; gauge_mm?: number | null; width_mm?: number | null; board_type?: string | null } | null;
 };
-export type InvoiceSuggestion = { item_id: string | null; product_id: string | null; confidence: "high" | "medium" } | null;
-type AiLine = { description: string; unit: string | null; stock_ref?: number | null; catalogue_ref?: number | null; match_confidence?: "high" | "medium" | "low" | null };
+export type InvoiceSuggestion = {
+  item_id: string | null;
+  product_id: string | null;
+  confidence: "high" | "medium";
+  /** the AI's pick was refused only because the line names another gauge / width / thickness: the line stays apart, never filled by name */
+  otherOption?: true;
+} | null;
+type ReadSpecs = { gauge_mm?: number; width_mm?: number; thickness_mm?: number };
+type AiLine = { description: string; unit: string | null; stock_ref?: number | null; catalogue_ref?: number | null; match_confidence?: "high" | "medium" | "low" | null; specs?: ReadSpecs | null };
+
+const SPEC_KEYS = ["gauge_mm", "width_mm", "thickness_mm"] as const;
+const TOLERANCE = { gauge_mm: 0.005, width_mm: 0.5, thickness_mm: 0.05 };
+/**
+ * Does a row fit the specs the line names (owner, Dec 2026: options of one material)? A spec the
+ * row states must be the same; a row without it fits only while no other row of its material
+ * states it (else which option it is can't be told).
+ */
+function specsFit(p: InvoiceProductRef, read: ReadSpecs | null | undefined, products: readonly InvoiceProductRef[]): boolean {
+  if (!read) return true;
+  // options are per brand: another maker's gauges say nothing about this row
+  const siblings = products.filter((k) => k.id !== p.id && (p.groupId ? k.groupId === p.groupId : k.line === p.line) && (k.brand ?? null) === (p.brand ?? null));
+  return SPEC_KEYS.every((key) => {
+    const want = read[key];
+    if (want == null) return true;
+    const have = p.specs?.[key];
+    if (have != null) return Math.abs(Number(have) - want) <= TOLERANCE[key];
+    return !siblings.some((k) => k.specs?.[key] != null);
+  });
+}
+/** the row of the same material and brand with exactly the specs read (one only), else null */
+function optionFor(p: InvoiceProductRef, read: ReadSpecs, products: readonly InvoiceProductRef[]): InvoiceProductRef | null {
+  const same = products.filter((k) => k.id !== p.id && (p.groupId ? k.groupId === p.groupId : k.line === p.line) && (k.brand ?? null) === (p.brand ?? null) && specsFit(k, read, products));
+  return same.length === 1 ? same[0] : null;
+}
 
 const specText = (s: InvoiceProductRef["specs"]) =>
-  [s?.board_type && `type ${s.board_type}`, s?.thickness_mm != null && `thickness ${s.thickness_mm} mm`, s?.gauge_mm != null && `steel gauge ${s.gauge_mm} mm`].filter(Boolean).join(", ");
+  [s?.board_type && `type ${s.board_type}`, s?.thickness_mm != null && `thickness ${s.thickness_mm} mm`, s?.gauge_mm != null && `steel gauge ${s.gauge_mm} mm`, s?.width_mm != null && `width ${s.width_mm} mm`].filter(Boolean).join(", ");
 
 /** «[S i] stock item — unit — product» then «[P i] product line — brand — sold per unit — packs — specs»; never a price. */
 export function invoiceCatalogueForAi(items: readonly InvoiceStockRef[], products: readonly InvoiceProductRef[]): string {
@@ -43,7 +77,7 @@ export function invoiceCatalogueForAi(items: readonly InvoiceStockRef[], product
 const at = <T,>(list: readonly T[], ref: number | null | undefined): T | null => (ref != null && Number.isInteger(ref) && ref >= 0 && ref < list.length ? list[ref] : null);
 
 /** the line names one of our other brands, not this product's → not this product */
-function otherBrand(description: string, p: InvoiceProductRef | undefined, products: readonly InvoiceProductRef[]) {
+function lineOtherBrand(description: string, p: InvoiceProductRef | undefined, products: readonly InvoiceProductRef[]) {
   if (!p) return false;
   const key = nameKey(description);
   const own = brandWords(p.brand);
@@ -62,18 +96,52 @@ const unitFits = (unit: string | null, p: InvoiceProductRef) =>
  * brands. A stock item first; else a catalogue product — its own stock item when one is linked
  * with the same unit, else a new stock item linked to it.
  */
-export function checkInvoiceSuggestions(lines: readonly AiLine[], o: { items: readonly InvoiceStockRef[]; products: readonly InvoiceProductRef[] }): InvoiceSuggestion[] {
-  const product = new Map(o.products.map((p) => [p.id, p]));
+export function checkInvoiceSuggestions(
+  lines: readonly AiLine[],
+  o: {
+    items: readonly InvoiceStockRef[];
+    products: readonly InvoiceProductRef[];
+  },
+  /** the maker the whole invoice is (header / footer): a line naming no brand is that maker's; never the store's own name */
+  doc: { documentBrand?: string | null; supplierName?: string | null } = {},
+): InvoiceSuggestion[] {
+  const all = o.products;
+  const product = new Map(all.map((p) => [p.id, p]));
+  const supKey = doc.supplierName ? nameKey(doc.supplierName) : "";
+  const rawDoc = doc.documentBrand ? nameKey(doc.documentBrand) : "";
+  const docKey = rawDoc && !(supKey && (supKey.includes(rawDoc) || rawDoc.includes(supKey))) ? rawDoc : "";
+  // the header's maker: one of our brands, or one we don't carry (none of our branded products then)
+  const docBrand = docKey ? (o.products.find((p) => p.brand && brandWords(p.brand).some((w) => docKey.includes(w)))?.brand ?? "(other)") : null;
+  const otherBrand = (description: string, p: InvoiceProductRef | undefined) => {
+    if (lineOtherBrand(description, p, o.products)) return true;
+    // a brandless product of ours (tape, sandpaper) fits any maker's invoice
+    if (!p || !docBrand || !p.brand || p.brand === docBrand) return false;
+    // the line itself names this product's brand / maker name → it wins over the header
+    const key = nameKey(description);
+    if (namesTrade(description, p.tradeName) || brandWords(p.brand).some((w) => key.includes(w))) return false;
+    return true;
+  };
   return lines.map((l) => {
     const conf = l.match_confidence;
     if (conf !== "high" && conf !== "medium") return null;
     const it = at(o.items, l.stock_ref);
+    const itProduct = it?.product_id ? product.get(it.product_id) : undefined;
     // a line without a unit never takes the stock item's (1000 screws would become 1000 boxes)
-    if (it && l.unit?.trim() && sameUnit(it.unit, l.unit) && !otherBrand(l.description, it.product_id ? product.get(it.product_id) : undefined, o.products)) {
-      return { item_id: it.id, product_id: it.product_id, confidence: conf };
+    if (it && l.unit?.trim() && sameUnit(it.unit, l.unit) && !otherBrand(l.description, itProduct)) {
+      // a stock item of another option (our 0.5 omega for a 0.6 line) is never that item
+      if (itProduct ? specsFit(itProduct, l.specs, all) : true) {
+        // an item whose product isn't known (none linked, or no catalogue.view) can't be checked against the specs read: the owner confirms it
+        const unsure = !itProduct && !!l.specs;
+        return { item_id: it.id, product_id: it.product_id, confidence: unsure ? "medium" : conf };
+      }
     }
-    const p = at(o.products, l.catalogue_ref);
-    if (p && unitFits(l.unit, p) && !otherBrand(l.description, p, o.products)) {
+    let p = at(o.products, l.catalogue_ref) ?? (itProduct && !specsFit(itProduct, l.specs, all) ? itProduct : null);
+    // the AI picked another option of the material: the row of the same brand with the specs read, else nothing
+    if (p && l.specs && !specsFit(p, l.specs, all)) {
+      p = optionFor(p, l.specs, all);
+      if (!p) return { item_id: null, product_id: null, confidence: conf, otherOption: true };
+    }
+    if (p && unitFits(l.unit, p) && !otherBrand(l.description, p)) {
       // its stock item only when exactly one fits (two colours / pack sizes: a new item linked to the product)
       const own = l.unit?.trim() ? o.items.filter((x) => x.product_id === p.id && sameUnit(x.unit, l.unit)) : [];
       return { item_id: own.length === 1 ? own[0].id : null, product_id: p.id, confidence: conf };

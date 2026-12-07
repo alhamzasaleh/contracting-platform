@@ -1,9 +1,18 @@
 import { PricingView } from "@/components/pricing/pricing-view";
 import { linesToCatalogue } from "@/lib/catalogue/product-lines";
 import { SAMPLE_ENGINE_DATA, SAMPLE_LINES } from "../../../sample-engine";
+import type { CatalogueProduct } from "@/lib/engine/catalogue";
+
+// studs / tracks in two widths (50 and 75 mm): the metal step then asks for the profile width
+const profile = (role: "stud" | "track", mm: number, price: number): CatalogueProduct => ({
+  id: `${role}-${mm}`, lineId: `line-${role}-${mm}`, role, brand: null, name: `${role === "stud" ? "ستد" : "مسار"} ${mm} مم 3م`, unit: "bar",
+  refPackSize: 3, coveragePerPack: null, surfaceFactor: 1, lengthM: 3, contentsPerPack: null, areaM2: null, colourSpecific: false, wastePercent: null,
+  packs: [{ size: 3, price }], specs: { widthMm: mm },
+});
+const STUDS = [profile("stud", 50, 14), profile("stud", 75, 19), profile("track", 50, 11), profile("track", 75, 15)];
 
 const SAMPLE_CTX = {
-  catalogue: { ...SAMPLE_ENGINE_DATA, products: linesToCatalogue(SAMPLE_LINES) },
+  catalogue: { ...SAMPLE_ENGINE_DATA, products: [...linesToCatalogue(SAMPLE_LINES), ...STUDS] },
   external: [
     { id: "00000000-0000-4000-8000-000000000001", name: "مقاول أبو فهد", service: "exterior" as const, basis: "external_per_unit" as const, rate: 5 },
     { id: "00000000-0000-4000-8000-000000000002", name: "مؤسسة الإتقان", service: "gypsum" as const, basis: "external_per_unit" as const, rate: 11 },

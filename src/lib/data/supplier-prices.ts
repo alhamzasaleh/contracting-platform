@@ -31,8 +31,13 @@ export type PriceHistoryRow = {
   has_doc?: boolean;
 };
 
+/** a brand row's option (gauge / width / thickness), null when it has none */
+export type BrandOption = { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null };
+export const optionOfRow = (b: { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null }): BrandOption | null =>
+  b.gauge_mm != null || b.width_mm != null || b.thickness_mm != null ? { gauge_mm: b.gauge_mm ?? null, width_mm: b.width_mm ?? null, thickness_mm: b.thickness_mm ?? null } : null;
+
 export type MaterialPageData = {
-  line: ProductLine & { number: string; thickness_mm: number | null; gauge_mm: number | null; board_type: "normal" | "moisture" | "fire" | null; sheet_size: string | null };
+  line: ProductLine & { number: string; board_type: "normal" | "moisture" | "fire" | null; sheet_size: string | null };
   history: PriceHistoryRow[];
   /** every supplier (links); only active ones are offered when adding a price */
   suppliers: { id: string; number: string; name: string; is_active?: boolean }[];
@@ -53,6 +58,8 @@ export type SupplierPageData = {
     line: string;
     /** the maker's own name (NEWTEX…) — the supplier reads it in the price request */
     trade_name?: string | null;
+    /** the brand row's option (0.5 mm, 75 mm…): null = none */
+    option?: BrandOption | null;
     brand: string | null;
     size: number;
     unit: string;
@@ -73,7 +80,7 @@ export type SupplierPageData = {
   }[];
   history: PriceHistoryRow[];
   /** every pack, to add a price for one he doesn't sell yet */
-  packs: { pack_id: string; product_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null }[];
+  packs: { pack_id: string; product_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null; option?: BrandOption | null }[];
   canManage: boolean;
   /** without costs.view his prices are hidden (said, not shown as «sells nothing») */
   canSeeCosts?: boolean;
@@ -146,8 +153,18 @@ export async function loadMaterialPage(session: SessionContext, number: string):
   const supabase = await createClient();
   const orgId = session.organization.id;
   const seeCosts = can(session, "costs.view");
+  // only a document number reaches the filter below (it is written into it)
+  if (!/^[A-Z]{1,4}-[0-9]{4}-[0-9]{1,6}$/.test(number)) notFound();
+  // a material merged into another (one material, its options underneath — Dec 2026) opens the one kept
   const [{ data: g }, { lines }, { data: suppliers }] = await Promise.all([
-    supabase.from("equivalence_groups").select("id, number, thickness_mm, gauge_mm, board_type, sheet_size").eq("organization_id", orgId).eq("number", number).maybeSingle(),
+    supabase
+      .from("equivalence_groups")
+      .select("id, number, board_type, sheet_size")
+      .eq("organization_id", orgId)
+      .or(`number.eq.${number},former_numbers.cs.{${number}}`)
+      .order("number")
+      .limit(1)
+      .maybeSingle(),
     loadProductLines(session),
     seeCosts ? supabase.from("suppliers").select("id, number, name, is_active").eq("organization_id", orgId).order("name") : Promise.resolve({ data: [] as { id: string; number: string; name: string; is_active: boolean }[] }),
   ]);
@@ -160,8 +177,6 @@ export async function loadMaterialPage(session: SessionContext, number: string):
     line: {
       ...line,
       number: g.number,
-      thickness_mm: g.thickness_mm == null ? null : Number(g.thickness_mm),
-      gauge_mm: g.gauge_mm == null ? null : Number(g.gauge_mm),
       board_type: g.board_type ?? null,
       sheet_size: g.sheet_size ?? null,
     },
@@ -177,7 +192,7 @@ export async function loadMaterialPage(session: SessionContext, number: string):
 /** every pack under a product line, for picking which one a quote line is (the review's list) */
 export async function loadQuotePacks(session: SessionContext): Promise<SupplierPageData["packs"]> {
   const { lines } = await loadProductLines(session);
-  return lines.flatMap((l) => l.brands.flatMap((b) => b.packs.map((k) => ({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null }))));
+  return lines.flatMap((l) => l.brands.flatMap((b) => b.packs.map((k) => ({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null, option: optionOfRow(b) }))));
 }
 
 /** /catalogue/suppliers/<SU-…>: what he sells and at what price, now and before (costs.view). */
@@ -217,7 +232,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
   for (const l of lines) {
     for (const b of l.brands) {
       for (const k of b.packs) {
-        packs.push({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null });
+        packs.push({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null, option: optionOfRow(b) });
         const mine = k.prices.find((p) => p.supplier_id === s.id);
         if (!mine) continue;
         items.push({
@@ -226,6 +241,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
           line_number: l.id ? (lineNumber.get(l.id) ?? null) : null,
           line: l.name,
           trade_name: b.trade_name ?? null,
+          option: optionOfRow(b),
           brand: b.brand,
           size: k.size,
           unit: l.unit,

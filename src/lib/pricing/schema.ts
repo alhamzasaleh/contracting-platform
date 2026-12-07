@@ -28,6 +28,8 @@ export const selectionSchema = z
           coats: z.record(key, z.number().int().min(0).max(6)),
           on: z.boolean(),
           gaugeMm: z.number().min(0.1).max(10).nullable().optional(),
+          widthMm: z.union([z.literal(0), z.number().min(10).max(300)]).nullable().optional(),
+          thicknessMm: z.number().positive().max(100).nullable().optional(),
         })
         .strict(),
     ),

@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { aiConfigured } from "@/lib/ai/invoice";
+import { aiConfigured, aiErrorInfo } from "@/lib/ai/invoice";
 import { planDraftSchema, type PlanDraft, type PlanSheet } from "@/lib/survey/plan";
 
 /**
@@ -78,8 +78,7 @@ export async function readPlan(sheet: PlanSheet, tiles: PlanTile[]): Promise<{ o
     return { ok: true, draft: response.parsed_output };
   } catch (error) {
     // never log the drawing, its text or the key
-    if (error instanceof Anthropic.APIError) console.error("[ai] plan read failed", { status: error.status });
-    else console.error("[ai] plan read failed", { kind: error instanceof Error ? error.name : typeof error });
+    console.error("[ai] plan read failed", aiErrorInfo(error));
     return { ok: false, error: "aiFailed" };
   }
 }

@@ -33,18 +33,19 @@ export type MaterialActions = {
   updateBrand?: Act;
 };
 
-/** The spec chips of a product line: board thickness / type / sheet size, metal gauge, bar length. */
+/** The spec chips of a product line (board type / sheet size, bar length) or of a brand row's option (thickness, gauge, width). */
 export function useSpecText() {
   const t = useTranslations("catalogue");
   const { fmt } = useFormatter();
   // 12.5 → «12.5», 0.45 → «0.45», 3 → «3» (never padded: «12.50»)
   const n = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : Number.isInteger(x * 10) ? 1 : 2);
-  return (l: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null; sheet_size?: string | null; length_m?: number | null; category?: string }) =>
+  return (l: { thickness_mm?: number | null; gauge_mm?: number | null; width_mm?: number | null; board_type?: string | null; sheet_size?: string | null; length_m?: number | null; category?: string }) =>
     [
       l.thickness_mm ? t("specThickness", { n: n(l.thickness_mm) }) : null,
       l.board_type ? t(`boardType_${l.board_type}`) : null,
       l.sheet_size ? t("specSheet", { size: l.sheet_size.replace("x", "×") }) : null,
       l.gauge_mm ? t("specGauge", { n: n(l.gauge_mm) }) : null,
+      l.width_mm ? t("specWidth", { n: n(l.width_mm) }) : null,
       l.length_m && l.category !== "gypsum_board" ? t("specLength", { n: n(l.length_m) }) : null,
     ].filter((x): x is string => !!x);
 }
@@ -101,7 +102,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         open
         onOpenChange={(v) => !v && (setAdding(null), setErrors({}))}
         title={t("addSupplierPrice")}
-        description={`${line.name} — ${brandName(brand)} · ${packLabel(pack)}`}
+        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")} · ${packLabel(pack)}`}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -211,6 +212,12 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex min-w-0 flex-wrap items-center gap-2">
               {brandName(b)}
+              {/* its option (one material, its thicknesses underneath — owner, Dec 2026) */}
+              {specText(b).map((x) => (
+                <Badge key={x} tone="primary" data-testid="material-option">
+                  {x}
+                </Badge>
+              ))}
               {b.trade_name ? (
                 <button
                   type="button"

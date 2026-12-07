@@ -1,4 +1,5 @@
 "use client";
+import { useSpecText } from "./material-detail-view";
 import { ArrowRight, History, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -52,8 +53,10 @@ export function SupplierDetailView({
   const [historyOf, setHistoryOf] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const qn = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
-  const packText = (k: { line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null }) =>
-    `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""} · ${k.label ?? `${qn(k.size)} ${unitText(k.unit)}`}`;
+  const specText = useSpecText();
+  // an option of the material (0.4 / 0.5 mm…) is named, so the supplier is asked for the right one
+  const packText = (k: { line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null; option?: { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null } | null }) =>
+    [`${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""}`, ...(k.option ? specText(k.option) : []), k.label ?? `${qn(k.size)} ${unitText(k.unit)}`].join(" · ");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
 
   function dialog() {

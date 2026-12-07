@@ -238,6 +238,7 @@ export function IncludedList({ view }: { view: ClientView }) {
       sp.thicknessMm != null ? t("specThickness", { n: n(sp.thicknessMm) }) : null,
       sp.boardType ? t(`specBoard_${sp.boardType}`) : null,
       sp.gaugeMm != null ? t("specGauge", { n: n(sp.gaugeMm) }) : null,
+      sp.widthMm != null ? t("specWidth", { n: n(sp.widthMm) }) : null,
     ].filter((x): x is string => !!x);
   return (
     <ul className="grid gap-x-6 gap-y-1 text-[13px] leading-6 grid-cols-2">

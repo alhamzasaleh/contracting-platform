@@ -16,7 +16,7 @@ import { can, getSession } from "@/lib/auth/session";
 import { invoicePriceDate, packsForUnit } from "@/lib/catalogue/price-analysis";
 import { loadInvoiceRefs } from "@/lib/data/purchases";
 import { checkInvoiceSuggestions, invoiceCatalogueForAi, type InvoiceSuggestion } from "@/lib/purchases/invoice-match";
-import { invoiceFlags, itemsToLink, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
+import { invoiceFlags, itemsToLink, normalizeInvoice, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
 import { rateLimit } from "@/lib/rate-limit";
 import { subWorkError } from "@/lib/subcontractors";
 import { createClient } from "@/lib/supabase/server";
@@ -90,10 +90,11 @@ export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: 
   const refs = wantMatch ? await loadInvoiceRefs(ctx.supabase, ctx.orgId, can(ctx.session, "catalogue.view")) : { items: [], products: [] };
   const r = await readInvoice(bytes, type, invoiceCatalogueForAi(refs.items, refs.products));
   if (!r.ok) return { ok: true, data: { path, draft: null, flags: [], aiError: r.error } };
-  // every suggestion checked in code (index, unit, brand); the indices never reach the browser
-  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs) : undefined;
-  const draft = { ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount })) };
-  return { ok: true, data: { path, draft, flags: invoiceFlags(draft), suggestions } };
+  // every suggestion checked in code (index, unit, brand, gauge / width / thickness); the indices never reach the browser
+  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs, { documentBrand: r.draft.document_brand, supplierName: r.draft.supplier_name }) : undefined;
+  // line prices that include VAT (or an invoice discount) are brought to before VAT — never VAT twice
+  const { draft, note } = normalizeInvoice({ ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount, discount: l.discount ?? null })) });
+  return { ok: true, data: { path, draft, flags: [...(note ? [note] : []), ...invoiceFlags(draft)], suggestions } };
 }
 
 const optText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(max).nullable());
@@ -110,9 +111,14 @@ const lineSchema = z
     unit_price: z.number().min(0).max(10_000_000),
     /** the catalogue product of a suggested line (quote purchase list) — links an unlinked stock item */
     product_id: id.nullable().optional(),
+    /** the bill-of-quantities line's product this line stands for (another brand / pack bought instead) */
+    plan_product_id: id.nullable().optional(),
+    plan_size: z.number().positive().max(100_000).nullable().optional(),
   })
   .strict()
-  .refine((l) => l.kind === "expense" || l.item_id || l.new_item, { message: "itemRequired", path: ["item_id"] });
+  .refine((l) => l.kind === "expense" || l.item_id || l.new_item, { message: "itemRequired", path: ["item_id"] })
+  .refine((l) => l.kind === "material" || !l.plan_product_id, { path: ["plan_product_id"] })
+  .refine((l) => l.plan_size == null || !!l.plan_product_id, { path: ["plan_size"] });
 
 const purchaseSchema = z
   .object({
@@ -185,7 +191,7 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
         itemId = created.id;
       }
     }
-    lines.push({ kind: l.kind, item_id: itemId, description: l.description, colour: l.colour, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: lineAmount(l.quantity, l.unit_price) });
+    lines.push({ kind: l.kind, item_id: itemId, description: l.description, colour: l.colour, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: lineAmount(l.quantity, l.unit_price), plan_product_id: l.kind === "material" ? (l.plan_product_id ?? null) : null, plan_size: l.kind === "material" && l.plan_product_id ? (l.plan_size ?? null) : null });
   }
   // suggested lines that matched an existing, unlinked stock item carry its catalogue product: link it
   const picked = [...new Set(d.lines.filter((l) => l.kind === "material" && l.item_id && l.product_id).map((l) => l.item_id as string))];

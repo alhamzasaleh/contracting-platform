@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { aiConfigured, type InvoiceMedia } from "@/lib/ai/invoice";
+import { aiConfigured, aiErrorInfo, type InvoiceMedia } from "@/lib/ai/invoice";
 import { datasheetSchema, type DatasheetDraft } from "@/lib/catalogue/datasheet";
 
 const SYSTEM = `You read technical datasheets (TDS) of paints, putties, primers and gypsum products for a Saudi finishing contractor.
@@ -28,11 +28,13 @@ export async function readDatasheet(bytes: Uint8Array, mediaType: InvoiceMedia):
       output_config: { effort: "medium", format: betaZodOutputFormat(datasheetSchema) },
     });
     if (response.stop_reason === "refusal") return { ok: false, error: "aiRefused" };
-    if (!response.parsed_output) return { ok: false, error: "aiFailed" };
+    if (!response.parsed_output) {
+      console.error("[ai] datasheet read gave no result", { stop_reason: response.stop_reason });
+      return { ok: false, error: "aiFailed" };
+    }
     return { ok: true, draft: response.parsed_output };
   } catch (error) {
-    if (error instanceof Anthropic.APIError) console.error("[ai] datasheet read failed", { status: error.status });
-    else console.error("[ai] datasheet read failed");
+    console.error("[ai] datasheet read failed", aiErrorInfo(error));
     return { ok: false, error: "aiFailed" };
   }
 }
