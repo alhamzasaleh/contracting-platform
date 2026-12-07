@@ -1,7 +1,7 @@
-import type { Brand } from "@/lib/supabase/database.types";
-
-/** The client's own page (/c/<CL-…>/<token>): shared by the server loader and the page (no I/O). */
-export const CLIENT_NUMBER_RE = /^CL-\d{4}-\d{3,6}$/;
+/**
+ * The client's projects on his own link (owner, Dec 2026, choice «ب»): a client with more than one
+ * project sees them all first on the same link he already has; each opens with that link (pure, no I/O).
+ */
 
 export type ClientPageProject = {
   number: string;
@@ -12,19 +12,12 @@ export type ClientPageProject = {
   decision: "accepted" | "changes_requested" | "rejected" | null;
   /** the quote's validity (quotes only) */
   valid_until?: string | null;
-  date: string | null;
+  date?: string | null;
   handover_at: string | null;
   warranty_end: string | null;
 };
-export type ClientPageData = {
-  org: { name: string; legal_name: string | null; phone: string | null; whatsapp: string | null; brand: Brand };
-  client: { number: string; name: string };
-  expires_at: string;
-  projects: ClientPageProject[];
-};
-
-/** The client's own page address; the token is shown once and never stored. */
-export const clientPageHref = (base: string, number: string, token: string) => `${base}/c/${number}/${token}`;
+/** A project on his list opens on the same link (`?project=1` = this project, not the list again). */
+export const projectOnLink = (number: string, token: string) => `/p/${encodeURIComponent(number)}/${token}?project=1`;
 
 export type ProjectStep = "quote" | "quoteRevising" | "quoteChanges" | "quoteExpired" | "quoteAccepted" | "quoteDeclined" | "contract" | "work" | "warranty" | "done";
 

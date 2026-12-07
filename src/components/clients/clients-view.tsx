@@ -1,5 +1,4 @@
 "use client";
-import { ClientPageLink, type ClientPageActions } from "@/components/clients/client-page-link";
 import type { MarketerChoice } from "@/lib/data/marketers";
 import { DocNo } from "@/components/doc-no";
 import { ClipboardList, FileSignature, FileText, HardHat, Inbox, MapPin, MessageCircle, Pencil, Phone, Plus, Receipt, Search, Users, Wrench } from "lucide-react";
@@ -303,12 +302,9 @@ export function ClientDetailView({
   onNewSurvey,
   onDelete,
   onDeleteSurvey,
-  pageActions,
   base = "",
 }: {
   base?: string;
-  /** «صفحة العميل»: issue / revoke his page link (quotes.manage) */
-  pageActions?: ClientPageActions;
   onFindPhone?: FindPhone;
   detail: ClientDetail;
   canManage: boolean;
@@ -486,9 +482,6 @@ export function ClientDetailView({
           </ul>
         </section>
       </div>
-      {detail.pageLink !== undefined && (detail.quotes.length > 0 || !!detail.pageLink) && (
-        <ClientPageLink clientId={client.id} name={client.name} phone={client.phone} link={detail.pageLink} actions={pageActions} allowed={!!detail.pageAllowed} />
-      )}
       {((detail.contracts?.length ?? 0) > 0 || detail.balance) && (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="grid content-start gap-3">

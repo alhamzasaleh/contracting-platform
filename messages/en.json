@@ -334,8 +334,7 @@
       "wa_messages": "WhatsApp message",
       "input_vat_periods": "Purchase VAT recovered",
       "brands": "Brands",
-      "survey_rooms": "Survey room",
-      "client_page_links": "Client page links"
+      "survey_rooms": "Survey room"
     },
     "fields": {
       "bank_name": "Bank name",
@@ -991,7 +990,9 @@
     "supplierInactive": "This supplier is stopped and his prices aren't used in pricing — activate him on his page first",
     "brandAlreadyActive": "This brand already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
-    "partsTooBig": "The cut corner is bigger than the room — check the size"
+    "partsTooBig": "The cut corner is bigger than the room — check the size",
+    "sharedLink": "This is a view-only link — answering or signing isn't possible from it",
+    "contractNotSent": "Send the contract to the client first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1547,21 +1548,7 @@
     "cameThroughValue": "Came through: {name}",
     "surveyOwnSite": "own site",
     "idShown": "ID: {n}",
-    "conversation": "Conversation",
-    "pageTitle": "Client page — all his projects",
-    "pageHint": "One link for the client with all his projects and quotes; each opens its own page: quote, contract, work, payments and warranty.",
-    "pageActive": "Link active until {date}",
-    "pageNone": "No link issued yet.",
-    "pageSeen": "first opened {date}",
-    "pageNotAllowed": "The client page is issued by staff who see all his projects and manage quotes.",
-    "pageOnce": "Copy the link now — it is shown only once. If lost, issue a new one.",
-    "pageCopy": "Copy",
-    "pageCopied": "Copied",
-    "pageSend": "Send on WhatsApp",
-    "pageIssue": "Issue client page link",
-    "pageRenew": "New link (stops the old one)",
-    "pageRevoke": "Stop the link",
-    "pageWa": "Hello {name}, this is your page with all your projects with us — quotes, contracts, work progress, payments and warranty:\n{url}"
+    "conversation": "Conversation"
   },
   "survey": {
     "pageTitle": "Survey",
@@ -1930,7 +1917,7 @@
     "optionsActive": "Offered with {n} options — the client picks one",
     "materialsTable": "Bill of quantities",
     "framingPlan": "Metal framing plan",
-    "clientPageTitle": "This project's link",
+    "clientPageTitle": "Client's link",
     "sendToClient": "Send to the client",
     "sendToClientHint": "One link opens the quotation for the client, then the contract, project and warranty. The client accepts, asks for changes or declines on the page.",
     "sendNeedsIssue": "Issue the quotation first to send it to the client.",
@@ -1962,8 +1949,7 @@
     "partnerHint": "Their reward is added to the price automatically and never shown to the client.",
     "partnerNone": "None",
     "partnerOption": "{name} — {percent}%",
-    "partnerRewardLine": "Success partner reward — {name} {percent}%",
-    "clientPageAlso": "The project also shows on «Client page — all his projects» from the client's file."
+    "partnerRewardLine": "Success partner reward — {name} {percent}%"
   },
   "doc": {
     "title": "Quotation",
@@ -2175,7 +2161,7 @@
     "acceptedBy": "Accepted electronically by {name} on {date}",
     "acceptedEvidence": "Device address: {ip}",
     "signed": "with signature",
-    "clientPage": "This project's link",
+    "clientPage": "Client's link",
     "linkActive": "Link active until {date} · opened {n} times",
     "firstSeen": "The client first opened his page on {date}",
     "linkNone": "No active link — create one and send it to the client.",
@@ -2296,8 +2282,7 @@
     "period_work2": "2 working days",
     "period_days3": "3 days",
     "periodClause_work2": "2 working days",
-    "periodClause_days3": "3 days",
-    "clientPageAlso": "The project also shows on «Client page — all his projects» from the client's file."
+    "periodClause_days3": "3 days"
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2458,7 +2443,15 @@
     "stageDeemed": "Deemed accepted — {date} (the {period} after the notice passed with no remarks)",
     "stageDeemedAt": "Without remarks, this stage is deemed accepted on {date}. Have a remark? Write it under “Your notes” and pick this stage.",
     "stageAlready": "This stage is already accepted — we refreshed the page.",
-    "allProjects": "All your projects"
+    "allProjects": "All your projects",
+    "sharedBanner": "A view-only link to this project — accepting, signing and paying are done by the owner of the project.",
+    "shareHint": "Sending the project to someone other than the client (his engineer or agent)? A view-only link to this project only — it doesn't show his other projects and can't accept or sign.",
+    "shareIssue": "Link for someone else — this project only",
+    "shareRenew": "New link for someone else (stops the earlier one)",
+    "shareOnce": "Copy the link now — it is shown only once.",
+    "shareCopy": "Copy",
+    "shareCopied": "Copied",
+    "shareWhatsapp": "Share on WhatsApp"
   },
   "schedule": {
     "view": "View",
@@ -4453,8 +4446,7 @@
     "outsideNote": "Sent from the company's number outside the system (from Meta's pages, for example). Meta doesn't send us its text — only that it was sent and delivered."
   },
   "clientPage": {
-    "intro": "Your page for all your projects with us. Tap a project to see its details.",
-    "empty": "No projects sent to you yet.",
+    "intro": "Your projects with us — tap one to see its details.",
     "step_quote": "Quote awaiting your answer",
     "step_quoteAccepted": "You accepted the quote",
     "step_quoteDeclined": "You declined the quote",
@@ -4463,9 +4455,6 @@
     "step_warranty": "Under warranty",
     "step_done": "Finished",
     "warrantyUntil": "Warranty until {date}",
-    "contact": "Contact us on WhatsApp",
-    "validUntil": "Link valid until {date}",
-    "waHello": "Hello, this is {name} — I have a question about my project",
     "step_quoteRevising": "A new version is being prepared",
     "step_quoteChanges": "You asked for changes — we are on it",
     "step_quoteExpired": "The offer has expired"

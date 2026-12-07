@@ -1,3 +1,4 @@
+import type { ClientPageProject } from "@/lib/client-page-shared";
 import type { Measurement } from "@/lib/measurements";
 import type { CreditNoteDoc } from "@/lib/credit-notes";
 import "server-only";
@@ -32,8 +33,10 @@ export type PortalData = {
   quote: { number: string; version: number; date: string; valid_until: string | null; client_view: ClientView; notes: string | null; client_accepted_at?: string | null };
   /** the project's name (its quote's title = the survey's title) */
   project?: string | null;
-  /** opened from the client's own page: its number (the way back) */
-  client_page?: string | null;
+  /** a link for someone else (this project only): read only, no other projects */
+  shared?: boolean;
+  /** every project of his sent to him (two or more → listed first on his link) */
+  projects?: ClientPageProject[];
   /** kind measurement = «تسوية الأمتار» (0 %); adjust = what measurement sheets took off this payment (≤ 0) */
   payments: { seq: number; label: string; percent: number; amount: number; due_event: string; status: string; kind?: "schedule" | "measurement"; adjust?: number }[];
   expires_at: string;
@@ -71,8 +74,10 @@ export type PortalQuoteData = {
   stage: "quote";
   /** the project's name (its quote's title = the survey's title) */
   project?: string | null;
-  /** opened from the client's own page: its number (the way back) */
-  client_page?: string | null;
+  /** a link for someone else (this project only): read only, no other projects */
+  shared?: boolean;
+  /** every project of his sent to him (two or more → listed first on his link) */
+  projects?: ClientPageProject[];
   org: PortalData["org"];
   client: PortalData["client"];
   quote: {

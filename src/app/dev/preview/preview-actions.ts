@@ -99,8 +99,9 @@ export async function previewReadTransfer(_fd?: FormData): Promise<ActionResult<
   return { ok: true, data: { amount: 2877.49, date: "2026-11-29", reference: "FT26333K7Q" } };
 }
 
-/** «صفحة العميل» in the preview: a sample address (nothing is issued). */
-export async function previewClientPage(): Promise<ActionResult<{ url: string }>> {
-  "use server";
-  return { ok: true, data: { url: "https://lastcoat.sa/c/CL-2026-003/previewtoken0001" } };
+
+/** Design preview only: «رابط لغير العميل» answers with a sample view-only link. */
+export async function previewShare(_input?: unknown): Promise<ActionResult<{ url: string }>> {
+  void _input;
+  return { ok: true, data: { url: "https://lastcoat.sa/p/C-2026-004/Xk3pR9vQ2mT7wL1a" } };
 }

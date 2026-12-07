@@ -227,7 +227,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     supabase.from("quote_versions").select("id, version, total, created_at, client_view, notes, estimated, quantities").eq("quote_id", q.id).order("version", { ascending: false }),
     supabase.from("approvals").select("id, kind, status, details, decided_at, decision_note").eq("entity", "quote").eq("entity_id", q.id).order("created_at", { ascending: false }),
     supabase.from("contracts").select("number, status").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle(),
-    supabase.from("client_portal_links").select("contract_id, expires_at, revoked_at, open_count, last_opened_at, first_seen_at").eq("quote_id", q.id).order("created_at", { ascending: false }),
+    supabase.from("client_portal_links").select("contract_id, expires_at, revoked_at, open_count, last_opened_at, first_seen_at").eq("quote_id", q.id).eq("single", false).order("created_at", { ascending: false }),
     owner ? rows(supabase.from("contracts").select("id").eq("quote_id", q.id).limit(1)) : Promise.resolve([] as { id: string }[]),
   ]);
   const activeLink = (links ?? []).find((l) => !l.revoked_at && new Date(l.expires_at) > new Date());

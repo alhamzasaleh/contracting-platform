@@ -1,4 +1,5 @@
 "use client";
+import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import type { MarketerChoice } from "@/lib/data/marketers";
 import { DocNo } from "@/components/doc-no";
@@ -275,6 +276,8 @@ export function QuoteView({
     /** «إرسال للعميل»: the quote's client-page link (shown once) */
     send?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
     revokeLink?: (i: Record<string, unknown>) => Promise<ActionResult>;
+    /** a view-only link to this project for someone else */
+    share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
     /** owner only (detail.canDelete) */
     deleteQuote?: (i: Record<string, unknown>) => Promise<ActionResult>;
   };
@@ -382,7 +385,7 @@ export function QuoteView({
           <Link2 className="size-4 shrink-0" /> {t("linkOnContract", { number: ltr(detail.contract.number) })}
         </p>
       )}
-      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} base={base} />}
+      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} />}
 
       {(open.length > 0 || rejected.length > 0) && (
         <section className="grid gap-3 rounded-3xl border border-warning/40 bg-warning-soft/40 p-5">
@@ -553,9 +556,9 @@ function QuoteClientPage({
   orgName,
   send,
   revoke,
-  base = "",
+  share,
 }: {
-  base?: string;
+  share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
   detail: QuoteDetail;
   orgName: string;
   send?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
@@ -579,7 +582,6 @@ function QuoteClientPage({
         <Link2 className="size-5" /> {t("clientPageTitle")}
       </p>
       <p className="text-[13px] text-muted-foreground">{t("sendToClientHint")}</p>
-      <Link href={`${base}/clients/${detail.client.number}`} className="w-fit text-[12px] text-primary hover:underline" data-testid="client-page-also">{t("clientPageAlso")}</Link>
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
       {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
       {!issued && !answered && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}
@@ -633,6 +635,7 @@ function QuoteClientPage({
           </Button>
         )}
       </div>
+      {(link.active || issued) && <ShareProjectLink input={{ quote: detail.quote.id }} share={share} />}
     </section>
   );
 }

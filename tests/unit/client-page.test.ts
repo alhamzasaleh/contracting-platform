@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLIENT_NUMBER_RE, clientPageHref, projectStep } from "@/lib/client-page-shared";
-import { errorHomeHref } from "@/lib/error-page";
+import { projectOnLink, projectStep } from "@/lib/client-page-shared";
 
 /** The client's own page (owner, Dec 2026, choice «ب»). */
 describe("client page", () => {
@@ -19,11 +18,7 @@ describe("client page", () => {
     expect(projectStep({ ...base, handover_at: "2026-11-01T10:00:00Z", warranty_end: "2027-05-01" }, today)).toBe("warranty");
     expect(projectStep({ ...base, handover_at: "2026-01-01T10:00:00Z", warranty_end: "2026-07-01" }, today)).toBe("done");
   });
-  it("its address, its number, and no «home» link on its error page", () => {
-    expect(clientPageHref("https://lastcoat.sa", "CL-2026-004", "abcdefghijklmnop")).toBe("https://lastcoat.sa/c/CL-2026-004/abcdefghijklmnop");
-    expect(CLIENT_NUMBER_RE.test("CL-2026-004")).toBe(true);
-    expect(CLIENT_NUMBER_RE.test("C-2026-004")).toBe(false);
-    expect(errorHomeHref("/c/CL-2026-004/x")).toBeNull();
-    expect(errorHomeHref("/clients/CL-2026-004")).toBe("/");
+  it("a project on his list opens on the same link, as that project", () => {
+    expect(projectOnLink("C-2026-004", "abcdefghijklmnop")).toBe("/p/C-2026-004/abcdefghijklmnop?project=1");
   });
 });

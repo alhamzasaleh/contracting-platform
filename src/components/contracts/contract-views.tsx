@@ -1,4 +1,5 @@
 "use client";
+import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { RewardLine } from "@/components/marketers/reward-line";
@@ -298,6 +299,8 @@ export function ContractView({
     send: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string | null }>>;
     revoke: (i: Record<string, unknown>) => Promise<ActionResult>;
     cancel: (i: Record<string, unknown>) => Promise<ActionResult>;
+    /** a view-only link to this project for someone else */
+    share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
   };
   addendaActions?: AddendaActions;
   termsSave?: (i: { contract_id: string; terms: ContractTermsConfig }) => Promise<ActionResult>;
@@ -489,7 +492,6 @@ export function ContractView({
           <p className="flex items-center gap-2 text-[15px] font-bold">
             <Link2 className="size-5" /> {t("clientPage")}
           </p>
-          <Link href={`${base}/clients/${client.number}`} className="w-fit text-[12px] text-primary hover:underline" data-testid="client-page-also">{t("clientPageAlso")}</Link>
           <p className="text-[13px] text-muted-foreground">
             {link.active
               ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count })
@@ -559,6 +561,7 @@ export function ContractView({
               </Button>
             )}
           </div>
+          {(c.status === "sent" || c.status === "accepted") && <ShareProjectLink input={{ contract: c.id }} share={actions?.share} />}
         </section>
       )}
 

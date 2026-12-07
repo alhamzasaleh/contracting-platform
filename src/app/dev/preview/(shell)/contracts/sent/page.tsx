@@ -1,6 +1,6 @@
 import { ContractView } from "@/components/contracts/contract-views";
 import type { ContractDetail } from "@/lib/data/contracts";
-import { previewNoop } from "../../../preview-actions";
+import { previewNoop, previewShare } from "../../../preview-actions";
 import { SAMPLE_CONTRACT } from "../../../sample-contracts";
 import { SAMPLE_ORG } from "../../../sample-quotes";
 
@@ -19,7 +19,7 @@ export default function P() {
       detail={SENT}
       org={SAMPLE_ORG}
       base="/dev/preview"
-      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop }}
+      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare }}
       addendaActions={{ save: previewNoop, send: previewNoop, cancel: previewNoop, decide: previewNoop, paid: previewNoop }}
       termsSave={previewNoop}
       requestPayment={previewNoop}

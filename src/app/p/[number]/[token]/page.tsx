@@ -5,16 +5,30 @@ import { PortalView } from "@/components/portal/portal-view";
 import { loadPortal } from "@/lib/portal";
 import { QuoteStageView } from "@/components/portal/quote-stage";
 import { PortalSeen } from "@/components/portal/portal-seen";
+import { ProjectsListView } from "@/components/portal/client-page";
 import { acceptAddendumPortal, acceptPortal, answerMeasurementPortal, acceptQuotePortal, addMaintenancePortal, addNotePortal, confirmMaintenancePortal, confirmStagePortal, readTransferPortal, rejectQuotePortal, requestQuoteChangesPortal, sendTransferPortal } from "../../actions";
 
 // Private link: never indexed, never leaked to other sites through the Referer header.
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-export default async function ClientPage({ params }: { params: Promise<{ number: string; token: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ number: string; token: string }>; searchParams: Promise<{ project?: string }> }) {
   const { number, token } = await params;
+  const { project } = await searchParams;
   const t = await getTranslations("portal");
   const n = decodeURIComponent(number);
   const { data, logoUrl, limited, unavailable, quoteStage } = await loadPortal(n, token);
+  // his link, once he has two or more projects: the list first (owner, Dec 2026, choice «ب»);
+  // a project on it opens with ?project=1 — never on a link shared with someone else
+  const here = quoteStage ?? data;
+  if (here && !here.shared && (here.projects?.length ?? 0) > 1 && project !== "1") {
+    return (
+      <>
+        <BrandStyle primary={here.org.brand.primary} accent={here.org.brand.accent} />
+        <PortalSeen number={n} token={token} />
+        <ProjectsListView org={here.org} clientName={here.client.name} projects={here.projects!} token={token} logoUrl={logoUrl} />
+      </>
+    );
+  }
   // the same link, quote stage (issued from the quote, before the contract is sent)
   if (quoteStage) {
     return (

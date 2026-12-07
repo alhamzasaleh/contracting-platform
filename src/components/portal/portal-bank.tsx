@@ -1,4 +1,5 @@
 "use client";
+import { usePortalReadOnly } from "@/components/portal/read-only";
 import { Check, Copy, FileUp, Landmark, Receipt, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -33,6 +34,7 @@ export type TransferActions = {
  * bank's receipt once he transferred — finance checks the bank, then records it (never automatic).
  */
 export function PortalBank({ org, due, proofs = [], number, token, transfer }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions }) {
+  const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const tm = useTranslations("measure");
   const { fmt } = useFormatter();
@@ -92,7 +94,7 @@ export function PortalBank({ org, due, proofs = [], number, token, transfer }: {
         </div>
       </dl>
       <p className="text-[13px] text-muted-foreground">{t("bankWarning")}</p>
-      {due.some((d) => d.target) && number && token && <TransferUpload key={due.map((d) => `${d.target}:${d.amount}`).join("|")} due={due.filter((d) => d.target)} label={label} number={number} token={token} actions={transfer} />}
+      {due.some((d) => d.target) && number && token && !readOnly && <TransferUpload key={due.map((d) => `${d.target}:${d.amount}`).join("|")} due={due.filter((d) => d.target)} label={label} number={number} token={token} actions={transfer} />}
       {proofs.length > 0 && <ProofList proofs={proofs} due={due} label={label} />}
     </section>
   );

@@ -327,6 +327,35 @@ export async function sendQuote(input: unknown): Promise<ActionResult<{ url: str
   return { ok: true, data: { url: `${base}/p/${q.number}/${token}`, autoSent } };
 }
 
+/**
+ * «رابط لغير العميل — هذا المشروع بس» (owner, Dec 2026): a view-only link to one project for someone
+ * else (the client's engineer, an agent) — it never opens his other projects nor answers for him.
+ * Shown once (only its hash is kept); a new one replaces the earlier one, never the client's own link.
+ */
+export async function shareProjectLink(input: unknown): Promise<ActionResult<{ url: string }>> {
+  const session = await getSession();
+  if (!can(session, "quotes.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ quote: id.optional(), contract: id.optional() }).strict().refine((v) => !!v.quote !== !!v.contract).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const org = session.organization.id;
+  const doc = parsed.data.contract
+    ? (await supabase.from("contracts").select("id, number").eq("id", parsed.data.contract).eq("organization_id", org).maybeSingle()).data
+    : (await supabase.from("quotes").select("id, number").eq("id", parsed.data.quote!).eq("organization_id", org).maybeSingle()).data;
+  if (!doc) return { ok: false, error: "invalid" };
+  const token = newPortalToken();
+  const { error } = await supabase.rpc("issue_share_link", { p_quote: parsed.data.quote ?? null, p_contract: parsed.data.contract ?? null, p_token_hash: hashPortalToken(token) });
+  if (error) {
+    if (/quote not issued/.test(error.message ?? "")) return { ok: false, error: "quoteNotIssued" };
+    if (/contract not sent/.test(error.message ?? "")) return { ok: false, error: "contractNotSent" };
+    if (/a contract exists/.test(error.message ?? "")) return { ok: false, error: "quoteHasContract" };
+    return fail(error, "link");
+  }
+  const h = await headers();
+  const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
+  return { ok: true, data: { url: `${base}/p/${doc.number}/${token}` } };
+}
+
 /** Revokes the quote's open client-page link (before a contract takes it over). */
 export async function revokeQuoteLink(input: unknown): Promise<ActionResult> {
   const session = await getSession();

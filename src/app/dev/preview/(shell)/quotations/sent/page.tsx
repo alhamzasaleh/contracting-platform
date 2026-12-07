@@ -1,6 +1,6 @@
 import { QuoteView } from "@/components/quotes/quote-views";
 import type { QuoteDetail } from "@/lib/data/quotes";
-import { previewNoop } from "../../../preview-actions";
+import { previewNoop, previewShare } from "../../../preview-actions";
 import { SAMPLE_ORG, SAMPLE_QUOTE } from "../../../sample-quotes";
 
 /** Issued and sent to the client; he asked for changes (the note shows, the link is active). */
@@ -19,7 +19,7 @@ export default function P() {
       org={SAMPLE_ORG}
       warrantyMonths={6}
       base="/dev/preview"
-      actions={{ issue: previewNoop, decide: previewNoop, options: previewNoop, send: previewNoop, revokeLink: previewNoop }}
+      actions={{ issue: previewNoop, decide: previewNoop, options: previewNoop, send: previewNoop, revokeLink: previewNoop, share: previewShare }}
     />
   );
 }

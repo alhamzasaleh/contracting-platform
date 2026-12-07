@@ -37,10 +37,6 @@ export async function loadClients(session: SessionContext): Promise<ClientListIt
 }
 
 export type ClientDetail = {
-  /** may issue / stop his page link (quotes.manage + every project — public.client_page_allowed_for) */
-  pageAllowed?: boolean;
-  /** his own page (/c/…, all his projects) — undefined without quotes.view */
-  pageLink?: { active: boolean; expires_at: string | null; first_seen_at: string | null } | null;
   client: { id: string; number: string; name: string; phone: string | null; city: string | null; district: string | null; id_number: string | null; location_url: string | null; notes: string | null; marketer_id?: string | null; latitude?: number | null; longitude?: number | null };
   /** success partners for «جاء عن طريق» (names only; marketer_choices) */
   marketers?: MarketerChoice[];
@@ -90,7 +86,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
     ? once(supabase.from("contracts").select("id, number, service, status, total, title").eq("client_id", client.id).neq("status", "cancelled").order("created_at", { ascending: false }))
     : Promise.resolve({ data: [] });
   // one parallel round after the client; queries that need his surveys / quotes / contracts are chained onto them
-  const [{ data: surveys }, rooms, { data: quotes }, versions, { data: contracts }, [repairs, addenda, receipts, invoices, measured], allContracts, marketers, waThread, pageLinks, pageAllowed] = await Promise.all([
+  const [{ data: surveys }, rooms, { data: quotes }, versions, { data: contracts }, [repairs, addenda, receipts, invoices, measured], allContracts, marketers, waThread] = await Promise.all([
     surveysP,
     // rooms of his surveys only (counted per survey)
     surveysP.then(({ data }) => {
@@ -119,21 +115,12 @@ export async function loadClientDetail(session: SessionContext, number: string):
     owner ? rows(supabase.from("contracts").select("quote_id").eq("client_id", client.id)) : Promise.resolve([] as { quote_id: string }[]),
     loadMarketerChoices(supabase, orgId),
     loadClientThread(session, client.id),
-    // his own page (all his projects): the live link, if any (quotes.view, RLS)
-    can(session, "quotes.view")
-      ? rows(supabase.from("client_page_links").select("expires_at, first_seen_at, revoked_at").eq("client_id", client.id).is("revoked_at", null).order("created_at", { ascending: false }).limit(1))
-      : Promise.resolve([] as { expires_at: string; first_seen_at: string | null; revoked_at: string | null }[]),
-    // may this user issue it (quotes.manage + sees every project) — the database's own rule
-    can(session, "quotes.manage") ? supabase.rpc("client_page_allowed_for", { p_client: client.id }).then((r) => r.data === true) : Promise.resolve(false),
   ]);
-  const livePage = pageLinks.find((l) => new Date(l.expires_at) > new Date());
   const accepted = (contracts ?? []).filter((c) => c.status === "accepted").map((c) => c.id);
   const billed = (contracts ?? []).filter((c) => c.status === "accepted").reduce((s, c) => s + n(c.total), 0) + addenda.reduce((s, a) => s + n(a.total), 0) + measured.reduce((s, m) => s + n(m.diff_total), 0);
   const received = receipts.reduce((s, r) => s + n(r.amount), 0);
   const r2 = (x: number) => Math.round(x * 100) / 100;
   return {
-    pageAllowed,
-    pageLink: can(session, "quotes.view") ? (livePage ? { active: true, expires_at: livePage.expires_at, first_seen_at: livePage.first_seen_at } : null) : undefined,
     client,
     marketers,
     canOpenPartners: can(session, "marketers.manage") || can(session, "finance.view"),

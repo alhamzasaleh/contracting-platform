@@ -1,4 +1,5 @@
 "use client";
+import { PortalReadOnly, usePortalReadOnly } from "@/components/portal/read-only";
 import { Rights } from "@/components/rights";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { DocNo } from "@/components/doc-no";
@@ -171,12 +172,17 @@ export function PortalView({
       } else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "chooseOption" ? t("errChooseOption") : r.error === "idRequired" ? t("errIdRequired") : r.error === "invalid" ? t("errInvalid") : t("errGeneric")));
     });
 
+  const readOnly = !!data.shared;
+  const tr = useTranslations("portal");
   return (
+    <PortalReadOnly.Provider value={readOnly}>
     <div className="min-h-dvh bg-background">
-      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("intro", { service: tp(`kind_${c.service}`) })} number={c.number} project={data.project} back={data.client_page ? `/c/${encodeURIComponent(data.client_page)}/${token}` : null} />
+      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("intro", { service: tp(`kind_${c.service}`) })} number={c.number} project={data.project} back={(data.projects?.length ?? 0) > 1 ? `/p/${encodeURIComponent(number)}/${token}` : null} />
 
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} />
+        {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
+
 
         <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3" data-testid="portal-headline">
           <Kpi label={head.changed ? t("totalNow") : t("total")} value={fmt.money(head.value)} strong />
@@ -221,7 +227,7 @@ export function PortalView({
         {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} />}
         {ex && ex.stages.length > 0 && <WorkProgress stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
         <PortalMeasurements list={data.measurements ?? []} payments={data.payments} clientName={data.client.name} number={number} token={token} onAnswer={onAnswerMeasurement} />
-        {ex && <ClientNotes data={data} number={number} token={token} onAdd={onAddNote} />}
+        {ex && !readOnly && <ClientNotes data={data} number={number} token={token} onAdd={onAddNote} />}
 
         {ex && ex.stages.length > 0 ? null : accepted ? (
           <section className="grid gap-2 rounded-3xl border border-success/40 bg-success-soft/50 p-6 text-center">
@@ -230,7 +236,7 @@ export function PortalView({
             <p className="text-[14px] text-muted-foreground">{t("thanksBody", { org: org.name })}</p>
           </section>
         ) : (
-          c.status === "sent" && (
+          c.status === "sent" && !readOnly && (
             <>
             {/* the option first: the contract text, payments and annex below follow it */}
             {options.length > 0 && <OptionsPicker options={options} chosen={chosen} onChoose={(v) => { setChosen(v); setError(null); }} />}
@@ -242,7 +248,7 @@ export function PortalView({
           )
         )}
 
-        {data.warranty && <WarrantySection w={data.warranty} number={number} token={token} onAdd={onAddMaintenance} onConfirm={onConfirmMaintenance} />}
+        {data.warranty && !readOnly && <WarrantySection w={data.warranty} number={number} token={token} onAdd={onAddMaintenance} onConfirm={onConfirmMaintenance} />}
 
         <ReceiptsList items={data.receipts ?? []} hrefFor={(rv) => `/p/${encodeURIComponent(number)}/${token}/receipt/${encodeURIComponent(rv)}`} newTab />
 
@@ -305,7 +311,7 @@ export function PortalView({
           warrantyMonths={c.warranty_months}
           project={data.project}
         />
-        {awaitingAccept && (
+        {awaitingAccept && !readOnly && (
           <div id="accept" className="grid scroll-mt-4 gap-6">
 
             <section className="grid gap-4 rounded-3xl border-2 border-primary/40 bg-surface p-5">
@@ -348,6 +354,7 @@ export function PortalView({
         <Rights className="text-subtle-foreground" />
       </main>
     </div>
+    </PortalReadOnly.Provider>
   );
 }
 
@@ -368,7 +375,8 @@ export function PortalHero({ org, logoUrl, clientName, intro, number, project, b
           <h1 className="text-[28px] leading-tight font-extrabold sm:text-[34px]">{t("hello", { name: clientName })}</h1>
           {project && <p className="text-[18px] font-bold" data-testid="portal-project">{project}</p>}
           <p className="text-[15px] opacity-85">
-            {intro} · <DocNo>{number}</DocNo>
+            {intro}
+            {number && <> · <DocNo>{number}</DocNo></>}
           </p>
         </div>
       </div>
@@ -419,6 +427,7 @@ function StageBar({ value }: { value: number }) {
 
 /** Stages as they progress; the client confirms each stage it was sent (final = signature). */
 function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, token, onConfirm }: { stages: PortalStage[]; notes?: PortalNote[]; acceptedAt?: string | null; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+  const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const tc = useTranslations("contract");
   const { fmt } = useFormatter();
@@ -454,7 +463,7 @@ function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, toke
               </p>
             )}
             {deemedAt(s, notes) && <p className="text-[12px] text-muted-foreground">{t("stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes)!) })}</p>}
-            {s.status === "awaiting_client" && <ConfirmStage stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
+            {s.status === "awaiting_client" && !readOnly && <ConfirmStage stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
           </li>
         ))}
       </ol>
@@ -609,6 +618,7 @@ function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number:
 
 /** §3.8 additional works: each addendum is accepted separately (with its own payment and extra days). */
 function Addenda({ list, clientName, number, token, onAccept }: { list: NonNullable<PortalData["addenda"]>; clientName: string; number: string; token: string; onAccept?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+  const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const { fmt } = useFormatter();
   return (
@@ -631,7 +641,7 @@ function Addenda({ list, clientName, number, token, onAccept }: { list: NonNulla
           </Link>
           {a.status === "accepted" ? (
             <p className="text-[12px] text-success">{t("addendumAccepted", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at!) })}</p>
-          ) : (
+          ) : readOnly ? null : (
             <AcceptAddendum id={a.id} clientName={clientName} number={number} token={token} onAccept={onAccept} />
           )}
         </article>
