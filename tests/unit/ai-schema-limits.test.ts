@@ -108,7 +108,7 @@ describe("the AI's «none» values come back as null", () => {
   it("invoice: same, and yes / no / unknown → true / false / null", () => {
     const base = {
       supplier_name: "دهانات الجزيرة", supplier_vat: "300000000000003", supplier_cr: "", supplier_address: "", supplier_city: "", invoice_number: "", invoice_date: "2026-12-02",
-      lines: [{ description: "MAX PRIMER", quantity: 2, unit: "", unit_price: 97.39, amount: 194.78, discount: null, stock_ref: -1, catalogue_ref: 4, match_confidence: "medium" as const }],
+      lines: [{ description: "MAX PRIMER", quantity: 2, unit: "", unit_price: 97.39, amount: 194.78, discount: null, stock_ref: -1, catalogue_ref: 4, match_confidence: "medium" as const, gauge_mm: 0, width_mm: 0, thickness_mm: 0 }],
       subtotal: 194.78, vat: 29.22, total: 224, invoice_discount: null, document_brand: "", prices_include_vat: "no" as const, payment_status: "paid" as const, payment_method: "none" as const, unclear_fields: [],
     };
     const d = invoiceFromWire(base);

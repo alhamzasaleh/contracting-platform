@@ -202,7 +202,7 @@ export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProduct
     products: products.map((p) => {
       const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
       return {
-        id: p.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, tradeName: p.trade_name ?? null,
+        id: p.id, groupId: p.equivalence_group_id ?? null, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, tradeName: p.trade_name ?? null,
         unit: g?.purchase_unit ?? p.purchase_unit ?? null, packs: (sizes.get(p.id) ?? []).sort((a, b) => b - a),
         // the option is the row's (owner, Dec 2026), the board type the material's
         specs: { thickness_mm: num(p.thickness_mm), gauge_mm: num(p.gauge_mm), width_mm: num(p.width_mm), board_type: g?.board_type ?? null },

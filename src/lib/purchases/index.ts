@@ -3,7 +3,7 @@
  * returns), totals, review flags and estimated-vs-actual cost status.
  */
 import { z } from "zod";
-import { choiceOrNull, refOrNull, textOrNull, wireChoice, wireRef, wireText, wireYesNo, yesNoOrNull } from "@/lib/ai-wire";
+import { choiceOrNull, refOrNull, textOrNull, wireChoice, wireRef, wireText, wireSize, wireYesNo, yesNoOrNull } from "@/lib/ai-wire";
 import { projectHref } from "@/lib/finance";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -29,6 +29,7 @@ export const invoiceDraftSchema = z.object({
         stock_ref: z.number().int().nullable().optional().describe("Index i of the contractor's stock item [S i] this line is, or null"),
         catalogue_ref: z.number().int().nullable().optional().describe("When no stock item fits: index i of the catalogue product [P i] this line is, or null"),
         match_confidence: z.enum(["high", "medium", "low"]).nullable().optional().describe("How sure stock_ref / catalogue_ref is; null when both are null"),
+        specs: z.object({ gauge_mm: z.number().optional(), width_mm: z.number().optional(), thickness_mm: z.number().optional() }).nullable().optional().describe("The steel gauge / web width / board thickness the line names (mm); null when it names none"),
       }),
     )
     .describe("Every item line on the invoice, in order"),
@@ -73,6 +74,9 @@ export const invoiceDraftWire = z.object({
         stock_ref: wireRef("Index i of the contractor's stock item [S i] this line is"),
         catalogue_ref: wireRef("When no stock item fits: index i of the catalogue product [P i] this line is"),
         match_confidence: wireChoice(["high", "medium", "low"] as const, "How sure stock_ref / catalogue_ref is (none when both are -1)"),
+        gauge_mm: wireSize("Metal profiles only (C channel, omega, stud, runner / track, angles): the steel thickness the line names in mm («0.50», «0.6», «06» = 0.6)"),
+        width_mm: wireSize("Studs and runners / tracks only: the profile's web width in mm («STUD 75», «7.5 سم» = 75)"),
+        thickness_mm: wireSize("Gypsum boards only: the board thickness in mm («12.5mm», «15 مم»)"),
       }),
     )
     .describe("Every item line on the invoice, in order"),
@@ -88,6 +92,14 @@ export const invoiceDraftWire = z.object({
   payment_method: wireChoice(["cash", "card", "transfer"] as const, "How it was paid when paid: cash «نقدي», card «شبكة» / «مدى» / POS, transfer «تحويل»"),
   unclear_fields: z.array(z.string()).describe("Names of fields you could not read confidently, e.g. 'invoice_date', 'lines[2].quantity'"),
 });
+
+/** the specs a line names (0 = none named), plausible values only; null when none */
+function readSpecs(l: { gauge_mm: number; width_mm: number; thickness_mm: number }) {
+  const ok = (n: number, lo: number, hi: number) => (Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : undefined);
+  const out = { gauge_mm: ok(l.gauge_mm, 0.2, 3), width_mm: ok(l.width_mm, 10, 300), thickness_mm: ok(l.thickness_mm, 5, 30) };
+  const kept = Object.fromEntries(Object.entries(out).filter(([, v]) => v != null)) as { gauge_mm?: number; width_mm?: number; thickness_mm?: number };
+  return Object.keys(kept).length ? kept : null;
+}
 
 /** the AI's answer (wire) → the draft the app works with (null = none) */
 export function invoiceFromWire(w: z.infer<typeof invoiceDraftWire>): InvoiceDraft {
@@ -109,6 +121,7 @@ export function invoiceFromWire(w: z.infer<typeof invoiceDraftWire>): InvoiceDra
       stock_ref: refOrNull(l.stock_ref),
       catalogue_ref: refOrNull(l.catalogue_ref),
       match_confidence: choiceOrNull(l.match_confidence),
+      specs: readSpecs(l),
     })),
     subtotal: w.subtotal,
     vat: w.vat,
@@ -771,7 +784,7 @@ export function applyInvoiceToRows(
   items: { id: string; name: string; unit: string }[],
   next: () => number,
   /** per invoice line, the AI's checked suggestion (`checkInvoiceSuggestions`) — an exact name match wins over it */
-  suggestions: readonly ({ item_id: string | null; product_id: string | null; confidence: "high" | "medium" } | null)[] = [],
+  suggestions: readonly ({ item_id: string | null; product_id: string | null; confidence: "high" | "medium"; otherOption?: true } | null)[] = [],
 ): PurchaseRow[] {
   const unclearAt = (i: number) => unclear.some((u) => u.startsWith(`lines[${i}]`));
   const exact = (l: (typeof lines)[number]) => items.find((it) => it.name === l.description);
@@ -785,6 +798,8 @@ export function applyInvoiceToRows(
     if (!s.item_id && s.product_id) return { item: null, product: s.product_id, confidence: s.confidence };
     return null;
   };
+  /** refused for another gauge / width / thickness than ours: its own line, flagged, never a ready line by name */
+  const otherOption = (l: (typeof lines)[number], i: number) => !exact(l) && !!suggestions[i]?.otherOption;
   const fresh = (l: (typeof lines)[number], i: number, doubt = false): PurchaseRow => {
     const match = exact(l);
     const ai = aiPick(l, i);
@@ -793,7 +808,7 @@ export function applyInvoiceToRows(
       key: next(), kind: "material", item: match?.id ?? ai?.item?.id ?? "new", newName: l.description, newUnit: l.unit || "pcs", general: true,
       description: l.description, colour: "", quantity: String(l.quantity), unit, unit_price: String(l.unit_price),
       ...(ai ? { ai: ai.confidence, ...(ai.item ? {} : { product: ai.product }) } : {}),
-      unclear: doubt || unclearAt(i), include: true, fromInvoice: true,
+      unclear: doubt || unclearAt(i) || otherOption(l, i), include: true, fromInvoice: true,
     };
   };
   // a new reading starts the user's links over: lines an earlier reading's line covered come back
@@ -812,7 +827,7 @@ export function applyInvoiceToRows(
       ? free.filter((r) => r.item === itemId)
       : ai?.product ? free.filter((r) => r.suggested?.product === ai.product) : [];
     // the AI named another item than every ready line → never fill one of them by name instead (its own line)
-    const byName = byItem.length ? byItem : ai ? [] : free.filter((r) => sameName(r.description, l.description));
+    const byName = byItem.length ? byItem : ai || otherOption(l, i) ? [] : free.filter((r) => sameName(r.description, l.description));
     const fit = byName.filter((r) => sameUnit(r.unit, l.unit));
     if (fit.length === 1) {
       const t = fit[0];
