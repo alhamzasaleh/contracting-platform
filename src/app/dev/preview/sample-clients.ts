@@ -9,6 +9,7 @@ export const SAMPLE_CLIENTS: ClientListItem[] = [
 ];
 
 export const SAMPLE_CLIENT_DETAIL: ClientDetail = {
+  pageLink: { active: true, expires_at: "2027-12-07T00:00:00Z", first_seen_at: "2026-12-03T10:00:00Z" },
   client: { id: "c1", number: "CL-2026-003", name: "أبو محمد العتيبي", phone: "966551234567", city: "الرياض", district: "النرجس", id_number: "1012345678", location_url: "https://maps.app.goo.gl/example", latitude: 24.8031, longitude: 46.6105, notes: "فيلا دورين، يفضّل التواصل بالواتساب بعد العصر.", marketer_id: "mk1" },
   marketers: [{ id: "mk1", number: "MK-2026-001", name: "سعد بن فهد الدوسري", is_active: true, commission_percent: 5 }],
   canOpenPartners: true,
@@ -80,3 +81,16 @@ export const SAMPLE_FACADES: Facade[] = [
     notes: ["عرض شباكين ما انقرى من المخطط."],
   },
 ];
+
+/** The client's own page (/c/<CL>/<token>) with sample projects at every step. */
+export const SAMPLE_CLIENT_PAGE: import("@/lib/client-page-shared").ClientPageData = {
+  org: { name: "مؤسسة لاست كوت", legal_name: null, phone: "966551234567", whatsapp: "966552972200", brand: { primary: "#B5653E", accent: "#D9CBB5" } },
+  client: { number: "CL-2026-004", name: "عبدالله بدر السهلي" },
+  expires_at: "2027-12-07T00:00:00Z",
+  projects: [
+    { number: "Q-2026-002", kind: "quote", title: "مجلس السهلي", service: "exterior", status: "issued", decision: null, date: "2026-12-14", handover_at: null, warranty_end: null },
+    { number: "C-2026-004", kind: "contract", title: "فيلا النرجس", service: "interior", status: "sent", decision: "accepted", date: "2026-12-20", handover_at: null, warranty_end: null },
+    { number: "C-2026-003", kind: "contract", title: "ملحق الاستراحة", service: "gypsum", status: "accepted", decision: "accepted", date: "2026-11-21", handover_at: null, warranty_end: null },
+    { number: "C-2026-001", kind: "contract", title: null, service: "interior", status: "accepted", decision: null, date: "2026-06-01", handover_at: "2026-07-01T10:00:00Z", warranty_end: "2099-01-01" },
+  ],
+};

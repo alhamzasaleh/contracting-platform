@@ -31,13 +31,13 @@ async function materialCost(supabase: Supabase, quoteId: string, version: number
   return (c.lines as unknown as Line[]).filter((l) => l.group === "material").reduce((s, l) => s + l.cost, 0);
 }
 
-export type ContractListItem = { id: string; number: string; client: string; service: ServiceKind; status: ContractStatus; total: number; start_date: string; created_at: string };
+export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: ServiceKind; status: ContractStatus; total: number; start_date: string; created_at: string };
 
 export async function loadContracts(session: SessionContext): Promise<ContractListItem[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: contracts }, { data: clients }] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, service, status, total, start_date, created_at").eq("organization_id", orgId).order("created_at", { ascending: false }),
+    supabase.from("contracts").select("id, number, client_id, service, status, total, start_date, created_at, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name").eq("organization_id", orgId),
   ]);
   const name = new Map((clients ?? []).map((c) => [c.id, c.name]));
@@ -132,7 +132,8 @@ export type ContractDetail = {
     bank?: unknown;
   };
   client: { number: string; name: string; phone: string | null; city: string | null; district: string | null; id_number: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
-  quote: { number: string; version: number; date: string; valid_until: string | null; view: ClientView; notes: string | null };
+  /** title = the project's name (the quote's / survey's title) */
+  quote: { number: string; version: number; date: string; valid_until: string | null; view: ClientView; notes: string | null; title?: string | null };
   payments: {
     seq: number; label: string; percent: number; amount: number; due_event: DueEvent; status: string;
     id?: string;
@@ -254,7 +255,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs,
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
-    supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id").eq("id", c.quote_id).maybeSingle(),
+    supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id, title").eq("id", c.quote_id).maybeSingle(),
     verP,
     supabase.from("contract_payments").select("id, seq, label, percent, amount, due_event, status, paid_amount, requested_at, kind, measure_adjust").eq("contract_id", c.id).order("seq"),
     supabase.from("client_portal_links").select("expires_at, revoked_at, last_opened_at, open_count, first_seen_at").eq("contract_id", c.id).order("created_at", { ascending: false }),
@@ -322,7 +323,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     // the project's place (its survey's own site) sits with the client for the contract text
     // a signed contract keeps the ID number it was signed with (contracts.client_id_number)
     client: { ...(client ?? { number: "", name: "—", phone: null, city: null, district: null, id_number: null }), id_number: c.client_id_number ?? client?.id_number ?? null, site_own: c.site_own ?? false, site_city: c.site_city ?? null, site_district: c.site_district ?? null },
-    quote: { number: q?.number ?? "", version: c.quote_version, date: ver?.created_at ?? c.created_at, valid_until: q?.valid_until ?? null, view: ver?.client_view as unknown as ClientView, notes: ver?.notes ?? null },
+    quote: { number: q?.number ?? "", version: c.quote_version, date: ver?.created_at ?? c.created_at, valid_until: q?.valid_until ?? null, view: ver?.client_view as unknown as ClientView, notes: ver?.notes ?? null, title: q?.title ?? null },
     payments: (payments ?? []).map((p) => ({
       ...p, label: p.kind === "measurement" ? settlementLabel : p.label, percent: n(p.percent), amount: n(p.amount), paid_amount: n(p.paid_amount), adjust: n(p.measure_adjust),
       requestable: requestable.has(p.id),

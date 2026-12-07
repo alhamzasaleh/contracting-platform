@@ -609,6 +609,8 @@ export type ContractRow = OrgRow & Upd & {
   accepted_signature: string | null;
   /** the client's ID number the contract was signed with (set by the database on acceptance) */
   client_id_number?: string | null;
+  /** the project's name, from its quote (database only) */
+  title?: string | null;
 };
 export type ContractPaymentRow = OrgRow & Upd & {
   contract_id: string;
@@ -1055,6 +1057,7 @@ export type Database = {
       subcontractor_agreements: Table<SubAgreementRow>;
       subcontractor_work: Table<SubWorkRow>;
       subcontractor_payments: Table<SubPaymentRow>;
+      client_page_links: Table<{ id: string; organization_id: string; client_id: string; token_hash: string; expires_at: string; revoked_at: string | null; first_seen_at: string | null; created_at: string; created_by: string | null }>;
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
       petty_cash_accounts: Table<PettyAccountRow>;
       petty_cash_entries: Table<PettyEntryRow>;
@@ -1191,6 +1194,10 @@ export type Database = {
       issue_subcontractor_link: { Args: { p_sub: string; p_token_hash: string }; Returns: string };
       revoke_subcontractor_links: { Args: { p_sub: string }; Returns: number };
       subcontractor_portal_view: { Args: { p_number: string; p_token: string }; Returns: Json };
+      client_page_view: { Args: { p_number: string; p_token: string }; Returns: Json };
+      client_page_seen: { Args: { p_number: string; p_token: string }; Returns: boolean };
+      issue_client_page_link: { Args: { p_client: string; p_token_hash: string }; Returns: string };
+      revoke_client_page_links: { Args: { p_client: string }; Returns: number };
       subcontractor_portal_voucher: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: Json };
       portal_answer_measurement: {
         Args: { p_number: string; p_token: string; p_measurement: string; p_approve: boolean; p_name: string; p_note: string | null; p_signature: string | null; p_ip: string; p_user_agent: string };

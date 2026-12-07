@@ -1,4 +1,5 @@
 "use client";
+import { ClientPageLink, type ClientPageActions } from "@/components/clients/client-page-link";
 import type { MarketerChoice } from "@/lib/data/marketers";
 import { DocNo } from "@/components/doc-no";
 import { ClipboardList, FileSignature, FileText, HardHat, Inbox, MapPin, MessageCircle, Pencil, Phone, Plus, Receipt, Search, Users, Wrench } from "lucide-react";
@@ -302,9 +303,12 @@ export function ClientDetailView({
   onNewSurvey,
   onDelete,
   onDeleteSurvey,
+  pageActions,
   base = "",
 }: {
   base?: string;
+  /** «صفحة العميل»: issue / revoke his page link (quotes.manage) */
+  pageActions?: ClientPageActions;
   onFindPhone?: FindPhone;
   detail: ClientDetail;
   canManage: boolean;
@@ -466,7 +470,7 @@ export function ClientDetailView({
               <li key={q.id}>
                 <Link href={`${base}/quotations/${q.number}`} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
                   <span>
-                    <span className="block text-[15px] font-bold">{tq(`service_${q.service}`)}</span>
+                    <span className="block text-[15px] font-bold">{tq(`service_${q.service}`)}{q.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {q.title}</span>}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
                       {tq(`status_${q.status}`)} · {tq("versionN", { n: q.version })}
                       {q.clientDecision && <Badge tone={DECISION_TONE[q.clientDecision]}>{tq(`decision_${q.clientDecision}`)}</Badge>}
@@ -482,6 +486,9 @@ export function ClientDetailView({
           </ul>
         </section>
       </div>
+      {detail.pageLink !== undefined && (detail.quotes.length > 0 || !!detail.pageLink) && (
+        <ClientPageLink clientId={client.id} name={client.name} phone={client.phone} link={detail.pageLink} actions={pageActions} allowed={canQuote} />
+      )}
       {((detail.contracts?.length ?? 0) > 0 || detail.balance) && (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="grid content-start gap-3">
@@ -493,6 +500,7 @@ export function ClientDetailView({
                     <span className="flex items-center gap-2 font-bold">
                       <FileSignature className="size-4 text-primary" />
                       {tq(`service_${c.service}`)} · <DocNo>{c.number}</DocNo>
+                      {c.title && <span className="font-normal text-muted-foreground" data-testid="list-project">· {c.title}</span>}
                     </span>
                     <span className="font-latin font-bold tabular-nums">{fmt.money(c.total)}</span>
                   </Link>

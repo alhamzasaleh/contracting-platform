@@ -23,6 +23,7 @@ export default async function PrintContractPage({ params }: { params: Promise<{ 
       </div>
       <div className="mx-auto grid max-w-[820px] gap-8 px-4 print:px-0">
         <ContractTerms
+          project={detail.quote.title}
           terms={detail.terms}
           org={org}
           client={detail.client}
@@ -44,6 +45,7 @@ export default async function PrintContractPage({ params }: { params: Promise<{ 
               view={detail.quote.view}
               notes={detail.quote.notes}
               warrantyMonths={c.warranty_months}
+              project={detail.quote.title}
             />
           </div>
         )}

@@ -2,6 +2,10 @@
 import { MAX_PARTS, partsFit, roomPartSchema } from "@/lib/survey/shape";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { publicEnv } from "@/env";
+import { hashPortalToken, newPortalToken } from "@/lib/portal-token";
+import { clientPageHref } from "@/lib/client-page-shared";
 import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
@@ -425,4 +429,38 @@ export async function draftSurveyAi(fd: FormData): Promise<ActionResult<ReturnTy
   if (!r.ok) return { ok: false, error: r.error };
   const { data: last } = await supabase.from("survey_rooms").select("height_m").eq("survey_id", survey.id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
   return { ok: true, data: cleanDraft(r.draft, last ? Number(last.height_m) : 3) };
+}
+
+/**
+ * «صفحة العميل» (owner, Dec 2026): a new link to the client's own page (all his projects), shown
+ * ONCE — only its hash is stored; older links stop working. The database refuses staff who don't
+ * manage quotes or can't see every project of his.
+ */
+export async function issueClientPage(input: unknown): Promise<ActionResult<{ url: string }>> {
+  const session = await getSession();
+  if (!can(session, "quotes.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id: z.uuid() }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { data: c } = await supabase.from("clients").select("id, number").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  if (!c) return { ok: false, error: "invalid" };
+  const token = newPortalToken();
+  const { error } = await supabase.rpc("issue_client_page_link", { p_client: c.id, p_token_hash: hashPortalToken(token) });
+  if (error) return { ok: false, error: error.code === "42501" ? "noAccess" : "save" };
+  const h = await headers();
+  const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
+  revalidatePath(`/clients/${c.number}`);
+  return { ok: true, data: { url: clientPageHref(base, c.number, token) } };
+}
+
+export async function revokeClientPage(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "quotes.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id: z.uuid() }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("revoke_client_page_links", { p_client: parsed.data.id });
+  if (error) return { ok: false, error: error.code === "42501" ? "noAccess" : "save" };
+  revalidatePath("/clients", "layout");
+  return { ok: true };
 }

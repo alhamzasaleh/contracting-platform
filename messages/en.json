@@ -1546,7 +1546,21 @@
     "cameThroughValue": "Came through: {name}",
     "surveyOwnSite": "own site",
     "idShown": "ID: {n}",
-    "conversation": "Conversation"
+    "conversation": "Conversation",
+    "pageTitle": "Client page",
+    "pageHint": "One link for the client with all his projects and quotes; each opens its own page: quote, contract, work, payments and warranty.",
+    "pageActive": "Link active until {date}",
+    "pageNone": "No link issued yet.",
+    "pageSeen": "first opened {date}",
+    "pageNotAllowed": "The client page is issued by staff who see all his projects and manage quotes.",
+    "pageOnce": "Copy the link now — it is shown only once. If lost, issue a new one.",
+    "pageCopy": "Copy",
+    "pageCopied": "Copied",
+    "pageSend": "Send on WhatsApp",
+    "pageIssue": "Issue client page link",
+    "pageRenew": "New link (stops the old one)",
+    "pageRevoke": "Stop the link",
+    "pageWa": "Hello {name}, this is your page with all your projects with us — quotes, contracts, work progress, payments and warranty:\n{url}"
   },
   "survey": {
     "pageTitle": "Survey",
@@ -1554,8 +1568,8 @@
     "mode": "Survey mode",
     "modeRooms": "Room by room",
     "modeTotal": "Total areas",
-    "title": "Survey title",
-    "titlePh": "e.g. Villa in Al-Narjis",
+    "title": "Project name",
+    "titlePh": "e.g. Al-Sahli majlis — shown on the quote and contract",
     "visitDate": "Visit date",
     "rooms": "Rooms",
     "addRoom": "Room",
@@ -1994,6 +2008,7 @@
     "item_exterior_walls": "Exterior wall painting",
     "item_exterior_ceilings": "Exterior ceiling painting",
     "item_exterior_partitions": "Exterior painting",
+    "projectName": "Project: {name}",
     "projectSite": "Project site: {place}",
     "specThickness": "{n} mm thick",
     "specBoard_normal": "standard",
@@ -2186,6 +2201,7 @@
     "p_repNoTitle": "Represented by {name}",
     "p_id": "ID / iqama / CR: {n}",
     "p_idMissing": "ID number: ____________",
+    "p_project": "Project: {name}",
     "p_location": "Project location: {loc}",
     "preambleTitle": "Preamble",
     "preamble": "Whereas the second party wishes to carry out {work} works at the location above, and whereas the first party is an establishment specialised in finishing works with the experience and means to carry them out, the parties, being of full legal capacity, have agreed as follows:",
@@ -2438,7 +2454,8 @@
     "transfer_recorded": "Recorded",
     "stageDeemed": "Deemed accepted — {date} (the {period} after the notice passed with no remarks)",
     "stageDeemedAt": "Without remarks, this stage is deemed accepted on {date}. Have a remark? Write it under “Your notes” and pick this stage.",
-    "stageAlready": "This stage is already accepted — we refreshed the page."
+    "stageAlready": "This stage is already accepted — we refreshed the page.",
+    "allProjects": "All your projects"
   },
   "schedule": {
     "view": "View",
@@ -3427,6 +3444,7 @@
     "waiting_credit_note": "Waiting for the credit note to reach Qoyod first."
   },
   "receipt": {
+    "project": "Project",
     "title": "Receipt voucher",
     "cr": "CR {n}",
     "vat": "VAT No. {n}",
@@ -3562,6 +3580,7 @@
     "notFoundBody": "The link may be old or mistyped."
   },
   "invoice": {
+    "project": "Project",
     "ibanQr": "Scan to copy the IBAN",
     "bankTitle": "Pay by transfer to",
     "contractLink": "Contract",
@@ -4427,5 +4446,20 @@
     "reactedWith": "Client reacted: {emoji}",
     "kind_outside": "A message sent outside the system",
     "outsideNote": "Sent from the company's number outside the system (from Meta's pages, for example). Meta doesn't send us its text — only that it was sent and delivered."
+  },
+  "clientPage": {
+    "intro": "Your page for all your projects with us. Tap a project to see its details.",
+    "empty": "No projects sent to you yet.",
+    "step_quote": "Quote awaiting your answer",
+    "step_quoteAccepted": "You accepted the quote",
+    "step_quoteDeclined": "You declined the quote",
+    "step_contract": "Contract awaiting your signature",
+    "step_work": "In progress",
+    "step_warranty": "Under warranty",
+    "step_done": "Finished",
+    "warrantyUntil": "Warranty until {date}",
+    "contact": "Contact us on WhatsApp",
+    "validUntil": "Link valid until {date}",
+    "waHello": "Hello, this is {name} — I have a question about my project"
   }
 }

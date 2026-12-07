@@ -56,7 +56,7 @@ export function QuotesView({ quotes, base = "" }: { quotes: QuoteListItem[]; bas
           <Link href={`${base}/quotations/${q.number}`} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-bold">{q.client}</span>
+                <span className="text-[15px] font-bold">{q.client}{q.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {q.title}</span>}</span>
                 <Badge>{t(`service_${q.service}`)}</Badge>
                 <Badge tone={STATUS_TONE[q.status]}>{t(`status_${q.status}`)}</Badge>
                 {q.clientDecision && <Badge tone={DECISION_TONE[q.clientDecision]}>{t(`decision_${q.clientDecision}`)}</Badge>}
@@ -299,6 +299,7 @@ export function QuoteView({
             <Badge tone={STATUS_TONE[quote.status]}>{t(`status_${quote.status}`)}</Badge>
             <Badge>{t(`service_${quote.service}`)}</Badge>
           </p>
+          {quote.title && <p className="text-[15px] font-bold" data-testid="detail-project">{quote.title}</p>}
           <p className="text-[13px] text-muted-foreground">
             <Link href={`${base}/clients/${client.number}`} className="hover:underline">
               {client.name}
@@ -425,6 +426,7 @@ export function QuoteView({
               view={current.clientView}
               notes={current.notes}
               warrantyMonths={warrantyMonths}
+              project={quote.title}
             />
           ) : (
             <EmptyState icon={<FileText />} title={t("noVersion")} />

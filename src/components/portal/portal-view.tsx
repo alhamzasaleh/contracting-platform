@@ -173,7 +173,7 @@ export function PortalView({
 
   return (
     <div className="min-h-dvh bg-background">
-      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("intro", { service: tp(`kind_${c.service}`) })} number={c.number} />
+      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("intro", { service: tp(`kind_${c.service}`) })} number={c.number} project={data.project} back={data.client_page ? `/c/${encodeURIComponent(data.client_page)}/${token}` : null} />
 
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} />
@@ -283,6 +283,7 @@ export function PortalView({
           <Download className="size-4" /> {t("contractPdf")}
         </a>
         <ContractTerms
+          project={data.project}
           terms={data.terms}
           org={org}
           client={data.client}
@@ -302,6 +303,7 @@ export function PortalView({
           view={quoteView}
           notes={shown ? shown.notes : data.quote.notes}
           warrantyMonths={c.warranty_months}
+          project={data.project}
         />
         {awaitingAccept && (
           <div id="accept" className="grid scroll-mt-4 gap-6">
@@ -350,15 +352,21 @@ export function PortalView({
 }
 
 /** The page's header: logo, company, greeting, and what this page is about (quote or contract number). */
-export function PortalHero({ org, logoUrl, clientName, intro, number }: { org: PortalData["org"]; logoUrl: string | null; clientName: string; intro: string; number: string }) {
+export function PortalHero({ org, logoUrl, clientName, intro, number, project, back }: { org: PortalData["org"]; logoUrl: string | null; clientName: string; intro: string; number: string; /** the project's name */ project?: string | null; /** the client's own page (opened from it) */ back?: string | null }) {
   const t = useTranslations("portal");
   return (
     <header className="relative overflow-hidden bg-ink text-ink-foreground">
       <div className="mx-auto grid max-w-[880px] gap-6 px-5 pt-10 pb-14 text-gypsum sm:grid-cols-[auto_1fr] sm:items-end [&>*]:min-w-0">
         {logoUrl && <BrandLogo src={logoUrl} label={org.name} className="text-gypsum" fit="h-auto w-[min(240px,60vw)] max-h-20 sm:max-h-24" />}
         <div className="grid gap-1.5">
+          {back && (
+            <Link href={back} className="w-fit text-[14px] font-semibold underline underline-offset-4 print:hidden" data-testid="portal-back">
+              {t("allProjects")}
+            </Link>
+          )}
           <p className="text-[14px] opacity-75">{org.legal_name ?? org.name}</p>
           <h1 className="text-[28px] leading-tight font-extrabold sm:text-[34px]">{t("hello", { name: clientName })}</h1>
+          {project && <p className="text-[18px] font-bold" data-testid="portal-project">{project}</p>}
           <p className="text-[15px] opacity-85">
             {intro} · <DocNo>{number}</DocNo>
           </p>

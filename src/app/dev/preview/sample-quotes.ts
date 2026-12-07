@@ -21,7 +21,7 @@ const outcome = priceSelection(sel, SAMPLE_QUANTITIES, SAMPLE_PRICING_CTX);
 const snap = buildSnapshot(sel, SAMPLE_QUANTITIES, outcome, { discountPercent: 5, method: "unit", estimated: false, vatPercent: 0, catalogue: SAMPLE_PRICING_CTX.catalogue });
 
 export const SAMPLE_QUOTE: QuoteDetail = {
-  quote: { id: "q2", number: "Q-2026-008", service: "interior", status: "pending_approval", version: 2, valid_until: null, created_at: "2026-11-21T11:00:00Z" },
+  quote: { id: "q2", number: "Q-2026-008", service: "interior", status: "pending_approval", version: 2, valid_until: null, created_at: "2026-11-21T11:00:00Z", title: "فيلا النرجس" },
   client: { number: "CL-2026-003", name: "أبو محمد العتيبي", phone: "966551234567", city: "الرياض", site_own: true, site_city: "الرياض", site_district: "النرجس" },
   survey: { number: "SV-2026-004" },
   current: { version: 2, clientView: snap.clientView, notes: "يبدأ العمل بعد اعتماد الألوان من العميل.", estimated: false, created_at: "2026-11-22T09:00:00Z", quantities: SAMPLE_QUANTITIES },
@@ -38,7 +38,7 @@ export const SAMPLE_QUOTE: QuoteDetail = {
 };
 
 export const SAMPLE_QUOTES: QuoteListItem[] = [
-  { id: "q2", number: "Q-2026-008", client: "أبو محمد العتيبي", clientNumber: "CL-2026-003", service: "interior", status: "pending_approval", version: 2, total: snap.clientView.total, created_at: "2026-11-21T11:00:00Z" },
+  { id: "q2", number: "Q-2026-008", client: "أبو محمد العتيبي", title: "فيلا النرجس", clientNumber: "CL-2026-003", service: "interior", status: "pending_approval", version: 2, total: snap.clientView.total, created_at: "2026-11-21T11:00:00Z" },
   { id: "q1", number: "Q-2026-007", client: "أبو محمد العتيبي", clientNumber: "CL-2026-003", service: "gypsum", status: "issued", version: 2, total: 31840, created_at: "2026-11-21T10:00:00Z" },
 ];
 

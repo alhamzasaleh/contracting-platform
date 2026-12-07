@@ -11,7 +11,7 @@ import { TILE_HOSTS, VECTOR_HOSTS } from "@/components/maps/tiles";
  *     visitors of any other private page to /login (pages still re-check on the server).
  */
 
-const PUBLIC_PATHS = ["/login", "/auth", "/p", "/m", "/s", "/site", "/setup", "/dev/preview", "/offline"];
+const PUBLIC_PATHS = ["/login", "/auth", "/p", "/c", "/m", "/s", "/site", "/setup", "/dev/preview", "/offline"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

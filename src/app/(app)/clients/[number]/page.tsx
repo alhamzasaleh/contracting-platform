@@ -3,7 +3,7 @@ import { ClientDetailView } from "@/components/clients/clients-view";
 import { PageHeader } from "@/components/shell/app-shell";
 import { can, requirePermission } from "@/lib/auth/session";
 import { loadClientDetail } from "@/lib/data/clients";
-import { createSurvey, deleteClient, deleteSurvey, readMapLink, readPlace, findClientByPhone, saveClient } from "../actions";
+import { createSurvey, deleteClient, deleteSurvey, issueClientPage, readMapLink, readPlace, findClientByPhone, revokeClientPage, saveClient } from "../actions";
 
 export default async function ClientPage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = await params;
@@ -23,6 +23,7 @@ export default async function ClientPage({ params }: { params: Promise<{ number:
         onNewSurvey={createSurvey}
         onDelete={detail.canDelete ? deleteClient : undefined}
         onDeleteSurvey={detail.canDelete ? deleteSurvey : undefined}
+        pageActions={{ issue: issueClientPage, revoke: revokeClientPage }}
       />
     </div>
   );

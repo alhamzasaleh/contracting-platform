@@ -64,7 +64,7 @@ export function QuoteStageView({
 
   return (
     <div className="min-h-dvh bg-background">
-      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: tp(`kind_${q.service}`) })} number={q.number} />
+      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: tp(`kind_${q.service}`) })} number={q.number} project={data.project} back={data.client_page ? `/c/${encodeURIComponent(data.client_page)}/${token}` : null} />
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} />
 
@@ -111,6 +111,7 @@ export function QuoteStageView({
             view={view}
             notes={shown ? shown.notes : q.notes}
             warrantyMonths={q.warranty_months}
+            project={data.project}
           />
         )}
         {st.canAnswer && (

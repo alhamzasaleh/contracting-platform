@@ -24,6 +24,8 @@ export type QuoteListItem = {
   number: string;
   client: string;
   clientNumber: string;
+  /** the project's name (the survey's title) */
+  title?: string | null;
   service: ServiceKind;
   status: QuoteStatus;
   version: number;
@@ -37,7 +39,7 @@ export async function loadQuotes(session: SessionContext): Promise<QuoteListItem
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: quotes }, { data: clients }, { data: versions }] = await Promise.all([
-    supabase.from("quotes").select("id, number, client_id, service, status, current_version, created_at, client_decision").eq("organization_id", orgId).order("created_at", { ascending: false }),
+    supabase.from("quotes").select("id, number, client_id, service, status, current_version, created_at, client_decision, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name, number").eq("organization_id", orgId),
     supabase.from("quote_versions").select("quote_id, version, total").eq("organization_id", orgId),
   ]);
@@ -47,6 +49,7 @@ export async function loadQuotes(session: SessionContext): Promise<QuoteListItem
     number: q.number,
     client: client.get(q.client_id)?.name ?? "—",
     clientNumber: client.get(q.client_id)?.number ?? "",
+    title: q.title ?? null,
     service: q.service,
     status: q.status,
     clientDecision: q.client_decision ?? null,
@@ -180,7 +183,8 @@ export async function loadPastStats(session: SessionContext, kind: ServiceKind, 
 }
 
 export type QuoteDetail = {
-  quote: { id: string; number: string; service: ServiceKind; status: QuoteStatus; version: number; valid_until: string | null; created_at: string };
+  /** title = the project's name (its survey's title) */
+  quote: { id: string; number: string; service: ServiceKind; status: QuoteStatus; version: number; valid_until: string | null; created_at: string; title?: string | null };
   /** with the project's place when its survey has its own site (site_own) */
   client: { number: string; name: string; phone: string | null; city: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
   survey: { number: string } | null;
@@ -244,7 +248,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
       };
   }
   return {
-    quote: { id: q.id, number: q.number, service: q.service, status: q.status, version: q.current_version, valid_until: q.valid_until, created_at: q.created_at },
+    quote: { id: q.id, number: q.number, service: q.service, status: q.status, version: q.current_version, valid_until: q.valid_until, created_at: q.created_at, title: q.title ?? null },
     client: {
       ...(client ?? { number: "", name: "—", phone: null, city: null }),
       ...(survey?.latitude != null ? { site_own: true, site_city: survey.site_city ?? null, site_district: survey.site_district ?? null } : {}),

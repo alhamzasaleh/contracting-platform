@@ -30,6 +30,10 @@ export type PortalData = {
   };
   /** client_accepted_at: the client accepted the quote on his page before the contract (one link for every stage) */
   quote: { number: string; version: number; date: string; valid_until: string | null; client_view: ClientView; notes: string | null; client_accepted_at?: string | null };
+  /** the project's name (its quote's title = the survey's title) */
+  project?: string | null;
+  /** opened from the client's own page: its number (the way back) */
+  client_page?: string | null;
   /** kind measurement = «تسوية الأمتار» (0 %); adjust = what measurement sheets took off this payment (≤ 0) */
   payments: { seq: number; label: string; percent: number; amount: number; due_event: string; status: string; kind?: "schedule" | "measurement"; adjust?: number }[];
   expires_at: string;
@@ -65,6 +69,10 @@ export type PortalMeasurement = Omit<Measurement, "photos"> & { photos: string[]
  */
 export type PortalQuoteData = {
   stage: "quote";
+  /** the project's name (its quote's title = the survey's title) */
+  project?: string | null;
+  /** opened from the client's own page: its number (the way back) */
+  client_page?: string | null;
   org: PortalData["org"];
   client: PortalData["client"];
   quote: {

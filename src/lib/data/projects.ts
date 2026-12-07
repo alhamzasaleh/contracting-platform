@@ -20,6 +20,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export type ProjectListItem = {
   id: string; number: string; client: string; service: ServiceKind; start_date: string; duration_days: number;
+  /** the project's name (the survey's title) */
+  title?: string | null;
   progress: number; stage: string | null; stageStatus: StageStatus | null; lastVisit: string | null; newNotes: number; done: boolean;
   /** the site pin (client's pin, else coordinates in his map link) — for the projects map */
   site?: LatLng | null;
@@ -56,7 +58,7 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: contracts }, { data: clients }, { data: stages }, { data: visits }, { data: notes }, { data: addenda }, sites] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, service, start_date, duration_days").eq("organization_id", orgId).eq("status", "accepted").order("start_date", { ascending: false }),
+    supabase.from("contracts").select("id, number, client_id, service, start_date, duration_days, title").eq("organization_id", orgId).eq("status", "accepted").order("start_date", { ascending: false }),
     supabase.from("clients").select("id, number, name").eq("organization_id", orgId),
     supabase.from("project_stages").select("contract_id, seq, name, status, progress, is_final").eq("organization_id", orgId),
     supabase.from("site_visits").select("contract_id, checked_in_at").eq("organization_id", orgId).order("checked_in_at", { ascending: false }).limit(2000),
@@ -72,7 +74,7 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
     const own = (stages ?? []).filter((s) => s.contract_id === c.id);
     const cur = currentStage(own);
     return {
-      id: c.id, number: c.number, client: byId.get(c.client_id)?.name ?? "—", service: c.service, start_date: c.start_date, duration_days: c.duration_days,
+      id: c.id, number: c.number, client: byId.get(c.client_id)?.name ?? "—", title: c.title ?? null, service: c.service, start_date: c.start_date, duration_days: c.duration_days,
       progress: overallProgress(own), stage: cur?.name ?? null, stageStatus: cur?.status ?? null,
       lastVisit: (visits ?? []).find((v) => v.contract_id === c.id)?.checked_in_at ?? null,
       newNotes: (notes ?? []).filter((n) => n.contract_id === c.id).length,
@@ -90,7 +92,8 @@ export type StageView = {
   updates: { id: string; progress: number; note: string | null; photos: { path: string; url: string | null }[]; created_at: string; visible: boolean }[];
 };
 export type ProjectDetail = {
-  contract: { id: string; number: string; service: ServiceKind; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null };
+  /** title = the project's name (the survey's title) */
+  contract: { id: string; number: string; service: ServiceKind; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null };
   client: { number?: string; name: string; phone: string | null; city: string | null; district: string | null; location_url: string | null };
   /** where the project is: its own pin (siteOwn), else the client's; null = not set */
   site?: LatLng | null;
@@ -151,7 +154,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   await autoConfirmStages();
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, duration_days, warranty_months, accepted_at, client_id, status, quote_id, quote_version").eq("organization_id", orgId).eq("number", number).maybeSingle();
+  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, duration_days, warranty_months, accepted_at, client_id, status, quote_id, quote_version, title").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c || c.status !== "accepted") notFound();
   // the survey it was priced from: contract → quote → survey (+ its client's number for the address)
   const surveyP: Promise<string | null> =
@@ -214,7 +217,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
   const photo = (p: string) => ({ path: p, url: url.get(p) ?? null });
   return {
-    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at },
+    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at, title: c.title ?? null },
     client: client ?? { name: "—", phone: null, city: null, district: null, location_url: null },
     site: sites.get(c.id)?.site ?? null,
     siteOwn: sites.get(c.id)?.own ?? false,

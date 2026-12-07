@@ -48,6 +48,7 @@ export default async function PortalQuotePage({ params, searchParams }: { params
           view={doc.view}
           notes={doc.notes}
           warrantyMonths={quoteStage?.quote.warranty_months ?? data?.contract.warranty_months ?? 6}
+          project={(quoteStage ?? data)?.project}
         />
       </div>
     </main>

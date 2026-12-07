@@ -52,7 +52,7 @@ export function ContractsView({ contracts, base = "" }: { contracts: ContractLis
           <Link href={`${base}/contracts/${c.number}`} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
             <span>
               <span className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-bold">{c.client}</span>
+                <span className="text-[15px] font-bold">{c.client}{c.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {c.title}</span>}</span>
                 <Badge>{tq(`service_${c.service}`)}</Badge>
                 <Badge tone={TONE[c.status]}>{t(`status_${c.status}`)}</Badge>
               </span>
@@ -351,6 +351,7 @@ export function ContractView({
             <Badge tone={TONE[c.status]}>{t(`status_${c.status}`)}</Badge>
             <Badge>{tq(`service_${c.service}`)}</Badge>
           </p>
+          {detail.quote.title && <p className="text-[15px] font-bold" data-testid="detail-project">{detail.quote.title}</p>}
           <p className="text-[13px] text-muted-foreground">
             <Link href={`${base}/clients/${client.number}`} className="hover:underline">
               {client.name}
@@ -578,6 +579,7 @@ export function ContractView({
         <ClausesPanel mode="contract" initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
       )}
       <ContractTerms
+        project={detail.quote.title}
         terms={detail.terms}
         org={org}
         client={client}
@@ -598,6 +600,7 @@ export function ContractView({
           view={detail.quote.view}
           notes={detail.quote.notes}
           warrantyMonths={c.warranty_months}
+          project={detail.quote.title}
         />
       )}
     </div>
