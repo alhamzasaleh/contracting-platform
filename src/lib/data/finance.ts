@@ -18,8 +18,12 @@ import { ltr } from "@/lib/utils";
 const n = (v: unknown) => Number(v ?? 0);
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
+/** «client · project» where a client may have several projects (lines that name one project) */
+const withProject = (client: string, title: string | null | undefined) => (title ? `${client} · ${title}` : client);
+
 export type PaymentRow = {
-  id: string; contract_id: string; contract: string; client: string; seq: number; label: string; amount: number; paid: number; outstanding: number;
+  /** project = the project's name (a client with two projects shows two lines) */
+  id: string; contract_id: string; contract: string; client: string; project?: string | null; seq: number; label: string; amount: number; paid: number; outstanding: number;
   status: "pending" | "requested" | "paid"; requested_at: string | null; expected: string; paid_at: string | null; late: boolean;
   /** what triggers the request (material supply / custom payments are requested by staff) */
   due_event?: DueEvent;
@@ -96,7 +100,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const orgId = session.organization.id;
   // Every query starts at once; the few that need another's answer are chained onto it, so the
   // whole page costs about three database round trips (`once`: a query shared by chained ones is sent once).
-  const contractsP = once(supabase.from("contracts").select("id, number, client_id, service, status, start_date, duration_days, total, quote_id, quote_version, accepted_at").eq("organization_id", orgId).eq("status", "accepted"));
+  const contractsP = once(supabase.from("contracts").select("id, number, client_id, service, status, start_date, duration_days, total, quote_id, quote_version, accepted_at, title").eq("organization_id", orgId).eq("status", "accepted"));
   const addendaP = once(supabase.from("addenda").select("id, contract_id, number, title, amount, vat, total, extra_days, status, payment_status, accepted_at, paid_amount, paid_at").eq("organization_id", orgId).eq("status", "accepted"));
   const versionsP = contractsP.then(({ data: list }) =>
     list?.length ? rowsOf(supabase.from("quote_versions").select("id, quote_id, version, client_view").in("quote_id", list.map((c) => c.quote_id))) : [],
@@ -192,7 +196,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     const paid = n(p.paid_amount);
     const expected = expectedPaymentDate(p, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }, today);
     return {
-      id: p.id, contract_id: p.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", seq: p.seq, label: p.kind === "measurement" ? settlementLabel : p.label, amount, paid,
+      id: p.id, contract_id: p.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", project: c.title ?? null, seq: p.seq, label: p.kind === "measurement" ? settlementLabel : p.label, amount, paid,
       outstanding: remainingAmount(amount, paid), status: p.status, requested_at: p.requested_at, expected, paid_at: p.paid_at,
       late: p.status === "requested" && !!p.requested_at && p.requested_at.slice(0, 10) <= addDays(today, -7),
       client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule",
@@ -208,7 +212,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     const paid = addendumPaid({ payment_status: a.payment_status, paid_amount: n(a.paid_amount), total });
     const status = a.payment_status === "paid" ? "paid" : "requested";
     rows.push({
-      id: `ad:${a.id}`, contract_id: a.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", seq: 99, label: `${ltr(a.number)} — ${a.title}`,
+      id: `ad:${a.id}`, contract_id: a.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", project: c.title ?? null, seq: 99, label: `${ltr(a.number)} — ${a.title}`,
       amount: total, paid, outstanding: status === "paid" ? 0 : remainingAmount(total, paid), status, requested_at: a.accepted_at, expected: today, paid_at: a.paid_at ?? null,
       late: status === "requested" && !!a.accepted_at && a.accepted_at.slice(0, 10) <= addDays(today, -7),
       client_phone: clientPhone.get(c.client_id) ?? null,
@@ -310,7 +314,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     const pr = projectProfit(revenue, estimated.get(c.id) ?? null, actualCost);
     const own = (stages ?? []).filter((s) => s.contract_id === c.id);
     return {
-      id: c.id, number: c.number, client: clientName.get(c.client_id) ?? "—", service: c.service, revenue, estimatedCost: estimated.get(c.id) ?? null, actualCost,
+      id: c.id, number: c.number, client: withProject(clientName.get(c.client_id) ?? "—", c.title), service: c.service, revenue, estimatedCost: estimated.get(c.id) ?? null, actualCost,
       ...pr, progress: overallProgress(own), month: (c.accepted_at ?? c.start_date).slice(0, 7),
     };
   });
@@ -321,7 +325,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       const end = addDays(c.start_date, c.duration_days + (extraDays.get(c.id) ?? 0));
       const own = (stages ?? []).filter((s) => s.contract_id === c.id);
       const handedOver = own.some((s) => s.is_final && s.status === "confirmed");
-      return { number: c.number, client: clientName.get(c.client_id) ?? "—", due: end, days: Math.round((Date.parse(today) - Date.parse(end)) / 86_400_000), progress: overallProgress(own), handedOver };
+      return { number: c.number, client: withProject(clientName.get(c.client_id) ?? "—", c.title), due: end, days: Math.round((Date.parse(today) - Date.parse(end)) / 86_400_000), progress: overallProgress(own), handedOver };
     })
     .filter((d) => !d.handedOver && d.days > 0)
     .map((d) => ({ number: d.number, client: d.client, due: d.due, days: d.days, progress: d.progress }));

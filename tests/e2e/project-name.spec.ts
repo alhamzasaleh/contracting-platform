@@ -29,6 +29,13 @@ test("the project's name on the quote, contract, client page and money documents
   await expect(page.getByTestId("doc-project")).toHaveText("فيلا النرجس");
   await page.goto("/dev/preview/receipt");
   await expect(page.getByTestId("doc-project")).toHaveText("فيلا النرجس");
+  // the handover certificate, the additional-works document and the measurement sheet name it too
+  await page.goto("/dev/preview/print/handover/C-2026-003");
+  await expect(page.getByTestId("doc-project")).toHaveText("المشروع: مجلس السهلي");
+  await page.goto("/dev/preview/print/addenda/AD-2026-001");
+  await expect(page.getByTestId("doc-project")).toHaveText("فيلا النرجس");
+  await page.goto("/dev/preview/print/measurements/MS-2026-001");
+  await expect(page.getByTestId("doc-project")).toHaveText("مجلس السهلي");
 });
 
 test("the survey's title field says it is the project's name", async ({ page }) => {

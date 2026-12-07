@@ -23,7 +23,8 @@ drop trigger if exists quotes_title_from_survey on public.quotes;
 create trigger quotes_title_from_survey before insert on public.quotes
   for each row execute function private.quote_title_from_survey();
 
--- the survey's title renamed: its quotes follow, unless a contract was sent / accepted from them
+-- the survey's title renamed: its quotes follow, unless the client accepted the offer on his page or a
+-- contract was sent / accepted from them (the name he agreed to stays)
 create or replace function private.survey_title_to_quotes()
 returns trigger
 language plpgsql
@@ -31,10 +32,13 @@ security definer
 set search_path = ''
 as $$
 begin
+  perform set_config('app.quote_title', 'on', true);
   update public.quotes q set title = nullif(btrim(new.title), '')
   where q.survey_id = new.id
     and q.title is distinct from nullif(btrim(new.title), '')
+    and q.client_decision is distinct from 'accepted'
     and not exists (select 1 from public.contracts c where c.quote_id = q.id and c.status in ('sent', 'accepted'));
+  perform set_config('app.quote_title', '', true);
   return null;
 end;
 $$;
@@ -42,6 +46,25 @@ revoke all on function private.survey_title_to_quotes() from public, anon, authe
 drop trigger if exists surveys_title_to_quotes on public.surveys;
 create trigger surveys_title_to_quotes after update of title on public.surveys
   for each row when (old.title is distinct from new.title) execute function private.survey_title_to_quotes();
+
+-- users never write the name: it comes from the survey only (invoker — current_user is the caller)
+create or replace function private.guard_quote_title()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if current_user in ('authenticated', 'anon') and new.title is distinct from old.title
+     and coalesce(current_setting('app.quote_title', true), '') <> 'on' then
+    new.title := old.title;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists quotes_guard_title on public.quotes;
+create trigger quotes_guard_title before update of title on public.quotes
+  for each row execute function private.guard_quote_title();
 
 -- quotes made before: their survey's title
 update public.quotes q set title = nullif(btrim(s.title), '')
@@ -103,7 +126,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(c.title, q.title)
+  select case when c.id is not null then c.title else q.title end
   from private.portal_link(p_number, p_token) l
   left join public.contracts c on c.id = l.contract_id
   left join public.quotes q on q.id = coalesce(c.quote_id, l.quote_id)

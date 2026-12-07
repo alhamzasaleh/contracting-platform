@@ -132,7 +132,7 @@ export type ContractDetail = {
     bank?: unknown;
   };
   client: { number: string; name: string; phone: string | null; city: string | null; district: string | null; id_number: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
-  /** title = the project's name (the quote's / survey's title) */
+  /** title = the project's name, as the contract keeps it (contracts.title, frozen once sent) */
   quote: { number: string; version: number; date: string; valid_until: string | null; view: ClientView; notes: string | null; title?: string | null };
   payments: {
     seq: number; label: string; percent: number; amount: number; due_event: DueEvent; status: string;
@@ -323,7 +323,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     // the project's place (its survey's own site) sits with the client for the contract text
     // a signed contract keeps the ID number it was signed with (contracts.client_id_number)
     client: { ...(client ?? { number: "", name: "—", phone: null, city: null, district: null, id_number: null }), id_number: c.client_id_number ?? client?.id_number ?? null, site_own: c.site_own ?? false, site_city: c.site_city ?? null, site_district: c.site_district ?? null },
-    quote: { number: q?.number ?? "", version: c.quote_version, date: ver?.created_at ?? c.created_at, valid_until: q?.valid_until ?? null, view: ver?.client_view as unknown as ClientView, notes: ver?.notes ?? null, title: q?.title ?? null },
+    quote: { number: q?.number ?? "", version: c.quote_version, date: ver?.created_at ?? c.created_at, valid_until: q?.valid_until ?? null, view: ver?.client_view as unknown as ClientView, notes: ver?.notes ?? null, title: c.title ?? null },
     payments: (payments ?? []).map((p) => ({
       ...p, label: p.kind === "measurement" ? settlementLabel : p.label, percent: n(p.percent), amount: n(p.amount), paid_amount: n(p.paid_amount), adjust: n(p.measure_adjust),
       requestable: requestable.has(p.id),

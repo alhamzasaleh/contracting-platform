@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { BrandStyle } from "@/components/brand-style";
 import { ClientPageView } from "@/components/portal/client-page";
+import { PortalSeen } from "@/components/portal/portal-seen";
 import { loadClientPage } from "@/lib/client-page";
 
 // Private link: never indexed, never leaked to other sites through the Referer header.
@@ -26,6 +27,7 @@ export default async function ClientPage({ params }: { params: Promise<{ number:
     <>
       <BrandStyle primary={data.org.brand.primary} accent={data.org.brand.accent} />
       <ClientPageView data={data} logoUrl={logoUrl} token={token} />
+      <PortalSeen number={data.client.number} token={token} path="/api/client-page/seen" />
     </>
   );
 }

@@ -266,7 +266,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
 export async function loadCertificate(session: SessionContext, number: string) {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, warranty_months, client_id, total, client_id_number").eq("organization_id", orgId).eq("number", number).maybeSingle();
+  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, warranty_months, client_id, total, client_id_number, title").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c) notFound();
   const [{ data: client }, { data: final }] = await Promise.all([
     supabase.from("clients").select("name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),

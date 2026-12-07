@@ -334,7 +334,8 @@
       "wa_messages": "WhatsApp message",
       "input_vat_periods": "Purchase VAT recovered",
       "brands": "Brands",
-      "survey_rooms": "Survey room"
+      "survey_rooms": "Survey room",
+      "client_page_links": "Client page links"
     },
     "fields": {
       "bank_name": "Bank name",
@@ -1547,7 +1548,7 @@
     "surveyOwnSite": "own site",
     "idShown": "ID: {n}",
     "conversation": "Conversation",
-    "pageTitle": "Client page",
+    "pageTitle": "Client page — all his projects",
     "pageHint": "One link for the client with all his projects and quotes; each opens its own page: quote, contract, work, payments and warranty.",
     "pageActive": "Link active until {date}",
     "pageNone": "No link issued yet.",
@@ -1929,7 +1930,7 @@
     "optionsActive": "Offered with {n} options — the client picks one",
     "materialsTable": "Bill of quantities",
     "framingPlan": "Metal framing plan",
-    "clientPageTitle": "Client page",
+    "clientPageTitle": "This project's link",
     "sendToClient": "Send to the client",
     "sendToClientHint": "One link opens the quotation for the client, then the contract, project and warranty. The client accepts, asks for changes or declines on the page.",
     "sendNeedsIssue": "Issue the quotation first to send it to the client.",
@@ -1961,7 +1962,8 @@
     "partnerHint": "Their reward is added to the price automatically and never shown to the client.",
     "partnerNone": "None",
     "partnerOption": "{name} — {percent}%",
-    "partnerRewardLine": "Success partner reward — {name} {percent}%"
+    "partnerRewardLine": "Success partner reward — {name} {percent}%",
+    "clientPageAlso": "The project also shows on «Client page — all his projects» from the client's file."
   },
   "doc": {
     "title": "Quotation",
@@ -2173,7 +2175,7 @@
     "acceptedBy": "Accepted electronically by {name} on {date}",
     "acceptedEvidence": "Device address: {ip}",
     "signed": "with signature",
-    "clientPage": "Client page",
+    "clientPage": "This project's link",
     "linkActive": "Link active until {date} · opened {n} times",
     "firstSeen": "The client first opened his page on {date}",
     "linkNone": "No active link — create one and send it to the client.",
@@ -2294,7 +2296,8 @@
     "period_work2": "2 working days",
     "period_days3": "3 days",
     "periodClause_work2": "2 working days",
-    "periodClause_days3": "3 days"
+    "periodClause_days3": "3 days",
+    "clientPageAlso": "The project also shows on «Client page — all his projects» from the client's file."
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -4107,7 +4110,8 @@
     "creditNotesTitle": "Credit notes",
     "creditNotesHint": "They reduce earlier invoices after the quantity settlement in the signed measurement sheets.",
     "pdf": "Download PDF",
-    "addendaWarning": "The contract has accepted additional works — enter only the original contract's m²; additional works have their own payment and must not be counted here again."
+    "addendaWarning": "The contract has accepted additional works — enter only the original contract's m²; additional works have their own payment and must not be counted here again.",
+    "project": "Project"
   },
   "subPage": {
     "intro": "This is your page to follow your projects with us, the work recorded for you, your payments and balance.",
@@ -4137,7 +4141,8 @@
     "termRest": "All other terms of the contract remain in force.",
     "clientSign": "Second party's acceptance",
     "acceptedBy": "Accepted by {name} on {date}",
-    "notSigned": "Not signed by the client yet"
+    "notSigned": "Not signed by the client yet",
+    "project": "Project"
   },
   "site": {
     "metaTitle": "Gypsum and paint finishing with materials you choose",
@@ -4460,6 +4465,9 @@
     "warrantyUntil": "Warranty until {date}",
     "contact": "Contact us on WhatsApp",
     "validUntil": "Link valid until {date}",
-    "waHello": "Hello, this is {name} — I have a question about my project"
+    "waHello": "Hello, this is {name} — I have a question about my project",
+    "step_quoteRevising": "A new version is being prepared",
+    "step_quoteChanges": "You asked for changes — we are on it",
+    "step_quoteExpired": "The offer has expired"
   }
 }

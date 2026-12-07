@@ -26,7 +26,8 @@ revoke all on public.client_page_links from anon, authenticated;
 grant select on public.client_page_links to authenticated;
 grant all on public.client_page_links to service_role;
 
--- the client's page shows all his projects: only someone who sees every one of them may issue / revoke it
+-- the client's page opens every project of his, also future ones: only staff who manage quotes and
+-- see EVERY project (owner or project scope «all») issue / revoke it
 create or replace function private.client_page_allowed(p_client public.clients)
 returns boolean
 language sql
@@ -36,10 +37,22 @@ set search_path = ''
 as $$
   select p_client.id is not null
     and private.has_permission(p_client.organization_id, 'quotes.manage')
-    and not exists (select 1 from public.contracts c where c.client_id = p_client.id
-                    and not private.can_access_contract(c.organization_id, c.id))
+    and private.sees_every_project(p_client.organization_id)
 $$;
 revoke all on function private.client_page_allowed(public.clients) from public, anon, authenticated;
+
+-- for the client's file: may this user issue / stop his page link?
+create or replace function public.client_page_allowed_for(p_client uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(private.client_page_allowed(cl), false) from public.clients cl where cl.id = p_client
+$$;
+revoke all on function public.client_page_allowed_for(uuid) from public, anon;
+grant execute on function public.client_page_allowed_for(uuid) to authenticated;
 
 create or replace function public.issue_client_page_link(p_client uuid, p_token_hash text)
 returns uuid
@@ -101,7 +114,8 @@ as $$
   select p.*
   from public.client_page_links p
   join public.clients cl on cl.id = p.client_id
-  where p.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex')
+  where private.portal_token_ok(p_token)
+    and p.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex')
     and p.revoked_at is null
     and p.expires_at > now()
     and cl.number = p_number
@@ -185,28 +199,34 @@ begin
     'projects', coalesce((
       select jsonb_agg(x.j order by x.at desc)
       from (
-        select distinct on (coalesce(c.id, q.id))
-          coalesce(c.created_at, q.created_at) as at,
-          jsonb_build_object(
-            'number', coalesce(c.number, q.number),
-            'kind', case when c.id is not null then 'contract' else 'quote' end,
-            'title', coalesce(c.title, q.title),
-            'service', coalesce(c.service, q.service),
-            'status', coalesce(c.status, q.status),
-            'decision', q.client_decision,
-            'date', coalesce(c.start_date::text, q.valid_until::text),
-            'handover_at', case when c.status = 'accepted' then private.handover_at(c.id) end,
-            'warranty_end', case when c.status = 'accepted' then private.warranty_end(c.id) end
-          ) as j
-        from public.client_portal_links l
-        left join public.contracts c on c.id = l.contract_id
-        left join public.quotes q on q.id = coalesce(l.quote_id, c.quote_id)
-        where l.organization_id = p.organization_id
-          and l.revoked_at is null
-          and l.expires_at > now()
-          and (c.id is null or c.status <> 'cancelled')
-          and coalesce(c.client_id, q.client_id) = cl.id
-        order by coalesce(c.id, q.id), l.created_at desc
+        -- a contract counts once it was sent; a draft one still reads as its quote
+        select distinct on (y.key) y.at, y.j
+        from (
+          select case when s.sent then c.id else q.id end as key, l.created_at as lat,
+            coalesce(case when s.sent then c.created_at end, q.created_at) as at,
+            jsonb_build_object(
+              'number', case when s.sent then c.number else q.number end,
+              'kind', case when s.sent then 'contract' else 'quote' end,
+              'title', case when s.sent then c.title else q.title end,
+              'service', coalesce(c.service, q.service),
+              'status', case when s.sent then c.status else q.status end,
+              'decision', q.client_decision,
+              'valid_until', q.valid_until,
+              'date', case when s.sent then c.start_date::text else q.valid_until::text end,
+              'handover_at', case when c.status = 'accepted' then private.handover_at(c.id) end,
+              'warranty_end', case when c.status = 'accepted' then private.warranty_end(c.id) end
+            ) as j
+          from public.client_portal_links l
+          left join public.contracts c on c.id = l.contract_id
+          left join public.quotes q on q.id = coalesce(l.quote_id, c.quote_id)
+          cross join lateral (select c.id is not null and c.status in ('sent', 'accepted') as sent) s
+          where l.organization_id = p.organization_id
+            and l.revoked_at is null
+            and l.expires_at > now()
+            and (c.id is null or c.status <> 'cancelled')
+            and coalesce(c.client_id, q.client_id) = cl.id
+        ) y
+        order by y.key, y.lat desc
       ) x), '[]'::jsonb));
 end;
 $$;

@@ -295,14 +295,15 @@ async function invoiceSource(ctx: Ctx, job: QoyodJobRow): Promise<InvoiceSource>
     const { count: scheduled, error: countErr } = await admin.from("contract_payments").select("id", { count: "exact", head: true }).eq("contract_id", pay.contract_id).neq("kind", "measurement");
     if (countErr) throw countErr;
     const line = invoiceLine({ seq: pay.seq, count: scheduled ?? null, label: pay.label, due_event: pay.due_event, kind: pay.kind }, arabicInvoiceTexts(ar)).line;
-    const { data: c } = await admin.from("contracts").select("number, client_id, service").eq("id", pay.contract_id).single();
+    const { data: c } = await admin.from("contracts").select("number, client_id, service, title").eq("id", pay.contract_id).single();
     const con = need(c, "contract");
     // VAT exactly as on the app's own invoice (0 % without a company VAT number at issue)
     const { data: inv } = await admin.from("invoices").select("number, kind, vat_percent, total").eq("payment_id", job.entity_id).maybeSingle();
     return {
       reference: inv?.number ?? invoiceRef(con.number, pay.seq),
       clientId: con.client_id,
-      description: `${con.number} — ${line}`,
+      // the project's name too, so the official invoice says which of his projects it bills
+      description: con.title ? `${con.number} — ${con.title} — ${line}` : `${con.number} — ${line}`,
       line,
       // the app's invoice as issued (a measurement may later take part of the payment off with a credit note)
       gross: inv ? Number(inv.total) : Number(pay.amount),

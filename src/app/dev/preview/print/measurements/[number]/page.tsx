@@ -22,7 +22,7 @@ export default async function PreviewMeasurement({ params }: { params: Promise<{
         data={{
           org: { name: "مؤسسة لاست كوت", legal_name: null, cr_number: "1010123456", logoUrl: SAMPLE_LOGO },
           client: { name: "شركة البناء المتقن" },
-          contract: { number: "C-2026-003" },
+          contract: { number: "C-2026-003", title: "مجلس السهلي" },
           sheet: { ...m, photos: m.photos.map((p) => p.url!), signature: null },
         }}
       />

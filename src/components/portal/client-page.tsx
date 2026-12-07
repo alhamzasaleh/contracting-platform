@@ -11,7 +11,7 @@ import { lastValidDay } from "@/lib/contracts";
 import { projectStep, type ClientPageData } from "@/lib/client-page-shared";
 import { waHref } from "@/lib/whatsapp-link";
 
-const STEP_TONE = { quote: "warning", quoteAccepted: "success", quoteDeclined: "neutral", contract: "warning", work: "primary", warranty: "success", done: "neutral" } as const;
+const STEP_TONE = { quote: "warning", quoteRevising: "neutral", quoteChanges: "neutral", quoteExpired: "neutral", quoteAccepted: "success", quoteDeclined: "neutral", contract: "warning", work: "primary", warranty: "success", done: "neutral" } as const;
 
 /**
  * The client's own page (owner, Dec 2026, choice «ب»): all his projects in one place, each opening

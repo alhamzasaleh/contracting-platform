@@ -22,7 +22,7 @@ export default async function PreviewAddendum({ params }: { params: Promise<{ nu
         data={{
           org: { name: "مؤسسة لاست كوت", legal_name: null, cr_number: "1010123456", bank_name: BRAND.bank_name, bank_account_name: BRAND.bank_account_name, bank_iban: BRAND.bank_iban, logoUrl: SAMPLE_LOGO },
           client: { name: SAMPLE_CONTRACT.client.name },
-          contract: { number: SAMPLE_CONTRACT.contract.number },
+          contract: { number: SAMPLE_CONTRACT.contract.number, title: "فيلا النرجس" },
           addendum: { ...a, vat_percent: 0, accepted_signature: null },
         }}
       />

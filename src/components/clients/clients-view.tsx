@@ -487,7 +487,7 @@ export function ClientDetailView({
         </section>
       </div>
       {detail.pageLink !== undefined && (detail.quotes.length > 0 || !!detail.pageLink) && (
-        <ClientPageLink clientId={client.id} name={client.name} phone={client.phone} link={detail.pageLink} actions={pageActions} allowed={canQuote} />
+        <ClientPageLink clientId={client.id} name={client.name} phone={client.phone} link={detail.pageLink} actions={pageActions} allowed={!!detail.pageAllowed} />
       )}
       {((detail.contracts?.length ?? 0) > 0 || detail.balance) && (
         <div className="grid gap-6 lg:grid-cols-2">

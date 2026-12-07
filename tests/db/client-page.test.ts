@@ -120,3 +120,27 @@ describe("the client's own page", () => {
     await expectDenied(as({ userId: owner }, (x) => x("select public.client_page_view($1,$2)", [clientNo, tok("h")])));
   });
 });
+
+describe("review fixes", () => {
+  it("a draft contract (not sent yet) still reads as the quote — never «contract awaiting your signature»", async () => {
+    const q = await issuedQuote(client, "مسودة عقد");
+    await quoteLink(owner, q.id, tok("m"));
+    const T = tok("n");
+    await pageLink(owner, client, T);
+    await as({ userId: owner }, (x) => x("select public.create_contract($1, current_date, 10, 6, null, $2::jsonb)", [q.id, PAY]));
+    const row = (await page(clientNo, T))?.projects.find((x) => x.title === "مسودة عقد");
+    expect(row).toMatchObject({ number: q.number, kind: "quote" });
+  });
+
+  it("tells staff whether they may issue it (quotes.manage + every project of his)", async () => {
+    const can = (u: string, cl: string) => as({ userId: u }, (x) => x<{ ok: boolean }>("select public.client_page_allowed_for($1) as ok", [cl])).then((r) => r.rows[0].ok);
+    expect(await can(owner, client)).toBe(true);
+    // a supervisor limited to assigned projects never issues it — the page opens every project of his, also future ones
+    expect(await can(sup, client)).toBe(false);
+    expect(await can(owner, clientB)).toBe(false);
+  });
+
+  it("a malformed token never reaches the lookup", async () => {
+    expect(await page(clientNo, "x")).toBeNull();
+  });
+});

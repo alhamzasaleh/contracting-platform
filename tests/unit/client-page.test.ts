@@ -9,6 +9,10 @@ describe("client page", () => {
     expect(projectStep({ ...base, kind: "quote", status: "issued" })).toBe("quote");
     expect(projectStep({ ...base, kind: "quote", status: "issued", decision: "accepted" })).toBe("quoteAccepted");
     expect(projectStep({ ...base, kind: "quote", status: "rejected" })).toBe("quoteDeclined");
+    expect(projectStep({ ...base, kind: "quote", status: "draft" })).toBe("quoteRevising");
+    expect(projectStep({ ...base, kind: "quote", status: "issued", decision: "changes_requested" })).toBe("quoteChanges");
+    expect(projectStep({ ...base, kind: "quote", status: "issued", valid_until: "2026-12-01" }, new Date("2026-12-07T12:00:00Z"))).toBe("quoteExpired");
+    expect(projectStep({ ...base, kind: "quote", status: "issued", valid_until: "2026-12-07" }, new Date("2026-12-07T12:00:00Z"))).toBe("quote");
     expect(projectStep({ ...base, status: "sent" })).toBe("contract");
     expect(projectStep(base)).toBe("work");
     const today = new Date("2026-12-07T12:00:00Z");

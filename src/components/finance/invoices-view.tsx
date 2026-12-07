@@ -68,7 +68,7 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
                     <span className="font-normal text-muted-foreground">· {i.client}</span>
                   </span>
                   <span className="block truncate text-[12px] text-muted-foreground">
-                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi> · {lineOf(i).line} · {t("dueOn", { date: fmt.date(i.due_date) })}
+                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi>{i.project && <span data-testid="list-project"> · {i.project}</span>} · {lineOf(i).line} · {t("dueOn", { date: fmt.date(i.due_date) })}
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:justify-end">

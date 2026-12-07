@@ -89,3 +89,23 @@ describe("the contract keeps the project's name", () => {
     expect(await ct()).toBe("فيلا الياسمين ٢");
   });
 });
+
+describe("the name is frozen once the client accepted the offer on his page", () => {
+  it("renaming the survey leaves an accepted offer alone", async () => {
+    const s = await survey("قبل القبول");
+    const qt = await quote(s);
+    await as({ userId: owner }, (q) => q("select public.issue_quote($1, current_date + 7)", [qt.id]));
+    await asAdmin((q) => q("update public.quotes set client_decision = 'accepted', client_version = 1, client_decided_at = now() where id = $1", [qt.id]));
+    await rename(s, "بعد القبول");
+    expect(await titleOf(qt.id)).toBe("قبل القبول");
+  });
+});
+
+describe("users never write the name directly", () => {
+  it("quotes.title is set only from the survey; the client page reads the contract's own name once there is a contract", async () => {
+    const s = await survey("الاسم الأصلي");
+    const qt = await quote(s);
+    await as({ userId: owner }, (q) => q("update public.quotes set title = 'تلاعب' where id = $1", [qt.id]));
+    expect(await titleOf(qt.id)).toBe("الاسم الأصلي");
+  });
+});

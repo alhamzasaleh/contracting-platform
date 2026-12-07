@@ -10,13 +10,15 @@ import type { ServiceKind } from "@/lib/pricing";
 export type CertificateData = {
   org: { name: string; legal_name: string | null; cr_number: string | null; logoUrl?: string | null };
   client: { name: string; id_number?: string | null };
-  contract: { number: string; service: ServiceKind; warranty_months: number };
+  /** title = the project's name */
+  contract: { number: string; service: ServiceKind; warranty_months: number; title?: string | null };
   final: { confirmed_at: string; confirmed_name: string | null; signature?: string | null };
 };
 
 /** §3.12 final handover certificate — e-signed by the client on the client page. */
 export function HandoverCertificate({ data }: { data: CertificateData }) {
   const t = useTranslations("projects");
+  const td = useTranslations("doc");
   const { fmt } = useFormatter();
   const work = useContractWork()([data.contract.service]);
   const end = new Date(data.final.confirmed_at);
@@ -36,6 +38,7 @@ export function HandoverCertificate({ data }: { data: CertificateData }) {
         <p className="font-latin text-[13px]"><bdi dir="ltr" className="whitespace-nowrap">{data.contract.number}</bdi></p>
       </header>
       <p className="text-center text-[24px] font-extrabold text-primary">{t("certTitle")}</p>
+      {data.contract.title && <p className="text-center text-[16px] font-bold" data-testid="doc-project">{td("projectName", { name: data.contract.title })}</p>}
       <p>
         {t("certBody", {
           client: data.client.name,

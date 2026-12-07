@@ -20,7 +20,8 @@ export type AddendumDoc = {
     bank_iban?: string | null;
   };
   client: { name: string };
-  contract: { number: string };
+  /** title = the project's name */
+  contract: { number: string; title?: string | null };
   addendum: {
     number: string; title: string; description: string; amount: number; vat_percent: number; vat: number; total: number; extra_days: number;
     status: string; created_at: string | null; accepted_at: string | null; accepted_name: string | null; accepted_signature?: string | null;
@@ -65,6 +66,12 @@ export function AddendumDocument({ data }: { data: AddendumDoc }) {
               <bdi dir="ltr">{data.contract.number}</bdi>
             </dd>
           </div>
+          {data.contract.title && (
+            <div>
+              <dt className="text-doc-muted">{t("project")}</dt>
+              <dd className="font-bold" data-testid="doc-project">{data.contract.title}</dd>
+            </div>
+          )}
           <div>
             <dt className="text-doc-muted">{t("date")}</dt>
             <dd className="font-bold">{fmt.date(a.accepted_at ?? a.created_at ?? new Date().toISOString())}</dd>

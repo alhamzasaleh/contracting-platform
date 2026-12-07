@@ -146,5 +146,5 @@ export const SAMPLE_CREDIT_NOTE: CreditNoteDoc = {
   number: "CN-2026-001", kind: "tax", issue_date: "2026-11-24", description: "MS-2026-003 — تسوية الأمتار",
   seller: { name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت للمقاولات", cr_number: "1010123456", vat_number: "310123456700003", city: "الرياض" },
   buyer: { name: "شركة البناء المتقن", city: "الرياض", district: "الملقا" },
-  subtotal: 450, vat_percent: 15, vat: 67.5, total: 517.5, invoice: "INV-2026-009", contract: "C-2026-003",
+  subtotal: 450, vat_percent: 15, vat: 67.5, total: 517.5, invoice: "INV-2026-009", contract: "C-2026-003", project: "مجلس السهلي",
 };

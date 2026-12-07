@@ -489,6 +489,7 @@ export function ContractView({
           <p className="flex items-center gap-2 text-[15px] font-bold">
             <Link2 className="size-5" /> {t("clientPage")}
           </p>
+          <Link href={`${base}/clients/${client.number}`} className="w-fit text-[12px] text-primary hover:underline" data-testid="client-page-also">{t("clientPageAlso")}</Link>
           <p className="text-[13px] text-muted-foreground">
             {link.active
               ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count })

@@ -46,14 +46,14 @@ export async function loadMeasurementDoc(session: SessionContext, number: string
     .maybeSingle();
   if (!m || m.status === "draft") notFound();
   const [{ data: c }, signed] = await Promise.all([
-    supabase.from("contracts").select("number, client_id").eq("id", m.contract_id).maybeSingle(),
+    supabase.from("contracts").select("number, client_id, title").eq("id", m.contract_id).maybeSingle(),
     m.photos.length ? supabase.storage.from("project-photos").createSignedUrls(m.photos, 600).then((r) => r.data ?? []) : Promise.resolve([]),
   ]);
   if (!c) notFound();
   const { data: client } = await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle();
   return {
     client: { name: client?.name ?? "—" },
-    contract: { number: c.number },
+    contract: { number: c.number, title: c.title ?? null },
     sheet: {
       ...m,
       lines: m.lines.map((l) => ({ work_type: l.work_type, measured_area: Number(l.measured_area), agreed_area: Number(l.agreed_area ?? 0), price_per_m2: Number(l.price_per_m2 ?? 0), diff_area: Number(l.diff_area ?? 0), diff_amount: Number(l.diff_amount ?? 0) })),

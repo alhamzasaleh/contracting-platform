@@ -28,8 +28,6 @@ export async function loadClientPage(number: string, token: string): Promise<Loa
   }
   const raw = data as unknown as (Omit<ClientPageData, "org"> & { org: ClientPageData["org"] & { id: string; logo_path: string | null } }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
-  // first visit, for the staff's «opened» line (never blocks the page)
-  void admin.rpc("client_page_seen", { p_number: number, p_token: token }).then(({ error: e }) => e && console.error("[client-page] seen failed", { code: e.code }));
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
     limited: false,
