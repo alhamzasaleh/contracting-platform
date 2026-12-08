@@ -23,11 +23,14 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
   const { fmt } = useFormatter();
   const unitText = useUnitText();
   const { run, pending } = useActionRunner();
-  const open = data.rows.filter((r) => !r.applied);
+  // a line at the price already on file has nothing to update (owner, Dec 2026) — shown, never offered
+  const same = (r: InvoicePricesData["rows"][number]) => r.old != null && !r.changed;
+  const open = data.rows.filter((r) => !r.applied && !same(r));
   const [picked, setPicked] = React.useState<Record<string, boolean>>(() => Object.fromEntries(open.map((r) => [r.lineId, r.changed && !!r.packId])));
   const [packOf, setPackOf] = React.useState<Record<string, string>>(() => Object.fromEntries(data.rows.map((r) => [r.lineId, r.packId ?? ""])));
   const chosen = open.filter((r) => picked[r.lineId] && packOf[r.lineId]);
-  const packText = (k: { size: number; label: string | null }, unit: string) => k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(unit)}`;
+  // the pack's size is in its material's unit (16.2 L), not the invoice line's («عبوة»)
+  const packText = (k: { size: number; label: string | null; unit?: string | null }, unit: string) => k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit ?? unit)}`;
 
   return (
     <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="invoice-prices">
@@ -54,6 +57,8 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
               <label className="flex min-w-0 items-start gap-2">
                 {r.applied ? (
                   <Check className="mt-0.5 size-4 shrink-0 text-success" />
+                ) : same(r) ? (
+                  <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 ) : (
                   <input
                     type="checkbox"
@@ -80,7 +85,7 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
                 </span>
               </label>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-6 text-[13px]">
-                {r.packs.length > 1 && !r.applied ? (
+                {r.packs.length > 1 && !r.applied && !same(r) ? (
                   <NativeSelect
                     aria-label={t("invPricePick")}
                     className="h-9 w-auto min-w-32"
@@ -115,6 +120,7 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
           );
         })}
       </ul>
+      {open.length === 0 && data.rows.every((r) => r.applied || same(r)) && data.rows.some(same) && <p className="text-[13px] text-muted-foreground">{t("invPricesNothing")}</p>}
       {open.length > 0 && (
         <div className="flex flex-wrap justify-end">
           <Button

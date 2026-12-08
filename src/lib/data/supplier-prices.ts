@@ -268,7 +268,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
 export type InvoicePriceRow = PriceOffer & {
   description: string;
   /** the product's packs this line's price can be for: label / size + unit, to pick one when the line doesn't say */
-  packs: { id: string; size: number; label: string | null }[];
+  packs: { id: string; size: number; label: string | null; /** the material's own unit (L, kg, bar…) — the pack's size is in it */ unit?: string | null }[];
   unit: string;
   /** already taken from this invoice (this line, or its pack by another line) */
   applied: boolean;

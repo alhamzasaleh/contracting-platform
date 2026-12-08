@@ -2630,6 +2630,7 @@
     "invPriceNew": "Invoice price {v}",
     "invPriceFirst": "First price from this supplier",
     "invPriceSame": "Same as recorded",
+    "invPricesNothing": "This invoice's prices match the ones on file for this supplier — nothing to update",
     "invPriceUp": "{v} higher",
     "invPriceDown": "{v} lower",
     "invPricePick": "Which pack?",

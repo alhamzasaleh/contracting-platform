@@ -2630,6 +2630,7 @@
     "invPriceNew": "سعر الفاتورة {v}",
     "invPriceFirst": "أول سعر لهذا المورد",
     "invPriceSame": "نفس السعر المسجّل",
+    "invPricesNothing": "أسعار هذه الفاتورة مثل المسجّلة لهذا المورد — ما فيه شي يحتاج تحديث",
     "invPriceUp": "أعلى بـ {v}",
     "invPriceDown": "أقل بـ {v}",
     "invPricePick": "أي عبوة؟",
