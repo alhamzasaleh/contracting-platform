@@ -1,4 +1,5 @@
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { autoConfirmStages } from "@/lib/background";
 import { getTranslations } from "next-intl/server";
 import { can, type SessionContext } from "@/lib/auth/session";
@@ -19,7 +20,7 @@ const n = (v: unknown) => Number(v ?? 0);
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** «client · project» where a client may have several projects (lines that name one project) */
-const withProject = (client: string, title: string | null | undefined) => (title ? `${client} · ${title}` : client);
+const withProject = projectLabel;
 
 export type PaymentRow = {
   /** project = the project's name (a client with two projects shows two lines) */

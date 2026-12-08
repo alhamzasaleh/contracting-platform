@@ -1,4 +1,5 @@
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { projectHref } from "@/lib/finance";
 import { inputVatSummary, type VatPeriod, type VatSummaryPeriod } from "@/lib/finance/input-vat";
@@ -35,13 +36,14 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
   const closed: VatPeriod[] = (periods ?? []).map((q) => ({ ...q, expected: Number(q.expected), recovered: Number(q.recovered) }));
   const s = inputVatSummary(rows, closed, today);
   const ids = [...s.projects.keys()].filter(Boolean);
-  const { data: contracts } = ids.length ? await supabase.from("contracts").select("id, number, clients(name)").in("id", ids) : { data: [] };
+  const { data: contracts } = ids.length ? await supabase.from("contracts").select("id, number, title, clients(name)").in("id", ids) : { data: [] };
   const byId = new Map((contracts ?? []).map((c) => [c.id, c]));
   const links = { contracts: can(session, "quotes.view"), projects: can(session, "projects.view") };
   const projects: InputVatProject[] = [...s.projects.entries()]
     .map(([key, v]) => {
       const c = key ? byId.get(key) : null;
-      const client = c ? ((c as unknown as { clients: { name: string } | null }).clients?.name ?? null) : null;
+      const name = c ? ((c as unknown as { clients: { name: string } | null }).clients?.name ?? null) : null;
+      const client = name ? projectLabel(name, (c as unknown as { title: string | null }).title) : null;
       return { key, number: c?.number ?? null, client, href: c ? projectHref(c.number, links) : null, ...v };
     })
     .filter((p) => p.open > 0 || p.recovered > 0)

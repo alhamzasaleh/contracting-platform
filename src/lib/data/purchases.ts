@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { projectLabel } from "@/lib/project-label";
 import "server-only";
 import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
 import { loadPackOffers, remainingComparison } from "@/lib/data/supplier-prices";
@@ -69,11 +70,11 @@ export type QuoteListLine = ListLine & { bought: number; remaining: number };
 async function projectsMap(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, canSee: boolean) {
   if (!canSee) return new Map<string, ProjectRef>();
   const [{ data: contracts }, { data: clients }] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, status, service").eq("organization_id", orgId).order("created_at", { ascending: false }),
+    supabase.from("contracts").select("id, number, client_id, status, service, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name").eq("organization_id", orgId),
   ]);
   const names = new Map((clients ?? []).map((c) => [c.id, c.name]));
-  return new Map((contracts ?? []).map((c) => [c.id, { id: c.id, number: c.number, client: names.get(c.client_id) ?? "—", status: c.status, service: c.service }]));
+  return new Map((contracts ?? []).map((c) => [c.id, { id: c.id, number: c.number, client: projectLabel(names.get(c.client_id) ?? "—", c.title), status: c.status, service: c.service }]));
 }
 
 /** Which project pages the viewer may open: the contract (quotes.view), else the project (projects.view). */
@@ -399,7 +400,7 @@ export async function loadProjectCosts(session: SessionContext, only?: string): 
   const orgId = session.organization.id;
   const seeCosts = can(session, "costs.view");
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
-  let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version").eq("organization_id", orgId).neq("status", "cancelled");
+  let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version, title").eq("organization_id", orgId).neq("status", "cancelled");
   let movesQ = supabase.from("inventory_movements").select("contract_id, quantity, unit_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let purchasesQ = supabase.from("purchases").select("id, number, contract_id, status, total, subtotal, vat, supplier_vat, invoice_date, recorded_at, vat_in_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let agreementsQ = supabase.from("subcontractor_agreements").select("id, contract_id").eq("organization_id", orgId);

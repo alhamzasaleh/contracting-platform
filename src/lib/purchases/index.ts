@@ -3,6 +3,7 @@
  * returns), totals, review flags and estimated-vs-actual cost status.
  */
 import { z } from "zod";
+import { projectLabel } from "@/lib/project-label";
 import { choiceOrNull, refOrNull, textOrNull, wireChoice, wireRef, wireText, wireSize, wireYesNo, yesNoOrNull } from "@/lib/ai-wire";
 import { projectHref } from "@/lib/finance";
 
@@ -503,7 +504,7 @@ export function itemsToLink(
 
 type Num = number | string | null;
 export type ProjectCostInput = {
-  contracts: { id: string; number: string; client_id: string; status: string }[];
+  contracts: { id: string; number: string; client_id: string; status: string; title?: string | null }[];
   clients: { id: string; name: string }[];
   moves: { contract_id: string | null; quantity: Num; unit_cost: Num }[];
   /** vat_in_cost: whether its VAT was part of the cost when it was recorded (the database's decision, kept) */
@@ -566,7 +567,7 @@ export function projectCostRows(d: ProjectCostInput) {
     const commission = rewards.get(c.id) ?? 0;
     const recovered = d.vatRecovered?.get(c.id) ?? 0;
     return {
-      id: c.id, number: c.number, client: names.get(c.client_id) ?? "—", status: c.status,
+      id: c.id, number: c.number, client: projectLabel(names.get(c.client_id) ?? "—", c.title), status: c.status,
       estimated: d.estimates.get(c.id) ?? null, materials: r(mat), expenses: r(exp), subcontractors: r(sub), petty: r(pet),
       materialsActual: r(mat + exp + pet - recovered),
       actual: r(mat + exp + pet - recovered + sub + maintenance + (labour ?? 0) + commission), pending: r(pending.get(c.id) ?? 0),
