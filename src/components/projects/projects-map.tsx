@@ -1,5 +1,6 @@
 "use client";
 import { List, MapPin } from "lucide-react";
+import { projectLabel } from "@/lib/project-label";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -41,7 +42,7 @@ export function ProjectsMapView({ projects, base = "", canSetSite }: { projects:
           className="h-[60vh] min-h-80"
           label={t("projectsMapLabel")}
           openLabel={t("openProject")}
-          pins={pins.map((p) => ({ id: p.id, lat: p.site.lat, lng: p.site.lng, tone: p.late ? ("late" as const) : ("project" as const), label: `${p.client} · ${ltr(p.number)} · ${fmt.percent(p.progress / 100, 0)}`, href: `${base}/projects/${p.number}` }))}
+          pins={pins.map((p) => ({ id: p.id, lat: p.site.lat, lng: p.site.lng, tone: p.late ? ("late" as const) : ("project" as const), label: `${projectLabel(p.client, p.title)} · ${ltr(p.number)} · ${fmt.percent(p.progress / 100, 0)}`, href: `${base}/projects/${p.number}` }))}
         />
       )}
       {missing.length > 0 && (
@@ -52,7 +53,7 @@ export function ProjectsMapView({ projects, base = "", canSetSite }: { projects:
             {missing.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-1.5 last:border-0">
                 <Link href={`${base}/projects/${p.number}`} className="hover:text-primary hover:underline">
-                  {p.client} · <DocNo>{p.number}</DocNo>
+                  {projectLabel(p.client, p.title)} · <DocNo>{p.number}</DocNo>
                 </Link>
                 {canSetSite && (
                   <Link href={`${base}/projects/${p.number}`} className="text-[13px] font-semibold text-primary hover:underline">

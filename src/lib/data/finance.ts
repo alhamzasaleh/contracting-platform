@@ -1,4 +1,5 @@
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { autoConfirmStages } from "@/lib/background";
 import { getTranslations } from "next-intl/server";
 import { can, type SessionContext } from "@/lib/auth/session";
@@ -19,7 +20,7 @@ const n = (v: unknown) => Number(v ?? 0);
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** «client · project» where a client may have several projects (lines that name one project) */
-const withProject = (client: string, title: string | null | undefined) => (title ? `${client} · ${title}` : client);
+const withProject = projectLabel;
 
 export type PaymentRow = {
   /** project = the project's name (a client with two projects shows two lines) */
@@ -268,7 +269,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   // money owed back to clients after a signed measurement (not paid back yet) — paid now
   const refunds = measureRows.filter((m) => !m.refunded_at).reduce((s, m) => s + n(m.credit_amount), 0);
   if (refunds > 0.005) outflows.push({ date: today, amount: r2(refunds), label: "refund", kind: "refund" });
-  const inflows: Flow[] = rows.filter((r) => r.outstanding > 0).map((r) => ({ date: r.expected, amount: r.outstanding, label: `${r.client} · ${r.label}`, kind: "client" }));
+  const inflows: Flow[] = rows.filter((r) => r.outstanding > 0).map((r) => ({ date: r.expected, amount: r.outstanding, label: `${withProject(r.client, r.project)} · ${r.label}`, kind: "client" }));
   // bank and box today: the typed balances + every amount recorded after their own days
   const position = cashPosition(
     {

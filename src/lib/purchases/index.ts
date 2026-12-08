@@ -3,6 +3,7 @@
  * returns), totals, review flags and estimated-vs-actual cost status.
  */
 import { z } from "zod";
+import { projectLabel } from "@/lib/project-label";
 import { choiceOrNull, refOrNull, textOrNull, wireChoice, wireRef, wireText, wireSize, wireYesNo, yesNoOrNull } from "@/lib/ai-wire";
 import { projectHref } from "@/lib/finance";
 
@@ -503,7 +504,7 @@ export function itemsToLink(
 
 type Num = number | string | null;
 export type ProjectCostInput = {
-  contracts: { id: string; number: string; client_id: string; status: string }[];
+  contracts: { id: string; number: string; client_id: string; status: string; title?: string | null }[];
   clients: { id: string; name: string }[];
   moves: { contract_id: string | null; quantity: Num; unit_cost: Num }[];
   /** vat_in_cost: whether its VAT was part of the cost when it was recorded (the database's decision, kept) */
@@ -566,7 +567,7 @@ export function projectCostRows(d: ProjectCostInput) {
     const commission = rewards.get(c.id) ?? 0;
     const recovered = d.vatRecovered?.get(c.id) ?? 0;
     return {
-      id: c.id, number: c.number, client: names.get(c.client_id) ?? "—", status: c.status,
+      id: c.id, number: c.number, client: projectLabel(names.get(c.client_id) ?? "—", c.title), status: c.status,
       estimated: d.estimates.get(c.id) ?? null, materials: r(mat), expenses: r(exp), subcontractors: r(sub), petty: r(pet),
       materialsActual: r(mat + exp + pet - recovered),
       actual: r(mat + exp + pet - recovered + sub + maintenance + (labour ?? 0) + commission), pending: r(pending.get(c.id) ?? 0),
@@ -784,7 +785,7 @@ export function applyInvoiceToRows(
   items: { id: string; name: string; unit: string }[],
   next: () => number,
   /** per invoice line, the AI's checked suggestion (`checkInvoiceSuggestions`) — an exact name match wins over it */
-  suggestions: readonly ({ item_id: string | null; product_id: string | null; confidence: "high" | "medium"; otherOption?: true } | null)[] = [],
+  suggestions: readonly ({ item_id: string | null; product_id: string | null; confidence: "high" | "medium"; otherOption?: true; unit?: "pack" } | null)[] = [],
 ): PurchaseRow[] {
   const unclearAt = (i: number) => unclear.some((u) => u.startsWith(`lines[${i}]`));
   const exact = (l: (typeof lines)[number]) => items.find((it) => it.name === l.description);
@@ -800,12 +801,15 @@ export function applyInvoiceToRows(
   };
   /** refused for another gauge / width / thickness than ours: its own line, flagged, never a ready line by name */
   const otherOption = (l: (typeof lines)[number], i: number) => !exact(l) && !!suggestions[i]?.otherOption;
+  /** the unit the line is counted in: a named pail is a pack (checked by `checkInvoiceSuggestions`), else as read */
+  const unitOf = (l: (typeof lines)[number], i: number) => (!exact(l) && suggestions[i]?.unit) || l.unit;
   const fresh = (l: (typeof lines)[number], i: number, doubt = false): PurchaseRow => {
     const match = exact(l);
     const ai = aiPick(l, i);
-    const unit = ai?.item?.unit ?? (l.unit || "pcs");
+    const read = unitOf(l, i) || "pcs";
+    const unit = ai?.item?.unit ?? read;
     return {
-      key: next(), kind: "material", item: match?.id ?? ai?.item?.id ?? "new", newName: l.description, newUnit: l.unit || "pcs", general: true,
+      key: next(), kind: "material", item: match?.id ?? ai?.item?.id ?? "new", newName: l.description, newUnit: read, general: true,
       description: l.description, colour: "", quantity: String(l.quantity), unit, unit_price: String(l.unit_price),
       ...(ai ? { ai: ai.confidence, ...(ai.item ? {} : { product: ai.product }) } : {}),
       unclear: doubt || unclearAt(i) || otherOption(l, i), include: true, fromInvoice: true,
@@ -828,7 +832,9 @@ export function applyInvoiceToRows(
       : ai?.product ? free.filter((r) => r.suggested?.product === ai.product) : [];
     // the AI named another item than every ready line → never fill one of them by name instead (its own line)
     const byName = byItem.length ? byItem : ai || otherOption(l, i) ? [] : free.filter((r) => sameName(r.description, l.description));
-    const fit = byName.filter((r) => sameUnit(r.unit, l.unit));
+    // the AI's item decided the match → its unit is the line's (a pail read as «حبة» is that item's pack)
+    const lineUnit = byAi && ai?.item && byItem.length ? ai.item.unit : unitOf(l, i);
+    const fit = byName.filter((r) => sameUnit(r.unit, lineUnit));
     if (fit.length === 1) {
       const t = fit[0];
       // filled because of the AI's pick → it carries the mark (the owner confirms it like any suggestion)

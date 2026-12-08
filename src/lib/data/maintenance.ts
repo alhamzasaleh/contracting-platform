@@ -1,5 +1,6 @@
 import "server-only";
 import { can, type SessionContext } from "@/lib/auth/session";
+import { projectLabel } from "@/lib/project-label";
 import type { MaintenanceStatus } from "@/lib/supabase/database.types";
 import { once, rows } from "@/lib/data/query";
 import { loadStaffNames } from "@/lib/data/staff";
@@ -40,7 +41,14 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   });
   const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }] = await Promise.all([
     rowsP,
-    supabase.rpc("contract_warranties", { p_org: orgId }),
+    supabase.rpc("contract_warranties", { p_org: orgId }).then(async (r) => {
+      // the project's name next to the client (one client, several projects)
+      const list = r.data ?? [];
+      const nums = list.map((w) => w.number);
+      const titles = nums.length ? await rows(supabase.from("contracts").select("number, title").eq("organization_id", orgId).in("number", nums)) : [];
+      const title = new Map(titles.map((t) => [t.number, t.title]));
+      return { data: list.map((w) => ({ ...w, client_name: projectLabel(w.client_name, title.get(w.number)) })) };
+    }),
     contractsP,
     contractsP.then((cs) => {
       const clientIds = [...new Set(cs.map((c) => c.client_id))];

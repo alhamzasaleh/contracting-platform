@@ -1,4 +1,5 @@
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { Brand } from "@/lib/supabase/database.types";
 import { portalLogo } from "@/lib/portal";
@@ -14,7 +15,7 @@ import type { DocOrg } from "@/components/subcontractors/documents";
  * It holds no costs, client prices, margins, client phones or IDs.
  */
 export type SubPortalAgreement = {
-  id: string; contract: string; client: string; city: string | null; district: string | null; scope: string; basis: "lump" | "per_m2"; rate: number;
+  id: string; contract: string; client: string; title?: string | null; city: string | null; district: string | null; scope: string; basis: "lump" | "per_m2"; rate: number;
   quantity_m2: number | null; schedule: "weekly" | "progress"; status: "active" | "closed"; created_at: string;
   work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null }[];
   payments: { number: string; paid_on: string; amount: number; method: string }[];
@@ -44,7 +45,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   const raw = data as unknown as (Omit<SubPortalData, "statement" | "org"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null } }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
   const agreements = (raw.agreements ?? []).map((g) => ({
-    ...g, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
+    ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
     work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
     payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount) })),
   }));
@@ -76,6 +77,6 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
   return {
     brand,
     org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
-    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount) }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: raw.agreement },
+    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount) }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
   };
 }

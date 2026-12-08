@@ -48,7 +48,7 @@ export const SAMPLE_PARTNER_PAGE: MarketerPortalData = {
   deals: [
     { client: "أبو فهد العتيبي", service: "gypsum", since: "2026-11-28", survey: { date: "2026-12-03", done: false } },
     { client: "م. سارة القحطاني", service: "interior", since: "2026-11-18", survey: { date: "2026-11-20", done: true }, offer: { date: "2026-11-24", status: "issued" }, reward: { kind: "expected", min: 1840, max: 1840 } },
-    { client: "شركة البناء المتقن", service: "gypsum", since: "2026-11-10", survey: { date: "2026-11-12", done: true }, offer: { date: "2026-11-15", status: "issued", decision: "changes_requested", decided_at: "2026-11-17" }, reward: { kind: "expected", min: 1280, max: 1640 } },
+    { client: "شركة البناء المتقن · برج الأعمال", service: "gypsum", since: "2026-11-10", survey: { date: "2026-11-12", done: true }, offer: { date: "2026-11-15", status: "issued", decision: "changes_requested", decided_at: "2026-11-17" }, reward: { kind: "expected", min: 1280, max: 1640 } },
     {
       client: "فيلا الياسمين", service: "gypsum", since: "2026-11-02", survey: { date: "2026-11-04", done: true },
       offer: { date: "2026-11-06", status: "accepted", decision: "accepted", decided_at: "2026-11-08" },
@@ -61,7 +61,7 @@ export const SAMPLE_PARTNER_PAGE: MarketerPortalData = {
       contract: { number: "C-2026-002", status: "accepted", accepted_at: "2026-10-13" }, work: { started_at: "2026-10-20", progress: 100 }, handover_at: "2026-11-14",
       reward: { kind: "contract", amount: 1450, paid_amount: 1450, status: "paid", vouchers: [{ number: "PV-2026-001", paid_on: "2026-11-16", amount: 1450 }] },
     },
-    { client: "عبدالله الشهري", service: "interior", since: "2026-10-01", survey: { date: "2026-10-03", done: true }, offer: { date: "2026-10-06", status: "rejected", decision: "rejected", decided_at: "2026-10-12" } },
+    { client: "شركة البناء المتقن · مستودعات الشمال", service: "interior", since: "2026-10-01", survey: { date: "2026-10-03", done: true }, offer: { date: "2026-10-06", status: "rejected", decision: "rejected", decided_at: "2026-10-12" } },
   ],
 };
 

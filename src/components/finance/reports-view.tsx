@@ -1,5 +1,6 @@
 "use client";
 import { AlertTriangle, Banknote, Send } from "lucide-react";
+import { projectLabel } from "@/lib/project-label";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -157,7 +158,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                   <TransferProofs
                     proofs={proofsFor(proofs, p.id)}
                     left={p.outstanding}
-                    description={`${p.client} · ${p.label}`}
+                    description={`${projectLabel(p.client, p.project)} · ${p.label}`}
                     today={f.today}
                     canDecide={f.canManage}
                     actions={actions?.transfer}
@@ -191,7 +192,7 @@ function ExpectedDate({ id, value, save }: { id: string; value: string; save: Re
 function PayDialog({ p, today, onClose, record, recordProof }: { p: PaymentRow; today: string; onClose: () => void; record?: ReportActions["record"]; recordProof?: ReportActions["recordProof"] }) {
   return (
     <RecordPaymentDialog
-      description={`${p.client} · ${p.label}`}
+      description={`${projectLabel(p.client, p.project)} · ${p.label}`}
       outstanding={p.outstanding}
       today={today}
       onClose={onClose}

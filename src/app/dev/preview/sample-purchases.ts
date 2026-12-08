@@ -2,8 +2,8 @@ import { SAMPLE_SUPPLIER_COMPARISON } from "./sample-supplier-prices";
 import type { InventoryData, ProjectCost, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
 
 const projects = [
-  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن", status: "accepted" },
-  { id: "k1", number: "C-2026-004", client: "أبو محمد العتيبي", status: "sent" },
+  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", status: "accepted" },
+  { id: "k1", number: "C-2026-004", client: "أبو محمد العتيبي · فيلا النرجس", status: "sent" },
 ];
 const items = [
   { id: "i1", name: "لوح جبس عادي 12.5 مم", unit: "board", is_general: true },

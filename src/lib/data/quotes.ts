@@ -1,5 +1,6 @@
 import { roomFromRow } from "@/lib/survey/shape";
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { loadShareLink, type ShareLinkState } from "./share-link";
 import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
 import { compareSuppliers } from "@/lib/data/supplier-prices";
@@ -286,7 +287,7 @@ export async function loadQuotesWaiting(session: SessionContext): Promise<QuoteW
   const orgId = session.organization.id;
   const { data: qs } = await supabase
     .from("quotes")
-    .select("id, number, status, client_id, client_decision, client_decided_at")
+    .select("id, number, status, client_id, client_decision, client_decided_at, title")
     .eq("organization_id", orgId)
     .in("client_decision", ["accepted", "changes_requested"])
     .order("client_decided_at")
@@ -299,6 +300,6 @@ export async function loadQuotesWaiting(session: SessionContext): Promise<QuoteW
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const withContract = new Set(contracts.map((c) => c.quote_id));
   return quotesWaiting(qs.map((q) => ({
-    number: q.number, client: name.get(q.client_id) ?? "—", decision: q.client_decision ?? null, decided_at: q.client_decided_at ?? null, status: q.status, hasContract: withContract.has(q.id),
+    number: q.number, client: projectLabel(name.get(q.client_id) ?? "—", q.title), decision: q.client_decision ?? null, decided_at: q.client_decided_at ?? null, status: q.status, hasContract: withContract.has(q.id),
   })));
 }

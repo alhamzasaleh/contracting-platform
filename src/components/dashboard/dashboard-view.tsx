@@ -123,7 +123,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
             {data.upcomingSurveys.slice(0, 8).map((s) => (
               <li key={s.number} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-border px-4 py-3 text-[14px]">
                 <Link href={`${base}/clients/${s.client.number}/surveys/${s.number}`} className="min-w-0 hover:text-primary hover:underline">
-                  <span className="font-bold">{s.client.name}</span> · <DocNo>{s.number}</DocNo>
+                  <span className="font-bold">{s.client.name}</span>{s.title && <span data-testid="survey-project"> · {s.title}</span>} · <DocNo>{s.number}</DocNo>
                 </Link>
                 <span className="flex flex-wrap items-center gap-3 text-[13px]">
                   <span className="text-muted-foreground">
