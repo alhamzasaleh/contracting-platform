@@ -168,10 +168,13 @@ export type PriceOffer = {
 
 const num = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 
+/** one rule for «this text names that pack size» (invoice matching and the invoice prices card): within 2 % (18.9 ≈ 18.93) */
+export const sameSize = (read: number, size: number) => size > 0 && Math.abs(read - size) <= size * 0.02;
+
 /** the pack whose size the line's text names (18 لتر, 4L, 20 كجم…) — only when exactly one matches */
 function packFromText(text: string, packs: readonly { id: string; size: number }[]): string | null {
   const nums = [...num(text).matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) => Number(m[1].replace(",", ".")));
-  const hits = packs.filter((k) => nums.includes(k.size));
+  const hits = packs.filter((k) => nums.some((n) => sameSize(n, k.size)));
   return hits.length === 1 ? hits[0].id : null;
 }
 

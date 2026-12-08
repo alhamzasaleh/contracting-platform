@@ -5,7 +5,7 @@
  * the form shows it marked for the owner to confirm. Pure, no I/O.
  */
 import { brandWords, manyInOne, namesTrade, numbersIn } from "@/lib/catalogue/supplier-quote";
-import { lineUnitKind, packsForUnit } from "@/lib/catalogue/price-analysis";
+import { lineUnitKind, packsForUnit, sameSize } from "@/lib/catalogue/price-analysis";
 import { nameKey, sameUnit } from "@/lib/purchases";
 
 export type InvoiceStockRef = { id: string; name: string; unit: string; product_id: string | null };
@@ -29,6 +29,8 @@ export type InvoiceSuggestion = {
   confidence: "high" | "medium";
   /** the AI's pick was refused only because the line names another gauge / width / thickness: the line stays apart, never filled by name */
   otherOption?: true;
+  /** a piece line naming one of the product's pail sizes: counted in packs (3 pails, not 3 pieces) */
+  unit?: "pack";
 } | null;
 type ReadSpecs = { gauge_mm?: number; width_mm?: number; thickness_mm?: number };
 type AiLine = { description: string; unit: string | null; stock_ref?: number | null; catalogue_ref?: number | null; match_confidence?: "high" | "medium" | "low" | null; specs?: ReadSpecs | null };
@@ -92,13 +94,25 @@ function lineOtherBrand(description: string, p: InvoiceProductRef | undefined, p
  * linked to nothing). Only products sold by measure (L / kg); never a carton / box of several.
  */
 const MEASURE_UNITS = new Set(["l", "kg"]);
-function namesPail(l: { unit: string | null; description: string }, p: InvoiceProductRef | undefined): boolean {
-  if (!p || !MEASURE_UNITS.has(nameKey(p.unit ?? "")) || !p.packs.length) return false;
-  if (lineUnitKind(l.unit ?? undefined) === null || (l.unit?.trim() && lineUnitKind(l.unit) !== "piece")) return false;
-  if (manyInOne(l.unit, l.description)) return false;
-  const nums = numbersIn(l.description);
-  return p.packs.some((size) => nums.some((n) => Math.abs(n - size) <= size * 0.02));
+const digits = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+/** only sizes written with their measure (16.20L, 3.6 لتر, 20KG) — a code or a bare number never counts */
+const measuredSizes = (text: string) =>
+  [...digits(text).matchAll(/(\d+(?:\.\d+)?)\s*(?:ltrs?|lt|litres?|liters?|لتر|l|kgs?|كجم|كغ|كيلو(?:جرام)?)(?![a-z\u0600-\u06ff])/gi)].map((m) => Number(m[1]));
+/** a carton / box of several pails: 4X3.6L, 3.6L x4, CTN, 4PCS, كرتون… */
+const SEVERAL = /(?<![a-z])[x×*]\s*\d|\d\s*[x×*]|\b(?:ctns?|cartons?|box(?:es)?|pcs|pieces)\b|\d\s*(?:pcs|pc)\b|كرتون|حبات|قطع|علب/i;
+function namesPail(l: { unit: string | null; description: string }, p: InvoiceProductRef | undefined): number | null {
+  if (!p || !MEASURE_UNITS.has(nameKey(p.unit ?? "")) || !p.packs.length) return null;
+  if (lineUnitKind(l.unit ?? undefined) === null || (l.unit?.trim() && lineUnitKind(l.unit) !== "piece")) return null;
+  if (manyInOne(l.unit, l.description) || SEVERAL.test(digits(l.description))) return null;
+  const sizes = measuredSizes(l.description);
+  if (!sizes.length) return null;
+  // every size written must be that one pail (25 كجم on our 20 kg bag is another bag)
+  const size = p.packs.find((k) => sizes.every((n) => sameSize(n, k)));
+  return size ?? null;
 }
+/** a stock item counted in pails is that pail size: the product's only pack, or its name says the size («فينوماستك (18)») */
+const itemOfSize = (item: InvoiceStockRef, p: InvoiceProductRef, size: number) =>
+  sameUnit(item.unit, PACK) && (p.packs.length === 1 || numbersIn(item.name).some((n) => sameSize(n, size)));
 const PACK = "pack";
 
 /** a line in this unit can be of this product: same unit, or a pack / piece of it (one bar, one sheet, a pail) */
@@ -143,13 +157,14 @@ export function checkInvoiceSuggestions(
     const itProduct = it?.product_id ? product.get(it.product_id) : undefined;
     // a line without a unit never takes the stock item's (1000 screws would become 1000 boxes)
     // a pail named on a piece line: the item counted in pails takes it (3 pails, not 3 pieces)
-    const pail = namesPail(l, itProduct) && sameUnit(it?.unit ?? "", PACK);
+    const pailSize = namesPail(l, itProduct);
+    const pail = !!it && !!itProduct && pailSize != null && itemOfSize(it, itProduct, pailSize);
     if (it && ((l.unit?.trim() && sameUnit(it.unit, l.unit)) || pail) && !otherBrand(l.description, itProduct)) {
       // a stock item of another option (our 0.5 omega for a 0.6 line) is never that item
       if (itProduct ? specsFit(itProduct, l.specs, all) : true) {
         // an item whose product isn't known (none linked, or no catalogue.view) can't be checked against the specs read: the owner confirms it
         const unsure = !itProduct && !!l.specs;
-        return { item_id: it.id, product_id: it.product_id, confidence: unsure ? "medium" : conf };
+        return { item_id: it.id, product_id: it.product_id, confidence: unsure ? "medium" : conf, ...(pail ? { unit: PACK } : {}) };
       }
     }
     let p = at(o.products, l.catalogue_ref) ?? (itProduct && !specsFit(itProduct, l.specs, all) ? itProduct : null);
@@ -159,11 +174,14 @@ export function checkInvoiceSuggestions(
       if (!p) return { item_id: null, product_id: null, confidence: conf, otherOption: true };
     }
     const pailOf = namesPail(l, p ?? undefined);
-    if (p && (unitFits(l.unit, p) || pailOf) && !otherBrand(l.description, p)) {
+    if (p && (unitFits(l.unit, p) || pailOf != null) && !otherBrand(l.description, p)) {
       // its stock item only when exactly one fits (two colours / pack sizes: a new item linked to the product)
-      const unit = pailOf ? PACK : l.unit;
-      const own = unit?.trim() ? o.items.filter((x) => x.product_id === p.id && sameUnit(x.unit, unit)) : [];
-      return { item_id: own.length === 1 ? own[0].id : null, product_id: p.id, confidence: conf };
+      const own =
+        pailOf != null
+          ? o.items.filter((x) => x.product_id === p.id && itemOfSize(x, p, pailOf))
+          : l.unit?.trim() ? o.items.filter((x) => x.product_id === p.id && sameUnit(x.unit, l.unit)) : [];
+      // a pail: counted in packs (a new stock item too), never pieces of a product sold by the litre
+      return { item_id: own.length === 1 ? own[0].id : null, product_id: p.id, confidence: conf, ...(pailOf != null ? { unit: PACK } : {}) };
     }
     return null;
   });

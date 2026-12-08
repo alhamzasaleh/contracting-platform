@@ -285,9 +285,9 @@ describe("a piece line naming its pail size (owner, Dec 2026: Al-Jazeera invoice
   const desc = "ماكس برايمر 16.20L WHITE BASE MAX PRIMER -WHITE BASE- 16.20L (11007148)";
   for (const unit of ["pcs", "حبة", null]) {
     it(`unit ${JSON.stringify(unit)} → our pail stock item and its product`, () => {
-      expect(checkInvoiceSuggestions([{ description: desc, unit, stock_ref: 0, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toEqual({ item_id: "s-max", product_id: "aj", confidence: "high" });
+      expect(checkInvoiceSuggestions([{ description: desc, unit, stock_ref: 0, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toEqual({ item_id: "s-max", product_id: "aj", confidence: "high", unit: "pack" });
       // the catalogue pick alone finds the product's pail item too
-      expect(checkInvoiceSuggestions([{ description: desc, unit, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toEqual({ item_id: "s-max", product_id: "aj", confidence: "high" });
+      expect(checkInvoiceSuggestions([{ description: desc, unit, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toEqual({ item_id: "s-max", product_id: "aj", confidence: "high", unit: "pack" });
     });
   }
   it("another pail size, or no size named → still refused (the owner picks)", () => {
@@ -302,5 +302,69 @@ describe("a piece line naming its pail size (owner, Dec 2026: Al-Jazeera invoice
     const s = checkInvoiceSuggestions([{ description: desc, unit: "pcs", stock_ref: 0, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc);
     const out = applyInvoiceToRows([], [{ description: desc, quantity: 3, unit: "pcs", unit_price: 113.4 }], [], items, () => 1, s);
     expect(out[0]).toMatchObject({ item: "s-max", unit: "pack", quantity: "3" });
+  });
+});
+
+describe("review: a named pail is that pail only", () => {
+  const products: InvoiceProductRef[] = [
+    { id: "fen", groupId: "g", line: "دهان داخلي", brand: "جوتن Jotun", tradeName: "FENOMASTIC", unit: "L", packs: [18, 4], specs: {} },
+    { id: "max", groupId: "g2", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", tradeName: "MAX PRIMER", unit: "L", packs: [3.6], specs: {} },
+    { id: "put", groupId: "g3", line: "معجون", brand: null, unit: "kg", packs: [20], specs: {} },
+  ];
+  const run = (description: string, items: InvoiceStockRef[], refs: { stock_ref?: number; catalogue_ref?: number }) =>
+    checkInvoiceSuggestions([{ description, unit: "pcs", match_confidence: "high", ...refs }], { items, products })[0];
+  it("another size of the same product: never its 18 L item", () => {
+    const items: InvoiceStockRef[] = [{ id: "s18", name: "فينوماستك (18)", unit: "pack", product_id: "fen" }];
+    expect(run("FENOMASTIC 4L", items, { stock_ref: 0 })).toBeNull();
+    expect(run("FENOMASTIC 4L", items, { catalogue_ref: 0 })).toEqual({ item_id: null, product_id: "fen", confidence: "high", unit: "pack" });
+    expect(run("FENOMASTIC 18L", items, { stock_ref: 0 })).toEqual({ item_id: "s18", product_id: "fen", confidence: "high", unit: "pack" });
+    // an item whose name doesn't say its size, of a product with several: not taken
+    expect(run("FENOMASTIC 18L", [{ id: "sx", name: "فينوماستك", unit: "pack", product_id: "fen" }], { stock_ref: 0 })).toBeNull();
+  });
+  it("a carton of several pails is never one pail", () => {
+    const items: InvoiceStockRef[] = [{ id: "sm", name: "ماكس", unit: "pack", product_id: "max" }];
+    for (const d of ["MAX PRIMER 4X3.6L", "CTN 4*3.6L", "MAX PRIMER 3.6L x4", "MAX PRIMER 3.6L (CTN/4)", "MAX PRIMER 3.6L 4PCS", "كرتون ماكس 3.6 لتر"]) expect(run(d, items, { stock_ref: 0 }), d).toBeNull();
+    expect(run("MAX PRIMER 3.6 لتر", items, { stock_ref: 0 })).toMatchObject({ item_id: "sm" });
+  });
+  it("only sizes written with their measure count — a code never does", () => {
+    const items: InvoiceStockRef[] = [{ id: "sp", name: "معجون", unit: "pack", product_id: "put" }];
+    expect(run("معجون 25 كجم كود 20", items, { stock_ref: 0 })).toBeNull();
+    expect(run("PUTTY 25KG ITEM 0020", items, { stock_ref: 0 })).toBeNull();
+    expect(run("PUTTY ITEM 20", items, { stock_ref: 0 })).toBeNull();
+    expect(run("PUTTY 20KG", items, { stock_ref: 0 })).toMatchObject({ item_id: "sp" });
+  });
+  it("with a bill of quantities: the pail fills its ready line (no «outside the list»)", () => {
+    const items: InvoiceStockRef[] = [{ id: "sm", name: "ماكس", unit: "pack", product_id: "max" }];
+    const s = checkInvoiceSuggestions([{ description: "MAX PRIMER 3.6L", unit: "pcs", stock_ref: 0, match_confidence: "high" }], { items, products });
+    const ready: PurchaseRow = { key: 1, kind: "material", item: "sm", newName: "", newUnit: "pack", general: true, description: "أساس خارجي (3.6)", colour: "", quantity: "3", unit: "pack", unit_price: "100", include: true, suggested: { item: "sm", product: "max" } };
+    let k = 10;
+    const out = applyInvoiceToRows([ready], [{ description: "MAX PRIMER 3.6L", quantity: 3, unit: "pcs", unit_price: 113 }], [], items, () => ++k, s);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ key: 1, include: true, filled: true, quantity: "3" });
+  });
+});
+
+describe("review: a first pail bought makes a pack item, never pieces", () => {
+  it("no stock item yet: the new line is counted in packs", () => {
+    const products: InvoiceProductRef[] = [{ id: "max", groupId: "g2", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", tradeName: "MAX PRIMER", unit: "L", packs: [16.2], specs: {} }];
+    const s = checkInvoiceSuggestions([{ description: "MAX PRIMER 16.20L", unit: "pcs", catalogue_ref: 0, match_confidence: "high" }], { items: [], products });
+    expect(s[0]).toEqual({ item_id: null, product_id: "max", confidence: "high", unit: "pack" });
+    let k = 0;
+    const out = applyInvoiceToRows([], [{ description: "MAX PRIMER 16.20L", quantity: 3, unit: "pcs", unit_price: 113 }], [], [], () => ++k, s);
+    expect(out[0]).toMatchObject({ item: "new", unit: "pack", newUnit: "pack", product: "max", quantity: "3" });
+  });
+});
+
+describe("owner, Dec 2026: invoice SN26_0361_02588 on C-2026-004 (3 × MAX PRIMER 16.2 L in the bill of quantities)", () => {
+  it("the «حبة» line fills the project's ready primer line", () => {
+    const products: InvoiceProductRef[] = [{ id: "aj", groupId: "g", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", tradeName: "MAX PRIMER", unit: "L", packs: [16.2], specs: {} }];
+    const items: InvoiceStockRef[] = [{ id: "s-max", name: "اساس ماكس برايمر", unit: "pack", product_id: "aj" }];
+    const line = { description: "ماكس برايمر 16.20L WHITE BASE MAX PRIMER -WHITE BASE- 16.20L (11007148)", quantity: 3, unit: "حبة", unit_price: 130.41 };
+    const s = checkInvoiceSuggestions([{ description: line.description, unit: line.unit, stock_ref: 0, catalogue_ref: 0, match_confidence: "high" }], { items, products });
+    const ready: PurchaseRow = { key: 1, kind: "material", item: "s-max", newName: "", newUnit: "pack", general: true, description: "أساس خارجي — الجزيرة Al-Jazeera (16.2)", colour: "", quantity: "3", unit: "pack", unit_price: "130.41", include: true, suggested: { item: "s-max", product: "aj" } };
+    let k = 10;
+    const out = applyInvoiceToRows([ready], [line], [], items, () => ++k, s);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ key: 1, include: true, filled: true, quantity: "3", unit: "pack" });
   });
 });
