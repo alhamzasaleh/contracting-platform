@@ -1,7 +1,7 @@
 import type { PettyCashData, SubcontractorsData } from "@/lib/data/subcontractors";
 
 const projects = [
-  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن" },
+  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال" },
   { id: "k2", number: "C-2026-005", client: "فيلا الياسمين" },
 ];
 

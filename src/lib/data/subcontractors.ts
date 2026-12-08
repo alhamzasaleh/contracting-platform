@@ -162,7 +162,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const [{ data: work }, { data: pays }, { data: cons }] = await Promise.all([
     ids.length ? supabase.from("subcontractor_work").select("agreement_id, work_date, quantity_m2, percent, amount, note").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
     ids.length ? supabase.from("subcontractor_payments").select("agreement_id, number, paid_on, amount, method").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
-    cids.length ? supabase.from("contracts").select("id, number, client_id, title").in("id", cids) : Promise.resolve({ data: [] as { id: string; number: string; client_id: string; title: string | null }[] }),
+    cids.length ? supabase.from("contracts").select("id, number, client_id").in("id", cids) : Promise.resolve({ data: [] as { id: string; number: string; client_id: string }[] }),
   ]);
   const clientIds = [...new Set((cons ?? []).map((c) => c.client_id))];
   const { data: clients } = clientIds.length ? await supabase.from("clients").select("id, name").in("id", clientIds) : { data: [] as { id: string; name: string }[] };
@@ -170,7 +170,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const cname = new Map((clients ?? []).map((c) => [c.id, c.name]));
   const refs = (ags ?? []).map((g) => {
     const c = con.get(g.contract_id);
-    return { id: g.id, contract: c?.number ?? "—", client: projectLabel((c && cname.get(c.client_id)) ?? "—", c?.title), scope: g.scope };
+    return { id: g.id, contract: c?.number ?? "—", client: (c && cname.get(c.client_id)) ?? "—", scope: g.scope };
   });
   const w = (work ?? []).map((x) => ({ ...x, amount: n(x.amount), quantity_m2: x.quantity_m2 == null ? null : n(x.quantity_m2), percent: x.percent == null ? null : n(x.percent) }));
   const p = (pays ?? []).map((x) => ({ ...x, amount: n(x.amount) }));
@@ -201,12 +201,12 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const { data: g } = await supabase.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope").eq("id", p.agreement_id).maybeSingle();
   const [{ data: s }, { data: c }] = await Promise.all([
     g ? supabase.from("subcontractors").select("number, name, iban").eq("id", g.subcontractor_id).maybeSingle() : Promise.resolve({ data: null }),
-    g ? supabase.from("contracts").select("number, client_id, title").eq("id", g.contract_id).maybeSingle() : Promise.resolve({ data: null }),
+    g ? supabase.from("contracts").select("number, client_id").eq("id", g.contract_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const { data: cl } = c ? await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle() : { data: null };
   return {
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note },
     sub: { number: s?.number ?? "—", name: s?.name ?? "—", iban: s?.iban ?? null },
-    agreement: { contract: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), scope: g?.scope ?? "" },
+    agreement: { contract: c?.number ?? "—", client: cl?.name ?? "—", scope: g?.scope ?? "" },
   };
 }

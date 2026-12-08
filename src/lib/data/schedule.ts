@@ -1,5 +1,6 @@
 import "server-only";
 import { can, type SessionContext } from "@/lib/auth/session";
+import { projectLabel } from "@/lib/project-label";
 import type { ServiceKind } from "@/lib/pricing";
 import { addDays, projectDates, type Entry, type TeamInfo } from "@/lib/schedule";
 import type { ContractStatus } from "@/lib/supabase/database.types";
@@ -51,7 +52,7 @@ export async function loadSchedule(session: SessionContext): Promise<ScheduleDat
       .map((c) => {
         const days = c.duration_days + (extra.get(c.id) ?? 0);
         const { lastWorkDay, delivery } = projectDates(c.start_date, days);
-        return { id: c.id, number: c.number, client: (clientName.get(c.client_id) ?? "—") + (c.title ? ` · ${c.title}` : ""), service: c.service, status: c.status, start: c.start_date, days, end: lastWorkDay, delivery };
+        return { id: c.id, number: c.number, client: projectLabel(clientName.get(c.client_id) ?? "—", c.title), service: c.service, status: c.status, start: c.start_date, days, end: lastWorkDay, delivery };
       })
       .filter((p) => p.end >= since),
     canManage: can(session, "schedule.manage"),

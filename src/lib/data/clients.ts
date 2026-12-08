@@ -232,7 +232,7 @@ export async function loadUpcomingSurveys(session: SessionContext, today: string
   const end = new Date(`${today}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + 14);
   const surveys = await rows(
-    supabase.from("surveys").select("id, number, visit_date, visit_time, latitude, longitude, totals, client_id").eq("organization_id", orgId)
+    supabase.from("surveys").select("id, number, title, visit_date, visit_time, latitude, longitude, totals, client_id").eq("organization_id", orgId)
       .gte("visit_date", today).lte("visit_date", end.toISOString().slice(0, 10)).order("visit_date").limit(50),
   );
   if (!surveys.length) return [];
@@ -249,7 +249,7 @@ export async function loadUpcomingSurveys(session: SessionContext, today: string
       const c = byId.get(s.client_id);
       const totals = s.totals && typeof s.totals === "object" ? Object.keys(s.totals as object).length : 0;
       return {
-        number: s.number, visit_date: s.visit_date, visit_time: s.visit_time ?? null, latitude: s.latitude ?? null, longitude: s.longitude ?? null,
+        number: s.number, title: s.title ?? null, visit_date: s.visit_date, visit_time: s.visit_time ?? null, latitude: s.latitude ?? null, longitude: s.longitude ?? null,
         done: done.has(s.id) || totals > 0,
         client: c ? { number: c.number, name: c.name, latitude: c.latitude ?? null, longitude: c.longitude ?? null, location_url: c.location_url } : null,
       };
