@@ -152,6 +152,15 @@ export function ageing(items: { requested_at: string | null; outstanding: number
   return b;
 }
 
+/**
+ * A project's revenue before VAT: the contract value without its VAT + accepted additional works
+ * (before VAT) + the quantity settlement the client signed (measurement sheets). One rule for
+ * /reports, the home and the cost card.
+ */
+export function projectRevenue(p: { total: number; vat: number | null | undefined; addenda: number; measured: number }): number {
+  return r2(p.total - (p.vat ?? 0) + p.addenda + p.measured);
+}
+
 /** Expected vs actual profit of a project (revenue excl. VAT). */
 export function projectProfit(revenue: number, estimatedCost: number | null, actualCost: number) {
   const expected = estimatedCost == null ? null : r2(revenue - estimatedCost);

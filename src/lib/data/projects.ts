@@ -130,7 +130,7 @@ export type ProjectDetail = {
   /** planned start, delivery (incl. accepted addenda days) and the warranty end once handed over */
   dates?: { start: string; delivery: string; extraDays: number; warrantyEnd: string | null };
   /** estimated materials vs actual materials, and the full actual cost (costs.view) — details on /purchases/costs */
-  cost?: { estimated: number | null; materials: number; actual: number; reward?: ContractCommission } | null;
+  cost?: { estimated: number | null; materials: number; actual: number; reward?: ContractCommission; revenue?: number | null } | null;
   /** the team priced on the quote (G1) — pre-selected when opening the schedule */
   bookTeam?: string | null;
   /** open maintenance requests on this project */
@@ -190,7 +190,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     supabase.from("addenda").select("id, number, title, total, payment_status, extra_days, paid_amount").eq("contract_id", c.id).eq("status", "accepted").order("created_at"),
     supabase.from("maintenance_requests").select("id", { count: "exact", head: true }).eq("contract_id", c.id).in("status", ["open", "in_progress", "resolved"]),
     // this project's costs only (filtered in the database; the same figures as the costs page)
-    can(session, "costs.view") ? loadProjectCosts(session, c.id) : Promise.resolve(null),
+    can(session, "costs.view") ? loadProjectCosts(session, c.id, { revenue: true }) : Promise.resolve(null),
     // the database's own warranty end (handover + warranty months)
     loadWarrantyEnd(session, c.id),
     // G1: the team priced on the quote, pre-selected when booking
@@ -251,7 +251,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // delivery: the same date as the contract page (start + duration + accepted addenda days)
     dates: { start: c.start_date, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays, warrantyEnd },
     // the estimate covers materials only: compare it with actual materials; the full actual apart
-    cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward } : null,
+    cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null } : null,
     bookTeam,
     openMaintenance: openMaintenance ?? 0,
     canSchedule: can(session, "schedule.view"),

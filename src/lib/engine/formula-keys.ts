@@ -28,6 +28,7 @@ export const FORMULA_KEYS: Record<string, string> = {
   "trough m × rate": "lTrough",
   "shadow m × rate": "lShadow",
   "count × supply & install price": "hatch",
+  "area × quantity per m² → cheapest packs": "extra",
   "ceiling m² × extra layers × rate": "lLayerCeil",
   "partition faces × extra layers × rate": "lLayerPart",
   "area × coats ÷ (coverage per pack ÷ pack size × surface factor) × (1 + waste) → cheapest packs": "paint",

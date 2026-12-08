@@ -804,7 +804,14 @@
     "sqCrLabel": "Unified no. (CR)",
     "sqCrBad": "The unified number is 10 digits",
     "sqAddressLabel": "Address",
-    "sqAddressBad": "Too short — write the district or street"
+    "sqAddressBad": "Too short — write the district or street",
+    "templateMaterials": "Service materials",
+    "templateMaterialsHint": "The materials this service is priced with (pricing template). Edit them in Pricing.",
+    "templateMaterialsDefault": "No template saved for this service yet — these are the defaults. Pick the materials in Pricing and press “Save these choices as template”.",
+    "editInPricing": "Edit materials in Pricing",
+    "templateStepOff": "Not used",
+    "templateExtra": "Material added from purchases",
+    "extraPerM2": "{qty} {unit} per m²"
   },
   "units": {
     "m2": "m²",
@@ -1010,7 +1017,9 @@
     "stageNotesOpen": "A client's remark on a stage that would be removed is still open — answer it first",
     "reportRequired": "Write the report for the client first",
     "stageNotComplete": "A stage is handed over only at 100% — send a report at the current progress instead",
-    "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)"
+    "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)",
+    "extraNoProduct": "The line isn't linked to a catalogue product — link it first so the template can price it",
+    "extraNoRate": "Couldn't work out the quantity per m² from this line (unclear unit or pack, or the quote has no area) — enter the quantity in the material's own unit"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1529,7 +1538,11 @@
     "thickness": "Board thickness",
     "thicknessMm": "{n} mm",
     "thicknessAny": "Any thickness",
-    "problem_thickness": "«{product}» comes in more than one thickness — pick the client's board thickness"
+    "problem_thickness": "«{product}» comes in more than one thickness — pick the client's board thickness",
+    "extrasTitle": "Materials added from purchases",
+    "extraGone": "Material removed from the catalogue",
+    "extraRemove": "Remove",
+    "extraUnit": "{unit} per m²"
   },
   "clients": {
     "contracts": "Contracts & projects",
@@ -2088,7 +2101,8 @@
     "extUnit": "Area × subcontractor rate per m²",
     "extLump": "Subcontractor lump sum split by area",
     "insulation": "Partition area",
-    "missing": "No complete product for this line (needs pack size, coverage and price)"
+    "missing": "No complete product for this line (needs pack size, coverage and price)",
+    "extra": "area × quantity per m² → cheapest packs"
   },
   "inputs": {
     "grid": "Grid spacing",
@@ -2752,7 +2766,12 @@
     "payRead_cash": "The invoice says it was paid in cash — «Paid now» from the cash box is selected. If it was paid from a staff member's petty cash, switch it off and record it there.",
     "payRead_bank": "The invoice says it was paid (card / transfer) — «Paid now» from the bank is selected; please confirm.",
     "payRead_paid": "The invoice says it was paid but not how — switch «Paid now» on and choose where it was paid from.",
-    "payRead_credit": "The invoice is on credit — «Paid now» isn't selected."
+    "payRead_credit": "The invoice is on credit — «Paid now» isn't selected.",
+    "contractValue": "Contract value before VAT",
+    "actualProfit": "Actual profit",
+    "actualLoss": "Actual loss",
+    "addToTemplate": "Add to the service template",
+    "addedToTemplate": "Added to the service template — included in new quotes"
   },
   "projects": {
     "startDate": "Start",

@@ -7,7 +7,7 @@ const projects = [
 ];
 const items = [
   { id: "i1", name: "لوح جبس عادي 12.5 مم", unit: "board", is_general: true },
-  { id: "i2", name: "مسامير ألواح (علبة 1000)", unit: "box", is_general: true },
+  { id: "i2", name: "مسامير ألواح (علبة 1000)", unit: "box", is_general: true, product_id: "pr3" },
   { id: "i3", name: "دهان جوتن — لون العميل (بيج)", unit: "pail", is_general: false },
 ];
 
@@ -73,6 +73,6 @@ export const SAMPLE_INVENTORY: InventoryData = {
 };
 
 export const SAMPLE_COSTS: ProjectCost[] = [
-  { ...projects[0], estimated: 11800, materials: 11950, expenses: 900, subcontractors: 4200, petty: 0, materialsActual: 12400, actual: 22390, vatRecovered: 450, pending: 7245, labour: 3240, maintenance: 250, commission: 2300 },
-  { ...projects[1], estimated: 7200, materials: 4100, expenses: 0, subcontractors: 0, petty: 0, materialsActual: 4100, actual: 4100, pending: 0, labour: 0 },
+  { ...projects[0], estimated: 11800, materials: 11950, expenses: 900, subcontractors: 4200, petty: 0, materialsActual: 12400, actual: 22390, vatRecovered: 450, pending: 7245, labour: 3240, maintenance: 250, commission: 2300, revenue: 31500 },
+  { ...projects[1], estimated: 7200, materials: 4100, expenses: 0, subcontractors: 0, petty: 0, materialsActual: 4100, actual: 4100, pending: 0, labour: 0, revenue: 3800 },
 ];

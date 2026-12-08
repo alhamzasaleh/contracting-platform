@@ -15,6 +15,8 @@ import {
   computeExterior,
   computeGypsum,
   computeInterior,
+  GENERIC_DEFAULT_BRAND,
+  optimisePacks,
   priceProject,
   type CatalogueData,
   type CatalogueProduct,
@@ -23,6 +25,8 @@ import {
   type Line,
   type PriceSummary,
 } from "@/lib/engine";
+
+import { unitKey } from "@/lib/purchases";
 
 /** margin % + partner reward % at or above this can't be issued (the price would be ≥ 10 × the cost). */
 export const MAX_MARGIN_AND_REWARD = 90;
@@ -118,7 +122,14 @@ export type Selection = {
   marginPercent: number | null;
   /** Risk reserve on cost (null = the template / A.6 default, 5 %). */
   contingencyPercent?: number | null;
+  /**
+   * Materials outside the steps, added from a purchase («أضفها لقالب الخدمة», owner, Dec 2026):
+   * a catalogue product (brand row) and how much of it (in its own unit) per m² of the job.
+   */
+  extras?: TemplateExtra[];
 };
+
+export type TemplateExtra = { productId: string; perM2: number };
 
 export type Quantities = {
   // gypsum
@@ -292,6 +303,7 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
     labour: template?.labour ?? { source: "rates" },
     marginPercent: template?.marginPercent ?? null,
     contingencyPercent: template?.contingencyPercent ?? null,
+    extras: template?.extras ?? [],
   };
 }
 
@@ -483,7 +495,10 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   // labour priced with template rates instead of what was chosen can't be issued (it would be a guess)
   if (note) problems.push({ step: "labour", role: "labour", reason: "labour" });
   // Supply only: no labour.
-  const withLabour = o.projectType === "supply" ? { ...applied.result, lines: applied.result.lines.filter((l) => l.group !== "labour") } : applied.result;
+  const withLabour = o.projectType === "supply" ? { ...applied.result, lines: applied.result.lines.filter((l) => l.group !== "labour") } : { ...applied.result };
+
+  // template extras: bought on the whole job area in their own packs (labour only: the client supplies)
+  if (o.projectType !== "labour" && sel.extras?.length) withLabour.lines = [...withLabour.lines, ...extraLines(sel.extras, withLabour, c, problems)];
 
   const marginPercent = Math.min(95, sel.marginPercent ?? cfg.commercial.targetMarginPercent);
   const commissionPercent = extra?.commissionPercent ?? 0;
@@ -499,6 +514,50 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
     commissionPercent,
   });
   return { result: withLabour, price, steps, problems, labourNote: note };
+}
+
+/** The template's extra materials as material lines (shared between the work types by area). */
+function extraLines(extras: TemplateExtra[], r: EngineResult, c: CatalogueData, problems: PricingOutcome["problems"]): Line[] {
+  const areas = Object.entries(r.areas).filter(([, a]) => a > 0);
+  const total = areas.reduce((s, [, a]) => s + a, 0);
+  if (total <= 0) return [];
+  const workType = [...areas].sort((a, b) => b[1] - a[1])[0][0];
+  const allocation = areas.length > 1 ? Object.fromEntries(areas.map(([k, a]) => [k, a / total])) : undefined;
+  const out: Line[] = [];
+  extras.forEach((x, i) => {
+    const p = c.products.find((k) => k.id === x.productId);
+    if (!p) return void problems.push({ step: "extras", role: `extra_${i}`, reason: "no_product" });
+    const packs = p.packs.flatMap((k) => (k.price != null && k.size > 0 ? [{ size: k.size, price: k.price }] : []));
+    if (!packs.length) return void problems.push({ step: "extras", role: `extra_${i}`, reason: "no_price", product: p.name });
+    const need = total * x.perM2;
+    const best = optimisePacks(need, packs);
+    const qty = best.packs.reduce((s, k) => s + k.count, 0);
+    out.push({
+      key: `extra_${p.id}`, group: "material",
+      label: p.brand && p.brand !== GENERIC_DEFAULT_BRAND ? `${p.name} — ${p.brand}` : p.name,
+      productId: p.id, need: Math.round(need * 1000) / 1000, needUnit: p.unit,
+      purchase: { kind: "packs", packs: best.packs, volume: best.volume, leftover: best.leftover },
+      qty, unit: "pack", unitPrice: best.packs.length === 1 ? best.packs[0].price : 0, cost: best.cost,
+      formula: "area × quantity per m² → cheapest packs", inputs: { area: Math.round(total * 100) / 100, perM2: x.perM2 },
+      workType, allocation,
+    });
+  });
+  return out;
+}
+
+/**
+ * Quantity per m² of a material bought for a project (its purchase line), in the product's own
+ * unit — null when it can't be told (a pack of a product sold in several sizes, another unit).
+ */
+export function extraPerM2(p: { quantity: number; unit: string; packs: number[]; productUnit: string; area: number }): number | null {
+  if (!(p.quantity > 0) || !(p.area > 0)) return null;
+  const u = unitKey(p.unit);
+  const own = unitKey(p.productUnit);
+  let units: number | null = null;
+  if (u === own || (["pcs", "bar", "sheet"].includes(u) && own === "pcs")) units = p.quantity * (u === own || p.packs.length !== 1 ? 1 : p.packs[0]);
+  else if (["pack", "box", "roll", "bag", "bar", "sheet", "pcs"].includes(u) && p.packs.length === 1) units = p.quantity * p.packs[0];
+  if (units == null) return null;
+  return Math.round((units / p.area) * 10000) / 10000;
 }
 
 function applyLabour(sel: Selection, r: EngineResult, ctx: PricingContext, rates: Record<string, number>): { result: EngineResult; note: string | null } {
@@ -553,4 +612,47 @@ export function freezeFraming(q: Quantities, outcome: PricingOutcome): Quantitie
   if (!framing || !q.gypsumRooms?.length) return q;
   const dir = new Map(framing.rooms.map((r) => [r.id, r.cAlong]));
   return { ...q, framing, gypsumRooms: q.gypsumRooms.map((r) => ({ ...r, cAlong: dir.get(r.id) ?? r.cAlong })) };
+}
+
+/** Service codes → pricing kinds (the three priced services). */
+export const SERVICE_KIND_OF: Record<string, ServiceKind> = { gypsum: "gypsum", "interior-paint": "interior", "exterior-paint": "exterior" };
+
+export type TemplateMaterial = {
+  key: string;
+  /** the product line's name (null for a brand-only step: metal, fixings) */
+  product: string | null;
+  brand: string | null;
+  coats: Record<string, number>;
+  /** part of the price (a toggle switched off, or every coat at 0, = not used) */
+  on: boolean;
+  /** a material added from a purchase: its quantity per m² in its own unit */
+  extra?: { perM2: number; unit: string };
+};
+
+/**
+ * The materials a service is priced with: each step of its pricing template (the saved one, else
+ * the defaults the pricing screen starts from) — the service page shows them (owner, Dec 2026).
+ */
+export function templateMaterials(kind: ServiceKind, c: CatalogueData, template?: Partial<Selection> | null): TemplateMaterial[] {
+  const sel = defaultSelection(kind, c, template);
+  return STEPS[kind]
+    .filter((s) => !s.when || s.when(sel.options))
+    .map((s) => {
+      const ch = sel.steps[s.key];
+      const coats = ch?.coats ?? {};
+      const coated = !s.coats?.length || Object.values(coats).some((n) => n > 0);
+      return {
+        key: s.key,
+        product: s.brandOnly ? null : (stepLines(c, s).find((l) => l.lineId === ch?.lineId)?.name ?? null),
+        brand: ch?.brand ?? null,
+        coats,
+        on: !!ch?.on && coated && (s.brandOnly || !!ch?.lineId),
+      };
+    })
+    .concat(
+      (sel.extras ?? []).map((x, i) => {
+        const p = c.products.find((k) => k.id === x.productId);
+        return { key: `extra_${i}`, product: p?.name ?? null, brand: p?.brand ?? null, coats: {}, on: !!p, extra: { perM2: x.perM2, unit: p?.unit ?? "" } };
+      }),
+    );
 }

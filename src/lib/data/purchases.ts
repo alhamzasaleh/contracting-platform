@@ -5,6 +5,7 @@ import { loadPackOffers, remainingComparison } from "@/lib/data/supplier-prices"
 import { notFound } from "next/navigation";
 import { aiConfigured } from "@/lib/ai/invoice";
 import { can, type SessionContext } from "@/lib/auth/session";
+import { projectRevenue } from "@/lib/finance";
 import type { Line } from "@/lib/engine";
 import { linesFromPurchaseList, markBought, projectBought, projectCostRows, purchaseCharge, stockBalances, type ListLine, type PurchaseCharge } from "@/lib/purchases";
 import type { PurchaseItem } from "@/lib/quotes";
@@ -387,6 +388,8 @@ export type ProjectCost = ProjectRef & {
   commission?: number;
   /** purchase VAT recovered in closed quarters that had been carried as this project's cost (taken off) */
   vatRecovered?: number;
+  /** accepted contracts only, finance.view: revenue before VAT (the same rule as /reports) — the card's actual profit */
+  revenue?: number | null;
 };
 
 /**
@@ -394,12 +397,12 @@ export type ProjectCost = ProjectRef & {
  * `only` = one contract id (the project page): every query is filtered to it in the database —
  * each project's figures are computed on their own, so the result for it is the same.
  */
-export async function loadProjectCosts(session: SessionContext, only?: string): Promise<ProjectCost[]> {
+export async function loadProjectCosts(session: SessionContext, only?: string, opts: { revenue?: boolean } = {}): Promise<ProjectCost[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const seeCosts = can(session, "costs.view");
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
-  let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version").eq("organization_id", orgId).neq("status", "cancelled");
+  let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version, total").eq("organization_id", orgId).neq("status", "cancelled");
   let movesQ = supabase.from("inventory_movements").select("contract_id, quantity, unit_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let purchasesQ = supabase.from("purchases").select("id, number, contract_id, status, total, subtotal, vat, supplier_vat, invoice_date, recorded_at, vat_in_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let agreementsQ = supabase.from("subcontractor_agreements").select("id, contract_id").eq("organization_id", orgId);
@@ -464,10 +467,35 @@ export async function loadProjectCosts(session: SessionContext, only?: string): 
     supabase.rpc("project_vat_recovered", { p_org: orgId }),
   ]);
   if (vatErr) throw vatErr;
+  const revenue = opts.revenue && can(session, "finance.view") ? await loadRevenue(supabase, orgId, contractsP) : null;
   const vatRecovered = new Map(((vatRows ?? []) as { contract_id: string; amount: number }[]).map((v) => [v.contract_id, Number(v.amount)]));
   return projectCostRows({
     contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: subWork ?? [], agreements: subAgreements ?? [],
     petty: petty ?? [], repairs: repairs ?? [], labour: labourRows ?? null, expenseLines: expenseLines ?? [], estimates, vatRegistered: !!session.organization.vat_number, vatRecovered,
     commissions: rewards ?? [],
-  });
+  }).map((r) => (revenue ? { ...r, revenue: revenue.get(r.id) ?? null } : r));
+}
+
+/** Revenue before VAT of the accepted contracts (projectRevenue — the same figures as /reports). */
+async function loadRevenue(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, contractsP: PromiseLike<{ data: { id: string; status: string; quote_id: string; quote_version: number; total: number }[] | null }>) {
+  const accepted = ((await contractsP).data ?? []).filter((c) => c.status === "accepted");
+  if (!accepted.length) return new Map<string, number>();
+  const ids = accepted.map((c) => c.id);
+  const [versions, addenda, measures] = await Promise.all([
+    supabase.from("quote_versions").select("quote_id, version, client_view").in("quote_id", accepted.map((c) => c.quote_id)),
+    supabase.from("addenda").select("contract_id, amount").in("contract_id", ids).eq("status", "accepted"),
+    supabase.from("contract_measurements").select("contract_id, diff_subtotal").in("contract_id", ids).eq("status", "approved"),
+  ]);
+  for (const r of [versions, addenda, measures]) if (r.error) throw r.error;
+  const sum = (rows: { contract_id: string }[], f: (x: never) => number) => {
+    const m = new Map<string, number>();
+    for (const x of rows) m.set(x.contract_id, (m.get(x.contract_id) ?? 0) + f(x as never));
+    return m;
+  };
+  const ad = sum(addenda.data ?? [], (x: { amount: number }) => n(x.amount));
+  const ms = sum(measures.data ?? [], (x: { diff_subtotal: number }) => n(x.diff_subtotal));
+  return new Map(accepted.map((c) => {
+    const view = (versions.data ?? []).find((v) => v.quote_id === c.quote_id && v.version === c.quote_version)?.client_view as { vat?: number } | undefined;
+    return [c.id, projectRevenue({ total: n(c.total), vat: n(view?.vat), addenda: ad.get(c.id) ?? 0, measured: ms.get(c.id) ?? 0 })];
+  }));
 }

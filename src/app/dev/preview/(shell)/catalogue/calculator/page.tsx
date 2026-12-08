@@ -25,6 +25,9 @@ const SAMPLE_CTX = {
   vatPercent: 0,
 };
 
+// a material added to the exterior template from a purchase («أضفها لقالب الخدمة»)
+const EXTRA = SAMPLE_CTX.catalogue.products.find((p) => p.role === "masking_tape") ?? SAMPLE_CTX.catalogue.products[0];
+
 export default function P() {
-  return <PricingView ctx={SAMPLE_CTX} templates={{}} canManage canSeeCrewCost />;
+  return <PricingView ctx={SAMPLE_CTX} templates={{ exterior: { extras: [{ productId: EXTRA.id, perM2: 0.05 }] } }} canManage canSeeCrewCost />;
 }
