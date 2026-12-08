@@ -1,7 +1,7 @@
 "use server";
 
 import { clientIdNumber } from "@/lib/validation/national-id";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import { runBackground } from "@/lib/background";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 import { readTransferReceipt, type TransferMedia } from "@/lib/ai/transfer";
+import { transferFile, transferFileExt } from "@/lib/transfer-file";
 import { asRead, pdfPages, prefillFromRead, transferFlags, transferSendSchema, type TransferRead } from "@/lib/transfers";
 
 /**
@@ -357,24 +358,8 @@ export async function answerMeasurementPortal(input: unknown): Promise<ActionRes
 // The client uploads the bank's receipt for a payment asked for. «read» fills his form (AI); «send»
 // stores the file and the receipt for finance to confirm — it never records the money by itself.
 
-const MAX_RECEIPT = 4 * 1024 * 1024;
-
-/** the file's own bytes decide its type (never the name or the browser's claim) */
-function receiptType(b: Uint8Array): TransferMedia | null {
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
-  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
-  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d) return "application/pdf";
-  return null;
-}
-
-async function receiptFile(fd: FormData): Promise<{ ok: true; bytes: Uint8Array; type: TransferMedia; hash: string } | { ok: false; error: string }> {
-  const f = fd.get("file");
-  if (!(f instanceof File) || f.size === 0) return { ok: false, error: "invalid" };
-  if (f.size > MAX_RECEIPT) return { ok: false, error: "fileTooLarge" };
-  const bytes = new Uint8Array(await f.arrayBuffer());
-  const type = receiptType(bytes);
-  if (!type) return { ok: false, error: "fileType" };
-  return { ok: true, bytes, type, hash: createHash("sha256").update(bytes).digest("hex") };
+async function receiptFile(fd: FormData) {
+  return transferFile(fd.get("file"));
 }
 
 type TransferContext = { org_id: string; contract_id: string; iban: string | null; due: { target: string; amount: number }[]; pending: number; allow_read: boolean; read: unknown };
@@ -437,7 +422,7 @@ export async function sendTransferPortal(fd: FormData): Promise<ActionResult> {
   // the reading made when he chose the file (else read now; no reading is itself a flag)
   const read = await readOnce(v.number, v.token, file, ctx);
   const flags = transferFlags(read, { amount: v.amount, date: v.date, reference: v.reference }, ctx.iban);
-  const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : "jpg";
+  const ext = transferFileExt(file.type);
   const path = `${ctx.org_id}/${ctx.contract_id}/${randomUUID()}.${ext}`;
   const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
   if (up.error) {

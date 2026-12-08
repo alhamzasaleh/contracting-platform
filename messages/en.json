@@ -329,7 +329,7 @@
       "service_requests": "Website request",
       "booking_settings": "Booking settings",
       "services": "Services",
-      "transfer_proofs": "Client transfer receipt",
+      "transfer_proofs": "Transfer receipt / proof",
       "wa_threads": "WhatsApp conversation",
       "wa_messages": "WhatsApp message",
       "input_vat_periods": "Purchase VAT recovered",
@@ -3199,6 +3199,11 @@
     "teamIdleOf": "{allocated} charged to projects of {monthly} (cost of the month's work days so far)",
     "profitNoteHidden": "Actual cost = materials, expenses, petty cash and subcontractors earned so far. In-house labour is hidden because it is built from salaries (needs the HR permission).",
     "overOutstanding": "More than what is left on this payment — not accepted",
+    "proofLabel": "Transfer proof",
+    "proofHint": "A photo or PDF from the bank — kept with the payment",
+    "proofPick": "Attach transfer proof",
+    "proofChange": "Change file",
+    "proofRemove": "Remove",
     "rewardsTitle": "Success partner rewards due",
     "rewardsDue": "{n, plural, =0 {nothing due now} one {# reward} other {# rewards}} · expected later {expected}",
     "out_reward": "Success partner rewards",
@@ -4475,6 +4480,7 @@
     "flag_other_currency": "Not in riyals",
     "flag_duplicate_file": "Same file as an earlier receipt",
     "confirmedLine": "Client's receipt: {amount} on {date} — recorded from it {at}",
+    "staffLine": "Transfer proof: {amount} on {date} — recorded with the payment {at}",
     "closedLine": "Client's receipt: {amount} on {date} — closed {at}, the money was recorded already"
   },
   "waAuto": {

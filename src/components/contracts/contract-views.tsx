@@ -288,6 +288,7 @@ export function ContractView({
   termsSave,
   requestPayment,
   recordPayment,
+  recordProof,
   refundMeasurement,
   transferActions,
   hasTransferAccount,
@@ -309,6 +310,8 @@ export function ContractView({
   requestPayment?: (i: { payment_id: string }) => Promise<ActionResult>;
   /** a payment received (finance.manage) — the same action as /reports */
   recordPayment?: (i: RecordInput) => Promise<ActionResult>;
+  /** a transfer recorded with the bank's proof attached (finance.manage) */
+  recordProof?: (fd: FormData) => Promise<ActionResult>;
   /** money owed back to the client after a measurement (finance.manage) */
   refundMeasurement?: MeasurementActions["refund"];
   /** transfer receipts the client sent from his page (finance.manage confirms / rejects) */
@@ -573,9 +576,9 @@ export function ContractView({
         </p>
       )}
 
-      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} transfer={transferActions} orgName={org.name} />
+      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
       {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
-      <AddendaSection detail={detail} actions={addendaActions} base={base} />
+      <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
       <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
@@ -685,7 +688,7 @@ type RecordInput = { payment_id: string; paid_on: string; amount: number; method
  * left (finance.view), «طلب الدفعة» for one no stage will request (quotes.manage / finance.manage)
  * and «تسجيل استلام» (finance.manage) — the same rules as /reports.
  */
-function ContractPayments({ detail, request, record, transfer, orgName }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
+function ContractPayments({ detail, request, record, recordProof, transfer, orgName }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; recordProof?: (fd: FormData) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
   const t = useTranslations("contract");
   const tf = useTranslations("finance");
   const tp = useTranslations("projects");
@@ -766,6 +769,7 @@ function ContractPayments({ detail, request, record, transfer, orgName }: { deta
           today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
           onClose={() => setPaying(null)}
           submit={record && ((v) => record({ payment_id: paying.id, ...v }))}
+          proof={{ target: paying.id, submit: recordProof }}
         />
       )}
     </section>

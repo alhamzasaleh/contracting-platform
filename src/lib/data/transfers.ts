@@ -13,7 +13,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 export async function loadTransferProofs(supabase: Supabase, orgId: string, contractId?: string): Promise<TransferProofItem[]> {
   let q = supabase
     .from("transfer_proofs")
-    .select("id, payment_id, addendum_id, amount, transfer_date, reference, flags, status, reject_reason, created_at, decided_at, recorded, file_type, ai")
+    .select("id, payment_id, addendum_id, amount, transfer_date, reference, flags, status, reject_reason, created_at, decided_at, recorded, file_type, ai, by_staff")
     .eq("organization_id", orgId)
     // waiting, and those rejected this week (the client is told from the owner's WhatsApp)
     // confirmed ones keep the client's file reachable: all of one contract's, the last 30 days' on the collections page
@@ -40,6 +40,7 @@ export async function loadTransferProofs(supabase: Supabase, orgId: string, cont
       decided_at: t.decided_at,
       recorded: t.recorded,
       file_type: t.file_type,
+      by_staff: t.by_staff === true,
       read: ai ? { amount: ai.amount ?? null, date: ai.date ?? null, reference: ai.reference ?? null, beneficiary_iban: ai.beneficiary_iban ?? null, beneficiary_name: ai.beneficiary_name ?? null } : null,
     };
   });

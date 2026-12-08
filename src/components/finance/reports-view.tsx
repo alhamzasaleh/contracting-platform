@@ -25,6 +25,8 @@ import type { InputVatData } from "@/lib/data/input-vat";
 
 export type ReportActions = {
   record: (i: Record<string, unknown>) => Promise<ActionResult>;
+  /** a transfer recorded with the bank's proof attached */
+  recordProof?: (fd: FormData) => Promise<ActionResult>;
   expected: (i: Record<string, unknown>) => Promise<ActionResult>;
   /** ask the client for a payment no stage confirmation will request (material supply, custom, stage not on the project) */
   request?: (i: Record<string, unknown>) => Promise<ActionResult>;
@@ -167,7 +169,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
           </ul>
         </section>
       ))}
-      {paying && <PayDialog p={paying} today={f.today} onClose={() => setPaying(null)} record={actions?.record} />}
+      {paying && <PayDialog p={paying} today={f.today} onClose={() => setPaying(null)} record={actions?.record} recordProof={actions?.recordProof} />}
     </div>
   );
 }
@@ -186,7 +188,7 @@ function ExpectedDate({ id, value, save }: { id: string; value: string; save: Re
   );
 }
 
-function PayDialog({ p, today, onClose, record }: { p: PaymentRow; today: string; onClose: () => void; record?: ReportActions["record"] }) {
+function PayDialog({ p, today, onClose, record, recordProof }: { p: PaymentRow; today: string; onClose: () => void; record?: ReportActions["record"]; recordProof?: ReportActions["recordProof"] }) {
   return (
     <RecordPaymentDialog
       description={`${p.client} · ${p.label}`}
@@ -194,6 +196,7 @@ function PayDialog({ p, today, onClose, record }: { p: PaymentRow; today: string
       today={today}
       onClose={onClose}
       submit={record && ((v) => record({ payment_id: p.id, ...v }))}
+      proof={{ target: p.id, submit: recordProof }}
     />
   );
 }

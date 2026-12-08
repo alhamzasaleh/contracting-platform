@@ -991,6 +991,7 @@ export type TransferProofRow = {
   client_user_agent: string | null;
   created_at: string;
   created_by: string | null;
+  by_staff: boolean;
 };
 export type ServiceRequestRow = {
   id: string; organization_id: string; number: string; name: string; phone: string; city: string; district: string | null; services: string[];
@@ -1178,6 +1179,7 @@ export type Database = {
       approve_payroll_run: { Args: { p_run: string }; Returns: undefined };
       mark_payroll_paid: { Args: { p_run: string; p_paid_on: string }; Returns: undefined };
       record_client_payment: { Args: { p_payment: string; p_paid_on: string; p_amount: number; p_method: string; p_reference: string | null }; Returns: string };
+      record_payment_with_proof: { Args: { p_target: string; p_paid_on: string; p_amount: number; p_reference: string | null; p_path: string; p_type: string; p_hash: string }; Returns: string };
       save_contract_schedule: {
         Args: { p_contract: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };
         Returns: undefined;

@@ -260,3 +260,63 @@ describe("finance is told, and reminded", () => {
     await expectDenied(as({ userId: owner }, (q) => q("select public.run_transfer_reminders()")));
   });
 });
+
+describe("staff attach the transfer proof when recording the money (owner, Dec 2026)", () => {
+  const obj = (c: Ctx, ext = "jpg") => asAdmin(async (q) => {
+    const name = path(c, ext);
+    await q("insert into storage.buckets (id, name, public) values ('transfer-proofs','transfer-proofs',false) on conflict do nothing");
+    await q("insert into storage.objects (bucket_id, name) values ('transfer-proofs', $1)", [name]);
+    return name;
+  });
+  const record = (user: string, target: string, file: string, o: Partial<{ amount: number; ref: string | null; type: string; hash: string }> = {}) =>
+    as({ userId: user }, (q) =>
+      q<{ r: string }>("select public.record_payment_with_proof($1, current_date, $2, $3, $4, $5, $6) as r", [target, o.amount ?? 4000, o.ref === undefined ? "BANK-77" : o.ref, file, o.type ?? "image/jpeg", o.hash ?? hash(file)]),
+    ).then((r) => r.rows[0].r);
+
+  it("records the money and keeps the file as a confirmed receipt of that payment", async () => {
+    const c = await acceptedContract("x");
+    const file = await obj(c);
+    await record(fin, c.payment, file);
+    const p = await asAdmin((q) => q<{ status: string; paid_amount: string; paid_method: string }>("select status, paid_amount, paid_method from public.contract_payments where id = $1", [c.payment])).then((r) => r.rows[0]);
+    expect(p.status).toBe("paid");
+    expect(Number(p.paid_amount)).toBe(4000);
+    expect(p.paid_method).toBe("transfer");
+    const t = await asAdmin((q) => q<{ status: string; recorded: boolean; created_by: string; file_path: string; payment_id: string; by_staff: boolean }>("select status, recorded, created_by, file_path, payment_id, by_staff from public.transfer_proofs where file_path = $1", [file])).then((r) => r.rows[0]);
+    expect(t).toMatchObject({ status: "confirmed", recorded: true, created_by: fin, payment_id: c.payment, by_staff: true });
+    // staff's own proof never shows among the client's receipts on his page
+    expect((await bank(c, "x")).proofs).toEqual([]);
+    // a receipt voucher like any recorded money
+    const rv = await asAdmin((q) => q<{ n: string }>("select count(*)::text as n from public.client_receipts where payment_id = $1", [c.payment])).then((r) => r.rows[0].n);
+    expect(rv).toBe("1");
+  });
+
+  it("refuses a file of another contract, one not uploaded, a reused one, and a viewer", async () => {
+    const c = await acceptedContract("t");
+    const other = await acceptedContract("u");
+    const theirs = await obj(other);
+    await expectDenied(record(fin, c.payment, theirs), /invalid proof file/);
+    await expectDenied(record(fin, c.payment, path(c)), /invalid proof file/);
+    await expectDenied(record(fin, c.payment, await obj(c), { type: "application/pdf" }), /invalid proof file/);
+    await expectDenied(record(viewer, c.payment, await obj(c)), /not allowed/);
+    const used = await obj(c);
+    await record(fin, c.payment, used, { amount: 1000 });
+    await expectDenied(record(fin, c.payment, used, { amount: 1000, ref: "X2" }), /invalid proof file/);
+  });
+
+  it("a refused amount records nothing and keeps no receipt", async () => {
+    const c = await acceptedContract("v");
+    const file = await obj(c);
+    await expectDenied(record(fin, c.payment, file, { amount: 999999 }), /more than|exceed|over/i);
+    const n = await asAdmin((q) => q<{ n: string }>("select count(*)::text as n from public.transfer_proofs where file_path = $1", [file])).then((r) => r.rows[0].n);
+    expect(n).toBe("0");
+  });
+
+  it("the same file or bank reference twice is flagged", async () => {
+    const c = await acceptedContract("y");
+    await record(fin, c.payment, await obj(c), { amount: 1000, hash: hash("same"), ref: "REF-9" });
+    const second = await obj(c);
+    await record(fin, c.payment, second, { amount: 1000, hash: hash("same"), ref: "ref 9" });
+    const f = await asAdmin((q) => q<{ flags: string[] }>("select flags from public.transfer_proofs where file_path = $1", [second])).then((r) => r.rows[0].flags.sort());
+    expect(f).toEqual(["duplicate_file", "duplicate_reference"]);
+  });
+});
