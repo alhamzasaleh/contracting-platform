@@ -112,7 +112,7 @@ export async function flushPush(limit = 30): Promise<void> {
         if (!n || !mine.length) return done(d.id, { status: "failed", attempts: d.attempts + 1, last_error: "no device" });
         const sent = await sendTo(mine, {
           title: await titleFor(n.organization_id),
-          body: whatsappText(n.kind as NotificationKind, await paramsWithProject(admin, n.organization_id, n.kind, (n.params ?? {}) as Record<string, unknown>)),
+          body: whatsappText(n.kind as NotificationKind, await paramsWithProject(admin, d.notification_id, (n.params ?? {}) as Record<string, unknown>)),
           url: safeUrl(n.link),
           tag: d.notification_id,
         });

@@ -131,7 +131,7 @@ export function useNotificationText() {
   return (n: NotificationItem): string => {
     const p = n.params;
     const s = (k: string) => (p[k] == null ? "" : String(p[k]));
-    const withProject = (no: string) => (typeof p.project === "string" && p.project.trim() ? `${ltr(no)} · ${p.project.trim()}` : ltr(no));
+    const withProject = (no: string) => (typeof p.project === "string" && p.project.trim() ? `${ltr(no)} · \u2068${p.project.trim()}\u2069` : ltr(no));
     const number = n.kind === "maintenance_request" ? ltr(s("number")) : withProject(s("number"));
     switch (n.kind) {
       case "approval":
