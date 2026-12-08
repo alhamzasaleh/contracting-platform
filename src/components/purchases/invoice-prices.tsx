@@ -120,7 +120,7 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
           );
         })}
       </ul>
-      {open.length === 0 && data.rows.every((r) => r.applied || same(r)) && data.rows.some(same) && <p className="text-[13px] text-muted-foreground">{t("invPricesNothing")}</p>}
+      {open.length === 0 && data.rows.every(same) && <p className="text-[13px] text-muted-foreground">{t("invPricesNothing")}</p>}
       {open.length > 0 && (
         <div className="flex flex-wrap justify-end">
           <Button
