@@ -1240,6 +1240,7 @@ export type Database = {
       schedule_roster: { Args: { p_org: string }; Returns: { id: string; full_name: string; job_title: string | null }[] };
       notification_feed: { Args: { p_org: string; p_limit?: number }; Returns: { id: string; kind: string; params: Json; link: string | null; read_at: string | null; created_at: string; project: string | null; unread: number }[] };
       notification_project_of: { Args: { p_id: string }; Returns: string | null };
+      client_message_project: { Args: { p_id: string }; Returns: Json | null };
       staff_employee_names: { Args: { p_org: string }; Returns: { user_id: string; full_name: string; job_title: string | null }[] };
       portal_view: { Args: { p_number: string; p_token: string }; Returns: Json };
       portal_accept: { Args: { p_number: string; p_token: string; p_name: string; p_signature: string | null; p_ip: string; p_user_agent: string; p_version?: number | null; p_id_number?: string | null }; Returns: boolean };

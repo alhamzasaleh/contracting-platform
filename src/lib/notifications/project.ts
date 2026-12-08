@@ -23,3 +23,20 @@ export async function paramsWithProject(db: SupabaseClient<Database>, notificati
     return params;
   }
 }
+
+/**
+ * A queued client / partner / subcontractor message with its project (owner, Dec 2026: «they don't
+ * know our numbering»): `project_title` / `project_service` / `project_client` read when it is sent
+ * (`public.client_message_project`). A failed read sends the message with the number as before.
+ */
+export async function clientMessageWithProject(db: SupabaseClient<Database>, messageId: string, params: Record<string, unknown>) {
+  try {
+    const { data, error } = await db.rpc("client_message_project", { p_id: messageId });
+    if (error || !data || typeof data !== "object") return params;
+    const d = data as { title?: unknown; service?: unknown; client?: unknown };
+    const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+    return { ...params, project_title: str(d.title), project_service: str(d.service), project_client: str(d.client) };
+  } catch {
+    return params;
+  }
+}

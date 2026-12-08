@@ -1,5 +1,6 @@
 "use server";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
+import { waProject } from "@/lib/whatsapp/client-messages";
 
 import { hashPortalToken, newPortalToken } from "@/lib/portal-token";
 import { headers } from "next/headers";
@@ -111,7 +112,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const parsed = z.object({ id, renew: z.boolean().optional() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: c } = await supabase.from("contracts").select("id, number, status, start_date, duration_days, warranty_months, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: c } = await supabase.from("contracts").select("id, number, title, service, status, start_date, duration_days, warranty_months, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!c || c.status === "cancelled") return { ok: false, error: "invalid" };
   const cl = (c as unknown as { clients: { name: string; phone: string | null } | null }).clients;
   // the client page closes when the warranty ends: no new link after that (the database enforces it too)
@@ -131,7 +132,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
       }
       // the same page: «open the link we sent you» only when that link went out from the company's
       // number (else his chat with it holds no link — the ready button sends from the owner's own)
-      const autoSent = c.status === "accepted" || !open[0].wa_sent_at ? false : await autoWhatsApp(session, cl?.phone, "lc_contract_reminder", [cl?.name ?? "", c.number], undefined, c.id);
+      const autoSent = c.status === "accepted" || !open[0].wa_sent_at ? false : await autoWhatsApp(session, cl?.phone, "lcp_contract_reminder", [cl?.name ?? "", waProject({ project_title: c.title, project_service: c.service, contract: c.number })], undefined, c.id);
       return done({ url: null, autoSent });
     }
   }
@@ -155,7 +156,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   // a new page link: the contract to sign, or (accepted) the project's page
-  const autoSent = await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lc_project_link" : "lc_contract_link", [cl?.name ?? "", c.number], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
+  const autoSent = await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lcp_project_link" : "lcp_contract_link", [cl?.name ?? "", waProject({ project_title: c.title, project_service: c.service, contract: c.number })], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
   return done({ url: `${base}/p/${c.number}/${token}`, autoSent });
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientTemplate, waDay, waMoney, waMoment, waMonth, waPaymentLine, waVisit } from "@/lib/whatsapp/client-messages";
+import { clientTemplate, waPartnerProject, waProject, waDay, waMoney, waMoment, waMonth, waPaymentLine, waVisit } from "@/lib/whatsapp/client-messages";
 import { WA_TEMPLATES } from "@/lib/whatsapp/templates";
 
 /** Every kind the database queues becomes its approved template with the right number of values. */
@@ -46,6 +46,25 @@ describe("clientTemplate", () => {
     });
   }
   it("an unknown kind sends nothing", () => expect(clientTemplate("nope", {})).toBeNull());
+  // owner, Dec 2026: «they don't know our numbering» — the project's name, never C- / Q- / MS- / AD-
+  it("names the project, never our project / quote / sheet / addendum numbers", () => {
+    const project = { project_title: "مجلس السهلي", project_service: "interior", project_client: "سعد السهلي" };
+    for (const [kind, params] of KINDS) {
+      const t = clientTemplate(kind, { name: "محمد", ...params, ...project })!;
+      const text = t.values.join(" | ");
+      expect(text, kind).not.toMatch(/\b(C|Q|MS|AD|MK|SC)-\d{4}-\d+/);
+      if (/contract|project|number/.test(Object.keys(params).join()) && !["survey_booked", "salary_paid", "document_expiry"].includes(kind)) expect(text, kind).toContain("مجلس السهلي");
+    }
+  });
+  it("partners and subcontractors see the client with the project", () => {
+    expect(clientTemplate("sub_paid", { name: "أبو فهد", amount: 10, project: "C-2026-001", voucher: "SP-2026-001", project_title: "مجلس السهلي", project_client: "سعد السهلي" })!.values[2]).toBe("سعد السهلي · مجلس السهلي");
+    expect(waPartnerProject({ project_client: "سعد", project_service: "gypsum" })).toBe("سعد · جبس بورد");
+  });
+  it("without a name: the work, and the number only when nothing was read", () => {
+    expect(waProject({ project_service: "interior", contract: "C-2026-001" })).toBe("دهانات داخلية");
+    expect(waProject({ contract: "C-2026-001" })).toBe("C-2026-001");
+    expect(waProject({})).toBe("—");
+  });
   it("a missing name still greets", () => expect(clientTemplate("request_declined", {})!.values[0]).toBe("عميلنا"));
 });
 
