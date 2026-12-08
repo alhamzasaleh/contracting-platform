@@ -466,7 +466,7 @@ export function ClientDetailView({
               <li key={q.id}>
                 <Link href={`${base}/quotations/${q.number}`} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
                   <span>
-                    <span className="block text-[15px] font-bold">{tq(`service_${q.service}`)}</span>
+                    <span className="block text-[15px] font-bold">{tq(`service_${q.service}`)}{q.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {q.title}</span>}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
                       {tq(`status_${q.status}`)} · {tq("versionN", { n: q.version })}
                       {q.clientDecision && <Badge tone={DECISION_TONE[q.clientDecision]}>{tq(`decision_${q.clientDecision}`)}</Badge>}
@@ -493,6 +493,7 @@ export function ClientDetailView({
                     <span className="flex items-center gap-2 font-bold">
                       <FileSignature className="size-4 text-primary" />
                       {tq(`service_${c.service}`)} · <DocNo>{c.number}</DocNo>
+                      {c.title && <span className="font-normal text-muted-foreground" data-testid="list-project">· {c.title}</span>}
                     </span>
                     <span className="font-latin font-bold tabular-nums">{fmt.money(c.total)}</span>
                   </Link>

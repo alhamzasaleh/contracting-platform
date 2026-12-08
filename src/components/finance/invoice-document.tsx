@@ -77,6 +77,7 @@ export function InvoiceDocument({
             </>
           )}
           <dt className="text-doc-muted">{t("contract")}</dt><dd className="font-semibold"><bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract}</bdi></dd>
+          {data.project && <><dt className="text-doc-muted">{t("project")}</dt><dd className="font-semibold" data-testid="doc-project">{data.project}</dd></>}
         </dl>
       </section>
 

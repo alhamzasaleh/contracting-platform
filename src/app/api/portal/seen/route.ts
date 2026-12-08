@@ -33,7 +33,11 @@ export async function POST(req: Request) {
   }
   const ip = await clientIp();
   if ((await rateLimit(`portal:seen:${ip}`, 30, 600)) !== "ok") return new Response(null, { status: 429 });
-  const { error } = await createAdminClient().rpc("portal_seen", { p_number: parsed.data.number, p_token: parsed.data.token });
+  const admin = createAdminClient();
+  // someone else opening a project shared with him (this project only) is not the client opening it
+  const { data: shared } = await admin.rpc("portal_link_single", { p_number: parsed.data.number, p_token: parsed.data.token });
+  if (shared !== false) return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  const { error } = await admin.rpc("portal_seen", { p_number: parsed.data.number, p_token: parsed.data.token });
   if (error) console.error("[portal] seen failed", { code: error.code });
   return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }

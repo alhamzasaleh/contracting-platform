@@ -20,7 +20,7 @@ export default async function PreviewHandover({ params }: { params: Promise<{ nu
         data={{
           org: { name: "مؤسسة لاست كوت", legal_name: null, cr_number: "1010123456", logoUrl: SAMPLE_LOGO },
           client: { name: "أبو محمد العتيبي", id_number: "1000000008" },
-          contract: { number: decodeURIComponent(number), service: "gypsum", warranty_months: 6 },
+          contract: { number: decodeURIComponent(number), service: "gypsum", warranty_months: 6, title: "مجلس السهلي" },
           final: { confirmed_at: "2026-11-20T10:30:00Z", confirmed_name: "أبو محمد العتيبي", signature: null },
         }}
       />

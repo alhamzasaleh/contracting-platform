@@ -1,4 +1,5 @@
 "use client";
+import { usePortalReadOnly } from "@/components/portal/read-only";
 import { Paper } from "@/components/documents/paper";
 import { Check, Download, MessageSquare } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -38,6 +39,7 @@ export function PortalMeasurements({
   token: string;
   onAnswer?: (i: Record<string, unknown>) => Promise<ActionResult>;
 }) {
+  const readOnly = usePortalReadOnly();
   const t = useTranslations("measure");
   const tp = useTranslations("projects");
   const dueOf = usePaymentDue();
@@ -87,7 +89,7 @@ export function PortalMeasurements({
               {m.client_note && <p className="whitespace-pre-line">{m.client_note}</p>}
             </div>
           )}
-          {m.status === "sent" && <Answer id={m.id} clientName={clientName} number={number} token={token} onAnswer={onAnswer} />}
+          {m.status === "sent" && !readOnly && <Answer id={m.id} clientName={clientName} number={number} token={token} onAnswer={onAnswer} />}
         </article>
       ))}
       {changed.length > 0 && (

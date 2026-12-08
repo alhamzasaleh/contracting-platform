@@ -8,7 +8,7 @@ import { SAMPLE_PORTAL } from "./sample-contracts";
 const ph = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="${c}"/></svg>`)}`;
 
 export const SAMPLE_PROJECTS: ProjectListItem[] = [
-  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن", service: "gypsum", start_date: "2026-11-21", duration_days: 14, progress: 52, stage: "تركيب الألواح", stageStatus: "in_progress", lastVisit: "2026-11-22T07:30:00Z", newNotes: 1, done: false, site: { lat: 24.8031, lng: 46.6105 }, clientNumber: "CL-2026-001", late: false },
+  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن", title: "مجلس السهلي", service: "gypsum", start_date: "2026-11-21", duration_days: 14, progress: 52, stage: "تركيب الألواح", stageStatus: "in_progress", lastVisit: "2026-11-22T07:30:00Z", newNotes: 1, done: false, site: { lat: 24.8031, lng: 46.6105 }, clientNumber: "CL-2026-001", late: false },
   { id: "k3", number: "C-2026-006", client: "أبو خالد الشهري", service: "interior", start_date: "2026-11-02", duration_days: 12, progress: 70, stage: "الدهان النهائي", stageStatus: "in_progress", lastVisit: "2026-11-20T07:00:00Z", newNotes: 0, done: false, site: { lat: 24.7745, lng: 46.7383 }, clientNumber: "CL-2026-004", late: true },
   { id: "k4", number: "C-2026-007", client: "مؤسسة الريان", service: "gypsum", start_date: "2026-11-24", duration_days: 20, progress: 5, stage: "تجهيز الموقع", stageStatus: "in_progress", lastVisit: null, newNotes: 0, done: false, site: null, clientNumber: "CL-2026-005", late: false },
   { id: "k2", number: "C-2026-005", client: "فيلا الياسمين", service: "exterior", start_date: "2026-11-01", duration_days: 10, progress: 100, stage: null, stageStatus: null, lastVisit: "2026-11-12T08:10:00Z", newNotes: 0, done: true },
@@ -37,7 +37,7 @@ export const SAMPLE_MEASUREMENTS: Measurement[] = [
 ];
 
 export const SAMPLE_PROJECT: ProjectDetail = {
-  contract: { id: "k0", number: "C-2026-003", service: "gypsum", start_date: "2026-11-21", duration_days: 14, warranty_months: 6, accepted_at: "2026-11-19T10:00:00Z" },
+  contract: { id: "k0", number: "C-2026-003", service: "gypsum", start_date: "2026-11-21", duration_days: 14, warranty_months: 6, accepted_at: "2026-11-19T10:00:00Z", title: "مجلس السهلي" },
   client: { name: "شركة البناء المتقن", phone: "966551234567", city: "الرياض", district: "الملقا", number: "CL-2026-001", location_url: "https://www.google.com/maps/place/x/@24.8031,46.6105,17z" },
   site: { lat: 24.8031, lng: 46.6105 },
   siteOwn: false,
@@ -149,5 +149,5 @@ export const SAMPLE_CREDIT_NOTE: CreditNoteDoc = {
   number: "CN-2026-001", kind: "tax", issue_date: "2026-11-24", description: "MS-2026-003 — تسوية الأمتار",
   seller: { name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت للمقاولات", cr_number: "1010123456", vat_number: "310123456700003", city: "الرياض" },
   buyer: { name: "شركة البناء المتقن", city: "الرياض", district: "الملقا" },
-  subtotal: 450, vat_percent: 15, vat: 67.5, total: 517.5, invoice: "INV-2026-009", contract: "C-2026-003",
+  subtotal: 450, vat_percent: 15, vat: 67.5, total: 517.5, invoice: "INV-2026-009", contract: "C-2026-003", project: "مجلس السهلي",
 };

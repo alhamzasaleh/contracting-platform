@@ -69,9 +69,10 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
         <li key={p.id}>
           <Link href={`${base}/projects/${p.number}`} className="grid gap-3 rounded-3xl border border-border bg-surface p-5 transition-colors hover:border-primary/40">
             <div className="flex items-start justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <p className="text-[16px] font-bold">{p.client}</p>
-                <p className="text-[13px] text-muted-foreground">
+                <p className="line-clamp-1 text-[13px] text-muted-foreground">
+                  {p.title && <span className="font-semibold text-foreground" data-testid="list-project">{p.title} · </span>}
                   {tp(`kind_${p.service}`)} · <DocNo>{p.number}</DocNo>
                 </p>
               </div>
@@ -193,6 +194,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                 data.client.name
               )}
             </p>
+            {data.contract.title && <p className="text-[15px] font-bold" data-testid="detail-project">{data.contract.title}</p>}
             <p className="text-[13px] text-muted-foreground">
               {tp(`kind_${data.contract.service}`)} · <DocNo>{data.contract.number}</DocNo>
               {placeText && ` · ${placeText}`}

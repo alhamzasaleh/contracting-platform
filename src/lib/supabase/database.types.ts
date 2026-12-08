@@ -615,6 +615,8 @@ export type ContractRow = OrgRow & Upd & {
   accepted_signature: string | null;
   /** the client's ID number the contract was signed with (set by the database on acceptance) */
   client_id_number?: string | null;
+  /** the project's name, from its quote (database only) */
+  title?: string | null;
 };
 export type ContractPaymentRow = OrgRow & Upd & {
   contract_id: string;
@@ -636,6 +638,8 @@ export type ContractPaymentRow = OrgRow & Upd & {
   paid_reference: string | null;
 };
 export type PortalLinkRow = OrgRow & {
+  /** a link for someone else: this project only, view only */
+  single?: boolean;
   /** null while the link belongs to the quote only (issued from the quote, before a contract) */
   contract_id: string | null;
   quote_id?: string | null;
@@ -1203,6 +1207,8 @@ export type Database = {
       issue_subcontractor_link: { Args: { p_sub: string; p_token_hash: string }; Returns: string };
       revoke_subcontractor_links: { Args: { p_sub: string }; Returns: number };
       subcontractor_portal_view: { Args: { p_number: string; p_token: string }; Returns: Json };
+      portal_link_single: { Args: { p_number: string; p_token: string }; Returns: boolean };
+      issue_share_link: { Args: { p_quote: string | null; p_contract: string | null; p_token_hash: string }; Returns: string };
       subcontractor_portal_voucher: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: Json };
       portal_answer_measurement: {
         Args: { p_number: string; p_token: string; p_measurement: string; p_approve: boolean; p_name: string; p_note: string | null; p_signature: string | null; p_ip: string; p_user_agent: string };

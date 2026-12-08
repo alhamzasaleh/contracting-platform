@@ -96,7 +96,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
       {groups.map((g) => (
         <section key={g.contract} className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
           <ProjectName href={projectHref(g.contract, f.links)} base={base} className="font-bold">
-            {g.rows[0].client} · <DocNo>{g.contract}</DocNo>
+            {g.rows[0].client}{g.rows[0].project && <span data-testid="list-project"> · {g.rows[0].project}</span>} · <DocNo>{g.contract}</DocNo>
           </ProjectName>
           <ul className="grid gap-2">
             {g.rows.map((p) => (

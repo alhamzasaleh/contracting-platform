@@ -419,7 +419,8 @@
       "length_m": "Length",
       "width_m": "Width",
       "height_m": "Height",
-      "former_numbers": "Former material numbers (merged into it)"
+      "former_numbers": "Former material numbers (merged into it)",
+      "single": "View only (someone else)"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -1002,6 +1003,8 @@
     "brandAlreadyActive": "This brand, in the same thickness / size, already shows under this material in another row — hide one of them first",
     "addressShort": "Too short — write the district or street",
     "partsTooBig": "The cut corner is bigger than the room — check the size",
+    "sharedLink": "This is a view-only link — answering or signing isn't possible from it",
+    "contractNotSent": "Send the contract to the client first",
     "stagesStarted": "Work has started on this project — its stages can't change",
     "stagesChanged": "The project stages changed — reload the page and try again",
     "stageNotesOpen": "A client's remark on a stage that would be removed is still open — answer it first",
@@ -1589,8 +1592,8 @@
     "mode": "Survey mode",
     "modeRooms": "Room by room",
     "modeTotal": "Total areas",
-    "title": "Survey title",
-    "titlePh": "e.g. Villa in Al-Narjis",
+    "title": "Project name",
+    "titlePh": "e.g. Al-Sahli majlis — shown on the quote and contract",
     "visitDate": "Visit date",
     "rooms": "Rooms",
     "addRoom": "Room",
@@ -1952,7 +1955,7 @@
     "optionsActive": "Offered with {n} options — the client picks one",
     "materialsTable": "Bill of quantities",
     "framingPlan": "Metal framing plan",
-    "clientPageTitle": "Client page",
+    "clientPageTitle": "Client's link",
     "sendToClient": "Send to the client",
     "sendToClientHint": "One link opens the quotation for the client, then the contract, project and warranty. The client accepts, asks for changes or declines on the page.",
     "sendNeedsIssue": "Issue the quotation first to send it to the client.",
@@ -2031,6 +2034,7 @@
     "item_exterior_walls": "Exterior wall painting",
     "item_exterior_ceilings": "Exterior ceiling painting",
     "item_exterior_partitions": "Exterior painting",
+    "projectName": "Project: {name}",
     "projectSite": "Project site: {place}",
     "specThickness": "{n} mm thick",
     "specBoard_normal": "standard",
@@ -2196,7 +2200,7 @@
     "acceptedBy": "Accepted electronically by {name} on {date}",
     "acceptedEvidence": "Device address: {ip}",
     "signed": "with signature",
-    "clientPage": "Client page",
+    "clientPage": "Client's link",
     "linkActive": "Link active until {date} · opened {n} times",
     "firstSeen": "The client first opened his page on {date}",
     "linkNone": "No active link — create one and send it to the client.",
@@ -2224,6 +2228,7 @@
     "p_repNoTitle": "Represented by {name}",
     "p_id": "ID / iqama / CR: {n}",
     "p_idMissing": "ID number: ____________",
+    "p_project": "Project: {name}",
     "p_location": "Project location: {loc}",
     "preambleTitle": "Preamble",
     "preamble": "Whereas the second party wishes to carry out {work} works at the location above, and whereas the first party is an establishment specialised in finishing works with the experience and means to carry them out, the parties, being of full legal capacity, have agreed as follows:",
@@ -2477,7 +2482,19 @@
     "stageDeemed": "Deemed accepted — {date} (the {period} after the notice passed with no remarks)",
     "stageDeemedAt": "Without remarks, this stage is deemed accepted on {date}. Have a remark? Write it under “Your notes” and pick this stage.",
     "stageAlready": "This stage is already accepted — we refreshed the page.",
-    "errStagesChanged": "The project's stages were updated — pick the stage again and send your note."
+    "allProjects": "All your projects",
+    "sharedBanner": "A view-only link to this project — accepting, signing and paying are done by the owner of the project.",
+    "shareHint": "Sending the project to someone other than the client (his engineer or agent)? A view-only link to this project only — it doesn't show his other projects and can't accept or sign.",
+    "shareIssue": "Link for someone else — this project only",
+    "shareRenew": "New link for someone else (stops the earlier one)",
+    "shareOnce": "Copy the link now — it is shown only once.",
+    "shareCopy": "Copy",
+    "shareCopied": "Copied",
+    "shareWhatsapp": "Share on WhatsApp",
+    "errStagesChanged": "The project's stages were updated — pick the stage again and send your note.",
+    "shareActive": "A view-only link is live until {date} — opened {count, plural, =0 {never} one {once} other {# times}}",
+    "shareStop": "Stop the view-only link",
+    "stageDeemedAtView": "This stage is taken as received on {date} unless the project owner writes remarks."
   },
   "schedule": {
     "view": "View",
@@ -3499,6 +3516,7 @@
     "waiting_credit_note": "Waiting for the credit note to reach Qoyod first."
   },
   "receipt": {
+    "project": "Project",
     "title": "Receipt voucher",
     "cr": "CR {n}",
     "vat": "VAT No. {n}",
@@ -3634,6 +3652,7 @@
     "notFoundBody": "The link may be old or mistyped."
   },
   "invoice": {
+    "project": "Project",
     "ibanQr": "Scan to copy the IBAN",
     "bankTitle": "Pay by transfer to",
     "contractLink": "Contract",
@@ -4161,7 +4180,8 @@
     "creditNotesTitle": "Credit notes",
     "creditNotesHint": "They reduce earlier invoices after the quantity settlement in the signed measurement sheets.",
     "pdf": "Download PDF",
-    "addendaWarning": "The contract has accepted additional works — enter only the original contract's m²; additional works have their own payment and must not be counted here again."
+    "addendaWarning": "The contract has accepted additional works — enter only the original contract's m²; additional works have their own payment and must not be counted here again.",
+    "project": "Project"
   },
   "subPage": {
     "intro": "This is your page to follow your projects with us, the work recorded for you, your payments and balance.",
@@ -4191,7 +4211,8 @@
     "termRest": "All other terms of the contract remain in force.",
     "clientSign": "Second party's acceptance",
     "acceptedBy": "Accepted by {name} on {date}",
-    "notSigned": "Not signed by the client yet"
+    "notSigned": "Not signed by the client yet",
+    "project": "Project"
   },
   "site": {
     "metaTitle": "Gypsum and paint finishing with materials you choose",
@@ -4500,5 +4521,19 @@
     "reactedWith": "Client reacted: {emoji}",
     "kind_outside": "A message sent outside the system",
     "outsideNote": "Sent from the company's number outside the system (from Meta's pages, for example). Meta doesn't send us its text — only that it was sent and delivered."
+  },
+  "clientPage": {
+    "intro": "Your projects with us — tap one to see its details.",
+    "step_quote": "Quote awaiting your answer",
+    "step_quoteAccepted": "You accepted the quote",
+    "step_quoteDeclined": "You declined the quote",
+    "step_contract": "Contract awaiting your signature",
+    "step_work": "In progress",
+    "step_warranty": "Under warranty",
+    "step_done": "Finished",
+    "warrantyUntil": "Warranty until {date}",
+    "step_quoteRevising": "A new version is being prepared",
+    "step_quoteChanges": "You asked for changes — we are on it",
+    "step_quoteExpired": "The offer has expired"
   }
 }

@@ -7,6 +7,8 @@ export type CreditNoteDoc = {
   /** the invoice it reduces */
   invoice: string;
   contract: string;
+  /** the project's name (the contract's title) */
+  project?: string | null;
 };
 
 export const CREDIT_NOTE_RE = /^CN-\d{4}-\d{3,6}$/;

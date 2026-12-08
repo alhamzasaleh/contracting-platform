@@ -426,3 +426,4 @@ export async function draftSurveyAi(fd: FormData): Promise<ActionResult<ReturnTy
   const { data: last } = await supabase.from("survey_rooms").select("height_m").eq("survey_id", survey.id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
   return { ok: true, data: cleanDraft(r.draft, last ? Number(last.height_m) : 3) };
 }
+

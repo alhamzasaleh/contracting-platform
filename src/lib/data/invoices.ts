@@ -28,7 +28,7 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
   const [{ data: pays }, { data: ads }, { data: cons }, { data: jobs }, { data: receipts }, { data: credits }, { data: schedule }] = await Promise.all([
     payIds.length ? supabase.from("contract_payments").select("id, paid_amount, status, seq, label, due_event, kind").in("id", payIds) : Promise.resolve({ data: [] }),
     adIds.length ? supabase.from("addenda").select("id, paid_amount, payment_status").in("id", adIds) : Promise.resolve({ data: [] }),
-    cIds.length ? supabase.from("contracts").select("id, number").in("id", cIds) : Promise.resolve({ data: [] }),
+    cIds.length ? supabase.from("contracts").select("id, number, title").in("id", cIds) : Promise.resolve({ data: [] }),
     entityIds.length && can(session, "finance.view") ? supabase.from("qoyod_sync_jobs").select("id, entity_id, status").eq("kind", "invoice").in("entity_id", entityIds) : Promise.resolve({ data: [] }),
     // one invoice's page: the receipt vouchers for the payment it bills (same round as the rest)
     one
@@ -52,6 +52,7 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
     ...(ads ?? []).map((a) => [a.id, { amount: n(a.paid_amount), full: a.payment_status === "paid" }] as const),
   ]);
   const cnum = new Map((cons ?? []).map((c) => [c.id, c.number]));
+  const ctitle = new Map((cons ?? []).map((c) => [c.id, (c as { title?: string | null }).title ?? null]));
   const job = new Map((jobs ?? []).map((j) => [j.entity_id, j]));
   return {
     qoyodEnabled: !!qs?.enabled,
@@ -67,7 +68,7 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
           const p = i.payment_id ? payOf.get(i.payment_id) : null;
           return p ? { seq: p.seq, count: scheduleCount.get(i.contract_id) ?? null, label: p.label, due_event: p.due_event, kind: p.kind } : null;
         })(),
-        creditNotes: (credits ?? []).filter((c) => c.invoice_id === i.id).map((c) => ({ number: c.number, amount: n(c.total), paid_on: c.issue_date })), created_at: i.created_at, contract: cnum.get(i.contract_id) ?? "—", client: i.buyer?.name ?? "—",
+        creditNotes: (credits ?? []).filter((c) => c.invoice_id === i.id).map((c) => ({ number: c.number, amount: n(c.total), paid_on: c.issue_date })), created_at: i.created_at, contract: cnum.get(i.contract_id) ?? "—", project: ctitle.get(i.contract_id) ?? null, client: i.buyer?.name ?? "—",
         qoyod: !j ? "none" : j.status === "done" ? "done" : j.status === "failed" ? "failed" : "queued", qoyodJob: j?.status === "done" ? j.id : null,
       };
     }),

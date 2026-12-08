@@ -80,3 +80,11 @@ export const SAMPLE_FACADES: Facade[] = [
     notes: ["عرض شباكين ما انقرى من المخطط."],
   },
 ];
+
+/** His projects on his link (two or more → listed first), one at every step. */
+export const SAMPLE_CLIENT_PROJECTS: import("@/lib/client-page-shared").ClientPageProject[] = [
+    { number: "Q-2026-002", kind: "quote", title: "مجلس السهلي", service: "exterior", status: "issued", decision: null, date: "2026-12-14", handover_at: null, warranty_end: null },
+    { number: "C-2026-004", kind: "contract", title: "فيلا النرجس", service: "interior", status: "sent", decision: "accepted", date: "2026-12-20", handover_at: null, warranty_end: null },
+    { number: "C-2026-003", kind: "contract", title: "ملحق الاستراحة", service: "gypsum", status: "accepted", decision: "accepted", date: "2026-11-21", handover_at: null, warranty_end: null },
+    { number: "C-2026-001", kind: "contract", title: null, service: "interior", status: "accepted", decision: null, date: "2026-06-01", handover_at: "2026-07-01T10:00:00Z", warranty_end: "2099-01-01" },
+];

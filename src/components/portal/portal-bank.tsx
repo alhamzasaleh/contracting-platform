@@ -1,4 +1,5 @@
 "use client";
+import { usePortalReadOnly } from "@/components/portal/read-only";
 import { Check, Copy, FileUp, Landmark, Receipt, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -33,10 +34,13 @@ export type TransferActions = {
  * bank's receipt once he transferred — finance checks the bank, then records it (never automatic).
  */
 export function PortalBank({ org, due, proofs = [], number, token, transfer }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions }) {
+  const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const tm = useTranslations("measure");
   const { fmt } = useFormatter();
   const [copied, setCopied] = React.useState(false);
+  // paying and the client's own transfer receipts are his business, not a viewer's
+  if (readOnly) return null;
   if (!org.bank_name || !org.bank_account_name || !org.bank_iban || (!due.length && !proofs.length)) return null;
   const iban = org.bank_iban;
   const label = (d: BankDue) => (d.kind === "measurement" ? tm("settlementLabel") : d.label);

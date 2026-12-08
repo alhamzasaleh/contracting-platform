@@ -45,9 +45,10 @@ export type ClientDetail = {
   /** quotes = quotes built on this survey (it can't be deleted while there are any) */
   surveys: { id: string; number: string; title: string | null; mode: "total" | "rooms"; visit_date: string | null; visit_time?: string | null; ownSite?: boolean; rooms: number; quotes?: number }[];
   /** hasContract = any contract, even cancelled (owner only — for «حذف») */
-  quotes: { id: string; number: string; service: "gypsum" | "interior" | "exterior"; status: string; version: number; total: number | null; created_at: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null; hasContract?: boolean }[];
+  /** title = the project's name (the survey's title) */
+  quotes: { id: string; number: string; title?: string | null; service: "gypsum" | "interior" | "exterior"; status: string; version: number; total: number | null; created_at: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null; hasContract?: boolean }[];
   /** contracts (quotes.view) — accepted ones are projects; openMaintenance = open requests */
-  contracts?: { number: string; service: "gypsum" | "interior" | "exterior"; status: string; total: number; openMaintenance: number }[];
+  contracts?: { number: string; title?: string | null; service: "gypsum" | "interior" | "exterior"; status: string; total: number; openMaintenance: number }[];
   /** what he owes (finance.view): accepted contracts + accepted additional works vs receipt vouchers */
   balance?: { billed: number; received: number; outstanding: number } | null;
   /** his invoices (finance.view) */
@@ -80,9 +81,9 @@ export async function loadClientDetail(session: SessionContext, number: string):
   const finance = can(session, "finance.view");
   const surveysP = once(supabase.from("surveys").select("id, number, title, mode, visit_date, visit_time, latitude").eq("client_id", client.id).order("created_at", { ascending: false }));
   const owner = session.role === "owner";
-  const quotesP = once(supabase.from("quotes").select("id, number, service, status, current_version, created_at, client_decision, survey_id").eq("client_id", client.id).order("created_at", { ascending: false }));
-  const contractsP: Promise<{ data: { id: string; number: string; service: "gypsum" | "interior" | "exterior"; status: string; total: number }[] | null }> = can(session, "quotes.view")
-    ? once(supabase.from("contracts").select("id, number, service, status, total").eq("client_id", client.id).neq("status", "cancelled").order("created_at", { ascending: false }))
+  const quotesP = once(supabase.from("quotes").select("id, number, service, status, current_version, created_at, client_decision, survey_id, title").eq("client_id", client.id).order("created_at", { ascending: false }));
+  const contractsP: Promise<{ data: { id: string; number: string; service: "gypsum" | "interior" | "exterior"; status: string; total: number; title?: string | null }[] | null }> = can(session, "quotes.view")
+    ? once(supabase.from("contracts").select("id, number, service, status, total, title").eq("client_id", client.id).neq("status", "cancelled").order("created_at", { ascending: false }))
     : Promise.resolve({ data: [] });
   // one parallel round after the client; queries that need his surveys / quotes / contracts are chained onto them
   const [{ data: surveys }, rooms, { data: quotes }, versions, { data: contracts }, [repairs, addenda, receipts, invoices, measured], allContracts, marketers, waThread] = await Promise.all([
@@ -127,6 +128,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
     quotes: (quotes ?? []).map((q) => ({
       id: q.id,
       number: q.number,
+      title: q.title ?? null,
       service: q.service,
       status: q.status,
       clientDecision: q.client_decision ?? null,
@@ -138,7 +140,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
       created_at: q.created_at,
       ...(owner ? { hasContract: allContracts.some((c) => c.quote_id === q.id) } : {}),
     })),
-    contracts: (contracts ?? []).map((c) => ({ number: c.number, service: c.service, status: c.status, total: n(c.total), openMaintenance: (repairs ?? []).filter((m) => m.contract_id === c.id).length })),
+    contracts: (contracts ?? []).map((c) => ({ number: c.number, title: c.title ?? null, service: c.service, status: c.status, total: n(c.total), openMaintenance: (repairs ?? []).filter((m) => m.contract_id === c.id).length })),
     balance: finance && accepted.length ? { billed: r2(billed), received: r2(received), outstanding: r2(Math.max(0, billed - received)) } : null,
     invoices: (invoices ?? []).map((i) => ({ number: i.number, total: n(i.total), issue_date: i.issue_date })),
     canViewProjects: can(session, "projects.view"),

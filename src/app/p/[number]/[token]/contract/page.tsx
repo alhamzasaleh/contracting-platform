@@ -23,6 +23,7 @@ export default async function PortalContractPage({ params }: { params: Promise<{
       </div>
       <div className="mx-auto grid max-w-[820px] gap-8 px-4 print:px-0">
         <ContractTerms
+          project={data.project}
           terms={data.terms}
           org={org}
           client={data.client}
@@ -43,6 +44,7 @@ export default async function PortalContractPage({ params }: { params: Promise<{
             view={data.quote.client_view}
             notes={data.quote.notes}
             warrantyMonths={c.warranty_months}
+            project={data.project}
           />
         </div>
       </div>

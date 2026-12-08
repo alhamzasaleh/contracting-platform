@@ -13,12 +13,12 @@ export async function loadCreditNote(session: SessionContext, number: string): P
   if (!c) notFound();
   const [{ data: inv }, { data: con }] = await Promise.all([
     supabase.from("invoices").select("number").eq("id", c.invoice_id).maybeSingle(),
-    supabase.from("contracts").select("number").eq("id", c.contract_id).maybeSingle(),
+    supabase.from("contracts").select("number, title").eq("id", c.contract_id).maybeSingle(),
   ]);
   return {
     number: c.number, kind: c.kind, issue_date: c.issue_date, description: c.description, seller: c.seller, buyer: c.buyer,
     subtotal: n(c.subtotal), vat_percent: n(c.vat_percent), vat: n(c.vat), total: n(c.total), created_at: c.created_at,
-    invoice: inv?.number ?? "—", contract: con?.number ?? "—",
+    invoice: inv?.number ?? "—", contract: con?.number ?? "—", project: con?.title ?? null,
   };
 }
 
