@@ -830,7 +830,7 @@ export type SubAgreementRow = OrgRow & Upd & {
   auto_progress: boolean;
 };
 export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; auto: boolean };
-export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null };
+export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null; /** the bank's transfer proof (transfer-proofs bucket), owner Dec 2026 */ proof_path?: string | null; proof_type?: "image/jpeg" | "image/png" | "application/pdf" | null };
 export type PettyAccountRow = OrgRow & Upd & { holder_id: string; name: string; is_active: boolean };
 export type PettyEntryRow = OrgRow & {
   account_id: string;

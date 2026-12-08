@@ -1,10 +1,11 @@
 "use client";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { phoneForInput } from "@/lib/validation/client-phone";
-import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, Paperclip, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
 import { subTotals } from "@/lib/subcontractors/statement";
 import { projectHref } from "@/lib/finance";
 import { useTranslations } from "next-intl";
@@ -121,7 +122,7 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
 }
 
 export type SubActions = {
-  saveSub: Act<{ id: string }>; saveAgreement: Act; addWork: Act; deleteWork: (i: { id: string }) => Promise<ActionResult>; addPayment: Act;
+  saveSub: Act<{ id: string }>; saveAgreement: Act; addWork: Act; deleteWork: (i: { id: string }) => Promise<ActionResult>; addPayment: Act; /** pay by transfer with the bank's proof attached */ addPaymentProof?: (fd: FormData) => Promise<ActionResult>;
   /** his own page (purchases.manage): a new link (shown once) / revoke */
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
 };
@@ -280,6 +281,11 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                 ) : (
                                   <span className="ms-1.5"><DocNo>{e.number}</DocNo></span>
                                 ))}
+                                {e.type === "pay" && e.proof && data.canSeeVouchers && (
+                                  <a href={`/api/sub-payments/${e.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 text-primary hover:underline" data-testid="sub-proof">
+                                    <Paperclip className="size-3" aria-hidden /> {t("proofOpen")}
+                                  </a>
+                                )}
                                 {e.type === "work" && e.auto && (
                                   <span className="ms-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{t("autoEntry")}</span>
                                 )}
@@ -325,7 +331,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
         <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
-      {payFor && <PayDialog agreement={payFor} today={today0} onClose={() => setPayFor(null)} save={actions?.addPayment} />}
+      {payFor && <PayDialog agreement={payFor} today={today0} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
 }
@@ -564,7 +570,7 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
   );
 }
 
-function PayDialog({ agreement: g, today, onClose, save }: { agreement: SubAgreementView; today: string; onClose: () => void; save?: Act }) {
+function PayDialog({ agreement: g, today, onClose, save, saveProof }: { agreement: SubAgreementView; today: string; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -573,7 +579,25 @@ function PayDialog({ agreement: g, today, onClose, save }: { agreement: SubAgree
   const [amount, setAmount] = React.useState(String(sum.due || ""));
   const [method, setMethod] = React.useState<"transfer" | "cash" | "cheque">("transfer");
   const [ref, setRef] = React.useState("");
+  const [file, setFile] = React.useState<File | null>(null);
+  // one key per dialog: sending again after a lost answer is recognised as the same payment
+  const [key] = React.useState(() => crypto.randomUUID());
   const over = num(amount) > sum.due + 0.005;
+  // the proof goes with a transfer only (the picker is hidden for cash / cheque and its file isn't sent)
+  const withProof = method === "transfer" && !!file;
+  const send = async () => {
+    if (!withProof) return save!({ agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null });
+    const body = await proofBody(file!);
+    if (!(body instanceof Blob)) return body;
+    const fd = new FormData();
+    fd.set("key", key);
+    fd.set("agreement_id", g.id);
+    fd.set("paid_on", date);
+    fd.set("amount", String(num(amount)));
+    fd.set("reference", ref);
+    fd.set("file", body);
+    return saveProof!(fd);
+  };
   return (
     <FormDialog
       open
@@ -581,7 +605,7 @@ function PayDialog({ agreement: g, today, onClose, save }: { agreement: SubAgree
       title={t("addPayment")}
       description={t("dueNow", { amount: fmt.money(sum.due) })}
       pending={pending}
-      onSubmit={() => run(save && (() => save({ agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null })), { onSuccess: onClose })}
+      onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
     >
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id="py-d" label={t("date")}>
@@ -600,6 +624,7 @@ function PayDialog({ agreement: g, today, onClose, save }: { agreement: SubAgree
       <Field id="py-r" label={t("reference")} optional={t("optional")}>
         <Input value={ref} onChange={(e) => setRef(e.target.value)} />
       </Field>
+      {saveProof && method === "transfer" && <ProofPicker id="py-f" file={file} onChange={setFile} />}
     </FormDialog>
   );
 }

@@ -338,6 +338,8 @@
       "pricing_templates": "Pricing templates"
     },
     "fields": {
+      "proof_path": "Transfer proof file",
+      "proof_type": "Proof file type",
       "bank_name": "Bank name",
       "bank_account_name": "Account holder",
       "bank_iban": "IBAN",
@@ -969,6 +971,7 @@
     "paymentOverDue": "The amount is more than what is left on this payment",
     "paymentAlreadyPaid": "This payment is already paid in full",
     "subWorkOver": "More than what is left on the agreement — edit the agreement first if the work grew",
+    "agreementHasRecords": "This agreement has payments or recorded work — it can't move to another project. Close it and make a new agreement for the other project",
     "agreementClosed": "The agreement is closed — no work can be recorded on it",
     "scheduleInvalid": "The payment schedule isn't valid — check the labels, percentages and due events",
     "addendumNotAccepted": "Payments are recorded once the client accepts the addendum",
@@ -2962,6 +2965,7 @@
     "overEarned": "Recorded work exceeds the agreement — check quantities or add an agreement.",
     "addWork": "Record work done",
     "addPayment": "Record payment",
+    "proofOpen": "Proof",
     "workM2": "{n} m² work",
     "workPct": "{n}% done",
     "method_transfer": "Transfer",
