@@ -344,7 +344,7 @@ const VARIANT_WORDS = new Set(
   ["super", "flex", "plus", "pro", "max", "ultra", "extra", "premium", "primer", "sealer", "smooth", "rough", "fine", "coarse", "filler", "top", "topcoat", "gloss", "matt", "matte", "silk", "satin", "elastic", "anti", "سوبر", "فلكس", "بلس", "برو", "ماكس", "الترا", "اكسترا", "برايمر", "اساس", "عازل", "ناعم", "خشن", "لامع", "مطفي", "حريري"].map(nameKey),
 );
 /** a carton / box of several pieces (the unit, or «4 PCS/CTN» in the name): never one pack's price */
-function manyInOne(unit: string | null | undefined, description: string): boolean {
+export function manyInOne(unit: string | null | undefined, description: string): boolean {
   const u = nameKey(unit ?? "");
   if (unitKey(unit ?? "") === "box" || /^(كرتون|كرتونه|كراتين|صندوق|carton|cartons|ctn|ctns|case|box)$/.test(u)) return true;
   return /\d+\s*(pcs|pc|pieces|حبه|حبة|قطعه|قطعة)\s*\/\s*(ctn|carton|box|كرتون|كرتونه)/i.test(description);
@@ -370,7 +370,7 @@ export function cleanTradeName(raw: string | null | undefined, brands: readonly 
   return name;
 }
 
-const numbersIn = (s: string) =>
+export const numbersIn = (s: string) =>
   [...s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) =>
     Number(m[1].replace(",", ".")),
   );

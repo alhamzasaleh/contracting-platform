@@ -273,3 +273,34 @@ describe("specs are checked in code", () => {
     expect(d.lines[1].specs).toBeNull();
   });
 });
+
+describe("a piece line naming its pail size (owner, Dec 2026: Al-Jazeera invoice SN26_0361_02588, «MAX PRIMER 16.20L», quantity 3, no unit)", () => {
+  const items: InvoiceStockRef[] = [{ id: "s-max", name: "اساس ماكس برايمر", unit: "pack", product_id: "aj" }];
+  const products: InvoiceProductRef[] = [
+    { id: "jo", groupId: "g", line: "أساس خارجي", brand: "جوتن Jotun", unit: "L", packs: [18], specs: {} },
+    { id: "aj", groupId: "g", line: "أساس خارجي", brand: "الجزيرة Al-Jazeera", tradeName: "MAX PRIMER", unit: "L", packs: [16.2], specs: {} },
+    { id: "scr", groupId: "g2", line: "مسامير لوح", brand: null, unit: "pcs", packs: [1000], specs: {} },
+  ];
+  const doc = { documentBrand: "Al Jazeera Factory for Paints Company", supplierName: "مؤسسة أسطورة الألوان التجارية" };
+  const desc = "ماكس برايمر 16.20L WHITE BASE MAX PRIMER -WHITE BASE- 16.20L (11007148)";
+  for (const unit of ["pcs", "حبة", null]) {
+    it(`unit ${JSON.stringify(unit)} → our pail stock item and its product`, () => {
+      expect(checkInvoiceSuggestions([{ description: desc, unit, stock_ref: 0, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toEqual({ item_id: "s-max", product_id: "aj", confidence: "high" });
+      // the catalogue pick alone finds the product's pail item too
+      expect(checkInvoiceSuggestions([{ description: desc, unit, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toEqual({ item_id: "s-max", product_id: "aj", confidence: "high" });
+    });
+  }
+  it("another pail size, or no size named → still refused (the owner picks)", () => {
+    expect(checkInvoiceSuggestions([{ description: "MAX PRIMER 18L", unit: "pcs", stock_ref: 0, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toBeNull();
+    expect(checkInvoiceSuggestions([{ description: "MAX PRIMER", unit: "pcs", stock_ref: 0, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toBeNull();
+  });
+  it("only paint / putty sold by measure: a carton or a box of pieces never becomes a pack", () => {
+    expect(checkInvoiceSuggestions([{ description: "MAX PRIMER 16.20L 4 PCS/CTN", unit: "pcs", catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc)[0]).toBeNull();
+    expect(checkInvoiceSuggestions([{ description: "screws 1000", unit: "pcs", catalogue_ref: 2, match_confidence: "high" }], { items, products }, doc)[0]).toMatchObject({ product_id: "scr" });
+  });
+  it("the form takes the item's unit (3 pails, not 3 pieces)", () => {
+    const s = checkInvoiceSuggestions([{ description: desc, unit: "pcs", stock_ref: 0, catalogue_ref: 1, match_confidence: "high" }], { items, products }, doc);
+    const out = applyInvoiceToRows([], [{ description: desc, quantity: 3, unit: "pcs", unit_price: 113.4 }], [], items, () => 1, s);
+    expect(out[0]).toMatchObject({ item: "s-max", unit: "pack", quantity: "3" });
+  });
+});
