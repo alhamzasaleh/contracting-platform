@@ -3,6 +3,7 @@
  * owner's language). In-app text comes from messages/*.json ("notify" namespace).
  */
 import type { NotificationKind } from "@/lib/supabase/database.types";
+import { numberWithProject } from "./project";
 
 export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
@@ -21,7 +22,9 @@ const money = (v: unknown) => (typeof v === "number" || typeof v === "string" ? 
 
 /** One plain line for a WhatsApp template body parameter. */
 export function whatsappText(kind: NotificationKind, p: Record<string, unknown>): string {
-  const s = (k: string) => (p[k] == null ? "" : String(p[k]));
+  // the project's name follows its number (a maintenance request: its contract) — see ./project
+  const projectKey = kind === "maintenance_request" ? "contract" : "number";
+  const s = (k: string) => (p[k] == null ? "" : k === projectKey ? numberWithProject(String(p[k]), p.project) : String(p[k]));
   switch (kind) {
     case "approval":
       return `طلب موافقة جديد ${s("number")}`.trim();

@@ -131,7 +131,8 @@ export function useNotificationText() {
   return (n: NotificationItem): string => {
     const p = n.params;
     const s = (k: string) => (p[k] == null ? "" : String(p[k]));
-    const number = ltr(s("number"));
+    const withProject = (no: string) => (typeof p.project === "string" && p.project.trim() ? `${ltr(no)} · ${p.project.trim()}` : ltr(no));
+    const number = n.kind === "maintenance_request" ? ltr(s("number")) : withProject(s("number"));
     switch (n.kind) {
       case "approval":
       case "approval_reminder":
@@ -149,7 +150,7 @@ export function useNotificationText() {
       case "payment_late":
         return t("payment_late", { days: fmt.number(Number(p.days ?? 0)), amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number });
       case "maintenance_request":
-        return t("maintenance_request", { number: ltr(s("number")), contract: ltr(s("contract")), body: s("body") });
+        return t("maintenance_request", { number: ltr(s("number")), contract: withProject(s("contract")), body: s("body") });
       case "project_delay":
         return t("project_delay", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
       case "project_over_budget":

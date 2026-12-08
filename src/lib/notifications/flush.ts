@@ -7,6 +7,7 @@ import { drainQueue, RetryLater } from "@/lib/notifications/drain";
 import { retryPlan } from "@/lib/whatsapp/retry";
 import { noteSentElsewhere, recordOutgoing } from "@/lib/whatsapp/record";
 import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
+import { paramsWithProject } from "./project";
 
 /**
  * Send queued WhatsApp notifications now (called with `after()` right after an
@@ -37,10 +38,11 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         await admin.from("notification_deliveries").update({ claimed_until: null }).in("id", ids);
       },
       handle: async (d) => {
-        const { data: n, error } = await admin.from("notifications").select("kind, params").eq("id", d.notification_id).maybeSingle();
+        const { data: n, error } = await admin.from("notifications").select("kind, params, organization_id").eq("id", d.notification_id).maybeSingle();
         if (error) throw new RetryLater(); // a read that failed is tried again, never «failed»
         if (!n || !d.phone) return save("notification_deliveries", d.id, false, 4, "no message");
-        const r = await sendWhatsApp(d.phone, whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>));
+        const params = await paramsWithProject(admin, n.organization_id, n.kind, (n.params ?? {}) as Record<string, unknown>);
+        const r = await sendWhatsApp(d.phone, whatsappText(n.kind as NotificationKind, params));
         if (r.ok) await noteSentElsewhere(r.waId);
         await save("notification_deliveries", d.id, r.ok, d.attempts, r.ok ? undefined : r.error);
       },
