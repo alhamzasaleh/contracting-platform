@@ -24,13 +24,16 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
   const unitText = useUnitText();
   const { run, pending } = useActionRunner();
   // a line at the price already on file has nothing to update (owner, Dec 2026) — shown, never offered
-  const same = (r: InvoicePricesData["rows"][number]) => r.old != null && !r.changed;
-  const open = data.rows.filter((r) => !r.applied && !same(r));
-  const [picked, setPicked] = React.useState<Record<string, boolean>>(() => Object.fromEntries(open.map((r) => [r.lineId, r.changed && !!r.packId])));
+  // (unless taking it still renews an old / expired / other-VAT price — offered, never ticked by itself);
+  // the owner picking another pack makes it a line to take again
+  const [picked, setPicked] = React.useState<Record<string, boolean>>(() => Object.fromEntries(data.rows.map((r) => [r.lineId, r.changed && !!r.packId])));
   const [packOf, setPackOf] = React.useState<Record<string, string>>(() => Object.fromEntries(data.rows.map((r) => [r.lineId, r.packId ?? ""])));
+  const same = (r: InvoicePricesData["rows"][number]) => r.old != null && !r.changed && !r.renew && packOf[r.lineId] === (r.packId ?? "");
+  const open = data.rows.filter((r) => !r.applied && !same(r));
   const chosen = open.filter((r) => picked[r.lineId] && packOf[r.lineId]);
   // the pack's size is in its material's unit (16.2 L), not the invoice line's («عبوة»)
-  const packText = (k: { size: number; label: string | null; unit?: string | null }, unit: string) => k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit ?? unit)}`;
+  const packText = (k: { size: number; label: string | null; unit?: string | null; sizeUnit?: string | null }, unit: string) =>
+    k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.sizeUnit ?? k.unit ?? unit)}`;
 
   return (
     <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="invoice-prices">
@@ -51,7 +54,15 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
       <ul className="divide-y divide-border rounded-2xl border border-border">
         {data.rows.map((r) => {
           const diffText =
-            r.old == null ? t("invPriceFirst") : r.diff === 0 || !r.changed ? t("invPriceSame") : r.diff! > 0 ? t("invPriceUp", { v: fmt.money(r.diff!) }) : t("invPriceDown", { v: fmt.money(-r.diff!) });
+            r.old == null
+              ? t("invPriceFirst")
+              : packOf[r.lineId] !== (r.packId ?? "")
+                ? t("invPriceOtherPack")
+                : !r.changed && r.renew
+                  ? t(`invPriceRenew_${r.renew}`)
+                  : r.diff === 0 || !r.changed
+                    ? t("invPriceSame")
+                    : r.diff! > 0 ? t("invPriceUp", { v: fmt.money(r.diff!) }) : t("invPriceDown", { v: fmt.money(-r.diff!) });
           return (
             <li key={r.lineId} className="grid gap-2 px-3 py-2.5 text-[14px]">
               <label className="flex min-w-0 items-start gap-2">
@@ -85,7 +96,7 @@ export function InvoicePricesCard({ data, apply, base = "" }: { data: InvoicePri
                 </span>
               </label>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-6 text-[13px]">
-                {r.packs.length > 1 && !r.applied && !same(r) ? (
+                {r.packs.length > 1 && !r.applied ? (
                   <NativeSelect
                     aria-label={t("invPricePick")}
                     className="h-9 w-auto min-w-32"

@@ -19,6 +19,7 @@ import type { LineBrand, LinePack } from "@/lib/catalogue/product-lines";
 import { brandCoverage } from "@/lib/catalogue/product-lines";
 import { costPerM2, priceOfUnit } from "@/lib/catalogue/supplier-price";
 import { quoteExpired } from "@/lib/catalogue/price-analysis";
+import { packSizeUnit } from "@/lib/catalogue/product-kinds";
 import type { MaterialPageData, PriceHistoryRow } from "@/lib/data/supplier-prices";
 import { SwitchField } from "./services-view";
 
@@ -65,7 +66,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
   const te = useTranslations("engine");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const qn = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
-  const packLabel = (k: LinePack) => k.label ?? `${qn(k.size)} ${unitText(line.unit)}`;
+  const packLabel = (k: LinePack) => k.label ?? `${qn(k.size)} ${unitText(packSizeUnit(line.category, line.unit))}`;
   const brandName = (b: LineBrand) => b.brand ?? t("genericBrand");
   const specs = specText(line);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
@@ -266,7 +267,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
                       {packLabel(k)}
                       {data.canSeeCosts && k.best != null && (
                         <span className="ms-2 text-[12px] font-normal text-muted-foreground">
-                          {t("perUnit", { v: fmt.money(priceOfUnit(k.best, k.size) ?? 0), unit: unitText(line.unit) })}
+                          {t("perUnit", { v: fmt.money(priceOfUnit(k.best, k.size) ?? 0), unit: unitText(packSizeUnit(line.category, line.unit)) })}
                           {cov != null && costPerM2(k.best, k.size, cov) != null && <> · {t("perM2Coat", { v: fmt.money(costPerM2(k.best, k.size, cov)!) })}</>}
                         </span>
                       )}

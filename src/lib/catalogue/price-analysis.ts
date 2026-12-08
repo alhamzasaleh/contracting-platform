@@ -164,6 +164,12 @@ export type PriceOffer = {
   old: number | null;
   diff: number | null;
   changed: boolean;
+  /**
+   * same price, but taking it still changes what is on file (review, Dec 2026): the price on file is
+   * older than the limit («old»), a supplier quote past its validity («expired»), or filed at another
+   * VAT rate than the invoice's («vat» — its price with VAT would change). null = nothing to take.
+   */
+  renew: "old" | "expired" | "vat" | null;
 };
 
 const num = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
@@ -193,9 +199,19 @@ export function invoicePriceOffers(
     /** the invoice carries VAT → its line prices are before VAT */
     vatOnInvoice: boolean;
     packs: Record<string, readonly { id: string; size: number }[]>;
-    current: readonly { packId: string; supplierId: string | null; gross: number; net: number }[];
+    current: readonly { packId: string; supplierId: string | null; gross: number; net: number; vatPercent?: number | null; since?: string | null; validUntil?: string | null }[];
+    /** the invoice's own VAT rate (vat ÷ subtotal × 100) — the rate a price taken from it is filed at */
+    invoiceVatPercent?: number;
+    /** the day its prices take (invoicePriceDate) — a price on file dated after it is never «old» against it */
+    date?: string;
+    today?: string;
+    /** pricing_settings.price_stale_days */
+    staleDays?: number;
   },
 ): PriceOffer[] {
+  const today = o.today ?? riyadhDay(new Date());
+  const date = o.date ?? today;
+  const rate = o.vatOnInvoice ? (o.invoiceVatPercent ?? null) : 0;
   const out: PriceOffer[] = [];
   for (const l of lines) {
     if (!l.productId || !(l.unitPrice > 0)) continue;
@@ -206,7 +222,14 @@ export function invoicePriceOffers(
     const old = cur ? (o.vatOnInvoice ? cur.net : cur.gross) : null;
     const price = r2(l.unitPrice);
     const diff = old == null ? null : r2(price - old);
-    out.push({ lineId: l.id, productId: l.productId, packId, choices: packs.map((k) => k.id), price, vatIncluded: !o.vatOnInvoice, old, diff, changed: old == null || Math.abs(diff!) >= 0.01 });
+    const changed = old == null || Math.abs(diff!) >= 0.01;
+    let renew: PriceOffer["renew"] = null;
+    if (!changed && cur) {
+      if (rate != null && cur.vatPercent != null && Math.abs(cur.vatPercent - rate) >= 0.01) renew = "vat";
+      else if (cur.validUntil && cur.validUntil < today && date > (cur.since ?? "")) renew = "expired";
+      else if (o.staleDays != null && cur.since && cur.since < addDays(today, -o.staleDays) && date > cur.since) renew = "old";
+    }
+    out.push({ lineId: l.id, productId: l.productId, packId, choices: packs.map((k) => k.id), price, vatIncluded: !o.vatOnInvoice, old, diff, changed, renew });
   }
   return out;
 }
