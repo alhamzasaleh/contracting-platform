@@ -36,6 +36,7 @@ import { QuoteOptionsPanel } from "./quote-options";
 import { DeleteRecord } from "@/components/forms/delete-record";
 import { quoteDeleteBlock } from "@/lib/deletion";
 import type { PastStats } from "@/lib/pricing/history";
+import { waProjectName } from "@/lib/project-label";
 
 const STATUS_TONE: Record<QuoteStatus, "neutral" | "warning" | "primary" | "success" | "danger"> = {
   draft: "neutral",
@@ -578,7 +579,7 @@ function QuoteClientPage({
   const link = detail.link ?? { active: false, expires_at: null, open_count: 0, last_opened_at: null, onContract: false };
   const issued = quote.status === "issued";
   const answered = detail.clientDecision?.decision === "accepted" || detail.clientDecision?.decision === "rejected";
-  const text = tw(portalWaKey("quote", !!url), { name: client.name, org: orgName, url: url ?? "", number: ltr(quote.number) });
+  const text = tw(portalWaKey("quote", !!url), { name: client.name, org: orgName, url: url ?? "", project: waProjectName(quote.title, quote.number) });
   return (
     <section className="grid gap-3 rounded-3xl border-2 border-primary/30 bg-surface p-5" data-testid="quote-client-page">
       <p className="flex items-center gap-2 text-[15px] font-bold">

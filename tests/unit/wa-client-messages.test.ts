@@ -5,6 +5,9 @@ import { WA_TEMPLATES } from "@/lib/whatsapp/templates";
 /** Every kind the database queues becomes its approved template with the right number of values. */
 const KINDS: [string, Record<string, unknown>][] = [
   ["receipt", { number: "RV-2026-001", amount: 400, label: "الأولى", contract: "C-2026-001" }],
+  ["receipt", { number: "RV-2026-002", amount: 300, label: "AD-2026-001 — سقف المجلس", contract: "C-2026-001" }],
+  ["payment_request", { addendum: "AD-2026-001", title: "سقف المجلس", amount: 300, contract: "C-2026-001" }],
+  ["payment_late", { addendum: "AD-2026-001", title: "سقف المجلس", amount: 300, contract: "C-2026-001", days: 9 }],
   ["maintenance_done", { number: "MR-2026-001" }],
   ["maintenance_received", { number: "MR-2026-001" }],
   ["maintenance_closed", { number: "MR-2026-001" }],
@@ -74,7 +77,7 @@ describe("values read well", () => {
     expect(waPaymentLine({ label: "الثانية", due_event: "board_closing" })).toBe("الثانية — عند استلام مرحلة تقفيل ألواح الجبس");
     expect(waPaymentLine({ label: "عند توقيع العقد", due_event: "signing" })).toBe("عند توقيع العقد");
     expect(waPaymentLine({ label: "بعد الأبواب", due_event: "custom" })).toBe("بعد الأبواب");
-    expect(waPaymentLine({ addendum: "AD-2026-001", title: "سقف" })).toBe("ملحق الأعمال الإضافية AD-2026-001 — سقف");
+    expect(waPaymentLine({ addendum: "AD-2026-001", title: "سقف" })).toBe("ملحق الأعمال الإضافية «سقف»");
     expect(waPaymentLine({ pay_kind: "measurement", label: "x" })).toBe("تسوية الأمتار");
     expect(waMoment("2026-12-06T12:00:00Z")).toMatch(/الأحد،? 6 ديسمبر الساعة 3:00/);
     expect(waVisit("2026-12-06", "10:00:00")).toMatch(/^يوم الأحد،? 6 ديسمبر الساعة 10:00/);
@@ -85,5 +88,21 @@ describe("values read well", () => {
     // the period follows the contract: 3 days before the change, else two working days
     expect(clientTemplate("stage_done", { accepted_at: "2026-11-01T00:00:00Z", deemed_at: "2026-12-06T12:00:00Z" })!.values[3]).toBe("3 أيام");
     expect(clientTemplate("stage_done", { accepted_at: "2026-12-05T00:00:00Z", deemed_at: "2026-12-06T12:00:00Z" })!.values[3]).toBe("يومي عمل");
+  });
+});
+
+describe("the owner's ready WhatsApp texts name the project", () => {
+  it("no text to a client, partner or subcontractor carries our contract / quote / sheet / addendum number", async () => {
+    const { waProjectName } = await import("@/lib/project-label");
+    for (const lang of ["ar", "en"] as const) {
+      const m = (await import(`../../messages/${lang}.json`)).default as Record<string, Record<string, string>>;
+      const texts = { ...m.wa, partner: m.marketers.waPaid, sub: m.subs.waPaid };
+      for (const [k, v] of Object.entries(texts)) expect(v, `${lang}.${k}`).not.toMatch(/\{contract\}/);
+      for (const k of ["payRequest", "payLate", "receipt", "invoice", "stage", "stageFinal", "stageUpdate", "general", "quoteSameLink", "contractSameLink", "projectSameLink", "measurement", "transferRejected", "addendum"])
+        expect(m.wa[k], `${lang}.${k}`).toContain("{project}");
+      for (const k of ["measurement", "addendum", "quoteSameLink"]) expect(m.wa[k], `${lang}.${k}`).not.toContain("{number}");
+    }
+    expect(waProjectName(" مجلس السهلي ", "C-2026-001")).toBe("مجلس السهلي");
+    expect(waProjectName(null, "C-2026-001")).toContain("C-2026-001");
   });
 });

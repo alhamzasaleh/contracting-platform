@@ -43,7 +43,7 @@ export function TransferProofs({
   canDecide: boolean;
   actions?: TransferProofActions;
   /** for the ready WhatsApp message after a rejection */
-  client?: { name: string; phone: string | null | undefined; contract: string; org: string };
+  client?: { name: string; phone: string | null | undefined; /** the project as the client knows it (`waProjectName`) */ project: string; org: string };
 }) {
   const t = useTranslations("transfers");
   const tw = useTranslations("wa");
@@ -148,7 +148,7 @@ export function TransferProofs({
             <WhatsAppButton
               phone={client.phone}
               label={tw("btnTransferRejected")}
-              text={tw("transferRejected", { name: client.name, amount: fmt.money(p.amount), contract: ltr(client.contract), reason: p.reason ?? "", org: client.org })}
+              text={tw("transferRejected", { name: client.name, amount: fmt.money(p.amount), project: client.project, reason: p.reason ?? "", org: client.org })}
             />
           )}
         </div>

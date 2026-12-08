@@ -1,6 +1,6 @@
 "use client";
 import { AlertTriangle, Banknote, Send } from "lucide-react";
-import { projectLabel } from "@/lib/project-label";
+import { projectLabel, waProjectName } from "@/lib/project-label";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -136,8 +136,8 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                       label={tw("btnRemind")}
                       text={
                         p.late && p.requested_at
-                          ? tw("payLate", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
-                          : tw("payRequest", { name: p.client, label: lineOf(p), contract: ltr(p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
+                          ? tw("payLate", { name: p.client, label: lineOf(p), project: waProjectName(p.project, p.contract), amount: fmt.money(p.outstanding), days: Math.max(1, Math.round((Date.parse(f.today) - Date.parse(p.requested_at.slice(0, 10))) / 86_400_000)), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
+                          : tw("payRequest", { name: p.client, label: lineOf(p), project: waProjectName(p.project, p.contract), amount: fmt.money(p.outstanding), org: f.orgName ?? "", upload: hasBank ? tw("payUpload") : "" })
                       }
                     />
                   )}
@@ -160,7 +160,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                     today={f.today}
                     canDecide={f.canManage}
                     actions={actions?.transfer}
-                    client={{ name: p.client, phone: p.client_phone, contract: p.contract, org: f.orgName ?? "" }}
+                    client={{ name: p.client, phone: p.client_phone, project: waProjectName(p.project, p.contract), org: f.orgName ?? "" }}
                   />
                 </div>
               </li>

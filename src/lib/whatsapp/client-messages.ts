@@ -71,6 +71,9 @@ export function waProject(p: Record<string, unknown>): string {
   return s(p.project_title).trim() || c[`work_${s(p.project_service)}`] || s(p.contract || p.project || p.number) || "—";
 }
 
+/** A label that starts with one of our numbers («AD-2026-001 — سقف المجلس», an addendum's receipt) without it. */
+export const withoutDocNumber = (label: string) => label.replace(/^[A-Z]{1,3}-\d{4}-\d+\s*(—|-)?\s*/, "").trim() || "—";
+
 /** For a success partner / subcontractor (several clients): «العميل · اسم المشروع». */
 export function waPartnerProject(p: Record<string, unknown>): string {
   const client = s(p.project_client).trim();
@@ -79,7 +82,7 @@ export function waPartnerProject(p: Record<string, unknown>): string {
 
 /** The payment as the contract names it: «الثانية — عند استلام مرحلة …», a settlement, or an additional work. */
 export function waPaymentLine(p: Record<string, unknown>): string {
-  if (p.addendum) return `ملحق الأعمال الإضافية ${s(p.addendum)}${p.title ? ` — ${s(p.title)}` : ""}`;
+  if (p.addendum) return p.title ? `ملحق الأعمال الإضافية «${s(p.title)}»` : "ملحق الأعمال الإضافية";
   if (p.pay_kind === "measurement") return (ar.measure as Record<string, string>).settlementLabel;
   const d = paymentDue({ label: s(p.label), due_event: s(p.due_event) || null }, (e) => c[`event_${e}`] ?? e);
   const due = d.event ? c[`due_${d.event}`] : d.text;
@@ -90,7 +93,7 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
   const name = s(p.name) || "عميلنا";
   switch (kind as ClientMessageKind) {
     case "receipt":
-      return { name: "lcp_receipt", values: [name, waMoney(p.amount), s(p.label), waProject(p), s(p.number)] };
+      return { name: "lcp_receipt", values: [name, waMoney(p.amount), withoutDocNumber(s(p.label)), waProject(p), s(p.number)] };
     case "maintenance_done":
       return { name: "lcp_maintenance_done", values: [name, s(p.number), waProject(p)] };
     case "maintenance_received":
