@@ -48,21 +48,21 @@ import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import type { SubPortalData } from "@/lib/sub-portal";
 import { subStatement } from "@/lib/subcontractors/statement";
 
-const subAgreements = [{ id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن", scope: "تركيب أسقف الدور الأرضي" }];
+const subAgreements = [{ id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" }];
 const subWork = SAMPLE_SUBS.agreements[0].work.map((w) => ({ ...w, agreement_id: "g1" }));
 const subPays = SAMPLE_SUBS.agreements[0].payments.map((p) => ({ ...p, agreement_id: "g1" }));
 
 export const SAMPLE_SUB_STATEMENT: SubStatementDoc = {
   sub: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", phone: "966551112222", iban: "SA0380000000608010167519", vat_number: null },
   statement: subStatement(subAgreements, subWork, subPays),
-  agreements: [{ contract: "C-2026-003", client: "شركة البناء المتقن", scope: "تركيب أسقف الدور الأرضي", agreed: 6000, earned: 4200, paid: 1800 }],
+  agreements: [{ contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي", agreed: 6000, earned: 4200, paid: 1800 }],
   today: "2026-11-25",
 };
 
 export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
   voucher: { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "TRX-7781", note: null },
   sub: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", iban: "SA0380000000608010167519" },
-  agreement: { contract: "C-2026-003", client: "شركة البناء المتقن", scope: "تركيب أسقف الدور الأرضي" },
+  agreement: { contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" },
 };
 
 export const SAMPLE_SUB_PAGE: SubPortalData = {
@@ -70,7 +70,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
   subcontractor: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس" },
   expires_at: "2027-11-20T10:00:00Z",
   agreements: [{
-    id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
+    id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z",
     work: subWork.map(({ work_date, quantity_m2, percent, amount, note }) => ({ work_date, quantity_m2, percent, amount, note })),
     payments: subPays.map(({ number, paid_on, amount, method }) => ({ number, paid_on, amount, method })),

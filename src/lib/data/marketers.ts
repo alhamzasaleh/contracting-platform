@@ -153,7 +153,7 @@ export async function loadPaymentVoucher(session: SessionContext, number: string
   if (!p) notFound();
   const [{ data: k }, { data: c }, { data: m }, choices] = await Promise.all([
     supabase.from("marketer_commissions").select("base, percent").eq("id", p.commission_id).maybeSingle(),
-    supabase.from("contracts").select("number, client_id").eq("id", p.contract_id).maybeSingle(),
+    supabase.from("contracts").select("number, client_id, title").eq("id", p.contract_id).maybeSingle(),
     supabase.from("marketers").select("number, name, iban").eq("id", p.marketer_id).maybeSingle(),
     loadMarketerChoices(supabase, session.organization.id),
   ]);
@@ -165,6 +165,6 @@ export async function loadPaymentVoucher(session: SessionContext, number: string
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note, paid_before: n(p.paid_before) },
     marketer: { number: m?.number ?? choice?.number ?? "—", name: m?.name ?? choice?.name ?? "—", iban: m?.iban ?? null },
     // the base / % this voucher was paid on (frozen on it), else the reward's
-    contract: { number: c?.number ?? "—", client: cl?.name ?? "—", base: n(p.base ?? k?.base), percent: n(p.percent ?? k?.percent) },
+    contract: { number: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), base: n(p.base ?? k?.base), percent: n(p.percent ?? k?.percent) },
   };
 }

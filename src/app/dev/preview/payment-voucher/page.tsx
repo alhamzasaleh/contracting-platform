@@ -15,7 +15,7 @@ export default function PreviewPaymentVoucher() {
           org: { ...SAMPLE_ORG, logoUrl: SAMPLE_LOGO },
           voucher: { number: "PV-2026-001", paid_on: "2026-11-23", amount: 2300, method: "transfer", reference: "TRX-88231", note: null },
           marketer: { number: "MK-2026-001", name: "سعد بن فهد الدوسري", iban: "SA0380000000608010167519" },
-          contract: { number: "C-2026-004", client: "أبو محمد العتيبي", base: 46000, percent: 5 },
+          contract: { number: "C-2026-004", client: "أبو محمد العتيبي · فلة الياسمين", base: 46000, percent: 5 },
         }}
       />
     </main>
