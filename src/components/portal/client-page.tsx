@@ -13,9 +13,9 @@ import type { PortalData } from "@/lib/portal";
 const STEP_TONE = { quote: "warning", quoteRevising: "neutral", quoteChanges: "neutral", quoteExpired: "neutral", quoteAccepted: "success", quoteDeclined: "neutral", contract: "warning", work: "primary", warranty: "success", done: "neutral" } as const;
 
 /**
- * His link, once he has two or more projects (owner, Dec 2026, choice «ب»): the same link he already
- * has lists every project of his first; each opens its own page — quote, contract, work, payments and
- * warranty — on that same link.
+ * His projects, once he has two or more (owner, Dec 2026): «كل مشاريعك» (?all=1) on any of his links
+ * lists them; each opens its own page — quote, contract, work, payments and warranty — on that same link.
+ * A link itself always opens its own project.
  */
 export function ProjectsListView({ org, clientName, projects, token, logoUrl, previewHrefs }: {
   org: PortalData["org"];

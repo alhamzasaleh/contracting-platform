@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * One link per client (owner, Dec 2026): with two or more projects his link lists them first; a link
+ * One link per client (owner, Dec 2026): each link opens its own project, «كل مشاريعك» lists them all; a link
  * to one project for someone else (engineer, agent) only shows it — no answers, no signing.
  */
-test("a client with several projects sees them listed first", async ({ page }) => {
+test("«كل مشاريعك» lists a client's projects; each card opens its project", async ({ page }) => {
   await page.goto("/dev/preview/portal/projects");
   const cards = page.getByTestId("client-project");
   await expect(cards).toHaveCount(4);
@@ -55,7 +55,8 @@ test("the quote on a view-only link has no answer box", async ({ page }) => {
 
 test("a project opened from his list leads back to it; the contract page shows the live view-only link with its own stop", async ({ page }) => {
   await page.goto("/dev/preview/portal/work-listed");
-  await expect(page.getByRole("link", { name: "كل مشاريعك" })).toBeVisible();
+  // a link opens its own project; «كل مشاريعك» opens the list on the same link
+  await expect(page.getByRole("link", { name: "كل مشاريعك" })).toHaveAttribute("href", /\?all=1$/);
   await page.goto("/dev/preview/contracts/sent");
   const current = page.getByTestId("share-current");
   await expect(current).toContainText("انفتح مرتين");

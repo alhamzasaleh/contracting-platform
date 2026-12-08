@@ -1,5 +1,6 @@
 "use client";
 import { PortalReadOnly, usePortalReadOnly } from "@/components/portal/read-only";
+import { opensProjectList, projectsListHref } from "@/lib/client-page-shared";
 import { Rights } from "@/components/rights";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { DocNo } from "@/components/doc-no";
@@ -177,7 +178,7 @@ export function PortalView({
   return (
     <PortalReadOnly.Provider value={readOnly}>
     <div className="min-h-dvh bg-background">
-      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("intro", { service: tp(`kind_${c.service}`) })} number={c.number} project={data.project} back={(data.projects?.length ?? 0) > 1 ? `/p/${encodeURIComponent(number)}/${token}` : null} />
+      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("intro", { service: tp(`kind_${c.service}`) })} number={c.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
 
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} />

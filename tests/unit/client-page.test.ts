@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectOnLink, projectStep } from "@/lib/client-page-shared";
+import { opensProjectList, projectOnLink, projectsListHref, projectStep } from "@/lib/client-page-shared";
 
 /** The client's own page (owner, Dec 2026, choice «ب»). */
 describe("client page", () => {
@@ -19,6 +19,17 @@ describe("client page", () => {
     expect(projectStep({ ...base, handover_at: "2026-01-01T10:00:00Z", warranty_end: "2026-07-01" }, today)).toBe("done");
   });
   it("a project on his list opens on the same link, as that project", () => {
-    expect(projectOnLink("C-2026-004", "abcdefghijklmnop")).toBe("/p/C-2026-004/abcdefghijklmnop?project=1");
+    expect(projectOnLink("C-2026-004", "abcdefghijklmnop")).toBe("/p/C-2026-004/abcdefghijklmnop");
+    expect(projectsListHref("C-2026-004", "abcdefghijklmnop")).toBe("/p/C-2026-004/abcdefghijklmnop?all=1");
+  });
+  // owner, Dec 2026 («اي افضل»): a message about a project opens that project, even when he has several;
+  // the list is one tap away («كل مشاريعك» → ?all=1)
+  it("a link opens its own project; the list only when asked for", () => {
+    const two = { shared: false, projects: [{}, {}] };
+    expect(opensProjectList(two, undefined)).toBe(false);
+    expect(opensProjectList(two, "1")).toBe(true);
+    expect(opensProjectList({ shared: false, projects: [{}] }, "1")).toBe(false);
+    expect(opensProjectList({ shared: true, projects: [{}, {}] }, "1")).toBe(false);
+    expect(opensProjectList(null, "1")).toBe(false);
   });
 });

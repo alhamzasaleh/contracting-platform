@@ -16,8 +16,17 @@ export type ClientPageProject = {
   handover_at: string | null;
   warranty_end: string | null;
 };
-/** A project on his list opens on the same link (`?project=1` = this project, not the list again). */
-export const projectOnLink = (number: string, token: string) => `/p/${encodeURIComponent(number)}/${token}?project=1`;
+/** A project on his list opens on the same link — a link always opens its own project. */
+export const projectOnLink = (number: string, token: string) => `/p/${encodeURIComponent(number)}/${token}`;
+/** «كل مشاريعك»: the list of his projects on the same link. */
+export const projectsListHref = (number: string, token: string) => `/p/${encodeURIComponent(number)}/${token}?all=1`;
+/**
+ * The list shows only when asked for (`?all=1`) on his own link with two or more projects (owner, Dec 2026:
+ * a WhatsApp message about a project opens that project, the list is one tap away) — never on a view-only link.
+ */
+export function opensProjectList(page: { shared?: boolean | null; projects?: readonly unknown[] | null } | null | undefined, all: string | undefined): boolean {
+  return !!page && !page.shared && (page.projects?.length ?? 0) > 1 && all === "1";
+}
 
 export type ProjectStep = "quote" | "quoteRevising" | "quoteChanges" | "quoteExpired" | "quoteAccepted" | "quoteDeclined" | "contract" | "work" | "warranty" | "done";
 

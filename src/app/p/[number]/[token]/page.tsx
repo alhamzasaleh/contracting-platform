@@ -6,21 +6,22 @@ import { loadPortal } from "@/lib/portal";
 import { QuoteStageView } from "@/components/portal/quote-stage";
 import { PortalSeen } from "@/components/portal/portal-seen";
 import { ProjectsListView } from "@/components/portal/client-page";
+import { opensProjectList } from "@/lib/client-page-shared";
 import { acceptAddendumPortal, acceptPortal, answerMeasurementPortal, acceptQuotePortal, addMaintenancePortal, addNotePortal, confirmMaintenancePortal, confirmStagePortal, readTransferPortal, rejectQuotePortal, requestQuoteChangesPortal, sendTransferPortal } from "../../actions";
 
 // Private link: never indexed, never leaked to other sites through the Referer header.
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-export default async function ClientPage({ params, searchParams }: { params: Promise<{ number: string; token: string }>; searchParams: Promise<{ project?: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ number: string; token: string }>; searchParams: Promise<{ all?: string }> }) {
   const { number, token } = await params;
-  const { project } = await searchParams;
+  const { all } = await searchParams;
   const t = await getTranslations("portal");
   const n = decodeURIComponent(number);
   const { data, logoUrl, limited, unavailable, quoteStage } = await loadPortal(n, token);
-  // his link, once he has two or more projects: the list first (owner, Dec 2026, choice «ب»);
-  // a project on it opens with ?project=1 — never on a link shared with someone else
+  // a link opens its own project; with two or more projects «كل مشاريعك» (?all=1) shows his list
+  // on the same link (owner, Dec 2026) — never on a link shared with someone else
   const here = quoteStage ?? data;
-  if (here && !here.shared && (here.projects?.length ?? 0) > 1 && project !== "1") {
+  if (here && opensProjectList(here, all)) {
     return (
       <>
         <BrandStyle primary={here.org.brand.primary} accent={here.org.brand.accent} />

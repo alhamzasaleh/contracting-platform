@@ -1,5 +1,6 @@
 "use client";
 import { Rights } from "@/components/rights";
+import { opensProjectList, projectsListHref } from "@/lib/client-page-shared";
 import { Check, Clock, Download, FileSignature, MessageSquare, PenLine, Printer, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -66,7 +67,7 @@ export function QuoteStageView({
   const tr = useTranslations("portal");
   return (
     <div className="min-h-dvh bg-background">
-      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: tp(`kind_${q.service}`) })} number={q.number} project={data.project} back={(data.projects?.length ?? 0) > 1 ? `/p/${encodeURIComponent(number)}/${token}` : null} />
+      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: tp(`kind_${q.service}`) })} number={q.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} />
         {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}

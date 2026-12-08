@@ -6,7 +6,7 @@ import { isDesignPreviewEnabled } from "@/env";
 import { SAMPLE_PORTAL } from "../../sample-contracts";
 import { SAMPLE_CLIENT_PROJECTS } from "../../sample-clients";
 
-/** A client with several projects: his link lists them first (owner, Dec 2026). */
+/** A client with several projects: «كل مشاريعك» lists them (owner, Dec 2026). */
 export default function P() {
   if (!isDesignPreviewEnabled()) notFound();
   return (
