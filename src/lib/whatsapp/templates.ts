@@ -47,8 +47,9 @@ export const WA_TEMPLATES = {
     body: "مرحباً {{1}}، عقد مشروعك «{{2}}» جاهز للتوقيع. افتحه من الرابط اللي أرسلناه لك سابقاً في هذه المحادثة.",
     examples: ["محمد", "فلة حي النرجس"],
   },
-  lcp_project_link: {
-    body: "مرحباً {{1}}، هذه صفحة مشروعك «{{2}}»، تتابع منها مراحل العمل والدفعات والضمان من الزر تحت.",
+  // lcp_project_link was re-classed Marketing by Meta → this wording (Dec 2026)
+  lcp_project_page: {
+    body: "مرحباً {{1}}، بخصوص عقدك المعتمد لدينا: تم تفعيل صفحة متابعة مشروعك «{{2}}»، وفيها مراحل العمل والدفعات والضمان، وتفتح من الزر تحت.",
     examples: ["محمد", "فلة حي النرجس"],
     button: { text: "صفحة المشروع", path: "p", example: "C-2026-001/AbCdEfGhIjKlMnOp" },
   },
@@ -62,8 +63,9 @@ export const WA_TEMPLATES = {
     body: "مرحباً {{1}}، دفعة «{{2}}» لمشروعك «{{3}}» بمبلغ {{4}} متأخرة {{5}} يوم. نرجو التكرّم بالسداد، وإذا حوّلت ارفع إيصال الحوالة من صفحة مشروعك. شكراً لك.",
     examples: ["محمد", "الثانية — عند استلام مرحلة تقفيل ألواح الجبس", "فلة حي النرجس", "12,000.00 ر.س", "8"],
   },
-  lcp_credit_due: {
-    body: "مرحباً {{1}}، بعد كشف القياس لمشروعك «{{2}}» صار لك مبلغ {{3}} مستحق، وبنتواصل معك لترتيب صرفه. التفاصيل في صفحة مشروعك.",
+  // lcp_credit_due was re-classed Marketing by Meta → this wording (Dec 2026)
+  lcp_measure_settlement: {
+    body: "مرحباً {{1}}، تحديث على حساب مشروعك «{{2}}»: بعد اعتماد كشف القياس نتج فرق لصالحك بمبلغ {{3}}، وبنتواصل معك لترتيب صرفه حسب العقد. التفاصيل في صفحة مشروعك.",
     examples: ["محمد", "فلة حي النرجس", "350.00 ر.س"],
   },
   lcp_refund_paid: {
@@ -224,8 +226,8 @@ export function renderTemplate(name: WaTemplateName, params: readonly string[]):
  * may not be allowed to see (hr.view, rewards), so they are never copied there.
  */
 const CLIENT_TEMPLATES = new Set<WaTemplateName>([
-  "lc_survey_booked", "lc_request_declined", "lcp_quote_link", "lcp_quote_pending", "lcp_contract_link", "lcp_contract_reminder", "lcp_project_link",
-  "lcp_payment_due", "lcp_payment_overdue", "lcp_credit_due", "lcp_refund_paid", "lcp_receipt", "lcp_transfer_rejected",
+  "lc_survey_booked", "lc_request_declined", "lcp_quote_link", "lcp_quote_pending", "lcp_contract_link", "lcp_contract_reminder", "lcp_project_page",
+  "lcp_payment_due", "lcp_payment_overdue", "lcp_measure_settlement", "lcp_refund_paid", "lcp_receipt", "lcp_transfer_rejected",
   "lcp_stage_done", "lcp_stage_update", "lcp_stage_final", "lcp_stage_received", "lcp_handover_done", "lcp_measurement", "lcp_addendum",
   "lcp_maintenance_received", "lcp_maintenance_done", "lcp_maintenance_closed", "lcp_maintenance_declined", "lcp_maintenance_update", "lcp_warranty_ending",
 ]);

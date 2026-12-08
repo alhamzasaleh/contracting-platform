@@ -156,7 +156,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   // a new page link: the contract to sign, or (accepted) the project's page
-  const autoSent = await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lcp_project_link" : "lcp_contract_link", [cl?.name ?? "", waProject({ project_title: c.title, project_service: c.service, contract: c.number })], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
+  const autoSent = await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lcp_project_page" : "lcp_contract_link", [cl?.name ?? "", waProject({ project_title: c.title, project_service: c.service, contract: c.number })], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
   return done({ url: `${base}/p/${c.number}/${token}`, autoSent });
 }
 

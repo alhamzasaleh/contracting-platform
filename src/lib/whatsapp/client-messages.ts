@@ -135,7 +135,7 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
     case "warranty_ending":
       return { name: "lcp_warranty_ending", values: [name, waProject(p), waDay(p.warranty_end)] };
     case "credit_due":
-      return { name: "lcp_credit_due", values: [name, waProject(p), waMoney(p.amount)] };
+      return { name: "lcp_measure_settlement", values: [name, waProject(p), waMoney(p.amount)] };
     case "refund_paid":
       return { name: "lcp_refund_paid", values: [name, waMoney(p.amount), waProject(p)] };
     case "quote_pending":
