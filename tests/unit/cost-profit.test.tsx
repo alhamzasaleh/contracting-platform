@@ -29,6 +29,11 @@ describe("profit on the cost card (owner, Dec 2026)", () => {
     expect(html).toContain("خسارة");
   });
 
+  it("without hr.view the line says our team's cost isn't in it", () => {
+    const html = render(<ProjectCostsView rows={[{ ...base, revenue: 10000 }]} links={{ contracts: true, projects: true }} labourHidden />);
+    expect(html).toContain("الربح بدون تكلفة فريقنا");
+  });
+
   it("no revenue (not accepted / no permission) → no profit line", () => {
     const html = render(<ProjectCostsView rows={[base]} links={{ contracts: true, projects: true }} />);
     expect(html).not.toContain("الربح الفعلي");

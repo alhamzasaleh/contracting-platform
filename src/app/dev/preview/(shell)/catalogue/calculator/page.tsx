@@ -1,4 +1,5 @@
 import { PricingView } from "@/components/pricing/pricing-view";
+import { SERVICE_KINDS } from "@/lib/pricing";
 import { linesToCatalogue } from "@/lib/catalogue/product-lines";
 import { SAMPLE_ENGINE_DATA, SAMPLE_LINES } from "../../../sample-engine";
 import type { CatalogueProduct } from "@/lib/engine/catalogue";
@@ -28,6 +29,7 @@ const SAMPLE_CTX = {
 // a material added to the exterior template from a purchase («أضفها لقالب الخدمة»)
 const EXTRA = SAMPLE_CTX.catalogue.products.find((p) => p.role === "masking_tape") ?? SAMPLE_CTX.catalogue.products[0];
 
-export default function P() {
-  return <PricingView ctx={SAMPLE_CTX} templates={{ exterior: { extras: [{ productId: EXTRA.id, perM2: 0.05 }] } }} canManage canSeeCrewCost />;
+export default async function P({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
+  const { service } = await searchParams;
+  return <PricingView ctx={SAMPLE_CTX} templates={{ exterior: { extras: [{ productId: EXTRA.id, perM2: 0.05 }] } }} canManage canSeeCrewCost initialKind={SERVICE_KINDS.find((k) => k === service)} />;
 }

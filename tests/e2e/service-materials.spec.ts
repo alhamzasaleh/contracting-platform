@@ -25,6 +25,9 @@ test("service page: the materials of its pricing template, editable in Pricing",
   await expect(card).toContainText("المعجون");
   await expect(card).toContainText("دهان الجدران");
   await expect(card.getByRole("link", { name: "تعديل المواد في التسعير" })).toHaveAttribute("href", "/dev/preview/catalogue/calculator?service=interior");
+  // the link opens Pricing on that service
+  await card.getByRole("link", { name: "تعديل المواد في التسعير" }).click();
+  await expect(page.getByText("دهان الجدران").first()).toBeVisible();
 });
 
 test("purchase: a material outside the bill of quantities joins the service's template", async ({ page }) => {

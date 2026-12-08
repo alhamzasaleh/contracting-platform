@@ -467,7 +467,9 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
     supabase.rpc("project_vat_recovered", { p_org: orgId }),
   ]);
   if (vatErr) throw vatErr;
-  const revenue = opts.revenue && can(session, "finance.view") ? await loadRevenue(supabase, orgId, contractsP) : null;
+  // the VAT and additional works come from the quote version / addenda (quotes.view): without them the
+  // value would include VAT — no profit line rather than a wrong one
+  const revenue = opts.revenue && can(session, "finance.view") && can(session, "quotes.view") ? await loadRevenue(supabase, orgId, contractsP) : null;
   const vatRecovered = new Map(((vatRows ?? []) as { contract_id: string; amount: number }[]).map((v) => [v.contract_id, Number(v.amount)]));
   return projectCostRows({
     contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: subWork ?? [], agreements: subAgreements ?? [],
@@ -494,8 +496,9 @@ async function loadRevenue(supabase: Awaited<ReturnType<typeof createClient>>, o
   };
   const ad = sum(addenda.data ?? [], (x: { amount: number }) => n(x.amount));
   const ms = sum(measures.data ?? [], (x: { diff_subtotal: number }) => n(x.diff_subtotal));
-  return new Map(accepted.map((c) => {
+  return new Map(accepted.flatMap((c) => {
     const view = (versions.data ?? []).find((v) => v.quote_id === c.quote_id && v.version === c.quote_version)?.client_view as { vat?: number } | undefined;
-    return [c.id, projectRevenue({ total: n(c.total), vat: n(view?.vat), addenda: ad.get(c.id) ?? 0, measured: ms.get(c.id) ?? 0 })];
+    if (!view) return [];
+    return [[c.id, projectRevenue({ total: n(c.total), vat: n(view?.vat), addenda: ad.get(c.id) ?? 0, measured: ms.get(c.id) ?? 0 })] as [string, number]];
   }));
 }

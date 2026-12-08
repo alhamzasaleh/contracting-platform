@@ -156,7 +156,7 @@ export type PurchaseActions = {
   upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>>;
   save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string }>>;
   /** «أضفها لقالب الخدمة» (catalogue.manage): a line outside the bill of quantities joins the service's pricing template */
-  addToTemplate?: (i: Record<string, unknown>) => Promise<ActionResult<{ perM2: number }>>;
+  addToTemplate?: (i: Record<string, unknown>) => Promise<ActionResult<{ perM2: number; before: number | null }>>;
 };
 
 let rowKey = 0;
@@ -542,8 +542,12 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                                 run(() => add({ contract_id: project, product_id: product, quantity: qty, unit: r.unit }), {
                                   silent: true,
                                   onSuccess: (res) => {
-                                    setAddedToTemplate((m) => ({ ...m, [r.key]: res.ok ? (res.data?.perM2 ?? 0) : 0 }));
-                                    toast.success(t("addedToTemplate"));
+                                    const d = res.ok ? res.data : undefined;
+                                    setAddedToTemplate((m) => ({ ...m, [r.key]: d?.perM2 ?? 0 }));
+                                    // the quantity per m² it took (and the one it replaced)
+                                    toast.success(
+                                      d ? (d.before != null ? t("addedToTemplateRateWas", { rate: fmt.number(d.perM2, 4), was: fmt.number(d.before, 4) }) : t("addedToTemplateRate", { rate: fmt.number(d.perM2, 4) })) : t("addedToTemplate"),
+                                    );
                                   },
                                 })
                               }
@@ -1178,7 +1182,7 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
                   <div className={cn("h-full rounded-full", s.level === "over" ? "bg-danger" : s.level === "watch" ? "bg-warning" : "bg-primary")} style={{ width: `${pct}%` }} />
                 </div>
               )}
-              {r.revenue != null && <ProfitLine revenue={r.revenue} actual={r.actual} />}
+              {r.revenue != null && <ProfitLine revenue={r.revenue} actual={r.actual} labourHidden={labourHidden} />}
               <p className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
                 <span>{r.pending > 0 && t("pendingAmount", { amount: fmt.money(r.pending) })}</span>
                 <Link href={`${base}/purchases?project=${encodeURIComponent(r.number)}`} className="font-bold text-primary hover:underline">
@@ -1195,7 +1199,7 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
 }
 
 /** «قيمة العقد · الربح الفعلي ونسبته» — revenue before VAT minus the full actual cost (projectProfit, as /reports). */
-export function ProfitLine({ revenue, actual }: { revenue: number; actual: number }) {
+export function ProfitLine({ revenue, actual, labourHidden = false }: { revenue: number; actual: number; labourHidden?: boolean }) {
   const t = useTranslations("purchases");
   const { fmt } = useFormatter();
   const p = projectProfit(revenue, null, actual);
@@ -1210,6 +1214,8 @@ export function ProfitLine({ revenue, actual }: { revenue: number; actual: numbe
         {loss ? t("actualLoss") : t("actualProfit")} <span className="font-latin tabular-nums">{fmt.money(Math.abs(p.actual))}</span>
         {p.actualMargin != null && <span className="font-latin tabular-nums"> ({fmt.number(p.actualMargin, 0)}%)</span>}
       </span>
+      {/* without hr.view our team's days aren't in the actual cost: the profit reads higher */}
+      {labourHidden && <span className="w-full text-[11px] font-normal text-subtle-foreground">{t("profitNoLabour")}</span>}
     </p>
   );
 }

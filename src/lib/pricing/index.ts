@@ -530,14 +530,27 @@ function extraLines(extras: TemplateExtra[], r: EngineResult, c: CatalogueData, 
     const packs = p.packs.flatMap((k) => (k.price != null && k.size > 0 ? [{ size: k.size, price: k.price }] : []));
     if (!packs.length) return void problems.push({ step: "extras", role: `extra_${i}`, reason: "no_price", product: p.name });
     const need = total * x.perM2;
+    // containers (bars, boards, boxes…): whole containers of the cheapest pack, bought as units
+    if (isContainerUnit(p.unit)) {
+      const cheapest = [...packs].sort((a, b) => a.price - b.price)[0];
+      const count = Math.ceil(need - 1e-9);
+      out.push({
+        key: `extra_${p.id}`, group: "material",
+        label: p.brand && p.brand !== GENERIC_DEFAULT_BRAND ? `${p.name} — ${p.brand}` : p.name,
+        productId: p.id, need: Math.round(need * 1000) / 1000, needUnit: p.unit,
+        purchase: { kind: "units", count }, qty: count, unit: p.unit, unitPrice: cheapest.price, cost: count * cheapest.price,
+        formula: "area × quantity per m² → cheapest packs", inputs: { area: Math.round(total * 100) / 100, perM2: x.perM2 },
+        workType, allocation,
+      });
+      return;
+    }
     const best = optimisePacks(need, packs);
-    const qty = best.packs.reduce((s, k) => s + k.count, 0);
     out.push({
       key: `extra_${p.id}`, group: "material",
       label: p.brand && p.brand !== GENERIC_DEFAULT_BRAND ? `${p.name} — ${p.brand}` : p.name,
       productId: p.id, need: Math.round(need * 1000) / 1000, needUnit: p.unit,
       purchase: { kind: "packs", packs: best.packs, volume: best.volume, leftover: best.leftover },
-      qty, unit: "pack", unitPrice: best.packs.length === 1 ? best.packs[0].price : 0, cost: best.cost,
+      qty: best.packs.reduce((s, k) => s + k.count, 0), unit: "pack", unitPrice: best.packs.length === 1 ? best.packs[0].price : 0, cost: best.cost,
       formula: "area × quantity per m² → cheapest packs", inputs: { area: Math.round(total * 100) / 100, perM2: x.perM2 },
       workType, allocation,
     });
@@ -546,18 +559,46 @@ function extraLines(extras: TemplateExtra[], r: EngineResult, c: CatalogueData, 
 }
 
 /**
- * Quantity per m² of a material bought for a project (its purchase line), in the product's own
- * unit — null when it can't be told (a pack of a product sold in several sizes, another unit).
+ * Products bought by the container (bars, boards, boxes, rolls, bags, packs): their pack "size" is a
+ * length / area / count inside, so a template extra counts them in containers per m² — never divided
+ * by the size again. Other products (L, kg, m², pieces) are counted in their own unit.
+ */
+const CONTAINER_UNITS = new Set(["bar", "sheet", "box", "roll", "bag", "pack"]);
+export const isContainerUnit = (unit: string) => CONTAINER_UNITS.has(unit);
+
+/**
+ * Quantity per m² of a material bought for a project (its purchase lines), in containers for a
+ * container product, else in the product's own unit — null when it can't be told (a pack of a
+ * product sold in several sizes, another unit).
  */
 export function extraPerM2(p: { quantity: number; unit: string; packs: number[]; productUnit: string; area: number }): number | null {
-  if (!(p.quantity > 0) || !(p.area > 0)) return null;
+  const units = extraUnits(p);
+  if (units == null || !(p.area > 0)) return null;
+  return Math.round((units / p.area) * 10000) / 10000;
+}
+
+/** A purchase line's quantity in the extra's unit (containers, or the product's own unit). */
+export function extraUnits(p: { quantity: number; unit: string; packs: number[]; productUnit: string }): number | null {
+  if (!(p.quantity > 0)) return null;
   const u = unitKey(p.unit);
   const own = unitKey(p.productUnit);
-  let units: number | null = null;
-  if (u === own || (["pcs", "bar", "sheet"].includes(u) && own === "pcs")) units = p.quantity * (u === own || p.packs.length !== 1 ? 1 : p.packs[0]);
-  else if (["pack", "box", "roll", "bag", "bar", "sheet", "pcs"].includes(u) && p.packs.length === 1) units = p.quantity * p.packs[0];
-  if (units == null) return null;
-  return Math.round((units / p.area) * 10000) / 10000;
+  const single = p.packs.length === 1 && p.packs[0] > 0 ? p.packs[0] : null;
+  const containerish = ["pack", "box", "roll", "bag", "bar", "sheet"].includes(u);
+  if (isContainerUnit(p.productUnit)) {
+    // the container itself (also «حبة» for one bar / one board)
+    if (u === own || containerish || (u === "pcs" && (own === "bar" || own === "sheet"))) return p.quantity;
+    // what is inside it: loose screws (box of 1000), metres of tape (roll of 90 m), m² of boards
+    const inside: Record<string, string> = { box: "pcs", bag: "kg", bar: "m", roll: "m", sheet: "m2" };
+    return single && inside[own] === u ? p.quantity / single : null;
+  }
+  if (u === own) return p.quantity;
+  if (containerish && single) return p.quantity * single;
+  return null;
+}
+
+/** The roles a service's steps price: such a product is chosen in its step, never added as an extra. */
+export function stepRoles(kind: ServiceKind): Set<string> {
+  return new Set(STEPS[kind].flatMap((s) => s.roles));
 }
 
 function applyLabour(sel: Selection, r: EngineResult, ctx: PricingContext, rates: Record<string, number>): { result: EngineResult; note: string | null } {

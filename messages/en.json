@@ -334,7 +334,8 @@
       "wa_messages": "WhatsApp message",
       "input_vat_periods": "Purchase VAT recovered",
       "brands": "Brands",
-      "survey_rooms": "Survey room"
+      "survey_rooms": "Survey room",
+      "pricing_templates": "Pricing templates"
     },
     "fields": {
       "bank_name": "Bank name",
@@ -1019,7 +1020,8 @@
     "stageNotComplete": "A stage is handed over only at 100% — send a report at the current progress instead",
     "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)",
     "extraNoProduct": "The line isn't linked to a catalogue product — link it first so the template can price it",
-    "extraNoRate": "Couldn't work out the quantity per m² from this line (unclear unit or pack, or the quote has no area) — enter the quantity in the material's own unit"
+    "extraNoRate": "Couldn't work out the quantity per m² from this line (unclear unit or pack, or the quote has no area) — enter the quantity in the material's own unit",
+    "extraIsStep": "This material belongs to one of the service's steps — link it to the list line, or pick its brand in Pricing"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2771,7 +2773,10 @@
     "actualProfit": "Actual profit",
     "actualLoss": "Actual loss",
     "addToTemplate": "Add to the service template",
-    "addedToTemplate": "Added to the service template — included in new quotes"
+    "addedToTemplate": "Added to the service template — included in new quotes",
+    "addedToTemplateRate": "Added to the service template: {rate} per m² (from this project's purchases)",
+    "addedToTemplateRateWas": "Updated in the service template: {rate} per m² instead of {was}",
+    "profitNoLabour": "Profit without our team's cost — you can't see salaries, so it reads higher than it is"
   },
   "projects": {
     "startDate": "Start",

@@ -10,5 +10,5 @@ export default async function EditPurchasePage({ params }: { params: Promise<{ n
   const { number } = await params;
   const form = await loadPurchaseForm(session, decodeURIComponent(number));
   if (!form.purchase || !["draft", "rejected"].includes(form.purchase.status)) redirect(`/purchases/${number}`);
-  return <PurchaseEditor form={form} actions={{ upload: uploadInvoice, save: savePurchase, ...(can(session, "catalogue.manage") ? { addToTemplate: addTemplateExtra } : {}) }} />;
+  return <PurchaseEditor form={form} actions={{ upload: uploadInvoice, save: savePurchase, ...(can(session, "catalogue.manage") && can(session, "costs.view") && can(session, "quotes.view") ? { addToTemplate: addTemplateExtra } : {}) }} />;
 }

@@ -130,7 +130,7 @@ export type ProjectDetail = {
   /** planned start, delivery (incl. accepted addenda days) and the warranty end once handed over */
   dates?: { start: string; delivery: string; extraDays: number; warrantyEnd: string | null };
   /** estimated materials vs actual materials, and the full actual cost (costs.view) — details on /purchases/costs */
-  cost?: { estimated: number | null; materials: number; actual: number; reward?: ContractCommission; revenue?: number | null } | null;
+  cost?: { estimated: number | null; materials: number; actual: number; reward?: ContractCommission; revenue?: number | null; labourHidden?: boolean } | null;
   /** the team priced on the quote (G1) — pre-selected when opening the schedule */
   bookTeam?: string | null;
   /** open maintenance requests on this project */
@@ -251,7 +251,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // delivery: the same date as the contract page (start + duration + accepted addenda days)
     dates: { start: c.start_date, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays, warrantyEnd },
     // the estimate covers materials only: compare it with actual materials; the full actual apart
-    cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null } : null,
+    cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null, labourHidden: !can(session, "hr.view") } : null,
     bookTeam,
     openMaintenance: openMaintenance ?? 0,
     canSchedule: can(session, "schedule.view"),
