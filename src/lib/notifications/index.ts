@@ -35,7 +35,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "stage_confirmed":
       if (p.final) return `العميل وقّع الاستلام النهائي لـ ${s("number")}`;
       // no remarks within the period: taken as received, its payment requested (owner, Nov 2026)
-      return p.auto ? `اعتُبرت مرحلة «${s("stage")}» في ${s("number")} مستلمة تلقائياً — مرّت المهلة بدون ملاحظات${p.payment ? " وطُلبت دفعتها" : ""}` : `العميل أكّد استلام مرحلة «${s("stage")}» في ${s("number")}`;
+      return p.auto ? `اعتُبرت مرحلة «${s("stage")}» مستلمة تلقائياً في ${s("number")} — مرّت المهلة بدون ملاحظات${p.payment ? " وطُلبت دفعتها" : ""}` : `العميل أكّد استلام مرحلة «${s("stage")}» في ${s("number")}`;
     case "contract_accepted":
       return `وافق العميل على العقد ${s("number")}`;
     case "addendum_accepted":

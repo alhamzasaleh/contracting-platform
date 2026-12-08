@@ -70,4 +70,29 @@ describe("notification_feed", () => {
     expect(await of(ids[2])).toBeNull();
     await expectDenied(as({ userId: owner }, (q) => q("select public.notification_project_of($1)", [ids[0]])));
   });
+
+  it("only for a member who may see it now: project access and the page's permission", async () => {
+    const sup = await createUser("966500009503");
+    await asAdmin((q) => q("insert into public.memberships (organization_id, user_id, role, project_scope) values ($1,$2,'supervisor','assigned')", [org, sup]));
+    const c = (await asAdmin((q) => q<{ id: string }>("select id from public.contracts where organization_id = $1 and number = 'C-2026-077'", [org]))).rows[0].id;
+    const ids = await asAdmin(async (q) => {
+      const out: string[] = [];
+      for (const [kind, params] of [["payment_late", { number: "C-2026-077" }], ["approval", { number: "PO-2026-077" }], ["quote_accepted", { number: contract }]] as const)
+        out.push((await q<{ id: string }>("insert into public.notifications (organization_id, user_id, kind, params) values ($1,$2,$3,$4::jsonb) returning id", [org, sup, kind, JSON.stringify(params)])).rows[0].id);
+      return out;
+    });
+    const feed = () => as({ userId: sup }, (q) => q<{ kind: string; project: string | null }>("select kind, project from public.notification_feed($1, 20)", [org])).then((r) => r.rows);
+    const of = (id: string) => as("service_role", (q) => q<{ p: string | null }>("select public.notification_project_of($1) as p", [id])).then((r) => r.rows[0].p);
+    // not one of his projects: the contract's name stays hidden on every channel; the quote (quotes.view) shows
+    expect((await feed()).filter((r) => r.project).map((r) => r.kind)).toEqual(["quote_accepted"]);
+    expect(await of(ids[0])).toBeNull();
+    // given the project: shown
+    await asAdmin((q) => q("insert into public.project_members (organization_id, contract_id, user_id) values ($1,$2,$3)", [org, c, sup]));
+    expect((await feed()).filter((r) => r.project === "مجلس السهلي").map((r) => r.kind).sort()).toEqual(["approval", "payment_late"]);
+    expect(await of(ids[0])).toBe("مجلس السهلي");
+    // without quotes.view, finance.view and projects.view: numbers only
+    await asAdmin((q) => q("update public.memberships set permission_overrides = '{\"deny\":[\"quotes.view\",\"finance.view\",\"projects.view\"]}' where organization_id = $1 and user_id = $2", [org, sup]));
+    expect((await feed()).every((r) => r.project === null)).toBe(true);
+    expect(await of(ids[2])).toBeNull();
+  });
 });
