@@ -1212,6 +1212,7 @@ export type Database = {
       portal_link_single: { Args: { p_number: string; p_token: string }; Returns: boolean };
       issue_share_link: { Args: { p_quote: string | null; p_contract: string | null; p_token_hash: string }; Returns: string };
       subcontractor_portal_voucher: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: Json };
+      subcontractor_portal_proof: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: string | null };
       portal_answer_measurement: {
         Args: { p_number: string; p_token: string; p_measurement: string; p_approve: boolean; p_name: string; p_note: string | null; p_signature: string | null; p_ip: string; p_user_agent: string };
         Returns: boolean;

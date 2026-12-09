@@ -135,6 +135,24 @@ describe("the bank's transfer proof on a payment to him (owner, Dec 2026)", () =
     );
   });
 
+  it("he sees the proof on his own page, only under his live link (owner, Dec 2026)", async () => {
+    const file = await obj(contract);
+    const id = await pay(fin, file);
+    const sp = await asAdmin(async (q) => (await q<{ number: string }>("select number from public.subcontractor_payments where id = $1", [id])).rows[0].number);
+    const t = token();
+    await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [sub, hash(t)]));
+    const v = await as("service_role", async (q) => (await q<{ v: { agreements: { payments: { number: string; proof: boolean }[] }[] } }>("select public.subcontractor_portal_view($1,$2) as v", [subNumber, t])).rows[0].v);
+    const ps = v.agreements.flatMap((g) => g.payments);
+    expect(ps.find((p) => p.number === sp)?.proof).toBe(true);
+    expect(ps.some((p) => p.proof === false)).toBe(true);
+    // the file's path only through his link; nothing for a wrong token, another payment without one, or a signed-in user
+    const proof = (tk: string, n: string) => as("service_role", async (q) => (await q<{ p: string | null }>("select public.subcontractor_portal_proof($1,$2,$3) as p", [subNumber, tk, n])).rows[0].p);
+    expect(await proof(t, sp)).toBe(file);
+    expect(await proof(token(), sp)).toBeNull();
+    expect(await proof(t, ps.find((p) => !p.proof)!.number)).toBeNull();
+    await expectDenied(as({ userId: owner }, (q) => q("select public.subcontractor_portal_proof($1,$2,$3)", [subNumber, t, sp])));
+  });
+
   it("an agreement with payments or work stays on its project (its proofs live in that project's folder)", async () => {
     const other = await asAdmin(async (q) => {
       const quote = (await q<{ quote_id: string }>("select quote_id from public.contracts where id = $1", [contract])).rows[0].quote_id;

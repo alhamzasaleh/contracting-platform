@@ -73,7 +73,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
     id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z",
     work: subWork.map(({ work_date, quantity_m2, percent, amount, note }) => ({ work_date, quantity_m2, percent, amount, note })),
-    payments: subPays.map(({ number, paid_on, amount, method }) => ({ number, paid_on, amount, method })),
+    payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof })),
   }],
   statement: subStatement(subAgreements, subWork, subPays),
 };
