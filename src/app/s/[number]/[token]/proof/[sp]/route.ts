@@ -11,7 +11,14 @@ export const runtime = "nodejs";
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ number: string; token: string; sp: string }> }) {
   const { number, token, sp } = await params;
-  const { path, limited } = await loadSubPortalProof(decodeURIComponent(number), token, decodeURIComponent(sp));
+  let n: string, v: string;
+  try {
+    n = decodeURIComponent(number);
+    v = decodeURIComponent(sp);
+  } catch {
+    return new NextResponse("Not found", { status: 404 }); // a broken address, never a server error
+  }
+  const { path, limited } = await loadSubPortalProof(n, token, v);
   if (limited) return new NextResponse("Too many requests", { status: 429 });
   if (!path) return new NextResponse("Not found", { status: 404 });
   const { data: signed } = await createAdminClient().storage.from("transfer-proofs").createSignedUrl(path, 600);
