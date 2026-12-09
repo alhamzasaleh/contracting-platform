@@ -329,14 +329,17 @@
       "service_requests": "Website request",
       "booking_settings": "Booking settings",
       "services": "Services",
-      "transfer_proofs": "Client transfer receipt",
+      "transfer_proofs": "Transfer receipt / proof",
       "wa_threads": "WhatsApp conversation",
       "wa_messages": "WhatsApp message",
       "input_vat_periods": "Purchase VAT recovered",
       "brands": "Brands",
-      "survey_rooms": "Survey room"
+      "survey_rooms": "Survey room",
+      "pricing_templates": "Pricing templates"
     },
     "fields": {
+      "proof_path": "Transfer proof file",
+      "proof_type": "Proof file type",
       "bank_name": "Bank name",
       "bank_account_name": "Account holder",
       "bank_iban": "IBAN",
@@ -804,7 +807,14 @@
     "sqCrLabel": "Unified no. (CR)",
     "sqCrBad": "The unified number is 10 digits",
     "sqAddressLabel": "Address",
-    "sqAddressBad": "Too short — write the district or street"
+    "sqAddressBad": "Too short — write the district or street",
+    "templateMaterials": "Service materials",
+    "templateMaterialsHint": "The materials this service is priced with (pricing template). Edit them in Pricing.",
+    "templateMaterialsDefault": "No template saved for this service yet — these are the defaults. Pick the materials in Pricing and press “Save these choices as template”.",
+    "editInPricing": "Edit materials in Pricing",
+    "templateStepOff": "Not used",
+    "templateExtra": "Material added from purchases",
+    "extraPerM2": "{qty} {unit} per m²"
   },
   "units": {
     "m2": "m²",
@@ -961,6 +971,7 @@
     "paymentOverDue": "The amount is more than what is left on this payment",
     "paymentAlreadyPaid": "This payment is already paid in full",
     "subWorkOver": "More than what is left on the agreement — edit the agreement first if the work grew",
+    "agreementHasRecords": "This agreement has payments or recorded work — it can't move to another project. Close it and make a new agreement for the other project",
     "agreementClosed": "The agreement is closed — no work can be recorded on it",
     "scheduleInvalid": "The payment schedule isn't valid — check the labels, percentages and due events",
     "addendumNotAccepted": "Payments are recorded once the client accepts the addendum",
@@ -1010,7 +1021,10 @@
     "stageNotesOpen": "A client's remark on a stage that would be removed is still open — answer it first",
     "reportRequired": "Write the report for the client first",
     "stageNotComplete": "A stage is handed over only at 100% — send a report at the current progress instead",
-    "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)"
+    "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)",
+    "extraNoProduct": "The line isn't linked to a catalogue product — link it first so the template can price it",
+    "extraNoRate": "Couldn't work out the quantity per m² from this line (unclear unit or pack, or the quote has no area) — enter the quantity in the material's own unit",
+    "extraIsStep": "This material belongs to one of the service's steps — link it to the list line, or pick its brand in Pricing"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1529,7 +1543,11 @@
     "thickness": "Board thickness",
     "thicknessMm": "{n} mm",
     "thicknessAny": "Any thickness",
-    "problem_thickness": "«{product}» comes in more than one thickness — pick the client's board thickness"
+    "problem_thickness": "«{product}» comes in more than one thickness — pick the client's board thickness",
+    "extrasTitle": "Materials added from purchases",
+    "extraGone": "Material removed from the catalogue",
+    "extraRemove": "Remove",
+    "extraUnit": "{unit} per m²"
   },
   "clients": {
     "contracts": "Contracts & projects",
@@ -2088,7 +2106,8 @@
     "extUnit": "Area × subcontractor rate per m²",
     "extLump": "Subcontractor lump sum split by area",
     "insulation": "Partition area",
-    "missing": "No complete product for this line (needs pack size, coverage and price)"
+    "missing": "No complete product for this line (needs pack size, coverage and price)",
+    "extra": "area × quantity per m² → cheapest packs"
   },
   "inputs": {
     "grid": "Grid spacing",
@@ -2611,6 +2630,11 @@
     "invPriceNew": "Invoice price {v}",
     "invPriceFirst": "First price from this supplier",
     "invPriceSame": "Same as recorded",
+    "invPriceRenew_old": "Same price — the one on file is old; taking it renews its date",
+    "invPriceRenew_expired": "Same price — its quote on file has expired; taking it renews its date",
+    "invPriceRenew_vat": "Same price before VAT — but filed at another VAT rate than this invoice's; taking it corrects it",
+    "invPriceOtherPack": "Another pack than the one compared — take it if this is its pack",
+    "invPricesNothing": "This invoice's prices match the ones on file for this supplier — nothing to update",
     "invPriceUp": "{v} higher",
     "invPriceDown": "{v} lower",
     "invPricePick": "Which pack?",
@@ -2752,7 +2776,15 @@
     "payRead_cash": "The invoice says it was paid in cash — «Paid now» from the cash box is selected. If it was paid from a staff member's petty cash, switch it off and record it there.",
     "payRead_bank": "The invoice says it was paid (card / transfer) — «Paid now» from the bank is selected; please confirm.",
     "payRead_paid": "The invoice says it was paid but not how — switch «Paid now» on and choose where it was paid from.",
-    "payRead_credit": "The invoice is on credit — «Paid now» isn't selected."
+    "payRead_credit": "The invoice is on credit — «Paid now» isn't selected.",
+    "contractValue": "Contract value before VAT",
+    "actualProfit": "Actual profit",
+    "actualLoss": "Actual loss",
+    "addToTemplate": "Add to the service template",
+    "addedToTemplate": "Added to the service template — included in new quotes",
+    "addedToTemplateRate": "Added to the service template: {rate} per m² (from this project's purchases)",
+    "addedToTemplateRateWas": "Updated in the service template: {rate} per m² instead of {was}",
+    "profitNoLabour": "Profit without our team's cost — you can't see salaries, so it reads higher than it is"
   },
   "projects": {
     "startDate": "Start",
@@ -2938,6 +2970,7 @@
     "overEarned": "Recorded work exceeds the agreement — check quantities or add an agreement.",
     "addWork": "Record work done",
     "addPayment": "Record payment",
+    "proofOpen": "Proof",
     "workM2": "{n} m² work",
     "workPct": "{n}% done",
     "method_transfer": "Transfer",
@@ -3175,6 +3208,11 @@
     "teamIdleOf": "{allocated} charged to projects of {monthly} (cost of the month's work days so far)",
     "profitNoteHidden": "Actual cost = materials, expenses, petty cash and subcontractors earned so far. In-house labour is hidden because it is built from salaries (needs the HR permission).",
     "overOutstanding": "More than what is left on this payment — not accepted",
+    "proofLabel": "Transfer proof",
+    "proofHint": "A photo or PDF from the bank — kept with the payment",
+    "proofPick": "Attach transfer proof",
+    "proofChange": "Change file",
+    "proofRemove": "Remove",
     "rewardsTitle": "Success partner rewards due",
     "rewardsDue": "{n, plural, =0 {nothing due now} one {# reward} other {# rewards}} · expected later {expected}",
     "out_reward": "Success partner rewards",
@@ -4451,6 +4489,7 @@
     "flag_other_currency": "Not in riyals",
     "flag_duplicate_file": "Same file as an earlier receipt",
     "confirmedLine": "Client's receipt: {amount} on {date} — recorded from it {at}",
+    "staffLine": "Transfer proof: {amount} on {date} — recorded with the payment {at}",
     "closedLine": "Client's receipt: {amount} on {date} — closed {at}, the money was recorded already"
   },
   "waAuto": {

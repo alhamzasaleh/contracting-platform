@@ -15,6 +15,8 @@ import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import { materialCostPerUnit, recipeQtyPerUnit, suggestedDurationDays } from "@/lib/costing";
 import { cn } from "@/lib/utils";
+import { GENERIC_DEFAULT_BRAND } from "@/lib/engine/defaults";
+import type { ServiceKind, TemplateMaterial } from "@/lib/pricing";
 import { ServiceDialog, SwitchField, type ServiceInput, type ServiceSummary } from "./services-view";
 
 export type Stage = {
@@ -58,6 +60,7 @@ export function ServiceDetailView({
   specs,
   recipe,
   materials,
+  template = null,
   defaultWastePercent,
   canManage,
   canSeeCosts,
@@ -69,6 +72,8 @@ export function ServiceDetailView({
   specs: Spec[];
   recipe: RecipeLine[];
   materials: MaterialOption[];
+  /** priced services: the materials of their pricing template (replaces the old recipe card) */
+  template?: { kind: ServiceKind; saved: boolean; rows: TemplateMaterial[] } | null;
   defaultWastePercent: number;
   canManage: boolean;
   canSeeCosts: boolean;
@@ -171,8 +176,10 @@ export function ServiceDetailView({
             </CardContent>
           </Card>
 
-          {/* Recipe */}
-          <Card>
+          {template && <TemplateMaterialsCard template={template} canEdit={canSeeCosts} basePath={basePath} />}
+
+          {/* Recipe (services the pricing screen doesn't price) */}
+          {!template && <Card>
             <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
               <div>
                 <CardTitle>{t("catalogue.recipe")}</CardTitle>
@@ -249,7 +256,7 @@ export function ServiceDetailView({
               )}
               {!canSeeCosts && recipe.length > 0 && <p className="px-6 pt-2 text-[13px] text-subtle-foreground">{t("catalogue.costHidden")}</p>}
             </CardContent>
-          </Card>
+          </Card>}
         </div>
 
         <div className="grid min-w-0 content-start gap-6">
@@ -571,5 +578,52 @@ function RecipeQtyFields({
         </Field>
       )}
     </>
+  );
+}
+
+/** The materials a priced service uses — its pricing template's steps (edited on the pricing screen). */
+function TemplateMaterialsCard({ template, canEdit, basePath }: { template: { kind: ServiceKind; saved: boolean; rows: TemplateMaterial[] }; canEdit: boolean; basePath: string }) {
+  const t = useTranslations("catalogue");
+  const tp = useTranslations("pricing");
+  const { fmt } = useFormatter();
+  const unitText = useUnitText();
+  const brandText = (b: string | null) => (b == null ? null : b === GENERIC_DEFAULT_BRAND ? t("genericBrand") : b);
+  return (
+    <Card data-testid="service-materials">
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <CardTitle>{t("templateMaterials")}</CardTitle>
+          <CardDescription>{template.saved ? t("templateMaterialsHint") : t("templateMaterialsDefault")}</CardDescription>
+        </div>
+        {canEdit && (
+          <Button asChild size="sm" variant="soft">
+            <Link href={`${basePath}/catalogue/calculator?service=${template.kind}`}>
+              <Pencil /> {t("editInPricing")}
+            </Link>
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="px-0 sm:px-0">
+        <ul className="divide-y divide-border">
+          {template.rows.map((r) => {
+            const name = [r.product, brandText(r.brand)].filter(Boolean).join(" · ");
+            const coats = Object.entries(r.coats)
+              .filter(([, n]) => n > 0)
+              .map(([slot, n]) => `${tp(`slot_${slot}`)} ${tp("coats", { n: fmt.number(n) })}`);
+            return (
+              <li key={r.key} className={cn("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-5 py-3 sm:px-6", !r.on && "opacity-60")}>
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-bold">{r.extra ? t("templateExtra") : tp(`step_${r.key}`)}</span>
+                  <span className="block text-[13px] text-muted-foreground">{name || "—"}</span>
+                </span>
+                <span className="text-[13px] text-muted-foreground">
+                  {r.extra ? t("extraPerM2", { qty: fmt.number(r.extra.perM2, 4), unit: unitText(r.extra.unit) }) : r.on ? coats.join(" · ") : t("templateStepOff")}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

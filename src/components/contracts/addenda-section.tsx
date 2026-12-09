@@ -43,7 +43,7 @@ const riyadhToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "As
 
 
 /** §3.8 additional works on a contract: draft → owner approval → client page → accepted. */
-export function AddendaSection({ detail, actions, base = "" }: { detail: ContractDetail; actions?: AddendaActions; base?: string }) {
+export function AddendaSection({ detail, actions, recordProof, base = "" }: { detail: ContractDetail; actions?: AddendaActions; recordProof?: (fd: FormData) => Promise<ActionResult>; base?: string }) {
   const t = useTranslations("addenda");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -144,6 +144,7 @@ export function AddendaSection({ detail, actions, base = "" }: { detail: Contrac
           today={riyadhToday()}
           onClose={() => setPaying(null)}
           submit={actions && ((v) => actions.paid({ addendum_id: paying.id, ...v }))}
+          proof={{ target: `ad:${paying.id}`, submit: recordProof }}
         />
       )}
       {costing && actions?.saveCost && <CostDialog a={costing} onClose={() => setCosting(null)} save={actions.saveCost} />}

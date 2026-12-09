@@ -26,9 +26,10 @@ import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm,
 import { applyInvoiceToRows, costStatus, invoicePayment, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, removeRow, unlinkRow, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
 import type { InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import type { PurchaseStatus } from "@/lib/supabase/database.types";
+import { toast } from "sonner";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
-import { projectHref } from "@/lib/finance";
+import { projectHref, projectProfit } from "@/lib/finance";
 import { settle } from "@/lib/client/action";
 
 const TONE: Record<PurchaseStatus, "neutral" | "primary" | "success" | "danger" | "warning"> = {
@@ -154,6 +155,8 @@ type Row = PurchaseRow;
 export type PurchaseActions = {
   upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>>;
   save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string }>>;
+  /** «أضفها لقالب الخدمة» (catalogue.manage): a line outside the bill of quantities joins the service's pricing template */
+  addToTemplate?: (i: Record<string, unknown>) => Promise<ActionResult<{ perM2: number; before: number | null }>>;
 };
 
 let rowKey = 0;
@@ -186,6 +189,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   const [invoiceNo, setInvoiceNo] = React.useState(p?.invoice_number ?? "");
   const [invoiceDate, setInvoiceDate] = React.useState(p?.invoice_date ?? "");
   const [project, setProject] = React.useState(p?.project?.id ?? initialProject ?? "");
+  // lines added to the service's pricing template in this visit (row key → quantity per m²)
+  const [addedToTemplate, setAddedToTemplate] = React.useState<Record<number, number>>({});
   // G2: the picked project's quote purchase list (any accepted project, also when picked here)
   const quoteList = project ? (form.quoteLists?.[project] ?? null) : null;
   const projectNumber = form.projects.find((x) => x.id === project)?.number ?? null;
@@ -520,6 +525,37 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="warning">{t("outsideList")}</Badge>
+                        {(() => {
+                          // a catalogue product bought outside the list: offer it to the service's template
+                          const product = r.product || (r.item !== "new" ? form.items.find((i) => i.id === r.item)?.product_id : null) || null;
+                          const qty = toNumber(r.quantity);
+                          if (addedToTemplate[r.key] != null) return <Badge tone="success" data-testid="added-to-template">{t("addedToTemplate")}</Badge>;
+                          if (!actions?.addToTemplate || !product || typeof qty !== "number" || qty <= 0 || r.kind !== "material") return null;
+                          const add = actions.addToTemplate;
+                          return (
+                            <Button
+                              type="button"
+                              variant="soft"
+                              size="sm"
+                              disabled={pending}
+                              onClick={() =>
+                                run(() => add({ contract_id: project, product_id: product, quantity: qty, unit: r.unit }), {
+                                  silent: true,
+                                  onSuccess: (res) => {
+                                    const d = res.ok ? res.data : undefined;
+                                    setAddedToTemplate((m) => ({ ...m, [r.key]: d?.perM2 ?? 0 }));
+                                    // the quantity per m² it took (and the one it replaced)
+                                    toast.success(
+                                      d ? (d.before != null ? t("addedToTemplateRateWas", { rate: fmt.number(d.perM2, 4), was: fmt.number(d.before, 4) }) : t("addedToTemplateRate", { rate: fmt.number(d.perM2, 4) })) : t("addedToTemplate"),
+                                    );
+                                  },
+                                })
+                              }
+                            >
+                              {t("addToTemplate")}
+                            </Button>
+                          );
+                        })()}
                         {candidates.length > 0 && (
                           <NativeSelect aria-label={t("linkToList")} className="h-9 max-w-64 text-[13px]" value="" onChange={(e) => e.target.value && setRows((x) => linkToReady(x, r.key, Number(e.target.value)))}>
                             <option value="">{t("linkToList")}</option>
@@ -1146,6 +1182,7 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
                   <div className={cn("h-full rounded-full", s.level === "over" ? "bg-danger" : s.level === "watch" ? "bg-warning" : "bg-primary")} style={{ width: `${pct}%` }} />
                 </div>
               )}
+              {r.revenue != null && <ProfitLine revenue={r.revenue} actual={r.actual} labourHidden={labourHidden} />}
               <p className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
                 <span>{r.pending > 0 && t("pendingAmount", { amount: fmt.money(r.pending) })}</span>
                 <Link href={`${base}/purchases?project=${encodeURIComponent(r.number)}`} className="font-bold text-primary hover:underline">
@@ -1158,6 +1195,28 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
       </ul>
       <p className="text-[11px] text-subtle-foreground">{labourHidden ? t("actualNoteHidden") : noLabour ? t("actualNoteNoLabour") : t("actualNote")}</p>
     </div>
+  );
+}
+
+/** «قيمة العقد · الربح الفعلي ونسبته» — revenue before VAT minus the full actual cost (projectProfit, as /reports). */
+export function ProfitLine({ revenue, actual, labourHidden = false }: { revenue: number; actual: number; labourHidden?: boolean }) {
+  const t = useTranslations("purchases");
+  const { fmt } = useFormatter();
+  const p = projectProfit(revenue, null, actual);
+  const loss = p.actual < 0;
+  return (
+    <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl bg-surface-sunken px-4 py-2.5 text-[13px]" data-testid="profit-line">
+      <span>
+        <span className="text-muted-foreground">{t("contractValue")} </span>
+        <span className="font-latin font-bold tabular-nums">{fmt.money(revenue)}</span>
+      </span>
+      <span className={cn("font-bold", loss ? "text-danger" : "text-success")}>
+        {loss ? t("actualLoss") : t("actualProfit")} <span className="font-latin tabular-nums">{fmt.money(Math.abs(p.actual))}</span>
+        {p.actualMargin != null && <span className="font-latin tabular-nums"> ({fmt.number(p.actualMargin, 0)}%)</span>}
+      </span>
+      {/* without hr.view our team's days aren't in the actual cost: the profit reads higher */}
+      {labourHidden && <span className="w-full text-[11px] font-normal text-subtle-foreground">{t("profitNoLabour")}</span>}
+    </p>
   );
 }
 

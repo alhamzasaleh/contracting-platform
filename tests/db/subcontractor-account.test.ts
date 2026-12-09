@@ -93,3 +93,74 @@ describe("his page", () => {
     await as({ userId: owner }, (q) => q("update public.subcontractors set is_active = true where id = $1", [sub]));
   });
 });
+
+describe("the bank's transfer proof on a payment to him (owner, Dec 2026)", () => {
+  const obj = (contractId: string, ext = "jpg", prefix = "sub-") =>
+    asAdmin(async (q) => {
+      const name = `${org}/${contractId}/${prefix}${randomBytes(16).toString("hex").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5")}.${ext}`;
+      await q("insert into storage.buckets (id, name, public) values ('transfer-proofs','transfer-proofs',false) on conflict do nothing");
+      await q("insert into storage.objects (bucket_id, name) values ('transfer-proofs', $1)", [name]);
+      return name;
+    });
+  const pay = (user: string, path: string | null, type: string | null = "image/jpeg") =>
+    as({ userId: user }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, proof_path, proof_type) values ($1,$2,current_date,50,'transfer',$3,$4) returning id", [org, agreement, path, type])).rows[0].id,
+    );
+
+  it("keeps the file of that project with the payment", async () => {
+    const file = await obj(contract);
+    const id = await pay(fin, file);
+    const row = await asAdmin((q) => q<{ proof_path: string; proof_type: string }>("select proof_path, proof_type from public.subcontractor_payments where id = $1", [id])).then((r) => r.rows[0]);
+    expect(row).toEqual({ proof_path: file, proof_type: "image/jpeg" });
+  });
+
+  it("refuses a file not uploaded, of another project, of another type, used twice, or a path without its type", async () => {
+    await expectDenied(pay(fin, `${org}/${contract}/sub-00000000-0000-0000-0000-000000000000.jpg`), /invalid proof file/);
+    await expectDenied(pay(fin, await obj("11111111-1111-1111-1111-111111111111")), /invalid proof file/);
+    await expectDenied(pay(fin, await obj(contract), "application/pdf"), /invalid proof file/);
+    await expectDenied(pay(fin, await obj(contract, "jpg", "")), /invalid proof file/);
+    const used = await obj(contract);
+    await pay(fin, used);
+    await expectDenied(pay(fin, used), /invalid proof file|duplicate/);
+    await expectDenied(pay(fin, await obj(contract), null), /proof|check/);
+    // without finance.manage nothing is recorded at all
+    await expectDenied(pay(viewer, await obj(contract)));
+  });
+
+  it("a proof goes with a transfer only", async () => {
+    const file = await obj(contract);
+    await expectDenied(
+      as({ userId: fin }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, proof_path, proof_type) values ($1,$2,current_date,50,'cash',$3,'image/jpeg')", [org, agreement, file])),
+      /invalid proof file/,
+    );
+  });
+
+  it("he sees the proof on his own page, only under his live link (owner, Dec 2026)", async () => {
+    const file = await obj(contract);
+    const id = await pay(fin, file);
+    const sp = await asAdmin(async (q) => (await q<{ number: string }>("select number from public.subcontractor_payments where id = $1", [id])).rows[0].number);
+    const t = token();
+    await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [sub, hash(t)]));
+    const v = await as("service_role", async (q) => (await q<{ v: { agreements: { payments: { number: string; proof: boolean }[] }[] } }>("select public.subcontractor_portal_view($1,$2) as v", [subNumber, t])).rows[0].v);
+    const ps = v.agreements.flatMap((g) => g.payments);
+    expect(ps.find((p) => p.number === sp)?.proof).toBe(true);
+    expect(ps.some((p) => p.proof === false)).toBe(true);
+    // the file's path only through his link; nothing for a wrong token, another payment without one, or a signed-in user
+    const proof = (tk: string, n: string) => as("service_role", async (q) => (await q<{ p: string | null }>("select public.subcontractor_portal_proof($1,$2,$3) as p", [subNumber, tk, n])).rows[0].p);
+    expect(await proof(t, sp)).toBe(file);
+    expect(await proof(token(), sp)).toBeNull();
+    expect(await proof(t, ps.find((p) => !p.proof)!.number)).toBeNull();
+    await expectDenied(as({ userId: owner }, (q) => q("select public.subcontractor_portal_proof($1,$2,$3)", [subNumber, t, sp])));
+  });
+
+  it("an agreement with payments or work stays on its project (its proofs live in that project's folder)", async () => {
+    const other = await asAdmin(async (q) => {
+      const quote = (await q<{ quote_id: string }>("select quote_id from public.contracts where id = $1", [contract])).rows[0].quote_id;
+      return (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date,10,5000,'draft') returning id", [org, quote, client])).rows[0].id;
+    }).catch(() => null);
+    const target = other ?? "11111111-1111-1111-1111-111111111111";
+    await expectDenied(as({ userId: owner }, (q) => q("update public.subcontractor_agreements set contract_id = $2 where id = $1", [agreement, target])), /agreement has records/);
+    // other fields stay editable
+    await as({ userId: owner }, (q) => q("update public.subcontractor_agreements set scope = 'تركيب أسقف وجدران' where id = $1", [agreement]));
+  });
+});

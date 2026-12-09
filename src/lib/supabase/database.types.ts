@@ -830,7 +830,7 @@ export type SubAgreementRow = OrgRow & Upd & {
   auto_progress: boolean;
 };
 export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; auto: boolean };
-export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null };
+export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null; /** the bank's transfer proof (transfer-proofs bucket), owner Dec 2026 */ proof_path?: string | null; proof_type?: "image/jpeg" | "image/png" | "application/pdf" | null };
 export type PettyAccountRow = OrgRow & Upd & { holder_id: string; name: string; is_active: boolean };
 export type PettyEntryRow = OrgRow & {
   account_id: string;
@@ -991,6 +991,7 @@ export type TransferProofRow = {
   client_user_agent: string | null;
   created_at: string;
   created_by: string | null;
+  by_staff: boolean;
 };
 export type ServiceRequestRow = {
   id: string; organization_id: string; number: string; name: string; phone: string; city: string; district: string | null; services: string[];
@@ -1178,6 +1179,7 @@ export type Database = {
       approve_payroll_run: { Args: { p_run: string }; Returns: undefined };
       mark_payroll_paid: { Args: { p_run: string; p_paid_on: string }; Returns: undefined };
       record_client_payment: { Args: { p_payment: string; p_paid_on: string; p_amount: number; p_method: string; p_reference: string | null }; Returns: string };
+      record_payment_with_proof: { Args: { p_target: string; p_paid_on: string; p_amount: number; p_reference: string | null; p_path: string; p_type: string; p_hash: string }; Returns: string };
       save_contract_schedule: {
         Args: { p_contract: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };
         Returns: undefined;
@@ -1210,6 +1212,7 @@ export type Database = {
       portal_link_single: { Args: { p_number: string; p_token: string }; Returns: boolean };
       issue_share_link: { Args: { p_quote: string | null; p_contract: string | null; p_token_hash: string }; Returns: string };
       subcontractor_portal_voucher: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: Json };
+      subcontractor_portal_proof: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: string | null };
       portal_answer_measurement: {
         Args: { p_number: string; p_token: string; p_measurement: string; p_approve: boolean; p_name: string; p_note: string | null; p_signature: string | null; p_ip: string; p_user_agent: string };
         Returns: boolean;

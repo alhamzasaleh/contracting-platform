@@ -175,3 +175,22 @@ export function rolesFor(category: ProductCategory): string[] {
   const r = DEFAULT_ROLE[category];
   return r ? [r] : [];
 }
+
+/**
+ * The unit a pack's `size` is in: a paint pail's litres / kg, a bar's metres, a board's m², a
+ * box's pieces, a roll's metres — never the container itself («3 عود», «1000 علبة»).
+ */
+export function packSizeUnit(category: string | null | undefined, unit: string | null | undefined): string | null {
+  const spec = category ? CATEGORY_SPEC[category as ProductCategory] : undefined;
+  if (!spec) return unit ?? null;
+  switch (spec.kind) {
+    case "board":
+      return "m2";
+    case "bar":
+      return "m";
+    case "contents":
+      return spec.contents === "pieces" ? "pcs" : spec.contents === "kg" ? "kg" : spec.contents === "m2" ? "m2" : "m";
+    default:
+      return unit ?? spec.unit;
+  }
+}

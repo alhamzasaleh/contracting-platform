@@ -8,7 +8,7 @@ export default function P() {
       data={SAMPLE_SUBS}
       base="/dev/preview"
       orgName="مؤسسة لاست كوت"
-      actions={{ saveSub: previewNoop as never, saveAgreement: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, issueLink: previewSubLink, revokeLinks: previewNoop }}
+      actions={{ saveSub: previewNoop as never, saveAgreement: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, addPaymentProof: previewNoop, issueLink: previewSubLink, revokeLinks: previewNoop }}
     />
   );
 }

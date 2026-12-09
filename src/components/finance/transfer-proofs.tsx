@@ -134,8 +134,20 @@ export function TransferProofs({
         <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-success-soft/50 px-3 py-2 text-[12px]" data-testid="transfer-confirmed">
           <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
             <Check className="size-3.5 shrink-0 text-success" aria-hidden />
-            {t(p.recorded === false ? "closedLine" : "confirmedLine", { amount: fmt.money(p.amount), date: fmt.date(p.date), at: p.decided_at ? fmt.date(p.decided_at) : "—" })}
+            {t(p.by_staff ? "staffLine" : p.recorded === false ? "closedLine" : "confirmedLine", { amount: fmt.money(p.amount), date: fmt.date(p.date), at: p.decided_at ? fmt.date(p.decided_at) : "—" })}
           </span>
+          {/* the same transfer recorded twice: warned, never blocked */}
+          {p.by_staff && p.flags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label={t("flagsTitle")}>
+              {p.flags.map((f) => (
+                <li key={f}>
+                  <Badge tone="danger">
+                    <AlertTriangle className="size-3" aria-hidden /> {t(`flag_${f}` as "flag_unreadable")}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
           <a href={`/api/transfer-proofs/${p.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
             <ExternalLink className="size-3.5" aria-hidden /> {t("open")}
           </a>

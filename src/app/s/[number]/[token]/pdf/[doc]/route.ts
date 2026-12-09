@@ -13,8 +13,13 @@ export const maxDuration = 60;
  */
 export async function GET(req: Request, { params }: { params: Promise<{ number: string; token: string; doc: string }> }) {
   const { number, token, doc } = await params;
-  const n = decodeURIComponent(number);
-  const d = decodeURIComponent(doc);
+  let n: string, d: string;
+  try {
+    n = decodeURIComponent(number);
+    d = decodeURIComponent(doc);
+  } catch {
+    return new NextResponse("Not found", { status: 404 });
+  }
   if (!SUB_NUMBER_RE.test(n) || !TOKEN_RE.test(token)) return new NextResponse("Not found", { status: 404 });
   const base = `/s/${encodeURIComponent(n)}/${token}`;
   const path = d === "statement" ? `${base}/statement` : SUB_VOUCHER_RE.test(d) ? `${base}/voucher/${encodeURIComponent(d)}` : null;

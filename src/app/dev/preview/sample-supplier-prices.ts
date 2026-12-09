@@ -229,9 +229,9 @@ export const SAMPLE_INVOICE_PRICES: import("@/lib/data/supplier-prices").Invoice
   vatOnInvoice: true,
   date: "2026-11-20",
   rows: [
-    { lineId: "l1", productId: "b-jotun", packId: "k-j18", choices: ["k-j18", "k-j4"], price: 165.22, vatIncluded: false, old: 156.52, diff: 8.7, changed: true, description: "جوتن فينوماستيك 18 لتر", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null }, { id: "k-j4", size: 4, label: null }], applied: false, lineNumber: "MT-2026-004" },
-    { lineId: "l2", productId: "b-jotun", packId: null, choices: ["k-j18", "k-j4"], price: 40, vatIncluded: false, old: null, diff: null, changed: true, description: "جوتن فينوماستيك", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null }, { id: "k-j4", size: 4, label: null }], applied: false, lineNumber: "MT-2026-004" },
-    { lineId: "l3", productId: "b-zz", packId: "k-z18", choices: ["k-z18"], price: 143.48, vatIncluded: false, old: 143.48, diff: 0, changed: false, description: "دهان الجزيرة 18 لتر", unit: "pack", packs: [{ id: "k-z18", size: 18, label: null }], applied: false, lineNumber: "MT-2026-004" },
+    { lineId: "l1", productId: "b-jotun", packId: "k-j18", choices: ["k-j18", "k-j4"], price: 165.22, vatIncluded: false, old: 156.52, diff: 8.7, changed: true, renew: null, description: "جوتن فينوماستيك 18 لتر", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null, unit: "L", sizeUnit: "L" }, { id: "k-j4", size: 4, label: null, unit: "L", sizeUnit: "L" }], applied: false, lineNumber: "MT-2026-004" },
+    { lineId: "l2", productId: "b-jotun", packId: null, choices: ["k-j18", "k-j4"], price: 40, vatIncluded: false, old: null, diff: null, changed: true, renew: null, description: "جوتن فينوماستيك", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null, unit: "L", sizeUnit: "L" }, { id: "k-j4", size: 4, label: null, unit: "L", sizeUnit: "L" }], applied: false, lineNumber: "MT-2026-004" },
+    { lineId: "l3", productId: "b-zz", packId: "k-z18", choices: ["k-z18"], price: 143.48, vatIncluded: false, old: 143.48, diff: 0, changed: false, renew: null, description: "دهان الجزيرة 18 لتر", unit: "pack", packs: [{ id: "k-z18", size: 18, label: null, unit: "L", sizeUnit: "L" }], applied: false, lineNumber: "MT-2026-004" },
   ],
 };
 

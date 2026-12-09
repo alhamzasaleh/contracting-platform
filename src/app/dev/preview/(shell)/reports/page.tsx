@@ -21,7 +21,7 @@ export default function P() {
       proofs={PROOFS}
       hasBank
       inputVat={SAMPLE_INPUT_VAT}
-      actions={{ record: previewNoop, expected: previewNoop, request: previewNoop, transfer: { confirm: previewNoop, reject: previewNoop }, vat: { close: previewNoop, reopen: previewNoop } }}
+      actions={{ record: previewNoop, recordProof: previewNoop, expected: previewNoop, request: previewNoop, transfer: { confirm: previewNoop, reject: previewNoop }, vat: { close: previewNoop, reopen: previewNoop } }}
     />
   );
 }

@@ -7,7 +7,7 @@ import { loadProjectCosts } from "@/lib/data/purchases";
 import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
-import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, remainingAmount, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
+import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
 import type { ServiceKind } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
@@ -308,7 +308,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const profits: ProfitRow[] = (contracts ?? []).map((c) => {
     const view = (versions as { quote_id: string; version: number; client_view: { vat?: number } }[] | null)?.find((v) => v.quote_id === c.quote_id && v.version === c.quote_version)?.client_view;
     const addRevenue = (addenda ?? []).filter((a) => a.contract_id === c.id).reduce((s, a) => s + n(a.amount), 0);
-    const revenue = r2(n(c.total) - n(view?.vat) + addRevenue + (measured.get(c.id) ?? 0));
+    const revenue = projectRevenue({ total: n(c.total), vat: n(view?.vat), addenda: addRevenue, measured: measured.get(c.id) ?? 0 });
     const cost = costOf.get(c.id);
     // the same actual as the costs page: materials, expenses, petty cash, subcontractors and (with hr.view) our team
     const actualCost = r2(cost?.actual ?? 0);

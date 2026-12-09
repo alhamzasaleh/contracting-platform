@@ -60,10 +60,12 @@ test("a recorded purchase offers its invoice's prices; only ticked lines are tak
   await expect(card.getByText("أول سعر لهذا المورد")).toBeVisible();
   await expect(card.getByText("نفس السعر المسجّل")).toBeVisible();
   const boxes = card.getByRole("checkbox");
-  // the changed line with a known pack is ticked; the line without a pack waits for one; the unchanged isn't
+  // the changed line with a known pack is ticked; the line without a pack waits for one; the unchanged one has nothing to tick
+  await expect(boxes).toHaveCount(2);
   await expect(boxes.nth(0)).toBeChecked();
   await expect(boxes.nth(1)).toBeDisabled();
-  await expect(boxes.nth(2)).not.toBeChecked();
+  await expect(card.getByText("18 لتر").first()).toBeVisible();
+  await expect(card.getByText(/ما فيه شي يحتاج تحديث/)).toHaveCount(0);
   await card.getByLabel("أي عبوة؟").nth(1).selectOption({ index: 2 });
   await expect(boxes.nth(1)).toBeChecked();
   await card.getByRole("button", { name: "اعتماد الأسعار المختارة" }).click();

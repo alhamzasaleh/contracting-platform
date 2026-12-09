@@ -7,7 +7,7 @@ import { contractIssued, documentBank } from "@/lib/bank";
 import { loadContract } from "@/lib/data/contracts";
 import { orgLogoUrl } from "@/lib/org";
 import { recordMeasurementRefund } from "../../projects/actions";
-import { confirmTransferProof, recordPayment, rejectTransferProof } from "../../reports/actions";
+import { confirmTransferProof, recordPayment, recordPaymentProof, rejectTransferProof } from "../../reports/actions";
 import { cancelAddendum, cancelContract, decideAddendum, recordAddendumPayment, requestPayment, saveAddendumCost, revokeLinks, saveAddendum, saveContractTerms, sendAddendum, sendContract } from "../actions";
 
 export default async function ContractPage({ params }: { params: Promise<{ number: string }> }) {
@@ -27,6 +27,7 @@ export default async function ContractPage({ params }: { params: Promise<{ numbe
         termsSave={saveContractTerms}
         requestPayment={requestPayment}
         recordPayment={recordPayment}
+        recordProof={recordPaymentProof}
         refundMeasurement={recordMeasurementRefund}
         transferActions={{ confirm: confirmTransferProof, reject: rejectTransferProof }}
         hasTransferAccount={!!o.bank_iban}

@@ -4,10 +4,10 @@ import { effectiveVatPercent, employeeCost } from "@/lib/costing";
 import { loadPricingSettings } from "@/lib/data/catalogue";
 import { loadEngineData } from "@/lib/data/engine";
 import { loadCostItems } from "@/lib/data/team";
-import type { CrewMember, ExternalLabour, PricingContext, Selection, ServiceKind } from "@/lib/pricing";
+import { SERVICE_KIND_OF, type CrewMember, type ExternalLabour, type PricingContext, type Selection, type ServiceKind } from "@/lib/pricing";
 import { createClient } from "@/lib/supabase/server";
 
-const SERVICE_OF: Record<string, ServiceKind> = { gypsum: "gypsum", "interior-paint": "interior", "exterior-paint": "exterior" };
+const SERVICE_OF = SERVICE_KIND_OF;
 
 /** Everything the pricing screen needs: materials, labour options and saved templates. */
 export async function loadPricingContext(session: SessionContext): Promise<{
