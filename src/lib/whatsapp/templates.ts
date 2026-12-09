@@ -172,9 +172,10 @@ export const WA_TEMPLATES = {
     examples: ["أحمد", "الإقامة", "الأحد، 6 ديسمبر 2026"],
   },
   // --- staff
-  lc_system_alert: {
-    body: "تنبيه تشغيلي لحسابك في نظام Last Coat: {{1}}. افتح النظام لمراجعة التفاصيل واتخاذ الإجراء.",
-    examples: ["العميل أكّد استلام مرحلة «تقفيل ألواح الجبس» في C-2026-001"],
+  // lc_system_alert was re-classed Marketing by Meta → this wording (Dec 2026)
+  lcp_staff_update: {
+    body: "إشعار بخصوص عملية مسجّلة في حسابك لدى Last Coat: {{1}}. تفاصيل العملية متاحة في النظام.",
+    examples: ["العميل أكّد استلام مرحلة «تقفيل ألواح الجبس» في مشروع فلة حي النرجس"],
   },
 } satisfies Record<string, WaTemplate>;
 

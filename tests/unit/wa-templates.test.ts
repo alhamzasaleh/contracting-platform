@@ -31,7 +31,7 @@ describe("WhatsApp templates follow Meta's rules", () => {
       "lc_survey_booked", "lc_request_declined", "lcp_quote_link", "lcp_quote_pending", "lcp_contract_link", "lcp_contract_reminder", "lcp_project_page",
       "lcp_payment_due", "lcp_payment_overdue", "lcp_measure_settlement", "lcp_refund_paid", "lcp_stage_received", "lcp_handover_done", "lcp_warranty_ending", "lcp_maintenance_update", "lcp_receipt", "lcp_transfer_rejected", "lcp_stage_done", "lcp_stage_update", "lcp_stage_final", "lcp_measurement",
       "lcp_addendum", "lcp_maintenance_received", "lcp_maintenance_done", "lcp_maintenance_closed", "lcp_maintenance_declined", "lcp_partner_account",
-      "lcp_partner_paid", "lcp_sub_account", "lcp_sub_paid", "lc_system_alert", "lcp_partner_reward_due", "lcp_sub_agreement", "lc_salary_paid", "lc_document_expiry",
+      "lcp_partner_paid", "lcp_sub_account", "lcp_sub_paid", "lcp_staff_update", "lcp_partner_reward_due", "lcp_sub_agreement", "lc_salary_paid", "lc_document_expiry",
     ]) expect(WA_TEMPLATE_NAMES).toContain(n);
   });
 });
