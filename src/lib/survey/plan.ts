@@ -14,6 +14,8 @@ import { MAX_PARTS, roomArea, type RoomPart } from "@/lib/survey/shape";
  */
 
 export const PLAN_MAX_BYTES = 60 * 1024 * 1024;
+/** sheets read on the server at once (each takes a few minutes; one by one was very slow) */
+export const PLAN_PARALLEL = 3;
 /** tiles sent per sheet (server limit too) */
 export const PLAN_MAX_TILES = 9;
 export const PLAN_TILE_MAX_BYTES = 1_500_000;
@@ -110,6 +112,33 @@ export function labelRegion(labels: PlanToken[], scale: number, page: { width: n
 }
 
 /**
+ * The part of the sheet to show around a room (points): its tags (the room's own and those folded
+ * into it) ± `reachM` metres, kept inside the page. null when none of the tags is on the sheet.
+ */
+export function cropBox(sheet: { tokens: PlanToken[]; scale: number; width: number; height: number }, labels: string[], reachM: number): Box | null {
+  const reach = Math.min(15, Math.max(3, reachM)) / metresPerPoint(sheet.scale);
+  const of = (l: string) => sheet.tokens.filter((t) => t.s.trim() === l);
+  const first = of(labels[0]);
+  if (!first.length) return null;
+  // a tag printed again elsewhere (a room schedule, a key plan): the copy among the floor's own tags
+  const floor = floorLabels(sheet.tokens)?.labels ?? [];
+  const mid = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+  const centre = floor.length ? { x: mid(floor.map((t) => t.x)), y: mid(floor.map((t) => t.y)) } : first[0];
+  const nearest = (list: PlanToken[], p: { x: number; y: number }) => list.reduce((b, t) => (Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? t : b));
+  const anchor = nearest(first, centre);
+  const at = [anchor, ...labels.slice(1).flatMap((l) => {
+    const c = of(l);
+    if (!c.length) return [];
+    const t = nearest(c, anchor);
+    return Math.hypot(t.x - anchor.x, t.y - anchor.y) <= 3 * reach ? [t] : [];
+  })];
+  const xs = at.map((t) => t.x);
+  const ys = at.map((t) => t.y);
+  const box = { x0: Math.max(0, Math.min(...xs) - reach), y0: Math.max(0, Math.min(...ys) - reach), x1: Math.min(sheet.width, Math.max(...xs) + reach), y1: Math.min(sheet.height, Math.max(...ys) + reach) };
+  return box.x1 > box.x0 && box.y1 > box.y0 ? box : null;
+}
+
+/**
  * Split the region into tiles of at most `maxPx` pixels a side at `pxPerPt`, overlapping by
  * `overlapPx` so a room cut by a tile edge is whole in its neighbour. Never more than PLAN_MAX_TILES
  * (the zoom is lowered instead).
@@ -202,6 +231,10 @@ export const planDraftSchema = z.object({
         finish: z.boolean().describe("False only for spaces never painted: lift shaft, service / duct shaft; true otherwise (stairs, closets and recesses ARE painted)"),
         confidence: z.enum(["high", "medium", "low"]).describe("high = the sizes are printed, or measured from the wall lines with no doubt; medium = measured but not certain; low = a guess"),
         note: z.string().nullable().describe("Short Arabic note for the reviewer when something is uncertain, else null"),
+        serves: z
+          .string()
+          .nullable()
+          .describe("The tag of the room this space belongs to when it only serves that room: an ensuite bathroom / toilet, a dressing room, a wash area of a bedroom, majlis, hall or living room (entered from it, or from its small lobby). null when it stands on its own (a shared bathroom off a corridor, a kitchen, a store)"),
       }),
     )
     .describe("Every indoor room on this floor plan, one row per tag; outdoor areas (parking, garden, terrace, pool, deck, roof) excluded"),
@@ -213,7 +246,7 @@ export type PlanDraft = z.infer<typeof planDraftSchema>;
 const PIECE_WORDS = /جزء|تجويف|ممر|امتداد|ركن|حنية|niche|recess|part|corridor/i;
 
 /** Why the reviewer should look at a room (owner, Dec 2026: «only what it isn't sure of»). */
-export type PlanDoubt = "missingSize" | "notPrinted" | "wallUnclear" | "areaDiffers" | "curved" | "lowConfidence" | "sameTag" | "repeated" | "checkJoin";
+export type PlanDoubt = "missingSize" | "notPrinted" | "wallUnclear" | "areaDiffers" | "curved" | "lowConfidence" | "sameTag" | "repeated" | "checkJoin" | "notJoined";
 
 export type PlanRoom = {
   label: string;
@@ -230,6 +263,10 @@ export type PlanRoom = {
   confirmed: boolean;
   doubts: PlanDoubt[];
   notes: string[];
+  /** the spaces folded into this room (its ensuite bath, dressing room, wash area…), each behind a wall with a door */
+  includes?: { label: string; name: string }[];
+  /** the room it belongs to but couldn't be folded into (its size unknown, cut corners, too many parts) */
+  belongs_to?: { label: string; name: string };
 };
 
 const num = (v: number | null | undefined, max: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= max ? Math.round(v * 100) / 100 : null);
@@ -250,20 +287,7 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
   };
   const known = new Set(sheet.labels.map((l) => l.s));
   const list = d.rooms.slice(0, 120);
-  // rows sharing a tag are a doubt only when they look like pieces of one space (a part, a recess, a
-  // corridor, the same name twice) — a wash area and its toilet behind a wall and a door are two rooms
-  const byTag = new Map<string, { name: string; open: number }[]>();
-  for (const r of list) byTag.set(r.label.trim(), [...(byTag.get(r.label.trim()) ?? []), { name: r.name, open: r.open_m ?? 0 }]);
-  const pieces = (group: { name: string; open: number }[]) => {
-    if (group.length < 2) return false;
-    // open to another space with the same tag: one open-plan space read in pieces
-    if (group.some((g) => g.open > 0)) return true;
-    const names = group.map((g) => g.name);
-    if (names.some((n) => PIECE_WORDS.test(n))) return true;
-    const base = names.map((n) => n.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim());
-    return new Set(base).size < base.length;
-  };
-  const rooms = list.map((r, i): PlanRoom => {
+  const base = list.map((r, i): PlanRoom => {
     const a = num(r.length_m, 60);
     const b = num(r.width_m, 60);
     const [length_m, width_m] = a != null && b != null && b > a ? [b, a] : [a, b];
@@ -287,14 +311,112 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
       if (Math.abs(area - printed) / printed > 0.1) doubts.push("areaDiffers");
     }
     if (r.confidence === "low") doubts.push("lowConfidence");
-    if (pieces(byTag.get(r.label.trim()) ?? [])) doubts.push("sameTag");
     const notes = [r.note?.trim().slice(0, 200)].filter((x): x is string => !!x);
     return {
       label, name: r.name.trim().slice(0, 60) || `${floor} ${i + 1}`, unit_label: floor, length_m, width_m, parts,
       open_m: Math.min(400, Math.max(0, num(r.open_m, 400) ?? 0)), finish: r.finish !== false, curved: !!r.curved, confirmed, doubts, notes,
     };
   });
+  const serves = list.map((r, i) => {
+    const to = r.serves?.trim().slice(0, 12) ?? "";
+    return to && to !== base[i].label ? to : null;
+  });
+  const rooms = foldServing(base, serves);
+  // rows sharing a tag are a doubt only when they look like pieces of one space (a part, a recess, a
+  // corridor, the same name twice) — a wash area and its toilet behind a wall and a door are two rooms
+  const byTag = new Map<string, PlanRoom[]>();
+  for (const r of rooms) byTag.set(r.label, [...(byTag.get(r.label) ?? []), r]);
+  const pieces = (group: PlanRoom[]) => {
+    if (group.length < 2) return false;
+    // open to another space with the same tag: one open-plan space read in pieces
+    if (group.some((g) => g.open_m > 0)) return true;
+    const names = group.map((g) => g.name);
+    if (names.some((n) => PIECE_WORDS.test(n))) return true;
+    const plain = names.map((n) => n.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim());
+    return new Set(plain).size < plain.length;
+  };
+  for (const r of rooms) if (pieces(byTag.get(r.label) ?? [])) r.doubts.push("sameTag");
   return { floor, rooms, conflicts: d.conflicts.slice(0, 20).map((c) => c.slice(0, 200)) };
+}
+
+/** A wet space: its walls / ceiling are priced as wet (moisture board / paint), set per area — never folded into a dry room. */
+export const isWet = (name: string) => /حمام|دورة\s*مياه|مرحاض|مغسل|toilet|bath|\bw\.?c\b|wash|lav/i.test(name);
+
+/**
+ * A space that only serves one room (owner, Dec 2026: «تندمج في غرفتها»): a dressing room, closet or
+ * lobby becomes a part of that room behind a wall with a door (open 0 — both faces painted). A WET
+ * space (bath, toilet, wash area) stays its own area, since moisture board and paint are chosen per
+ * area (review: folding it would price it as the bedroom), tied to its room by name and listed
+ * right after it. Followed through chains; a loop, itself or a shaft never folds; a space that
+ * can't be taken whole, whose room has no size or isn't on the sheet stays a row, said.
+ */
+function foldServing(rows: PlanRoom[], serves: (string | null)[]): PlanRoom[] {
+  const piece = (x: PlanRoom) => PIECE_WORDS.test(x.name);
+  // the row a tag points at: its room (painted, not a piece, serving nothing), else any painted row of it
+  const rowOf = (to: string, seen: Set<number>) => {
+    const c = rows.flatMap((r, j) => (r.label === to && !seen.has(j) ? [j] : []));
+    return c.find((j) => rows[j].finish && !piece(rows[j]) && serves[j] == null) ?? c.find((j) => rows[j].finish) ?? -1;
+  };
+  type Root = { at: number } | { missing: string; at: number } | null;
+  const root = (i: number): Root => {
+    const seen = new Set<number>([i]);
+    let at = i;
+    for (;;) {
+      const to = serves[at];
+      const next = rowOf(to!, seen);
+      if (next < 0) {
+        // the tag isn't on this sheet: what was reached so far (said on the last row); a loop / a shaft: nothing
+        if (!rows.some((r) => r.label === to)) return at === i ? { missing: to!, at: -1 } : { at };
+        return null;
+      }
+      if (serves[next] == null || isWet(rows[next].name)) return { at: next };
+      seen.add(next);
+      at = next;
+    }
+  };
+  const out = rows.map((r) => ({ ...r, parts: [...r.parts], doubts: [...r.doubts], notes: [...r.notes] }));
+  const gone = new Set<number>();
+  const under = new Map<number, number[]>();
+  rows.forEach((r, i) => {
+    if (serves[i] == null || !r.finish) return;
+    const to = root(i);
+    if (!to) return;
+    if ("missing" in to) {
+      out[i].doubts.push("notJoined");
+      out[i].belongs_to = { label: to.missing, name: to.missing };
+      return;
+    }
+    const room = out[to.at];
+    if (isWet(r.name)) {
+      out[i].belongs_to = { label: room.label, name: room.name };
+      under.set(to.at, [...(under.get(to.at) ?? []), i]);
+      return;
+    }
+    if (room.length_m == null || room.width_m == null || !canMerge(room, out[i])) {
+      out[i].doubts.push("notJoined");
+      out[i].belongs_to = { label: room.label, name: room.name };
+      return;
+    }
+    out[to.at] = joinServing(room, out[i]);
+    gone.add(i);
+  });
+  const placed = new Set([...under.values()].flat());
+  return out.flatMap((r, i) => (gone.has(i) || placed.has(i) ? [] : [r, ...(under.get(i) ?? []).map((j) => out[j])]));
+}
+
+/** A serving space joined to its room: a part behind a wall with a door, its own parts, doubts and notes with it. */
+export function joinServing<T extends PlanRoom>(room: T, row: PlanRoom): T {
+  const doubts = [...room.doubts];
+  const sized = row.length_m != null && row.width_m != null;
+  for (const x of row.doubts) if (x !== "notJoined" && x !== "sameTag" && !(sized && x === "missingSize") && !doubts.includes(x)) doubts.push(x);
+  return {
+    ...room,
+    parts: [...room.parts, { kind: "add" as const, length: row.length_m!, width: row.width_m!, open: 0 }, ...row.parts],
+    open_m: Math.min(400, room.open_m + row.open_m),
+    doubts,
+    notes: [...room.notes, ...row.notes.map((n) => `${row.name}: ${n}`)],
+    includes: [...(room.includes ?? []), { label: row.label, name: row.name }, ...(row.includes ?? [])],
+  };
 }
 
 /**
@@ -304,12 +426,16 @@ export function cleanPlanDraft(d: PlanDraft, sheet: Pick<PlanSheet, "labels" | "
 export function mergeInto<T extends PlanRoom>(room: T, row: PlanRoom): T {
   const part = { kind: "add" as const, length: row.length_m!, width: row.width_m!, open: Math.min(row.length_m!, row.width_m!) };
   const rest = room.doubts.filter((x) => x !== "sameTag");
+  for (const x of row.doubts) if (x !== "sameTag" && !rest.includes(x)) rest.push(x);
+  const includes = [...(room.includes ?? []), ...(row.includes ?? [])];
   return {
     ...room,
     parts: [...room.parts, part, ...row.parts],
     // its sides open to another space stay open
     open_m: Math.min(400, room.open_m + row.open_m),
     doubts: rest.includes("checkJoin") ? rest : [...rest, "checkJoin"],
+    notes: [...room.notes, ...row.notes],
+    ...(includes.length ? { includes } : {}),
   };
 }
 
@@ -338,20 +464,26 @@ export function canMerge(room: PlanRoom, row: PlanRoom): boolean {
   return room.parts.length + 1 + row.parts.length <= MAX_PARTS;
 }
 
-/** A label read on two sheets (the same room drawn twice): every copy after the first is flagged and left unticked. */
-export function markRepeats<T extends { label: string; doubts?: PlanDoubt[] }>(sheets: T[][]): (T & { repeated: boolean })[][] {
+/** A label read on two sheets (the same room drawn twice) — its own tag or a tag folded into it: every copy after the first is flagged and left unticked. */
+export function markRepeats<T extends { label: string; doubts?: PlanDoubt[]; includes?: { label: string }[] }>(sheets: T[][]): (T & { repeated: boolean })[][] {
   const seen = new Set<string>();
+  const tags = (r: T) => [r.label, ...(r.includes ?? []).map((x) => x.label)];
   return sheets.map((rooms) => {
-    const here = new Set<string>();
-    const out = rooms.map((r) => (seen.has(r.label) ? { ...r, repeated: true, ...(r.doubts ? { doubts: [...r.doubts, "repeated" as const] } : {}) } : { ...r, repeated: false }));
-    for (const r of rooms) here.add(r.label);
-    for (const l of here) seen.add(l);
+    const out = rooms.map((r) => (tags(r).some((l) => seen.has(l)) ? { ...r, repeated: true, ...(r.doubts ? { doubts: [...r.doubts, "repeated" as const] } : {}) } : { ...r, repeated: false }));
+    for (const r of rooms) for (const l of tags(r)) seen.add(l);
     return out;
   });
 }
 
 /** The room name saved in the survey: «مجلس (GF-07)». */
-export const planRoomName = (r: { name: string; label: string }) => (r.label && !r.name.includes(r.label) ? `${r.name} (${r.label})`.slice(0, 80) : r.name.slice(0, 80));
+export const planRoomName = (r: { name: string; label: string; includes?: { label: string }[]; belongs_to?: { label: string; name: string } }) => {
+  const tags = [r.label, ...(r.includes ?? []).map((x) => x.label)].filter((x, i, a) => x && a.indexOf(x) === i && !r.name.includes(x));
+  // a wet space tied to its room: «حمام غرفة نوم ماستر»
+  const of = r.belongs_to && r.belongs_to.name !== r.belongs_to.label && !r.name.includes(r.belongs_to.name) ? ` ${r.belongs_to.name}` : "";
+  const suffix = tags.length ? ` (${tags.join(" + ")})` : "";
+  // the tags are never cut: the name gives way
+  return `${`${r.name}${of}`.slice(0, Math.max(1, 80 - suffix.length)).trim()}${suffix}`.slice(0, 80);
+};
 
 /**
  * A size typed in a review row: Arabic digits («٤٫٥») and a comma decimal («4,5») accepted; only

@@ -120,6 +120,8 @@ export type TransferProofItem = {
   /** confirmed: true = the money was recorded from it; false = closed, the money was recorded already */
   recorded?: boolean | null;
   file_type: string;
+  /** attached by staff when recording the money (owner, Dec 2026), not sent by the client */
+  by_staff?: boolean;
   /** what the AI read (amount / date / reference / beneficiary), for comparing */
   read: Pick<TransferRead, "amount" | "date" | "reference" | "beneficiary_iban" | "beneficiary_name"> | null;
 };

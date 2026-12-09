@@ -27,7 +27,7 @@ export default async function PortalMeasurementPage({ params }: { params: Promis
         data={{
           org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, logoUrl },
           client: { name: data.client.name },
-          contract: { number: data.contract.number },
+          contract: { number: data.contract.number, title: data.project ?? null },
           sheet: { ...sheet, signature: sheet.client_signature ?? null },
         }}
       />

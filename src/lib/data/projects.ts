@@ -20,6 +20,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export type ProjectListItem = {
   id: string; number: string; client: string; service: ServiceKind; start_date: string; duration_days: number;
+  /** the project's name (the survey's title) */
+  title?: string | null;
   progress: number; stage: string | null; stageStatus: StageStatus | null; lastVisit: string | null; newNotes: number; done: boolean;
   /** the site pin (client's pin, else coordinates in his map link) — for the projects map */
   site?: LatLng | null;
@@ -56,7 +58,7 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: contracts }, { data: clients }, { data: stages }, { data: visits }, { data: notes }, { data: addenda }, sites] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, service, start_date, duration_days").eq("organization_id", orgId).eq("status", "accepted").order("start_date", { ascending: false }),
+    supabase.from("contracts").select("id, number, client_id, service, start_date, duration_days, title").eq("organization_id", orgId).eq("status", "accepted").order("start_date", { ascending: false }),
     supabase.from("clients").select("id, number, name").eq("organization_id", orgId),
     supabase.from("project_stages").select("contract_id, seq, name, status, progress, is_final").eq("organization_id", orgId),
     supabase.from("site_visits").select("contract_id, checked_in_at").eq("organization_id", orgId).order("checked_in_at", { ascending: false }).limit(2000),
@@ -72,7 +74,7 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
     const own = (stages ?? []).filter((s) => s.contract_id === c.id);
     const cur = currentStage(own);
     return {
-      id: c.id, number: c.number, client: byId.get(c.client_id)?.name ?? "—", service: c.service, start_date: c.start_date, duration_days: c.duration_days,
+      id: c.id, number: c.number, client: byId.get(c.client_id)?.name ?? "—", title: c.title ?? null, service: c.service, start_date: c.start_date, duration_days: c.duration_days,
       progress: overallProgress(own), stage: cur?.name ?? null, stageStatus: cur?.status ?? null,
       lastVisit: (visits ?? []).find((v) => v.contract_id === c.id)?.checked_in_at ?? null,
       newNotes: (notes ?? []).filter((n) => n.contract_id === c.id).length,
@@ -86,11 +88,12 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
 
 export type StageView = {
   id: string; seq: number; name: string; status: StageStatus; progress: number; is_final: boolean; payment_event: string | null;
-  report: string | null; report_ai: boolean; sent_at: string | null; deemed_at?: string | null; confirmed_at: string | null; confirmed_name: string | null; signed: boolean;
+  report: string | null; report_ai: boolean; report_sent_at?: string | null; sent_at: string | null; deemed_at?: string | null; confirmed_at: string | null; confirmed_name: string | null; signed: boolean;
   updates: { id: string; progress: number; note: string | null; photos: { path: string; url: string | null }[]; created_at: string; visible: boolean }[];
 };
 export type ProjectDetail = {
-  contract: { id: string; number: string; service: ServiceKind; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null };
+  /** title = the project's name (the survey's title) */
+  contract: { id: string; number: string; service: ServiceKind; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null };
   client: { number?: string; name: string; phone: string | null; city: string | null; district: string | null; location_url: string | null };
   /** where the project is: its own pin (siteOwn), else the client's; null = not set */
   site?: LatLng | null;
@@ -106,6 +109,8 @@ export type ProjectDetail = {
   /** company name, signs the ready WhatsApp messages */
   orgName?: string;
   stages: StageView[];
+  /** the service's stages now vs this project's (owner, Dec 2026): differs + nothing started → «تحديث المراحل من إعدادات الخدمة» */
+  stageSync?: { template: string[]; differs: boolean; started: boolean; lost_payments?: { seq: number; label: string; due_event: string }[]; open_notes?: string[] } | null;
   visits: { id: string; checked_in_at: string; latitude: number | null; longitude: number | null; accuracy_m: number | null; note: string | null; by: string | null }[];
   notes: { id: string; body: string; photos: { path: string; url: string | null }[]; status: "new" | "seen" | "resolved"; reply: string | null; stage_id: string | null; created_at: string }[];
   /** kind measurement = «تسوية الأمتار»; adjust = what measurement sheets took off this payment (≤ 0) */
@@ -125,7 +130,7 @@ export type ProjectDetail = {
   /** planned start, delivery (incl. accepted addenda days) and the warranty end once handed over */
   dates?: { start: string; delivery: string; extraDays: number; warrantyEnd: string | null };
   /** estimated materials vs actual materials, and the full actual cost (costs.view) — details on /purchases/costs */
-  cost?: { estimated: number | null; materials: number; actual: number; reward?: ContractCommission } | null;
+  cost?: { estimated: number | null; materials: number; actual: number; reward?: ContractCommission; revenue?: number | null; labourHidden?: boolean } | null;
   /** the team priced on the quote (G1) — pre-selected when opening the schedule */
   bookTeam?: string | null;
   /** open maintenance requests on this project */
@@ -151,7 +156,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   await autoConfirmStages();
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, duration_days, warranty_months, accepted_at, client_id, status, quote_id, quote_version").eq("organization_id", orgId).eq("number", number).maybeSingle();
+  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, duration_days, warranty_months, accepted_at, client_id, status, quote_id, quote_version, title").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c || c.status !== "accepted") notFound();
   // the survey it was priced from: contract → quote → survey (+ its client's number for the address)
   const surveyP: Promise<string | null> =
@@ -172,7 +177,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const notesP = Promise.resolve(supabase.from("client_notes").select("id, body, photos, status, reply, stage_id, created_at").eq("contract_id", c.id).order("created_at", { ascending: false }));
   const [
     { data: client }, { data: stages }, { data: updates }, { data: visits }, { data: notes }, { data: payments }, who,
-    { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting },
+    { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting }, { data: stageSync },
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, location_url").eq("id", c.client_id).maybeSingle(),
     supabase.from("project_stages").select("*").eq("contract_id", c.id).order("seq"),
@@ -185,7 +190,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     supabase.from("addenda").select("id, number, title, total, payment_status, extra_days, paid_amount").eq("contract_id", c.id).eq("status", "accepted").order("created_at"),
     supabase.from("maintenance_requests").select("id", { count: "exact", head: true }).eq("contract_id", c.id).in("status", ["open", "in_progress", "resolved"]),
     // this project's costs only (filtered in the database; the same figures as the costs page)
-    can(session, "costs.view") ? loadProjectCosts(session, c.id) : Promise.resolve(null),
+    can(session, "costs.view") ? loadProjectCosts(session, c.id, { revenue: true }) : Promise.resolve(null),
     // the database's own warranty end (handover + warranty months)
     loadWarrantyEnd(session, c.id),
     // G1: the team priced on the quote, pre-selected when booking
@@ -207,6 +212,8 @@ export async function loadProject(session: SessionContext, number: string): Prom
     can(session, "finance.view")
       ? supabase.from("transfer_proofs").select("id", { count: "exact", head: true }).eq("contract_id", c.id).eq("status", "pending")
       : Promise.resolve({ count: 0 }),
+    // the service's stages now (projects.view + project access, checked by the database)
+    supabase.rpc("project_stage_sync", { p_contract: c.id }),
   ]);
   const surveyHref = await surveyP;
   const extraDays = (addenda ?? []).reduce((s, a) => s + a.extra_days, 0);
@@ -214,7 +221,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
   const photo = (p: string) => ({ path: p, url: url.get(p) ?? null });
   return {
-    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at },
+    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at, title: c.title ?? null },
     client: client ?? { name: "—", phone: null, city: null, district: null, location_url: null },
     site: sites.get(c.id)?.site ?? null,
     siteOwn: sites.get(c.id)?.own ?? false,
@@ -226,9 +233,10 @@ export async function loadProject(session: SessionContext, number: string): Prom
     orgName: session.organization.name,
     stages: (stages ?? []).map((s) => ({
       id: s.id, seq: s.seq, name: s.name, status: s.status, progress: s.progress, is_final: s.is_final, payment_event: s.payment_event,
-      report: s.report, report_ai: s.report_ai, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name, signed: !!s.confirmed_signature,
+      report: s.report, report_ai: s.report_ai, report_sent_at: s.report_sent_at ?? null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name, signed: !!s.confirmed_signature,
       updates: (updates ?? []).filter((u) => u.stage_id === s.id).map((u) => ({ id: u.id, progress: u.progress, note: u.note, photos: u.photos.map(photo), created_at: u.created_at, visible: u.visible_to_client })),
     })),
+    stageSync: (stageSync as ProjectDetail["stageSync"]) ?? null,
     visits: (visits ?? []).map((v) => ({ ...v, latitude: v.latitude == null ? null : Number(v.latitude), longitude: v.longitude == null ? null : Number(v.longitude), accuracy_m: v.accuracy_m == null ? null : Number(v.accuracy_m), by: v.created_by ? (who.get(v.created_by) ?? null) : null })),
     notes: (notes ?? []).map((n) => ({ ...n, photos: n.photos.map(photo) })),
     payments: (payments ?? []).map((p) => ({ seq: p.seq, label: p.label, amount: Number(p.amount), due_event: p.due_event, status: p.status, kind: p.kind, adjust: Number(p.measure_adjust ?? 0), paid_amount: Number(p.paid_amount ?? 0) })),
@@ -243,7 +251,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // delivery: the same date as the contract page (start + duration + accepted addenda days)
     dates: { start: c.start_date, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays, warrantyEnd },
     // the estimate covers materials only: compare it with actual materials; the full actual apart
-    cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward } : null,
+    cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null, labourHidden: !can(session, "hr.view") } : null,
     bookTeam,
     openMaintenance: openMaintenance ?? 0,
     canSchedule: can(session, "schedule.view"),
@@ -263,7 +271,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
 export async function loadCertificate(session: SessionContext, number: string) {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, warranty_months, client_id, total, client_id_number").eq("organization_id", orgId).eq("number", number).maybeSingle();
+  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, warranty_months, client_id, total, client_id_number, title").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c) notFound();
   const [{ data: client }, { data: final }] = await Promise.all([
     supabase.from("clients").select("name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),

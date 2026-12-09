@@ -118,16 +118,19 @@ export async function loadProductLines(session: SessionContext) {
   const [{ products, brands, suppliers }, { data: groups }, { data: rows }] = await Promise.all([
     loadProducts(session),
     supabase.from("equivalence_groups").select("*").eq("organization_id", orgId).order("name"),
-    supabase.from("products").select("id, coverage_per_unit").eq("organization_id", orgId),
+    supabase.from("products").select("id, coverage_per_unit, gauge_mm, width_mm, thickness_mm").eq("organization_id", orgId),
   ]);
-  const override = new Map((rows ?? []).map((r) => [r.id, n(r.coverage_per_unit)]));
+  const own = new Map((rows ?? []).map((r) => [r.id, r]));
   const brandOf = (p: (typeof products)[number]): LineBrand => ({
     id: p.id,
     brand_id: p.brand_id,
     brand: p.brand,
     name: p.name,
-    coverage_per_unit: override.get(p.id) ?? null,
+    coverage_per_unit: n(own.get(p.id)?.coverage_per_unit) ?? null,
     trade_name: p.trade_name ?? null,
+    gauge_mm: n(own.get(p.id)?.gauge_mm) ?? null,
+    width_mm: n(own.get(p.id)?.width_mm) ?? null,
+    thickness_mm: n(own.get(p.id)?.thickness_mm) ?? null,
     is_active: p.is_active,
     packs: p.packs,
   });
@@ -147,8 +150,6 @@ export async function loadProductLines(session: SessionContext) {
       area_m2: n(g.area_m2),
       colour_specific: g.colour_specific,
       waste_percent: n(g.waste_percent),
-      thickness_mm: n(g.thickness_mm),
-      gauge_mm: n(g.gauge_mm),
       board_type: g.board_type ?? null,
       sheet_size: g.sheet_size ?? null,
       brands: products.filter((p) => p.group_id === g.id).map(brandOf),

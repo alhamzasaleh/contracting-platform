@@ -5,8 +5,10 @@ import type { PickedPrice } from "./supplier-price";
 
 /**
  * The owner's product model:
- *   PRODUCT (e.g. "بروفايل خارجي") — type + coverage per litre/kg per coat
- *     └─ BRAND (Jotun, Al-Jazeera…) — pack sizes and their prices
+ *   PRODUCT (e.g. "بروفايل خارجي", "قطاع أوميغا") — type + coverage per litre/kg per coat
+ *     └─ BRAND × OPTION (Jotun; Knauf 0.5 mm, Knauf 0.6 mm…) — pack sizes and their prices
+ * The option (steel gauge, stud / track width, board thickness) is on the brand row (owner, Dec 2026:
+ * «one material — its thicknesses underneath»); a brand may have several rows, one per option.
  * Coverage is entered once on the product; each pack's coverage follows its
  * size. A brand may override the coverage only if it really differs.
  */
@@ -52,6 +54,10 @@ export type LineBrand = {
   coverage_per_unit: number | null;
   /** the maker's own name for this material (Al-Jazeera's profile = «NEWTEX»); null = not entered */
   trade_name?: string | null;
+  /** the option: steel gauge (bars), web width (studs / tracks), board thickness — null = none on file */
+  gauge_mm?: number | null;
+  width_mm?: number | null;
+  thickness_mm?: number | null;
   is_active: boolean;
   packs: LinePack[];
 };
@@ -71,9 +77,7 @@ export type ProductLine = {
   area_m2: number | null;
   colour_specific: boolean;
   waste_percent: number | null;
-  /** technical specs (owner, Nov 2026) */
-  thickness_mm?: number | null;
-  gauge_mm?: number | null;
+  /** the material's own specs: the board type and sheet size (gauge / width / thickness are the brand row's) */
   board_type?: "normal" | "moisture" | "fire" | null;
   sheet_size?: string | null;
   brands: LineBrand[];
@@ -94,6 +98,13 @@ export function lineMissing(line: ProductLine): ("coverage" | "length" | "conten
   return out;
 }
 
+/** A board row's name: the material's, its thickness the row's own («لوح جبس عادي 15 مم» under a
+ *  material still named «… 12.5 مم» — one material, several thicknesses). */
+export function optionName(name: string, thickness: number | null): string {
+  if (thickness == null) return name;
+  return `${name.replace(/\s*[0-9]+(\.[0-9]+)?\s*(مم|mm)/gi, "").trim()} ${thickness} مم`;
+}
+
 /** Engine input: one priced product per active brand of every linked line. */
 export function linesToCatalogue(lines: ProductLine[]): CatalogueProduct[] {
   const out: CatalogueProduct[] = [];
@@ -106,7 +117,7 @@ export function linesToCatalogue(lines: ProductLine[]): CatalogueProduct[] {
         lineId: line.id,
         role: line.role,
         brand: b.brand,
-        name: line.name,
+        name: optionName(line.name, b.thickness_mm ?? null),
         tradeName: b.trade_name ?? null,
         category: line.category,
         unit: line.unit,
@@ -121,9 +132,17 @@ export function linesToCatalogue(lines: ProductLine[]): CatalogueProduct[] {
         wastePercent: line.waste_percent,
         // which supplier a pack's price is from, only when it has one (internal; frozen in the version)
         packs: b.packs.map((k) => ({ size: k.size, price: k.best, ...(k.pick?.source ? { supplierId: k.pick.supplierId, supplier: k.pick.supplierName, source: k.pick.source, ...(k.pick.validUntil ? { validUntil: k.pick.validUntil } : {}) } : {}) })),
-        specs: { thicknessMm: line.thickness_mm ?? null, gaugeMm: line.gauge_mm ?? null, boardType: line.board_type ?? null, sheetSize: line.sheet_size ?? null },
+        specs: { thicknessMm: b.thickness_mm ?? null, gaugeMm: b.gauge_mm ?? null, widthMm: b.width_mm ?? null, boardType: line.board_type ?? null, sheetSize: line.sheet_size ?? null },
       });
     }
   }
   return out;
 }
+
+/** An option's specs as one key (two rows of one brand differ only by it). */
+export const optionKey = (b: { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null }) =>
+  `${b.gauge_mm ?? ""}|${b.width_mm ?? ""}|${b.thickness_mm ?? ""}`;
+
+/** Whether a row carries any option spec. */
+export const hasOption = (b: { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null }) =>
+  b.gauge_mm != null || b.width_mm != null || b.thickness_mm != null;

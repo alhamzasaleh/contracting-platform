@@ -12,7 +12,7 @@ export default function P() {
       hasBank
       inputVat={SAMPLE_INPUT_VAT}
       initialTab="vat"
-      actions={{ record: previewNoop, expected: previewNoop, vat: { close: previewNoop, reopen: previewNoop } }}
+      actions={{ record: previewNoop, recordProof: previewNoop, expected: previewNoop, vat: { close: previewNoop, reopen: previewNoop } }}
     />
   );
 }

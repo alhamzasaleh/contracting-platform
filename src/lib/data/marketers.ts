@@ -1,4 +1,5 @@
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import type { CommissionStatus } from "@/lib/marketers";
@@ -57,7 +58,7 @@ export async function loadMarketers(session: SessionContext): Promise<MarketersD
     rows(supabase.from("marketer_commissions").select("id, contract_id, marketer_id, base, percent, amount, paid_amount, status, due_at, paid_at, created_at").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(5000)),
     rows(supabase.from("commission_payments").select("commission_id, number, paid_on, method, reference, amount, created_at").eq("organization_id", orgId).order("created_at").limit(5000)),
     rows(supabase.from("clients").select("id, number, name, marketer_id").eq("organization_id", orgId).not("marketer_id", "is", null)),
-    rows(supabase.from("contracts").select("id, number, client_id, marketer_id").eq("organization_id", orgId).not("marketer_id", "is", null)),
+    rows(supabase.from("contracts").select("id, number, client_id, marketer_id, title").eq("organization_id", orgId).not("marketer_id", "is", null)),
     canManage
       ? rows(supabase.from("marketer_portal_links").select("marketer_id, created_at, expires_at").eq("organization_id", orgId).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }))
       : Promise.resolve([] as { marketer_id: string; created_at: string; expires_at: string }[]),
@@ -88,7 +89,7 @@ export async function loadMarketers(session: SessionContext): Promise<MarketersD
       return {
         ...k, base: n(k.base), percent: n(k.percent), amount: n(k.amount), paid: n(k.paid_amount), status: k.status as CommissionStatus,
         vouchers: payments.filter((p) => p.commission_id === k.id).map((p) => ({ number: p.number, paid_on: p.paid_on, amount: n(p.amount) })),
-        contract: c?.number ?? "—", client: (c && clientName.get(c.client_id)) ?? "—",
+        contract: c?.number ?? "—", client: projectLabel((c && clientName.get(c.client_id)) ?? "—", c?.title),
         voucher: v ? { number: v.number, paid_on: v.paid_on, method: v.method, reference: v.reference } : null,
       };
     }),
@@ -152,7 +153,7 @@ export async function loadPaymentVoucher(session: SessionContext, number: string
   if (!p) notFound();
   const [{ data: k }, { data: c }, { data: m }, choices] = await Promise.all([
     supabase.from("marketer_commissions").select("base, percent").eq("id", p.commission_id).maybeSingle(),
-    supabase.from("contracts").select("number, client_id").eq("id", p.contract_id).maybeSingle(),
+    supabase.from("contracts").select("number, client_id, title").eq("id", p.contract_id).maybeSingle(),
     supabase.from("marketers").select("number, name, iban").eq("id", p.marketer_id).maybeSingle(),
     loadMarketerChoices(supabase, session.organization.id),
   ]);
@@ -164,6 +165,6 @@ export async function loadPaymentVoucher(session: SessionContext, number: string
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note, paid_before: n(p.paid_before) },
     marketer: { number: m?.number ?? choice?.number ?? "—", name: m?.name ?? choice?.name ?? "—", iban: m?.iban ?? null },
     // the base / % this voucher was paid on (frozen on it), else the reward's
-    contract: { number: c?.number ?? "—", client: cl?.name ?? "—", base: n(p.base ?? k?.base), percent: n(p.percent ?? k?.percent) },
+    contract: { number: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), base: n(p.base ?? k?.base), percent: n(p.percent ?? k?.percent) },
   };
 }

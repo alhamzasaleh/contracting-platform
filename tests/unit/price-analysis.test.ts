@@ -93,9 +93,9 @@ describe("a purchase invoice offers the supplier's new prices (nothing changes w
       { supplierId: "s1", vatOnInvoice: true, packs, current },
     );
     expect(offers).toEqual([
-      { lineId: "l1", productId: "p1", packId: "k18", choices: ["k18", "k4"], price: 160.87, vatIncluded: false, old: 156.52, diff: 4.35, changed: true },
-      { lineId: "l2", productId: "p2", packId: "only", choices: ["only"], price: 39.13, vatIncluded: false, old: 39.13, diff: 0, changed: false },
-      { lineId: "l4", productId: "p1", packId: null, choices: ["k18", "k4"], price: 50, vatIncluded: false, old: null, diff: null, changed: true },
+      { lineId: "l1", productId: "p1", packId: "k18", choices: ["k18", "k4"], price: 160.87, vatIncluded: false, old: 156.52, diff: 4.35, changed: true, renew: null },
+      { lineId: "l2", productId: "p2", packId: "only", choices: ["only"], price: 39.13, vatIncluded: false, old: 39.13, diff: 0, changed: false, renew: null },
+      { lineId: "l4", productId: "p1", packId: null, choices: ["k18", "k4"], price: 50, vatIncluded: false, old: null, diff: null, changed: true, renew: null },
     ]);
   });
   it("a line priced per litre / kg / m² (not per pack) or at zero is not a pack price", () => {

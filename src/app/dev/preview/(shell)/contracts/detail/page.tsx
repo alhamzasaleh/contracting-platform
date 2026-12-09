@@ -1,6 +1,6 @@
 import { ContractView } from "@/components/contracts/contract-views";
 import type { ContractDetail } from "@/lib/data/contracts";
-import { previewNoop } from "../../../preview-actions";
+import { previewNoop, previewShare } from "../../../preview-actions";
 import { SAMPLE_CONTRACT, SAMPLE_PAYMENTS } from "../../../sample-contracts";
 import { SAMPLE_ORG } from "../../../sample-quotes";
 
@@ -40,6 +40,11 @@ const ACCEPTED: ContractDetail = {
       id: "tp-c", target: "pay-1", amount: Math.round(SAMPLE_PAYMENTS[0].amount / 2), date: "2026-11-20", reference: "FT26324A1B",
       flags: [], status: "confirmed", reason: null, recorded: true, created_at: "2026-11-20T09:10:00Z", decided_at: "2026-11-20T11:00:00Z", file_type: "application/pdf", read: null,
     },
+    // a transfer finance recorded with the bank's proof attached (owner, Dec 2026)
+    {
+      id: "tp-s", target: "pay-1", amount: 1000, date: "2026-11-18", reference: "BANK-551", by_staff: true,
+      flags: ["duplicate_reference"], status: "confirmed", reason: null, recorded: true, created_at: "2026-11-18T09:10:00Z", decided_at: "2026-11-18T09:10:00Z", file_type: "image/jpeg", read: null,
+    },
     // an earlier one finance rejected this week: the client is told from the owner's WhatsApp
     { id: "tp0", target: "pay-1", amount: 5000, date: "2026-11-25", reference: null, flags: ["unreadable"], status: "rejected", reason: "الصورة ما تبيّن المبلغ — أرسل لقطة الإيصال كاملة", created_at: "2026-11-25T10:00:00Z", file_type: "image/jpeg", read: null },
   ],
@@ -51,11 +56,12 @@ export default function P() {
       detail={ACCEPTED}
       org={SAMPLE_ORG}
       base="/dev/preview"
-      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop }}
+      actions={{ send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare, revokeShare: previewNoop }}
       addendaActions={{ save: previewNoop, send: previewNoop, cancel: previewNoop, decide: previewNoop, paid: previewNoop, saveCost: previewNoop }}
       termsSave={previewNoop}
       requestPayment={previewNoop}
       recordPayment={previewNoop}
+      recordProof={previewNoop}
       transferActions={{ confirm: previewNoop, reject: previewNoop }}
     />
   );

@@ -31,6 +31,7 @@ export function QuoteDocument({
   view,
   notes,
   warrantyMonths,
+  project,
 }: {
   org: DocOrg;
   number: string;
@@ -42,6 +43,8 @@ export function QuoteDocument({
   view: ClientView;
   notes: string | null;
   warrantyMonths: number;
+  /** the project's name (its survey's title, owner Dec 2026) */
+  project?: string | null;
 }) {
   const unitText = useUnitText();
   const t = useTranslations("doc");
@@ -93,6 +96,7 @@ export function QuoteDocument({
         <div>
           <p className="text-[12px] text-doc-muted">{t("to")}</p>
           <p className="text-[16px] font-bold">{client.name}</p>
+          {project && <p className="text-[14px] font-bold" data-testid="doc-project">{t("projectName", { name: project })}</p>}
           <p className="text-[13px] text-doc-muted">
             {[client.city, phone].filter(Boolean).join(" · ")}
           </p>
@@ -234,6 +238,7 @@ export function IncludedList({ view }: { view: ClientView }) {
       sp.thicknessMm != null ? t("specThickness", { n: n(sp.thicknessMm) }) : null,
       sp.boardType ? t(`specBoard_${sp.boardType}`) : null,
       sp.gaugeMm != null ? t("specGauge", { n: n(sp.gaugeMm) }) : null,
+      sp.widthMm != null ? t("specWidth", { n: n(sp.widthMm) }) : null,
     ].filter((x): x is string => !!x);
   return (
     <ul className="grid gap-x-6 gap-y-1 text-[13px] leading-6 grid-cols-2">

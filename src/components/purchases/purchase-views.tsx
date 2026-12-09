@@ -23,12 +23,13 @@ import { InvoicePricesCard } from "./invoice-prices";
 import { SupplierComparisonCard } from "./supplier-comparison";
 import { shrinkImage } from "@/lib/client/image";
 import type { InventoryData, ItemRef, ProjectCost, PurchaseDetail, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
-import { applyInvoiceToRows, costStatus, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
+import { applyInvoiceToRows, costStatus, invoicePayment, draftRows, includedRows, isBlankRow, isOutsideList, lineAmount, linkToReady, listRows, removeRow, unlinkRow, mergeRows, pickStockItem, prefillRows, purchaseTotals, readyCandidates, rowsForStillToAdd, stillToAdd, type InvoiceDraft, type InvoiceFlag, type PurchaseRow } from "@/lib/purchases";
 import type { InvoiceSuggestion } from "@/lib/purchases/invoice-match";
 import type { PurchaseStatus } from "@/lib/supabase/database.types";
+import { toast } from "sonner";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
-import { projectHref } from "@/lib/finance";
+import { projectHref, projectProfit } from "@/lib/finance";
 import { settle } from "@/lib/client/action";
 
 const TONE: Record<PurchaseStatus, "neutral" | "primary" | "success" | "danger" | "warning"> = {
@@ -154,6 +155,8 @@ type Row = PurchaseRow;
 export type PurchaseActions = {
   upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string; suggestions?: InvoiceSuggestion[] }>>;
   save: (i: Record<string, unknown>) => Promise<ActionResult<{ number: string; status: string }>>;
+  /** «أضفها لقالب الخدمة» (catalogue.manage): a line outside the bill of quantities joins the service's pricing template */
+  addToTemplate?: (i: Record<string, unknown>) => Promise<ActionResult<{ perM2: number; before: number | null }>>;
 };
 
 let rowKey = 0;
@@ -186,6 +189,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   const [invoiceNo, setInvoiceNo] = React.useState(p?.invoice_number ?? "");
   const [invoiceDate, setInvoiceDate] = React.useState(p?.invoice_date ?? "");
   const [project, setProject] = React.useState(p?.project?.id ?? initialProject ?? "");
+  // lines added to the service's pricing template in this visit (row key → quantity per m²)
+  const [addedToTemplate, setAddedToTemplate] = React.useState<Record<number, number>>({});
   // G2: the picked project's quote purchase list (any accepted project, also when picked here)
   const quoteList = project ? (form.quoteLists?.[project] ?? null) : null;
   const projectNumber = form.projects.find((x) => x.id === project)?.number ?? null;
@@ -198,6 +203,9 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
   const [payNow, setPayNow] = React.useState(false);
   const [payFrom, setPayFrom] = React.useState<"bank" | "cash">("bank");
   const [payDate, setPayDate] = React.useState("");
+  // what the read invoice says about its payment (owner, Dec 2026) — a pre-filled choice to confirm
+  const [payRead, setPayRead] = React.useState<"cash" | "bank" | "paid" | "credit" | null>(null);
+  const payByRead = React.useRef(false);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const payOn = payDate || (invoiceDate && invoiceDate <= today ? invoiceDate : today);
   const [rows, setRows] = React.useState<Row[]>(
@@ -254,6 +262,17 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
     setSupplierDetails(det.cr_number || det.address || det.city ? { ...det, doc_name: d.supplier_name, doc_vat: d.supplier_vat } : null);
     if (d.invoice_number) setInvoiceNo(d.invoice_number);
     if (d.invoice_date && /^\d{4}-\d{2}-\d{2}$/.test(d.invoice_date)) setInvoiceDate(d.invoice_date);
+    // paid with a known source → «مدفوعة الآن» from it; paid without one → said, the owner switches it on and picks;
+    // credit → off; nothing said → a choice an earlier reading made is undone (the owner's own stays)
+    const pay = invoicePayment(d);
+    setPayRead(form.canPayNow && pay ? (pay.paid ? (pay.from ?? "paid") : "credit") : null);
+    if (form.canPayNow) {
+      const on = !!pay?.paid && !!pay.from;
+      if (pay || payByRead.current) setPayNow(on);
+      if (on) setPayFrom(pay!.from!);
+      payByRead.current = on;
+      setPayDate("");
+    }
     if (d.vat != null) {
       setVatAuto(false);
       setVat(String(d.vat));
@@ -294,6 +313,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
               unit: r.unit,
               unit_price: num(r.unit_price),
               product_id: r.kind === "material" && r.product ? r.product : null,
+              plan_product_id: r.kind === "material" && r.covers?.product ? r.covers.product : null,
+              plan_size: r.kind === "material" && r.covers?.product ? (r.covers.size ?? null) : null,
             })),
           })),
       { onSuccess: (r) => r.ok && r.data && router.push(`${base}/purchases/${r.data.number}`) },
@@ -478,9 +499,25 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           <ul className="grid gap-2">
             {rows.map((r, ri) => (
               <li key={r.key} className={cn("grid gap-3 rounded-2xl bg-surface-sunken/50 p-3", (r.unclear || r.ai === "medium") && "ring-2 ring-warning", r.include === false && "opacity-60")}>
-                {(r.suggested || isOutsideList(r, !!quoteList)) && (
+                {(r.suggested || r.covers || isOutsideList(r, !!quoteList)) && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    {r.suggested ? (
+                    {r.covers ? (
+                      // linked to a list line (owner, Dec 2026): what was bought stays as it is; it stands for that line
+                      <div className="grid gap-1 text-[13px]" data-testid="covers-line">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="success">{t("coversLine", { line: r.covers.description })}</Badge>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setRows((x) => unlinkRow(x, r.key))}>
+                            {t("unlinkLine")}
+                          </Button>
+                        </div>
+                        {(() => {
+                          const bought = r.product || (r.item !== "new" ? form.items.find((i) => i.id === r.item)?.product_id : null) || null;
+                          return bought && bought !== r.covers.product ? <p className="text-[12px] text-warning-foreground">{t("coversOther")}</p> : null;
+                        })()}
+                      </div>
+                    ) : r.suggested && r.coveredBy != null && rows.some((x) => x.key === r.coveredBy) ? (
+                      <span className="text-[13px] font-semibold" data-testid="covered-line">{t("coveredBy", { line: rows.find((x) => x.key === r.coveredBy)!.description })}</span>
+                    ) : r.suggested ? (
                       <label className="flex items-center gap-2 text-[13px] font-semibold">
                         <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.include !== false} onChange={(e) => setRow(r.key, { include: e.target.checked })} />
                         {t("includeLine")}
@@ -488,6 +525,37 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="warning">{t("outsideList")}</Badge>
+                        {(() => {
+                          // a catalogue product bought outside the list: offer it to the service's template
+                          const product = r.product || (r.item !== "new" ? form.items.find((i) => i.id === r.item)?.product_id : null) || null;
+                          const qty = toNumber(r.quantity);
+                          if (addedToTemplate[r.key] != null) return <Badge tone="success" data-testid="added-to-template">{t("addedToTemplate")}</Badge>;
+                          if (!actions?.addToTemplate || !product || typeof qty !== "number" || qty <= 0 || r.kind !== "material") return null;
+                          const add = actions.addToTemplate;
+                          return (
+                            <Button
+                              type="button"
+                              variant="soft"
+                              size="sm"
+                              disabled={pending}
+                              onClick={() =>
+                                run(() => add({ contract_id: project, product_id: product, quantity: qty, unit: r.unit }), {
+                                  silent: true,
+                                  onSuccess: (res) => {
+                                    const d = res.ok ? res.data : undefined;
+                                    setAddedToTemplate((m) => ({ ...m, [r.key]: d?.perM2 ?? 0 }));
+                                    // the quantity per m² it took (and the one it replaced)
+                                    toast.success(
+                                      d ? (d.before != null ? t("addedToTemplateRateWas", { rate: fmt.number(d.perM2, 4), was: fmt.number(d.before, 4) }) : t("addedToTemplateRate", { rate: fmt.number(d.perM2, 4) })) : t("addedToTemplate"),
+                                    );
+                                  },
+                                })
+                              }
+                            >
+                              {t("addToTemplate")}
+                            </Button>
+                          );
+                        })()}
                         {candidates.length > 0 && (
                           <NativeSelect aria-label={t("linkToList")} className="h-9 max-w-64 text-[13px]" value="" onChange={(e) => e.target.value && setRows((x) => linkToReady(x, r.key, Number(e.target.value)))}>
                             <option value="">{t("linkToList")}</option>
@@ -500,7 +568,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                         )}
                       </div>
                     )}
-                    {r.include === false && <span className="text-[12px] text-muted-foreground">{t("leftForLater")}</span>}
+                    {r.include === false && r.coveredBy == null && <span className="text-[12px] text-muted-foreground">{t("leftForLater")}</span>}
                   </div>
                 )}
                 {r.include === false ? (
@@ -513,7 +581,7 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                     label={t("description")}
                     // the row's delete button sits in the field's header (no column of its own: the name keeps the width on a phone)
                     action={
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("removeLine")} disabled={rows.length === 1} onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))}>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("removeLine")} disabled={rows.length === 1} onClick={() => setRows((x) => removeRow(x, r.key))}>
                         <Trash2 />
                       </Button>
                     }
@@ -615,12 +683,34 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
           <div className="grid gap-3 rounded-2xl bg-surface-sunken/60 p-3">
             <label className="flex items-center justify-between gap-3 text-[14px] font-semibold">
               {t("payNow")}
-              <Switch checked={payNow} onCheckedChange={setPayNow} aria-label={t("payNow")} />
+              <Switch
+                checked={payNow}
+                onCheckedChange={(v) => {
+                  setPayNow(v);
+                  setPayRead(null);
+                  payByRead.current = false;
+                }}
+                aria-label={t("payNow")}
+              />
             </label>
+            {payRead && (
+              <p className="flex gap-2 text-[12px] font-semibold text-primary" data-testid="pay-read">
+                <Sparkles className="mt-0.5 size-3.5 shrink-0" /> {t(`payRead_${payRead}`)}
+              </p>
+            )}
             {payNow && (
               <>
                 <Field id="pn-from" label={t("payFrom")}>
-                  <Segmented name={t("payFrom")} value={payFrom} onChange={(v) => setPayFrom(v as "bank" | "cash")} options={[{ value: "bank", label: t("paidFrom_bank") }, { value: "cash", label: t("paidFrom_cash") }]} />
+                  <Segmented
+                    name={t("payFrom")}
+                    value={payFrom}
+                    onChange={(v) => {
+                      setPayFrom(v as "bank" | "cash");
+                      setPayRead(null);
+                      payByRead.current = false;
+                    }}
+                    options={[{ value: "bank", label: t("paidFrom_bank") }, { value: "cash", label: t("paidFrom_cash") }]}
+                  />
                 </Field>
                 <Field id="pn-date" label={t("payDate")}>
                   <Input id="pn-date" type="date" value={payOn} min={invoiceDate || undefined} max={today} onChange={(e) => setPayDate(e.target.value)} dir="ltr" />
@@ -794,6 +884,7 @@ export function PurchaseView({
                           {l.kind === "expense" ? t("expense") : it ? `${it.name} · ${it.is_general ? t("generalItem") : t("specificItem")}` : ""}
                           {l.colour && ` · ${l.colour}`}
                         </p>
+                        {l.plan_product_id && <p className="text-[12px] text-muted-foreground" data-testid="line-covers">{t("coversSaved")}</p>}
                       </td>
                       <td className="px-2 py-2.5 text-end font-latin tabular-nums">
                         {fmt.number(l.quantity, l.quantity % 1 ? 2 : 0)} {unitText(l.unit)}
@@ -1091,6 +1182,7 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
                   <div className={cn("h-full rounded-full", s.level === "over" ? "bg-danger" : s.level === "watch" ? "bg-warning" : "bg-primary")} style={{ width: `${pct}%` }} />
                 </div>
               )}
+              {r.revenue != null && <ProfitLine revenue={r.revenue} actual={r.actual} labourHidden={labourHidden} />}
               <p className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
                 <span>{r.pending > 0 && t("pendingAmount", { amount: fmt.money(r.pending) })}</span>
                 <Link href={`${base}/purchases?project=${encodeURIComponent(r.number)}`} className="font-bold text-primary hover:underline">
@@ -1103,6 +1195,28 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
       </ul>
       <p className="text-[11px] text-subtle-foreground">{labourHidden ? t("actualNoteHidden") : noLabour ? t("actualNoteNoLabour") : t("actualNote")}</p>
     </div>
+  );
+}
+
+/** «قيمة العقد · الربح الفعلي ونسبته» — revenue before VAT minus the full actual cost (projectProfit, as /reports). */
+export function ProfitLine({ revenue, actual, labourHidden = false }: { revenue: number; actual: number; labourHidden?: boolean }) {
+  const t = useTranslations("purchases");
+  const { fmt } = useFormatter();
+  const p = projectProfit(revenue, null, actual);
+  const loss = p.actual < 0;
+  return (
+    <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl bg-surface-sunken px-4 py-2.5 text-[13px]" data-testid="profit-line">
+      <span>
+        <span className="text-muted-foreground">{t("contractValue")} </span>
+        <span className="font-latin font-bold tabular-nums">{fmt.money(revenue)}</span>
+      </span>
+      <span className={cn("font-bold", loss ? "text-danger" : "text-success")}>
+        {loss ? t("actualLoss") : t("actualProfit")} <span className="font-latin tabular-nums">{fmt.money(Math.abs(p.actual))}</span>
+        {p.actualMargin != null && <span className="font-latin tabular-nums"> ({fmt.number(p.actualMargin, 0)}%)</span>}
+      </span>
+      {/* without hr.view our team's days aren't in the actual cost: the profit reads higher */}
+      {labourHidden && <span className="w-full text-[11px] font-normal text-subtle-foreground">{t("profitNoLabour")}</span>}
+    </p>
   );
 }
 

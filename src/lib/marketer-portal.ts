@@ -1,4 +1,5 @@
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { Brand } from "@/lib/supabase/database.types";
 import { MARKETER_NUMBER_RE } from "@/lib/marketers";
@@ -49,6 +50,8 @@ export async function loadMarketerPortal(number: string, token: string): Promise
       expires_at: raw.expires_at,
       deals: (raw.deals ?? []).map((d) => ({
         ...d,
+        // «العميل · اسم المشروع» (owner, Dec 2026: one client with two projects must read as two lines)
+        client: projectLabel(d.client, d.title),
         reward: !d.reward
           ? null
           : d.reward.kind === "expected"
@@ -82,7 +85,7 @@ export async function loadMarketerVoucher(number: string, token: string, voucher
       voucher: { ...raw.voucher, amount: n(raw.voucher.amount), paid_before: n(raw.voucher.paid_before) },
       marketer: raw.marketer,
       // his own copy: the reward and his percentage, never the contract's value
-      contract: { number: raw.contract.number, client: raw.contract.client, percent: n(raw.contract.percent) },
+      contract: { number: raw.contract.number, client: projectLabel(raw.contract.client, (raw.contract as { title?: string | null }).title), percent: n(raw.contract.percent) },
     },
   };
 }

@@ -13,6 +13,7 @@ const KINDS: [string, Record<string, unknown>][] = [
   ["payment_late", { label: "الثانية", due_event: "board_closing", amount: 200, contract: "C-2026-001", days: 8 }],
   ["transfer_rejected", { amount: 200, contract: "C-2026-001", reason: "ما وصل" }],
   ["stage_done", { stage: "تقفيل الألواح", contract: "C-2026-001", deemed_at: "2026-12-06T12:00:00Z", accepted_at: "2026-12-02T10:00:00Z" }],
+  ["stage_update", { stage: "توريد المواد", contract: "C-2026-001" }],
   ["stage_final", { stage: "التسليم", contract: "C-2026-001" }],
   ["measurement", { number: "MS-2026-001", contract: "C-2026-001" }],
   ["addendum", { number: "AD-2026-001", title: "سقف", amount: 4500 }],

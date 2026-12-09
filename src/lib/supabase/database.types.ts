@@ -303,11 +303,12 @@ export type EquivalenceGroupRow = OrgRow & Upd & {
   area_m2: number | null;
   colour_specific: boolean;
   waste_percent: number | null;
-  /** technical specs (owner, Nov 2026): each thickness / size is its own line */
-  thickness_mm?: number | null;
-  gauge_mm?: number | null;
+  /** the board type (normal / moisture / fire) and sheet size stay the material's; gauge / width /
+   *  thickness are the option's (products, Dec 2026) */
   board_type?: "normal" | "moisture" | "fire" | null;
   sheet_size?: string | null;
+  /** MT numbers of materials merged into this one (old links still open) */
+  former_numbers?: string[];
 };
 export type ProductRow = OrgRow & Upd & {
   brand_id: string | null;
@@ -334,6 +335,11 @@ export type ProductRow = OrgRow & Upd & {
   coverage_per_unit: number | null;
   /** the maker's own name for this material (NEWTEX…) */
   trade_name: string | null;
+  /** the option (owner, Dec 2026: one material, its thicknesses underneath): steel gauge (bars),
+   *  web width (studs / tracks), board thickness — null = none on file */
+  gauge_mm?: number | null;
+  width_mm?: number | null;
+  thickness_mm?: number | null;
 };
 export type ProductPackRow = OrgRow & { product_id: string; size: number; label: string | null };
 export type PriceSourceKind = "manual" | "invoice" | "supplier_quote";
@@ -614,6 +620,8 @@ export type ContractRow = OrgRow & Upd & {
   accepted_signature: string | null;
   /** the client's ID number the contract was signed with (set by the database on acceptance) */
   client_id_number?: string | null;
+  /** the project's name, from its quote (database only) */
+  title?: string | null;
 };
 export type ContractPaymentRow = OrgRow & Upd & {
   contract_id: string;
@@ -635,6 +643,8 @@ export type ContractPaymentRow = OrgRow & Upd & {
   paid_reference: string | null;
 };
 export type PortalLinkRow = OrgRow & {
+  /** a link for someone else: this project only, view only */
+  single?: boolean;
   /** null while the link belongs to the quote only (issued from the quote, before a contract) */
   contract_id: string | null;
   quote_id?: string | null;
@@ -730,6 +740,9 @@ export type PurchaseLineRow = OrgRow & {
   unit: string;
   unit_price: number;
   amount: number;
+  /** the bill-of-quantities product this line stands for (a substitute linked by the user) */
+  plan_product_id: string | null;
+  plan_size: number | null;
 };
 export type InventoryMovementRow = OrgRow & {
   item_id: string;
@@ -754,6 +767,7 @@ export type ProjectStageRow = OrgRow & Upd & {
   progress: number;
   report: string | null;
   report_ai: boolean;
+  report_sent_at?: string | null;
   sent_at: string | null;
   deemed_at: string | null;
   confirmed_at: string | null;
@@ -821,7 +835,7 @@ export type SubAgreementRow = OrgRow & Upd & {
   auto_progress: boolean;
 };
 export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; auto: boolean };
-export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null };
+export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null; /** the bank's transfer proof (transfer-proofs bucket), owner Dec 2026 */ proof_path?: string | null; proof_type?: "image/jpeg" | "image/png" | "application/pdf" | null };
 export type PettyAccountRow = OrgRow & Upd & { holder_id: string; name: string; is_active: boolean };
 export type PettyEntryRow = OrgRow & {
   account_id: string;
@@ -982,6 +996,7 @@ export type TransferProofRow = {
   client_user_agent: string | null;
   created_at: string;
   created_by: string | null;
+  by_staff: boolean;
 };
 export type ServiceRequestRow = {
   id: string; organization_id: string; number: string; name: string; phone: string; city: string; district: string | null; services: string[];
@@ -1107,6 +1122,8 @@ export type Database = {
       session_context: { Args: Record<string, never>; Returns: Json | null };
       quote_version_quantities: { Args: { p_version: string }; Returns: Json };
       reset_project_site: { Args: { p_contract: string }; Returns: undefined };
+      project_stage_sync: { Args: { p_contract: string }; Returns: { template: string[]; differs: boolean; started: boolean; lost_payments: { seq: number; label: string; due_event: string }[] } | null };
+      resync_project_stages: { Args: { p_contract: string }; Returns: number };
       survey_contracts: { Args: { p_survey: string }; Returns: { number: string; status: string }[] };
       project_site_list: { Args: { p_org: string }; Returns: { contract_id: string; latitude: number | null; longitude: number | null; own: boolean; source: "project" | "survey" | "client" | null; city: string | null; district: string | null }[] };
       auth_phone_allowed: { Args: { p_phone: string }; Returns: boolean };
@@ -1167,6 +1184,7 @@ export type Database = {
       approve_payroll_run: { Args: { p_run: string }; Returns: undefined };
       mark_payroll_paid: { Args: { p_run: string; p_paid_on: string }; Returns: undefined };
       record_client_payment: { Args: { p_payment: string; p_paid_on: string; p_amount: number; p_method: string; p_reference: string | null }; Returns: string };
+      record_payment_with_proof: { Args: { p_target: string; p_paid_on: string; p_amount: number; p_reference: string | null; p_path: string; p_type: string; p_hash: string }; Returns: string };
       save_contract_schedule: {
         Args: { p_contract: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };
         Returns: undefined;
@@ -1196,7 +1214,10 @@ export type Database = {
       issue_subcontractor_link: { Args: { p_sub: string; p_token_hash: string }; Returns: string };
       revoke_subcontractor_links: { Args: { p_sub: string }; Returns: number };
       subcontractor_portal_view: { Args: { p_number: string; p_token: string }; Returns: Json };
+      portal_link_single: { Args: { p_number: string; p_token: string }; Returns: boolean };
+      issue_share_link: { Args: { p_quote: string | null; p_contract: string | null; p_token_hash: string }; Returns: string };
       subcontractor_portal_voucher: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: Json };
+      subcontractor_portal_proof: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: string | null };
       portal_answer_measurement: {
         Args: { p_number: string; p_token: string; p_measurement: string; p_approve: boolean; p_name: string; p_note: string | null; p_signature: string | null; p_ip: string; p_user_agent: string };
         Returns: boolean;

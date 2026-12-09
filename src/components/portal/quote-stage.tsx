@@ -1,5 +1,6 @@
 "use client";
 import { Rights } from "@/components/rights";
+import { opensProjectList, projectsListHref } from "@/lib/client-page-shared";
 import { Check, Clock, Download, FileSignature, MessageSquare, PenLine, Printer, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -62,11 +63,15 @@ export function QuoteStageView({
   const total = shown ? shown.total : q.total;
   const current = st.state === "accepted" || st.state === "contract_draft" ? 1 : 0;
 
+  const readOnly = !!data.shared;
+  const tr = useTranslations("portal");
   return (
     <div className="min-h-dvh bg-background">
-      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: tp(`kind_${q.service}`) })} number={q.number} />
+      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: tp(`kind_${q.service}`) })} number={q.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} />
+        {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
+
 
         {view && (
           <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3">
@@ -82,7 +87,7 @@ export function QuoteStageView({
           <OptionsPicker options={options} chosen={st.canAccept ? chosen : (decided?.version ?? null)} onChoose={(v) => st.canAccept && setChosen(v)} />
         )}
 
-        {st.canAnswer && view && (
+        {st.canAnswer && !readOnly && view && (
           // read first, answer after: the reply sits under the quote; this jumps there
           <a href="#answer" className="justify-self-center rounded-full border border-primary/40 bg-surface px-4 py-2 text-[14px] font-semibold text-primary hover:bg-primary/5 print:hidden">
             {t("jumpToAnswer")}
@@ -111,9 +116,10 @@ export function QuoteStageView({
             view={view}
             notes={shown ? shown.notes : q.notes}
             warrantyMonths={q.warranty_months}
+            project={data.project}
           />
         )}
-        {st.canAnswer && (
+        {st.canAnswer && !readOnly && (
           <div id="answer" className="scroll-mt-4">
           <Answer
             data={data}

@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { aiConfigured } from "@/lib/ai/invoice";
+import { aiConfigured, aiErrorInfo } from "@/lib/ai/invoice";
 import { surveyDraftSchema, type SurveyDraft } from "@/lib/survey/ai-draft";
 
 /**
@@ -35,12 +35,14 @@ export async function draftSurvey(text: string, photos: SurveyPhoto[]): Promise<
       output_config: { effort: "medium", format: betaZodOutputFormat(surveyDraftSchema) },
     });
     if (response.stop_reason === "refusal") return { ok: false, error: "aiRefused" };
-    if (!response.parsed_output) return { ok: false, error: "aiFailed" };
+    if (!response.parsed_output) {
+      console.error("[ai] survey draft gave no result", { stop_reason: response.stop_reason });
+      return { ok: false, error: "aiFailed" };
+    }
     return { ok: true, draft: response.parsed_output };
   } catch (error) {
     // never log the notes, photos or key
-    if (error instanceof Anthropic.APIError) console.error("[ai] survey draft failed", { status: error.status });
-    else console.error("[ai] survey draft failed");
+    console.error("[ai] survey draft failed", aiErrorInfo(error));
     return { ok: false, error: "aiFailed" };
   }
 }

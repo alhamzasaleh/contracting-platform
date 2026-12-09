@@ -21,7 +21,7 @@ test("each client's line, tag and reward; filters; never a contract value", asyn
   await expect(offer.getByTestId("partner-reward")).toContainText("تقديرية");
   await expect(offer.getByTestId("partner-reward")).toContainText("حسب عرض 24 نوفمبر");
 
-  const options = items.filter({ hasText: "شركة البناء المتقن" });
+  const options = items.filter({ hasText: "شركة البناء المتقن · برج الأعمال" });
   await expect(options.getByTestId("partner-tag")).toHaveText("العميل طلب تعديل");
   await expect(options.getByTestId("partner-reward")).toContainText("عرض بخيارات");
 
@@ -29,7 +29,7 @@ test("each client's line, tag and reward; filters; never a contract value", asyn
   await expect(work.getByTestId("partner-tag")).toHaveText("تحت التنفيذ · 60%");
   await expect(work.getByTestId("partner-reward")).toContainText("مكافأتك من هذا العقد");
 
-  const lost = items.filter({ hasText: "عبدالله الشهري" });
+  const lost = items.filter({ hasText: "شركة البناء المتقن · مستودعات الشمال" });
   await expect(lost.getByTestId("partner-tag")).toHaveText("ما تم الاتفاق");
   await expect(lost.locator('[data-state="stop"]')).toContainText("12");
   await expect(lost.getByTestId("partner-reward")).toContainText("لا تنطبق");

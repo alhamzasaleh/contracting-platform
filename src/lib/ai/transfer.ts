@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { aiConfigured } from "@/lib/ai/invoice";
+import { aiConfigured, aiErrorInfo } from "@/lib/ai/invoice";
 import { cleanTransferRead, transferReadSchema, type TransferRead } from "@/lib/transfers";
 
 /**
@@ -36,11 +36,13 @@ export async function readTransferReceipt(bytes: Uint8Array, mediaType: Transfer
       output_config: { effort: "low", format: betaZodOutputFormat(transferReadSchema) },
     });
     if (response.stop_reason === "refusal") return { ok: false, error: "aiRefused" };
-    if (!response.parsed_output) return { ok: false, error: "aiFailed" };
+    if (!response.parsed_output) {
+      console.error("[ai] transfer read gave no result", { stop_reason: response.stop_reason });
+      return { ok: false, error: "aiFailed" };
+    }
     return { ok: true, read: cleanTransferRead(response.parsed_output) };
   } catch (error) {
-    if (error instanceof Anthropic.APIError) console.error("[ai] transfer read failed", { status: error.status });
-    else console.error("[ai] transfer read failed");
+    console.error("[ai] transfer read failed", aiErrorInfo(error));
     return { ok: false, error: "aiFailed" };
   }
 }

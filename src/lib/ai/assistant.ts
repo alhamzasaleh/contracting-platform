@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { assistantLinks, type AssistantFacts } from "@/lib/assistant/context";
-import { aiConfigured } from "./invoice";
+import { aiConfigured, aiErrorInfo } from "./invoice";
 
 /**
  * §3.16 / §8.5 finance assistant: answers the owner's questions about his own
@@ -64,8 +64,7 @@ export async function askAssistant(
       },
     };
   } catch (error) {
-    if (error instanceof Anthropic.APIError) console.error("[ai] assistant failed", { status: error.status });
-    else console.error("[ai] assistant failed");
+    console.error("[ai] assistant failed", aiErrorInfo(error));
     return { ok: false, error: "aiFailed" };
   }
 }

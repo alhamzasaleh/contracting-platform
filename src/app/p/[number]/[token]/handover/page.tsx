@@ -25,7 +25,7 @@ export default async function PortalHandoverPage({ params }: { params: Promise<{
         data={{
           org: { name: org.name, legal_name: org.legal_name, cr_number: org.cr_number, logoUrl },
           client: { name: data.client.name, id_number: data.client.id_number },
-          contract: { number: c.number, service: c.service, warranty_months: c.warranty_months },
+          contract: { number: c.number, service: c.service, warranty_months: c.warranty_months, title: data.project ?? null },
           final: { confirmed_at: final.confirmed_at, confirmed_name: final.confirmed_name },
         }}
       />

@@ -6,7 +6,8 @@ import { render } from "./helpers/render";
  * runs in the client's browser; the server checks the link format, limits calls per IP and asks
  * the database (public.portal_seen, service role) — which decides whom to tell.
  */
-const rpc = vi.fn(async () => ({ data: true, error: null }));
+let single = false;
+const rpc = vi.fn(async (name: string) => ({ data: name === "portal_link_single" ? single : true, error: null }));
 let limit: "ok" | "limited" | "error" = "ok";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
@@ -25,6 +26,7 @@ beforeEach(() => {
   rpc.mockClear();
   limit = "ok";
   staff = null;
+  single = false;
 });
 
 describe("POST /api/portal/seen", () => {
@@ -32,6 +34,11 @@ describe("POST /api/portal/seen", () => {
     const r = await post({ number: "Q-2026-001", token: TOKEN });
     expect(r.status).toBe(204);
     expect(rpc).toHaveBeenCalledWith("portal_seen", { p_number: "Q-2026-001", p_token: TOKEN });
+  });
+  it("a view-only link (someone other than the client) never counts as the client opening it", async () => {
+    single = true;
+    expect((await post({ number: "Q-2026-001", token: TOKEN })).status).toBe(204);
+    expect(rpc).not.toHaveBeenCalledWith("portal_seen", expect.anything());
   });
   it("a signed-in staff member checking the link never counts as the client", async () => {
     staff = "u1";

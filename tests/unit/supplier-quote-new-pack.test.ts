@@ -70,7 +70,7 @@ describe("a size we don't stock yet is offered as a new pack of the same materia
   it("MAX PRIMER 16.2 L → «add a 16.2 L pack to أساس خارجي — الجزيرة»", () => {
     const [m] = matchQuoteLines([{ ...MAX_PRIMER, ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 16.2, sizeUnit: "L" } }], opts());
     expect(m.packId).toBeNull();
-    expect(m.newPack).toEqual({ groupId: "g_ext_primer", line: "أساس خارجي", productId: "p_ext_primer_jaz", brandId: "b_jaz", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L" });
+    expect(m.newPack).toEqual({ groupId: "g_ext_primer", line: "أساس خارجي", productId: "p_ext_primer_jaz", brandId: "b_jaz", brand: "الجزيرة Al-Jazeera", size: 16.2, unit: "L", option: { gauge_mm: null, width_mm: null, thickness_mm: null } });
   });
   it("a size we already have is that pack, not a new one", () => {
     const [m] = matchQuoteLines([{ ...MAX_PRIMER, description: "MAX PRIMER 18L", ai: { ref: null, confidence: null, lineRef: at("ext_primer_jotun"), size: 18, sizeUnit: "L" } }], opts());
@@ -79,7 +79,7 @@ describe("a size we don't stock yet is offered as a new pack of the same materia
   });
   it("our brand not yet under that material → a new brand row on it (product null)", () => {
     const [m] = matchQuoteLines([{ description: "NATIONAL EXT PUTTY 25KG", unit: "Piece", ai: { ref: null, confidence: null, lineRef: at("ext_putty"), size: 25, sizeUnit: "kg" } }], opts(null));
-    expect(m.newPack).toEqual({ groupId: "g_ext_putty", line: "معجون خارجي", productId: null, brandId: "b_national", brand: "الوطنية National", size: 25, unit: "kg" });
+    expect(m.newPack).toEqual({ groupId: "g_ext_putty", line: "معجون خارجي", productId: null, brandId: "b_national", brand: "الوطنية National", size: 25, unit: "kg", option: { gauge_mm: null, width_mm: null, thickness_mm: null } });
   });
   it("never: another measure (kg for a litre material), no size, no material", () => {
     const one = (l: Parameters<typeof matchQuoteLines>[0][number], d: string | null = "دهانات الجزيرة") => matchQuoteLines([l], opts(d))[0].newPack;

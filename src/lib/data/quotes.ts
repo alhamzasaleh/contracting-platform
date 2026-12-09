@@ -1,5 +1,7 @@
 import { roomFromRow } from "@/lib/survey/shape";
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
+import { loadShareLink, type ShareLinkState } from "./share-link";
 import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
 import { compareSuppliers } from "@/lib/data/supplier-prices";
 import { loadMarketerChoices } from "@/lib/data/marketers";
@@ -24,6 +26,8 @@ export type QuoteListItem = {
   number: string;
   client: string;
   clientNumber: string;
+  /** the project's name (the survey's title) */
+  title?: string | null;
   service: ServiceKind;
   status: QuoteStatus;
   version: number;
@@ -37,7 +41,7 @@ export async function loadQuotes(session: SessionContext): Promise<QuoteListItem
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: quotes }, { data: clients }, { data: versions }] = await Promise.all([
-    supabase.from("quotes").select("id, number, client_id, service, status, current_version, created_at, client_decision").eq("organization_id", orgId).order("created_at", { ascending: false }),
+    supabase.from("quotes").select("id, number, client_id, service, status, current_version, created_at, client_decision, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name, number").eq("organization_id", orgId),
     supabase.from("quote_versions").select("quote_id, version, total").eq("organization_id", orgId),
   ]);
@@ -47,6 +51,7 @@ export async function loadQuotes(session: SessionContext): Promise<QuoteListItem
     number: q.number,
     client: client.get(q.client_id)?.name ?? "—",
     clientNumber: client.get(q.client_id)?.number ?? "",
+    title: q.title ?? null,
     service: q.service,
     status: q.status,
     clientDecision: q.client_decision ?? null,
@@ -180,7 +185,8 @@ export async function loadPastStats(session: SessionContext, kind: ServiceKind, 
 }
 
 export type QuoteDetail = {
-  quote: { id: string; number: string; service: ServiceKind; status: QuoteStatus; version: number; valid_until: string | null; created_at: string };
+  /** title = the project's name (its survey's title) */
+  quote: { id: string; number: string; service: ServiceKind; status: QuoteStatus; version: number; valid_until: string | null; created_at: string; title?: string | null };
   /** with the project's place when its survey has its own site (site_own) */
   client: { number: string; name: string; phone: string | null; city: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
   survey: { number: string } | null;
@@ -206,6 +212,8 @@ export type QuoteDetail = {
   clientDecision?: { decision: QuoteDecision; at: string; name: string | null; note: string | null; version: number | null; ip: string | null } | null;
   /** the quote's client-page link (issued from the quote; then it follows the contract made from it) */
   link?: { active: boolean; expires_at: string | null; open_count: number; last_opened_at: string | null; first_seen_at?: string | null; onContract: boolean };
+  /** the live view-only link given to someone else (before a contract) */
+  shareLink?: ShareLinkState;
   /** the owner may delete it (public.delete_quote); anyContract = a contract of any status, cancelled included */
   canDelete?: boolean;
   anyContract?: boolean;
@@ -217,13 +225,14 @@ export async function loadQuote(session: SessionContext, number: string): Promis
   const { data: q } = await supabase.from("quotes").select("*").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!q) notFound();
   const owner = session.role === "owner";
+  const shareP = loadShareLink(supabase, { quote: q.id });
   const [{ data: client }, { data: survey }, { data: versions }, { data: approvals }, { data: contract }, { data: links }, allContracts] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city").eq("id", q.client_id).maybeSingle(),
     q.survey_id ? supabase.from("surveys").select("number, latitude, site_city, site_district").eq("id", q.survey_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("quote_versions").select("id, version, total, created_at, client_view, notes, estimated, quantities").eq("quote_id", q.id).order("version", { ascending: false }),
     supabase.from("approvals").select("id, kind, status, details, decided_at, decision_note").eq("entity", "quote").eq("entity_id", q.id).order("created_at", { ascending: false }),
     supabase.from("contracts").select("number, status").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle(),
-    supabase.from("client_portal_links").select("contract_id, expires_at, revoked_at, open_count, last_opened_at, first_seen_at").eq("quote_id", q.id).order("created_at", { ascending: false }),
+    supabase.from("client_portal_links").select("contract_id, expires_at, revoked_at, open_count, last_opened_at, first_seen_at").eq("quote_id", q.id).eq("single", false).order("created_at", { ascending: false }),
     owner ? rows(supabase.from("contracts").select("id").eq("quote_id", q.id).limit(1)) : Promise.resolve([] as { id: string }[]),
   ]);
   const activeLink = (links ?? []).find((l) => !l.revoked_at && new Date(l.expires_at) > new Date());
@@ -244,7 +253,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
       };
   }
   return {
-    quote: { id: q.id, number: q.number, service: q.service, status: q.status, version: q.current_version, valid_until: q.valid_until, created_at: q.created_at },
+    quote: { id: q.id, number: q.number, service: q.service, status: q.status, version: q.current_version, valid_until: q.valid_until, created_at: q.created_at, title: q.title ?? null },
     client: {
       ...(client ?? { number: "", name: "—", phone: null, city: null }),
       ...(survey?.latitude != null ? { site_own: true, site_city: survey.site_city ?? null, site_district: survey.site_district ?? null } : {}),
@@ -265,6 +274,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     clientDecision: q.client_decision && q.client_decided_at
       ? { decision: q.client_decision, at: q.client_decided_at, name: q.client_name ?? null, note: q.client_note ?? null, version: q.client_version ?? null, ip: q.client_ip ?? null }
       : null,
+    shareLink: await shareP,
     link: { active: !!activeLink, expires_at: activeLink?.expires_at ?? null, open_count: activeLink?.open_count ?? 0, last_opened_at: activeLink?.last_opened_at ?? null, first_seen_at: activeLink?.first_seen_at ?? null, onContract: !!activeLink?.contract_id },
     canDelete: owner,
     ...(owner ? { anyContract: allContracts.length > 0 } : {}),
@@ -277,7 +287,7 @@ export async function loadQuotesWaiting(session: SessionContext): Promise<QuoteW
   const orgId = session.organization.id;
   const { data: qs } = await supabase
     .from("quotes")
-    .select("id, number, status, client_id, client_decision, client_decided_at")
+    .select("id, number, status, client_id, client_decision, client_decided_at, title")
     .eq("organization_id", orgId)
     .in("client_decision", ["accepted", "changes_requested"])
     .order("client_decided_at")
@@ -290,6 +300,6 @@ export async function loadQuotesWaiting(session: SessionContext): Promise<QuoteW
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const withContract = new Set(contracts.map((c) => c.quote_id));
   return quotesWaiting(qs.map((q) => ({
-    number: q.number, client: name.get(q.client_id) ?? "—", decision: q.client_decision ?? null, decided_at: q.client_decided_at ?? null, status: q.status, hasContract: withContract.has(q.id),
+    number: q.number, client: projectLabel(name.get(q.client_id) ?? "—", q.title), decision: q.client_decision ?? null, decided_at: q.client_decided_at ?? null, status: q.status, hasContract: withContract.has(q.id),
   })));
 }

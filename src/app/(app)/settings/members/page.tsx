@@ -1,5 +1,6 @@
 import { MembersView, type InvitationItem, type MemberItem } from "@/components/settings/members-view";
 import { effectivePermissions, type PermissionOverrides } from "@/lib/auth/permissions";
+import { projectLabel } from "@/lib/project-label";
 import { can, getSession } from "@/lib/auth/session";
 import { once, rows } from "@/lib/data/query";
 import { createClient } from "@/lib/supabase/server";
@@ -38,7 +39,7 @@ export default async function MembersPage() {
     // projects to assign (members.manage) and who is assigned where
     manage
       ? Promise.all([
-          supabase.from("contracts").select("id, number, client_id, status").eq("organization_id", orgId).neq("status", "cancelled").order("created_at", { ascending: false }).limit(300),
+          supabase.from("contracts").select("id, number, client_id, status, title").eq("organization_id", orgId).neq("status", "cancelled").order("created_at", { ascending: false }).limit(300),
           supabase.from("project_members").select("contract_id, user_id").eq("organization_id", orgId),
           supabase.from("clients").select("id, name").eq("organization_id", orgId),
         ])
@@ -81,7 +82,7 @@ export default async function MembersPage() {
       canManage={can(session, "members.manage")}
       isOwner={session.role === "owner"}
       actions={{ invite: inviteMember, update: updateMember, revoke: revokeInvitation, link: linkMemberEmployee, unlink: unlinkEmployee }}
-      projects={(contracts ?? []).map((c: { id: string; number: string; client_id: string }) => ({ id: c.id, number: c.number, client: clientName.get(c.client_id) ?? "—" }))}
+      projects={(contracts ?? []).map((c: { id: string; number: string; client_id: string; title?: string | null }) => ({ id: c.id, number: c.number, client: projectLabel(clientName.get(c.client_id) ?? "—", c.title) }))}
     />
   );
 }

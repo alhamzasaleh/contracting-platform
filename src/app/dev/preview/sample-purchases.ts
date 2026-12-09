@@ -2,12 +2,12 @@ import { SAMPLE_SUPPLIER_COMPARISON } from "./sample-supplier-prices";
 import type { InventoryData, ProjectCost, PurchaseForm, PurchaseListItem } from "@/lib/data/purchases";
 
 const projects = [
-  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن", status: "accepted" },
-  { id: "k1", number: "C-2026-004", client: "أبو محمد العتيبي", status: "sent" },
+  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", status: "accepted" },
+  { id: "k1", number: "C-2026-004", client: "أبو محمد العتيبي · فيلا النرجس", status: "sent" },
 ];
 const items = [
   { id: "i1", name: "لوح جبس عادي 12.5 مم", unit: "board", is_general: true },
-  { id: "i2", name: "مسامير ألواح (علبة 1000)", unit: "box", is_general: true },
+  { id: "i2", name: "مسامير ألواح (علبة 1000)", unit: "box", is_general: true, product_id: "pr3" },
   { id: "i3", name: "دهان جوتن — لون العميل (بيج)", unit: "pail", is_general: false },
 ];
 
@@ -23,7 +23,8 @@ const detail = {
   approval: { id: "ap1", status: "pending", limit: 5000 }, canManage: true, canDecide: true, paid: null, canPay: true,
   lines: [
     { seq: 1, kind: "material" as const, item_id: "i1", description: "لوح جبس عادي 12.5 مم", colour: null, quantity: 250, unit: "board", unit_price: 22, amount: 5500 },
-    { seq: 2, kind: "material" as const, item_id: "i2", description: "مسامير ألواح", colour: null, quantity: 10, unit: "box", unit_price: 35, amount: 350 },
+    // bought instead of the quoted screws (another brand): stands for that bill-of-quantities line
+    { seq: 2, kind: "material" as const, item_id: "i2", description: "مسامير ألواح", colour: null, quantity: 10, unit: "box", unit_price: 35, amount: 350, plan_product_id: "pr-screws" },
     { seq: 3, kind: "expense" as const, item_id: null, description: "نقل للموقع", colour: null, quantity: 1, unit: "trip", unit_price: 450, amount: 450 },
   ],
 };
@@ -72,6 +73,6 @@ export const SAMPLE_INVENTORY: InventoryData = {
 };
 
 export const SAMPLE_COSTS: ProjectCost[] = [
-  { ...projects[0], estimated: 11800, materials: 11950, expenses: 900, subcontractors: 4200, petty: 0, materialsActual: 12400, actual: 22390, vatRecovered: 450, pending: 7245, labour: 3240, maintenance: 250, commission: 2300 },
-  { ...projects[1], estimated: 7200, materials: 4100, expenses: 0, subcontractors: 0, petty: 0, materialsActual: 4100, actual: 4100, pending: 0, labour: 0 },
+  { ...projects[0], estimated: 11800, materials: 11950, expenses: 900, subcontractors: 4200, petty: 0, materialsActual: 12400, actual: 22390, vatRecovered: 450, pending: 7245, labour: 3240, maintenance: 250, commission: 2300, revenue: 31500 },
+  { ...projects[1], estimated: 7200, materials: 4100, expenses: 0, subcontractors: 0, petty: 0, materialsActual: 4100, actual: 4100, pending: 0, labour: 0, revenue: 3800 },
 ];

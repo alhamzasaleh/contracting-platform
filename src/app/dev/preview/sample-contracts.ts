@@ -21,7 +21,7 @@ export const SAMPLE_CONTRACT: ContractDetail = {
   },
   // the client lives in العليا; the project is at its survey's own site (النرجس)
   client: { ...SAMPLE_QUOTE.client, district: "العليا", id_number: "1012345678" },
-  quote: { number: SAMPLE_QUOTE.quote.number, version: 2, date: "2026-11-22T09:00:00Z", valid_until: "2026-11-29", view, notes: SAMPLE_QUOTE.current!.notes },
+  quote: { number: SAMPLE_QUOTE.quote.number, version: 2, date: "2026-11-22T09:00:00Z", valid_until: "2026-11-29", view, notes: SAMPLE_QUOTE.current!.notes, title: "فيلا النرجس" },
   payments: SAMPLE_PAYMENTS,
   link: { active: true, expires_at: "2027-07-10T00:00:00Z", last_opened_at: "2026-11-22T18:00:00Z", open_count: 3, first_seen_at: "2026-11-21T09:15:00Z" },
   materialCost: 7200,
@@ -60,7 +60,7 @@ export const SAMPLE_CONTRACT_DRAFT: ContractDraft = {
 };
 
 export const SAMPLE_CONTRACTS: ContractListItem[] = [
-  { id: "k1", number: "C-2026-004", client: SAMPLE_QUOTE.client.name, service: "interior", status: "sent", total, start_date: "2026-12-01", created_at: "2026-11-22T12:00:00Z" },
+  { id: "k1", number: "C-2026-004", client: SAMPLE_QUOTE.client.name, title: "فيلا النرجس", service: "interior", status: "sent", total, start_date: "2026-12-01", created_at: "2026-11-22T12:00:00Z" },
   { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن", service: "gypsum", status: "accepted", total: 31840, start_date: "2026-11-25", created_at: "2026-11-18T12:00:00Z" },
 ];
 
@@ -71,6 +71,7 @@ export const SAMPLE_PORTAL: PortalData = {
   quote: { number: SAMPLE_QUOTE.quote.number, version: 2, date: "2026-11-22T09:00:00Z", valid_until: "2026-11-29", client_view: view, notes: SAMPLE_QUOTE.current!.notes },
   payments: SAMPLE_PAYMENTS,
   expires_at: "2027-07-10T00:00:00Z",
+  project: "فيلا النرجس",
 };
 
 /** The same client page offered with three options (brands) — the client picks one. */
@@ -98,6 +99,7 @@ export const SAMPLE_PORTAL_OPTIONS: PortalData = {
  */
 export const SAMPLE_QUOTE_STAGE: PortalQuoteData = {
   stage: "quote",
+  project: "فيلا النرجس",
   org: SAMPLE_PORTAL.org,
   client: SAMPLE_PORTAL.client,
   quote: {

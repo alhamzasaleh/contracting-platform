@@ -1,5 +1,5 @@
 "use client";
-import { Camera, Mic, MicOff, Sparkles, X } from "lucide-react";
+import { Camera, Images, Mic, MicOff, Sparkles, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -86,10 +86,18 @@ export function SurveyAiDraft({
     r.start();
   };
 
+  // photos still being shrunk: «قراءة» waits for them (a large library photo takes a moment)
+  const [shrinking, setShrinking] = React.useState(0);
   const addPhotos = async (files: FileList | null) => {
-    if (!files) return;
-    const list = await Promise.all(Array.from(files).slice(0, 4).map((f) => shrinkImage(f)));
-    setPhotos((p) => [...p, ...list].slice(0, 4));
+    const picked = files ? Array.from(files).slice(0, 4) : [];
+    if (!picked.length) return;
+    setShrinking((n) => n + 1);
+    try {
+      const list = await Promise.all(picked.map((f) => shrinkImage(f)));
+      setPhotos((p) => [...p, ...list].slice(0, 4));
+    } finally {
+      setShrinking((n) => n - 1);
+    }
   };
 
   const read = async () => {
@@ -189,10 +197,17 @@ export function SurveyAiDraft({
                     <Button type="button" variant="secondary" asChild>
                       <label className="cursor-pointer">
                         <Camera /> {t("aiPhotos")}
-                        <input type="file" accept="image/*" capture="environment" multiple className="sr-only" onChange={(e) => addPhotos(e.target.files)} disabled={photos.length >= 4} />
+                        <input type="file" accept="image/*" capture="environment" multiple className="sr-only" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} disabled={photos.length >= 4} />
+                      </label>
+                    </Button>
+                    <Button type="button" variant="secondary" asChild>
+                      <label className="cursor-pointer">
+                        <Images /> {t("aiPickPhotos")}
+                        <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} disabled={photos.length >= 4} />
                       </label>
                     </Button>
                   </div>
+                  <p className="text-[12px] text-muted-foreground">{t("aiPhotosLimit")}</p>
                   {photos.length > 0 && (
                     <ul className="flex flex-wrap gap-2 text-[12px]">
                       {photos.map((p, i) => (
@@ -271,7 +286,7 @@ export function SurveyAiDraft({
           </DialogBody>
           <DialogFooter>
             {!rows ? (
-              <Button onClick={read} loading={busy} disabled={!text.trim() && photos.length === 0}>
+              <Button onClick={read} loading={busy || shrinking > 0} disabled={shrinking > 0 || (!text.trim() && photos.length === 0)}>
                 <Sparkles /> {t("aiRead")}
               </Button>
             ) : (

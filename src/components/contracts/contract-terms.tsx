@@ -82,7 +82,7 @@ export function useContractWork() {
  * The contract (app, client page, print): parties, preamble, numbered clauses
  * with the scope of works, specifications, value, payments and legal terms.
  */
-export function ContractTerms({ data, org, client, terms }: { data: ContractTermsData; org: ContractOrg; client: ContractClient; terms?: ContractTermsConfig | null }) {
+export function ContractTerms({ data, org, client, terms, project }: { data: ContractTermsData; org: ContractOrg; client: ContractClient; terms?: ContractTermsConfig | null; /** the project's name (the quote's / survey's title) */ project?: string | null }) {
   const unitText = useUnitText();
   const sep = useListSep();
   const t = useTranslations("contract");
@@ -286,6 +286,7 @@ export function ContractTerms({ data, org, client, terms }: { data: ContractTerm
         <Party title={t("secondParty")} name={client.name}>
           <li>{client.id_number ? t("p_id", { n: client.id_number }) : t("p_idMissing")}</li>
           {client.phone && <li>{t("p_phone", { p: localPhone(client.phone)! })}</li>}
+          {project && <li data-testid="contract-project">{t("p_project", { name: project })}</li>}
           {location && <li>{t("p_location", { loc: location })}</li>}
         </Party>
       </section>

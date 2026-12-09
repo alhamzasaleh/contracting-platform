@@ -6,6 +6,26 @@ import type { MaterialItem } from "@/components/catalogue/materials-view";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { materialCostPerUnit, recipeQtyPerUnit } from "@/lib/costing";
 import { createClient } from "@/lib/supabase/server";
+import { loadEngineData } from "@/lib/data/engine";
+import { SERVICE_KIND_OF, templateMaterials, type Selection, type ServiceKind, type TemplateMaterial } from "@/lib/pricing";
+
+/**
+ * The materials each priced service (gypsum, interior / exterior paint) is priced with: its saved
+ * pricing template, else the pricing screen's defaults (owner, Dec 2026: «the services show no
+ * materials» — the service page showed only the old phase-1 recipe, which pricing never used).
+ */
+const templateMaterialsOf = cache(async (orgId: string, session: SessionContext) => {
+  const supabase = await createClient();
+  const [catalogue, { data: rows, error }] = await Promise.all([
+    loadEngineData(session),
+    supabase.from("pricing_templates").select("service, data").eq("organization_id", orgId),
+  ]);
+  if (error) throw error;
+  const saved = new Map((rows ?? []).map((r) => [r.service as ServiceKind, r.data as Partial<Selection>]));
+  return (kind: ServiceKind): { saved: boolean; rows: TemplateMaterial[] } => ({ saved: saved.has(kind), rows: templateMaterials(kind, catalogue, saved.get(kind)) });
+});
+
+export const serviceKind = (code: string): ServiceKind | null => SERVICE_KIND_OF[code] ?? null;
 
 const n = (v: unknown) => (v == null ? null : Number(v));
 
@@ -41,6 +61,7 @@ export async function loadServices(session: SessionContext): Promise<ServiceSumm
     loadPricingSettings(session),
     supabase.from("materials").select("id, coverage_per_unit").eq("organization_id", orgId),
   ]);
+  const template = (services ?? []).some((s) => serviceKind(s.code)) ? await templateMaterialsOf(orgId, session) : null;
   const coverage = new Map((mats ?? []).map((m) => [m.id, n(m.coverage_per_unit)]));
   const seeCosts = can(session, "costs.view");
   const defaultWaste = Number(settings?.default_waste_percent ?? 5);
@@ -65,8 +86,10 @@ export async function loadServices(session: SessionContext): Promise<ServiceSumm
       waste_percent: n(s.waste_percent),
       is_active: s.is_active,
       stages: (stages ?? []).filter((x) => x.service_id === s.id).length,
-      recipeLines: lines.length,
-      costPerUnit: seeCosts ? cost.total : null,
+      // priced services: the materials of their pricing template (the old recipe isn't used by pricing)
+      ...(serviceKind(s.code) && template
+        ? { recipeLines: template(serviceKind(s.code)!).rows.filter((r) => r.on).length, costPerUnit: null }
+        : { recipeLines: lines.length, costPerUnit: seeCosts ? cost.total : null }),
       missingPrices: cost.missingPrices,
     };
   });
@@ -89,8 +112,10 @@ export async function loadServiceDetail(session: SessionContext, code: string) {
   ]);
   const matById = new Map((materials ?? []).map((m) => [m.id, m]));
 
+  const kind = serviceKind(service.code);
   return {
     service,
+    template: kind ? { kind, ...(await templateMaterialsOf(orgId, session))(kind) } : null,
     defaultWastePercent: Number(settings?.default_waste_percent ?? 5),
     stages: (stages ?? []).map((s) => ({
       id: s.id,

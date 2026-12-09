@@ -1,12 +1,14 @@
 import "server-only";
 import { can, type SessionContext } from "@/lib/auth/session";
+import { projectLabel } from "@/lib/project-label";
 import type { MaintenanceStatus } from "@/lib/supabase/database.types";
 import { once, rows } from "@/lib/data/query";
 import { loadStaffNames } from "@/lib/data/staff";
 import { createClient } from "@/lib/supabase/server";
 
 export type MaintenanceItem = {
-  id: string; number: string; contract: string; client: string; client_phone: string | null; body: string; photos: string[]; source: "client" | "staff";
+  /** project = the project's name */
+  id: string; number: string; contract: string; project?: string | null; client: string; client_phone: string | null; body: string; photos: string[]; source: "client" | "staff";
   status: MaintenanceStatus; assigned_to: string | null; covered: boolean; cost: number; reply: string | null; internal_note: string | null;
   created_at: string; resolved_at: string | null; client_confirmed_at: string | null;
   /** closed / rejected: when, and by which staff member (null = the client confirmed) */
@@ -35,11 +37,18 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   // chained onto the requests (their contracts → clients, photo links) and the members (names): ~3 round trips in all
   const contractsP = rowsP.then(({ data }) => {
     const contractIds = [...new Set((data ?? []).map((r) => r.contract_id))];
-    return contractIds.length ? rows(supabase.from("contracts").select("id, number, client_id").in("id", contractIds)) : [];
+    return contractIds.length ? rows(supabase.from("contracts").select("id, number, client_id, title").in("id", contractIds)) : [];
   });
   const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }] = await Promise.all([
     rowsP,
-    supabase.rpc("contract_warranties", { p_org: orgId }),
+    supabase.rpc("contract_warranties", { p_org: orgId }).then(async (r) => {
+      // the project's name next to the client (one client, several projects)
+      const list = r.data ?? [];
+      const nums = list.map((w) => w.number);
+      const titles = nums.length ? await rows(supabase.from("contracts").select("number, title").eq("organization_id", orgId).in("number", nums)) : [];
+      const title = new Map(titles.map((t) => [t.number, t.title]));
+      return { data: list.map((w) => ({ ...w, client_name: projectLabel(w.client_name, title.get(w.number)) })) };
+    }),
     contractsP,
     contractsP.then((cs) => {
       const clientIds = [...new Set(cs.map((c) => c.client_id))];
@@ -64,7 +73,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
       const c = contract.get(r.contract_id);
       const cl = c ? client.get(c.client_id) : undefined;
       return {
-        id: r.id, number: r.number, contract: c?.number ?? "—", client: cl?.name ?? "—", client_phone: cl?.phone ?? null, body: r.body,
+        id: r.id, number: r.number, contract: c?.number ?? "—", project: c?.title ?? null, client: cl?.name ?? "—", client_phone: cl?.phone ?? null, body: r.body,
         photos: r.photos.map((p) => url.get(p)).filter((u): u is string => !!u), source: r.source, status: r.status, assigned_to: r.assigned_to,
         covered: r.covered, cost: Number(r.cost), reply: r.reply, internal_note: r.internal_note, created_at: r.created_at, resolved_at: r.resolved_at, client_confirmed_at: r.client_confirmed_at,
         closed_at: r.closed_at, closed_by: r.closed_by,

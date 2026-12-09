@@ -18,7 +18,7 @@ export default async function PortalCreditNotePage({ params }: { params: Promise
   const { data, logoUrl } = await loadPortal(n, token);
   const doc = data?.creditNotes?.find((c) => c.number === cnNumber);
   if (!data || !doc) notFound();
-  const inv = { ...doc, due_date: doc.issue_date, paid: 0 };
+  const inv = { ...doc, due_date: doc.issue_date, paid: 0, project: data.project ?? null };
   return (
     <main className="min-h-dvh bg-background py-6 print:bg-white print:py-0">
       <BrandStyle primary={data.org.brand.primary} accent={data.org.brand.accent} />

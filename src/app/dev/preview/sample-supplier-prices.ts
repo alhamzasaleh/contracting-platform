@@ -94,6 +94,8 @@ const hist = (id: string, pack_id: string, supplier_id: string | null, gross: nu
   created_at: `${since}T10:00:00Z`,
 });
 
+const NO_OPTION = { gauge_mm: null, width_mm: null, thickness_mm: null };
+
 export const SAMPLE_PRICE_HISTORY: PriceHistoryRow[] = [
   hist("h1", "k-j18", "sp1", 185, "2026-11-20", "invoice", "PO-2026-014"),
   { ...hist("h2", "k-j18", "sp2", 176, "2026-11-12", "supplier_quote"), valid_until: "2026-11-26" },
@@ -107,7 +109,7 @@ export const SAMPLE_PRICE_HISTORY: PriceHistoryRow[] = [
 ];
 
 export const SAMPLE_MATERIAL_PAGE: MaterialPageData = {
-  line: { ...LINE, number: "MT-2026-004", thickness_mm: null, gauge_mm: null, board_type: null, sheet_size: null },
+  line: { ...LINE, number: "MT-2026-004", board_type: null, sheet_size: null },
   history: SAMPLE_PRICE_HISTORY,
   suppliers: SUP,
   canManage: true,
@@ -136,13 +138,12 @@ export const SAMPLE_BOARD_PAGE: MaterialPageData = {
         brand: "كناوف Knauf",
         name: "لوح مقاوم للرطوبة",
         coverage_per_unit: null,
+        thickness_mm: 12.5,
         is_active: true,
         packs: [pack("k-km", 1, "لوح", [price("sp2", 30, "2026-11-10"), price("sp3", 31.5, "2026-11-01")], null)],
       },
     ],
     number: "MT-2026-011",
-    thickness_mm: 12.5,
-    gauge_mm: null,
     board_type: "moisture",
     sheet_size: "120x240",
   },
@@ -188,6 +189,9 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
       { description: "فينوماستيك جالون", unit: "جالون", price: 42 },
       // a name of his own the AI recognised (offered, not ticked)
       { description: "جوتن فينو 4 - وحدة", unit: "وحدة", price: 41, catalogue_ref: 1, catalogue_confidence: "high" },
+      // the same profile in two steel gauges: our C channel has none on file (owner, Dec 2026)
+      { description: "MAIN CHANNEL 0.50MM 3.0M", unit: "PCS", price: 10.5, gauge_mm: 0.5 },
+      { description: "MAIN CHANNEL 0.40MM 3.0M", unit: "PCS", price: 8.75, gauge_mm: 0.4 },
     ],
     unclear_fields: ["lines[2].price"],
   },
@@ -196,6 +200,24 @@ export const SAMPLE_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quot
     { packId: "k-z18", how: "guess", choices: ["k-z18"] },
     { packId: null, how: null, choices: ["k-j18", "k-j4"] },
     { packId: "k-j4", how: "ai", choices: ["k-j4"], confidence: "high" },
+    {
+      packId: null,
+      how: null,
+      choices: [],
+      specOffers: [
+        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
+        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.5 }, brandId: null, brand: null },
+      ],
+    },
+    {
+      packId: null,
+      how: null,
+      choices: [],
+      specOffers: [
+        { mode: "set", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
+        { mode: "new", baseGroupId: "g-c", line: "قطاع C رئيسي", baseOption: NO_OPTION, specs: { gauge_mm: 0.4 }, brandId: null, brand: null },
+      ],
+    },
   ],
 };
 
@@ -207,9 +229,9 @@ export const SAMPLE_INVOICE_PRICES: import("@/lib/data/supplier-prices").Invoice
   vatOnInvoice: true,
   date: "2026-11-20",
   rows: [
-    { lineId: "l1", productId: "b-jotun", packId: "k-j18", choices: ["k-j18", "k-j4"], price: 165.22, vatIncluded: false, old: 156.52, diff: 8.7, changed: true, description: "جوتن فينوماستيك 18 لتر", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null }, { id: "k-j4", size: 4, label: null }], applied: false, lineNumber: "MT-2026-004" },
-    { lineId: "l2", productId: "b-jotun", packId: null, choices: ["k-j18", "k-j4"], price: 40, vatIncluded: false, old: null, diff: null, changed: true, description: "جوتن فينوماستيك", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null }, { id: "k-j4", size: 4, label: null }], applied: false, lineNumber: "MT-2026-004" },
-    { lineId: "l3", productId: "b-zz", packId: "k-z18", choices: ["k-z18"], price: 143.48, vatIncluded: false, old: 143.48, diff: 0, changed: false, description: "دهان الجزيرة 18 لتر", unit: "pack", packs: [{ id: "k-z18", size: 18, label: null }], applied: false, lineNumber: "MT-2026-004" },
+    { lineId: "l1", productId: "b-jotun", packId: "k-j18", choices: ["k-j18", "k-j4"], price: 165.22, vatIncluded: false, old: 156.52, diff: 8.7, changed: true, renew: null, description: "جوتن فينوماستيك 18 لتر", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null, unit: "L", sizeUnit: "L" }, { id: "k-j4", size: 4, label: null, unit: "L", sizeUnit: "L" }], applied: false, lineNumber: "MT-2026-004" },
+    { lineId: "l2", productId: "b-jotun", packId: null, choices: ["k-j18", "k-j4"], price: 40, vatIncluded: false, old: null, diff: null, changed: true, renew: null, description: "جوتن فينوماستيك", unit: "pack", packs: [{ id: "k-j18", size: 18, label: null, unit: "L", sizeUnit: "L" }, { id: "k-j4", size: 4, label: null, unit: "L", sizeUnit: "L" }], applied: false, lineNumber: "MT-2026-004" },
+    { lineId: "l3", productId: "b-zz", packId: "k-z18", choices: ["k-z18"], price: 143.48, vatIncluded: false, old: 143.48, diff: 0, changed: false, renew: null, description: "دهان الجزيرة 18 لتر", unit: "pack", packs: [{ id: "k-z18", size: 18, label: null, unit: "L", sizeUnit: "L" }], applied: false, lineNumber: "MT-2026-004" },
   ],
 };
 

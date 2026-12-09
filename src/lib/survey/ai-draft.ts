@@ -61,7 +61,7 @@ export function cleanDraft(d: SurveyDraft, usualHeight: number | null): { rooms:
     if (width_m == null) missing.push("width");
     if (stated == null) missing.push("height");
     return {
-      name: r.name.trim().slice(0, 80) || `غرفة ${i + 1}`,
+      name: r.name.trim().slice(0, 80) || `منطقة ${i + 1}`,
       unit_label: r.unit_label?.trim().slice(0, 60) || null,
       length_m, width_m, height_m,
       openings_m2: ok(r.openings_m2, 10000) ?? 0,

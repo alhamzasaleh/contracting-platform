@@ -80,6 +80,14 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                                   <Link href={`${base}/voucher/${encodeURIComponent(e.p.number)}`} target="_blank" className="text-primary hover:underline">
                                     <DocNo>{e.p.number}</DocNo>
                                   </Link>
+                                  {e.p.proof && (
+                                    <>
+                                      {" · "}
+                                      <a href={`${base}/proof/${encodeURIComponent(e.p.number)}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" data-testid="sub-proof">
+                                        {ts("proofOpen")}
+                                      </a>
+                                    </>
+                                  )}
                                 </>
                               )}
                             </span>

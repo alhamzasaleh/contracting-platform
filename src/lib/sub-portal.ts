@@ -1,4 +1,5 @@
 import "server-only";
+import { projectLabel } from "@/lib/project-label";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { Brand } from "@/lib/supabase/database.types";
 import { portalLogo } from "@/lib/portal";
@@ -14,10 +15,11 @@ import type { DocOrg } from "@/components/subcontractors/documents";
  * It holds no costs, client prices, margins, client phones or IDs.
  */
 export type SubPortalAgreement = {
-  id: string; contract: string; client: string; city: string | null; district: string | null; scope: string; basis: "lump" | "per_m2"; rate: number;
+  id: string; contract: string; client: string; title?: string | null; city: string | null; district: string | null; scope: string; basis: "lump" | "per_m2"; rate: number;
   quantity_m2: number | null; schedule: "weekly" | "progress"; status: "active" | "closed"; created_at: string;
   work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null }[];
-  payments: { number: string; paid_on: string; amount: number; method: string }[];
+  /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
+  payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean }[];
 };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
@@ -44,9 +46,9 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   const raw = data as unknown as (Omit<SubPortalData, "statement" | "org"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null } }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
   const agreements = (raw.agreements ?? []).map((g) => ({
-    ...g, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
+    ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
     work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-    payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount) })),
+    payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true })),
   }));
   const statement = subStatement(
     agreements.map((g) => ({ id: g.id, contract: g.contract, client: g.client, scope: g.scope })),
@@ -76,6 +78,23 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
   return {
     brand,
     org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
-    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount) }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: raw.agreement },
+    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount) }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
   };
+}
+
+/**
+ * The storage path of a payment's transfer proof, under his live link only (same token checks and
+ * per-IP limit as his page). Null = no such payment of his, no proof, or the link isn't valid.
+ */
+export async function loadSubPortalProof(number: string, token: string, voucher: string): Promise<{ path: string | null; limited: boolean }> {
+  if (!SUB_NUMBER_RE.test(number) || !TOKEN_RE.test(token) || !SUB_VOUCHER_RE.test(voucher)) return { path: null, limited: false };
+  const rl = await rateLimit(`sub:view:${await clientIp()}`, 30, 60);
+  if (rl !== "ok") return { path: null, limited: true };
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("subcontractor_portal_proof", { p_number: number, p_token: token, p_voucher: voucher });
+  if (error) {
+    console.error("[sub-portal] proof failed", { code: error.code }); // never the message (it may hold the token)
+    return { path: null, limited: false };
+  }
+  return { path: typeof data === "string" ? data : null, limited: false };
 }

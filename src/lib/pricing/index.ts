@@ -15,6 +15,8 @@ import {
   computeExterior,
   computeGypsum,
   computeInterior,
+  GENERIC_DEFAULT_BRAND,
+  optimisePacks,
   priceProject,
   type CatalogueData,
   type CatalogueProduct,
@@ -23,6 +25,8 @@ import {
   type Line,
   type PriceSummary,
 } from "@/lib/engine";
+
+import { unitKey } from "@/lib/purchases";
 
 /** margin % + partner reward % at or above this can't be issued (the price would be ≥ 10 × the cost). */
 export const MAX_MARGIN_AND_REWARD = 90;
@@ -127,8 +131,9 @@ export function corniceRunsOf(q: Pick<Quantities, "corniceM" | "corniceRuns">): 
   return runs.length && Math.abs(runs.reduce((a, b) => a + b, 0) - total) < 0.01 ? runs : [total];
 }
 
-/** gaugeMm: the steel gauge for the metal step (lines of other gauges are left out; parts with no gauge stay) */
-export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null };
+/** gaugeMm: the steel gauge for the metal step (lines of other gauges are left out; parts with no gauge stay);
+ *  widthMm: the stud / track width (owner, Dec 2026 — chosen per client like the gauge) */
+export type StepChoice = { lineId: string | null; brand: string | null; coats: Record<string, number>; on: boolean; gaugeMm?: number | null; widthMm?: number | null; thicknessMm?: number | null };
 
 export type Labour =
   | { source: "rates" }
@@ -146,7 +151,14 @@ export type Selection = {
   marginPercent: number | null;
   /** Risk reserve on cost (null = the template / A.6 default, 5 %). */
   contingencyPercent?: number | null;
+  /**
+   * Materials outside the steps, added from a purchase («أضفها لقالب الخدمة», owner, Dec 2026):
+   * a catalogue product (brand row) and how much of it (in its own unit) per m² of the job.
+   */
+  extras?: TemplateExtra[];
 };
+
+export type TemplateExtra = { productId: string; perM2: number };
 
 export type Quantities = {
   // gypsum
@@ -227,7 +239,9 @@ const priced = (p: CatalogueProduct) => p.packs.some((k) => k.price != null && k
 /** Product lines a step can use (for the "which product" choice). */
 export function stepLines(c: CatalogueData, step: StepDef): { lineId: string; name: string }[] {
   const seen = new Map<string, string>();
-  for (const p of productsFor(c, step.roles[0])) if (p.lineId && !seen.has(p.lineId)) seen.set(p.lineId, p.name);
+  // a board row's name carries its own thickness: the material (holding several) is named without it
+  for (const p of productsFor(c, step.roles[0]))
+    if (p.lineId && !seen.has(p.lineId)) seen.set(p.lineId, p.specs?.thicknessMm != null ? p.name.replace(/\s*[0-9]+(\.[0-9]+)?\s*(مم|mm)/gi, "").trim() : p.name);
   return [...seen].map(([lineId, name]) => ({ lineId, name }));
 }
 
@@ -236,6 +250,47 @@ export function stepGauges(c: CatalogueData, step: StepDef): number[] {
   const set = new Set<number>();
   for (const role of step.roles) for (const p of productsFor(c, role)) if (p.specs?.gaugeMm != null) set.add(p.specs.gaugeMm);
   return [...set].sort((a, b) => a - b);
+}
+
+/** Board thicknesses under a step's chosen material (owner, Dec 2026: one material, its
+ *  thicknesses underneath — 12.5 / 15 mm rows of «لوح جبس عادي»), smallest first. */
+export function stepThicknesses(c: CatalogueData, step: StepDef, lineId: string | null): number[] {
+  if (step.brandOnly) return [];
+  const set = new Set<number>();
+  for (const p of productsFor(c, step.roles[0])) if ((!lineId || p.lineId === lineId) && p.specs?.thicknessMm != null) set.add(p.specs.thicknessMm);
+  return [...set].sort((a, b) => a - b);
+}
+
+/** The rows a non-brand-only step chooses among: its material, and its brand's rows when it has any. */
+function thicknessPool(list: CatalogueProduct[], brand: string | null): CatalogueProduct[] {
+  const own = list.filter((p) => p.brand === brand);
+  return own.length ? own : list;
+}
+const severalThicknesses = (list: CatalogueProduct[]) => new Set(list.map((p) => p.specs?.thicknessMm ?? null)).size > 1 && list.some((p) => p.specs?.thicknessMm != null);
+
+/** «بدون عرض مسجّل»: the width choice for a stud / track line with no width on file */
+export const WIDTH_UNSET = 0;
+
+/** Stud / track widths the catalogue offers for a step's parts (the metal step), smallest first;
+ *  `unset` adds WIDTH_UNSET first when a part has a line without a width next to lines with one. */
+export function stepWidths(c: CatalogueData, step: StepDef, opts?: { unset?: boolean }): number[] {
+  const set = new Set<number>();
+  for (const role of step.roles) for (const p of productsFor(c, role)) if (p.specs?.widthMm != null) set.add(p.specs.widthMm);
+  const list = [...set].sort((a, b) => a - b);
+  const unset = opts?.unset && step.roles.some((role) => severalWidths(c, role) && productsFor(c, role).some((p) => p.specs?.widthMm == null));
+  return unset ? [WIDTH_UNSET, ...list] : list;
+}
+
+/** A part that comes in more than one width (an unspecced line next to a 75 one counts as two). */
+function severalWidths(c: CatalogueData, role: string): boolean {
+  const list = productsFor(c, role);
+  return list.some((p) => p.specs?.widthMm != null) && new Set(list.map((p) => p.specs?.widthMm ?? null)).size > 1;
+}
+
+/** Gypsum roles this job really uses (its engine lines): no studs without partitions… */
+export function gypsumRolesUsed(result: { lines: readonly { key: string }[] }): Set<string> {
+  const LINE_ROLE: Record<string, string> = { studs: "stud", tracks: "track", vertical_c: "vertical_hanger" };
+  return new Set(result.lines.map((l) => LINE_ROLE[l.key] ?? l.key));
 }
 
 /** Brands available for a step (in its chosen product line). */
@@ -274,6 +329,8 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
       coats: Object.fromEntries((s.coats ?? []).map((k) => [k.key, saved?.coats?.[k.key] ?? (k.rateKey ? (c.rates[k.rateKey] ?? k.fallback) : k.fallback)])),
       on: saved?.on ?? (s.toggle ? (s.defaultOn ?? true) : true),
       ...(s.brandOnly && saved?.gaugeMm != null ? { gaugeMm: saved.gaugeMm } : {}),
+      ...(s.brandOnly && saved?.widthMm != null ? { widthMm: saved.widthMm } : {}),
+      ...(!s.brandOnly && saved?.thicknessMm != null ? { thicknessMm: saved.thicknessMm } : {}),
     };
   }
   return {
@@ -284,6 +341,7 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
     labour: template?.labour ?? { source: "rates" },
     marginPercent: template?.marginPercent ?? null,
     contingencyPercent: template?.contingencyPercent ?? null,
+    extras: template?.extras ?? [],
   };
 }
 
@@ -291,12 +349,34 @@ export function defaultSelection(kind: ServiceKind, c: CatalogueData, template?:
 function choose(c: CatalogueData, role: string, step: StepDef, choice: StepChoice): CatalogueProduct | undefined {
   let list = productsFor(c, role);
   if (!step.brandOnly && choice.lineId) list = list.filter((p) => p.lineId === choice.lineId);
+  // the chosen board thickness: that thickness's row only (none → a problem, never another one);
+  // «any thickness» while the material has several: the thinnest, and pricing asks ("thickness")
+  if (!step.brandOnly && list.some((p) => p.specs?.thicknessMm != null)) {
+    if (choice.thicknessMm != null) {
+      list = list.filter((p) => p.specs?.thicknessMm === choice.thicknessMm);
+      if (!list.length) return undefined;
+    } else if (severalThicknesses(thicknessPool(list, choice.brand))) {
+      const pool = thicknessPool(list, choice.brand);
+      const thin = Math.min(...pool.flatMap((p) => (p.specs?.thicknessMm != null ? [p.specs.thicknessMm] : [])));
+      list = list.filter((p) => p.specs?.thicknessMm == null || p.specs.thicknessMm === thin);
+    }
+  }
   // the chosen steel gauge: parts that come in gauges must be that gauge (none → a problem,
   // never silently another gauge); parts without a gauge (rods, hangers…) stay as they are
   if (step.brandOnly && choice.gaugeMm != null) {
     list = list.filter((p) => p.specs?.gaugeMm == null || p.specs.gaugeMm === choice.gaugeMm);
     if (!list.length) return undefined;
   }
+  // the chosen stud / track width (owner, Dec 2026): a part that comes in widths takes that width's
+  // line (WIDTH_UNSET = the line with no width on file)
+  if (step.brandOnly && choice.widthMm != null && list.some((p) => p.specs?.widthMm != null)) {
+    // a width the part isn't sold in → no product (a problem), never another line silently
+    list = choice.widthMm === WIDTH_UNSET ? list.filter((p) => p.specs?.widthMm == null) : list.filter((p) => p.specs?.widthMm === choice.widthMm);
+    if (!list.length) return undefined;
+  }
+  // «any width»: a width added later (a supplier's 75 next to ours) never takes over by itself —
+  // the lines without a width come first (and pricing asks for the width: problem "width")
+  if (step.brandOnly && list.some((p) => p.specs?.widthMm == null) && list.some((p) => p.specs?.widthMm != null)) list = list.filter((p) => p.specs?.widthMm == null);
   return (
     list.find((p) => p.brand === choice.brand && priced(p)) ??
     list.find((p) => p.brand === choice.brand) ??
@@ -318,7 +398,7 @@ export type PricingOutcome = {
   steps: StepResult[];
   /** Included roles with no usable product (shown as red lines). */
   /** Included roles with no usable product (shown as red lines), and labour that couldn't be priced as chosen ("labour"). */
-  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "no_rate"; product?: string }[];
+  problems: { step: string; role: string; reason: "no_product" | "incomplete" | "no_price" | "labour" | "margin" | "gauge" | "width" | "thickness" | "no_rate"; product?: string }[];
   labourNote: string | null;
 };
 
@@ -339,6 +419,7 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   const steps: StepResult[] = [];
   const problems: PricingOutcome["problems"] = [];
   const scope: Record<string, boolean> = {};
+  const gaugeAsk: PricingOutcome["problems"] = [];
 
   for (const s of defs) {
     const choice = sel.steps[s.key] ?? { lineId: null, brand: null, coats: {}, on: true };
@@ -350,6 +431,16 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
       scope[role] = included && !excluded;
       if (!scope[role]) continue;
       const p = choose(c, role, s, choice) ?? null;
+      // «any gauge» while this part comes in several: the client's gauge must be chosen (owner, Dec 2026)
+      if (s.brandOnly && choice.gaugeMm == null && new Set(productsFor(c, role).flatMap((x) => (x.specs?.gaugeMm != null ? [x.specs.gaugeMm] : []))).size > 1)
+        gaugeAsk.push({ step: s.key, role, reason: "gauge", product: p?.name });
+      // «any width» while studs / tracks come in several widths: the client's width must be chosen
+      if (s.brandOnly && choice.widthMm == null && severalWidths(c, role)) gaugeAsk.push({ step: s.key, role, reason: "width", product: p?.name });
+      // «any thickness» while the chosen material (and brand) comes in several board thicknesses
+      if (!s.brandOnly && choice.thicknessMm == null) {
+        const mine = productsFor(c, role).filter((x) => !choice.lineId || x.lineId === choice.lineId);
+        if (severalThicknesses(thicknessPool(mine, choice.brand))) gaugeAsk.push({ step: s.key, role, reason: "thickness", product: p?.name });
+      }
       used.push({ role, product: p });
       if (p) chosen.push(p);
     }
@@ -367,6 +458,7 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   const coat = (step: string, slot: string, fallback = 0) => sel.steps[step]?.coats?.[slot] ?? fallback;
 
   // Report every included part the engine can't price, with the reason.
+  problems.push(...gaugeAsk);
   for (const s of steps) {
     for (const u of s.used) {
       const w = cfg.warnings.find((x) => (x.kind === "missing_data" || x.kind === "missing_price" || x.kind === "missing_product") && x.role === u.role);
@@ -429,8 +521,7 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   // Gypsum parts are only a problem when this job actually needs them
   // (no vertical hangers with rod suspension, no studs without partitions…).
   if (sel.kind === "gypsum") {
-    const LINE_ROLE: Record<string, string> = { studs: "stud", tracks: "track", vertical_c: "vertical_hanger" };
-    const needed = new Set(result.lines.map((l) => LINE_ROLE[l.key] ?? l.key));
+    const needed = gypsumRolesUsed(result);
     for (let i = problems.length - 1; i >= 0; i--) if (!needed.has(problems[i].role)) problems.splice(i, 1);
   }
 
@@ -446,7 +537,10 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
   // labour priced with template rates instead of what was chosen can't be issued (it would be a guess)
   if (note) problems.push({ step: "labour", role: "labour", reason: "labour" });
   // Supply only: no labour.
-  const withLabour = o.projectType === "supply" ? { ...applied.result, lines: applied.result.lines.filter((l) => l.group !== "labour") } : applied.result;
+  const withLabour = o.projectType === "supply" ? { ...applied.result, lines: applied.result.lines.filter((l) => l.group !== "labour") } : { ...applied.result };
+
+  // template extras: bought on the whole job area in their own packs (labour only: the client supplies)
+  if (o.projectType !== "labour" && sel.extras?.length) withLabour.lines = [...withLabour.lines, ...extraLines(sel.extras, withLabour, c, problems)];
   // a feature whose labour rate was never set (levels, cornice, frames, curtain pockets — owner, Dec 2026) would be
   // priced free: the quote can't be issued until the rate is on «المعدلات»
   for (const l of withLabour.lines) {
@@ -468,6 +562,91 @@ export function priceSelection(sel: Selection, q: Quantities, ctx: PricingContex
     commissionPercent,
   });
   return { result: withLabour, price, steps, problems, labourNote: note };
+}
+
+/** The template's extra materials as material lines (shared between the work types by area). */
+function extraLines(extras: TemplateExtra[], r: EngineResult, c: CatalogueData, problems: PricingOutcome["problems"]): Line[] {
+  const areas = Object.entries(r.areas).filter(([, a]) => a > 0);
+  const total = areas.reduce((s, [, a]) => s + a, 0);
+  if (total <= 0) return [];
+  const workType = [...areas].sort((a, b) => b[1] - a[1])[0][0];
+  const allocation = areas.length > 1 ? Object.fromEntries(areas.map(([k, a]) => [k, a / total])) : undefined;
+  const out: Line[] = [];
+  extras.forEach((x, i) => {
+    const p = c.products.find((k) => k.id === x.productId);
+    if (!p) return void problems.push({ step: "extras", role: `extra_${i}`, reason: "no_product" });
+    const packs = p.packs.flatMap((k) => (k.price != null && k.size > 0 ? [{ size: k.size, price: k.price }] : []));
+    if (!packs.length) return void problems.push({ step: "extras", role: `extra_${i}`, reason: "no_price", product: p.name });
+    const need = total * x.perM2;
+    // containers (bars, boards, boxes…): whole containers of the cheapest pack, bought as units
+    if (isContainerUnit(p.unit)) {
+      const cheapest = [...packs].sort((a, b) => a.price - b.price)[0];
+      const count = Math.ceil(need - 1e-9);
+      out.push({
+        key: `extra_${p.id}`, group: "material",
+        label: p.brand && p.brand !== GENERIC_DEFAULT_BRAND ? `${p.name} — ${p.brand}` : p.name,
+        productId: p.id, need: Math.round(need * 1000) / 1000, needUnit: p.unit,
+        purchase: { kind: "units", count }, qty: count, unit: p.unit, unitPrice: cheapest.price, cost: count * cheapest.price,
+        formula: "area × quantity per m² → cheapest packs", inputs: { area: Math.round(total * 100) / 100, perM2: x.perM2 },
+        workType, allocation,
+      });
+      return;
+    }
+    const best = optimisePacks(need, packs);
+    out.push({
+      key: `extra_${p.id}`, group: "material",
+      label: p.brand && p.brand !== GENERIC_DEFAULT_BRAND ? `${p.name} — ${p.brand}` : p.name,
+      productId: p.id, need: Math.round(need * 1000) / 1000, needUnit: p.unit,
+      purchase: { kind: "packs", packs: best.packs, volume: best.volume, leftover: best.leftover },
+      qty: best.packs.reduce((s, k) => s + k.count, 0), unit: "pack", unitPrice: best.packs.length === 1 ? best.packs[0].price : 0, cost: best.cost,
+      formula: "area × quantity per m² → cheapest packs", inputs: { area: Math.round(total * 100) / 100, perM2: x.perM2 },
+      workType, allocation,
+    });
+  });
+  return out;
+}
+
+/**
+ * Products bought by the container (bars, boards, boxes, rolls, bags, packs): their pack "size" is a
+ * length / area / count inside, so a template extra counts them in containers per m² — never divided
+ * by the size again. Other products (L, kg, m², pieces) are counted in their own unit.
+ */
+const CONTAINER_UNITS = new Set(["bar", "sheet", "box", "roll", "bag", "pack"]);
+export const isContainerUnit = (unit: string) => CONTAINER_UNITS.has(unit);
+
+/**
+ * Quantity per m² of a material bought for a project (its purchase lines), in containers for a
+ * container product, else in the product's own unit — null when it can't be told (a pack of a
+ * product sold in several sizes, another unit).
+ */
+export function extraPerM2(p: { quantity: number; unit: string; packs: number[]; productUnit: string; area: number }): number | null {
+  const units = extraUnits(p);
+  if (units == null || !(p.area > 0)) return null;
+  return Math.round((units / p.area) * 10000) / 10000;
+}
+
+/** A purchase line's quantity in the extra's unit (containers, or the product's own unit). */
+export function extraUnits(p: { quantity: number; unit: string; packs: number[]; productUnit: string }): number | null {
+  if (!(p.quantity > 0)) return null;
+  const u = unitKey(p.unit);
+  const own = unitKey(p.productUnit);
+  const single = p.packs.length === 1 && p.packs[0] > 0 ? p.packs[0] : null;
+  const containerish = ["pack", "box", "roll", "bag", "bar", "sheet"].includes(u);
+  if (isContainerUnit(p.productUnit)) {
+    // the container itself (also «حبة» for one bar / one board)
+    if (u === own || containerish || (u === "pcs" && (own === "bar" || own === "sheet"))) return p.quantity;
+    // what is inside it: loose screws (box of 1000), metres of tape (roll of 90 m), m² of boards
+    const inside: Record<string, string> = { box: "pcs", bag: "kg", bar: "m", roll: "m", sheet: "m2" };
+    return single && inside[own] === u ? p.quantity / single : null;
+  }
+  if (u === own) return p.quantity;
+  if (containerish && single) return p.quantity * single;
+  return null;
+}
+
+/** The roles a service's steps price: such a product is chosen in its step, never added as an extra. */
+export function stepRoles(kind: ServiceKind): Set<string> {
+  return new Set(STEPS[kind].flatMap((s) => s.roles));
 }
 
 function applyLabour(sel: Selection, r: EngineResult, ctx: PricingContext, rates: Record<string, number>): { result: EngineResult; note: string | null } {
@@ -522,4 +701,47 @@ export function freezeFraming(q: Quantities, outcome: PricingOutcome): Quantitie
   if (!framing || !q.gypsumRooms?.length) return q;
   const dir = new Map(framing.rooms.map((r) => [r.id, r.cAlong]));
   return { ...q, framing, gypsumRooms: q.gypsumRooms.map((r) => ({ ...r, cAlong: dir.get(r.id) ?? r.cAlong })) };
+}
+
+/** Service codes → pricing kinds (the three priced services). */
+export const SERVICE_KIND_OF: Record<string, ServiceKind> = { gypsum: "gypsum", "interior-paint": "interior", "exterior-paint": "exterior" };
+
+export type TemplateMaterial = {
+  key: string;
+  /** the product line's name (null for a brand-only step: metal, fixings) */
+  product: string | null;
+  brand: string | null;
+  coats: Record<string, number>;
+  /** part of the price (a toggle switched off, or every coat at 0, = not used) */
+  on: boolean;
+  /** a material added from a purchase: its quantity per m² in its own unit */
+  extra?: { perM2: number; unit: string };
+};
+
+/**
+ * The materials a service is priced with: each step of its pricing template (the saved one, else
+ * the defaults the pricing screen starts from) — the service page shows them (owner, Dec 2026).
+ */
+export function templateMaterials(kind: ServiceKind, c: CatalogueData, template?: Partial<Selection> | null): TemplateMaterial[] {
+  const sel = defaultSelection(kind, c, template);
+  return STEPS[kind]
+    .filter((s) => !s.when || s.when(sel.options))
+    .map((s) => {
+      const ch = sel.steps[s.key];
+      const coats = ch?.coats ?? {};
+      const coated = !s.coats?.length || Object.values(coats).some((n) => n > 0);
+      return {
+        key: s.key,
+        product: s.brandOnly ? null : (stepLines(c, s).find((l) => l.lineId === ch?.lineId)?.name ?? null),
+        brand: ch?.brand ?? null,
+        coats,
+        on: !!ch?.on && coated && (s.brandOnly || !!ch?.lineId),
+      };
+    })
+    .concat(
+      (sel.extras ?? []).map((x, i) => {
+        const p = c.products.find((k) => k.id === x.productId);
+        return { key: `extra_${i}`, product: p?.name ?? null, brand: p?.brand ?? null, coats: {}, on: !!p, extra: { perM2: x.perM2, unit: p?.unit ?? "" } };
+      }),
+    );
 }

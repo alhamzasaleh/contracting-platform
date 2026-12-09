@@ -10,7 +10,9 @@ import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { paymentRecordError } from "@/lib/finance";
 import { inputVatError } from "@/lib/finance/input-vat";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { transferFile, transferFileExt } from "@/lib/transfer-file";
 
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -50,6 +52,70 @@ export async function recordPayment(input: unknown): Promise<ActionResult> {
     const why = error.code === "22023" ? paymentRecordError(error.message) : null;
     if (why) return { ok: false, error: why };
     return fail(error, "record payment");
+  }
+  after(runBackground);
+  return done();
+}
+
+/**
+ * Money received by bank transfer with the bank's proof attached (owner, Dec 2026). The file is checked
+ * (bytes, ≤ 4 MB), stored by the server under the payment's contract, then the database records the
+ * money and keeps the file as a confirmed receipt in one transaction; a refusal removes the file.
+ */
+export async function recordPaymentProof(fd: FormData): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z
+    .object({
+      target: z.string().regex(/^(ad:)?[0-9a-f-]{36}$/),
+      paid_on: day,
+      amount: z.number().positive().max(100_000_000),
+      reference: z.string().trim().max(80).nullable(),
+    })
+    .strict()
+    .safeParse({
+      target: fd.get("target"),
+      paid_on: fd.get("paid_on"),
+      amount: Number(fd.get("amount")),
+      reference: (fd.get("reference") as string | null) || null,
+    });
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const file = await transferFile(fd.get("file"));
+  if (!file.ok) return file;
+  const supabase = await createClient();
+  const orgId = session.organization.id;
+  // the payment's contract, read as the user (RLS + project scope): the file goes under it
+  const isAd = v.target.startsWith("ad:");
+  // read with the server's client: an addendum is readable to quotes / projects viewers only, while
+  // finance may record its money — record_payment_with_proof checks membership, finance.manage and
+  // project access itself
+  const admin = createAdminClient();
+  const { data: row } = await admin
+    .from(isAd ? "addenda" : "contract_payments")
+    .select("contract_id")
+    .eq("id", isAd ? v.target.slice(3) : v.target)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!row?.contract_id) return { ok: false, error: "noAccess" };
+  const path = `${orgId}/${row.contract_id}/${crypto.randomUUID()}.${transferFileExt(file.type)}`;
+  const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
+  if (up.error) {
+    console.error("[finance] transfer proof upload failed");
+    return { ok: false, error: "error" };
+  }
+  const { error } = await supabase.rpc("record_payment_with_proof", {
+    p_target: v.target, p_paid_on: v.paid_on, p_amount: v.amount, p_reference: v.reference, p_path: path, p_type: file.type, p_hash: file.hash,
+  });
+  if (error) {
+    // remove the file only when the database refused (a lost answer may hide a saved record that names it)
+    if (error.code) {
+      const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
+      if (rm) console.error("[transfer-proof] file not removed", rm.message);
+    }
+    const why = error.code === "22023" ? paymentRecordError(error.message) : null;
+    if (why) return { ok: false, error: why };
+    return fail(error, "record payment with proof");
   }
   after(runBackground);
   return done();

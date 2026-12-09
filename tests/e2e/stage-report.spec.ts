@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Owner, Dec 2026: a 50 % report sent with «إرسال للعميل» handed the stage over — the client was told
+ * «انتهينا من المرحلة، أكّد الاستلام». One stage form now: «حفظ التحديث», «حفظ وإرسال التقرير للعميل»
+ * on an unfinished stage (no handover), and «تسليم المرحلة للعميل» only at 100 %.
+ */
+test("an unfinished stage sends a report, never a handover; at 100 % it is handed over", async ({ page }) => {
+  await page.goto("/dev/preview/projects/detail");
+  await page.getByRole("button", { name: /تركيب الألواح/ }).first().click();
+  const report = page.getByTestId("send-report");
+  await expect(report).toBeVisible();
+  await expect(page.getByTestId("send-stage")).toHaveCount(0);
+  // the report the client already has is shown
+  await expect(page.getByText("آخر تقرير وصل العميل")).toBeVisible();
+  // nothing written yet → nothing to send
+  await expect(report).toBeDisabled();
+  await page.getByRole("button", { name: /اكتب التقرير بالذكاء/ }).click();
+  await expect(page.getByLabel("التقرير للعميل")).not.toHaveValue("");
+  await expect(report).toBeEnabled();
+  await page.locator('input[type="range"]').first().fill("100");
+  await expect(page.getByTestId("send-report")).toHaveCount(0);
+  await expect(page.getByTestId("send-stage")).toBeVisible();
+  await page.getByTestId("send-stage").click();
+  await expect(page.getByText("انرسلت المرحلة للعميل ليؤكد استلامها")).toBeVisible();
+});
+
+test("an internal update offers no sending", async ({ page }) => {
+  await page.goto("/dev/preview/projects/detail");
+  await page.getByRole("button", { name: /تركيب الألواح/ }).first().click();
+  await page.getByRole("switch", { name: /تظهر للعميل/ }).click();
+  await expect(page.getByLabel("ملاحظة داخلية")).toBeVisible();
+  await expect(page.getByTestId("send-report")).toHaveCount(0);
+  await expect(page.getByText(/التحديث داخلي/)).toBeVisible();
+});
+
+test("the client's page shows the progress report of a stage still under way", async ({ page }) => {
+  await page.goto("/dev/preview/portal/work");
+  await expect(page.getByText(/تم تقفيل ألواح الصالة والمجلس، وبلغت نسبة إنجاز المرحلة 60%/)).toBeVisible();
+});

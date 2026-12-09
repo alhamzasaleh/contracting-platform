@@ -6,7 +6,7 @@ import { loadOwnerFinance } from "@/lib/data/finance";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import { loadInputVat } from "@/lib/data/input-vat";
 import { createClient } from "@/lib/supabase/server";
-import { closeInputVat, confirmTransferProof, recordPayment, rejectTransferProof, reopenInputVat, requestPayment, setExpectedDate } from "./actions";
+import { closeInputVat, confirmTransferProof, recordPayment, recordPaymentProof, rejectTransferProof, reopenInputVat, requestPayment, setExpectedDate } from "./actions";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
@@ -24,7 +24,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         hasBank={!!session.organization.bank_iban}
         inputVat={inputVat}
         initialTab={tab === "vat" || tab === "profit" ? tab : "collect"}
-        actions={{ record: recordPayment, expected: setExpectedDate, request: requestPayment, transfer: { confirm: confirmTransferProof, reject: rejectTransferProof }, vat: { close: closeInputVat, reopen: reopenInputVat } }}
+        actions={{ record: recordPayment, recordProof: recordPaymentProof, expected: setExpectedDate, request: requestPayment, transfer: { confirm: confirmTransferProof, reject: rejectTransferProof }, vat: { close: closeInputVat, reopen: reopenInputVat } }}
       />
     </div>
   );

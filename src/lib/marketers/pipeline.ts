@@ -10,6 +10,8 @@ import { commissionTotals } from "./index";
  */
 export type PartnerDeal = {
   client: string;
+  /** the project's name (contracts.title, else the quote's / his latest survey's) */
+  title?: string | null;
   /** an opaque key of the client (counts a client with two offers once) */
   ref?: string;
   service?: string | null;

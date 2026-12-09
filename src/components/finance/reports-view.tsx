@@ -1,5 +1,6 @@
 "use client";
 import { AlertTriangle, Banknote, Send } from "lucide-react";
+import { projectLabel } from "@/lib/project-label";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -25,6 +26,8 @@ import type { InputVatData } from "@/lib/data/input-vat";
 
 export type ReportActions = {
   record: (i: Record<string, unknown>) => Promise<ActionResult>;
+  /** a transfer recorded with the bank's proof attached */
+  recordProof?: (fd: FormData) => Promise<ActionResult>;
   expected: (i: Record<string, unknown>) => Promise<ActionResult>;
   /** ask the client for a payment no stage confirmation will request (material supply, custom, stage not on the project) */
   request?: (i: Record<string, unknown>) => Promise<ActionResult>;
@@ -96,7 +99,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
       {groups.map((g) => (
         <section key={g.contract} className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
           <ProjectName href={projectHref(g.contract, f.links)} base={base} className="font-bold">
-            {g.rows[0].client} · <DocNo>{g.contract}</DocNo>
+            {g.rows[0].client}{g.rows[0].project && <span data-testid="list-project"> · {g.rows[0].project}</span>} · <DocNo>{g.contract}</DocNo>
           </ProjectName>
           <ul className="grid gap-2">
             {g.rows.map((p) => (
@@ -155,7 +158,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                   <TransferProofs
                     proofs={proofsFor(proofs, p.id)}
                     left={p.outstanding}
-                    description={`${p.client} · ${p.label}`}
+                    description={`${projectLabel(p.client, p.project)} · ${p.label}`}
                     today={f.today}
                     canDecide={f.canManage}
                     actions={actions?.transfer}
@@ -167,7 +170,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
           </ul>
         </section>
       ))}
-      {paying && <PayDialog p={paying} today={f.today} onClose={() => setPaying(null)} record={actions?.record} />}
+      {paying && <PayDialog p={paying} today={f.today} onClose={() => setPaying(null)} record={actions?.record} recordProof={actions?.recordProof} />}
     </div>
   );
 }
@@ -186,14 +189,15 @@ function ExpectedDate({ id, value, save }: { id: string; value: string; save: Re
   );
 }
 
-function PayDialog({ p, today, onClose, record }: { p: PaymentRow; today: string; onClose: () => void; record?: ReportActions["record"] }) {
+function PayDialog({ p, today, onClose, record, recordProof }: { p: PaymentRow; today: string; onClose: () => void; record?: ReportActions["record"]; recordProof?: ReportActions["recordProof"] }) {
   return (
     <RecordPaymentDialog
-      description={`${p.client} · ${p.label}`}
+      description={`${projectLabel(p.client, p.project)} · ${p.label}`}
       outstanding={p.outstanding}
       today={today}
       onClose={onClose}
       submit={record && ((v) => record({ payment_id: p.id, ...v }))}
+      proof={{ target: p.id, submit: recordProof }}
     />
   );
 }

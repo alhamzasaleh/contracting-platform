@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { aiConfigured } from "@/lib/ai/invoice";
+import { aiConfigured, aiErrorInfo } from "@/lib/ai/invoice";
 import { facadeDraftSchema, markLevelLines, printedLevels, type ElevationSheet, type FacadeDraft } from "@/lib/survey/facade";
 
 /**
@@ -70,8 +70,7 @@ export async function readFacade(sheet: ElevationSheet, tiles: FacadeTile[]): Pr
     return { ok: true, draft: { ...response.parsed_output, code: sheet.code, direction: response.parsed_output.direction ?? sheet.direction } };
   } catch (error) {
     // never log the drawing, its text or the key
-    if (error instanceof Anthropic.APIError) console.error("[ai] facade read failed", { status: error.status });
-    else console.error("[ai] facade read failed", { kind: error instanceof Error ? error.name : typeof error });
+    console.error("[ai] facade read failed", aiErrorInfo(error));
     return { ok: false, error: "aiFailed" };
   }
 }

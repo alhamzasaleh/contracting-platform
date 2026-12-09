@@ -153,7 +153,7 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
               <Link href={`${base}/projects/${r.contract}`} className="hover:underline">
                 <bdi dir="ltr" className="font-latin">{r.contract}</bdi>
               </Link>{" "}
-              · {r.client}
+              · {r.client}{r.project && ` · ${r.project}`}
             </span>
           </p>
           <p className="text-[12px] text-muted-foreground">

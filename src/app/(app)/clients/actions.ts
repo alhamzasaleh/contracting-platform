@@ -14,10 +14,10 @@ import { rateLimit } from "@/lib/rate-limit";
 import { cleanDraft } from "@/lib/survey/ai-draft";
 import { bulkRoomsSchema, cofferSchema, roomSchemaLevels, surveyTotalsSchema } from "@/lib/survey/schema";
 import { deleteError } from "@/lib/deletion";
-import { readPlan, type PlanTile } from "@/lib/ai/plan";
 import { readFacade } from "@/lib/ai/facade";
+import type { PlanTile } from "@/lib/ai/plan";
 import { cleanFacade, elevationSheetSchema, printedLevels, facadesSchema, facadesTotal, type ElevationSheet, type Facade } from "@/lib/survey/facade";
-import { cleanPlanDraft, planSheetSchema, PLAN_SHEET_MAX_BYTES, PLAN_TILE_MAX_BYTES, type PlanSheet } from "@/lib/survey/plan";
+import { PLAN_SHEET_MAX_BYTES, PLAN_TILE_MAX_BYTES } from "@/lib/survey/plan";
 import { clientDbError } from "@/lib/marketers";
 import { clientPhone } from "@/lib/validation/client-phone";
 import { pinToSave, type LatLng } from "@/lib/geo";
@@ -332,43 +332,6 @@ export async function bulkUpdateRooms(input: unknown): Promise<ActionResult<{ n:
 // --- Floor plan → rooms (owner, Nov 2026) ---------------------------------------------
 
 /**
- * One floor-plan sheet, cropped and tiled in the browser (the PDF itself never leaves the device)
- * → a rooms draft. Nothing is saved: the owner reviews the rows and adds them with saveRoom.
- * 40 sheet reads per hour per user (a failed sheet is retried once); the drawing is never stored or logged.
- */
-export async function readPlanAi(fd: FormData): Promise<ActionResult<ReturnType<typeof cleanPlanDraft>>> {
-  const session = await getSession();
-  if (!can(session, "clients.manage")) return { ok: false, error: "noAccess" };
-  const meta = fd.get("meta");
-  let sheet: PlanSheet;
-  try {
-    const parsed = planSheetSchema.safeParse(typeof meta === "string" && meta.length < 400_000 ? JSON.parse(meta) : null);
-    if (!parsed.success) return { ok: false, error: "invalid" };
-    sheet = parsed.data;
-  } catch {
-    return { ok: false, error: "invalid" };
-  }
-  const files = fd.getAll("tiles").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length !== sheet.tiles.length) return { ok: false, error: "invalid" };
-  if (files.reduce((n, f) => n + f.size, 0) > PLAN_SHEET_MAX_BYTES) return { ok: false, error: "fileTooLarge" };
-  const tiles: PlanTile[] = [];
-  for (const f of files) {
-    if (f.size > PLAN_TILE_MAX_BYTES) return { ok: false, error: "fileTooLarge" };
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    if (sniffPhoto(bytes) !== "image/jpeg") return { ok: false, error: "fileType" };
-    tiles.push({ bytes });
-  }
-  const supabase = await createClient();
-  const { data: survey } = await supabase.from("surveys").select("id").eq("id", sheet.survey_id).eq("organization_id", session.organization.id).maybeSingle();
-  if (!survey) return { ok: false, error: "invalid" };
-  const limit = await rateLimit(`ai:plan:${session.userId}`, 40, 3600); // a sheet may be read twice (automatic retry)
-  if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "aiFailed" };
-  const r = await readPlan(sheet, tiles);
-  if (!r.ok) return { ok: false, error: r.error };
-  return { ok: true, data: cleanPlanDraft(r.draft, sheet, sheet.title) };
-}
-
-/**
  * «قراءة الواجهات من المخطط»: one elevation (tiles + printed text + line positions, in metres) → its
  * parts by finish and openings, a draft for review (clients.manage; same limits as the floor plans).
  */
@@ -470,3 +433,4 @@ export async function draftSurveyAi(fd: FormData): Promise<ActionResult<ReturnTy
   const { data: last } = await supabase.from("survey_rooms").select("height_m").eq("survey_id", survey.id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
   return { ok: true, data: cleanDraft(r.draft, last ? Number(last.height_m) : 3) };
 }
+

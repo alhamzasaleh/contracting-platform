@@ -1,9 +1,12 @@
+import { getTranslations } from "next-intl/server";
+import { projectLabel } from "@/lib/project-label";
 import "server-only";
 import type { SupplierComparison } from "@/lib/catalogue/price-analysis";
 import { loadPackOffers, remainingComparison } from "@/lib/data/supplier-prices";
 import { notFound } from "next/navigation";
 import { aiConfigured } from "@/lib/ai/invoice";
 import { can, type SessionContext } from "@/lib/auth/session";
+import { projectRevenue } from "@/lib/finance";
 import type { Line } from "@/lib/engine";
 import { linesFromPurchaseList, markBought, projectBought, projectCostRows, purchaseCharge, stockBalances, type ListLine, type PurchaseCharge } from "@/lib/purchases";
 import type { PurchaseItem } from "@/lib/quotes";
@@ -25,7 +28,7 @@ export type PurchaseListItem = {
   /** SU- of the linked supplier (filters the list by supplier) */
   supplierNumber?: string | null;
 };
-export type PurchaseLineView = { seq: number; kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; amount: number };
+export type PurchaseLineView = { seq: number; kind: "material" | "expense"; item_id: string | null; description: string; colour: string | null; quantity: number; unit: string; unit_price: number; amount: number; plan_product_id?: string | null; plan_size?: number | null };
 export type ItemRef = { id: string; name: string; unit: string; is_general: boolean; product_id?: string | null };
 export type PurchaseDetail = PurchaseListItem & {
   supplier_id: string | null; supplier_vat: string | null; subtotal: number; vat: number; notes: string | null; ai_extracted: boolean; ai_flags: Record<string, unknown>;
@@ -68,11 +71,11 @@ export type QuoteListLine = ListLine & { bought: number; remaining: number };
 async function projectsMap(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, canSee: boolean) {
   if (!canSee) return new Map<string, ProjectRef>();
   const [{ data: contracts }, { data: clients }] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, status, service").eq("organization_id", orgId).order("created_at", { ascending: false }),
+    supabase.from("contracts").select("id, number, client_id, status, service, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name").eq("organization_id", orgId),
   ]);
   const names = new Map((clients ?? []).map((c) => [c.id, c.name]));
-  return new Map((contracts ?? []).map((c) => [c.id, { id: c.id, number: c.number, client: names.get(c.client_id) ?? "—", status: c.status, service: c.service }]));
+  return new Map((contracts ?? []).map((c) => [c.id, { id: c.id, number: c.number, client: projectLabel(names.get(c.client_id) ?? "—", c.title), status: c.status, service: c.service }]));
 }
 
 /** Which project pages the viewer may open: the contract (quotes.view), else the project (projects.view). */
@@ -121,7 +124,7 @@ async function detail(session: SessionContext, number: string): Promise<Purchase
   if (!p) notFound();
   const links = projectLinks(session);
   const [{ data: lines }, { data: approval }, projects, signed, { data: sup }] = await Promise.all([
-    supabase.from("purchase_lines").select("seq, kind, item_id, description, colour, quantity, unit, unit_price, amount").eq("purchase_id", p.id).order("seq"),
+    supabase.from("purchase_lines").select("seq, kind, item_id, description, colour, quantity, unit, unit_price, amount, plan_product_id, plan_size").eq("purchase_id", p.id).order("seq"),
     supabase.from("approvals").select("id, status, details").eq("entity", "purchase").eq("entity_id", p.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     projectsMap(supabase, orgId, links.contracts || links.projects),
     p.attachment_path ? supabase.storage.from("purchase-docs").createSignedUrl(p.attachment_path, 300) : Promise.resolve({ data: null }),
@@ -156,13 +159,22 @@ export async function loadProductOptions(session: SessionContext): Promise<{ id:
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: products }, { data: brands }] = await Promise.all([
-    supabase.from("products").select("id, name, brand_id, trade_name").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000),
+    supabase.from("products").select("id, name, brand_id, trade_name, gauge_mm, width_mm, thickness_mm").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000),
     supabase.from("brands").select("id, name").eq("organization_id", orgId),
   ]);
+  const t = await getTranslations("catalogue");
+  const n = (x: unknown) => String(Number(x));
+  // one material holds several options (0.4 / 0.5 mm…): each named by its own
+  const option = (p: { gauge_mm?: unknown; width_mm?: unknown; thickness_mm?: unknown }) =>
+    [
+      p.thickness_mm != null ? t("specThickness", { n: n(p.thickness_mm) }) : null,
+      p.gauge_mm != null ? t("specGauge", { n: n(p.gauge_mm) }) : null,
+      p.width_mm != null ? t("specWidth", { n: n(p.width_mm) }) : null,
+    ].filter(Boolean).map((x) => ` · ${x}`).join("");
   const brand = new Map((brands ?? []).map((b) => [b.id, b.name]));
   return (products ?? [])
     // «الجزيرة — بروفايل «NEWTEX»»: the maker's own name, as on the invoice
-    .map((p) => ({ id: p.id, label: `${p.brand_id && brand.get(p.brand_id) ? `${brand.get(p.brand_id)} — ${p.name}` : p.name}${p.trade_name ? ` «${p.trade_name}»` : ""}` }))
+    .map((p) => ({ id: p.id, label: `${p.brand_id && brand.get(p.brand_id) ? `${brand.get(p.brand_id)} — ${p.name}` : p.name}${p.trade_name ? ` «${p.trade_name}»` : ""}${option(p)}` }))
     .sort((a, b) => a.label.localeCompare(b.label, "ar"));
 }
 
@@ -173,11 +185,13 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
  * with catalogue.view (the form's product picker), the active catalogue products — names, units,
  * pack sizes and specs only, never a price.
  */
+const num = (v: unknown) => (v == null ? null : Number(v));
+
 export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProducts: boolean): Promise<{ items: InvoiceStockRef[]; products: InvoiceProductRef[] }> {
   const [items, products, groups, brands, packs] = await Promise.all([
     loadStockItems(supabase, orgId),
-    withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit, trade_name").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
-    withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, thickness_mm, gauge_mm, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("products").select("id, name, brand_id, equivalence_group_id, purchase_unit, trade_name, gauge_mm, width_mm, thickness_mm").eq("organization_id", orgId).eq("is_active", true).order("name").limit(2000)) : Promise.resolve([]),
+    withProducts ? rows(supabase.from("equivalence_groups").select("id, name, purchase_unit, board_type").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("brands").select("id, name").eq("organization_id", orgId)) : Promise.resolve([]),
     withProducts ? rows(supabase.from("product_packs").select("product_id, size").eq("organization_id", orgId)) : Promise.resolve([]),
   ]);
@@ -190,9 +204,10 @@ export async function loadInvoiceRefs(supabase: Supa, orgId: string, withProduct
     products: products.map((p) => {
       const g = p.equivalence_group_id ? group.get(p.equivalence_group_id) : undefined;
       return {
-        id: p.id, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, tradeName: p.trade_name ?? null,
+        id: p.id, groupId: p.equivalence_group_id ?? null, line: g?.name || p.name, brand: p.brand_id ? (brand.get(p.brand_id) ?? null) : null, tradeName: p.trade_name ?? null,
         unit: g?.purchase_unit ?? p.purchase_unit ?? null, packs: (sizes.get(p.id) ?? []).sort((a, b) => b - a),
-        specs: g ? { thickness_mm: g.thickness_mm ?? null, gauge_mm: g.gauge_mm ?? null, board_type: g.board_type ?? null } : null,
+        // the option is the row's (owner, Dec 2026), the board type the material's
+        specs: { thickness_mm: num(p.thickness_mm), gauge_mm: num(p.gauge_mm), width_mm: num(p.width_mm), board_type: g?.board_type ?? null },
       };
     }),
   };
@@ -204,16 +219,17 @@ export async function loadStockItems(supabase: Supa, orgId: string): Promise<(It
   return items.map((i) => ({ ...i, product_id: i.product_id ?? null }));
 }
 
-type HeldMove = { item_id: string; contract_id: string | null; quantity: number; purchase_lines: { colour: string | null } | { colour: string | null }[] | null };
-type HeldPending = { item_id: string | null; colour: string | null; unit: string; quantity: number; purchases: { contract_id: string | null } | { contract_id: string | null }[] };
+type HeldLine = { colour: string | null; plan_product_id: string | null; plan_size: number | null };
+type HeldMove = { item_id: string; contract_id: string | null; quantity: number; purchase_lines: HeldLine | HeldLine[] | null };
+type HeldPending = { item_id: string | null; colour: string | null; unit: string; quantity: number; plan_product_id: string | null; plan_size: number | null; purchases: { contract_id: string | null } | { contract_id: string | null }[] };
 export type ProjectHoldings = { moves: HeldMove[]; pending: HeldPending[] };
 
 /** What the projects hold: their stock movements and the material lines of purchases waiting for approval. */
 export async function loadProjectHoldings(supabase: Supa, orgId: string, projectIds: string[]): Promise<ProjectHoldings> {
   if (!projectIds.length) return { moves: [], pending: [] };
   const [moves, pending] = await Promise.all([
-    rows(supabase.from("inventory_movements").select("item_id, contract_id, quantity, purchase_lines(colour)").eq("organization_id", orgId).in("contract_id", projectIds).limit(20000)),
-    rows(supabase.from("purchase_lines").select("item_id, colour, unit, quantity, purchases!inner(contract_id, status)").eq("organization_id", orgId).eq("kind", "material").in("purchases.contract_id", projectIds).eq("purchases.status", "pending_approval").limit(20000)),
+    rows(supabase.from("inventory_movements").select("item_id, contract_id, quantity, purchase_lines(colour, plan_product_id, plan_size)").eq("organization_id", orgId).in("contract_id", projectIds).limit(20000)),
+    rows(supabase.from("purchase_lines").select("item_id, colour, unit, quantity, plan_product_id, plan_size, purchases!inner(contract_id, status)").eq("organization_id", orgId).eq("kind", "material").in("purchases.contract_id", projectIds).eq("purchases.status", "pending_approval").limit(20000)),
   ]);
   return { moves: moves as unknown as HeldMove[], pending: pending as unknown as HeldPending[] };
 }
@@ -224,10 +240,10 @@ export function projectBoughtRows(held: ProjectHoldings, contractId: string, ite
   const moves = held.moves
     .filter((m) => m.contract_id === contractId)
     // a movement from a purchase line carries its colour; issues / returns / transfers carry none (null)
-    .map((m) => { const pl = first(m.purchase_lines); return { item_id: m.item_id, quantity: n(m.quantity), colour: pl ? (pl.colour ?? "") : null }; });
+    .map((m) => { const pl = first(m.purchase_lines); return { item_id: m.item_id, quantity: n(m.quantity), colour: pl ? (pl.colour ?? "") : null, plan_product_id: pl?.plan_product_id ?? null, plan_size: pl?.plan_size == null ? null : n(pl.plan_size) }; });
   const pending = held.pending
     .filter((b) => first(b.purchases)?.contract_id === contractId)
-    .map((b) => ({ item_id: b.item_id, colour: b.colour, unit: b.unit, quantity: n(b.quantity) }));
+    .map((b) => ({ item_id: b.item_id, colour: b.colour, unit: b.unit, quantity: n(b.quantity), plan_product_id: b.plan_product_id ?? null, plan_size: b.plan_size == null ? null : n(b.plan_size) }));
   return projectBought(moves, pending, items);
 }
 
@@ -373,6 +389,8 @@ export type ProjectCost = ProjectRef & {
   commission?: number;
   /** purchase VAT recovered in closed quarters that had been carried as this project's cost (taken off) */
   vatRecovered?: number;
+  /** accepted contracts only, finance.view: revenue before VAT (the same rule as /reports) — the card's actual profit */
+  revenue?: number | null;
 };
 
 /**
@@ -380,12 +398,12 @@ export type ProjectCost = ProjectRef & {
  * `only` = one contract id (the project page): every query is filtered to it in the database —
  * each project's figures are computed on their own, so the result for it is the same.
  */
-export async function loadProjectCosts(session: SessionContext, only?: string): Promise<ProjectCost[]> {
+export async function loadProjectCosts(session: SessionContext, only?: string, opts: { revenue?: boolean } = {}): Promise<ProjectCost[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const seeCosts = can(session, "costs.view");
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
-  let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version").eq("organization_id", orgId).neq("status", "cancelled");
+  let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version, total, title").eq("organization_id", orgId).neq("status", "cancelled");
   let movesQ = supabase.from("inventory_movements").select("contract_id, quantity, unit_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let purchasesQ = supabase.from("purchases").select("id, number, contract_id, status, total, subtotal, vat, supplier_vat, invoice_date, recorded_at, vat_in_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let agreementsQ = supabase.from("subcontractor_agreements").select("id, contract_id").eq("organization_id", orgId);
@@ -450,10 +468,38 @@ export async function loadProjectCosts(session: SessionContext, only?: string): 
     supabase.rpc("project_vat_recovered", { p_org: orgId }),
   ]);
   if (vatErr) throw vatErr;
+  // the VAT and additional works come from the quote version / addenda (quotes.view): without them the
+  // value would include VAT — no profit line rather than a wrong one
+  const revenue = opts.revenue && can(session, "finance.view") && can(session, "quotes.view") ? await loadRevenue(supabase, orgId, contractsP) : null;
   const vatRecovered = new Map(((vatRows ?? []) as { contract_id: string; amount: number }[]).map((v) => [v.contract_id, Number(v.amount)]));
   return projectCostRows({
     contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: subWork ?? [], agreements: subAgreements ?? [],
     petty: petty ?? [], repairs: repairs ?? [], labour: labourRows ?? null, expenseLines: expenseLines ?? [], estimates, vatRegistered: !!session.organization.vat_number, vatRecovered,
     commissions: rewards ?? [],
-  });
+  }).map((r) => (revenue ? { ...r, revenue: revenue.get(r.id) ?? null } : r));
+}
+
+/** Revenue before VAT of the accepted contracts (projectRevenue — the same figures as /reports). */
+async function loadRevenue(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, contractsP: PromiseLike<{ data: { id: string; status: string; quote_id: string; quote_version: number; total: number }[] | null }>) {
+  const accepted = ((await contractsP).data ?? []).filter((c) => c.status === "accepted");
+  if (!accepted.length) return new Map<string, number>();
+  const ids = accepted.map((c) => c.id);
+  const [versions, addenda, measures] = await Promise.all([
+    supabase.from("quote_versions").select("quote_id, version, client_view").in("quote_id", accepted.map((c) => c.quote_id)),
+    supabase.from("addenda").select("contract_id, amount").in("contract_id", ids).eq("status", "accepted"),
+    supabase.from("contract_measurements").select("contract_id, diff_subtotal").in("contract_id", ids).eq("status", "approved"),
+  ]);
+  for (const r of [versions, addenda, measures]) if (r.error) throw r.error;
+  const sum = (rows: { contract_id: string }[], f: (x: never) => number) => {
+    const m = new Map<string, number>();
+    for (const x of rows) m.set(x.contract_id, (m.get(x.contract_id) ?? 0) + f(x as never));
+    return m;
+  };
+  const ad = sum(addenda.data ?? [], (x: { amount: number }) => n(x.amount));
+  const ms = sum(measures.data ?? [], (x: { diff_subtotal: number }) => n(x.diff_subtotal));
+  return new Map(accepted.flatMap((c) => {
+    const view = (versions.data ?? []).find((v) => v.quote_id === c.quote_id && v.version === c.quote_version)?.client_view as { vat?: number } | undefined;
+    if (!view) return [];
+    return [[c.id, projectRevenue({ total: n(c.total), vat: n(view?.vat), addenda: ad.get(c.id) ?? 0, measured: ms.get(c.id) ?? 0 })] as [string, number]];
+  }));
 }

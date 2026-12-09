@@ -16,10 +16,12 @@ import { can, getSession } from "@/lib/auth/session";
 import { invoicePriceDate, packsForUnit } from "@/lib/catalogue/price-analysis";
 import { loadInvoiceRefs } from "@/lib/data/purchases";
 import { checkInvoiceSuggestions, invoiceCatalogueForAi, type InvoiceSuggestion } from "@/lib/purchases/invoice-match";
-import { invoiceFlags, itemsToLink, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
+import { invoiceFlags, itemsToLink, normalizeInvoice, lineAmount, purchaseTotals, type InvoiceDraft, type InvoiceFlag } from "@/lib/purchases";
 import { rateLimit } from "@/lib/rate-limit";
 import { subWorkError } from "@/lib/subcontractors";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { transferFile, transferFileExt } from "@/lib/transfer-file";
 
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -40,6 +42,7 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (m.includes("not enough quantity")) return { ok: false, error: "notEnoughStock" };
   if (m.includes("stays on its project")) return { ok: false, error: "projectSpecific" };
   if (m.includes("add up")) return { ok: false, error: "totalsMismatch" };
+  if (m.includes("agreement has records")) return { ok: false, error: "agreementHasRecords" };
   if (error?.code === "23505") return { ok: false, error: "itemExists" };
   return { ok: false, error: "error" };
 }
@@ -90,10 +93,11 @@ export async function uploadInvoice(fd: FormData): Promise<ActionResult<{ path: 
   const refs = wantMatch ? await loadInvoiceRefs(ctx.supabase, ctx.orgId, can(ctx.session, "catalogue.view")) : { items: [], products: [] };
   const r = await readInvoice(bytes, type, invoiceCatalogueForAi(refs.items, refs.products));
   if (!r.ok) return { ok: true, data: { path, draft: null, flags: [], aiError: r.error } };
-  // every suggestion checked in code (index, unit, brand); the indices never reach the browser
-  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs) : undefined;
-  const draft = { ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount })) };
-  return { ok: true, data: { path, draft, flags: invoiceFlags(draft), suggestions } };
+  // every suggestion checked in code (index, unit, brand, gauge / width / thickness); the indices never reach the browser
+  const suggestions = wantMatch ? checkInvoiceSuggestions(r.draft.lines, refs, { documentBrand: r.draft.document_brand, supplierName: r.draft.supplier_name }) : undefined;
+  // line prices that include VAT (or an invoice discount) are brought to before VAT — never VAT twice
+  const { draft, note } = normalizeInvoice({ ...r.draft, lines: r.draft.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: l.amount, discount: l.discount ?? null })) });
+  return { ok: true, data: { path, draft, flags: [...(note ? [note] : []), ...invoiceFlags(draft)], suggestions } };
 }
 
 const optText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(max).nullable());
@@ -110,9 +114,14 @@ const lineSchema = z
     unit_price: z.number().min(0).max(10_000_000),
     /** the catalogue product of a suggested line (quote purchase list) — links an unlinked stock item */
     product_id: id.nullable().optional(),
+    /** the bill-of-quantities line's product this line stands for (another brand / pack bought instead) */
+    plan_product_id: id.nullable().optional(),
+    plan_size: z.number().positive().max(100_000).nullable().optional(),
   })
   .strict()
-  .refine((l) => l.kind === "expense" || l.item_id || l.new_item, { message: "itemRequired", path: ["item_id"] });
+  .refine((l) => l.kind === "expense" || l.item_id || l.new_item, { message: "itemRequired", path: ["item_id"] })
+  .refine((l) => l.kind === "material" || !l.plan_product_id, { path: ["plan_product_id"] })
+  .refine((l) => l.plan_size == null || !!l.plan_product_id, { path: ["plan_size"] });
 
 const purchaseSchema = z
   .object({
@@ -185,7 +194,7 @@ export async function savePurchase(input: unknown): Promise<ActionResult<{ numbe
         itemId = created.id;
       }
     }
-    lines.push({ kind: l.kind, item_id: itemId, description: l.description, colour: l.colour, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: lineAmount(l.quantity, l.unit_price) });
+    lines.push({ kind: l.kind, item_id: itemId, description: l.description, colour: l.colour, quantity: l.quantity, unit: l.unit, unit_price: l.unit_price, amount: lineAmount(l.quantity, l.unit_price), plan_product_id: l.kind === "material" ? (l.plan_product_id ?? null) : null, plan_size: l.kind === "material" && l.plan_product_id ? (l.plan_size ?? null) : null });
   }
   // suggested lines that matched an existing, unlinked stock item carry its catalogue product: link it
   const picked = [...new Set(d.lines.filter((l) => l.kind === "material" && l.item_id && l.product_id).map((l) => l.item_id as string))];
@@ -393,6 +402,68 @@ export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("subcontractor_payments").insert({ ...parsed.data, organization_id: session.organization.id });
   if (error) return fail(error, "sub payment");
+  after(runBackground);
+  return done();
+}
+
+/**
+ * Paying a subcontractor by transfer with the bank's proof attached (owner, Dec 2026). The server
+ * uploads the file under the agreement's project (<org>/<contract>/sub-<uuid>.<ext> in the private
+ * transfer-proofs bucket), then records the payment as the user — RLS, the project scope and the
+ * database's proof check (`private.check_sub_payment_proof`) apply. The file is removed again only
+ * when the database refused.
+ */
+export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z
+    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), reference: optText(80) })
+    .strict()
+    .safeParse({
+      key: fd.get("key"),
+      agreement_id: fd.get("agreement_id"),
+      paid_on: fd.get("paid_on"),
+      amount: Number(fd.get("amount")),
+      reference: (fd.get("reference") as string | null) || null,
+    });
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const file = await transferFile(fd.get("file"));
+  if (!file.ok) return file;
+  const orgId = session.organization.id;
+  // the agreement's project names the folder; finance may pay without purchases.view, so it is read by
+  // the server (this org only) — the insert below runs as the user and the database checks access
+  const admin = createAdminClient();
+  const { data: g } = await admin.from("subcontractor_agreements").select("contract_id").eq("id", parsed.data.agreement_id).eq("organization_id", orgId).maybeSingle();
+  if (!g?.contract_id) return { ok: false, error: "noAccess" };
+  // the dialog's own key names the file, so sending again after a lost answer finds the payment it
+  // already made (one file = one payment, unique in the database) instead of paying twice
+  const { key, ...payment } = parsed.data;
+  const path = `${orgId}/${g.contract_id}/sub-${key}.${transferFileExt(file.type)}`;
+  const supabase = await createClient();
+  const recorded = async () =>
+    !!(await supabase.from("subcontractor_payments").select("id").eq("organization_id", orgId).eq("proof_path", path).maybeSingle()).data;
+  const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
+  if (up.error) {
+    if (!/exist|duplicate/i.test(up.error.message)) {
+      console.error("[subs] transfer proof upload failed");
+      return { ok: false, error: "error" };
+    }
+    // the file is there from an earlier try: paid already → done; else that try stopped before paying
+    if (await recorded()) return done();
+  }
+  const { error } = await supabase
+    .from("subcontractor_payments")
+    .insert({ ...payment, method: "transfer", note: null, proof_path: path, proof_type: file.type, organization_id: orgId });
+  if (error) {
+    // a second try of a payment already made (the database refuses a file used twice): never remove its file
+    if (await recorded()) return done();
+    if (error.code) {
+      const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
+      if (rm) console.error("[subs] proof file not removed", rm.message);
+    }
+    return fail(error, "sub payment proof");
+  }
+  after(runBackground);
   return done();
 }
 

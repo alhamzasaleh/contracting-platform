@@ -1,5 +1,6 @@
 import "server-only";
 import { can, type SessionContext } from "@/lib/auth/session";
+import { projectLabel } from "@/lib/project-label";
 import type { ServiceKind } from "@/lib/pricing";
 import { addDays, projectDates, type Entry, type TeamInfo } from "@/lib/schedule";
 import type { ContractStatus } from "@/lib/supabase/database.types";
@@ -32,7 +33,7 @@ export async function loadSchedule(session: SessionContext): Promise<ScheduleDat
     supabase.from("schedule_entries").select("id, team_id, contract_id, kind, title, start_date, end_date, notes").eq("organization_id", orgId).gte("end_date", since).order("start_date"),
     supabase.rpc("schedule_roster", { p_org: orgId }),
     seeProjects
-      ? supabase.from("contracts").select("id, number, client_id, service, status, start_date, duration_days").eq("organization_id", orgId).neq("status", "cancelled").order("start_date")
+      ? supabase.from("contracts").select("id, number, client_id, service, status, start_date, duration_days, title").eq("organization_id", orgId).neq("status", "cancelled").order("start_date")
       : Promise.resolve({ data: [] as never[] }),
     seeProjects ? supabase.from("clients").select("id, name").eq("organization_id", orgId) : Promise.resolve({ data: [] as never[] }),
     // accepted additional works extend the delivery date
@@ -47,11 +48,11 @@ export async function loadSchedule(session: SessionContext): Promise<ScheduleDat
     teams: (teams ?? []).map((t) => ({ ...t, members: byTeam.get(t.id) ?? [] })),
     roster: (roster ?? []) as ScheduleData["roster"],
     entries: (entries ?? []).map((e) => ({ id: e.id, team_id: e.team_id, contract_id: e.contract_id, kind: e.kind, title: e.title, notes: e.notes, start: e.start_date, end: e.end_date })),
-    projects: ((contracts.data ?? []) as { id: string; number: string; client_id: string; service: ServiceKind; status: ContractStatus; start_date: string; duration_days: number }[])
+    projects: ((contracts.data ?? []) as { id: string; number: string; client_id: string; service: ServiceKind; status: ContractStatus; start_date: string; duration_days: number; title?: string | null }[])
       .map((c) => {
         const days = c.duration_days + (extra.get(c.id) ?? 0);
         const { lastWorkDay, delivery } = projectDates(c.start_date, days);
-        return { id: c.id, number: c.number, client: clientName.get(c.client_id) ?? "—", service: c.service, status: c.status, start: c.start_date, days, end: lastWorkDay, delivery };
+        return { id: c.id, number: c.number, client: projectLabel(clientName.get(c.client_id) ?? "—", c.title), service: c.service, status: c.status, start: c.start_date, days, end: lastWorkDay, delivery };
       })
       .filter((p) => p.end >= since),
     canManage: can(session, "schedule.manage"),

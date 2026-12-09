@@ -19,6 +19,7 @@ import type { LineBrand, LinePack } from "@/lib/catalogue/product-lines";
 import { brandCoverage } from "@/lib/catalogue/product-lines";
 import { costPerM2, priceOfUnit } from "@/lib/catalogue/supplier-price";
 import { quoteExpired } from "@/lib/catalogue/price-analysis";
+import { packSizeUnit } from "@/lib/catalogue/product-kinds";
 import type { MaterialPageData, PriceHistoryRow } from "@/lib/data/supplier-prices";
 import { SwitchField } from "./services-view";
 
@@ -33,18 +34,19 @@ export type MaterialActions = {
   updateBrand?: Act;
 };
 
-/** The spec chips of a product line: board thickness / type / sheet size, metal gauge, bar length. */
+/** The spec chips of a product line (board type / sheet size, bar length) or of a brand row's option (thickness, gauge, width). */
 export function useSpecText() {
   const t = useTranslations("catalogue");
   const { fmt } = useFormatter();
   // 12.5 → «12.5», 0.45 → «0.45», 3 → «3» (never padded: «12.50»)
   const n = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : Number.isInteger(x * 10) ? 1 : 2);
-  return (l: { thickness_mm?: number | null; gauge_mm?: number | null; board_type?: string | null; sheet_size?: string | null; length_m?: number | null; category?: string }) =>
+  return (l: { thickness_mm?: number | null; gauge_mm?: number | null; width_mm?: number | null; board_type?: string | null; sheet_size?: string | null; length_m?: number | null; category?: string }) =>
     [
       l.thickness_mm ? t("specThickness", { n: n(l.thickness_mm) }) : null,
       l.board_type ? t(`boardType_${l.board_type}`) : null,
       l.sheet_size ? t("specSheet", { size: l.sheet_size.replace("x", "×") }) : null,
       l.gauge_mm ? t("specGauge", { n: n(l.gauge_mm) }) : null,
+      l.width_mm ? t("specWidth", { n: n(l.width_mm) }) : null,
       l.length_m && l.category !== "gypsum_board" ? t("specLength", { n: n(l.length_m) }) : null,
     ].filter((x): x is string => !!x);
 }
@@ -64,7 +66,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
   const te = useTranslations("engine");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const qn = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
-  const packLabel = (k: LinePack) => k.label ?? `${qn(k.size)} ${unitText(line.unit)}`;
+  const packLabel = (k: LinePack) => k.label ?? `${qn(k.size)} ${unitText(packSizeUnit(line.category, line.unit))}`;
   const brandName = (b: LineBrand) => b.brand ?? t("genericBrand");
   const specs = specText(line);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
@@ -101,7 +103,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         open
         onOpenChange={(v) => !v && (setAdding(null), setErrors({}))}
         title={t("addSupplierPrice")}
-        description={`${line.name} — ${brandName(brand)} · ${packLabel(pack)}`}
+        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")} · ${packLabel(pack)}`}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -211,6 +213,12 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex min-w-0 flex-wrap items-center gap-2">
               {brandName(b)}
+              {/* its option (one material, its thicknesses underneath — owner, Dec 2026) */}
+              {specText(b).map((x) => (
+                <Badge key={x} tone="primary" data-testid="material-option">
+                  {x}
+                </Badge>
+              ))}
               {b.trade_name ? (
                 <button
                   type="button"
@@ -259,7 +267,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
                       {packLabel(k)}
                       {data.canSeeCosts && k.best != null && (
                         <span className="ms-2 text-[12px] font-normal text-muted-foreground">
-                          {t("perUnit", { v: fmt.money(priceOfUnit(k.best, k.size) ?? 0), unit: unitText(line.unit) })}
+                          {t("perUnit", { v: fmt.money(priceOfUnit(k.best, k.size) ?? 0), unit: unitText(packSizeUnit(line.category, line.unit)) })}
                           {cov != null && costPerM2(k.best, k.size, cov) != null && <> · {t("perM2Coat", { v: fmt.money(costPerM2(k.best, k.size, cov)!) })}</>}
                         </span>
                       )}

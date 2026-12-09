@@ -9,7 +9,8 @@ import type { Measurement } from "@/lib/measurements";
 export type MeasurementDoc = {
   org: { name: string; legal_name: string | null; cr_number: string | null; logoUrl?: string | null };
   client: { name: string };
-  contract: { number: string };
+  /** title = the project's name */
+  contract: { number: string; title?: string | null };
   sheet: Omit<Measurement, "photos"> & { photos: string[]; signature: string | null };
 };
 
@@ -45,6 +46,12 @@ export function MeasurementDocument({ data }: { data: MeasurementDoc }) {
             <bdi dir="ltr">{data.contract.number}</bdi>
           </dd>
         </div>
+        {data.contract.title && (
+          <div>
+            <dt className="text-doc-muted">{t("project")}</dt>
+            <dd className="font-bold" data-testid="doc-project">{data.contract.title}</dd>
+          </div>
+        )}
         <div>
           <dt className="text-doc-muted">{t("date")}</dt>
           <dd className="font-bold">{fmt.date(m.sent_at ?? new Date().toISOString())}</dd>

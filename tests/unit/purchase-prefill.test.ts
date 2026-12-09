@@ -114,9 +114,10 @@ describe("a read invoice", () => {
     const beige = out.find((r) => r.colour === "بيج")!;
     expect(readyCandidates(out).map((r) => r.colour)).toEqual(["أبيض", "بيج"]);
     const linked = linkToReady(out, extra.key, beige.key);
-    expect(ticked(linked)).toEqual(["دهان جدران — Jotun (18):2"]);
-    expect(linked.find((r) => r.colour === "بيج")!.include).toBe(true);
-    expect(linked.some((r) => r.key === extra.key)).toBe(false);
+    // the invoice's own line is what was bought; the ready line is covered by it (owner, Dec 2026)
+    expect(ticked(linked)).toEqual([`${extra.description}:2`]);
+    expect(linked.find((r) => r.colour === "بيج")!.include).toBe(false);
+    expect(linked.find((r) => r.key === extra.key)!.covers).toMatchObject({ key: beige.key });
   });
   it("without ready lines the invoice lines replace the blank form, as before", () => {
     const out = applyInvoiceToRows([blank()], [{ description: "مسامير", quantity: 2, unit: "box", unit_price: 35 }], [], items, next);

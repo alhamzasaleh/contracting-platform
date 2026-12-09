@@ -3,6 +3,7 @@ import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import type { TransferProofItem } from "@/lib/transfers";
 import "server-only";
+import { loadShareLink, type ShareLinkState } from "./share-link";
 import { getTranslations } from "next-intl/server";
 import { measurementTotals } from "@/lib/measurements";
 import { loadContractCommission, type ContractCommission } from "@/lib/data/marketers";
@@ -31,13 +32,13 @@ async function materialCost(supabase: Supabase, quoteId: string, version: number
   return (c.lines as unknown as Line[]).filter((l) => l.group === "material").reduce((s, l) => s + l.cost, 0);
 }
 
-export type ContractListItem = { id: string; number: string; client: string; service: ServiceKind; status: ContractStatus; total: number; start_date: string; created_at: string };
+export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: ServiceKind; status: ContractStatus; total: number; start_date: string; created_at: string };
 
 export async function loadContracts(session: SessionContext): Promise<ContractListItem[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: contracts }, { data: clients }] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, service, status, total, start_date, created_at").eq("organization_id", orgId).order("created_at", { ascending: false }),
+    supabase.from("contracts").select("id, number, client_id, service, status, total, start_date, created_at, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name").eq("organization_id", orgId),
   ]);
   const name = new Map((clients ?? []).map((c) => [c.id, c.name]));
@@ -132,7 +133,8 @@ export type ContractDetail = {
     bank?: unknown;
   };
   client: { number: string; name: string; phone: string | null; city: string | null; district: string | null; id_number: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
-  quote: { number: string; version: number; date: string; valid_until: string | null; view: ClientView; notes: string | null };
+  /** title = the project's name, as the contract keeps it (contracts.title, frozen once sent) */
+  quote: { number: string; version: number; date: string; valid_until: string | null; view: ClientView; notes: string | null; title?: string | null };
   payments: {
     seq: number; label: string; percent: number; amount: number; due_event: DueEvent; status: string;
     id?: string;
@@ -152,6 +154,8 @@ export type ContractDetail = {
   creditNotes?: { number: string; label: string; amount: number; paid_on: string }[];
   measurements?: { sheets: { id?: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null }[]; net: number; total: number; owed: number };
   link: { active: boolean; expires_at: string | null; last_opened_at: string | null; open_count: number; first_seen_at?: string | null };
+  /** the live view-only link given to someone else */
+  shareLink?: ShareLinkState;
   /** the client accepted the quote on his page before this contract (one link for every stage) */
   quoteAccepted?: { at: string; name: string | null } | null;
   materialCost: number | null;
@@ -242,6 +246,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   const orgId = session.organization.id;
   const { data: c } = await supabase.from("contracts").select("*").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c) notFound();
+  const shareP = loadShareLink(supabase, { contract: c.id });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   // everything below depends only on the contract row: one parallel round (chained where one query needs another's answer)
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
@@ -254,10 +259,10 @@ export async function loadContract(session: SessionContext, number: string): Pro
     adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs,
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
-    supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id").eq("id", c.quote_id).maybeSingle(),
+    supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id, title").eq("id", c.quote_id).maybeSingle(),
     verP,
     supabase.from("contract_payments").select("id, seq, label, percent, amount, due_event, status, paid_amount, requested_at, kind, measure_adjust").eq("contract_id", c.id).order("seq"),
-    supabase.from("client_portal_links").select("expires_at, revoked_at, last_opened_at, open_count, first_seen_at").eq("contract_id", c.id).order("created_at", { ascending: false }),
+    supabase.from("client_portal_links").select("expires_at, revoked_at, last_opened_at, open_count, first_seen_at").eq("contract_id", c.id).eq("single", false).order("created_at", { ascending: false }),
     addendaP,
     loadPricingSettings(session),
     can(session, "finance.view") ? supabase.from("client_receipts").select("number, label, amount, paid_on").eq("contract_id", c.id).order("created_at") : Promise.resolve({ data: [] as { number: string; label: string; amount: number; paid_on: string }[] }),
@@ -322,12 +327,13 @@ export async function loadContract(session: SessionContext, number: string): Pro
     // the project's place (its survey's own site) sits with the client for the contract text
     // a signed contract keeps the ID number it was signed with (contracts.client_id_number)
     client: { ...(client ?? { number: "", name: "—", phone: null, city: null, district: null, id_number: null }), id_number: c.client_id_number ?? client?.id_number ?? null, site_own: c.site_own ?? false, site_city: c.site_city ?? null, site_district: c.site_district ?? null },
-    quote: { number: q?.number ?? "", version: c.quote_version, date: ver?.created_at ?? c.created_at, valid_until: q?.valid_until ?? null, view: ver?.client_view as unknown as ClientView, notes: ver?.notes ?? null },
+    quote: { number: q?.number ?? "", version: c.quote_version, date: ver?.created_at ?? c.created_at, valid_until: q?.valid_until ?? null, view: ver?.client_view as unknown as ClientView, notes: ver?.notes ?? null, title: c.title ?? null },
     payments: (payments ?? []).map((p) => ({
       ...p, label: p.kind === "measurement" ? settlementLabel : p.label, percent: n(p.percent), amount: n(p.amount), paid_amount: n(p.paid_amount), adjust: n(p.measure_adjust),
       requestable: requestable.has(p.id),
       late_days: p.status === "requested" ? lateDays(p.requested_at, today) : null,
     })),
+    shareLink: await shareP,
     link: { active: !!active, expires_at: active?.expires_at ?? null, last_opened_at: active?.last_opened_at ?? null, open_count: active?.open_count ?? 0, first_seen_at: active?.first_seen_at ?? null },
     quoteAccepted: q?.client_decision === "accepted" && q.client_decided_at ? { at: q.client_decided_at, name: q.client_name ?? null } : null,
     materialCost: materialCostValue,

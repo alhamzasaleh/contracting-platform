@@ -476,7 +476,7 @@ test.describe("AI helpers (design preview)", () => {
     await page.getByLabel("ملاحظات الرفع المساحي").fill("المجلس ٦ في ٥");
     await page.getByRole("button", { name: "جهّز المسودة" }).click();
     await expect(page.getByText("عرض المطبخ غير مذكور")).toBeVisible();
-    await expect(page.getByRole("button", { name: "إضافة 2 غرف" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "إضافة منطقتين" })).toBeEnabled();
   });
 
   test("materials: a datasheet becomes a pre-filled new product", async ({ page }) => {

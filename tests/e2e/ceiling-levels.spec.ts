@@ -10,7 +10,7 @@ test("the survey room keeps its coffers, cornice and curtain pocket", async ({ p
   await expect(majlis).toContainText("تجويف واحد");
   await expect(majlis).toContainText("كرنيش");
   await expect(majlis).toContainText(/بيت ستارة 6(\.0)? م/);
-  await majlis.getByRole("button", { name: "تعديل الغرفة" }).click();
+  await majlis.getByRole("button", { name: "تعديل المنطقة" }).click();
   const levels = page.getByRole("dialog").getByTestId("ceiling-levels");
   await expect(levels.getByTestId("coffer")).toHaveCount(1);
   await expect(levels.getByLabel("الطول (م)")).toHaveValue("5.43");

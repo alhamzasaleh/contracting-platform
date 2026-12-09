@@ -25,7 +25,7 @@ export async function loadCalibration(session: SessionContext): Promise<Calibrat
   const ids = [...new Set((finals ?? []).map((f) => f.contract_id))];
   if (!ids.length) return { ...empty, canApply: can(session, "catalogue.manage") };
   const contractsP = rows(supabase.from("contracts").select("id, number, quote_id, quote_version").in("id", ids));
-  const movesP = rows(supabase.from("inventory_movements").select("contract_id, item_id, quantity, unit_cost").in("contract_id", ids).limit(20000));
+  const movesP = rows(supabase.from("inventory_movements").select("contract_id, item_id, quantity, unit_cost, purchase_lines(plan_product_id)").in("contract_id", ids).limit(20000));
   const [contracts, moves, items, { versions, costs }] = await Promise.all([
     contractsP,
     movesP,
@@ -45,12 +45,20 @@ export async function loadCalibration(session: SessionContext): Promise<Calibrat
 
   const input = (contracts ?? []).map((c) => {
     const actual: Record<string, number> = {};
-    for (const m of (moves ?? []).filter((x) => x.contract_id === c.id)) {
+    // a substitute bought for a quoted product (another brand / pack): that product's use can't be compared on this project
+    const plan = (m: { purchase_lines?: unknown }) => {
+      const pl = m.purchase_lines as { plan_product_id: string | null } | { plan_product_id: string | null }[] | null | undefined;
+      return (Array.isArray(pl) ? pl[0] : pl)?.plan_product_id ?? null;
+    };
+    const mine = (moves ?? []).filter((x) => x.contract_id === c.id);
+    const substituted = new Set(mine.map(plan).filter((x): x is string => !!x));
+    for (const m of mine) {
+      if (plan(m)) continue;
       const p = product.get(m.item_id);
       if (p) actual[p] = (actual[p] ?? 0) + Number(m.quantity) * Number(m.unit_cost);
     }
     const planned = (linesOf.get(vid(c) ?? "") ?? [])
-      .filter((l) => l.group === "material" && l.productId)
+      .filter((l) => l.group === "material" && l.productId && !substituted.has(l.productId))
       .map((l) => ({ productId: l.productId!, label: l.label, qty: Number(l.qty), unitPrice: Number(l.unitPrice) }));
     return { contract: c.number, planned, actual };
   });

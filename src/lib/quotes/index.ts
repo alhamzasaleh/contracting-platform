@@ -29,10 +29,10 @@ export type ClientView = {
   features: { troughM: number; shadowM: number; hatches: Record<string, number>; levelEdgeM?: number; levelDrop?: number; corniceM?: number; frameM?: number; curtainM?: number };
 };
 
-export type IncludedSpec = { thicknessMm?: number; gaugeMm?: number; boardType?: "normal" | "moisture" | "fire" };
+export type IncludedSpec = { thicknessMm?: number; gaugeMm?: number; widthMm?: number; boardType?: "normal" | "moisture" | "fire" };
 
 /** the spec the client sees for a step: from the products it uses (one value each, or none) */
-export function stepSpec(used: readonly { product: { specs?: { thicknessMm?: number | null; gaugeMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null } } | null }[]): IncludedSpec | undefined {
+export function stepSpec(used: readonly { product: { specs?: { thicknessMm?: number | null; gaugeMm?: number | null; widthMm?: number | null; boardType?: "normal" | "moisture" | "fire" | null } } | null }[]): IncludedSpec | undefined {
   const one = <T,>(vals: (T | null | undefined)[]) => {
     const set = [...new Set(vals.filter((v): v is T => v != null))];
     return set.length === 1 ? set[0] : undefined;
@@ -40,9 +40,11 @@ export function stepSpec(used: readonly { product: { specs?: { thicknessMm?: num
   const spec: IncludedSpec = {};
   const t = one(used.map((u) => u.product?.specs?.thicknessMm));
   const g = one(used.map((u) => u.product?.specs?.gaugeMm));
+  const w = one(used.map((u) => u.product?.specs?.widthMm));
   const b = one(used.map((u) => u.product?.specs?.boardType));
   if (t != null) spec.thicknessMm = t;
   if (g != null) spec.gaugeMm = g;
+  if (w != null) spec.widthMm = w;
   if (b != null) spec.boardType = b;
   return Object.keys(spec).length ? spec : undefined;
 }
@@ -99,7 +101,9 @@ export function buildSnapshot(
     const c = sel.steps[s.key];
     // parts the client supplies (excluded) aren't priced, so they're never promised as included
     if (stepIncluded(s, c, sel.excluded)) {
-      const spec = stepSpec(o.steps.find((x) => x.key === s.key)?.used ?? []);
+      // studs / tracks name their width only when the job has partitions (no stud width on a ceilings-only quote)
+      const used = (o.steps.find((x) => x.key === s.key)?.used ?? []).filter((u) => sel.kind !== "gypsum" || !(u.role === "stud" || u.role === "track") || q.partitions > 0);
+      const spec = stepSpec(used);
       included.push({ step: s.key, brand: s.brandOnly || s.roles.length ? c.brand : null, coats: c.coats, ...(spec ? { spec } : {}) });
     }
     else excluded.push(s.key);
@@ -113,6 +117,24 @@ export function buildSnapshot(
       ? { supplierId: k.supplierId ?? null, supplier: k.supplier ?? null, source: k.source ?? null, ...(k.validUntil ? { validUntil: k.validUntil } : {}) }
       : {};
   };
+  // the buyer must know which width / gauge to buy (owner, Dec 2026: «عرض القطاع» changes the price):
+  // the chosen product's spec goes into the line's name, before « — brand (colour)»
+  const withSpec = (name: string, productId: string | undefined) => {
+    const sp = productId ? productOf.get(productId)?.specs : undefined;
+    // a board's thickness is its row's (one material, several thicknesses): a thickness in the
+    // material's name («لوح جبس عادي 12.5 مم») gives way to the row's own
+    const head = name.indexOf(" — ");
+    const label = sp?.thicknessMm != null ? (head < 0 ? name : name.slice(0, head)).replace(/\s*[0-9]+(\.[0-9]+)?\s*(مم|mm)/gi, "") + (head < 0 ? "" : name.slice(head)) : name;
+    const parts = [
+      sp?.thicknessMm != null ? `سماكة ${sp.thicknessMm} مم` : null,
+      sp?.widthMm != null ? `عرض ${sp.widthMm} مم` : null,
+      sp?.gaugeMm != null ? `حديد ${sp.gaugeMm} مم` : null,
+    ].filter(Boolean);
+    if (!parts.length) return label;
+    const cut = label.indexOf(" — ");
+    const add = ` (${parts.join(" · ")})`;
+    return cut < 0 ? label + add : label.slice(0, cut) + add + label.slice(cut);
+  };
   const purchaseList: PurchaseItem[] = o.result.lines
     // things to buy: materials and maintenance hatches with a quantity (also a product without a
     // price yet — its packs still have to be bought); not lines with no product and not the per-m²
@@ -120,7 +142,7 @@ export function buildSnapshot(
     .filter((l) => (l.group === "material" || l.group === "hatch") && l.qty > 0 && (l.cost > 0 || !!l.productId) && !l.key.startsWith("missing_") && !ALLOWANCES.has(l.key))
     .map((l) => ({
       key: l.key,
-      label: l.label,
+      label: withSpec(l.label, l.productId),
       brand: l.productId ? (brandOf.get(l.productId) ?? null) : null,
       colour: l.colour ?? null,
       packs:

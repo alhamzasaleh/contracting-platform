@@ -141,7 +141,7 @@ describe("pricing", () => {
 describe("the migration's rates", () => {
   it("equal the engine's defaults (labour at 0 until the owner sets it)", async () => {
     const { readFileSync } = await import("node:fs");
-    const sql = readFileSync("supabase/migrations/20270221000001_ceiling_levels.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20270302000001_ceiling_levels.sql", "utf8");
     const rows = Object.fromEntries([...sql.matchAll(/\(p_org, '[a-z]+', \d+, '([a-zA-Z.]+)', ([0-9.]+),/g)].map(([, k, v]) => [k, Number(v)]));
     expect(rows).toEqual({
       "gypsum.level.cPerM": GYPSUM_PARAMS.level.cPerM,

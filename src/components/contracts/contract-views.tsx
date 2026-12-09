@@ -1,4 +1,5 @@
 "use client";
+import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { RewardLine } from "@/components/marketers/reward-line";
@@ -52,7 +53,7 @@ export function ContractsView({ contracts, base = "" }: { contracts: ContractLis
           <Link href={`${base}/contracts/${c.number}`} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
             <span>
               <span className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-bold">{c.client}</span>
+                <span className="text-[15px] font-bold">{c.client}{c.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {c.title}</span>}</span>
                 <Badge>{tq(`service_${c.service}`)}</Badge>
                 <Badge tone={TONE[c.status]}>{t(`status_${c.status}`)}</Badge>
               </span>
@@ -287,6 +288,7 @@ export function ContractView({
   termsSave,
   requestPayment,
   recordPayment,
+  recordProof,
   refundMeasurement,
   transferActions,
   hasTransferAccount,
@@ -298,6 +300,9 @@ export function ContractView({
     send: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string | null }>>;
     revoke: (i: Record<string, unknown>) => Promise<ActionResult>;
     cancel: (i: Record<string, unknown>) => Promise<ActionResult>;
+    /** a view-only link to this project for someone else */
+    share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
+    revokeShare?: (i: Record<string, unknown>) => Promise<ActionResult>;
   };
   addendaActions?: AddendaActions;
   termsSave?: (i: { contract_id: string; terms: ContractTermsConfig }) => Promise<ActionResult>;
@@ -305,6 +310,8 @@ export function ContractView({
   requestPayment?: (i: { payment_id: string }) => Promise<ActionResult>;
   /** a payment received (finance.manage) — the same action as /reports */
   recordPayment?: (i: RecordInput) => Promise<ActionResult>;
+  /** a transfer recorded with the bank's proof attached (finance.manage) */
+  recordProof?: (fd: FormData) => Promise<ActionResult>;
   /** money owed back to the client after a measurement (finance.manage) */
   refundMeasurement?: MeasurementActions["refund"];
   /** transfer receipts the client sent from his page (finance.manage confirms / rejects) */
@@ -351,6 +358,7 @@ export function ContractView({
             <Badge tone={TONE[c.status]}>{t(`status_${c.status}`)}</Badge>
             <Badge>{tq(`service_${c.service}`)}</Badge>
           </p>
+          {detail.quote.title && <p className="text-[15px] font-bold" data-testid="detail-project">{detail.quote.title}</p>}
           <p className="text-[13px] text-muted-foreground">
             <Link href={`${base}/clients/${client.number}`} className="hover:underline">
               {client.name}
@@ -557,6 +565,7 @@ export function ContractView({
               </Button>
             )}
           </div>
+          {(c.status === "sent" || c.status === "accepted") && !linkState.warrantyEnded && <ShareProjectLink input={{ contract: c.id }} share={actions?.share} current={detail.shareLink ?? null} revoke={actions?.revokeShare} />}
         </section>
       )}
 
@@ -567,9 +576,9 @@ export function ContractView({
         </p>
       )}
 
-      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} transfer={transferActions} orgName={org.name} />
+      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
       {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
-      <AddendaSection detail={detail} actions={addendaActions} base={base} />
+      <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
       <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
@@ -578,6 +587,7 @@ export function ContractView({
         <ClausesPanel mode="contract" initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
       )}
       <ContractTerms
+        project={detail.quote.title}
         terms={detail.terms}
         org={org}
         client={client}
@@ -598,6 +608,7 @@ export function ContractView({
           view={detail.quote.view}
           notes={detail.quote.notes}
           warrantyMonths={c.warranty_months}
+          project={detail.quote.title}
         />
       )}
     </div>
@@ -677,7 +688,7 @@ type RecordInput = { payment_id: string; paid_on: string; amount: number; method
  * left (finance.view), «طلب الدفعة» for one no stage will request (quotes.manage / finance.manage)
  * and «تسجيل استلام» (finance.manage) — the same rules as /reports.
  */
-function ContractPayments({ detail, request, record, transfer, orgName }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
+function ContractPayments({ detail, request, record, recordProof, transfer, orgName }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; recordProof?: (fd: FormData) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
   const t = useTranslations("contract");
   const tf = useTranslations("finance");
   const tp = useTranslations("projects");
@@ -758,6 +769,7 @@ function ContractPayments({ detail, request, record, transfer, orgName }: { deta
           today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
           onClose={() => setPaying(null)}
           submit={record && ((v) => record({ payment_id: paying.id, ...v }))}
+          proof={{ target: paying.id, submit: recordProof }}
         />
       )}
     </section>

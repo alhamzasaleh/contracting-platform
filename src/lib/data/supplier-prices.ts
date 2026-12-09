@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import type { ProductLine } from "@/lib/catalogue/product-lines";
 import { loadProductLines } from "@/lib/data/engine";
+import { loadPricingSettings } from "@/lib/data/catalogue";
+import { packSizeUnit } from "@/lib/catalogue/product-kinds";
 import { createClient } from "@/lib/supabase/server";
 import type { PriceSourceKind } from "@/lib/supabase/database.types";
 import { invoicePriceDate, invoicePriceOffers, packsForUnit, supplierComparison, type PackOffers, type PriceOffer, type SupplierComparison } from "@/lib/catalogue/price-analysis";
@@ -31,8 +33,13 @@ export type PriceHistoryRow = {
   has_doc?: boolean;
 };
 
+/** a brand row's option (gauge / width / thickness), null when it has none */
+export type BrandOption = { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null };
+export const optionOfRow = (b: { gauge_mm?: number | null; width_mm?: number | null; thickness_mm?: number | null }): BrandOption | null =>
+  b.gauge_mm != null || b.width_mm != null || b.thickness_mm != null ? { gauge_mm: b.gauge_mm ?? null, width_mm: b.width_mm ?? null, thickness_mm: b.thickness_mm ?? null } : null;
+
 export type MaterialPageData = {
-  line: ProductLine & { number: string; thickness_mm: number | null; gauge_mm: number | null; board_type: "normal" | "moisture" | "fire" | null; sheet_size: string | null };
+  line: ProductLine & { number: string; board_type: "normal" | "moisture" | "fire" | null; sheet_size: string | null };
   history: PriceHistoryRow[];
   /** every supplier (links); only active ones are offered when adding a price */
   suppliers: { id: string; number: string; name: string; is_active?: boolean }[];
@@ -53,6 +60,8 @@ export type SupplierPageData = {
     line: string;
     /** the maker's own name (NEWTEX…) — the supplier reads it in the price request */
     trade_name?: string | null;
+    /** the brand row's option (0.5 mm, 75 mm…): null = none */
+    option?: BrandOption | null;
     brand: string | null;
     size: number;
     unit: string;
@@ -73,7 +82,7 @@ export type SupplierPageData = {
   }[];
   history: PriceHistoryRow[];
   /** every pack, to add a price for one he doesn't sell yet */
-  packs: { pack_id: string; product_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null }[];
+  packs: { pack_id: string; product_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null; option?: BrandOption | null }[];
   canManage: boolean;
   /** without costs.view his prices are hidden (said, not shown as «sells nothing») */
   canSeeCosts?: boolean;
@@ -146,8 +155,18 @@ export async function loadMaterialPage(session: SessionContext, number: string):
   const supabase = await createClient();
   const orgId = session.organization.id;
   const seeCosts = can(session, "costs.view");
+  // only a document number reaches the filter below (it is written into it)
+  if (!/^[A-Z]{1,4}-[0-9]{4}-[0-9]{1,6}$/.test(number)) notFound();
+  // a material merged into another (one material, its options underneath — Dec 2026) opens the one kept
   const [{ data: g }, { lines }, { data: suppliers }] = await Promise.all([
-    supabase.from("equivalence_groups").select("id, number, thickness_mm, gauge_mm, board_type, sheet_size").eq("organization_id", orgId).eq("number", number).maybeSingle(),
+    supabase
+      .from("equivalence_groups")
+      .select("id, number, board_type, sheet_size")
+      .eq("organization_id", orgId)
+      .or(`number.eq.${number},former_numbers.cs.{${number}}`)
+      .order("number")
+      .limit(1)
+      .maybeSingle(),
     loadProductLines(session),
     seeCosts ? supabase.from("suppliers").select("id, number, name, is_active").eq("organization_id", orgId).order("name") : Promise.resolve({ data: [] as { id: string; number: string; name: string; is_active: boolean }[] }),
   ]);
@@ -160,8 +179,6 @@ export async function loadMaterialPage(session: SessionContext, number: string):
     line: {
       ...line,
       number: g.number,
-      thickness_mm: g.thickness_mm == null ? null : Number(g.thickness_mm),
-      gauge_mm: g.gauge_mm == null ? null : Number(g.gauge_mm),
       board_type: g.board_type ?? null,
       sheet_size: g.sheet_size ?? null,
     },
@@ -177,7 +194,7 @@ export async function loadMaterialPage(session: SessionContext, number: string):
 /** every pack under a product line, for picking which one a quote line is (the review's list) */
 export async function loadQuotePacks(session: SessionContext): Promise<SupplierPageData["packs"]> {
   const { lines } = await loadProductLines(session);
-  return lines.flatMap((l) => l.brands.flatMap((b) => b.packs.map((k) => ({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null }))));
+  return lines.flatMap((l) => l.brands.flatMap((b) => b.packs.map((k) => ({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null, option: optionOfRow(b) }))));
 }
 
 /** /catalogue/suppliers/<SU-…>: what he sells and at what price, now and before (costs.view). */
@@ -217,7 +234,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
   for (const l of lines) {
     for (const b of l.brands) {
       for (const k of b.packs) {
-        packs.push({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null });
+        packs.push({ pack_id: k.id, product_id: b.id, line: l.name, brand: b.brand, size: k.size, unit: l.unit, label: k.label, trade_name: b.trade_name ?? null, option: optionOfRow(b) });
         const mine = k.prices.find((p) => p.supplier_id === s.id);
         if (!mine) continue;
         items.push({
@@ -226,6 +243,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
           line_number: l.id ? (lineNumber.get(l.id) ?? null) : null,
           line: l.name,
           trade_name: b.trade_name ?? null,
+          option: optionOfRow(b),
           brand: b.brand,
           size: k.size,
           unit: l.unit,
@@ -252,7 +270,7 @@ export async function loadSupplierPage(session: SessionContext, number: string):
 export type InvoicePriceRow = PriceOffer & {
   description: string;
   /** the product's packs this line's price can be for: label / size + unit, to pick one when the line doesn't say */
-  packs: { id: string; size: number; label: string | null }[];
+  packs: { id: string; size: number; label: string | null; /** the material's purchase unit (L, kg, bar…) */ unit?: string | null; /** what `size` measures (L, kg, m, m², pcs — packSizeUnit) */ sizeUnit?: string | null }[];
   unit: string;
   /** already taken from this invoice (this line, or its pack by another line) */
   applied: boolean;
@@ -272,15 +290,16 @@ export async function loadInvoicePrices(session: SessionContext, purchaseNumber:
   const orgId = session.organization.id;
   const { data: p } = await supabase
     .from("purchases")
-    .select("id, status, supplier_id, vat, invoice_date, recorded_at")
+    .select("id, status, supplier_id, subtotal, vat, invoice_date, recorded_at")
     .eq("organization_id", orgId)
     .eq("number", purchaseNumber)
     .maybeSingle();
   if (!p || p.status !== "recorded" || !p.supplier_id) return null;
-  const [{ data: lines }, { data: supplier }, { data: applied }] = await Promise.all([
+  const [{ data: lines }, { data: supplier }, { data: applied }, settings] = await Promise.all([
     supabase.from("purchase_lines").select("id, seq, kind, item_id, description, unit, unit_price").eq("purchase_id", p.id).order("seq"),
     supabase.from("suppliers").select("name, number").eq("id", p.supplier_id).maybeSingle(),
     supabase.from("product_prices").select("pack_id, purchase_line_id").eq("purchase_id", p.id).eq("source_kind", "invoice"),
+    loadPricingSettings(session),
   ]);
   const itemIds = [...new Set((lines ?? []).map((l) => l.item_id).filter((x): x is string => !!x))];
   const { data: items } = itemIds.length ? await supabase.from("inventory_items").select("id, name, product_id").in("id", itemIds) : { data: [] as { id: string; name: string; product_id: string | null }[] };
@@ -289,18 +308,23 @@ export async function loadInvoicePrices(session: SessionContext, purchaseNumber:
   if (!productIds.length) return null;
   const [{ data: packs }, { data: current }, { data: products }] = await Promise.all([
     supabase.from("product_packs").select("id, product_id, size, label").in("product_id", productIds).order("size", { ascending: false }),
-    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net").in("product_id", productIds).eq("supplier_id", p.supplier_id),
+    supabase.from("product_current_prices").select("pack_id, supplier_id, unit_price, price_net, vat_percent, effective_from, valid_until").in("product_id", productIds).eq("supplier_id", p.supplier_id),
     supabase.from("products").select("id, equivalence_group_id, purchase_unit").in("id", productIds),
   ]);
   const groupIds = [...new Set((products ?? []).map((x) => x.equivalence_group_id).filter((x): x is string => !!x))];
-  const { data: groups } = groupIds.length ? await supabase.from("equivalence_groups").select("id, number, purchase_unit").in("id", groupIds) : { data: [] as { id: string; number: string; purchase_unit: string | null }[] };
+  const { data: groups } = groupIds.length ? await supabase.from("equivalence_groups").select("id, number, purchase_unit, category").in("id", groupIds) : { data: [] as { id: string; number: string; purchase_unit: string | null; category: string | null }[] };
   const groupNumber = new Map((groups ?? []).map((g) => [g.id, g.number]));
   const groupUnit = new Map((groups ?? []).map((g) => [g.id, g.purchase_unit]));
   const lineNumberOf = new Map((products ?? []).map((x) => [x.id, x.equivalence_group_id ? (groupNumber.get(x.equivalence_group_id) ?? null) : null]));
   // the product line's unit: a piece price («حبة») is the price of one bar / one sheet
   const unitOf = new Map((products ?? []).map((x) => [x.id, (x.equivalence_group_id ? groupUnit.get(x.equivalence_group_id) : null) ?? x.purchase_unit ?? null]));
-  const packsOf: Record<string, { id: string; size: number; label: string | null; unit: string | null }[]> = {};
-  for (const k of packs ?? []) (packsOf[k.product_id] ??= []).push({ id: k.id, size: Number(k.size), label: k.label, unit: unitOf.get(k.product_id) ?? null });
+  const groupCategory = new Map((groups ?? []).map((g) => [g.id, g.category]));
+  const categoryOf = new Map((products ?? []).map((x) => [x.id, x.equivalence_group_id ? (groupCategory.get(x.equivalence_group_id) ?? null) : null]));
+  const packsOf: Record<string, { id: string; size: number; label: string | null; unit: string | null; sizeUnit: string | null }[]> = {};
+  for (const k of packs ?? []) {
+    const unit = unitOf.get(k.product_id) ?? null;
+    (packsOf[k.product_id] ??= []).push({ id: k.id, size: Number(k.size), label: k.label, unit, sizeUnit: packSizeUnit(categoryOf.get(k.product_id), unit) });
+  }
   const ins = (lines ?? [])
     .filter((l) => l.kind === "material" && l.item_id && itemOf.get(l.item_id)?.product_id)
     .map((l) => {
@@ -312,7 +336,13 @@ export async function loadInvoicePrices(session: SessionContext, purchaseNumber:
     supplierId: p.supplier_id,
     vatOnInvoice,
     packs: packsOf,
-    current: (current ?? []).filter((c) => c.pack_id).map((c) => ({ packId: c.pack_id!, supplierId: c.supplier_id, gross: Number(c.unit_price), net: Number(c.price_net) })),
+    current: (current ?? [])
+      .filter((c) => c.pack_id)
+      .map((c) => ({ packId: c.pack_id!, supplierId: c.supplier_id, gross: Number(c.unit_price), net: Number(c.price_net), vatPercent: c.vat_percent == null ? null : Number(c.vat_percent), since: c.effective_from, validUntil: c.valid_until })),
+    // the rate a price taken from this invoice is filed at (private.product_price_invoice)
+    invoiceVatPercent: Number(p.vat) > 0 && Number(p.subtotal) > 0 ? Math.round((Number(p.vat) / Number(p.subtotal)) * 10000) / 100 : 0,
+    date: invoicePriceDate(p.invoice_date, p.recorded_at),
+    staleDays: settings?.price_stale_days ?? 90,
   });
   const takenPacks = new Set((applied ?? []).map((a) => a.pack_id));
   const takenByLine = new Map((applied ?? []).filter((a) => a.purchase_line_id).map((a) => [a.purchase_line_id!, a.pack_id]));

@@ -1,4 +1,5 @@
 "use client";
+import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import type { MarketerChoice } from "@/lib/data/marketers";
 import { DocNo } from "@/components/doc-no";
@@ -56,7 +57,7 @@ export function QuotesView({ quotes, base = "" }: { quotes: QuoteListItem[]; bas
           <Link href={`${base}/quotations/${q.number}`} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-bold">{q.client}</span>
+                <span className="text-[15px] font-bold">{q.client}{q.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {q.title}</span>}</span>
                 <Badge>{t(`service_${q.service}`)}</Badge>
                 <Badge tone={STATUS_TONE[q.status]}>{t(`status_${q.status}`)}</Badge>
                 {q.clientDecision && <Badge tone={DECISION_TONE[q.clientDecision]}>{t(`decision_${q.clientDecision}`)}</Badge>}
@@ -276,6 +277,9 @@ export function QuoteView({
     /** «إرسال للعميل»: the quote's client-page link (shown once) */
     send?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
     revokeLink?: (i: Record<string, unknown>) => Promise<ActionResult>;
+    /** a view-only link to this project for someone else */
+    share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
+    revokeShare?: (i: Record<string, unknown>) => Promise<ActionResult>;
     /** owner only (detail.canDelete) */
     deleteQuote?: (i: Record<string, unknown>) => Promise<ActionResult>;
   };
@@ -300,6 +304,7 @@ export function QuoteView({
             <Badge tone={STATUS_TONE[quote.status]}>{t(`status_${quote.status}`)}</Badge>
             <Badge>{t(`service_${quote.service}`)}</Badge>
           </p>
+          {quote.title && <p className="text-[15px] font-bold" data-testid="detail-project">{quote.title}</p>}
           <p className="text-[13px] text-muted-foreground">
             <Link href={`${base}/clients/${client.number}`} className="hover:underline">
               {client.name}
@@ -382,7 +387,7 @@ export function QuoteView({
           <Link2 className="size-4 shrink-0" /> {t("linkOnContract", { number: ltr(detail.contract.number) })}
         </p>
       )}
-      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} />}
+      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} revokeShare={actions?.revokeShare} />}
 
       {(open.length > 0 || rejected.length > 0) && (
         <section className="grid gap-3 rounded-3xl border border-warning/40 bg-warning-soft/40 p-5">
@@ -426,6 +431,7 @@ export function QuoteView({
               view={current.clientView}
               notes={current.notes}
               warrantyMonths={warrantyMonths}
+              project={quote.title}
             />
           ) : (
             <EmptyState icon={<FileText />} title={t("noVersion")} />
@@ -552,7 +558,11 @@ function QuoteClientPage({
   orgName,
   send,
   revoke,
+  share,
+  revokeShare,
 }: {
+  share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
+  revokeShare?: (i: Record<string, unknown>) => Promise<ActionResult>;
   detail: QuoteDetail;
   orgName: string;
   send?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
@@ -629,6 +639,7 @@ function QuoteClientPage({
           </Button>
         )}
       </div>
+      {issued && <ShareProjectLink input={{ quote: detail.quote.id }} share={share} current={detail.shareLink ?? null} revoke={revokeShare} />}
     </section>
   );
 }

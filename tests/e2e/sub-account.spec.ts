@@ -25,6 +25,8 @@ test("his page: projects, payments with vouchers, statement PDF", async ({ page 
   await expect(page.getByTestId("sub-item")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "SP-2026-001" })).toHaveAttribute("href", "/s/SC-2026-001/previewtoken0001/voucher/SP-2026-001");
   await expect(page.getByRole("link", { name: /تحميل كشف الحساب PDF/ })).toHaveAttribute("href", "/s/SC-2026-001/previewtoken0001/pdf/statement");
+  // the bank's transfer proof of a payment to him (owner, Dec 2026)
+  await expect(page.getByTestId("sub-proof")).toHaveAttribute("href", "/s/SC-2026-001/previewtoken0001/proof/SP-2026-001");
 });
 
 test("payment voucher document", async ({ page }) => {

@@ -17,7 +17,7 @@ export async function loadAddendumDoc(session: SessionContext, number: string): 
   // a failed read is an error (error page, retry), never «not found»
   if (error) throw error;
   if (!a || a.status === "cancelled") notFound();
-  const { data: c, error: ce } = await supabase.from("contracts").select("number, client_id").eq("id", a.contract_id).maybeSingle();
+  const { data: c, error: ce } = await supabase.from("contracts").select("number, client_id, title").eq("id", a.contract_id).maybeSingle();
   if (ce) throw ce;
   if (!c) notFound();
   const { data: client, error: cle } = await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle();
@@ -26,7 +26,7 @@ export async function loadAddendumDoc(session: SessionContext, number: string): 
     // the account it was sent with; a draft shows the company's current one
     bank: documentBank(!["draft", "pending_approval", "approved", "rejected"].includes(a.status), a.bank, session.organization),
     client: { name: client?.name ?? "—" },
-    contract: { number: c.number },
+    contract: { number: c.number, title: c.title ?? null },
     addendum: { number: a.number, title: a.title, description: a.description, extra_days: a.extra_days, status: a.status, created_at: a.created_at, accepted_at: a.accepted_at, accepted_name: a.accepted_name, accepted_signature: a.accepted_signature, amount: Number(a.amount), vat_percent: Number(a.vat_percent), vat: Number(a.vat), total: Number(a.total) },
   };
 }

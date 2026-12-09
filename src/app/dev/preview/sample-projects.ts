@@ -8,7 +8,7 @@ import { SAMPLE_PORTAL } from "./sample-contracts";
 const ph = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="${c}"/></svg>`)}`;
 
 export const SAMPLE_PROJECTS: ProjectListItem[] = [
-  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن", service: "gypsum", start_date: "2026-11-21", duration_days: 14, progress: 52, stage: "تركيب الألواح", stageStatus: "in_progress", lastVisit: "2026-11-22T07:30:00Z", newNotes: 1, done: false, site: { lat: 24.8031, lng: 46.6105 }, clientNumber: "CL-2026-001", late: false },
+  { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن", title: "مجلس السهلي", service: "gypsum", start_date: "2026-11-21", duration_days: 14, progress: 52, stage: "تركيب الألواح", stageStatus: "in_progress", lastVisit: "2026-11-22T07:30:00Z", newNotes: 1, done: false, site: { lat: 24.8031, lng: 46.6105 }, clientNumber: "CL-2026-001", late: false },
   { id: "k3", number: "C-2026-006", client: "أبو خالد الشهري", service: "interior", start_date: "2026-11-02", duration_days: 12, progress: 70, stage: "الدهان النهائي", stageStatus: "in_progress", lastVisit: "2026-11-20T07:00:00Z", newNotes: 0, done: false, site: { lat: 24.7745, lng: 46.7383 }, clientNumber: "CL-2026-004", late: true },
   { id: "k4", number: "C-2026-007", client: "مؤسسة الريان", service: "gypsum", start_date: "2026-11-24", duration_days: 20, progress: 5, stage: "تجهيز الموقع", stageStatus: "in_progress", lastVisit: null, newNotes: 0, done: false, site: null, clientNumber: "CL-2026-005", late: false },
   { id: "k2", number: "C-2026-005", client: "فيلا الياسمين", service: "exterior", start_date: "2026-11-01", duration_days: 10, progress: 100, stage: null, stageStatus: null, lastVisit: "2026-11-12T08:10:00Z", newNotes: 0, done: true },
@@ -37,7 +37,7 @@ export const SAMPLE_MEASUREMENTS: Measurement[] = [
 ];
 
 export const SAMPLE_PROJECT: ProjectDetail = {
-  contract: { id: "k0", number: "C-2026-003", service: "gypsum", start_date: "2026-11-21", duration_days: 14, warranty_months: 6, accepted_at: "2026-11-19T10:00:00Z" },
+  contract: { id: "k0", number: "C-2026-003", service: "gypsum", start_date: "2026-11-21", duration_days: 14, warranty_months: 6, accepted_at: "2026-11-19T10:00:00Z", title: "مجلس السهلي" },
   client: { name: "شركة البناء المتقن", phone: "966551234567", city: "الرياض", district: "الملقا", number: "CL-2026-001", location_url: "https://www.google.com/maps/place/x/@24.8031,46.6105,17z" },
   site: { lat: 24.8031, lng: 46.6105 },
   siteOwn: false,
@@ -56,8 +56,11 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   stages: [
     stage(1, "تجهيز الموقع وتحديد المناسيب", "confirmed", 100, { confirmed_at: "2026-11-21T15:00:00Z", confirmed_name: "م. خالد", report: "تم تجهيز الموقع وتحديد المناسيب في جميع الغرف." }),
     stage(2, "تركيب الهيكل المعدني", "awaiting_client", 100, { report: "اكتمل تركيب الهيكل المعدني للأسقف في الدور الأرضي والأول وفق المخطط.", sent_at: "2026-11-22T12:00:00Z", deemed_at: "2026-11-25T12:00:00Z" }),
+    // a progress report sent on a stage still under way (owner, Dec 2026): shown on the client's page, no handover
     stage(3, "تركيب الألواح", "in_progress", 60, {
       payment_event: "board_closing",
+      report: "تم تقفيل ألواح الصالة والمجلس، وبلغت نسبة إنجاز المرحلة 60%. وسيستكمل الفريق تقفيل الغرف العلوية وفق الجدول الزمني المعتمد.",
+      report_sent_at: "2026-11-22T13:05:00Z",
       updates: [{ id: "u1", progress: 60, note: "تم تقفيل ألواح الصالة والمجلس، والغرف العلوية بكرة.", photos: [{ path: "a", url: ph("#c9bfae") }, { path: "b", url: ph("#9aa79f") }], created_at: "2026-11-22T13:00:00Z", visible: true }],
     }),
     stage(4, "معالجة الفواصل والمعجون", "pending", 0),
@@ -86,7 +89,7 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   subcontractors: [{ number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", scope: "تركيب أسقف الدور الأرضي", agreed: 6000, earned: 4200, paid: 1800 }],
   addenda: [{ number: "AD-2026-001", title: "بيت إنارة إضافي في المجلس", total: 1800, payment_status: "requested", extra_days: 3 }],
   dates: { start: "2026-11-21", delivery: "2026-12-07", extraDays: 3, warrantyEnd: null },
-  cost: { estimated: 8100, materials: 5200, actual: 6420, reward: { id: "k1", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 2300, status: "due", voucher: null, canOpenPartners: true, canOpenVoucher: true } },
+  cost: { estimated: 8100, materials: 5200, actual: 6420, revenue: 18400, reward: { id: "k1", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 2300, status: "due", voucher: null, canOpenPartners: true, canOpenVoucher: true } },
   bookTeam: "t1",
   openMaintenance: 0,
   canSchedule: true,
@@ -106,7 +109,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   execution: {
     stages: SAMPLE_PROJECT.stages.map((s) => ({
       id: s.id, seq: s.seq, name: s.name, status: s.status, progress: s.progress, is_final: s.is_final,
-      report: s.status === "awaiting_client" || s.status === "confirmed" ? s.report : null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name,
+      report: s.status === "awaiting_client" || s.status === "confirmed" || s.report_sent_at ? s.report : null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name,
       photos: s.updates.flatMap((u) => u.photos.map((p) => p.url!)),
     })),
     notes: [{ id: "n1", body: "نبي فتحة التكييف في المجلس أكبر شوي لو سمحتوا.", photos: [], status: "resolved", reply: "أكيد، تم توسيعها اليوم.", stage_id: "s3", created_at: "2026-11-22T16:00:00Z" }],
@@ -146,5 +149,5 @@ export const SAMPLE_CREDIT_NOTE: CreditNoteDoc = {
   number: "CN-2026-001", kind: "tax", issue_date: "2026-11-24", description: "MS-2026-003 — تسوية الأمتار",
   seller: { name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت للمقاولات", cr_number: "1010123456", vat_number: "310123456700003", city: "الرياض" },
   buyer: { name: "شركة البناء المتقن", city: "الرياض", district: "الملقا" },
-  subtotal: 450, vat_percent: 15, vat: 67.5, total: 517.5, invoice: "INV-2026-009", contract: "C-2026-003",
+  subtotal: 450, vat_percent: 15, vat: 67.5, total: 517.5, invoice: "INV-2026-009", contract: "C-2026-003", project: "مجلس السهلي",
 };

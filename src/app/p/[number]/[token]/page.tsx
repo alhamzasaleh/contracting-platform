@@ -5,16 +5,31 @@ import { PortalView } from "@/components/portal/portal-view";
 import { loadPortal } from "@/lib/portal";
 import { QuoteStageView } from "@/components/portal/quote-stage";
 import { PortalSeen } from "@/components/portal/portal-seen";
+import { ProjectsListView } from "@/components/portal/client-page";
+import { opensProjectList } from "@/lib/client-page-shared";
 import { acceptAddendumPortal, acceptPortal, answerMeasurementPortal, acceptQuotePortal, addMaintenancePortal, addNotePortal, confirmMaintenancePortal, confirmStagePortal, readTransferPortal, rejectQuotePortal, requestQuoteChangesPortal, sendTransferPortal } from "../../actions";
 
 // Private link: never indexed, never leaked to other sites through the Referer header.
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-export default async function ClientPage({ params }: { params: Promise<{ number: string; token: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ number: string; token: string }>; searchParams: Promise<{ all?: string }> }) {
   const { number, token } = await params;
+  const { all } = await searchParams;
   const t = await getTranslations("portal");
   const n = decodeURIComponent(number);
   const { data, logoUrl, limited, unavailable, quoteStage } = await loadPortal(n, token);
+  // a link opens its own project; with two or more projects «كل مشاريعك» (?all=1) shows his list
+  // on the same link (owner, Dec 2026) — never on a link shared with someone else
+  const here = quoteStage ?? data;
+  if (here && opensProjectList(here, all)) {
+    return (
+      <>
+        <BrandStyle primary={here.org.brand.primary} accent={here.org.brand.accent} />
+        {/* the list alone isn't «the client opened the quote / contract» — that is stamped when he opens one */}
+        <ProjectsListView org={here.org} clientName={here.client.name} projects={here.projects!} token={token} logoUrl={logoUrl} />
+      </>
+    );
+  }
   // the same link, quote stage (issued from the quote, before the contract is sent)
   if (quoteStage) {
     return (
