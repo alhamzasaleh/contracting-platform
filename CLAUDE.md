@@ -23,6 +23,7 @@ The owner must not be the one who finds bugs or disconnected pages. Before telli
 3. **Verify before claiming.** Never say "done" or "fixed" without fresh evidence from this session: `npm run check` passes (lint + types + unit + DB), and the affected screens open on `/dev/preview` at phone and desktop width. If something could not be run, say so.
 4. **Two independent reviews before reporting.** After the work and its tests pass, run both project agents in parallel on the change: `bug-hunter` (correctness, money, security) and `integration-reviewer` (pages, links, permissions, triggers, documents, client page and Qoyod all connected). Give them the scope (files/feature), not your conclusions. Fix every confirmed finding (with a test), re-run `npm run check`, and only then report to the owner — briefly, in Arabic, including anything left open.
 5. **Think in the whole product.** A feature is not done until every place that should reflect it does: navigation, related pages linking both ways, permissions at every layer, notifications, print/PDF, client page, WhatsApp texts, preview page, both languages. `tests/unit/routes.test.ts` fails on any link to a page that doesn't exist.
+6. **UI/UX review by «سارة».** The project agent `sara` is the owner's independent UI/UX critic. Run her when the owner asks for سارة or for a design / user-experience review, and before he approves a new design or a change to how pages look or are arranged. Give her the scope (design file or pages), not your conclusions, and show the owner her report.
 
 ---
 
