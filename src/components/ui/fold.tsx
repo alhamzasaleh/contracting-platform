@@ -4,15 +4,16 @@ import { cn } from "@/lib/utils";
 
 /**
  * A section folded under a summary line (owner, Dec 2026: the project file's tabs showed every card at once).
- * Not folded = its children as they are. Nothing inside, or a count of 0 → nothing. `hideTitle` hides the inner
+ * Not folded = its children as they are. Nothing inside → nothing; folded with a count of 0 → nothing. `hideTitle` hides the inner
  * card's own first title line (the summary already says it).
  */
 export function Fold({ folded, title, count, testId, hideTitle = false, children }: {
   folded: boolean; title: string; count?: number; testId?: string; hideTitle?: boolean; children: React.ReactNode;
 }) {
   const kids = React.Children.toArray(children).filter(Boolean);
-  if (!kids.length || count === 0) return null;
+  if (!kids.length) return null;
   if (!folded) return <>{kids}</>;
+  if (count === 0) return null;
   return (
     <details className="group rounded-3xl border border-border bg-surface" data-testid={testId}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-5 text-[15px] font-bold [&::-webkit-details-marker]:hidden">

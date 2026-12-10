@@ -589,7 +589,7 @@ export function ContractView({
           {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
           {/* in the project file the ready messages and the money documents sit folded under the payments */}
           <Fold folded={part === "payments"} title={tpf("messages_title")} testId="fold-messages">
-            {(c.status === "accepted" || c.status === "sent") && !!client.phone && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
+            {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
           </Fold>
           <Fold
             folded={part === "payments"}

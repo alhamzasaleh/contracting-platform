@@ -129,7 +129,9 @@ test("the top sections stack: each next one slides up over the one before; the r
   await expect(page.locator("#book")).toHaveCSS("z-index", "1");
   // a link to a section still lands on it, right under the header
   await page.evaluate(() => document.getElementById("book")!.scrollIntoView());
-  await expect.poll(async () => Math.round((await page.locator("#book").boundingBox())!.y)).toBe(57);
+  // (the header is 57 px with a mouse, taller on touch screens where its buttons are finger-sized)
+  const header = Math.round((await page.locator("header").first().boundingBox())!.height);
+  await expect.poll(async () => Math.round((await page.locator("#book").boundingBox())!.y)).toBe(header);
   // from far below, the «services» link brings the services back (not just a few pixels)
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="#services"]')!.click());

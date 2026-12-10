@@ -62,9 +62,11 @@ export function projectGroup(p: Pick<ProjectListItem, "status" | "done">): Exclu
   return p.done ? "warranty" : "running";
 }
 
+const westernDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+
 /** The projects list's search: client, project name or number, Arabic spellings folded (أ/ا, ة/ه…). */
 export function matchesProject(p: { client: string; title?: string | null; number: string }, q: string) {
-  const query = foldCity(q);
+  const query = foldCity(westernDigits(q));
   return !query || foldCity([p.client, p.title ?? "", p.number].join(" ")).includes(query);
 }
 
@@ -395,7 +397,7 @@ export function ProjectView({
 
         <aside className="grid content-start gap-5">
           {/* client notes — folded in the project file while none waits for an answer */}
-          <Fold folded={part === "execution" && newNotes === 0} title={t("clientNotes")} count={data.notes.length} hideTitle testId="fold-notes">
+          <Fold folded={part === "execution" && newNotes === 0 && data.notes.length > 0} title={t("clientNotes")} count={data.notes.length} hideTitle testId="fold-notes">
           <section id="client-notes" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
             <p className="flex items-center gap-2 text-[15px] font-bold">
               <MessageSquare className="size-4" /> {t("clientNotes")}
@@ -409,8 +411,9 @@ export function ProjectView({
           </section>
           </Fold>
 
-          {/* visits — folded in the project file (the check-in card is at the top of the tab) */}
-          <Fold folded={part === "execution"} title={t("visits")} count={data.visits.length || undefined} hideTitle testId="fold-visits">
+          {/* visits — folded in the project file (the check-in card is at the top of the tab); open while the
+              project has no site, since setting it (needed for a check-in) lives here */}
+          <Fold folded={part === "execution" && !!site} title={t("visits")} count={data.visits.length || undefined} hideTitle testId="fold-visits">
           <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
             <p className="text-[15px] font-bold">{t("visits")}</p>
             {/* the site, the check-ins around it and the 300 m ring (owner, Nov 2026) */}

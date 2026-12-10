@@ -372,6 +372,8 @@ export async function loadInventory(session: SessionContext): Promise<InventoryD
 }
 
 export type ProjectCost = ProjectRef & {
+  /** the final stage confirmed (loaded with the revenue): before it the profit line says «الفرق حتى الآن» */
+  handedOver?: boolean;
   estimated: number | null; materials: number; expenses: number; subcontractors: number; petty: number; pending: number;
   /** materials + expenses + petty cash — what the material estimate is compared with (overrun alerts too) */
   materialsActual: number;
@@ -468,12 +470,21 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
   // the VAT and additional works come from the quote version / addenda (quotes.view): without them the
   // value would include VAT — no profit line rather than a wrong one
   const revenue = opts.revenue && can(session, "finance.view") && can(session, "quotes.view") ? await loadRevenue(supabase, orgId, contractsP) : null;
+  // handed over = the final stage confirmed by the client: before it the costs are still coming in (ProfitLine running)
+  const handed = revenue
+    ? await contractsP.then(async ({ data: list }) => {
+        if (!list?.length) return new Set<string>();
+        const { data, error } = await supabase.from("project_stages").select("contract_id").in("contract_id", list.map((c) => c.id)).eq("is_final", true).eq("status", "confirmed");
+        if (error) throw error;
+        return new Set((data ?? []).map((s) => s.contract_id));
+      })
+    : null;
   const vatRecovered = new Map(((vatRows ?? []) as { contract_id: string; amount: number }[]).map((v) => [v.contract_id, Number(v.amount)]));
   return projectCostRows({
     contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: subWork ?? [], agreements: subAgreements ?? [],
     petty: petty ?? [], repairs: repairs ?? [], labour: labourRows ?? null, expenseLines: expenseLines ?? [], estimates, vatRegistered: !!session.organization.vat_number, vatRecovered,
     commissions: rewards ?? [],
-  }).map((r) => (revenue ? { ...r, revenue: revenue.get(r.id) ?? null } : r));
+  }).map((r) => (revenue ? { ...r, revenue: revenue.get(r.id) ?? null, handedOver: !!handed?.has(r.id) } : r));
 }
 
 /** Revenue before VAT of the accepted contracts (projectRevenue — the same figures as /reports). */

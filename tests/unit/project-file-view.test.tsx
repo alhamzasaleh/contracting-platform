@@ -111,3 +111,17 @@ describe("project file, batch 4 review", () => {
     expect(render(<ProjectFile today="2026-11-30" contract={contractSide(withVat)} />)).toContain("شامل الضريبة");
   });
 });
+
+describe("project file, integration review", () => {
+  it("site visits stay open while the project has no site (setting it lives there, a check-in needs it)", () => {
+    const noSite = render(<ProjectFile today="2026-11-30" tab="execution" project={projectSide({ ...SAMPLE_PROJECT, site: null })} />);
+    expect(noSite).not.toContain('data-testid="fold-visits"');
+    const withSite = render(<ProjectFile today="2026-11-30" tab="execution" project={projectSide(SAMPLE_PROJECT)} />);
+    expect(SAMPLE_PROJECT.site).toBeTruthy();
+    expect(withSite).toContain('data-testid="fold-visits"');
+  });
+  it("with no client notes the card still says so (never folded away to nothing)", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="execution" project={projectSide({ ...SAMPLE_PROJECT, notes: [] })} />);
+    expect(html).toContain('id="client-notes"');
+  });
+});

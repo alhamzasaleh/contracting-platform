@@ -57,6 +57,9 @@ describe("projects list search (Sara, Dec 2026)", () => {
     expect(matchesProject(p, "2026-004")).toBe(true);
     expect(matchesProject(p, "C-2026-005")).toBe(false);
     expect(matchesProject(p, "  ")).toBe(true);
+    // an Arabic keyboard on the iPad types ٢٠٢٦
+    expect(matchesProject(p, "٢٠٢٦-٠٠٤")).toBe(true);
+    expect(matchesProject(p, "۲۰۲۶")).toBe(true);
   });
   it("the search box shows once the list is long", () => {
     const many = Array.from({ length: 7 }, (_, i) => ({ ...base, id: `p${i}`, number: `C-2026-0${10 + i}` }));
