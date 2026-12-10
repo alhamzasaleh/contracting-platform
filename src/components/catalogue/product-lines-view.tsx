@@ -384,7 +384,7 @@ export function ProductLinesView({
         open
         onOpenChange={(v) => !v && setPackFor(null)}
         title={t("addPack")}
-        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")}`}
+        description={`${line.name} · ${[brandName(brand), ...specText(brand)].join(" · ")}`}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -423,7 +423,7 @@ export function ProductLinesView({
         open
         onOpenChange={(v) => !v && setPriceFor(null)}
         title={t("newPrice")}
-        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")} · ${pack.label ?? `${qn(pack.size)} ${unitLabel(line.unit)}`}`}
+        description={`${line.name} · ${[brandName(brand), ...specText(brand)].join(" · ")} · ${pack.label ?? `${qn(pack.size)} ${unitLabel(line.unit)}`}`}
         pending={pending}
         onSubmit={(fd) =>
           run(

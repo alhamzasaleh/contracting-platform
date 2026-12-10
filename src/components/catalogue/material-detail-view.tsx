@@ -103,7 +103,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
         open
         onOpenChange={(v) => !v && (setAdding(null), setErrors({}))}
         title={t("addSupplierPrice")}
-        description={`${line.name} — ${[brandName(brand), ...specText(brand)].join(" · ")} · ${packLabel(pack)}`}
+        description={`${line.name} · ${[brandName(brand), ...specText(brand)].join(" · ")} · ${packLabel(pack)}`}
         pending={pending}
         onSubmit={(fd) =>
           run(
@@ -213,7 +213,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex min-w-0 flex-wrap items-center gap-2">
               {brandName(b)}
-              {/* its option (one material, its thicknesses underneath — owner, Dec 2026) */}
+              {/* its option (one material, its thicknesses underneath · owner, Dec 2026) */}
               {specText(b).map((x) => (
                 <Badge key={x} tone="primary" data-testid="material-option">
                   {x}

@@ -352,7 +352,7 @@ export function PricingView({
                 {t(`slot_${slot.key}`)}
               </span>
               <Chips
-                label={`${t(`step_${s.key}`)} — ${t(`slot_${slot.key}`)}`}
+                label={`${t(`step_${s.key}`)} · ${t(`slot_${slot.key}`)}`}
                 value={v}
                 options={Array.from({ length: slot.max + 1 }, (_, i) => i)}
                 render={(n) => (n === 0 ? t("none") : t("coats", { n }))}
@@ -558,7 +558,7 @@ export function PricingView({
           />
         )}
 
-        {/* 1 — quantities (from the survey in a quote) */}
+        {/* 1 · quantities (from the survey in a quote) */}
         {quote ? (
           quote.quantitiesPanel
         ) : (
@@ -598,7 +598,7 @@ export function PricingView({
           </section>
         )}
 
-        {/* 2 — method / options as buttons */}
+        {/* 2 · method / options as buttons */}
         <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
           <p className="text-[14px] font-bold">{t("options")}</p>
           <Chips
@@ -723,7 +723,7 @@ export function PricingView({
           )}
         </section>
 
-        {/* 3 — steps: product, brand, coats */}
+        {/* 3 · steps: product, brand, coats */}
         <section className="overflow-hidden rounded-2xl border border-border bg-surface">
           <p className="border-b border-border px-4 py-3 text-[14px] font-bold">
             {t("steps")}
@@ -904,7 +904,7 @@ export function PricingView({
 
         <div className="@container overflow-hidden rounded-2xl border border-border bg-surface">
           {/* narrow box (phone, or the results column next to the form on a desktop): one block per
-              work type — five columns don't fit and the last ones (price per m², total) would be cut off */}
+              work type · five columns don't fit and the last ones (price per m², total) would be cut off */}
           <ul className="divide-y divide-border @xl:hidden">
             {price.byWorkType.map((w) => (
               <li key={w.workType} className="grid gap-2 px-4 py-3">
@@ -978,7 +978,7 @@ export function PricingView({
         {quote?.commission && quote.commission.percent > 0 && (
           <p className="flex flex-wrap justify-between gap-2 rounded-2xl border border-dashed border-primary/40 px-5 py-3 text-[13px]" data-testid="partner-reward-line">
             <span>{t("partnerReward", { name: quote.commission.name, percent: fmt.number(quote.commission.percent) })}</span>
-            {/* on the net after the discount — exactly what the version saves */}
+            {/* on the net after the discount · exactly what the version saves */}
             <span className="font-latin font-bold tabular-nums">{fmt.money(commissionOnNet(price.subtotal, quote.commission.discountPercent, quote.commission.percent))}</span>
             <span className="w-full text-[12px] text-muted-foreground">{t("partnerRewardHint")}</span>
           </p>

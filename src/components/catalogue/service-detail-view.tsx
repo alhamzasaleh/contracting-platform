@@ -451,7 +451,7 @@ export function ServiceDetailView({
                         .map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.name_ar}
-                            {m.brand ? ` — ${m.brand}` : ""} ({t(`units.${m.unit}`)})
+                            {m.brand ? ` · ${m.brand}` : ""} ({t(`units.${m.unit}`)})
                           </option>
                         ))}
                     </NativeSelect>

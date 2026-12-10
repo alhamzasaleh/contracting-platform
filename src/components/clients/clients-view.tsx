@@ -339,7 +339,7 @@ export function ClientDetailView({
           <p className="font-latin text-[12px] text-muted-foreground"><bdi dir="ltr" className="whitespace-nowrap">{client.number}</bdi></p>
           <h2 className="text-[22px] font-bold">{client.name}</h2>
           <p className="flex flex-wrap gap-x-3 text-[14px] text-muted-foreground">
-            {client.city && <span>{[client.city, client.district].filter(Boolean).join(" — ")}</span>}
+            {client.city && <span>{[client.city, client.district].filter(Boolean).join(" · ")}</span>}
             {client.phone && <span className="ltr-inline font-latin">{displayPhone(client.phone)}</span>}
             {client.id_number && <span>{t("idShown", { n: client.id_number })}</span>}
           </p>

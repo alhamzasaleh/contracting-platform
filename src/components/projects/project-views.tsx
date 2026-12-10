@@ -234,7 +234,7 @@ export function ProjectView({
   const cur = workingStage(data.stages);
   const [open, setOpen] = React.useState<string | null>(cur?.id ?? null);
   const site = data.site ?? null;
-  const placeText = (data.place ? [data.place.city, data.place.district] : [data.client.city, data.client.district]).filter(Boolean).join(" — ");
+  const placeText = (data.place ? [data.place.city, data.place.district] : [data.client.city, data.client.district]).filter(Boolean).join(" · ");
   const [editSite, setEditSite] = React.useState(false);
   const tm = useTranslations("maps");
   const tms = useTranslations("measure");
@@ -396,7 +396,7 @@ export function ProjectView({
         </section>
 
         <aside className="grid content-start gap-5">
-          {/* client notes — folded in the project file while none waits for an answer */}
+          {/* client notes · folded in the project file while none waits for an answer */}
           <Fold folded={part === "execution" && newNotes === 0 && data.notes.length > 0} title={t("clientNotes")} count={data.notes.length} hideTitle testId="fold-notes">
           <section id="client-notes" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
             <p className="flex items-center gap-2 text-[15px] font-bold">
@@ -411,7 +411,7 @@ export function ProjectView({
           </section>
           </Fold>
 
-          {/* visits — folded in the project file (the check-in card is at the top of the tab); open while the
+          {/* visits · folded in the project file (the check-in card is at the top of the tab); open while the
               project has no site, since setting it (needed for a check-in) lives here */}
           <Fold folded={part === "execution" && !!site} title={t("visits")} count={data.visits.length || undefined} hideTitle testId="fold-visits">
           <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
@@ -1051,7 +1051,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                 <Button variant={visible && note.trim() ? "secondary" : "primary"} loading={pending} disabled={uploading} onClick={() => save("none")}>
                   <Check /> {t("saveUpdate")}
                 </Button>
-                {/* a report on a stage still under way — never a handover */}
+                {/* a report on a stage still under way · never a handover */}
                 {visible && !sentToClient && progress < 100 && (
                   <Button data-testid="send-report" variant={note.trim() ? "primary" : "secondary"} loading={pending} disabled={uploading || !note.trim()} onClick={() => save("update")}>
                     <Send /> {t("sendReport")}

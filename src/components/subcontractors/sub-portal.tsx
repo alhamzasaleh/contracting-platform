@@ -45,7 +45,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
               const agreed = g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0);
               const earned = g.work.reduce((a, w) => a + w.amount, 0);
               const paid = g.payments.reduce((a, p) => a + p.amount, 0);
-              const place = [g.district, g.city].filter(Boolean).join(" — ");
+              const place = [g.district, g.city].filter(Boolean).join(" · ");
               return (
                 <li key={g.id} className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="sub-item">
                   <div className="flex flex-wrap items-center justify-between gap-2">

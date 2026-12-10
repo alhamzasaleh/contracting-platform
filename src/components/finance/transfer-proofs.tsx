@@ -111,7 +111,7 @@ export function TransferProofs({
                   <Check /> {t("confirm")}
                 </Button>
               )}
-              {/* recorded by hand already (fully or partly): close it — never record the same transfer twice */}
+              {/* recorded by hand already (fully or partly): close it · never record the same transfer twice */}
               <Button size="sm" variant={left > 0.005 ? "secondary" : "primary"} loading={pending} onClick={() => run(actions?.confirm && (() => actions.confirm!({ id: p.id, record: false })))} data-testid="transfer-close">
                 <Check /> {t("close")}
               </Button>

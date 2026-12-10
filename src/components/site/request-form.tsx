@@ -191,7 +191,7 @@ export function RequestForm({
         </span>
         <h3 className="text-2xl font-extrabold">{t("sentTitle")}</h3>
         <p className="text-[17px] font-semibold">
-          {dayLabel(sent.date, { weekday: "long", day: "numeric", month: "long" })} — {clock(sent.time)}
+          {dayLabel(sent.date, { weekday: "long", day: "numeric", month: "long" })} · {clock(sent.time)}
         </p>
         <p className="max-w-md text-[15px] leading-relaxed text-muted-foreground">
           {t("sentBody")}

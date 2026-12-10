@@ -127,3 +127,32 @@ describe("project file, integration review", () => {
     expect(html).toContain('id="client-notes"');
   });
 });
+
+/** Batch 5 (Sara, Dec 2026): the payments tab as designed — one line per payment, one button by its state. */
+describe("project file, batch 5 payments", () => {
+  const pay = () => render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+  const row = (html: string, seq: string) => { const i = html.indexOf(`data-testid="pay-row-${seq}"`); return html.slice(i, html.indexOf("</li>", i)); };
+  it("one line per payment, with one clay button in the list", () => {
+    const html = pay();
+    const list = html.slice(html.indexOf('data-testid="payments-compact"'), html.indexOf("</ul>", html.indexOf('data-testid="payments-compact"')));
+    expect(list.match(/bg-primary /g)?.length).toBe(1);
+    expect([...html.matchAll(/data-testid="pay-row-/g)].length).toBeGreaterThanOrEqual(5);
+  });
+  it("a payment with a receipt waiting says «review the receipt», a payment not asked for can't be recorded from its line", () => {
+    const html = pay();
+    expect(row(html, "1")).toContain('data-testid="review-proof"');
+    expect(row(html, "3")).not.toContain("تسجيل استلام");
+    // an early payment stays possible, from the line's «⋯» only
+    expect(row(html, "3")).toContain('aria-label="خيارات الدفعة"');
+  });
+  it("an accepted addendum is paid from its payment line only, never twice", () => {
+    const html = pay();
+    expect(html).not.toContain("تم الدفع");
+    expect(row(html, "1000")).toContain("تسجيل استلام");
+  });
+  it("lines never carry a long dash, the measurement card doesn't repeat the value", () => {
+    const html = pay();
+    expect(html.slice(html.indexOf('data-testid="payments-compact"'))).not.toMatch(/ — /);
+    expect(html).not.toContain("قيمة العقد بعد تسوية الأمتار");
+  });
+});

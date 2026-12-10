@@ -19,7 +19,7 @@ export function ReceiptsList({ items, hrefFor, newTab, title, hint, id = "receip
               <span className="flex min-w-0 items-center gap-2">
                 <ReceiptText className="size-4 shrink-0 text-primary" />
                 <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.number}</bdi>
-                <span className="truncate text-muted-foreground">· {r.label}</span>
+                <span className="truncate text-muted-foreground">· {r.label.replaceAll(" — ", " · ")}</span>
               </span>
               <span className="flex items-center gap-3">
                 <span className="text-[12px] text-muted-foreground">{fmt.date(r.paid_on)}</span>

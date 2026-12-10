@@ -217,7 +217,7 @@ export function addendumPaymentRows(addenda: readonly { id: string; number: stri
     .map((a, i) => ({
       seq: 1000 + i,
       id: `ad:${a.id}`,
-      label: `${a.number} — ${a.title}`,
+      label: `${a.number} · ${a.title}`,
       amount: a.total,
       status: a.payment_status,
       paid_amount: a.payment_status === "paid" && !(a.paid_amount ?? 0) ? a.total : (a.paid_amount ?? 0),

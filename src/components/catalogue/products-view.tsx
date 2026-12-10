@@ -268,7 +268,7 @@ export function ProductsView({
           )
         }
       >
-        {/* 1 — what is it? Everything below depends on this. */}
+        {/* 1 · what is it? Everything below depends on this. */}
         <Field id="pr-cat" label={t("engine.whatProduct")}>
           <NativeSelect
             name="category"
@@ -360,7 +360,7 @@ export function ProductsView({
           </Field>
         </div>
 
-        {/* 2 — only the numbers this kind of product needs */}
+        {/* 2 · only the numbers this kind of product needs */}
         <fieldset className="grid gap-4 rounded-2xl bg-surface-sunken/70 p-4">
           <legend className="sr-only">{t("engine.howCalculated")}</legend>
           <p className="text-[13px] text-muted-foreground">
@@ -489,7 +489,7 @@ export function ProductsView({
           </div>
         )}
 
-        {/* 3 — rarely needed */}
+        {/* 3 · rarely needed */}
         <details className="group rounded-2xl border border-border px-4 py-3">
           <summary className="flex cursor-pointer list-none items-center justify-between text-[14px] font-bold">
             {t("engine.moreOptions")}

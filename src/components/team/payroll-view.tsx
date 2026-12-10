@@ -43,7 +43,7 @@ export function PayrollView({ data, today, actions, base = "" }: { data: Payroll
             {data.expiring.map((d) => (
               <li key={`${d.employee_id}-${d.kind}`} className="flex flex-wrap justify-between gap-2">
                 <span>
-                  {d.name} — {t(`doc_${d.kind}`)}
+                  {d.name} · {t(`doc_${d.kind}`)}
                 </span>
                 <span className={cn("font-bold", d.level === "expired" || d.level === "7" ? "text-danger" : "")}>
                   {d.days < 0 ? t("expiredAgo", { n: -d.days }) : t("expiresIn", { n: d.days })} · {fmt.date(d.date)}

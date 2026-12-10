@@ -243,7 +243,7 @@ export function SurveyAiDraft({
                             key={k}
                             inputMode="decimal"
                             dir="ltr"
-                            aria-label={`${r.name} — ${t(`ai_${k}`)}`}
+                            aria-label={`${r.name} · ${t(`ai_${k}`)}`}
                             placeholder={t(`ai_${k}`)}
                             defaultValue={r[k] ?? ""}
                             onChange={setNum(i, k)}

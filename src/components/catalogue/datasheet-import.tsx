@@ -81,7 +81,7 @@ export function DatasheetImport({ read, onUse, sample }: { read?: (fd: FormData)
             ) : (
               <>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14px]">
-                  {row(t("dsName"), [draft.brand, draft.product_name].filter(Boolean).join(" — "))}
+                  {row(t("dsName"), [draft.brand, draft.product_name].filter(Boolean).join(" · "))}
                   {row(t("dsCategory"), draft.category ? t(`cat_${draft.category}`) : null)}
                   {row(t("dsCoverage"), draft.coverage_m2_per_unit != null && draft.unit ? t("perUnitLine", { area: fmt.number(draft.coverage_m2_per_unit, 2), unit: t(`unit_${draft.unit}`) }) : null)}
                   {row(t("dsPrinted"), draft.coverage_text)}

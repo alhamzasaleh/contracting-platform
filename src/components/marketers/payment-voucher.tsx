@@ -43,7 +43,7 @@ export function PaymentVoucher({ data }: { data: PaymentVoucherDoc }) {
 
       <dl>
         <Row label={t("paidTo")}>
-          {data.marketer.name} — <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.marketer.number}</bdi>
+          {data.marketer.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.marketer.number}</bdi>
         </Row>
         <Row label={t("for")}>
           {t("forText", { percent: fmt.number(data.contract.percent), client: data.contract.client })}{" "}
@@ -61,7 +61,7 @@ export function PaymentVoucher({ data }: { data: PaymentVoucherDoc }) {
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("payer")}</p>
           <p className="text-[13px]">{org}</p>
-          {data.org.signatory_name && <p className="text-[13px] text-doc-muted">{[data.org.signatory_name, data.org.signatory_title].filter(Boolean).join(" — ")}</p>}
+          {data.org.signatory_name && <p className="text-[13px] text-doc-muted">{[data.org.signatory_name, data.org.signatory_title].filter(Boolean).join(" · ")}</p>}
         </div>
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("receiver")}</p>

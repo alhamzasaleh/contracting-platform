@@ -36,8 +36,8 @@ export function invoiceLine(p: InvoicePayment, x: InvoiceLineTexts): { title: st
   if (p.kind === "measurement") return { title: x.measurement, sub: null, line: x.measurement };
   const d = paymentDue({ label: p.label, due_event: p.due_event }, x.eventName);
   const title = x.payment(p.seq, p.count);
-  const sub = d.event ? [d.name, x.due(x.eventDue(d.event))].filter(Boolean).join(" — ") : d.text;
-  return { title, sub, line: sub ? `${title} — ${sub}` : title };
+  const sub = d.event ? [d.name, x.due(x.eventDue(d.event))].filter(Boolean).join(" · ") : d.text;
+  return { title, sub, line: sub ? `${title} · ${sub}` : title };
 }
 
 /** The Arabic texts (Qoyod's official invoice is written in Arabic whatever the user's language). */

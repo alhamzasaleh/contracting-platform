@@ -301,8 +301,8 @@ test.describe("notifications (design preview)", () => {
   test("preferences: WhatsApp follows in-app", async ({ page }) => {
     await page.goto("/dev/preview/settings/notifications");
     await expect(page.getByText(/إرسال الواتساب يشتغل بعد ربط/)).toBeVisible();
-    const inApp = page.getByRole("switch", { name: "ملاحظات العملاء — داخل التطبيق" });
-    const wa = page.getByRole("switch", { name: "ملاحظات العملاء — واتساب" });
+    const inApp = page.getByRole("switch", { name: "ملاحظات العملاء · داخل التطبيق" });
+    const wa = page.getByRole("switch", { name: "ملاحظات العملاء · واتساب" });
     await wa.click();
     await expect(wa).toBeChecked();
     await inApp.click();
@@ -354,7 +354,7 @@ test.describe("warranty & maintenance (design preview)", () => {
     await expect(page.getByRole("button", { name: "إرسال طلب صيانة" })).toBeDisabled();
     await page.getByPlaceholder("اكتب الملاحظة (المكان والمشكلة)").fill("تسريب بسيط");
     await expect(page.getByRole("button", { name: "إرسال طلب صيانة" })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "تم الإصلاح — أؤكد" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "تم الإصلاح، أؤكد" })).toBeVisible();
   });
 });
 

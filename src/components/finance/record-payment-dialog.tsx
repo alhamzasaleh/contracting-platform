@@ -63,7 +63,7 @@ export function RecordPaymentDialog({
       open
       onOpenChange={(v) => !v && onClose()}
       title={title ?? t("recordPayment")}
-      description={`${description} — ${t("left")} ${fmt.money(outstanding)}`}
+      description={`${description} · ${t("left")} ${fmt.money(outstanding)}`}
       pending={pending}
       onSubmit={() => run((withProof ? proof?.submit : submit) && send, { onSuccess: onClose })}
     >

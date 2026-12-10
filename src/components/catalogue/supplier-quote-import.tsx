@@ -107,7 +107,7 @@ export function SupplierQuoteImport({
   const [newAddress, setNewAddress] = React.useState("");
   const router = useRouter();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
-  const packText = (k: QuotePack) => `${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""}${k.option ? specText(k.option).map((x) => ` · ${x}`).join("") : ""} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
+  const packText = (k: QuotePack) => `${k.line} · ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""}${k.option ? specText(k.option).map((x) => ` · ${x}`).join("") : ""} · ${k.label ?? `${fmt.number(k.size, Number.isInteger(k.size) ? 0 : 2)} ${unitText(k.unit)}`}`;
   // a brand we don't carry yet reads «＋ ماركة جديدة …»; the pack as bought (metric) when the AI read it
   const newPackText = (n: NewPack) =>
     t(n.newBrand ? "sqNewBrand" : "sqNewPack", { line: n.line, brand: n.brand ?? t("genericBrand"), size: n.label ?? `${fmt.number(n.size, Number.isInteger(n.size) ? 0 : 2)} ${unitText(n.unit)}` });

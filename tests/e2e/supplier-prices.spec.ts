@@ -170,7 +170,7 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(sup.getByRole("textbox").nth(1)).toHaveValue("310000000000013");
   // his unified number and address read too (owner, Dec 2026)
   await expect(sup.getByRole("textbox").nth(2)).toHaveValue("7001234567");
-  await expect(sup.getByRole("textbox").nth(3)).toHaveValue("الرياض — حي السلي، طريق الخرج");
+  await expect(sup.getByRole("textbox").nth(3)).toHaveValue("الرياض، حي السلي، طريق الخرج");
   // every line priced from its own total with VAT: no document switch to guess
   await expect(dialog.getByText("الأسعار من إجمالي كل سطر بعد الخصم شامل الضريبة")).toBeVisible();
   const lines = dialog.getByTestId("quote-lines").locator("li");

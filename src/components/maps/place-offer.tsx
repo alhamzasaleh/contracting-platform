@@ -9,7 +9,7 @@ export function PlaceOffer({ offer, onUse }: { offer: Place | null; onUse: (p: P
   if (!offer) return null;
   return (
     <p className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-sunken px-3 py-2 text-[12px]">
-      <span>{t("placeFromMap", { place: [offer.city, offer.district].filter(Boolean).join(" — ") })}</span>
+      <span>{t("placeFromMap", { place: [offer.city, offer.district].filter(Boolean).join(" · ") })}</span>
       <Button type="button" size="sm" variant="ghost" onClick={() => onUse(offer)}>
         {t("usePlace")}
       </Button>

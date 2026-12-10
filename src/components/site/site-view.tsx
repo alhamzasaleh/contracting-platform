@@ -179,7 +179,7 @@ export function SiteView({
           </div>
         </section>
 
-        {/* Why us — what a Saudi homeowner weighs before he lets anyone into his house */}
+        {/* Why us · what a Saudi homeowner weighs before he lets anyone into his house */}
         <section data-stack data-layer className="flex min-h-[calc(100svh-var(--site-header,57px))] max-md:min-h-[calc(100svh-var(--site-header,57px)-var(--site-bar,5rem))] flex-col justify-center bg-background py-14 sm:py-24">
           <div data-reveal className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <p className="text-[13px] font-bold tracking-wide text-primary">{t("whyEyebrow", { name })}</p>

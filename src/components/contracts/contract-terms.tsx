@@ -68,7 +68,7 @@ export function usePaymentDue() {
     const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"));
     const dueText = d.event ? t(`due_${d.event}`) : d.text;
     // one line for lists and messages: «الأولى — عند استلام مرحلة …», or just when it's due
-    return { ...d, dueText, line: (d.name && dueText ? `${d.name} — ${dueText}` : (dueText ?? p.label)) as string };
+    return { ...d, dueText, line: (d.name && dueText ? `${d.name} · ${dueText}` : (dueText ?? p.label)) as string };
   };
 }
 
@@ -97,7 +97,7 @@ export function ContractTerms({ data, org, client, terms, project }: { data: Con
   // the project's place: its survey's own site, else the client's address
   // (a survey site without names: no place line — never the client's house by mistake)
   const ownSite = client.site_own ?? !!(client.site_city || client.site_district);
-  const location = (ownSite ? [client.site_city, client.site_district] : [client.city, client.district]).filter(Boolean).join(" — ");
+  const location = (ownSite ? [client.site_city, client.site_district] : [client.city, client.district]).filter(Boolean).join(" · ");
 
   // numbered clauses, built in order so the numbering always matches; the owner's
   // edits (hide / rename / replace text / extra clauses) come from `terms`

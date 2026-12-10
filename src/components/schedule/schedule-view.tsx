@@ -506,7 +506,7 @@ function EntryDialog({ data, today, base, initial, onClose, actions }: { data: S
               const p = c.contract_id ? projectOf.get(c.contract_id) : undefined;
               return (
                 <li key={c.id}>
-                  {p ? `${p.client} · ${ltr(p.number)}` : c.title || t(`kind_${c.kind ?? "other"}`)} — {fmt.dayMonth(c.start)} → {fmt.dayMonth(c.end)}
+                  {p ? `${p.client} · ${ltr(p.number)}` : c.title || t(`kind_${c.kind ?? "other"}`)} · {fmt.dayMonth(c.start)} → {fmt.dayMonth(c.end)}
                 </li>
               );
             })}

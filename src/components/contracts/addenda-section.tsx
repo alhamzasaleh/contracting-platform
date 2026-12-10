@@ -43,7 +43,11 @@ const riyadhToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "As
 
 
 /** §3.8 additional works on a contract: draft → owner approval → client page → accepted. */
-export function AddendaSection({ detail, actions, recordProof, base = "" }: { detail: ContractDetail; actions?: AddendaActions; recordProof?: (fd: FormData) => Promise<ActionResult>; base?: string }) {
+export function AddendaSection({ detail, actions, recordProof, base = "", payInList = false }: {
+  detail: ContractDetail; actions?: AddendaActions; recordProof?: (fd: FormData) => Promise<ActionResult>; base?: string;
+  /** the project file: an accepted addendum's money is recorded from its row in the payments list, not here too */
+  payInList?: boolean;
+}) {
   const t = useTranslations("addenda");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -117,7 +121,7 @@ export function AddendaSection({ detail, actions, recordProof, base = "" }: { de
                     <Send /> {t("send")}
                   </Button>
                 )}
-                {a.status === "accepted" && a.payment_status === "requested" && detail.canFinance && actions && (
+                {!payInList && a.status === "accepted" && a.payment_status === "requested" && detail.canFinance && actions && (
                   <Button size="sm" variant="soft" disabled={pending} onClick={() => setPaying(a)}>
                     <Check /> {t("markPaid")}
                   </Button>
@@ -139,7 +143,7 @@ export function AddendaSection({ detail, actions, recordProof, base = "" }: { de
       )}
       {paying && (
         <RecordPaymentDialog
-          description={`${paying.number} — ${paying.title}`}
+          description={`${paying.number} · ${paying.title}`}
           outstanding={Math.max(0, Math.round((paying.total - (paying.paid_amount ?? 0)) * 100) / 100)}
           today={riyadhToday()}
           onClose={() => setPaying(null)}

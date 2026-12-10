@@ -282,7 +282,7 @@ export function MaterialsView({
         <FormDialog
           open
           onOpenChange={(v) => !v && setPricing(null)}
-          title={`${t("catalogue.updatePrice")} — ${pricing.name_ar}`}
+          title={`${t("catalogue.updatePrice")} · ${pricing.name_ar}`}
           description={t("catalogue.priceHint")}
           pending={pending}
           onSubmit={(fd) =>
@@ -324,7 +324,7 @@ export function MaterialsView({
         <FormDialog
           open
           onOpenChange={(v) => !v && setHistory(null)}
-          title={`${t("catalogue.priceHistory")} — ${history.name_ar}`}
+          title={`${t("catalogue.priceHistory")} · ${history.name_ar}`}
           onSubmit={() => setHistory(null)}
           submitLabel={t("common.close")}
         >

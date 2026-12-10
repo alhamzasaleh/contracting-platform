@@ -56,7 +56,7 @@ export function SupplierDetailView({
   const specText = useSpecText();
   // an option of the material (0.4 / 0.5 mm…) is named, so the supplier is asked for the right one
   const packText = (k: { line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null; option?: { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null } | null }) =>
-    [`${k.line} — ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""}`, ...(k.option ? specText(k.option) : []), k.label ?? `${qn(k.size)} ${unitText(k.unit)}`].join(" · ");
+    [`${k.line} · ${k.brand ?? t("genericBrand")}${k.trade_name ? ` «${k.trade_name}»` : ""}`, ...(k.option ? specText(k.option) : []), k.label ?? `${qn(k.size)} ${unitText(k.unit)}`].join(" · ");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
 
   function dialog() {

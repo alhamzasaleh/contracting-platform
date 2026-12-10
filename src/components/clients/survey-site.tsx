@@ -220,7 +220,7 @@ export function SurveySiteCard({
       </div>
       <p className="text-[13px] text-muted-foreground">
         {own ? t("siteIsOwn") : clientSite ? t("siteIsClient") : t("siteNone")}
-        {place.some(Boolean) && ` · ${place.filter(Boolean).join(" — ")}`}
+        {place.some(Boolean) && ` · ${place.filter(Boolean).join(" · ")}`}
       </p>
       {sentContract && !project && (
         <p className="rounded-xl bg-surface-sunken px-3 py-2 text-[12px]">

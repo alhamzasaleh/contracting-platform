@@ -194,7 +194,7 @@ export function ProjectFile({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="hidden md:inline-flex">{nextButton("md")}</span>
-            {/* the client at one tap: call, WhatsApp, the site on the map — icons, the name as a tooltip */}
+            {/* the client at one tap: call, WhatsApp, the site on the map · icons, the name as a tooltip */}
             {(client.phone || whatsapp || mapHref) && (
               <span className="flex items-center gap-2" data-testid="file-contact">
                 {client.phone && <IconAction kind="call" href={`tel:+${client.phone}`} label={t("call")} />}

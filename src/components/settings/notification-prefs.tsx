@@ -50,9 +50,9 @@ export function NotificationPrefsView({ prefs: initial, phone, whatsappReady, pr
           {prefs.map((p) => (
             <React.Fragment key={p.kind}>
               <span className="text-sm">{t(`k_${p.kind}`)}</span>
-              <Switch checked={p.in_app} onCheckedChange={(v) => set(p.kind, { in_app: v, whatsapp: v ? p.whatsapp : false, push: v ? p.push : false })} aria-label={`${t(`k_${p.kind}`)} — ${t("inApp")}`} className="justify-self-center" />
-              <Switch checked={p.push} disabled={!p.in_app} onCheckedChange={(v) => set(p.kind, { push: v })} aria-label={`${t(`k_${p.kind}`)} — ${t("push")}`} className="justify-self-center" />
-              <Switch checked={p.whatsapp} disabled={!p.in_app} onCheckedChange={(v) => set(p.kind, { whatsapp: v })} aria-label={`${t(`k_${p.kind}`)} — ${t("whatsapp")}`} className="justify-self-center" />
+              <Switch checked={p.in_app} onCheckedChange={(v) => set(p.kind, { in_app: v, whatsapp: v ? p.whatsapp : false, push: v ? p.push : false })} aria-label={`${t(`k_${p.kind}`)} · ${t("inApp")}`} className="justify-self-center" />
+              <Switch checked={p.push} disabled={!p.in_app} onCheckedChange={(v) => set(p.kind, { push: v })} aria-label={`${t(`k_${p.kind}`)} · ${t("push")}`} className="justify-self-center" />
+              <Switch checked={p.whatsapp} disabled={!p.in_app} onCheckedChange={(v) => set(p.kind, { whatsapp: v })} aria-label={`${t(`k_${p.kind}`)} · ${t("whatsapp")}`} className="justify-self-center" />
             </React.Fragment>
           ))}
         </div>

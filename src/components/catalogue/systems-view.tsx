@@ -93,7 +93,7 @@ export function SystemsView({
                     key={v.id}
                     type="button"
                     disabled={!canManage}
-                    onClick={() => setEditing({ id: v.id, kind: "variant", title: `${s.name} — ${v.name}`, text: v.spec_text })}
+                    onClick={() => setEditing({ id: v.id, kind: "variant", title: `${s.name} · ${v.name}`, text: v.spec_text })}
                     className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] enabled:hover:border-primary/40"
                   >
                     {v.name}
@@ -117,7 +117,7 @@ export function SystemsView({
                         {!canManage && variantNames && (
                           <span className="block text-[11px] text-muted-foreground">{t("onlyFor", { list: variantNames.join(sep) })}</span>
                         )}
-                        {/* Which options (roller / profile / spray…) this component is used with — the owner ticks them. */}
+                        {/* Which options (roller / profile / spray…) this component is used with · the owner ticks them. */}
                         {canManage && s.variants.length > 1 && (
                           <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <span className="text-[11px] text-muted-foreground">{t("usedWith")}</span>

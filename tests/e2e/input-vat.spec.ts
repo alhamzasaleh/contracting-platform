@@ -11,15 +11,15 @@ test("the purchase VAT tab: per quarter, per project, and closing an ended quart
   await expect(tab).toContainText("متوقع استرداده");
   await expect(tab.getByTestId("vat-no-number")).toContainText("ما تنسترد");
   await expect(tab.getByTestId("vat-period")).toHaveCount(3);
-  await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 2 — 2026" })).toContainText("مقفل");
-  await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 4 — 2026" })).toContainText("الربع ما انتهى");
+  await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 2، 2026" })).toContainText("مقفل");
+  await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 4، 2026" })).toContainText("الربع ما انتهى");
   await expect(tab.getByTestId("vat-project").first()).toContainText("C-2026-003");
   await expect(tab.getByTestId("vat-project").last()).toContainText("المخزون العام");
   // the accountant's file is the real one only (no data behind a preview)
   await expect(tab.getByRole("link", { name: "تنزيل Excel للمحاسب" })).toHaveCount(0);
   await tab.getByTestId("vat-close").click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading")).toContainText("الربع 3 — 2026");
+  await expect(dialog.getByRole("heading")).toContainText("الربع 3، 2026");
   const amount = dialog.getByLabel("المبلغ اللي انسترد");
   await expect(amount).toHaveValue("2145");
   const save = dialog.getByRole("button", { name: "حفظ" });

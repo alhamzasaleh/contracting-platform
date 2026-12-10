@@ -221,7 +221,7 @@ function CutSection({ f }: { f: GypsumFraming }) {
       {blocks.map(({ title, patterns, bars, len, listed }) => (
         <div key={title} className="grid gap-2 break-inside-avoid">
           <h3 className="text-[14px] font-bold">
-            <bdi>{title}</bdi> — <bdi>{t("bars", { n: qn(bars), len: qn(len) })}</bdi>
+            <bdi>{title}</bdi> · <bdi>{t("bars", { n: qn(bars), len: qn(len) })}</bdi>
             {!listed && <span className="ms-2 text-[12px] font-normal text-doc-muted">{t("notListed")}</span>}
           </h3>
           <ul className="grid gap-1 text-[13px]">
@@ -246,7 +246,7 @@ function CutSection({ f }: { f: GypsumFraming }) {
       ))}
       <div className="grid gap-1 break-inside-avoid">
         <h3 className="text-[14px] font-bold">
-          <bdi>{t(`cutHangers_${f.suspension}`)}</bdi> — <bdi>{t("bars", { n: qn(h.bars), len: qn(f.bars.hanger) })}</bdi>
+          <bdi>{t(`cutHangers_${f.suspension}`)}</bdi> · <bdi>{t("bars", { n: qn(h.bars), len: qn(f.bars.hanger) })}</bdi>
         </h3>
         <p className="text-[13px]">
           {h.longer ? t("hangerLonger", { total: qn(h.total), piece: qn(cm(h.piece)), bar: qn(cm(f.bars.hanger)) }) : t("hangerCut", { total: qn(h.total), piece: qn(cm(h.piece)), per: qn(h.perBar), offcut: qn(cm(h.offcut)) })}

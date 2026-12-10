@@ -305,7 +305,7 @@ export function SurveyView({
           <Link href={`${base}/clients/requests?r=${detail.request.number}`} className="font-semibold text-primary hover:underline">
             <DocNo>{detail.request.number}</DocNo>
           </Link>
-          {" — "}
+          {" · "}
           {detail.request.services.map((s) => detail.request!.serviceNames[s] ?? s).join(listSep)}
         </p>
       )}

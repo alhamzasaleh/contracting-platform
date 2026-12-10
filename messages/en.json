@@ -4683,6 +4683,10 @@
     "maint_none": "No maintenance requests on this project.",
     "maint_all": "All maintenance requests",
     "searchList": "Search by client, project name or number",
-    "searchNone": "No project matches the search."
+    "searchNone": "No project matches the search.",
+    "reviewProof": "Review the receipt",
+    "proofsCount": "Receipts ({n})",
+    "hideProofs": "Hide",
+    "moreForPayment": "Payment options"
   }
 }

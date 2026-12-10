@@ -45,7 +45,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
       <dl>
         <Row label={t("receivedFrom")}>{data.client.name}</Row>
         <Row label={t("for")}>
-          {r.label} — {t("contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
+          {r.label} · {t("contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
         </Row>
         {data.contract.title && <Row label={t("project")}><span data-testid="doc-project">{data.contract.title}</span></Row>}
         {r.method && <Row label={t("method")}>{t(`m_${r.method}`)}</Row>}
@@ -62,7 +62,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("receiver")}</p>
           <p className="text-[13px]">{org}</p>
-          {data.org.signatory_name && <p className="text-[13px] text-doc-muted">{[data.org.signatory_name, data.org.signatory_title].filter(Boolean).join(" — ")}</p>}
+          {data.org.signatory_name && <p className="text-[13px] text-doc-muted">{[data.org.signatory_name, data.org.signatory_title].filter(Boolean).join(" · ")}</p>}
         </div>
         <p className="self-end text-[12px] text-doc-muted">{t("note", { date: fmt.dateTime(r.created_at) })}</p>
       </footer>

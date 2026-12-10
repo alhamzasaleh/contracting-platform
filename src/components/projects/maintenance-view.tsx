@@ -99,7 +99,7 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
               {warranties.map((w) => (
                 <li key={w.number} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                   <span>
-                    {/* the project page (projects.view, like this page) — the contract page needs quotes.view */}
+                    {/* the project page (projects.view, like this page) · the contract page needs quotes.view */}
                     <Link href={`${base}/projects/${w.number}`} className="hover:underline">
                       <bdi dir="ltr" className="font-latin">{w.number}</bdi>
                     </Link>{" "}

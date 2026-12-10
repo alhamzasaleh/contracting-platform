@@ -53,7 +53,7 @@ test("owed to the client: the amount is said and finance records the payment bac
 
 test("lump-sum contract: no measurement sheet", async ({ page }) => {
   await page.goto("/dev/preview/projects/detail-lump");
-  await expect(page.getByText("العقد بمبلغ مقطوع — ما فيه تسوية أمتار.")).toBeVisible();
+  await expect(page.getByText("العقد بمبلغ مقطوع، ما فيه تسوية أمتار.")).toBeVisible();
   await expect(page.getByRole("button", { name: "كشف قياس جديد" })).toHaveCount(0);
 });
 

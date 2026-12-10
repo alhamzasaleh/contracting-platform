@@ -153,7 +153,7 @@ export function RequestsView({
                   </div>
                   <div className="flex flex-wrap gap-x-2">
                     <dt className="text-muted-foreground">{r.status === "rejected" ? t("askedTime") : t("preferred")}:</dt>
-                    <dd className={r.status === "new" ? "font-semibold" : undefined}>{r.visit_date ? `${day(r.visit_date)}${r.visit_time ? ` — ${clock(r.visit_time)}` : ""}` : t("noDate")}</dd>
+                    <dd className={r.status === "new" ? "font-semibold" : undefined}>{r.visit_date ? `${day(r.visit_date)}${r.visit_time ? ` · ${clock(r.visit_time)}` : ""}` : t("noDate")}</dd>
                   </div>
                   {r.notes && <p className="rounded-xl bg-surface-2 px-3 py-2 text-[14px] leading-relaxed whitespace-pre-line">{r.notes}</p>}
                   {r.status === "rejected" && r.reject_reason && <p className="text-[13px] text-muted-foreground">{t("rejectedBecause", { reason: r.reject_reason })}</p>}

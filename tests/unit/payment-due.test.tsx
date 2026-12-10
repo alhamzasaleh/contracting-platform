@@ -90,7 +90,7 @@ describe("review fixes", () => {
       { seq: 2, label: "تسوية", percent: 0, amount: 300, due_event: "handover", status: "pending", kind: "measurement" as const },
     ];
     const text = strip(render(<PortalMeasurements list={SAMPLE_PORTAL_WORK.measurements!} payments={payments} clientName="ع" number="C-2026-001" token="x" />));
-    expect(text).toContain("الأولى — عند استلام مرحلة تقفيل ألواح الجبس");
-    expect(text).not.toContain("تسوية — ");
+    expect(text).toContain("الأولى · عند استلام مرحلة تقفيل ألواح الجبس");
+    expect(text).not.toContain("تسوية · ");
   });
 });

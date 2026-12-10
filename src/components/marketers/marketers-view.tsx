@@ -32,7 +32,7 @@ const TONE: Record<CommissionStatus, "neutral" | "warning" | "success" | "danger
 const todayRiyadh = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
 
 /** «شركاء النجاح»: each partner, his clients and contracts, his reward (expected / due / paid) and his own page link. */
-export function MarketersView({ data, actions, base = "", highlight = null }: { data: MarketersData; actions?: MarketersActions; base?: string; /** a reward id from a notification link (/partners?k=<id>) — its card is marked */ highlight?: string | null }) {
+export function MarketersView({ data, actions, base = "", highlight = null }: { data: MarketersData; actions?: MarketersActions; base?: string; /** a reward id from a notification link (/partners?k=<id>) · its card is marked */ highlight?: string | null }) {
   const t = useTranslations("marketers");
   const { fmt } = useFormatter();
   const [edit, setEdit] = React.useState<Partial<MarketerView> | null>(null);

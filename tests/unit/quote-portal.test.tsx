@@ -161,7 +161,7 @@ describe("#1 the client accepts exactly the version on his screen", () => {
   });
   it("a changed offer has its own message in both languages", () => {
     expect(quoteDecisionError({ code: "22023", message: "offer changed" })).toBe("quoteChanged");
-    expect(ar.portal.errQuoteChanged).toBe("تغيّر العرض — حدّث الصفحة");
+    expect(ar.portal.errQuoteChanged).toBe("تغيّر العرض، حدّث الصفحة");
     expect(en.portal.errQuoteChanged).toBeTruthy();
   });
 });

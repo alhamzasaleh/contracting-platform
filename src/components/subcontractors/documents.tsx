@@ -57,7 +57,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
       </div>
       <dl>
         <Row label={t("paidTo")}>
-          {data.sub.name} — <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.sub.number}</bdi>
+          {data.sub.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.sub.number}</bdi>
         </Row>
         <Row label={t("for")}>
           {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
@@ -71,7 +71,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("payer")}</p>
           <p className="text-[13px]">{org.legal_name ?? org.name}</p>
-          {org.signatory_name && <p className="text-[13px] text-doc-muted">{[org.signatory_name, org.signatory_title].filter(Boolean).join(" — ")}</p>}
+          {org.signatory_name && <p className="text-[13px] text-doc-muted">{[org.signatory_name, org.signatory_title].filter(Boolean).join(" · ")}</p>}
         </div>
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("receiver")}</p>
@@ -118,7 +118,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
               {data.agreements.map((a, i) => (
                 <tr key={`${a.contract}-${i}`} className="border-b border-sand/60">
                   <td className={`${cell} font-sans`}>
-                    <bdi dir="ltr">{a.contract}</bdi> · {a.client} — {a.scope}
+                    <bdi dir="ltr">{a.contract}</bdi> · {a.client} · {a.scope}
                   </td>
                   <td className={`${cell} text-end`}>{fmt.money(a.agreed)}</td>
                   <td className={`${cell} text-end`}>{fmt.money(a.earned)}</td>
@@ -156,7 +156,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                       : t("workPct", { n: fmt.number(r.percent ?? 0, 0) })
                     : t("paymentLine")}
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin">{r.voucher}</bdi></>}
-                  <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin">{r.contract}</bdi> — {r.scope}</span>
+                  <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin">{r.contract}</bdi> · {r.scope}</span>
                 </td>
                 <td className={`${cell} text-end font-latin`}>{r.earned ? fmt.money(r.earned) : ""}</td>
                 <td className={`${cell} text-end font-latin`}>{r.paid ? fmt.money(r.paid) : ""}</td>

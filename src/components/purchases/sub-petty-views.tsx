@@ -214,7 +214,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                             return href ? <Link href={`${base}${href}`} className="hover:text-primary hover:underline">{label}</Link> : label;
                           })()
                         ) : "—"}{" "}
-                        — {g.scope}
+                        · {g.scope}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge>{g.basis === "per_m2" ? t("perM2", { rate: fmt.money(g.rate) }) : t("lump")}</Badge>

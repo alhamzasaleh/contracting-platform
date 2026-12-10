@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
  */
 test("a pasted link sets the pin, fills the district, and the pin stays", async ({ page }) => {
   await page.goto("/dev/preview/clients/detail");
-  await page.getByRole("button", { name: "معاينة جديدة — منطقة منطقة" }).or(page.getByRole("button", { name: /منطقة منطقة/ })).first().click();
+  await page.getByRole("button", { name: "معاينة جديدة، منطقة منطقة" }).or(page.getByRole("button", { name: /منطقة منطقة/ })).first().click();
   await page.getByText("موقع ثاني").click();
   await page.locator("#sv-site-link").fill("https://www.google.com/maps/place/x/@24.8031,46.6105,17z");
   await expect(page.locator("#sv-district")).toHaveValue("الملقا");
@@ -21,7 +21,7 @@ test("the client dialog: a typed district is kept, the map's one is offered", as
   await page.getByRole("button", { name: /عميل جديد/ }).first().click();
   await page.locator('input[name="district"]').fill("النرجس");
   await page.locator("#cl-site-link").fill("https://www.google.com/maps/place/x/@24.8031,46.6105,17z");
-  await expect(page.getByText("حسب الخريطة: الرياض — الملقا")).toBeVisible();
+  await expect(page.getByText("حسب الخريطة: الرياض · الملقا")).toBeVisible();
   await expect(page.locator('input[name="district"]')).toHaveValue("النرجس");
   await expect(page.locator('input[name="city"]')).toHaveValue("الرياض");
   await expect(page.getByText("تم تحديد الموقع.")).toBeVisible();

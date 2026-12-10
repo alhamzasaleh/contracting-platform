@@ -101,7 +101,7 @@ export function QuoteDocument({
             {[client.city, phone].filter(Boolean).join(" · ")}
           </p>
           {client.site_own && (client.site_city || client.site_district) && (
-            <p className="text-[13px]">{t("projectSite", { place: [client.site_city, client.site_district].filter(Boolean).join(" — ") })}</p>
+            <p className="text-[13px]">{t("projectSite", { place: [client.site_city, client.site_district].filter(Boolean).join(" · ") })}</p>
           )}
         </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] justify-self-end">
@@ -187,7 +187,7 @@ export function QuoteDocument({
         )}
       </dl>
 
-      {/* Only what the price includes — what isn't included is not mentioned to the client (owner). */}
+      {/* Only what the price includes · what isn't included is not mentioned to the client (owner). */}
       <section>
         <div>
           <p className="mb-1.5 font-bold text-primary">{t("includes")}</p>
@@ -250,7 +250,7 @@ export function IncludedList({ view }: { view: ClientView }) {
         return (
           <li key={i.step}>
             • {tp(`step_${i.step}`)}
-            {i.brand && ` — ${i.brand}`}
+            {i.brand && ` · ${i.brand}`}
             {i.spec && specParts(i.spec).length > 0 && <span> · {specParts(i.spec).join(sep)}</span>}
             {coats.length > 0 && <span className="text-doc-muted"> ({coats.join(sep)})</span>}
           </li>

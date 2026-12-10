@@ -4,9 +4,10 @@ import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { RewardLine } from "@/components/marketers/reward-line";
 import { DocNo } from "@/components/doc-no";
-import { Wallet, AlertTriangle, CalendarClock, CalendarDays, Check, ClipboardList, Grid3x3, Copy, FileSignature, HardHat, Link2, MessageCircle, Pencil, Plus, Printer, Ruler, Send, ShoppingCart, Trash2, Wrench, XCircle, IdCard } from "lucide-react";
+import { Wallet, AlertTriangle, MoreHorizontal, Receipt, CalendarClock, CalendarDays, Check, ClipboardList, Grid3x3, Copy, FileSignature, HardHat, Link2, MessageCircle, Pencil, Plus, Printer, Ruler, Send, ShoppingCart, Trash2, Wrench, XCircle, IdCard } from "lucide-react";
 import Link from "next/link";
 import { Fold } from "@/components/ui/fold";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MEASURE_TONE, RefundDialog, type MeasurementActions } from "@/components/projects/measurements";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -538,7 +539,7 @@ export function ContractView({
               </Button>
             )}
             {link.active && !url && c.status !== "draft" && <WhatsAppButton phone={phone} text={sameLinkText} label={t("sendWhatsapp")} />}
-            {/* reissue any time (also after acceptance, e.g. a lost or expired link) — the database keeps it valid until the warranty ends; not once it has ended */}
+            {/* reissue any time (also after acceptance, e.g. a lost or expired link) · the database keeps it valid until the warranty ends; not once it has ended */}
             {linkState.warrantyEnded && detail.warrantyEnd && (
               <p className="text-[13px] text-muted-foreground" data-testid="link-warranty-ended">
                 {t("linkWarrantyEnded", { date: fmt.date(detail.warrantyEnd) })}
@@ -585,8 +586,8 @@ export function ContractView({
       {show("payments") && (
         <>
           <ContractPayments summary={part === "all"} detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
-          <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />
-          {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
+          <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} payInList={part === "payments"} />
+          {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} inFile={part === "payments"} />}
           {/* in the project file the ready messages and the money documents sit folded under the payments */}
           <Fold folded={part === "payments"} title={tpf("messages_title")} testId="fold-messages">
             {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
@@ -638,7 +639,11 @@ export function ContractView({
 
 /** Quantity settlement (measurement sheets): the contract value after what the client signed, the payments as they
  * stand now (the contract text keeps the agreed schedule), and what is owed back to him. */
-function MeasurementSummary({ detail, base, refund }: { detail: ContractDetail; base: string; refund?: MeasurementActions["refund"] }) {
+function MeasurementSummary({ detail, base, refund, inFile = false }: {
+  detail: ContractDetail; base: string; refund?: MeasurementActions["refund"];
+  /** the project file: «المال باختصار» and the payments list already say the value and the payments — not repeated */
+  inFile?: boolean;
+}) {
   const t = useTranslations("measure");
   const tp = useTranslations("projects");
   const { fmt } = useFormatter();
@@ -670,11 +675,11 @@ function MeasurementSummary({ detail, base, refund }: { detail: ContractDetail; 
           </li>
         ))}
       </ul>
-      <p className="flex flex-wrap justify-between gap-2 font-bold">
+      {!inFile && <p className="flex flex-wrap justify-between gap-2 font-bold">
         <span>{t("valueAfter")}</span>
         <span className="font-latin tabular-nums">{fmt.money(detail.contract.total + m.total)}</span>
-      </p>
-      {changed.length > 0 && (
+      </p>}
+      {!inFile && changed.length > 0 && (
         <div className="grid gap-1 rounded-2xl bg-surface-sunken/60 p-3">
           <p className="font-bold">{t("paymentsNow")}</p>
           {changed.map((p) => (
@@ -739,7 +744,10 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
         )}
       </div>
       {summary && head.changed && <p className="text-[13px]" data-testid="value-now">{t("valueNow", { v: fmt.money(head.value), agreed: fmt.money(head.original) })}</p>}
-      {rows.some((p) => p.canRequest) && <p className="text-[12px] text-muted-foreground">{t("requestHint")}</p>}
+      {summary && rows.some((p) => p.canRequest) && <p className="text-[12px] text-muted-foreground">{t("requestHint")}</p>}
+      {!summary ? (
+        <CompactPayments rows={rows} detail={detail} lineOf={lineOf} pending={pending} onRequest={(id) => run(request && (() => request({ payment_id: id })))} onRecord={(p) => setPaying(p)} transfer={transfer} orgName={orgName} />
+      ) : (
       <ul className="grid gap-2">
         {rows.map((p) => (
           <li key={p.seq} className="grid gap-1.5 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">
@@ -775,7 +783,7 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
               <TransferProofs
                 proofs={proofsFor(detail.transferProofs ?? [], p.id)}
                 left={p.left}
-                description={`${ltr(c.number)} — ${p.label}`}
+                description={`${ltr(c.number)} · ${p.label}`}
                 today={detail.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
                 canDecide={!!detail.canFinance}
                 actions={transfer}
@@ -785,9 +793,10 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
           </li>
         ))}
       </ul>
+      )}
       {paying && (
         <RecordPaymentDialog
-          description={`${ltr(c.number)} — ${paying.label}`}
+          description={`${ltr(c.number)} · ${paying.label}`}
           outstanding={paying.left}
           today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
           onClose={() => setPaying(null)}
@@ -796,6 +805,114 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
         />
       )}
     </section>
+  );
+}
+
+/**
+ * The project file's payments (Sara, Dec 2026): one row per payment with ONE button by its state — a client's
+ * transfer receipt waiting → «مراجعة الإيصال» (opens the receipt under the row), asked for → «تسجيل استلام»,
+ * not asked yet but due → «طلب الدفعة». Recording one not asked for yet stays in the row's «⋯». One clay button
+ * on the whole list: the first row that needs something.
+ */
+function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, transfer, orgName }: {
+  rows: ReturnType<typeof contractPaymentRows>["rows"];
+  detail: ContractDetail;
+  lineOf: (p: { label: string; kind?: string; due_event?: string | null }) => string;
+  pending: boolean;
+  onRequest: (id: string) => void;
+  onRecord: (p: { id: string; label: string; left: number }) => void;
+  transfer?: TransferProofActions;
+  orgName: string;
+}) {
+  const t = useTranslations("contract");
+  const tf = useTranslations("finance");
+  const tp = useTranslations("projects");
+  const tpf = useTranslations("projectFile");
+  const { fmt } = useFormatter();
+  const [open, setOpen] = React.useState<number | null>(null);
+  const c = detail.contract;
+  const money = !!detail.canSeeMoney;
+  const finance = !!detail.canFinance;
+  const today = detail.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const actionOf = (p: (typeof rows)[number]) => {
+    const proofs = money ? proofsFor(detail.transferProofs ?? [], p.id) : [];
+    if (finance && proofs.some((x) => x.status === "pending")) return "review" as const;
+    if (finance && p.canRecord && p.status === "requested") return "record" as const;
+    if (p.canRequest && (detail.canManage || finance)) return "request" as const;
+    return null;
+  };
+  const first = rows.find((p) => actionOf(p))?.seq;
+  return (
+    <ul className="grid divide-y divide-border rounded-2xl bg-surface-2" data-testid="payments-compact">
+      {rows.map((p) => {
+        const act = actionOf(p);
+        const proofs = money ? proofsFor(detail.transferProofs ?? [], p.id) : [];
+        const variant = p.seq === first ? "primary" : "secondary";
+        const extraRecord = finance && p.canRecord && act !== "record";
+        return (
+          <li key={p.seq} className="grid gap-2 px-3 py-2.5 text-[13px]" data-testid={`pay-row-${p.seq}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="grid min-w-0 gap-0.5">
+                <span className="font-medium">{lineOf(p)}</span>
+                <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+                  <span className="font-latin font-bold text-foreground tabular-nums">{fmt.money(p.amount)}</span>
+                  <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{tp(`pay_${p.status}` as "pay_pending")}</Badge>
+                  {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: fmt.number(p.late_days) })}</Badge> : null}
+                  {money && p.paid > 0 && p.left > 0 && <span>{t("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</span>}
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                {act === "review" && (
+                  <Button size="sm" variant={variant} onClick={() => setOpen(open === p.seq ? null : p.seq)} aria-expanded={open === p.seq} data-testid="review-proof">
+                    <Receipt /> {tpf("reviewProof")}
+                  </Button>
+                )}
+                {act === "record" && (
+                  <Button size="sm" variant={variant} onClick={() => onRecord({ id: p.id!, label: p.label, left: p.left })}>
+                    <Check /> {tf("recordPayment")}
+                  </Button>
+                )}
+                {act === "request" && (
+                  <Button size="sm" variant={variant} loading={pending} onClick={() => onRequest(p.id!)}>
+                    <Send /> {tf("requestPayment")}
+                  </Button>
+                )}
+                {act !== "review" && proofs.length > 0 && (
+                  <Button size="sm" variant="ghost" onClick={() => setOpen(open === p.seq ? null : p.seq)} aria-expanded={open === p.seq} data-testid="show-proofs">
+                    {open === p.seq ? tpf("hideProofs") : tpf("proofsCount", { n: proofs.length })}
+                  </Button>
+                )}
+                {extraRecord && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="icon" variant="ghost" className="rounded-full" aria-label={tpf("moreForPayment")} title={tpf("moreForPayment")}>
+                        <MoreHorizontal />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => onRecord({ id: p.id!, label: p.label, left: p.left })}>
+                        <Check /> {tf("recordPayment")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </span>
+            </div>
+            {open === p.seq && (
+              <TransferProofs
+                proofs={proofs}
+                left={p.left}
+                description={`${ltr(c.number)} · ${p.label}`}
+                today={today}
+                canDecide={finance}
+                actions={transfer}
+                client={{ name: detail.client.name, phone: detail.client.phone, contract: c.number, org: orgName }}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -830,7 +947,7 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
       .map((a) => ({ a, left: remainingAmount(a.total, a.paid_amount) }))
       .filter(({ a, left }) => a.status === "accepted" && a.payment_status === "requested" && left > 0)
       .map(({ a, left }) => {
-        const label = `${ltr(a.number)} — ${a.title}`;
+        const label = `${ltr(a.number)} · ${a.title}`;
         return {
           key: `pay-${a.id}`, title: `${ltr(a.number)} · ${fmt.money(left)}`, label: t("btnRemind"),
           text: a.late_days ? t("payLate", { ...base, label, amount: fmt.money(left), days: a.late_days }) : t("payRequest", { ...base, label, amount: fmt.money(left) }),

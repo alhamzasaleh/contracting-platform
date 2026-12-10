@@ -141,7 +141,7 @@ function Timeline({ steps }: { steps: Step[] }) {
           </span>
           <span className={cn("text-[12px] leading-tight sm:text-[12.5px]", s.state === "todo" && "text-muted-foreground", (s.state === "now" || s.state === "wait" || s.state === "stop") && "font-bold", s.state === "wait" && "text-warning", s.state === "stop" && "text-danger")}>
             {t(`step_${s.key}`)}
-            {s.state !== "todo" && <span className="sr-only"> — {t(`legend_${s.state}`)}</span>}
+            {s.state !== "todo" && <span className="sr-only"> · {t(`legend_${s.state}`)}</span>}
           </span>
           {s.date ? <DayMonth date={s.date} /> : s.state === "wait" ? <span className="pt-1 text-[11.5px] text-warning">{t("waiting")}</span> : null}
         </li>
