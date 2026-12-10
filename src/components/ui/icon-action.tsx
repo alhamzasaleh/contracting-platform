@@ -34,3 +34,27 @@ function WhatsAppGlyph() {
     </svg>
   );
 }
+
+/**
+ * A round icon-only button for an everyday action whose icon says it all — edit, remove (owner, Dec 2026):
+ * 44 px on touch screens, the name in `aria-label` and as a tooltip. Money and official actions keep their words.
+ */
+export const IconButton = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }>(
+  function IconButton({ label, className, children, type = "button", ...props }, ref) {
+    return (
+      <button
+        ref={ref}
+        type={type}
+        aria-label={label}
+        title={label}
+        className={cn(
+          "inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors pointer-coarse:size-11 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4.5",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </button>
+    );
+  },
+);

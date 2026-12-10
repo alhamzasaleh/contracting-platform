@@ -516,15 +516,14 @@ export function ContractView({
                 {url}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
+                <Button size="icon" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")}
                   variant="secondary"
                   onClick={async () => {
                     await navigator.clipboard.writeText(url);
                     setCopied(true);
                   }}
                 >
-                  {copied ? <Check /> : <Copy />} {copied ? t("copied") : t("copy")}
+                  {copied ? <Check /> : <Copy />}
                 </Button>
                 <WhatsAppButton phone={phone} text={message} label={t("sendWhatsapp")} variant="primary" />
               </div>
@@ -605,7 +604,7 @@ export function ContractView({
         </>
       )}
       {show("contract") && termsSave && detail.canManage && (c.status === "draft" || c.status === "sent") && (
-        <ClausesPanel mode="contract" initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
+        <ClausesPanel mode="contract" dialog={part === "contract"} initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
       )}
       {show("contract") && <ContractTerms
         project={detail.quote.title}

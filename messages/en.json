@@ -2909,7 +2909,11 @@
     "reportSent": "Update saved and the report is on the client's page",
     "stageSent": "The stage was sent to the client to confirm",
     "costMaterialsEstimate": "Materials per the quote",
-    "costMaterialsActual": "Materials used so far"
+    "costMaterialsActual": "Materials used so far",
+    "costPartSubs": "Subcontractors (earned)",
+    "costPartLabour": "Our team (work days)",
+    "costPartMaintenance": "Repairs on the company",
+    "costPartRewards": "Partner rewards paid"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -3783,7 +3787,8 @@
     "contractTitle": "Edit this contract's clauses",
     "contractHint": "Changes here apply to this contract only and lock once the client accepts.",
     "fromTemplate": "Copy from the company template",
-    "locked": "Accepted — the clauses are locked."
+    "locked": "Accepted — the clauses are locked.",
+    "editClauses": "Edit clauses"
   },
   "passkeys": {
     "title": "Fingerprint & Face ID sign-in",
@@ -4226,7 +4231,8 @@
     "creditNotesHint": "They reduce earlier invoices after the quantity settlement in the signed measurement sheets.",
     "pdf": "Download PDF",
     "addendaWarning": "The contract has accepted additional works — enter only the original contract's m²; additional works have their own payment and must not be counted here again.",
-    "project": "Project"
+    "project": "Project",
+    "sheetDetails": "Sheet details and photos"
   },
   "subPage": {
     "intro": "This is your page to follow your projects with us, the work recorded for you, your payments and balance.",
@@ -4687,6 +4693,8 @@
     "reviewProof": "Review the receipt",
     "proofsCount": "Receipts ({n})",
     "hideProofs": "Hide",
-    "moreForPayment": "Payment options"
+    "moreForPayment": "Payment options",
+    "flow_handed": "Handed over on {date}",
+    "scheduleView": "Schedule"
   }
 }

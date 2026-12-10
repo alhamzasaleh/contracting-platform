@@ -1,4 +1,5 @@
 "use client";
+import { Fold } from "@/components/ui/fold";
 import { Camera, FileText, Pencil, Ruler, Send, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -17,6 +18,7 @@ import { shrinkImage } from "@/lib/client/image";
 import { canMeasure, measureDiff, measurableTypes, type MeasureBasis, type Measurement, type MeasurementStatus } from "@/lib/measurements";
 import { ltr } from "@/lib/utils";
 import { toNumber } from "@/lib/validation/numbers";
+import { IconButton } from "@/components/ui/icon-action";
 
 export type MeasurementActions = {
   save: (i: Record<string, unknown>) => Promise<ActionResult<{ id: string; number: string }>>;
@@ -104,6 +106,7 @@ export function MeasurementsCard({
   actions,
   base = "",
   focus,
+  compact = false,
 }: {
   basis: MeasureBasis | null;
   sheets: Measurement[];
@@ -117,6 +120,8 @@ export function MeasurementsCard({
   base?: string;
   /** a sheet opened from a notification (?m=MS-…) */
   focus?: string | null;
+  /** the project file: a signed sheet is one line, its table and photos open on a tap (Sara, Dec 2026) */
+  compact?: boolean;
 }) {
   const t = useTranslations("measure");
   const tw = useTranslations("wa");
@@ -172,6 +177,8 @@ export function MeasurementsCard({
               )}
             </div>
           </div>
+          <Fold folded={compact && m.status === "approved" && focus !== m.number} title={t("sheetDetails")} testId="sheet-fold">
+          <div className="grid gap-3">
           <MeasurementTable m={m} />
           {m.notes && <p className="whitespace-pre-line text-[13px]">{m.notes}</p>}
           {m.photos.length > 0 && (
@@ -186,6 +193,8 @@ export function MeasurementsCard({
               )}
             </div>
           )}
+          </div>
+          </Fold>
           {m.status === "approved" && m.client_decided_at && (
             <p className="text-[12px] text-success">{t("approvedBy", { name: m.client_name ?? "", date: fmt.dateTime(m.client_decided_at) })}</p>
           )}
@@ -211,9 +220,9 @@ export function MeasurementsCard({
               <Button size="sm" loading={pending} onClick={() => run(actions && (() => actions.send({ id: m.id })))}>
                 <Send /> {m.status === "objected" ? t("resend") : t("send")}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setEditing(m)}>
-                <Pencil /> {t("edit")}
-              </Button>
+              <IconButton label={t("edit")} onClick={() => setEditing(m)}>
+                <Pencil />
+              </IconButton>
               <DeleteButton pending={pending} onConfirm={() => run(actions && (() => actions.remove({ id: m.id })))} />
             </div>
           )}

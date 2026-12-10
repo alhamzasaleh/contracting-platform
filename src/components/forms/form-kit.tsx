@@ -20,6 +20,7 @@ import type { ActionResult } from "@/lib/actions";
 import { cn } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
+import { IconButton } from "@/components/ui/icon-action";
 
 /**
  * Runs a server action with consistent feedback: success toast + refresh,
@@ -181,9 +182,17 @@ export function DeleteButton({ onConfirm, pending, label }: { onConfirm: () => v
       </span>
     );
   }
+  // a plain «حذف» is a trash icon (named on hover / for screen readers); a button with its own words keeps them —
+  // the confirmation that follows always says it in words
+  if (!label)
+    return (
+      <IconButton label={t("delete")} className="text-danger hover:text-danger" onClick={() => setConfirming(true)}>
+        <Trash2 />
+      </IconButton>
+    );
   return (
     <Button type="button" variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => setConfirming(true)}>
-      <Trash2 /> {label ?? t("delete")}
+      <Trash2 /> {label}
     </Button>
   );
 }

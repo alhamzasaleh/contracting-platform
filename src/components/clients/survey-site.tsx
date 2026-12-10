@@ -1,5 +1,5 @@
 "use client";
-import { CalendarClock, MapPin, Navigation, Pencil } from "lucide-react";
+import { CalendarClock, MapPin, Pencil } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import { mapLink, siteOf, type LatLng } from "@/lib/geo";
 import { fillPlace, type Place } from "@/lib/geo-place";
+import { IconAction } from "@/components/ui/icon-action";
 
 const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-48 animate-pulse rounded-2xl bg-surface-sunken" /> });
 
@@ -205,11 +206,7 @@ export function SurveySiteCard({
         </p>
         <div className="flex flex-wrap gap-2">
           {(site || client.location_url) && (
-            <Button asChild size="sm" variant="secondary">
-              <a href={site ? mapLink(site) : client.location_url!} target="_blank" rel="noopener noreferrer">
-                <Navigation /> {t("directions")}
-              </a>
-            </Button>
+            <IconAction kind="map" href={site ? mapLink(site) : client.location_url!} label={t("directions")} newTab />
           )}
           {canManage && (
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>

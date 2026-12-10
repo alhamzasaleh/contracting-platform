@@ -10,7 +10,7 @@ import { DECISION_TONE } from "@/lib/portal-flow";
 import { useFormatter } from "@/components/formatter-provider";
 import { FormDialog, str, useActionRunner } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
-import { IconAction } from "@/components/ui/icon-action";
+import { IconAction, IconButton } from "@/components/ui/icon-action";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
@@ -369,9 +369,9 @@ export function ClientDetailView({
           )}
           {(site || client.location_url) && <IconAction kind="map" href={site ? mapLink(site) : client.location_url!} label={t("openMap")} newTab />}
           {canManage && (
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              <Pencil /> {t("edit")}
-            </Button>
+            <IconButton label={t("edit")} onClick={() => setEditing(true)}>
+              <Pencil />
+            </IconButton>
           )}
           {detail.canDelete && (
             <DeleteRecord

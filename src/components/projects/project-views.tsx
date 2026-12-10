@@ -4,7 +4,7 @@ import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
 import { DocNo } from "@/components/doc-no";
 import { usePaymentDue } from "@/components/contracts/contract-terms";
-import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, Images, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
+import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, Images, MapPin, MessageSquare, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -41,6 +41,7 @@ import { foldCity } from "@/lib/saudi-cities";
 import { cn, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
+import { IconAction } from "@/components/ui/icon-action";
 
 const TONE: Record<StageStatus, "neutral" | "primary" | "warning" | "success"> = { pending: "neutral", in_progress: "primary", awaiting_client: "warning", confirmed: "success" };
 
@@ -245,6 +246,26 @@ export function ProjectView({
   const progress = overallProgress(data.stages);
   const final = data.stages.find((s) => s.is_final && s.status === "confirmed");
   const newNotes = data.notes.filter((n) => n.status === "new").length;
+  // the project file: a client's remark waiting for an answer sits right under the stage worked on (Sara, Dec 2026)
+  const notesFirst = part === "execution" && newNotes > 0;
+  const notesCard = (
+    <>
+          {/* client notes · folded in the project file while none waits for an answer */}
+          <Fold folded={part === "execution" && newNotes === 0 && data.notes.length > 0} title={t("clientNotes")} count={data.notes.length} hideTitle testId="fold-notes">
+          <section id="client-notes" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
+            <p className="flex items-center gap-2 text-[15px] font-bold">
+              <MessageSquare className="size-4" /> {t("clientNotes")}
+              {newNotes > 0 && <Badge tone="warning">{newNotes}</Badge>}
+            </p>
+            {data.notes.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">{t("noNotes")}</p>
+            ) : (
+              data.notes.map((n) => <NoteCard key={n.id} note={n} stages={data.stages} canManage={data.canManage} update={actions?.updateNote} />)
+            )}
+          </section>
+          </Fold>
+    </>
+  );
 
   const all = part === "all";
   if (part === "costs") {
@@ -278,18 +299,10 @@ export function ProjectView({
           </div>
           <div className="flex flex-wrap gap-2">
             {(site || data.client.location_url) && (
-              <Button asChild variant="secondary" size="sm">
-                <a href={site ? mapLink(site) : data.client.location_url!} target="_blank" rel="noopener noreferrer">
-                  <MapPin /> {t("openMap")}
-                </a>
-              </Button>
+              <IconAction kind="map" href={site ? mapLink(site) : data.client.location_url!} label={t("openMap")} newTab />
             )}
             {data.client.phone && (
-              <Button asChild variant="secondary" size="sm">
-                <a href={`tel:+${data.client.phone}`}>
-                  <Phone /> {t("call")}
-                </a>
-              </Button>
+              <IconAction kind="call" href={`tel:+${data.client.phone}`} label={t("call")} />
             )}
             <WhatsAppButton
               phone={data.client.phone}
@@ -375,8 +388,21 @@ export function ProjectView({
           <p className="text-[15px] font-bold">{t("stages")}</p>
           <StageSyncCard contractId={data.contract.id} sync={data.stageSync ?? null} canManage={data.canManage} resync={actions?.resyncStages} />
           {data.stages.map((s) => (
-            <StageCard key={s.id} stage={s} open={open === s.id} onToggle={() => setOpen(open === s.id ? null : s.id)} data={data} actions={actions} />
+            <React.Fragment key={s.id}>
+              <StageCard
+                stage={s}
+                open={open === s.id}
+                onToggle={() => setOpen(open === s.id ? null : s.id)}
+                data={data}
+                actions={actions}
+                // the project file: stages done or not started yet read as one line each; the one worked on and one
+                // waiting for the client keep their card (Sara, Dec 2026)
+                line={part === "execution" && s.id !== cur?.id && (s.status === "confirmed" || (s.status === "pending" && s.progress === 0))}
+              />
+              {notesFirst && s.id === cur?.id && notesCard}
+            </React.Fragment>
           ))}
+          {notesFirst && !cur && notesCard}
           {data.canSeePrices === false && <FieldMeasurements sheets={data.measure?.sheets ?? []} />}
           {data.canSeePrices !== false && data.measure && (
             <MeasurementsCard
@@ -391,25 +417,13 @@ export function ProjectView({
               actions={actions?.measure && { ...actions.measure, uploadPhoto: actions.uploadPhoto }}
               base={base}
               focus={focusMeasure}
+              compact={part === "execution"}
             />
           )}
         </section>
 
         <aside className="grid content-start gap-5">
-          {/* client notes · folded in the project file while none waits for an answer */}
-          <Fold folded={part === "execution" && newNotes === 0 && data.notes.length > 0} title={t("clientNotes")} count={data.notes.length} hideTitle testId="fold-notes">
-          <section id="client-notes" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
-            <p className="flex items-center gap-2 text-[15px] font-bold">
-              <MessageSquare className="size-4" /> {t("clientNotes")}
-              {newNotes > 0 && <Badge tone="warning">{newNotes}</Badge>}
-            </p>
-            {data.notes.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">{t("noNotes")}</p>
-            ) : (
-              data.notes.map((n) => <NoteCard key={n.id} note={n} stages={data.stages} canManage={data.canManage} update={actions?.updateNote} />)
-            )}
-          </section>
-          </Fold>
+          {!notesFirst && notesCard}
 
           {/* visits · folded in the project file (the check-in card is at the top of the tab); open while the
               project has no site, since setting it (needed for a check-in) lives here */}
@@ -698,8 +712,17 @@ function ProjectCostCard({ data, base }: { data: ProjectDetail; base: string }) 
         <span className="text-muted-foreground">{t("costMaterialsActual")}</span>
         <span className="font-latin font-bold tabular-nums">{fmt.money(cost.materials)}</span>
       </span>
-      <span className="flex flex-wrap justify-between gap-2">
-        <span className="text-muted-foreground">{t("costActualTotal")}</span>
+      {/* what else the actual cost holds besides materials (Sara, Dec 2026) — each line only when there is one */}
+      {cost.parts && ([["costPartSubs", cost.parts.subcontractors], ["costPartLabour", cost.parts.labour], ["costPartMaintenance", cost.parts.maintenance], ["costPartRewards", cost.parts.commission]] as const)
+        .filter(([, v]) => (v ?? 0) > 0)
+        .map(([k, v]) => (
+          <span key={k} className="flex flex-wrap justify-between gap-2" data-testid={`cost-part-${k}`}>
+            <span className="text-muted-foreground">{t(k)}</span>
+            <span className="font-latin font-bold tabular-nums">{fmt.money(v ?? 0)}</span>
+          </span>
+        ))}
+      <span className="flex flex-wrap justify-between gap-2 border-t border-border pt-2">
+        <span className="font-bold">{t("costActualTotal")}</span>
         <span className="font-latin font-bold tabular-nums">{fmt.money(cost.actual)}</span>
       </span>
       {cost.revenue != null && <ProfitLine revenue={cost.revenue} actual={cost.actual} labourHidden={cost.labourHidden} running={!data.stages.some((s) => s.is_final && s.status === "confirmed")} />}
@@ -835,7 +858,7 @@ export function StageSyncCard({
   );
 }
 
-function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageView; open: boolean; onToggle: () => void; data: ProjectDetail; actions?: ProjectActions }) {
+function StageCard({ stage: s, open, onToggle, data, actions, line = false }: { stage: StageView; open: boolean; onToggle: () => void; data: ProjectDetail; actions?: ProjectActions; line?: boolean }) {
   const tw = useTranslations("wa");
   const t = useTranslations("projects");
   const tk = useTranslations("contract");
@@ -952,7 +975,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
 
   return (
     <article className={cn("rounded-3xl border bg-surface", open ? "border-primary/40" : "border-border")}>
-      <button type="button" onClick={onToggle} className="grid w-full gap-2 p-5 text-start" aria-expanded={open}>
+      <button type="button" onClick={onToggle} className={cn("grid w-full gap-2 text-start", line && !open ? "min-h-12 px-4 py-2.5" : "p-5")} aria-expanded={open} data-testid={line && !open ? "stage-line" : "stage-card"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 font-bold">
             {s.status === "confirmed" ? <CheckCircle2 className="size-5 text-success" /> : <span className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-[12px]">{s.seq}</span>}
@@ -961,7 +984,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
           </p>
           <Badge tone={TONE[s.status]}>{t(`st_${s.status}`)}</Badge>
         </div>
-        <Progress value={s.status === "confirmed" ? 100 : s.progress} />
+        {!(line && !open) && <Progress value={s.status === "confirmed" ? 100 : s.progress} />}
         {s.status === "confirmed" && s.confirmed_at && (
           <p className="text-[12px] text-success">
             {/* no name = taken as received when the period passed without remarks */}

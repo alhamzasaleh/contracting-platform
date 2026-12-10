@@ -47,7 +47,10 @@ export function AssistantLauncher({
             setUsed(true);
           }}
           aria-label={t("open")}
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] end-4 z-40 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/20 transition-transform hover:scale-105 focus-visible:outline-2 sm:end-6"
+          data-assistant-launcher
+          // on a phone the project file's bottom bar holds the next step: the assistant (still in the menu) steps aside so
+          // nothing floats over amounts or a second clay button competes with it (Sara, Dec 2026)
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] end-4 z-40 flex size-14 max-md:[body:has([data-testid=next-bar])_&]:hidden items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/20 transition-transform hover:scale-105 focus-visible:outline-2 sm:end-6"
         >
           <Sparkles className="size-6" />
         </button>

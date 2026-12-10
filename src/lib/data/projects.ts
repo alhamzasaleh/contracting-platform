@@ -145,7 +145,11 @@ export type ProjectDetail = {
   /** planned start, delivery (incl. accepted addenda days) and the warranty end once handed over */
   dates?: { start: string; delivery: string; extraDays: number; warrantyEnd: string | null };
   /** estimated materials vs actual materials, and the full actual cost (costs.view) — details on /purchases/costs */
-  cost?: { estimated: number | null; materials: number; actual: number; reward?: ContractCommission; revenue?: number | null; labourHidden?: boolean } | null;
+  cost?: {
+    estimated: number | null; materials: number; actual: number; reward?: ContractCommission; revenue?: number | null; labourHidden?: boolean;
+    /** what the actual cost is made of (Sara, Dec 2026): purchases + expenses, petty cash, subcontractors earned, our team, warranty repairs, rewards paid */
+    parts?: { purchases: number; petty: number; subcontractors: number; labour: number | null; maintenance: number; commission: number };
+  } | null;
   /** the team priced on the quote (G1) — pre-selected when opening the schedule */
   bookTeam?: string | null;
   /** open maintenance requests on this project */
@@ -299,7 +303,10 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // delivery: the same date as the contract page (start + duration + accepted addenda days)
     dates: { start: c.start_date, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays, warrantyEnd },
     // the estimate covers materials only: compare it with actual materials; the full actual apart
-    cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null, labourHidden: !can(session, "hr.view") } : null,
+    cost: own ? {
+      estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null, labourHidden: !can(session, "hr.view"),
+      parts: { purchases: own.materialsActual - own.petty, petty: own.petty, subcontractors: own.subcontractors, labour: own.labour ?? null, maintenance: own.maintenance ?? 0, commission: own.commission ?? 0 },
+    } : null,
     bookTeam,
     openMaintenance,
     maintenance: maintenanceRows.map((m) => ({ number: m.number, status: m.status, body: m.body, created_at: m.created_at })),

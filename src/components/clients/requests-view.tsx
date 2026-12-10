@@ -1,5 +1,5 @@
 "use client";
-import { CalendarCheck, Inbox, MapPin, MessageCircle, X } from "lucide-react";
+import { CalendarCheck, Inbox, MessageCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useFormatter } from "@/components/formatter-provider";
@@ -23,6 +23,7 @@ import { mapLink } from "@/lib/geo";
 import { riyadhToday } from "@/lib/site";
 import { waHref } from "@/lib/whatsapp-link";
 import { cn, ltr } from "@/lib/utils";
+import { IconAction } from "@/components/ui/icon-action";
 
 type FindPhone = (input: { phone: string }) => Promise<ActionResult<{ number: string; name: string } | null>>;
 
@@ -181,11 +182,7 @@ export function RequestsView({
                     </Button>
                   )}
                   {r.latitude != null && r.longitude != null && (
-                    <Button asChild variant="secondary" size="sm">
-                      <a href={mapLink({ lat: r.latitude, lng: r.longitude })} target="_blank" rel="noopener noreferrer">
-                        <MapPin /> {t("map")}
-                      </a>
-                    </Button>
+                    <IconAction kind="map" href={mapLink({ lat: r.latitude, lng: r.longitude })} label={t("map")} newTab />
                   )}
                   {canManage && r.status === "new" && (
                     <>

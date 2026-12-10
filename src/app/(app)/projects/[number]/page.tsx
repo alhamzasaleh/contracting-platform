@@ -35,6 +35,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         focusMeasure={typeof m === "string" ? m : null}
         // a visit is the site people's next step; the owner checks in from the execution tab when he is there
         onSite={session.role === "field" || session.role === "supervisor"}
+        canBook={can(session, "schedule.manage")}
         contract={detail ? {
           detail,
           org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, address: o.address, signatory_name: o.signatory_name, signatory_title: o.signatory_title, ...documentBank(contractIssued(detail.contract.status, detail.contract.bank), detail.contract.bank, o), logoUrl },

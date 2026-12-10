@@ -8,6 +8,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CLAUSE_KEYS, PLACEHOLDERS, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { cn } from "@/lib/utils";
+import { IconButton } from "@/components/ui/icon-action";
 
 /** Message keys that make up each standard clause's text (raw, with {placeholders}). */
 const SOURCES: Partial<Record<ClauseKey, string[]>> = {
@@ -98,9 +99,9 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                 <div key={c.id} className="grid gap-2 border-t border-border bg-primary-soft/30 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{tc("added")}</span>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => onChange({ ...value, custom: custom.filter((x) => x.id !== c.id) })} aria-label={tc("remove")}>
-                      <Trash2 /> {tc("remove")}
-                    </Button>
+                    <IconButton label={tc("remove")} onClick={() => onChange({ ...value, custom: custom.filter((x) => x.id !== c.id) })}>
+                      <Trash2 />
+                    </IconButton>
                   </div>
                   <Input value={c.title} maxLength={120} aria-label={tc("title")} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, title: e.target.value } : x)) })} />
                   <Textarea rows={3} maxLength={4000} value={c.body} aria-label={tc("text")} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, body: e.target.value } : x)) })} />

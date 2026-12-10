@@ -76,15 +76,14 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
             {url}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
+            <Button size="icon" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")}
               variant="secondary"
               onClick={async () => {
                 await navigator.clipboard.writeText(url);
                 setCopied(true);
               }}
             >
-              {copied ? <Check /> : <Copy />} {copied ? t("copied") : t("copy")}
+              {copied ? <Check /> : <Copy />}
             </Button>
             <WhatsAppButton phone={s.phone} text={text} label={t("sendWhatsapp")} variant="primary" />
           </div>

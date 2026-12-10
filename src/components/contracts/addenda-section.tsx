@@ -16,6 +16,7 @@ import type { AddendumView, ContractDetail } from "@/lib/data/contracts";
 import type { AddendumStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
 import { deliveryWithAddenda } from "@/lib/contracts";
+import { IconButton } from "@/components/ui/icon-action";
 export { deliveryWithAddenda };
 
 const TONE: Record<AddendumStatus, "neutral" | "primary" | "warning" | "success" | "danger"> = {
@@ -102,9 +103,9 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
                   </Button>
                 )}
                 {detail.canManage && ["draft", "rejected"].includes(a.status) && (
-                  <Button size="sm" variant="secondary" onClick={() => setEditing(a)}>
-                    <Pencil /> {t("edit")}
-                  </Button>
+                  <IconButton label={t("edit")} onClick={() => setEditing(a)}>
+                    <Pencil />
+                  </IconButton>
                 )}
                 {a.status === "pending_approval" && detail.canDecide && a.approval_id && actions && (
                   <>

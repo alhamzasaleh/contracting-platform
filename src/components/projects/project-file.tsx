@@ -37,10 +37,12 @@ const STATUS_TONE = { draft: "neutral", sent: "info", accepted: "success", cance
  * tabs that follow the state and the viewer's permissions. Sections are the contract and project views' own.
  */
 export function ProjectFile({
-  contract, project, tab: asked, base = "", focusMeasure, today: todayProp, onSite = true,
+  contract, project, tab: asked, base = "", focusMeasure, today: todayProp, onSite = true, canBook = true,
 }: {
   /** the viewer works on site (field supervisor / supervisor): a check-in is then the next step */
   onSite?: boolean;
+  /** schedule.manage: the menu says «الجدول وحجز الفريق», else just «الجدول» */
+  canBook?: boolean;
   /** quotes.view: the contract detail (text, payments, addenda, documents) */
   contract?: Omit<ContractProps, "part" | "base">;
   /** projects.view on an accepted contract: execution (stages, visits, notes, measurements) */
@@ -128,6 +130,7 @@ export function ProjectFile({
 
   const next: NeedItem | undefined = needs[0];
   const flow = stageFlow(stages);
+  const handedAt = stages.find((s) => s.is_final && s.status === "confirmed")?.confirmed_at ?? null;
   // one line under each «يحتاج إجراء» item: which stage, how much, whether the client opened it
   const money = !!d?.canSeeMoney;
   const leftOf = (rows: { amount: number; paid_amount?: number }[]) => rows.reduce((s, x) => s + Math.max(0, x.amount - (x.paid_amount ?? 0)), 0);
@@ -212,7 +215,7 @@ export function ProjectFile({
               <DropdownMenuContent align="end">
                 {status !== "cancelled" && (p?.canSchedule ?? !!d) && (
                   <DropdownMenuItem asChild>
-                    <Link href={`${base}/schedule?contract=${number}${(d?.bookTeam ?? p?.bookTeam) ? `&team=${d?.bookTeam ?? p?.bookTeam}` : ""}`}><CalendarDays /> {t("schedule")}</Link>
+                    <Link href={`${base}/schedule?contract=${number}${(d?.bookTeam ?? p?.bookTeam) ? `&team=${d?.bookTeam ?? p?.bookTeam}` : ""}`}><CalendarDays /> {t(canBook ? "schedule" : "scheduleView")}</Link>
                   </DropdownMenuItem>
                 )}
                 {status === "accepted" && (p?.canSeePurchases ?? d?.canSeePurchases) && (
@@ -356,7 +359,14 @@ export function ProjectFile({
           <aside className="grid content-start gap-3 self-start rounded-3xl border border-border bg-surface p-5 text-[13px]">
             <p className="text-[15px] font-bold">{t("summary")}</p>
             {d && d.canSeeMoney && <MoneySummary d={d} plain />}
-            {p && stages.length > 0 && (
+            {p && stages.length > 0 && !flow.now && handedAt && (
+              // handed over: one line instead of «الحين: لا شيء بعد» (Sara, Dec 2026)
+              <p className="flex justify-between gap-2 border-b border-border pb-3" data-testid="file-handed">
+                <span className="text-muted-foreground">{t("flow_title")}</span>
+                <span className="font-bold text-success">{t("flow_handed", { date: fmt.date(handedAt) })}</span>
+              </p>
+            )}
+            {p && stages.length > 0 && (flow.now || !handedAt) && (
               <ol className="grid gap-1.5 border-b border-border pb-3" data-testid="file-flow" aria-label={t("flow_title")}>
                 {([["flow_done", flow.done], ["flow_now", flow.now], ["flow_next", flow.next]] as const).map(([k, v]) => (
                   <li key={k} className="flex justify-between gap-2">
@@ -429,7 +439,7 @@ export function ProjectFile({
 
       {/* phones: the next step stays under the thumb (on «الآن»; the other tabs carry their own) */}
       {tab === "now" && nextButton("lg") && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-3 pe-[5.5rem] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:hidden print:hidden" data-testid="next-bar">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:hidden print:hidden" data-testid="next-bar">
           {nextButton("lg")}
         </div>
       )}

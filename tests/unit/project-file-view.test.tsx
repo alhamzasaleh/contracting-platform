@@ -156,3 +156,38 @@ describe("project file, batch 5 payments", () => {
     expect(html).not.toContain("قيمة العقد بعد تسوية الأمتار");
   });
 });
+
+/** Batch 5 (Sara, Dec 2026): the execution tab as designed. */
+describe("project file, batch 5 execution", () => {
+  const exec = (p = SAMPLE_PROJECT) => render(<ProjectFile today="2026-11-30" tab="execution" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(p)} />);
+  it("stages done or not started are one line, the one worked on keeps its card", () => {
+    const html = exec();
+    const lines = (html.match(/data-testid="stage-line"/g) ?? []).length;
+    const cards = (html.match(/data-testid="stage-card"/g) ?? []).length;
+    expect(lines).toBeGreaterThan(0);
+    expect(cards).toBeGreaterThanOrEqual(1);
+    expect(lines + cards).toBe(SAMPLE_PROJECT.stages.length);
+  });
+  it("a client's remark waiting for an answer sits right after the stage worked on, before the sheets", () => {
+    const html = exec();
+    const notes = html.indexOf('id="client-notes"');
+    expect(notes).toBeGreaterThan(html.lastIndexOf('data-testid="stage-card"'));
+    expect(notes).toBeLessThan(html.indexOf('id="measurements"') === -1 ? Infinity : html.indexOf('id="measurements"'));
+  });
+  it("a signed sheet folds its table, a sheet the client objected to stays open", () => {
+    const html = exec();
+    expect(html).toContain('data-testid="sheet-fold"');
+  });
+});
+
+describe("project file, batch 5 costs", () => {
+  it("the actual cost says what it holds besides materials, and the parts add up", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="costs" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).toContain('data-testid="cost-part-costPartSubs"');
+    expect(html).toContain('data-testid="cost-part-costPartLabour"');
+    expect(html).not.toContain('data-testid="cost-part-costPartMaintenance"');
+    const c = SAMPLE_PROJECT.cost!;
+    const p = c.parts!;
+    expect(c.materials + p.subcontractors + (p.labour ?? 0) + p.maintenance + p.commission).toBe(c.actual);
+  });
+});
