@@ -302,7 +302,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                   <WhatsAppButton
                                     phone={s.phone}
                                     label={t("waPaidButton")}
-                                    text={t("waPaid", { name: s.name, amount: fmt.money(e.amount), voucher: ltr(e.number), project: p ? ltr(p.number) : "", org: orgName })}
+                                    text={t("waPaid", { name: s.name, amount: fmt.money(e.amount), voucher: ltr(e.number), project: p ? p.client : "", org: orgName })}
                                   />
                                 )}
                               </span>

@@ -37,6 +37,7 @@ import { ClausesPanel } from "./clauses-panel";
 import type { ContractTermsConfig } from "@/lib/contracts/terms";
 import { AddendaSection, type AddendaActions } from "./addenda-section";
 import { ContractTerms, usePaymentDue, type ContractOrg } from "./contract-terms";
+import { waProjectName } from "@/lib/project-label";
 
 const TONE: Record<ContractStatus, "neutral" | "primary" | "success" | "danger"> = { draft: "neutral", sent: "primary", accepted: "success", cancelled: "danger" };
 const EVENTS: DueEvent[] = ["signing", "material_supply", "board_closing", "primer_done", "handover", "custom"];
@@ -344,7 +345,7 @@ export function ContractView({
   const noW = !hasWarranty(c.warranty_months) && linkState.message === "projectLink" ? "NoWarranty" : "";
   const message = url ? tw(`${linkState.message}${noW}` as "projectLink", { name: client.name, org: org.name, url }) : "";
   // one link for every stage: without a fresh address, the text points to the link already in the chat
-  const sameLinkText = tw(c.status === "accepted" && !hasWarranty(c.warranty_months) ? "projectSameLinkNoWarranty" : portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, contract: ltr(c.number) });
+  const sameLinkText = tw(c.status === "accepted" && !hasWarranty(c.warranty_months) ? "projectSameLinkNoWarranty" : portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, project: waProjectName(detail.quote.title, c.number) });
 
   return (
     <div className="grid gap-6">
@@ -761,7 +762,7 @@ function ContractPayments({ detail, request, record, recordProof, transfer, orgN
                 today={detail.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
                 canDecide={!!detail.canFinance}
                 actions={transfer}
-                client={{ name: detail.client.name, phone: detail.client.phone, contract: c.number, org: orgName }}
+                client={{ name: detail.client.name, phone: detail.client.phone, project: waProjectName(detail.quote.title, c.number), org: orgName }}
               />
             )}
           </li>
@@ -789,9 +790,9 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
   const { contract: c, client } = detail;
   if (!client.phone) return null;
   // «upload the receipt on your page» only when the page has the account card to upload it under
-  const base = { name: client.name, contract: ltr(c.number), org: orgName, upload: hasBank ? t("payUpload") : "" };
+  const base = { name: client.name, project: waProjectName(detail.quote.title, c.number), org: orgName, upload: hasBank ? t("payUpload") : "" };
   const items: { key: string; title: string; text: string; label: string }[] = [
-    { key: "general", title: t("generalTitle"), text: t("general", { name: client.name, contract: ltr(c.number), org: orgName }), label: t("btnOpen") },
+    { key: "general", title: t("generalTitle"), text: t("general", { name: client.name, project: waProjectName(detail.quote.title, c.number), org: orgName }), label: t("btnOpen") },
     // only what was asked for, and only what is left of it
     ...detail.payments
       .map((p) => ({ p, left: remainingAmount(p.amount, p.paid_amount) }))
@@ -807,7 +808,7 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
       }),
     ...detail.addenda
       .filter((a) => a.status === "sent")
-      .map((a) => ({ key: a.id, title: `${ltr(a.number)} · ${a.title}`, text: t("addendum", { ...base, number: ltr(a.number), title: a.title, amount: fmt.money(a.total) }), label: t("btnSend") })),
+      .map((a) => ({ key: a.id, title: `${ltr(a.number)} · ${a.title}`, text: t("addendum", { ...base, title: a.title, amount: fmt.money(a.total) }), label: t("btnSend") })),
     ...detail.addenda
       .map((a) => ({ a, left: remainingAmount(a.total, a.paid_amount) }))
       .filter(({ a, left }) => a.status === "accepted" && a.payment_status === "requested" && left > 0)

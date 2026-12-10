@@ -114,16 +114,16 @@ describe("the inbox list", () => {
 
 describe("what the system sent is kept as the client saw it", () => {
   it("fills the template's values and names its button", () => {
-    expect(renderTemplate("lc_quote_link", ["محمد", "Q-2026-001"])).toMatch(/محمد[\s\S]*Q-2026-001[\s\S]*\n\[.+\]$/);
-    expect(renderTemplate("lc_receipt", ["محمد", "400.00 ر.س", "الأولى", "C-2026-001", "RV-2026-001"])).not.toMatch(/\{\{/);
+    expect(renderTemplate("lcp_quote_link", ["محمد", "فلة النرجس"])).toMatch(/محمد[\s\S]*«فلة النرجس»[\s\S]*\n\[.+\]$/);
+    expect(renderTemplate("lcp_receipt", ["محمد", "400.00 ر.س", "الأولى", "فلة النرجس", "RV-2026-001"])).not.toMatch(/\{\{/);
   });
 });
 
 describe("only clients' messages are copied into the inbox", () => {
   it("salaries, iqama reminders, partners' rewards and subcontractors' payments stay out", async () => {
     const { keptInInbox } = await import("@/lib/whatsapp/templates");
-    for (const n of ["lc_salary_paid", "lc_document_expiry", "lc_partner_paid", "lc_partner_reward_due", "lc_partner_account", "lc_sub_paid", "lc_sub_agreement", "lc_sub_account", "lc_system_alert"] as const) expect(keptInInbox(n), n).toBe(false);
-    for (const n of ["lc_receipt", "lc_payment_due", "lc_quote_link", "lc_stage_done", "lc_maintenance_done"] as const) expect(keptInInbox(n), n).toBe(true);
+    for (const n of ["lc_salary_paid", "lc_document_expiry", "lcp_partner_paid", "lcp_partner_reward_due", "lcp_partner_account", "lcp_sub_paid", "lcp_sub_agreement", "lcp_sub_account", "lcp_staff_update"] as const) expect(keptInInbox(n), n).toBe(false);
+    for (const n of ["lcp_receipt", "lcp_payment_due", "lcp_quote_link", "lcp_stage_done", "lcp_maintenance_done"] as const) expect(keptInInbox(n), n).toBe(true);
   });
 });
 

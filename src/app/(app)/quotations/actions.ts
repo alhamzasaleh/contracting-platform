@@ -1,6 +1,7 @@
 "use server";
 import { roomFromRow } from "@/lib/survey/shape";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
+import { waProject } from "@/lib/whatsapp/client-messages";
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -309,7 +310,7 @@ export async function sendQuote(input: unknown): Promise<ActionResult<{ url: str
   const parsed = z.object({ id }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, status, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: q } = await supabase.from("quotes").select("id, number, status, title, service, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!q) return { ok: false, error: "invalid" };
   if (q.status !== "issued") return { ok: false, error: "quoteNotIssued" };
   const token = newPortalToken();
@@ -324,7 +325,7 @@ export async function sendQuote(input: unknown): Promise<ActionResult<{ url: str
   revalidatePath(`/quotations/${q.number}`);
   // automatic WhatsApp from the company's number (when switched on): the link is only known now
   const cl = (q as unknown as { clients: { name: string; phone: string | null } | null }).clients;
-  const autoSent = await autoWhatsApp(session, cl?.phone, "lc_quote_link", [cl?.name ?? "", q.number], { suffix: `${q.number}/${token}`, tokenHash: hashPortalToken(token) });
+  const autoSent = await autoWhatsApp(session, cl?.phone, "lcp_quote_link", [cl?.name ?? "", waProject({ project_title: q.title, project_service: q.service, number: q.number })], { suffix: `${q.number}/${token}`, tokenHash: hashPortalToken(token) });
   return { ok: true, data: { url: `${base}/p/${q.number}/${token}`, autoSent } };
 }
 

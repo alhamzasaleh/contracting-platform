@@ -3,6 +3,7 @@
  * owner's language). In-app text comes from messages/*.json ("notify" namespace).
  */
 import type { NotificationKind } from "@/lib/supabase/database.types";
+import { numberWithProject } from "./project";
 
 export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
@@ -21,7 +22,9 @@ const money = (v: unknown) => (typeof v === "number" || typeof v === "string" ? 
 
 /** One plain line for a WhatsApp template body parameter. */
 export function whatsappText(kind: NotificationKind, p: Record<string, unknown>): string {
-  const s = (k: string) => (p[k] == null ? "" : String(p[k]));
+  // the project's name follows its number (a maintenance request: its contract) — see ./project
+  const projectKey = kind === "maintenance_request" ? "contract" : "number";
+  const s = (k: string) => (p[k] == null ? "" : k === projectKey ? numberWithProject(String(p[k]), p.project) : String(p[k]));
   switch (kind) {
     case "approval":
       return `طلب موافقة جديد ${s("number")}`.trim();
@@ -32,7 +35,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "stage_confirmed":
       if (p.final) return `العميل وقّع الاستلام النهائي لـ ${s("number")}`;
       // no remarks within the period: taken as received, its payment requested (owner, Nov 2026)
-      return p.auto ? `اعتُبرت مرحلة «${s("stage")}» في ${s("number")} مستلمة تلقائياً — مرّت المهلة بدون ملاحظات${p.payment ? " وطُلبت دفعتها" : ""}` : `العميل أكّد استلام مرحلة «${s("stage")}» في ${s("number")}`;
+      return p.auto ? `اعتُبرت مرحلة «${s("stage")}» مستلمة تلقائياً في ${s("number")} — مرّت المهلة بدون ملاحظات${p.payment ? " وطُلبت دفعتها" : ""}` : `العميل أكّد استلام مرحلة «${s("stage")}» في ${s("number")}`;
     case "contract_accepted":
       return `وافق العميل على العقد ${s("number")}`;
     case "addendum_accepted":
@@ -53,7 +56,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
         : `ربح المشروع ${s("number")} (${s("client")}) أقل من نصف المتوقع — الفعلي ${money(p.profit)}`;
     case "agreement_review":
       if (s("addendum").startsWith("MS-")) return `العميل وقّع كشف القياس ${s("addendum")} على ${s("number")} — راجع كمية اتفاقيات مقاولي الباطن بالمتر (${s("count")})`;
-      return `الملحق ${s("addendum")} على ${s("number")} مقبول — راجع كمية وسعر اتفاقيات مقاولي الباطن (${s("count")})`;
+      return `الملحق ${s("addendum")} على ${s("number")} — مقبول، راجع كمية وسعر اتفاقيات مقاولي الباطن (${s("count")})`;
     case "quote_accepted":
       return `وافق العميل ${s("name")} على عرض السعر ${s("number")}`;
     case "quote_opened":
@@ -93,7 +96,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "wa_message":
       return s("body") ? `رسالة واتساب جديدة من ${s("name")}: ${s("body")}` : `${s("name")} أرسل ${WA_KIND[s("kind")] ?? "رسالة"} على واتساب الشركة`;
     case "measurement_waiting":
-      return `كشف القياس ${s("measurement")} على ${s("number")} ينتظر رد العميل من ${s("days")} أيام`;
+      return `كشف القياس ${s("measurement")} على ${s("number")} — ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":
       return `مبلغ مستحق للعميل ${money(p.amount)} من كشف القياس ${s("measurement")} على ${s("number")} — سجّل صرفه`;
     case "missed_visit":

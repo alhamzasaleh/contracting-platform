@@ -7,6 +7,7 @@ import { drainQueue, RetryLater } from "@/lib/notifications/drain";
 import { retryPlan } from "@/lib/whatsapp/retry";
 import { noteSentElsewhere, recordOutgoing } from "@/lib/whatsapp/record";
 import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
+import { clientMessageWithProject, paramsWithProject } from "./project";
 
 /**
  * Send queued WhatsApp notifications now (called with `after()` right after an
@@ -40,7 +41,8 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         const { data: n, error } = await admin.from("notifications").select("kind, params").eq("id", d.notification_id).maybeSingle();
         if (error) throw new RetryLater(); // a read that failed is tried again, never «failed»
         if (!n || !d.phone) return save("notification_deliveries", d.id, false, 4, "no message");
-        const r = await sendWhatsApp(d.phone, whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>));
+        const params = await paramsWithProject(admin, d.notification_id, (n.params ?? {}) as Record<string, unknown>);
+        const r = await sendWhatsApp(d.phone, whatsappText(n.kind as NotificationKind, params));
         if (r.ok) await noteSentElsewhere(r.waId);
         await save("notification_deliveries", d.id, r.ok, d.attempts, r.ok ? undefined : r.error);
       },
@@ -53,7 +55,7 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         await admin.from("client_messages").update({ claimed_until: null }).in("id", ids);
       },
       handle: async (m) => {
-        const t = clientTemplate(m.kind, (m.params ?? {}) as Record<string, unknown>);
+        const t = clientTemplate(m.kind, await clientMessageWithProject(admin, m.id, (m.params ?? {}) as Record<string, unknown>));
         if (!t) return save("client_messages", m.id, false, 4, "unknown_kind");
         const r = await sendTemplate(m.phone, t.name, t.values);
         await save("client_messages", m.id, r.ok, m.attempts, r.ok ? undefined : r.error);

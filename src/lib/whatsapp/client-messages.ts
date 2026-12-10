@@ -1,6 +1,7 @@
 import ar from "../../../messages/ar.json";
 import { paymentDue } from "@/lib/contracts";
 import { stagePeriod } from "@/lib/execution";
+import { projectLabel } from "@/lib/project-label";
 import type { WaTemplateName } from "@/lib/whatsapp/templates";
 
 /**
@@ -60,9 +61,28 @@ export function waVisit(date: unknown, time: unknown): string {
   return /^\d{2}:\d{2}$/.test(t) ? `يوم ${dateFmt.format(d)} الساعة ${timeFmt.format(d)}` : `يوم ${dateFmt.format(d)}`;
 }
 
+/**
+ * The project as the client knows it (owner, Dec 2026: «they don't know our numbering»): its own
+ * name (the survey's «اسم المشروع», `project_title` — read when the message is sent by
+ * `public.client_message_project`), else the work («دهانات داخلية»), and only as a last resort our
+ * number (a failed read must still send a message).
+ */
+export function waProject(p: Record<string, unknown>): string {
+  return s(p.project_title).trim() || c[`work_${s(p.project_service)}`] || s(p.contract || p.project || p.number) || "—";
+}
+
+/** A label that starts with one of our numbers («AD-2026-001 — سقف المجلس», an addendum's receipt) without it. */
+export const withoutDocNumber = (label: string) => label.replace(/^[A-Z]{1,3}-\d{4}-\d+\s*(—|-)?\s*/, "").trim() || "—";
+
+/** For a success partner / subcontractor (several clients): «العميل · اسم المشروع». */
+export function waPartnerProject(p: Record<string, unknown>): string {
+  const client = s(p.project_client).trim();
+  return client ? projectLabel(client, s(p.project_title) || c[`work_${s(p.project_service)}`]) : waProject(p);
+}
+
 /** The payment as the contract names it: «الثانية — عند استلام مرحلة …», a settlement, or an additional work. */
 export function waPaymentLine(p: Record<string, unknown>): string {
-  if (p.addendum) return `ملحق الأعمال الإضافية ${s(p.addendum)}${p.title ? ` — ${s(p.title)}` : ""}`;
+  if (p.addendum) return p.title ? `ملحق الأعمال الإضافية «${s(p.title)}»` : "ملحق الأعمال الإضافية";
   if (p.pay_kind === "measurement") return (ar.measure as Record<string, string>).settlementLabel;
   const d = paymentDue({ label: s(p.label), due_event: s(p.due_event) || null }, (e) => c[`event_${e}`] ?? e);
   const due = d.event ? c[`due_${d.event}`] : d.text;
@@ -73,60 +93,60 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
   const name = s(p.name) || "عميلنا";
   switch (kind as ClientMessageKind) {
     case "receipt":
-      return { name: "lc_receipt", values: [name, waMoney(p.amount), s(p.label), s(p.contract), s(p.number)] };
+      return { name: "lcp_receipt", values: [name, waMoney(p.amount), withoutDocNumber(s(p.label)), waProject(p), s(p.number)] };
     case "maintenance_done":
-      return { name: "lc_maintenance_done", values: [name, s(p.number)] };
+      return { name: "lcp_maintenance_done", values: [name, s(p.number), waProject(p)] };
     case "maintenance_received":
-      return { name: "lc_maintenance_received", values: [name, s(p.number)] };
+      return { name: "lcp_maintenance_received", values: [name, s(p.number), waProject(p)] };
     case "maintenance_closed":
-      return { name: "lc_maintenance_closed", values: [name, s(p.number)] };
+      return { name: "lcp_maintenance_closed", values: [name, s(p.number), waProject(p)] };
     case "maintenance_rejected":
-      return { name: "lc_maintenance_declined", values: [name, s(p.number)] };
+      return { name: "lcp_maintenance_declined", values: [name, s(p.number), waProject(p)] };
     case "maintenance_update":
-      return { name: "lc_maintenance_update", values: [name, s(p.number), s(p.reply) || "—"] };
+      return { name: "lcp_maintenance_update", values: [name, s(p.number), waProject(p), s(p.reply) || "—"] };
     case "payment_request":
-      return { name: "lc_payment_due", values: [name, waPaymentLine(p), s(p.contract), waMoney(p.amount)] };
+      return { name: "lcp_payment_due", values: [name, waPaymentLine(p), waProject(p), waMoney(p.amount)] };
     case "payment_late":
-      return { name: "lc_payment_overdue", values: [name, waPaymentLine(p), s(p.contract), waMoney(p.amount), s(p.days)] };
+      return { name: "lcp_payment_overdue", values: [name, waPaymentLine(p), waProject(p), waMoney(p.amount), s(p.days)] };
     case "transfer_rejected":
-      return { name: "lc_transfer_rejected", values: [name, waMoney(p.amount), s(p.contract), s(p.reason) || "ما وصلنا المبلغ"] };
+      return { name: "lcp_transfer_rejected", values: [name, waMoney(p.amount), waProject(p), s(p.reason) || "ما وصلنا المبلغ"] };
     case "stage_done":
-      return { name: "lc_stage_done", values: [name, s(p.stage), s(p.contract), c[`period_${stagePeriod(s(p.accepted_at) || null)}`], waMoment(p.deemed_at)] };
+      return { name: "lcp_stage_done", values: [name, s(p.stage), waProject(p), c[`period_${stagePeriod(s(p.accepted_at) || null)}`], waMoment(p.deemed_at)] };
     case "stage_update":
-      return { name: "lc_stage_update", values: [name, s(p.contract), s(p.stage)] };
+      return { name: "lcp_stage_update", values: [name, waProject(p), s(p.stage)] };
     case "stage_final":
-      return { name: "lc_stage_final", values: [name, s(p.stage), s(p.contract)] };
+      return { name: "lcp_stage_final", values: [name, s(p.stage), waProject(p)] };
     case "measurement":
-      return { name: "lc_measurement", values: [name, s(p.number), s(p.contract)] };
+      return { name: "lcp_measurement", values: [name, waProject(p)] };
     case "addendum":
-      return { name: "lc_addendum", values: [name, s(p.number), s(p.title), waMoney(p.amount)] };
+      return { name: "lcp_addendum", values: [name, s(p.title) || "—", waProject(p), waMoney(p.amount)] };
     case "survey_booked":
       return { name: "lc_survey_booked", values: [name, waVisit(p.date, p.time)] };
     case "request_declined":
       return { name: "lc_request_declined", values: [name] };
     case "partner_paid":
-      return { name: "lc_partner_paid", values: [name, waMoney(p.amount), s(p.contract), s(p.voucher)] };
+      return { name: "lcp_partner_paid", values: [name, waMoney(p.amount), waPartnerProject(p), s(p.voucher)] };
     case "sub_paid":
-      return { name: "lc_sub_paid", values: [name, waMoney(p.amount), s(p.project), s(p.voucher)] };
+      return { name: "lcp_sub_paid", values: [name, waMoney(p.amount), waPartnerProject(p), s(p.voucher)] };
     case "stage_received":
-      return { name: "lc_stage_received", values: [name, s(p.stage), s(p.contract)] };
+      return { name: "lcp_stage_received", values: [name, s(p.stage), waProject(p)] };
     case "handover_done":
       // no warranty (0 months): the message never names one
-      return p.warranty_end ? { name: "lc_handover_done", values: [name, s(p.contract), waDay(p.warranty_end)] } : { name: "lc_handover_final", values: [name, s(p.contract)] };
+      return p.warranty_end ? { name: "lcp_handover_done", values: [name, waProject(p), waDay(p.warranty_end)] } : { name: "lcp_handover_final", values: [name, waProject(p)] };
     case "warranty_ending":
-      return { name: "lc_warranty_ending", values: [name, s(p.contract), waDay(p.warranty_end)] };
+      return { name: "lcp_warranty_ending", values: [name, waProject(p), waDay(p.warranty_end)] };
     case "credit_due":
-      return { name: "lc_credit_due", values: [name, s(p.number), s(p.contract), waMoney(p.amount)] };
+      return { name: "lcp_measure_settlement", values: [name, waProject(p), waMoney(p.amount)] };
     case "refund_paid":
-      return { name: "lc_refund_paid", values: [name, waMoney(p.amount), s(p.contract)] };
+      return { name: "lcp_refund_paid", values: [name, waMoney(p.amount), waProject(p)] };
     case "quote_pending":
-      return { name: "lc_quote_pending", values: [name, s(p.number)] };
+      return { name: "lcp_quote_pending", values: [name, waProject(p)] };
     case "contract_pending":
-      return { name: "lc_contract_reminder", values: [name, s(p.contract)] };
+      return { name: "lcp_contract_reminder", values: [name, waProject(p)] };
     case "partner_reward_due":
-      return { name: "lc_partner_reward_due", values: [name, waMoney(p.amount), s(p.contract)] };
+      return { name: "lcp_partner_reward_due", values: [name, waMoney(p.amount), waPartnerProject(p)] };
     case "sub_agreement":
-      return { name: "lc_sub_agreement", values: [name, s(p.project)] };
+      return { name: "lcp_sub_agreement", values: [name, waPartnerProject(p)] };
     case "salary_paid":
       return { name: "lc_salary_paid", values: [name, waMonth(p.month), waMoney(p.amount)] };
     case "document_expiry":

@@ -6,6 +6,7 @@ import { PUSH_ENDPOINT } from "@/lib/notifications/endpoint";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { drainQueue, RetryLater } from "@/lib/notifications/drain";
 import type { NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
+import { paramsWithProject } from "./project";
 
 /**
  * Push notifications to the user's devices (Web Push, works on the installed app
@@ -111,7 +112,7 @@ export async function flushPush(limit = 30): Promise<void> {
         if (!n || !mine.length) return done(d.id, { status: "failed", attempts: d.attempts + 1, last_error: "no device" });
         const sent = await sendTo(mine, {
           title: await titleFor(n.organization_id),
-          body: whatsappText(n.kind as NotificationKind, (n.params ?? {}) as Record<string, unknown>),
+          body: whatsappText(n.kind as NotificationKind, await paramsWithProject(admin, d.notification_id, (n.params ?? {}) as Record<string, unknown>)),
           url: safeUrl(n.link),
           tag: d.notification_id,
         });

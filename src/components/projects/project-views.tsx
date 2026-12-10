@@ -37,6 +37,7 @@ import type { StageStatus } from "@/lib/supabase/database.types";
 import { cn, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
+import { waProjectName } from "@/lib/project-label";
 
 const TONE: Record<StageStatus, "neutral" | "primary" | "warning" | "success"> = { pending: "neutral", in_progress: "primary", awaiting_client: "warning", confirmed: "success" };
 
@@ -219,7 +220,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
             <WhatsAppButton
               phone={data.client.phone}
               label={tw("btnOpen")}
-              text={tw("general", { name: data.client.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })}
+              text={tw("general", { name: data.client.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "" })}
             />
             {data.canViewContract && (
               <Button asChild variant="secondary" size="sm">
@@ -876,7 +877,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                 )}
                 {/* a progress report from the owner's own WhatsApp too (automatic messages may be off) */}
                 {!sentToClient && s.report_sent_at && (
-                  <WhatsAppButton phone={data.client.phone} label={tw("btnNotify")} text={tw("stageUpdate", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })} />
+                  <WhatsAppButton phone={data.client.phone} label={tw("btnNotify")} text={tw("stageUpdate", { name: data.client.name, stage: s.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "" })} />
                 )}
                 {sentToClient && (
                   <WhatsAppButton
@@ -885,8 +886,8 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                     text={
                       // the notice states the remark period (the final handover needs his signature instead)
                       s.is_final
-                        ? tw("stageFinal", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })
-                        : tw("stage", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "", period: tk(`period_${stagePeriod(data.contract.accepted_at)}`), until: s.deemed_at ? tw("stageUntil", { date: fmt.dateTime(s.deemed_at) }) : "" })
+                        ? tw("stageFinal", { name: data.client.name, stage: s.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "" })
+                        : tw("stage", { name: data.client.name, stage: s.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "", period: tk(`period_${stagePeriod(data.contract.accepted_at)}`), until: s.deemed_at ? tw("stageUntil", { date: fmt.dateTime(s.deemed_at) }) : "" })
                     }
                   />
                 )}
