@@ -18,7 +18,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { mapLink } from "@/lib/geo";
 import { waHref } from "@/lib/whatsapp-link";
 import { ltr } from "@/lib/utils";
-import { currentStage, overallProgress } from "@/lib/execution";
+import { workingStage, overallProgress } from "@/lib/execution";
 import { fileNeeds, fileTabs, openTab, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
 import { cn } from "@/lib/utils";
 
@@ -69,7 +69,7 @@ export function ProjectFile({
   const stages = p?.stages ?? [];
   const final = stages.find((s) => s.is_final && s.status === "confirmed");
   const handedOver = !!final;
-  const cur = currentStage(stages);
+  const cur = workingStage(stages);
   const progress = overallProgress(stages);
 
   const late = (d?.payments ?? []).filter((x) => x.status === "requested" && (x.late_days ?? 0) > 0);
@@ -223,22 +223,34 @@ export function ProjectFile({
           </div>
         )}
         {p?.dates && (
-          <dl className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-3">
-            <div>
-              <dt className="text-muted-foreground">{tpr("startDate")}</dt>
-              <dd className="font-bold">{fmt.date(p.dates.start)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{tpr("deliveryDate")}</dt>
-              <dd className="font-bold">
-                {fmt.date(p.dates.delivery)}
-                {p.dates.extraDays > 0 && <span className="ms-1 font-normal text-muted-foreground">({tpr("plusAddenda", { n: p.dates.extraDays })})</span>}
-              </dd>
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <dt className="text-muted-foreground">{tpr("warrantyEnd")}</dt>
-              <dd className="font-bold">{p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : tpr("warrantyAfterHandover", { n: p.contract.warranty_months })}</dd>
-            </div>
+          // the dates that matter now: start + delivery while under way; handed over + warranty end after
+          <dl className="grid grid-cols-2 gap-3 text-[13px]">
+            {final?.confirmed_at ? (
+              <>
+                <div>
+                  <dt className="text-muted-foreground">{t("handedOverOn")}</dt>
+                  <dd className="font-bold">{fmt.date(final.confirmed_at)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{tpr("warrantyEnd")}</dt>
+                  <dd className="font-bold">{p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : "—"}</dd>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <dt className="text-muted-foreground">{tpr("startDate")}</dt>
+                  <dd className="font-bold">{fmt.date(p.dates.start)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{tpr("deliveryDate")}</dt>
+                  <dd className="font-bold">
+                    {fmt.date(p.dates.delivery)}
+                    {p.dates.extraDays > 0 && <span className="ms-1 font-normal text-muted-foreground">({tpr("plusAddenda", { n: p.dates.extraDays })})</span>}
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
         )}
       </section>
@@ -254,6 +266,7 @@ export function ProjectFile({
                 type="button"
                 role="tab"
                 aria-selected={tab === k}
+                ref={tab === k ? (el) => { el?.scrollIntoView({ block: "nearest", inline: "nearest" }); } : undefined}
                 onClick={() => go({ tab: k })}
                 data-testid={`tab-${k}`}
                 className={cn(
@@ -288,12 +301,14 @@ export function ProjectFile({
                       {t(`need_${n.key}`, { count: n.count ?? 0, days: n.days ?? 0 })}
                     </span>
                     {/* the first item's button is the header's / bottom bar's; here a plain one */}
-                    {n.key === "checkIn" ? null : n.key === "maintenance" ? (
-                      <Button size="sm" variant={i === 0 ? "secondary" : "ghost"} asChild>
+                    {i === 0 ? (
+                      <Badge tone="info">{t("next")}</Badge>
+                    ) : n.key === "checkIn" ? null : n.key === "maintenance" ? (
+                      <Button size="md" variant="secondary" asChild>
                         <Link href={`${base}/maintenance?contract=${number}`}>{t(`do_${n.key}`)}</Link>
                       </Button>
                     ) : (
-                      <Button size="sm" variant={i === 0 ? "secondary" : "ghost"} onClick={() => go(n)}>
+                      <Button size="md" variant="secondary" onClick={() => go(n)}>
                         {t(`do_${n.key}`)}
                       </Button>
                     )}
@@ -352,8 +367,8 @@ export function ProjectFile({
         </section>
       )}
 
-      {/* phones: the next step stays under the thumb */}
-      {nextButton("lg") && (
+      {/* phones: the next step stays under the thumb (on «الآن»; the other tabs carry their own) */}
+      {tab === "now" && nextButton("lg") && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-3 pe-[5.5rem] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:hidden print:hidden" data-testid="next-bar">
           {nextButton("lg")}
         </div>

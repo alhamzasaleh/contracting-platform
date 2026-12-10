@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { aiConfigured } from "@/lib/ai/invoice";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { loadProjectCosts } from "@/lib/data/purchases";
-import { currentStage, overallProgress } from "@/lib/execution";
+import { workingStage, overallProgress } from "@/lib/execution";
 import { deliveryDate } from "@/lib/contracts";
 import { loadBookingTeam, loadWarrantyEnd } from "@/lib/data/contracts";
 import { loadStaffNames } from "@/lib/data/staff";
@@ -81,7 +81,7 @@ export async function loadProjects(session: SessionContext, opts: { all?: boolea
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   return (contracts ?? []).map((c) => {
     const own = (stages ?? []).filter((s) => s.contract_id === c.id);
-    const cur = currentStage(own);
+    const cur = workingStage(own);
     return {
       id: c.id, number: c.number, status: c.status, client: byId.get(c.client_id)?.name ?? "—", title: c.title ?? null, service: c.service, start_date: c.start_date, duration_days: c.duration_days,
       progress: overallProgress(own), stage: cur?.name ?? null, stageStatus: cur?.status ?? null,

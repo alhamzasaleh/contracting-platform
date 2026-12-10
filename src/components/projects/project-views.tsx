@@ -6,14 +6,13 @@ import { DocNo } from "@/components/doc-no";
 import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { CalendarDays, Camera, Check, CheckCircle2, ClipboardList, Grid3x3, ExternalLink, FileBadge, FileText, HardHat, Images, MapPin, MessageSquare, Phone, Ruler, Send, ShoppingCart, Sparkles, Wallet, Wrench, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { useFormatter } from "@/components/formatter-provider";
 import { useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
-import { Segmented } from "@/components/ui/segmented";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -25,7 +24,7 @@ import { shrinkImage } from "@/lib/client/image";
 import { isNetworkError, outboxAdd } from "@/lib/client/outbox";
 import { toast } from "sonner";
 import type { ProjectDetail, ProjectListItem, StageView } from "@/lib/data/projects";
-import { currentStage, deemedAt, overallProgress, stagePeriod, stageRemarked } from "@/lib/execution";
+import { workingStage, deemedAt, overallProgress, stagePeriod, stageRemarked } from "@/lib/execution";
 import { FAR_METERS, mapLink, visitPins, type LatLng } from "@/lib/geo";
 import { SitePinField } from "@/components/maps/site-pin-field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -70,19 +69,43 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
   const counts = new Map<string, number>();
   for (const p of projects) counts.set(projectGroup(p), (counts.get(projectGroup(p)) ?? 0) + 1);
   const offered = (["running", "draft", "sent", "warranty", "cancelled"] as const).filter((k) => counts.get(k));
-  const [filter, setFilter] = React.useState<ProjectFilter>(() => (counts.get("running") ? "running" : "all"));
+  const asked = useSearchParams()?.get("f");
+  const [filter, setFilterState] = React.useState<ProjectFilter>(() =>
+    asked === "all" || (asked && counts.get(asked)) ? (asked as ProjectFilter) : counts.get("running") ? "running" : "all",
+  );
+  // kept in the address, so «back» from a project returns to the same filter
+  const setFilter = (f: ProjectFilter) => {
+    setFilterState(f);
+    const url = new URL(window.location.href);
+    url.searchParams.set("f", f);
+    window.history.replaceState(null, "", url.toString());
+  };
   if (!projects.length) return <EmptyState icon={<HardHat />} title={t("emptyTitle")} description={t("emptyBody")} />;
   const shown = filter === "all" ? projects : projects.filter((p) => projectGroup(p) === filter);
   return (
     <div className="grid gap-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       {offered.length > 1 ? (
-        <Segmented
-          name={tf("filterName")}
-          value={filter}
-          onChange={(v) => setFilter(v as ProjectFilter)}
-          options={[{ value: "all", label: tf("f_all") }, ...offered.map((k) => ({ value: k, label: `${tf(`f_${k}`)} ${fmt.number(counts.get(k) ?? 0)}` }))]}
-        />
+        // one row that scrolls sideways on a phone (never words broken over three lines)
+        <div role="radiogroup" aria-label={tf("filterName")} className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+          {(["all", ...offered] as ProjectFilter[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={filter === k}
+              onClick={() => setFilter(k)}
+              data-testid={`filter-${k}`}
+              className={cn(
+                "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[14px] whitespace-nowrap transition-colors",
+                filter === k ? "border-transparent bg-basalt font-bold text-gypsum" : "border-border bg-surface text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {tf(`f_${k}`)}
+              {k !== "all" && <span className="font-latin tabular-nums opacity-80">{fmt.number(counts.get(k) ?? 0)}</span>}
+            </button>
+          ))}
+        </div>
       ) : <span />}
     </div>
     <ul className="grid gap-3 sm:grid-cols-2" data-testid="projects-list">
@@ -94,8 +117,8 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[16px] font-bold">{p.client}</p>
-                <p className="line-clamp-1 text-[13px] text-muted-foreground">
-                  {p.title && <span className="font-semibold text-foreground" data-testid="list-project">{p.title} · </span>}
+                {p.title && <p className="line-clamp-1 text-[13px] font-semibold" data-testid="list-project">{p.title}</p>}
+                <p className="text-[13px] text-muted-foreground">
                   {tp(`kind_${p.service}`)} · <DocNo>{p.number}</DocNo>
                 </p>
               </div>
@@ -180,7 +203,7 @@ export function ProjectView({
   const t = useTranslations("projects");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
-  const cur = currentStage(data.stages);
+  const cur = workingStage(data.stages);
   const [open, setOpen] = React.useState<string | null>(cur?.id ?? null);
   const site = data.site ?? null;
   const placeText = (data.place ? [data.place.city, data.place.district] : [data.client.city, data.client.district]).filter(Boolean).join(" — ");

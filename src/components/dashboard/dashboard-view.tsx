@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, ArrowUpLeft, Check, CheckCircle2, Plus, ListChecks, Navigation } from "lucide-react";
+import { AlertTriangle, ArrowUpLeft, Check, Plus, ListChecks, Navigation } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -212,139 +212,13 @@ export function DashboardView({ data }: { data: DashboardData }) {
           aside={setup}
         />
       ) : (
-        <>
-          {/* KPIs */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            {(["receivables", "incoming", "obligations"] as const).map((k) => (
-              <motion.div
-                key={k}
-                variants={item}
-                className="rounded-2xl border border-border bg-surface p-4 sm:p-5"
-              >
-                <p className="text-[13px] text-muted-foreground">{t(k)}</p>
-                <p className="mt-2 flex items-baseline gap-1.5">
-                  <span className="num text-[26px] font-extrabold sm:text-[32px]">
-                    {fmt.number(0)}
-                  </span>
-                  <span className="text-xs text-subtle-foreground">
-                    {t("sar")}
-                  </span>
-                </p>
-                <svg
-                  viewBox="0 0 200 30"
-                  className="mt-1 h-7 w-full"
-                  aria-hidden
-                >
-                  <path
-                    d="M0 22 H200"
-                    stroke="var(--border-strong)"
-                    strokeWidth="2"
-                    strokeDasharray="4 6"
-                  />
-                </svg>
-                <p className="text-xs text-subtle-foreground">
-                  {t("emptyKpi")}
-                </p>
-              </motion.div>
-            ))}
-            <motion.div
-              variants={item}
-              className="rounded-2xl bg-primary p-4 text-primary-foreground sm:p-5"
-            >
-              <p className="text-[13px] opacity-80">{t("actualMargin")}</p>
-              <p className="num mt-2 text-[26px] font-extrabold sm:text-[32px]">
-                —
-              </p>
-              <div className="mt-2 flex flex-col gap-1.5" aria-hidden>
-                <div className="h-1.5 rounded-full bg-gypsum/20" />
-                <div className="h-1.5 rounded-full bg-gypsum/20" />
-              </div>
-              <p className="mt-2 text-xs opacity-80">{t("marginHint")}</p>
-            </motion.div>
-          </div>
-
-          <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-            <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
-              {/* Cash flow */}
-              <motion.section
-                variants={item}
-                className="rounded-2xl border border-border bg-surface p-5 sm:p-6"
-              >
-                <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="text-[19px] font-extrabold">
-                    {t("cashflow")}
-                  </h2>
-                  <span className="rounded-full bg-surface-sunken px-3 py-1 text-xs text-muted-foreground">
-                    {t("phase", { n: fmt.number(9) })}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t("cashflowHint")}
-                </p>
-                <GhostChart />
-              </motion.section>
-
-              {/* Projects */}
-              <motion.section variants={item}>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-[19px] font-extrabold">
-                    {t("activeProjects")}
-                  </h2>
-                  <span className="text-xs text-subtle-foreground">
-                    {t("phase", { n: fmt.number(4) })}
-                  </span>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {[0, 1, 2].map((i) => (
-                    <div
-                      key={i}
-                      className="rounded-2xl border border-dashed border-border-strong bg-surface/60 p-2.5"
-                    >
-                      <div className="flex h-20 items-end justify-center rounded-t-[3rem] rounded-b-xl bg-surface-sunken pb-2 text-[11px] text-subtle-foreground">
-                        {i === 0 ? t("projectsEmpty") : ""}
-                      </div>
-                      <div className="space-y-2 px-1.5 pt-3 pb-1.5" aria-hidden>
-                        <div className="h-2.5 w-2/3 rounded-full bg-surface-sunken" />
-                        <div className="h-1.5 rounded-full bg-surface-sunken" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </motion.section>
-            </div>
-
-            {/* Approvals — ink panel */}
-            {data.approvals ? (
-              <ApprovalsCard approvals={data.approvals} canDecide decide={data.financeActions?.decide} base={base} />
-            ) : (
-            <motion.section
-              variants={item}
-              className="flex flex-col gap-4 rounded-2xl bg-ink p-5 text-ink-foreground sm:p-6"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="text-[19px] font-extrabold text-gypsum">
-                  {t("approvals")}
-                </h2>
-                <span className="num flex size-7 items-center justify-center rounded-full bg-[var(--brand-dark)] text-[13px] font-bold text-ink">
-                  {fmt.number(0)}
-                </span>
-              </div>
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl bg-ink-2 px-4 py-10 text-center">
-                <CheckCircle2
-                  className="size-8 text-[var(--brand-dark)]"
-                  strokeWidth={1.5}
-                />
-                <p className="text-sm text-ink-foreground">
-                  {t("noApprovals")}
-                </p>
-                <p className="max-w-60 text-xs leading-relaxed text-ink-muted">
-                  {t("approvalsHint")}
-                </p>
-              </div>
-            </motion.section>
-            )}
-          </div>
-        </>
+        // without finance.view there are no money figures on the home (never zeros or placeholders —
+        // Sara, Dec 2026): an approver gets the approvals card, everyone else the cards above
+        data.approvals ? (
+          <motion.div variants={item}>
+            <ApprovalsCard approvals={data.approvals} canDecide decide={data.financeActions?.decide} base={base} />
+          </motion.div>
+        ) : null
       )}
 
       {/* Setup checklist (hidden once everything is done). With finance it is passed to OwnerFinanceSections: from xl the last card of the side column (under receivables and alerts), below xl right after the profit chart. */}
@@ -468,38 +342,3 @@ function ProgressRing({ value }: { value: number }) {
 }
 
 /** Soft paired-bar silhouette (in/out) for the empty state. */
-function GhostChart() {
-  const weeks = [
-    [60, 42],
-    [50, 56],
-    [82, 46],
-    [34, 72],
-    [74, 40],
-    [92, 50],
-    [60, 44],
-    [68, 40],
-  ];
-  return (
-    <div
-      className="mt-5 flex h-36 items-end gap-3 border-b border-border-strong sm:gap-4"
-      aria-hidden
-    >
-      {weeks.map(([a, b], i) => (
-        <div key={i} className="flex h-full flex-1 items-end gap-1">
-          <motion.div
-            className="flex-1 rounded-t-md bg-primary/15"
-            initial={{ height: 0 }}
-            animate={{ height: `${a}%` }}
-            transition={{ duration: 0.8, delay: 0.1 + i * 0.03, ease }}
-          />
-          <motion.div
-            className="flex-1 rounded-t-md bg-surface-sunken"
-            initial={{ height: 0 }}
-            animate={{ height: `${b}%` }}
-            transition={{ duration: 0.8, delay: 0.15 + i * 0.03, ease }}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}

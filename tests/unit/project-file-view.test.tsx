@@ -18,7 +18,10 @@ describe("project file", () => {
   it("the owner of a running project gets every tab and one next step", () => {
     const html = render(<ProjectFile today="2026-11-30" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
     expect(tabs(html)).toEqual(["now", "execution", "payments", "contract", "costs"]);
-    expect(html.match(/data-testid="next-step"/g)?.length).toBe(2); // header (tablet+) and the phones' bar: the same step
+    // the site comes first: a stage is under way (another waits for the client) and nobody checked in today —
+    // the header (tablet+) and the phones' bar carry the same check-in
+    expect(html.match(/data-testid="check-in"/g)?.length).toBe(2);
+    expect(html).toContain('data-testid="need-checkIn"');
   });
   it("a draft is the contract side only, asking to send it", () => {
     const html = render(<ProjectFile today="2026-11-30" contract={contractSide({ ...SAMPLE_CONTRACT, contract: { ...SAMPLE_CONTRACT.contract, status: "draft" } })} />);

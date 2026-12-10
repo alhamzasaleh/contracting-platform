@@ -14,6 +14,16 @@ export function currentStage<S extends StageLite>(stages: S[]): S | null {
   return [...stages].sort((a, b) => a.seq - b.seq).find((s) => s.status !== "confirmed") ?? null;
 }
 
+/**
+ * The stage the team works on now: the first one neither confirmed nor waiting for the client's
+ * confirmation; when every stage left is with the client, the first of those. (A stage sent to the client
+ * stays «عند العميل» — the site moves on to the next one.)
+ */
+export function workingStage<S extends StageLite>(stages: S[]): S | null {
+  const left = [...stages].sort((a, b) => a.seq - b.seq).filter((s) => s.status !== "confirmed");
+  return left.find((s) => s.status !== "awaiting_client") ?? left[0] ?? null;
+}
+
 /** Client page timeline: quote → contract → accepted → work → handover → warranty. */
 export function portalStep(contractStatus: string, stages: StageLite[]): number {
   if (contractStatus !== "accepted") return 1;

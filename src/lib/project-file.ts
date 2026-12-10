@@ -63,10 +63,11 @@ export type NeedItem = {
 
 export function fileTabs(s: FileState): FileTab[] {
   const tabs: FileTab[] = ["now"];
+  // a handed-over project opens on its warranty: second, before the rest
+  if (s.status === "accepted" && s.handedOver && s.can.execution) tabs.push("warranty");
   if (s.status === "accepted" && s.can.execution) tabs.push("execution");
   if (s.can.contract) tabs.push("payments", "contract");
   if (s.status === "accepted" && s.can.costs) tabs.push("costs");
-  if (s.status === "accepted" && s.handedOver && s.can.execution) tabs.push("warranty");
   return tabs;
 }
 

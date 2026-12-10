@@ -2791,7 +2791,7 @@
   "projects": {
     "startDate": "Start",
     "deliveryDate": "Expected delivery",
-    "plusAddenda": "+{n} days of additional works",
+    "plusAddenda": "+{n, plural, one {# day} other {# days}} of additional works",
     "warrantyEnd": "Warranty ends",
     "warrantyAfterHandover": "{n} months after final handover",
     "costTitle": "Cost",
@@ -4652,6 +4652,8 @@
     "today_empty": "No projects in progress today.",
     "today_visited": "Visited today",
     "today_notVisited": "No visit today",
-    "today_hint": "Projects under way now — late ones and those not visited today first."
+    "today_hint": "Projects under way now — late ones and those not visited today first.",
+    "handedOverOn": "Handed over on",
+    "next": "Next"
   }
 }

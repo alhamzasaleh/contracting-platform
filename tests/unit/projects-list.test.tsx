@@ -40,4 +40,9 @@ describe("projects list", () => {
     const html = render(<DashboardView data={{ userName: "م", finance: null, setup: [], todayProjects: [] }} />);
     expect(html).toContain("ما عندك مشاريع جارية اليوم.");
   });
+  it("a home without finance.view shows no money figure (Sara, Dec 2026)", () => {
+    const html = render(<DashboardView data={{ userName: "م", finance: null, setup: [], todayProjects: [] }} />);
+    expect(html).not.toContain("ر.س");
+    expect(html).not.toMatch(/المرحلة \d/);
+  });
 });

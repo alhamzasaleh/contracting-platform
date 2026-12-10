@@ -53,3 +53,15 @@ describe("project file — review fixes", () => {
     expect(isActive("/purchases", "/projects")).toBe(false);
   });
 });
+
+describe("the stage worked on now (Sara, Dec 2026)", () => {
+  it("skips a stage waiting for the client's confirmation", async () => {
+    const { workingStage } = await import("@/lib/execution");
+    const st = (seq: number, status: "pending" | "in_progress" | "awaiting_client" | "confirmed") => ({ seq, status, progress: 0, is_final: false });
+    expect(workingStage([st(1, "confirmed"), st(2, "awaiting_client"), st(3, "in_progress"), st(4, "pending")])?.seq).toBe(3);
+    expect(workingStage([st(1, "awaiting_client"), st(2, "pending")])?.seq).toBe(2);
+    // everything left is with the client: that one
+    expect(workingStage([st(1, "confirmed"), st(2, "awaiting_client")])?.seq).toBe(2);
+    expect(workingStage([st(1, "confirmed")])).toBeNull();
+  });
+});
