@@ -28,8 +28,8 @@ import { FAR_METERS, mapLink, visitPins, type LatLng } from "@/lib/geo";
 import { SitePinField } from "@/components/maps/site-pin-field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MapLegend } from "@/components/maps/map-legend";
-import { MeasurementsCard, type MeasurementActions } from "@/components/projects/measurements";
-import { canMeasure, measurableTypes } from "@/lib/measurements";
+import { MeasurementsCard, useWorkTypeName, type MeasurementActions } from "@/components/projects/measurements";
+import { canMeasure, measurableTypes, type Measurement } from "@/lib/measurements";
 import dynamic from "next/dynamic";
 
 const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /> });
@@ -40,7 +40,7 @@ import { useFailureText } from "@/lib/client/failure-text";
 
 const TONE: Record<StageStatus, "neutral" | "primary" | "warning" | "success"> = { pending: "neutral", in_progress: "primary", awaiting_client: "warning", confirmed: "success" };
 
-function Progress({ value, className }: { value: number; className?: string }) {
+export function Progress({ value, className }: { value: number; className?: string }) {
   return (
     <div className={cn("h-2.5 overflow-hidden rounded-full bg-surface-sunken", className)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${value}%` }} />
@@ -118,16 +118,18 @@ export type ProjectActions = {
   resyncStages?: (i: { contract_id: string }) => Promise<ActionResult<{ count: number }>>;
 };
 
-export function ProjectView({ data, actions, base = "", focusMeasure }: { data: ProjectDetail; actions?: ProjectActions; base?: string; focusMeasure?: string | null }) {
+export function ProjectView({
+  data, actions, base = "", focusMeasure, part = "all",
+}: {
+  data: ProjectDetail; actions?: ProjectActions; base?: string; focusMeasure?: string | null;
+  /** inside the project file (owner, Dec 2026): the execution tab or the costs tab, no header of its own */
+  part?: "all" | "execution" | "costs";
+}) {
   const unitText = useUnitText();
   const tw = useTranslations("wa");
   const t = useTranslations("projects");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
-  const { errorText } = useActionRunner();
-  const router = useRouter();
-  const [locating, setLocating] = React.useState(false);
-  const [gpsNote, setGpsNote] = React.useState<string | null>(null);
   const cur = currentStage(data.stages);
   const [open, setOpen] = React.useState<string | null>(cur?.id ?? null);
   const site = data.site ?? null;
@@ -143,47 +145,19 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
   const final = data.stages.find((s) => s.is_final && s.status === "confirmed");
   const newNotes = data.notes.filter((n) => n.status === "new").length;
 
-  // check-in only on site (owner, Nov 2026): the phone's position, ≤ 150 m accurate, within 300 m of
-  // the site — the database refuses anything else; the screen says why before and after asking
-  const failure = useFailureText();
-  const [checking, setChecking] = React.useState(false);
-  const checkIn = () => {
-    if (!actions) return;
-    setGpsNote(null);
-    if (!site) return setGpsNote(tm("visitNoSite"));
-    if (!("geolocation" in navigator)) return setGpsNote(t("gpsUnavailable"));
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        setLocating(false);
-        if (pos.coords.accuracy > 150) return setGpsNote(tm("visitInaccurate"));
-        setChecking(true);
-        const r = await settle(() =>
-          actions.checkIn({ contract_id: data.contract.id, latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy_m: pos.coords.accuracy, note: null }),
-        );
-        setChecking(false);
-        if (r.ok) {
-          toast.success(tm("visitRecorded"));
-          router.refresh();
-          return;
-        }
-        const [key, m] = r.error.split(":");
-        if (key === "visitTooFar") return setGpsNote(tm("visitTooFar", { m: fmt.number(Number(m), 0), max: FAR_METERS }));
-        if (["visitNoSite", "visitNeedsLocation", "visitInaccurate"].includes(key)) return setGpsNote(tm(key as "visitNoSite"));
-        setGpsNote(failure(r.error) ?? errorText(r.error));
-      },
-      () => {
-        setLocating(false);
-        setGpsNote(t("gpsDenied"));
-      },
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+  const all = part === "all";
+  if (part === "costs") {
+    return (
+      <div className="grid gap-5 [&>*]:min-w-0">
+        {data.cost ? <ProjectCostCard data={data} base={base} /> : null}
+        {!!data.subcontractors?.length && <SubsCard data={data} base={base} />}
+      </div>
     );
-  };
-
+  }
   return (
     <div className="grid gap-5 [&>*]:min-w-0">
       {/* header */}
-      <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5">
+      {all && <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[20px] font-extrabold">
@@ -223,7 +197,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
             />
             {data.canViewContract && (
               <Button asChild variant="secondary" size="sm">
-                <Link href={`${base}/contracts/${data.contract.number}`}>
+                <Link href={`${base}/projects/${data.contract.number}`}>
                   <FileText /> {t("openContract")}
                 </Link>
               </Button>
@@ -291,16 +265,8 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
             </div>
           </dl>
         )}
-        {data.canManage && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button size="lg" loading={locating || checking} onClick={checkIn}>
-              <MapPin /> {t("checkIn")}
-            </Button>
-            <p className="text-[12px] text-muted-foreground">{t("checkInHint")}</p>
-          </div>
-        )}
-        {gpsNote && <p className="rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">{gpsNote}</p>}
-      </section>
+        {data.canManage && <CheckIn data={data} actions={actions} hint />}
+      </section>}
 
       <div className="grid gap-5 min-[1150px]:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
         {/* stages */}
@@ -310,7 +276,8 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
           {data.stages.map((s) => (
             <StageCard key={s.id} stage={s} open={open === s.id} onToggle={() => setOpen(open === s.id ? null : s.id)} data={data} actions={actions} />
           ))}
-          {data.measure && (
+          {data.canSeePrices === false && <FieldMeasurements sheets={data.measure?.sheets ?? []} />}
+          {data.canSeePrices !== false && data.measure && (
             <MeasurementsCard
               basis={data.measure.basis}
               sheets={data.measure.sheets}
@@ -329,7 +296,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
 
         <aside className="grid content-start gap-5">
           {/* client notes */}
-          <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
+          <section id="client-notes" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
             <p className="flex items-center gap-2 text-[15px] font-bold">
               <MessageSquare className="size-4" /> {t("clientNotes")}
               {newNotes > 0 && <Badge tone="warning">{newNotes}</Badge>}
@@ -403,7 +370,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
           </section>
 
           {/* payments: the contract page's rows (its own payments + accepted additional works), received / left with finance.view */}
-          {data.payments.length > 0 && (() => {
+          {all && data.payments.length > 0 && (() => {
             const { rows, totals } = contractPaymentRows(
               [
                 ...data.payments.map((p) => ({ ...p, label: p.kind === "measurement" ? tms("settlementLabel") : p.label })),
@@ -436,7 +403,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                 {!!data.transferWaiting && (
                   // confirmed on the contract's payments card (quotes.view), else on the collections page
                   <Link
-                    href={data.canViewContract ? `${base}/contracts/${data.contract.number}#payments` : `${base}/reports`}
+                    href={data.canViewContract ? `${base}/projects/${data.contract.number}?tab=payments#payments` : `${base}/reports`}
                     className="justify-self-start rounded-xl bg-warning-soft/60 px-3 py-2 text-[13px] font-semibold hover:underline"
                     data-testid="project-transfer-waiting"
                   >
@@ -444,7 +411,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                   </Link>
                 )}
                 {data.canViewContract && (
-                  <Link href={`${base}/contracts/${data.contract.number}#payments`} className="justify-self-start text-[13px] text-primary hover:underline">
+                  <Link href={`${base}/projects/${data.contract.number}?tab=payments#payments`} className="justify-self-start text-[13px] text-primary hover:underline">
                     {t("paymentsOnContract")}
                   </Link>
                 )}
@@ -470,51 +437,11 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
             </section>
           )}
 
-          {/* subcontractors on this project (purchases.view) */}
-          {!!data.subcontractors?.length && (
-            <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="project-subs">
-              <p className="flex items-center gap-2 text-[15px] font-bold">
-                <HardHat className="size-4" /> {t("subsTitle")}
-              </p>
-              {data.subcontractors.map((x) => (
-                <div key={`${x.number}-${x.scope}`} className="grid gap-1 border-t border-border/60 pt-2">
-                  <Link href={`${base}/purchases/subcontractors?s=${x.number}#${x.number}`} className="font-bold hover:text-primary hover:underline">
-                    {x.name} · <DocNo>{x.number}</DocNo>
-                  </Link>
-                  <p className="text-muted-foreground">{x.scope}</p>
-                  <p className="flex flex-wrap gap-x-3 font-latin tabular-nums">
-                    <span>{t("subsAgreed", { v: fmt.money(x.agreed) })}</span>
-                    <span>{t("subsEarned", { v: fmt.money(x.earned) })}</span>
-                    <span>{t("subsPaid", { v: fmt.money(x.paid) })}</span>
-                  </p>
-                </div>
-              ))}
-            </section>
-          )}
+          {/* subcontractors and cost: in the project file they sit on the costs tab (amounts) or here (field: progress only) */}
+          {(all || data.canSeePrices === false || !data.cost) && !!data.subcontractors?.length && <SubsCard data={data} base={base} />}
+          {all && data.cost && <ProjectCostCard data={data} base={base} />}
 
-          {/* cost (costs.view) */}
-          {data.cost && (
-            <CostCard href={data.canOpenCosts ? `${base}/purchases/costs` : null}>
-              <span className="flex items-center gap-2 text-[15px] font-bold">
-                <Wallet className="size-4" /> {t("costTitle")}
-              </span>
-              {/* the estimate is materials only: compare like with like */}
-              <span className="flex flex-wrap justify-between gap-2">
-                <span className="text-muted-foreground">{t("costMaterials")}</span>
-                <span className="font-latin font-bold tabular-nums">
-                  {data.cost.estimated == null ? "—" : fmt.money(data.cost.estimated)} / {fmt.money(data.cost.materials)}
-                </span>
-              </span>
-              <span className="flex flex-wrap justify-between gap-2">
-                <span className="text-muted-foreground">{t("costActualTotal")}</span>
-                <span className="font-latin font-bold tabular-nums">{fmt.money(data.cost.actual)}</span>
-              </span>
-              {data.cost.revenue != null && <ProfitLine revenue={data.cost.revenue} actual={data.cost.actual} labourHidden={data.cost.labourHidden} />}
-              {data.cost.reward && <RewardLine reward={data.cost.reward} base={base} noLinks={data.canOpenCosts} />}
-            </CostCard>
-          )}
-
-          <div className="flex flex-wrap gap-2">
+          {all && <div className="flex flex-wrap gap-2">
             {data.canSeePurchases && (
               <Button asChild variant="secondary" size="sm">
                 <Link href={`${base}/purchases?project=${data.contract.number}`}>
@@ -535,15 +462,172 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                 {(data.openMaintenance ?? 0) > 0 && <Badge tone="warning">{data.openMaintenance}</Badge>}
               </Link>
             </Button>
-          </div>
-          {data.canViewContract && (
-            <Link href={`${base}/contracts/${data.contract.number}`} className="text-[13px] text-primary underline">
+          </div>}
+          {all && data.canViewContract && (
+            <Link href={`${base}/projects/${data.contract.number}`} className="text-[13px] text-primary underline">
               {t("openContract")}
             </Link>
           )}
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Check-in on site (owner, Nov 2026): the phone's position, ≤ 150 m accurate, within 300 m of the site — the
+ * database refuses anything else; the screen says why before and after asking. */
+export function CheckIn({ data, actions, hint, size = "lg" }: { data: ProjectDetail; actions?: ProjectActions; hint?: boolean; size?: "lg" | "md" }) {
+  const t = useTranslations("projects");
+  const tm = useTranslations("maps");
+  const { fmt } = useFormatter();
+  const { errorText } = useActionRunner();
+  const router = useRouter();
+  const site = data.site ?? null;
+  const [locating, setLocating] = React.useState(false);
+  const [gpsNote, setGpsNote] = React.useState<string | null>(null);
+  const failure = useFailureText();
+  const [checking, setChecking] = React.useState(false);
+  const checkIn = () => {
+    if (!actions) return;
+    setGpsNote(null);
+    if (!site) return setGpsNote(tm("visitNoSite"));
+    if (!("geolocation" in navigator)) return setGpsNote(t("gpsUnavailable"));
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        setLocating(false);
+        if (pos.coords.accuracy > 150) return setGpsNote(tm("visitInaccurate"));
+        setChecking(true);
+        const r = await settle(() =>
+          actions.checkIn({ contract_id: data.contract.id, latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy_m: pos.coords.accuracy, note: null }),
+        );
+        setChecking(false);
+        if (r.ok) {
+          toast.success(tm("visitRecorded"));
+          router.refresh();
+          return;
+        }
+        const [key, m] = r.error.split(":");
+        if (key === "visitTooFar") return setGpsNote(tm("visitTooFar", { m: fmt.number(Number(m), 0), max: FAR_METERS }));
+        if (["visitNoSite", "visitNeedsLocation", "visitInaccurate"].includes(key)) return setGpsNote(tm(key as "visitNoSite"));
+        setGpsNote(failure(r.error) ?? errorText(r.error));
+      },
+      () => {
+        setLocating(false);
+        setGpsNote(t("gpsDenied"));
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+    );
+  };
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size={size} loading={locating || checking} onClick={checkIn} data-testid="check-in">
+          <MapPin /> {t("checkIn")}
+        </Button>
+        {hint && <p className="text-[12px] text-muted-foreground">{t("checkInHint")}</p>}
+      </div>
+      {gpsNote && <p className="rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">{gpsNote}</p>}
+    </div>
+  );
+}
+
+/** Subcontractors on the project: amounts with costs.view; a field supervisor sees who and how far only. */
+function SubsCard({ data, base }: { data: ProjectDetail; base: string }) {
+  const t = useTranslations("projects");
+  const unitText = useUnitText();
+  const { fmt } = useFormatter();
+  const money = data.canSeePrices !== false && !!data.cost;
+  return (
+    <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="project-subs">
+      <p className="flex items-center gap-2 text-[15px] font-bold">
+        <HardHat className="size-4" /> {t("subsTitle")}
+      </p>
+      {data.subcontractors!.map((x) => (
+        <div key={`${x.number}-${x.scope}`} className="grid gap-1 border-t border-border/60 pt-2">
+          {money ? (
+            <Link href={`${base}/purchases/subcontractors?s=${x.number}#${x.number}`} className="font-bold hover:text-primary hover:underline">
+              {x.name} · <DocNo>{x.number}</DocNo>
+            </Link>
+          ) : (
+            <p className="font-bold">{x.name}</p>
+          )}
+          <p className="text-muted-foreground">{x.scope}</p>
+          {money ? (
+            <p className="flex flex-wrap gap-x-3 font-latin tabular-nums">
+              <span>{t("subsAgreed", { v: fmt.money(x.agreed) })}</span>
+              <span>{t("subsEarned", { v: fmt.money(x.earned) })}</span>
+              <span>{t("subsPaid", { v: fmt.money(x.paid) })}</span>
+            </p>
+          ) : x.progress ? (
+            <p className="font-latin tabular-nums" data-testid="sub-progress">
+              {x.progress.unit === "percent"
+                ? t("subsDonePercent", { p: fmt.number(x.progress.done, 0) })
+                : t("subsDoneArea", { done: fmt.number(x.progress.done, 1), of: x.progress.of == null ? "—" : fmt.number(x.progress.of, 1), unit: unitText("m2") })}
+            </p>
+          ) : null}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The project's cost (costs.view): estimated vs actual materials, the full actual, profit and the partner's reward. */
+function ProjectCostCard({ data, base }: { data: ProjectDetail; base: string }) {
+  const t = useTranslations("projects");
+  const { fmt } = useFormatter();
+  const cost = data.cost!;
+  return (
+    <CostCard href={data.canOpenCosts ? `${base}/purchases/costs` : null}>
+      <span className="flex items-center gap-2 text-[15px] font-bold">
+        <Wallet className="size-4" /> {t("costTitle")}
+      </span>
+      {/* the estimate is materials only: compare like with like */}
+      <span className="flex flex-wrap justify-between gap-2">
+        <span className="text-muted-foreground">{t("costMaterials")}</span>
+        <span className="font-latin font-bold tabular-nums">
+          {cost.estimated == null ? "—" : fmt.money(cost.estimated)} / {fmt.money(cost.materials)}
+        </span>
+      </span>
+      <span className="flex flex-wrap justify-between gap-2">
+        <span className="text-muted-foreground">{t("costActualTotal")}</span>
+        <span className="font-latin font-bold tabular-nums">{fmt.money(cost.actual)}</span>
+      </span>
+      {cost.revenue != null && <ProfitLine revenue={cost.revenue} actual={cost.actual} labourHidden={cost.labourHidden} />}
+      {cost.reward && <RewardLine reward={cost.reward} base={base} noLinks={data.canOpenCosts} />}
+    </CostCard>
+  );
+}
+
+/** A field supervisor's view of the measurement sheets: metres only (the sheets carry prices). */
+function FieldMeasurements({ sheets }: { sheets: Measurement[] }) {
+  const t = useTranslations("measure");
+  const name = useWorkTypeName();
+  const unitText = useUnitText();
+  const { fmt } = useFormatter();
+  if (!sheets.length) return null;
+  return (
+    <section id="measurements" className="grid scroll-mt-24 gap-2 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="field-measurements">
+      <p className="text-[15px] font-bold">{t("title")}</p>
+      {sheets.map((m) => (
+        <div key={m.id} className="grid gap-1 border-t border-border/60 pt-2">
+          <p className="flex flex-wrap items-center gap-2 font-bold">
+            <DocNo>{m.number}</DocNo>
+            <Badge tone={m.status === "approved" ? "success" : m.status === "objected" ? "danger" : "warning"}>{t(`st_${m.status}`)}</Badge>
+          </p>
+          {m.lines.map((l) => (
+            <p key={l.work_type} className="flex flex-wrap justify-between gap-2">
+              <span>{name(l.work_type)}</span>
+              <span className="font-latin tabular-nums">
+                {fmt.number(l.measured_area, 2)} / {fmt.number(l.agreed_area, 2)} {unitText("m2")}
+              </span>
+            </p>
+          ))}
+          {m.status === "objected" && m.client_note && <p className="rounded-xl bg-danger-soft/60 px-3 py-2">{m.client_note}</p>}
+        </div>
+      ))}
+    </section>
   );
 }
 

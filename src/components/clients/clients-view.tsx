@@ -489,7 +489,7 @@ export function ClientDetailView({
             <ul className="grid gap-2">
               {(detail.contracts ?? []).map((c) => (
                 <li key={c.number} className="grid gap-2 rounded-2xl border border-border bg-surface px-4 py-3">
-                  <Link href={`${base}/contracts/${c.number}`} className="flex flex-wrap items-center justify-between gap-2 hover:text-primary">
+                  <Link href={`${base}/projects/${c.number}`} className="flex flex-wrap items-center justify-between gap-2 hover:text-primary">
                     <span className="flex items-center gap-2 font-bold">
                       <FileSignature className="size-4 text-primary" />
                       {tq(`service_${c.service}`)} · <DocNo>{c.number}</DocNo>

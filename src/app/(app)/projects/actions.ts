@@ -37,8 +37,10 @@ const done = <T,>(data?: T): ActionResult<T> => {
 
 /** The contract must be this organization's and accepted. */
 async function contractOf(ctx: Ctx, contractId: string) {
-  const { data } = await ctx.supabase.from("contracts").select("id, status, service").eq("id", contractId).eq("organization_id", ctx.orgId).maybeSingle();
-  return data?.status === "accepted" ? data : null;
+  // through the function: a field supervisor (projects.manage) can't read contracts himself
+  const { data } = await ctx.supabase.rpc("project_contracts", { p_org: ctx.orgId });
+  const c = (data ?? []).find((x) => x.id === contractId);
+  return c?.status === "accepted" ? { id: c.id, status: c.status, service: c.service } : null;
 }
 
 export async function checkIn(input: unknown): Promise<ActionResult> {
@@ -276,7 +278,7 @@ export async function draftReport(input: unknown): Promise<ActionResult<{ text: 
   const limit = await rateLimit(`ai:report:${ctx.userId}`, 30, 3600);
   if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "error" };
   const [{ data: contract }, { data: updates }, { data: next }] = await Promise.all([
-    ctx.supabase.from("contracts").select("service").eq("id", stage.contract_id).maybeSingle(),
+    ctx.supabase.rpc("project_contracts", { p_org: ctx.orgId }).then(({ data }) => ({ data: (data ?? []).find((x) => x.id === stage.contract_id) ?? null })),
     ctx.supabase.from("progress_updates").select("note, photos").eq("stage_id", stage.id).eq("visible_to_client", true).order("created_at", { ascending: false }).limit(10),
     // the next stage, so the report closes with the plan («وسيبدأ الفريق …»), never with work it didn't see
     ctx.supabase.from("project_stages").select("name").eq("contract_id", stage.contract_id).gt("seq", stage.seq).order("seq").limit(1).maybeSingle(),

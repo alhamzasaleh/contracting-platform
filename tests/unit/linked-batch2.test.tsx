@@ -19,13 +19,13 @@ import { SAMPLE_PURCHASE_DETAIL, SAMPLE_PURCHASES } from "@/app/dev/preview/samp
 describe("schedule → project", () => {
   it("a viewer who can't book opens the project from its bar, by his permissions", () => {
     const html = render(<ScheduleView data={{ ...SAMPLE_SCHEDULE, canManage: false, links: { contracts: true, projects: true } }} today={SAMPLE_TODAY} />);
-    expect(hrefs(html)).toContain("/contracts/C-2026-003");
+    expect(hrefs(html)).toContain("/projects/C-2026-003");
     const projectsOnly = render(<ScheduleView data={{ ...SAMPLE_SCHEDULE, canManage: false, links: { contracts: false, projects: true } }} today={SAMPLE_TODAY} />);
     expect(hrefs(projectsOnly)).toContain("/projects/C-2026-003");
     expect(hrefs(projectsOnly).some((h) => h.startsWith("/contracts/"))).toBe(false);
     // a manager with no teams yet can't book either: the bars open the project
     const noTeams = render(<ScheduleTimeline data={{ ...SAMPLE_SCHEDULE, teams: [], entries: [], canManage: true, links: { contracts: true, projects: true } }} today={SAMPLE_TODAY} base="" onEntry={() => {}} onNeedTeams={() => {}} />);
-    expect(hrefs(noTeams)).toContain("/contracts/C-2026-003");
+    expect(hrefs(noTeams)).toContain("/projects/C-2026-003");
     const none = render(<ScheduleView data={{ ...SAMPLE_SCHEDULE, canManage: false, links: { contracts: false, projects: false } }} today={SAMPLE_TODAY} />);
     expect(hrefs(none).some((h) => /\/(contracts|projects)\/C-/.test(h))).toBe(false);
   });

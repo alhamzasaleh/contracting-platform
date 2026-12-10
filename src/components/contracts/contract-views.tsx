@@ -50,7 +50,7 @@ export function ContractsView({ contracts, base = "" }: { contracts: ContractLis
     <ul className="grid gap-2">
       {contracts.map((c) => (
         <li key={c.id}>
-          <Link href={`${base}/contracts/${c.number}`} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
+          <Link href={`${base}/projects/${c.number}`} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 hover:border-primary/40">
             <span>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-[15px] font-bold">{c.client}{c.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {c.title}</span>}</span>
@@ -263,7 +263,7 @@ export function ContractEditor({
                     notes: notes.trim() || null,
                     payments: rows.map((r) => ({ label: r.label.trim(), percent: r.percent ?? 0, due_event: r.due_event })),
                   })),
-              { onSuccess: (r) => r.ok && r.data && router.push(`${base}/contracts/${r.data.number}`) },
+              { onSuccess: (r) => r.ok && r.data && router.push(`${base}/projects/${r.data.number}`) },
             )
           }
         >
@@ -293,7 +293,10 @@ export function ContractView({
   transferActions,
   hasTransferAccount,
   base = "",
+  part = "all",
 }: {
+  /** inside the project file (owner, Dec 2026): one tab's sections, no header of its own */
+  part?: "all" | "contract" | "payments";
   detail: ContractDetail;
   org: DocOrg & ContractOrg;
   actions?: {
@@ -344,14 +347,15 @@ export function ContractView({
   // one link for every stage: without a fresh address, the text points to the link already in the chat
   const sameLinkText = tw(portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, contract: ltr(c.number) });
 
+  const show = (p: "contract" | "payments") => part === "all" || part === p;
   return (
     <div className="grid gap-6">
-      {detail.reward && (
+      {show("contract") && detail.reward && (
         <section className="grid rounded-3xl border border-dashed border-primary/40 bg-surface px-5 py-3 text-[13px]">
           <RewardLine reward={detail.reward} base={base} />
         </section>
       )}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
+      {part === "all" && <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
         <div>
           <p className="flex flex-wrap items-center gap-2">
             <DocNo className="text-[18px] font-bold">{c.number}</DocNo>
@@ -433,7 +437,7 @@ export function ContractView({
           )}
           {editable && (
             <Button asChild variant="secondary" size="sm">
-              <Link href={`${base}/contracts/${c.number}/edit`}>
+              <Link href={`${base}/projects/${c.number}/edit`}>
                 <Pencil /> {t("edit")}
               </Link>
             </Button>
@@ -444,9 +448,9 @@ export function ContractView({
             </Button>
           )}
         </div>
-      </section>
+      </section>}
 
-      {detail.options && (
+      {show("contract") && detail.options && (
         <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5 text-[14px]">
           <p className="font-bold">{c.status === "accepted" ? t("optionChosen", { label: detail.options.find((o) => o.version === detail.quote.version)?.label ?? "" }) : t("optionsWaiting")}</p>
           <ul className="flex flex-wrap gap-2">
@@ -459,7 +463,7 @@ export function ContractView({
         </section>
       )}
 
-      {c.status === "accepted" && (
+      {show("contract") && c.status === "accepted" && (
         <section className="grid gap-1 rounded-3xl border border-success/40 bg-success-soft/40 p-5 text-[14px]">
           <p className="flex items-center gap-2 font-bold text-success">
             <Check className="size-5" /> {t("acceptedTitle")}
@@ -474,7 +478,7 @@ export function ContractView({
         </section>
       )}
 
-      {(c.status === "draft" || (c.status === "sent" && detail.quoteAccepted)) && (
+      {show("contract") && (c.status === "draft" || (c.status === "sent" && detail.quoteAccepted)) && (
         <p className={cn("flex items-start gap-2 rounded-2xl px-4 py-3 text-[13px]", detail.quoteAccepted ? "bg-success-soft/50" : "bg-warning-soft")} data-testid="quote-accepted-note">
           {detail.quoteAccepted ? <Check className="mt-0.5 size-4 shrink-0 text-success" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" />}
           {detail.quoteAccepted
@@ -482,17 +486,17 @@ export function ContractView({
             : t("quoteNotAcceptedOnPage")}
         </p>
       )}
-      {(c.status === "draft" || c.status === "sent") && !client.id_number && (
+      {show("contract") && (c.status === "draft" || c.status === "sent") && !client.id_number && (
         <p className="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[13px]" data-testid="id-missing-note">
           <IdCard className="mt-0.5 size-4 shrink-0" /> {t("idAskedOnPage")}
         </p>
       )}
-      {c.status !== "draft" && c.status !== "sent" && detail.quoteAccepted && (
+      {show("contract") && c.status !== "draft" && c.status !== "sent" && detail.quoteAccepted && (
         <p className="text-[13px] text-muted-foreground">{t("quoteAcceptedOnPage", { name: detail.quoteAccepted.name ?? client.name, date: fmt.dateTime(detail.quoteAccepted.at) })}</p>
       )}
 
-      {detail.canManage && c.status !== "cancelled" && (
-        <section className="grid gap-3 rounded-3xl border-2 border-primary/30 bg-surface p-5">
+      {show("contract") && detail.canManage && c.status !== "cancelled" && (
+        <section className="grid gap-3 rounded-3xl border-2 border-primary/30 bg-surface p-5" id="client-page">
           <p className="flex items-center gap-2 text-[15px] font-bold">
             <Link2 className="size-5" /> {t("clientPage")}
           </p>
@@ -569,24 +573,28 @@ export function ContractView({
         </section>
       )}
 
-      {warn?.warn && c.status !== "accepted" && (
+      {show("payments") && warn?.warn && c.status !== "accepted" && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           {t("warn75", { coverage: fmt.number(warn.coverage, 0), materials: fmt.money(detail.materialCost ?? 0) })}
         </p>
       )}
 
-      <ContractPayments detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
-      {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
-      <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />
-      {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
-      <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
-      <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
-      <ReceiptsList items={detail.receipts ?? []} hrefFor={(n) => `/print/receipts/${encodeURIComponent(n)}`} newTab />
-      {termsSave && detail.canManage && (c.status === "draft" || c.status === "sent") && (
+      {show("payments") && (
+        <>
+          <ContractPayments detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
+          {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
+          <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />
+          {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
+          <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
+          <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
+          <ReceiptsList items={detail.receipts ?? []} hrefFor={(n) => `/print/receipts/${encodeURIComponent(n)}`} newTab />
+        </>
+      )}
+      {show("contract") && termsSave && detail.canManage && (c.status === "draft" || c.status === "sent") && (
         <ClausesPanel mode="contract" initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
       )}
-      <ContractTerms
+      {show("contract") && <ContractTerms
         project={detail.quote.title}
         terms={detail.terms}
         org={org}
@@ -596,8 +604,9 @@ export function ContractView({
           warranty_months: c.warranty_months, total: c.total, notes: c.notes, method: detail.quote.view?.method ?? "unit",
           payments: detail.payments, accepted: c.accepted_at ? { at: c.accepted_at, name: c.accepted_name ?? "" } : null,
         }}
-      />
-      {detail.quote.view && (
+      />}
+      {/* the quote annex: in the project file it opens from «المستندات» */}
+      {part === "all" && detail.quote.view && (
         <QuoteDocument
           org={org}
           number={detail.quote.number}

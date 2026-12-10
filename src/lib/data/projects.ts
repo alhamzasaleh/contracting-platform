@@ -12,7 +12,7 @@ import { deliveryDate } from "@/lib/contracts";
 import { loadBookingTeam, loadWarrantyEnd } from "@/lib/data/contracts";
 import { loadStaffNames } from "@/lib/data/staff";
 import { loadMeasurements } from "@/lib/data/measurements";
-import { measurementTotals, type MeasureBasis, type Measurement } from "@/lib/measurements";
+import { measurementTotals, type MeasureBasis, type MeasureLine, type Measurement } from "@/lib/measurements";
 import { readPendingPins } from "@/lib/geo-pins";
 import type { ServiceKind } from "@/lib/pricing";
 import type { StageStatus } from "@/lib/supabase/database.types";
@@ -58,8 +58,9 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: contracts }, { data: clients }, { data: stages }, { data: visits }, { data: notes }, { data: addenda }, sites] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, service, start_date, duration_days, title").eq("organization_id", orgId).eq("status", "accepted").order("start_date", { ascending: false }),
-    supabase.from("clients").select("id, number, name").eq("organization_id", orgId),
+    // through the function: a field supervisor can't read contracts (and never gets their value)
+    supabase.rpc("project_contracts", { p_org: orgId }).then(({ data }) => ({ data: (data ?? []).filter((c) => c.status === "accepted") })),
+    supabase.rpc("project_contracts", { p_org: orgId }).then(({ data }) => ({ data: (data ?? []).map((c) => ({ id: c.client_id, number: c.client_number ?? undefined, name: c.client_name })) })),
     supabase.from("project_stages").select("contract_id, seq, name, status, progress, is_final").eq("organization_id", orgId),
     supabase.from("site_visits").select("contract_id, checked_in_at").eq("organization_id", orgId).order("checked_in_at", { ascending: false }).limit(2000),
     supabase.from("client_notes").select("contract_id").eq("organization_id", orgId).eq("status", "new"),
@@ -124,7 +125,11 @@ export type ProjectDetail = {
   /** may record a refund to the client (finance.manage) */
   canRefund?: boolean;
   /** subcontractors on this project (purchases.view, RLS): agreed / earned / paid, linked to their card */
-  subcontractors?: { number: string; name: string; scope: string; agreed: number; earned: number; paid: number }[];
+  subcontractors?: { number: string; name: string; scope: string; agreed: number; earned: number; paid: number; progress?: { done: number; of: number | null; unit: "m2" | "percent" } }[];
+  /** amounts are read (quotes.view or finance.view); false = a field supervisor: no price anywhere */
+  canSeePrices?: boolean;
+  /** the agreed bill of quantities and framing plan without prices */
+  canSeeQuantities?: boolean;
   /** accepted additional works: their own payment, and the days they add */
   addenda?: { id?: string; number: string; title: string; total: number; payment_status: "pending" | "requested" | "paid"; extra_days: number; paid_amount?: number }[];
   /** planned start, delivery (incl. accepted addenda days) and the warranty end once handed over */
@@ -156,13 +161,21 @@ export async function loadProject(session: SessionContext, number: string): Prom
   await autoConfirmStages();
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, duration_days, warranty_months, accepted_at, client_id, status, quote_id, quote_version, title").eq("organization_id", orgId).eq("number", number).maybeSingle();
-  if (!c || c.status !== "accepted") notFound();
+  // through the function: a field supervisor (projects.view alone) can't read contracts, and gets no value
+  const { data: found } = await supabase.rpc("project_contracts", { p_org: orgId, p_number: number });
+  const pc = found?.[0];
+  if (!pc || pc.status !== "accepted") notFound();
+  // the priced version (bookings, survey link): quotes.view only
+  const priced = can(session, "quotes.view") || can(session, "finance.view");
+  const { data: qref } = can(session, "quotes.view")
+    ? await supabase.from("contracts").select("quote_id, quote_version").eq("id", pc.id).maybeSingle()
+    : { data: null };
+  const c = { ...pc, quote_id: qref?.quote_id ?? null, quote_version: qref?.quote_version ?? null };
   // the survey it was priced from: contract → quote → survey (+ its client's number for the address)
   const surveyP: Promise<string | null> =
-    can(session, "clients.view") && can(session, "quotes.view") && c.quote_id
+    can(session, "clients.view") && can(session, "quotes.view") && !!c.quote_id
       ? (async () => {
-          const { data: q } = await supabase.from("quotes").select("survey_id").eq("id", c.quote_id).maybeSingle();
+          const { data: q } = await supabase.from("quotes").select("survey_id").eq("id", c.quote_id!).maybeSingle();
           if (!q?.survey_id) return null;
           const { data: sv } = await supabase.from("surveys").select("number, client_id").eq("id", q.survey_id).maybeSingle();
           if (!sv) return null;
@@ -173,28 +186,37 @@ export async function loadProject(session: SessionContext, number: string): Prom
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
   const updatesP = Promise.resolve(supabase.from("progress_updates").select("id, stage_id, progress, note, photos, created_at, visible_to_client").eq("contract_id", c.id).order("created_at", { ascending: false }).limit(300));
   const visitsP = Promise.resolve(supabase.from("site_visits").select("id, checked_in_at, latitude, longitude, accuracy_m, note, created_by").eq("contract_id", c.id).order("checked_in_at", { ascending: false }).limit(30));
-  const measuresP = loadMeasurements(supabase, c.id);
+  // sheets carry prices: projects.view alone reads their metres only
+  const measuresP = priced ? loadMeasurements(supabase, c.id) : loadFieldMeasurements(supabase, c.id);
   const notesP = Promise.resolve(supabase.from("client_notes").select("id, body, photos, status, reply, stage_id, created_at").eq("contract_id", c.id).order("created_at", { ascending: false }));
   const [
     { data: client }, { data: stages }, { data: updates }, { data: visits }, { data: notes }, { data: payments }, who,
     { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting }, { data: stageSync },
   ] = await Promise.all([
-    supabase.from("clients").select("number, name, phone, city, district, location_url").eq("id", c.client_id).maybeSingle(),
+    Promise.resolve({ data: { number: pc.client_number ?? undefined, name: pc.client_name, phone: pc.client_phone, city: pc.client_city, district: pc.client_district, location_url: pc.client_location_url } }),
     supabase.from("project_stages").select("*").eq("contract_id", c.id).order("seq"),
     updatesP,
     visitsP,
     notesP,
-    supabase.from("contract_payments").select("seq, label, amount, due_event, status, kind, measure_adjust, paid_amount").eq("contract_id", c.id).order("seq"),
+    priced
+      ? supabase.from("contract_payments").select("seq, label, amount, due_event, status, kind, measure_adjust, paid_amount").eq("contract_id", c.id).order("seq")
+      : Promise.resolve({ data: [] as { seq: number; label: string; amount: number; due_event: string; status: string; kind: "schedule" | "measurement"; measure_adjust: number; paid_amount: number | null }[] }),
     // the visitors' names only (linked employees: «name · job», no hr data)
     visitsP.then(({ data }) => loadStaffNames(supabase, orgId, (data ?? []).map((v) => v.created_by))),
-    supabase.from("addenda").select("id, number, title, total, payment_status, extra_days, paid_amount").eq("contract_id", c.id).eq("status", "accepted").order("created_at"),
+    priced
+      ? supabase.from("addenda").select("id, number, title, total, payment_status, extra_days, paid_amount").eq("contract_id", c.id).eq("status", "accepted").order("created_at")
+      : supabase.rpc("project_addenda_field", { p_contract: c.id }).then(({ data }) => ({
+          data: (data ?? []).filter((a) => a.status === "accepted").map((a) => ({ id: a.id, number: a.number, title: a.title, total: 0, payment_status: "pending" as const, extra_days: a.extra_days, paid_amount: 0 })),
+        })),
     supabase.from("maintenance_requests").select("id", { count: "exact", head: true }).eq("contract_id", c.id).in("status", ["open", "in_progress", "resolved"]),
     // this project's costs only (filtered in the database; the same figures as the costs page)
     can(session, "costs.view") ? loadProjectCosts(session, c.id, { revenue: true }) : Promise.resolve(null),
     // the database's own warranty end (handover + warranty months)
     loadWarrantyEnd(session, c.id),
     // G1: the team priced on the quote, pre-selected when booking
-    supabase.from("quote_versions").select("selection").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle().then(({ data }) => loadBookingTeam(session, data?.selection)),
+    c.quote_id
+      ? supabase.from("quote_versions").select("selection").eq("quote_id", c.quote_id).eq("version", c.quote_version ?? 0).maybeSingle().then(({ data }) => loadBookingTeam(session, data?.selection))
+      : Promise.resolve(null),
     // short-lived signed URLs for every photo on the page (private bucket)
     Promise.all([updatesP, notesP, measuresP]).then(async ([u, nt, ms]): Promise<{ path: string | null; signedUrl: string | null }[]> => {
       const paths = [...new Set([...(u.data ?? []).flatMap((x) => x.photos), ...(nt.data ?? []).flatMap((x) => x.photos), ...ms.sheets.flatMap((x) => x.photos)])];
@@ -207,7 +229,8 @@ export async function loadProject(session: SessionContext, number: string): Prom
     readPendingPins({ orgId, clientIds: [c.client_id], budgetMs: 3000 }).then(() => loadProjectSites(supabase, orgId)),
     measuresP,
     // subcontractors on this project: their agreements, work and payments (purchases.view under RLS)
-    can(session, "purchases.view") ? loadProjectSubs(supabase, c.id) : Promise.resolve([]),
+    // amounts with costs.view; else who works and how far (no rate, no money)
+    can(session, "purchases.view") ? (can(session, "costs.view") ? loadProjectSubs(supabase, c.id) : loadFieldSubs(supabase, c.id)) : Promise.resolve([]),
     // transfer receipts from the client page waiting for finance (finance.view, RLS)
     can(session, "finance.view")
       ? supabase.from("transfer_proofs").select("id", { count: "exact", head: true }).eq("contract_id", c.id).eq("status", "pending")
@@ -222,6 +245,10 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const photo = (p: string) => ({ path: p, url: url.get(p) ?? null });
   return {
     contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at, title: c.title ?? null },
+    /** amounts (payments, addenda, sheets' money) are read: quotes.view or finance.view */
+    canSeePrices: priced,
+    /** the agreed bill of quantities / framing plan without prices (projects.quantities or quotes.view) */
+    canSeeQuantities: can(session, "quotes.view") || can(session, "projects.quantities"),
     client: client ?? { name: "—", phone: null, city: null, district: null, location_url: null },
     site: sites.get(c.id)?.site ?? null,
     siteOwn: sites.get(c.id)?.own ?? false,
@@ -280,6 +307,28 @@ export async function loadCertificate(session: SessionContext, number: string) {
   if (!final) notFound();
   // the certificate names the client by the ID number the contract was signed with
   return { contract: { ...c, total: Number(c.total) }, client: client ? { ...client, id_number: c.client_id_number ?? client.id_number } : client, final };
+}
+
+/** Measurement sheets in metres only (projects.view alone): no price, no money, no basis to create one. */
+async function loadFieldMeasurements(supabase: Awaited<ReturnType<typeof createClient>>, contractId: string) {
+  const { data } = await supabase.rpc("project_measurements_field", { p_contract: contractId });
+  return {
+    basis: null,
+    sheets: (data ?? []).map((m) => ({
+      id: m.id, number: m.number, status: m.status as Measurement["status"], notes: null, photos: [] as string[], sent_at: m.sent_at, client_decided_at: m.client_decided_at, client_name: null, client_note: m.client_note,
+      lines: m.lines.map((l) => ({ work_type: l.work_type, measured_area: Number(l.measured_area), agreed_area: Number(l.agreed_area ?? 0), price_per_m2: 0, diff_area: Number(l.measured_area) - Number(l.agreed_area ?? 0), diff_amount: 0 })) as MeasureLine[],
+      diff_subtotal: 0, diff_vat: 0, diff_total: 0, credit_amount: 0, refunded_at: null,
+    })),
+  };
+}
+
+/** Subcontractors on the project without money (purchases.view without costs.view): who, what, how far. */
+async function loadFieldSubs(supabase: Awaited<ReturnType<typeof createClient>>, contractId: string) {
+  const { data } = await supabase.rpc("project_subcontractors_field", { p_contract: contractId });
+  return (data ?? []).map((g) => ({
+    number: g.subcontractor_number, name: g.name, scope: g.scope, agreed: 0, earned: 0, paid: 0,
+    progress: g.basis === "per_m2" ? { done: Number(g.done_m2), of: g.quantity_m2 == null ? null : Number(g.quantity_m2), unit: "m2" as const } : { done: Number(g.done_percent), of: 100, unit: "percent" as const },
+  }));
 }
 
 async function loadProjectSubs(supabase: Awaited<ReturnType<typeof createClient>>, contractId: string) {

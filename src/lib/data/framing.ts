@@ -53,17 +53,14 @@ export async function loadQuoteFraming(session: SessionContext, number: string):
 export async function loadProjectFraming(session: SessionContext, number: string): Promise<FramingDoc> {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  // RLS (incl. per-project access) decides whether the contract is visible at all
-  const { data: c } = await supabase.from("contracts").select("id, number, service, quote_id, quote_version, client_id, options").eq("organization_id", orgId).eq("number", number).maybeSingle();
-  if (!c) notFound();
-  const [{ data: client }, { data: quote }, { data: v }] = await Promise.all([
-    supabase.from("clients").select("name, city").eq("id", c.client_id).maybeSingle(),
-    supabase.from("quotes").select("number").eq("id", c.quote_id).maybeSingle(),
-    supabase.from("quote_versions").select("version, created_at, quantities").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle(),
-  ]);
-  if (!v) notFound();
+  // through the functions (owner, Dec 2026): a field supervisor (projects.quantities) opens the plan of his
+  // accepted projects; quotes.view any contract — per-project access is checked by the database
+  const pc = (await supabase.rpc("project_contracts", { p_org: orgId, p_number: number })).data?.[0];
+  if (!pc) notFound();
+  const { data: q, error } = await supabase.rpc("project_quantities", { p_contract: pc.id });
+  if (error || !q) notFound();
   return {
-    kind: "project", number: c.number, quoteNumber: quote?.number ?? "—", version: v.version, option: optionLabel(c.options, v.version), date: v.created_at,
-    client: client ?? { name: "—", city: null }, service: c.service as ServiceKind, ...framingOf(v.quantities),
+    kind: "project", number: pc.number, quoteNumber: q.quote_number ?? "—", version: q.version, option: optionLabel(q.options as never, q.version), date: q.created_at,
+    client: { name: pc.client_name, city: pc.client_city }, service: pc.service as ServiceKind, ...framingOf(q.framing as never),
   };
 }

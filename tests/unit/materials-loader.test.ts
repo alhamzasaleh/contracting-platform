@@ -28,7 +28,16 @@ function builder(table: string) {
   return b;
 }
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ from: (t: string) => builder(t), rpc: async () => rpcResult }),
+  // the project table reads the contract and its quantities through project_contracts / project_quantities
+  createClient: async () => ({
+    from: (t: string) => builder(t),
+    rpc: async (name: string) =>
+      name === "project_contracts"
+        ? { data: [{ id: "k1", number: "C-2026-001", status: "accepted", service: "interior", client_id: "cl", client_name: "سعد", client_phone: null, client_city: null }], error: null }
+        : name === "project_quantities"
+          ? { data: { quote_number: "Q-2026-001", version: 1, created_at: "2026-11-20T00:00:00Z", options: null, framing: null, ...(rpcResult.data as object) }, error: rpcResult.error }
+          : rpcResult,
+  }),
 }));
 
 const session = (perms: string[]) => ({ organization: { id: "org" }, permissions: new Set(perms), isOwner: false }) as never;

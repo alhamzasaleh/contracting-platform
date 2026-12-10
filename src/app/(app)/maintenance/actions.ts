@@ -52,7 +52,8 @@ export async function createMaintenance(input: unknown): Promise<ActionResult> {
   const parsed = z.object({ contract: z.string().regex(NUMBER_RE), body: z.string().trim().min(1).max(2000) }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: c } = await supabase.from("contracts").select("id").eq("organization_id", session.organization.id).eq("number", parsed.data.contract).maybeSingle();
+  const { data: found } = await supabase.rpc("project_contracts", { p_org: session.organization.id, p_number: parsed.data.contract });
+  const c = found?.[0];
   if (!c) return { ok: false, error: "invalid" };
   const { error } = await supabase.from("maintenance_requests").insert({ organization_id: session.organization.id, contract_id: c.id, body: parsed.data.body });
   if (error) {

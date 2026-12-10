@@ -1,0 +1,408 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import {
+  CalendarDays, ClipboardList, FileBadge, FileText, Grid3x3, MapPin, MoreHorizontal, Pencil, Phone, Printer, Ruler, ShoppingCart, Wrench, XCircle,
+} from "lucide-react";
+import { ContractView } from "@/components/contracts/contract-views";
+import { DocNo } from "@/components/doc-no";
+import { useActionRunner } from "@/components/forms/form-kit";
+import { CheckIn, Progress, ProjectView } from "@/components/projects/project-views";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useFormatter } from "@/components/formatter-provider";
+import { mapLink } from "@/lib/geo";
+import { currentStage, overallProgress } from "@/lib/execution";
+import { fileNeeds, fileTabs, openTab, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
+import { cn } from "@/lib/utils";
+
+type ContractProps = React.ComponentProps<typeof ContractView>;
+type ProjectProps = React.ComponentProps<typeof ProjectView>;
+
+const STATUS_TONE = { draft: "neutral", sent: "info", accepted: "success", cancelled: "danger" } as const;
+
+/**
+ * «ملف المشروع» (owner, Dec 2026): the contract, the project and its warranty on one page. The header shows
+ * where the project stands and ONE next step; «يحتاج إجراء» lists what the viewer can act on; the rest sits in
+ * tabs that follow the state and the viewer's permissions. Sections are the contract and project views' own.
+ */
+export function ProjectFile({
+  contract, project, tab: asked, base = "", focusMeasure, today: todayProp,
+}: {
+  /** quotes.view: the contract detail (text, payments, addenda, documents) */
+  contract?: Omit<ContractProps, "part" | "base">;
+  /** projects.view on an accepted contract: execution (stages, visits, notes, measurements) */
+  project?: Omit<ProjectProps, "part" | "base" | "focusMeasure">;
+  tab?: string | null;
+  base?: string;
+  focusMeasure?: string | null;
+  today?: string;
+}) {
+  const t = useTranslations("projectFile");
+  const tk = useTranslations("contract");
+  const tp = useTranslations("pricing");
+  const tpr = useTranslations("projects");
+  const { fmt } = useFormatter();
+  const { run, pending } = useActionRunner();
+  const d = contract?.detail;
+  const p = project?.data;
+  const [today] = React.useState(() => todayProp ?? d?.today ?? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }));
+
+  const number = d?.contract.number ?? p!.contract.number;
+  const status = d?.contract.status ?? "accepted";
+  const service = d?.contract.service ?? p!.contract.service;
+  const title = d?.quote.title ?? p?.contract.title ?? null;
+  const client = { name: d?.client.name ?? p!.client.name, number: d?.client.number ?? p?.client.number, phone: d?.client.phone ?? p?.client.phone ?? null };
+  const canOpenClient = d ? true : !!p?.canOpenClient;
+  const stages = p?.stages ?? [];
+  const final = stages.find((s) => s.is_final && s.status === "confirmed");
+  const handedOver = !!final;
+  const cur = currentStage(stages);
+  const progress = overallProgress(stages);
+
+  const late = (d?.payments ?? []).filter((x) => x.status === "requested" && (x.late_days ?? 0) > 0);
+  const state: FileState = {
+    status, handedOver,
+    can: {
+      execution: !!p, manageProject: !!p?.canManage, contract: !!d, manageContract: !!d?.canManage,
+      money: !!d?.canSeeMoney, finance: !!d?.canFinance, costs: !!p?.cost,
+    },
+    checkedInToday: (p?.visits ?? []).some((v) => new Date(v.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) === today),
+    stageUnderWay: !!cur && cur.status !== "awaiting_client",
+    newNotes: (p?.notes ?? []).filter((n) => n.status === "new").length,
+    openMaintenance: p?.openMaintenance ?? d?.openMaintenance ?? 0,
+    transferWaiting: (d?.transferProofs ?? []).filter((x) => x.status === "pending").length,
+    latePayments: late.length ? { count: late.length, days: Math.max(...late.map((x) => x.late_days ?? 0)) } : undefined,
+    requestable: (d?.payments ?? []).filter((x) => x.requestable).length,
+    stageWithClient: stages.some((s) => s.status === "awaiting_client"),
+    sheetWithClient: (p?.measure?.sheets ?? []).some((m) => m.status === "sent"),
+    sheetObjected: (p?.measure?.sheets ?? []).some((m) => m.status === "objected"),
+    addendumWithClient: (d?.addenda ?? []).some((a) => a.status === "sent"),
+  };
+  const tabs = fileTabs(state);
+  const needs = fileNeeds(state);
+  // #payments (links kept from the contract page) opens the payments tab; a tap picks another
+  const hash = React.useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => "");
+  const [picked, setTab] = React.useState<FileTab | null>(null);
+  const tab: FileTab = picked && tabs.includes(picked) ? picked : openTab(asked, tabs, hash);
+
+  const go = (item: { tab: FileTab; anchor?: string }) => {
+    setTab(item.tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", item.tab);
+    url.hash = item.anchor ?? "";
+    window.history.replaceState(null, "", url.toString());
+    if (item.anchor) requestAnimationFrame(() => document.getElementById(item.anchor!)?.scrollIntoView({ block: "start" }));
+    else window.scrollTo({ top: 0 });
+  };
+
+  const next: NeedItem | undefined = needs[0];
+  const site = p?.site ?? null;
+  const editable = !!d?.canManage && (status === "draft" || status === "sent");
+  const [cancelOpen, setCancelOpen] = React.useState(false);
+
+  const nextButton = (size: "md" | "lg") =>
+    next?.key === "checkIn" && p ? (
+      <CheckIn data={p} actions={project?.actions} size={size} />
+    ) : next ? (
+      <Button size={size} onClick={() => go(next)} data-testid="next-step">
+       {t(`do_${next.key}`)}
+      </Button>
+    ) : p?.canManage && cur ? (
+      <Button size={size} onClick={() => go({ tab: "execution" })} data-testid="next-step">
+        {t("do_updateStage")}
+      </Button>
+    ) : null;
+
+  return (
+    <div className="grid gap-5 pb-24 md:pb-0 [&>*]:min-w-0" data-testid="project-file">
+      {/* header: where it stands, one next step, documents and the rest */}
+      <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid gap-1">
+            <p className="flex flex-wrap items-center gap-2">
+              <DocNo className="text-[18px] font-bold">{number}</DocNo>
+              <Badge tone={STATUS_TONE[status]}>{handedOver ? t("handedOver") : status === "accepted" ? t("running") : tk(`status_${status}`)}</Badge>
+              <Badge>{tp(`kind_${service}`)}</Badge>
+            </p>
+            {title && <p className="text-[17px] font-extrabold" data-testid="detail-project">{title}</p>}
+            <p className="text-[13px] text-muted-foreground">
+              {canOpenClient && client.number ? (
+                <Link href={`${base}/clients/${client.number}`} className="hover:underline">{client.name}</Link>
+              ) : (
+                client.name
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="hidden md:inline-flex">{nextButton("md")}</span>
+            <DocumentsMenu d={d} p={p} number={number} service={service} final={!!final} base={base} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="secondary" size="md" aria-label={t("more")} data-testid="file-more">
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {client.phone && (
+                  <DropdownMenuItem asChild>
+                    <a href={`tel:+${client.phone}`}><Phone /> {tpr("call")}</a>
+                  </DropdownMenuItem>
+                )}
+                {(site || p?.client.location_url) && (
+                  <DropdownMenuItem asChild>
+                    <a href={site ? mapLink(site) : p!.client.location_url!} target="_blank" rel="noopener noreferrer"><MapPin /> {tpr("openMap")}</a>
+                  </DropdownMenuItem>
+                )}
+                {status !== "cancelled" && (p?.canSchedule ?? !!d) && (
+                  <DropdownMenuItem asChild>
+                    <Link href={`${base}/schedule?contract=${number}${(d?.bookTeam ?? p?.bookTeam) ? `&team=${d?.bookTeam ?? p?.bookTeam}` : ""}`}><CalendarDays /> {t("schedule")}</Link>
+                  </DropdownMenuItem>
+                )}
+                {status === "accepted" && (p?.canSeePurchases ?? d?.canSeePurchases) && (
+                  <DropdownMenuItem asChild>
+                    <Link href={`${base}/purchases?project=${number}`}><ShoppingCart /> {tpr("projectPurchases")}</Link>
+                  </DropdownMenuItem>
+                )}
+                {status === "accepted" && (p?.canPurchase || d?.canPurchase || (p?.canSeePurchases && p?.canManage)) && (
+                  <DropdownMenuItem asChild>
+                    <Link href={`${base}/purchases/new?project=${number}`}><ShoppingCart /> {tpr("recordPurchase")}</Link>
+                  </DropdownMenuItem>
+                )}
+                {status === "accepted" && p && (
+                  <DropdownMenuItem asChild>
+                    <Link href={`${base}/maintenance?contract=${number}`}><Wrench /> {tpr("openMaintenance")}</Link>
+                  </DropdownMenuItem>
+                )}
+                {editable && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href={`${base}/contracts/${number}/edit`}><Pencil /> {t("editContract")}</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setCancelOpen(true)} className="text-danger">
+                      <XCircle /> {tk("cancel")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+
+        {status === "accepted" && p && (
+          <div className="grid gap-1.5">
+            <div className="flex justify-between text-[14px]">
+              <span className="font-bold">{cur ? t("stageNow", { name: cur.name }) : tpr("overall")}</span>
+              <span className="font-latin font-bold tabular-nums">{progress}%</span>
+            </div>
+            <Progress value={progress} />
+          </div>
+        )}
+        {p?.dates && (
+          <dl className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-3">
+            <div>
+              <dt className="text-muted-foreground">{tpr("startDate")}</dt>
+              <dd className="font-bold">{fmt.date(p.dates.start)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{tpr("deliveryDate")}</dt>
+              <dd className="font-bold">{fmt.date(p.dates.delivery)}</dd>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="text-muted-foreground">{tpr("warrantyEnd")}</dt>
+              <dd className="font-bold">{p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : tpr("warrantyAfterHandover", { n: p.contract.warranty_months })}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
+
+      {/* tabs */}
+      {tabs.length > 1 && (
+        <nav role="tablist" aria-label={t("tabs")} className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
+          {tabs.map((k) => {
+            const count = k === "now" ? needs.length : 0;
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => go({ tab: k })}
+                data-testid={`tab-${k}`}
+                className={cn(
+                  "relative flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14px] whitespace-nowrap transition-colors",
+                  tab === k
+                    ? "font-bold text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t(`tab_${k}`)}
+                {count > 0 && <span className="rounded-full bg-basalt px-1.5 text-[12px] font-bold text-gypsum">{fmt.number(count)}</span>}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {tab === "now" && (
+        <div className="grid gap-5 min-[1150px]:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
+          <section className="grid content-start gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="needs">
+            <p className="text-[15px] font-bold">{t("needsTitle")}</p>
+            {status === "cancelled" ? (
+              <p className="text-[13px] text-muted-foreground">{t("cancelledNote")}</p>
+            ) : needs.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">{t("needsNone")}</p>
+            ) : (
+              <ul className="grid gap-2">
+                {needs.map((n, i) => (
+                  <li key={n.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-sunken/60 px-4 py-3 text-[14px]" data-testid={`need-${n.key}`}>
+                    <span>
+                      <span className="me-2 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-muted-foreground">{t(`group_${n.group}`)}</span>
+                      {t(`need_${n.key}`, { count: n.count ?? 0, days: n.days ?? 0 })}
+                    </span>
+                    {/* the first item's button is the header's / bottom bar's; here a plain one */}
+                    {n.key === "checkIn" ? null : (
+                      <Button size="sm" variant={i === 0 ? "secondary" : "ghost"} onClick={() => go(n)}>
+                        {t(`do_${n.key}`)}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <aside className="grid content-start gap-3 self-start rounded-3xl border border-border bg-surface p-5 text-[13px]">
+            <p className="text-[15px] font-bold">{t("summary")}</p>
+            {d && d.canSeeMoney && (
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">{t("value")}</span>
+                <span className="font-latin font-bold tabular-nums">{fmt.money(d.contract.total)}</span>
+              </p>
+            )}
+            {p && (
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">{t("stagesDone")}</span>
+                <span className="font-latin font-bold tabular-nums">{fmt.number(stages.filter((s) => s.status === "confirmed").length)} / {fmt.number(stages.length)}</span>
+              </p>
+            )}
+            {p && (
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">{t("lastVisit")}</span>
+                <span className="font-bold">{p.visits[0] ? fmt.dateTime(p.visits[0].checked_in_at) : "—"}</span>
+              </p>
+            )}
+            {d && !p && (
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">{t("start")}</span>
+                <span className="font-bold">{fmt.date(d.contract.start_date)}</span>
+              </p>
+            )}
+          </aside>
+        </div>
+      )}
+      {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} />}
+      {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} />}
+      {tab === "costs" && project && <ProjectView {...project} part="costs" base={base} />}
+      {tab === "warranty" && p && (
+        <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="warranty-tab">
+          <p className="text-[15px] font-bold">{t("tab_warranty")}</p>
+          <p>{p.dates?.warrantyEnd ? t("warrantyUntil", { date: fmt.date(p.dates.warrantyEnd) }) : tpr("warrantyAfterHandover", { n: p.contract.warranty_months })}</p>
+          <Button asChild variant="secondary" size="sm" className="justify-self-start">
+            <Link href={`${base}/maintenance?contract=${number}`}>
+              <Wrench /> {tpr("openMaintenance")}
+              {(p.openMaintenance ?? 0) > 0 && <Badge tone="warning">{p.openMaintenance}</Badge>}
+            </Link>
+          </Button>
+        </section>
+      )}
+
+      {/* phones: the next step stays under the thumb */}
+      {nextButton("lg") && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-3 pe-[5.5rem] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:hidden print:hidden" data-testid="next-bar">
+          {nextButton("lg")}
+        </div>
+      )}
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tk("cancel")}</DialogTitle>
+            <DialogDescription>{t("cancelConfirm")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setCancelOpen(false)}>{t("keep")}</Button>
+            <Button
+              variant="danger"
+              loading={pending}
+              onClick={() => run(contract?.actions && d && (() => contract.actions!.cancel({ id: d.contract.id })), { onSuccess: () => setCancelOpen(false) })}
+            >
+              <XCircle /> {tk("cancel")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+/** Every document of the project under one button: contract, quote, bill of quantities, framing, certificate, survey. */
+function DocumentsMenu({ d, p, number, service, final, base }: {
+  d?: ContractProps["detail"]; p?: ProjectProps["data"]; number: string; service: string; final: boolean; base: string;
+}) {
+  const t = useTranslations("projectFile");
+  const tk = useTranslations("contract");
+  const tpr = useTranslations("projects");
+  const quantities = !!d || !!p?.canSeeQuantities;
+  const survey = d?.surveyHref ?? p?.surveyHref ?? null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="secondary" size="md" data-testid="file-documents">
+          <FileText /> {t("documents")}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {d && (
+          <DropdownMenuItem asChild>
+            <Link href={`${base}/print/contracts/${number}`} target="_blank"><Printer /> {t("docContract")}</Link>
+          </DropdownMenuItem>
+        )}
+        {d && (
+          <DropdownMenuItem asChild>
+            <Link href={`${base}/quotations/${d.quote.number}`}><FileText /> {t("docQuote")} <DocNo>{d.quote.number}</DocNo></Link>
+          </DropdownMenuItem>
+        )}
+        {quantities && (
+          <DropdownMenuItem asChild>
+            <Link href={`${base}/print/contracts/${number}/materials`} target="_blank"><ClipboardList /> {tk("materialsTable")}</Link>
+          </DropdownMenuItem>
+        )}
+        {quantities && service === "gypsum" && (
+          <DropdownMenuItem asChild>
+            <Link href={`${base}/print/contracts/${number}/framing`} target="_blank"><Grid3x3 /> {tk("framingPlan")}</Link>
+          </DropdownMenuItem>
+        )}
+        {final && d && (
+          <DropdownMenuItem asChild>
+            <Link href={`${base}/print/handover/${number}`} target="_blank"><FileBadge /> {tpr("certificate")}</Link>
+          </DropdownMenuItem>
+        )}
+        {survey && (
+          <DropdownMenuItem asChild>
+            <Link href={`${base}${survey}`}><Ruler /> {tpr("openSurvey")}</Link>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

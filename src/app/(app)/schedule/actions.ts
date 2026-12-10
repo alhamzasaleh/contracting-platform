@@ -25,6 +25,7 @@ function fail(error: { code?: string } | null, what: string): ActionResult<never
 const done = <T,>(data?: T): ActionResult<T> => {
   revalidatePath("/schedule");
   revalidatePath("/contracts", "layout");
+  revalidatePath("/projects", "layout");
   return { ok: true, data };
 };
 

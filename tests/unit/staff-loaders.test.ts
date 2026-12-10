@@ -76,6 +76,8 @@ describe("petty cash", () => {
 describe("project visits", () => {
   it("names come from the visits' own users only, with the linked employee's job", async () => {
     TABLES.contracts = [{ id: "k", number: "C-2026-001", status: "accepted", start_date: "2026-11-01", duration_days: 10, client_id: "cl", quote_id: "q", quote_version: 1 }];
+    // the project file reads the contract through project_contracts (a field supervisor can't read contracts)
+    RPC.project_contracts = [{ id: "k", number: "C-2026-001", status: "accepted", start_date: "2026-11-01", duration_days: 10, client_id: "cl", client_name: "عميل", client_phone: null, service: "gypsum", warranty_months: 6 }];
     TABLES.site_visits = [{ id: "v1", checked_in_at: "2026-11-02T08:00:00Z", latitude: null, longitude: null, accuracy_m: null, note: null, created_by: "u2" }, { id: "v2", checked_in_at: "2026-11-03T08:00:00Z", latitude: null, longitude: null, accuracy_m: null, note: null, created_by: "u3" }];
     const { loadProject } = await import("@/lib/data/projects");
     const d = await loadProject(session, "C-2026-001");

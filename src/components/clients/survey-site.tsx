@@ -225,7 +225,7 @@ export function SurveySiteCard({
       {sentContract && !project && (
         <p className="rounded-xl bg-surface-sunken px-3 py-2 text-[12px]">
           {t.rich("siteContractSent", {
-            contract: () => (canOpenContract ? <Link href={`${base}/contracts/${sentContract}`} className="font-semibold text-primary hover:underline"><DocNo>{sentContract}</DocNo></Link> : <DocNo>{sentContract}</DocNo>),
+            contract: () => (canOpenContract ? <Link href={`${base}/projects/${sentContract}`} className="font-semibold text-primary hover:underline"><DocNo>{sentContract}</DocNo></Link> : <DocNo>{sentContract}</DocNo>),
           })}
         </p>
       )}

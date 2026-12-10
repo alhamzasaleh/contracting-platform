@@ -93,7 +93,7 @@ export function InvoiceLinks({ contract, canViewContract, receipts, creditNotes 
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
       {canViewContract ? (
-        <Link href={`${base}/contracts/${contract}`} className="text-primary hover:underline">
+        <Link href={`${base}/projects/${contract}`} className="text-primary hover:underline">
           {t("contractLink")} {no}
         </Link>
       ) : (

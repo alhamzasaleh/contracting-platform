@@ -70,12 +70,9 @@ export type QuoteListLine = ListLine & { bought: number; remaining: number };
 
 async function projectsMap(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, canSee: boolean) {
   if (!canSee) return new Map<string, ProjectRef>();
-  const [{ data: contracts }, { data: clients }] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, status, service, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
-    supabase.from("clients").select("id, name").eq("organization_id", orgId),
-  ]);
-  const names = new Map((clients ?? []).map((c) => [c.id, c.name]));
-  return new Map((contracts ?? []).map((c) => [c.id, { id: c.id, number: c.number, client: projectLabel(names.get(c.client_id) ?? "—", c.title), status: c.status, service: c.service }]));
+  // through the function: a field supervisor sees his accepted projects (never their value); quotes.view every status
+  const { data: contracts } = await supabase.rpc("project_contracts", { p_org: orgId });
+  return new Map((contracts ?? []).map((c) => [c.id, { id: c.id, number: c.number, client: projectLabel(c.client_name ?? "—", c.title), status: c.status, service: c.service }]));
 }
 
 /** Which project pages the viewer may open: the contract (quotes.view), else the project (projects.view). */
@@ -95,7 +92,7 @@ export async function loadPurchaseList(
   const orgId = session.organization.id;
   const links = projectLinks(session);
   const contractId = filter.project
-    ? ((await supabase.from("contracts").select("id").eq("organization_id", orgId).eq("number", filter.project).maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000")
+    ? ((await supabase.rpc("project_contracts", { p_org: orgId, p_number: filter.project })).data?.[0]?.id ?? "00000000-0000-0000-0000-000000000000")
     : null;
   const sup = filter.supplier ? (await supabase.from("suppliers").select("id, name").eq("organization_id", orgId).eq("number", filter.supplier).maybeSingle()).data : null;
   const supplierId = filter.supplier ? (sup?.id ?? "00000000-0000-0000-0000-000000000000") : null;
@@ -288,15 +285,14 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
     : Promise.resolve(null);
   // without costs.view: the linked project's list as quantities only (no price), as the bill of quantities shows it
   const qtyListP =
-    !withLists && can(session, "quotes.view") && projectNumber
+    !withLists && (can(session, "quotes.view") || can(session, "projects.quantities")) && projectNumber
       ? (async () => {
-          const c = (await supabase.from("contracts").select("id, quote_id, quote_version").eq("organization_id", orgId).eq("status", "accepted").eq("number", projectNumber).maybeSingle()).data;
-          if (!c) return null;
-          const v = (await supabase.from("quote_versions").select("id").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle()).data;
-          if (!v) return null;
-          const [{ data, error }, held] = await Promise.all([supabase.rpc("quote_version_quantities", { p_version: v.id }), loadProjectHoldings(supabase, orgId, [c.id])]);
-          if (error) return null;
-          const listItems = (((data ?? {}) as { items?: PurchaseItem[] }).items ?? []).map((it) => ({ ...it, cost: 0 }));
+          // the field supervisor too (projects.quantities): the agreed list's quantities, never a price
+          const c = (await supabase.rpc("project_contracts", { p_org: orgId, p_number: projectNumber })).data?.[0];
+          if (!c || c.status !== "accepted") return null;
+          const [{ data, error }, held] = await Promise.all([supabase.rpc("project_quantities", { p_contract: c.id }), loadProjectHoldings(supabase, orgId, [c.id])]);
+          if (error || !data) return null;
+          const listItems = ((data.items ?? []) as PurchaseItem[]).map((it) => ({ ...it, cost: 0 }));
           return { id: c.id, listItems, held };
         })()
       : Promise.resolve(null);
@@ -305,7 +301,7 @@ export async function loadPurchaseForm(session: SessionContext, number?: string,
     number ? detail(session, number) : Promise.resolve(null),
     supabase.from("suppliers").select("id, name, vat_number").eq("organization_id", orgId).eq("is_active", true).order("name"),
     loadStockItems(supabase, orgId),
-    projectsMap(supabase, orgId, can(session, "quotes.view")),
+    projectsMap(supabase, orgId, can(session, "quotes.view") || can(session, "projects.view")),
     loadProductOptions(session),
     listsP,
     qtyListP,
@@ -363,7 +359,7 @@ export async function loadInventory(session: SessionContext): Promise<InventoryD
   const [{ data: items }, { data: moves }, projects, products] = await Promise.all([
     supabase.from("inventory_items").select("id, name, unit, is_general, product_id").eq("organization_id", orgId).order("name"),
     supabase.from("inventory_movements").select("item_id, contract_id, quantity, unit_cost").eq("organization_id", orgId).limit(20000),
-    projectsMap(supabase, orgId, can(session, "quotes.view")),
+    projectsMap(supabase, orgId, can(session, "quotes.view") || can(session, "projects.view")),
     can(session, "purchases.manage") ? loadProductOptions(session) : Promise.resolve([]),
   ]);
   return {

@@ -55,7 +55,7 @@ export function AddendaSection({ detail, actions, recordProof, base = "" }: { de
   const delivery = deliveryWithAddenda(c.start_date, c.duration_days, detail.addenda);
 
   return (
-    <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
+    <section id="addenda" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-[15px] font-bold">{t("title")}</p>

@@ -76,6 +76,8 @@ export async function loadProjectMaterials(session: SessionContext, number: stri
   const supabase = await createClient();
   const orgId = session.organization.id;
   const prices = wantPrices && can(session, "costs.view");
+  // quantities only: through the functions (a field supervisor with projects.quantities, his accepted projects)
+  if (!prices) return loadProjectQuantitiesDoc(session, supabase, number);
   // RLS (incl. per-project access) decides whether the contract is visible at all
   const { data: c } = await supabase.from("contracts").select("id, number, status, service, quote_id, quote_version, client_id, options").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!c) notFound();
@@ -96,5 +98,29 @@ export async function loadProjectMaterials(session: SessionContext, number: stri
     client: client ?? { name: "—", phone: null, city: null }, service: c.service as ServiceKind,
     rows: materialRows(src, { prices, bought }), prices, bought: withBought, canPrices: can(session, "costs.view"),
     canPurchase: c.status === "accepted" && can(session, "purchases.manage"),
+  };
+}
+
+/** The bill of quantities without prices, read through project_contracts + project_quantities (owner, Dec 2026). */
+async function loadProjectQuantitiesDoc(session: SessionContext, supabase: Supa, number: string): Promise<MaterialsDoc> {
+  const orgId = session.organization.id;
+  const pc = (await supabase.rpc("project_contracts", { p_org: orgId, p_number: number })).data?.[0];
+  if (!pc) notFound();
+  const { data: q, error } = await supabase.rpc("project_quantities", { p_contract: pc.id });
+  // never "nothing to buy" because the database refused: the page shows the error instead
+  if (error) throw new Error(`project_quantities: ${error.code ?? "error"}`);
+  if (!q) notFound();
+  const withBought = pc.status === "accepted" && can(session, "purchases.view");
+  const [held, items] = await Promise.all([
+    withBought ? loadProjectHoldings(supabase, orgId, [pc.id]) : Promise.resolve(null),
+    withBought ? loadStockItems(supabase, orgId) : Promise.resolve([]),
+  ]);
+  const src: QtySource = { items: (q.items ?? []) as PurchaseItem[], needs: (q.needs ?? []) as QtySource["needs"] };
+  const bought = held ? { stock: items, rows: projectBoughtRows(held, pc.id, items) } : undefined;
+  return {
+    kind: "project", number: pc.number, quoteNumber: q.quote_number ?? "", version: q.version, option: optionLabel(q.options as never, q.version), date: q.created_at,
+    client: { name: pc.client_name, phone: pc.client_phone, city: pc.client_city }, service: pc.service as ServiceKind,
+    rows: materialRows(src, { prices: false, bought }), prices: false, bought: withBought, canPrices: can(session, "costs.view"),
+    canPurchase: pc.status === "accepted" && can(session, "purchases.manage"),
   };
 }

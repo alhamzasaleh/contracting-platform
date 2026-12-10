@@ -27,6 +27,7 @@ function fail(error: { code?: string } | null, what: string): ActionResult<never
 }
 const done = <T,>(data?: T): ActionResult<T> => {
   revalidatePath("/contracts", "layout");
+  revalidatePath("/projects", "layout");
   revalidatePath("/quotations", "layout");
   return { ok: true, data };
 };
@@ -338,7 +339,7 @@ export async function saveContractTerms(input: unknown): Promise<ActionResult> {
   if (!c || (c.status !== "draft" && c.status !== "sent")) return { ok: false, error: "contractLocked" };
   const { error } = await supabase.from("contracts").update({ terms: parsed.data.terms as Json }).eq("id", c.id);
   if (error) return fail(error, "terms");
-  revalidatePath(`/contracts/${c.number}`);
+  revalidatePath(`/projects/${c.number}`);
   return done();
 }
 

@@ -315,7 +315,7 @@ export function QuoteView({
         <div className="flex flex-wrap gap-2">
           {detail.contract ? (
             <Button asChild size="sm">
-              <Link href={`${base}/contracts/${detail.contract.number}`}>
+              <Link href={`${base}/projects/${detail.contract.number}`}>
                 <FileSignature /> {t("openContract", { number: detail.contract.number })}
               </Link>
             </Button>

@@ -80,7 +80,7 @@ function approvalRow(a: ApprovalDbRow): ApprovalRow {
   const link =
     a.entity === "purchase" && num ? `/purchases/${num}`
     : a.entity === "quote" && num ? `/quotations/${num}`
-    : a.entity === "addendum" && contract ? `/contracts/${contract}`
+    : a.entity === "addendum" && contract ? `/projects/${contract}`
     : null;
   return { id: a.id, kind: a.kind, entity: a.entity, entity_id: a.entity_id, details: d, created_at: a.created_at, link };
 }

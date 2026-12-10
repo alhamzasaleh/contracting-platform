@@ -36,7 +36,7 @@ describe("#2 links follow the viewer's permissions", () => {
   it("purchaseCharge: stock, a project the viewer can't see, a contract or a project link", () => {
     expect(purchaseCharge(null, projects, { contracts: true, projects: true })).toEqual({ kind: "stock" });
     expect(purchaseCharge("k9", projects, { contracts: true, projects: true })).toEqual({ kind: "hidden" });
-    expect(purchaseCharge("k0", projects, { contracts: true, projects: true })).toEqual({ kind: "project", number: "C-2026-003", client: "شركة", href: "/contracts/C-2026-003" });
+    expect(purchaseCharge("k0", projects, { contracts: true, projects: true })).toEqual({ kind: "project", number: "C-2026-003", client: "شركة", href: "/projects/C-2026-003" });
     expect(purchaseCharge("k0", projects, { contracts: false, projects: true })).toMatchObject({ href: "/projects/C-2026-003" });
     expect(purchaseCharge("k0", projects, { contracts: false, projects: false })).toMatchObject({ kind: "project", href: null });
   });
@@ -60,7 +60,7 @@ describe("#2 links follow the viewer's permissions", () => {
     expect(asProject.some((h) => h.startsWith("/contracts/"))).toBe(false);
     const none = hrefs(render(<ProjectCostsView rows={SAMPLE_COSTS} links={{ contracts: false, projects: false }} />));
     expect(none.some((h) => /\/(contracts|projects)\//.test(h))).toBe(false);
-    expect(hrefs(render(<ProjectCostsView rows={SAMPLE_COSTS} links={{ contracts: true, projects: true }} />))).toContain(`/contracts/${SAMPLE_COSTS[0].number}`);
+    expect(hrefs(render(<ProjectCostsView rows={SAMPLE_COSTS} links={{ contracts: true, projects: true }} />))).toContain(`/projects/${SAMPLE_COSTS[0].number}`);
   });
   it("home: the active-projects card needs projects.view, the team-cost title schedule.view", () => {
     const all = hrefs(render(<OwnerFinanceSections f={SAMPLE_FINANCE} />));

@@ -352,7 +352,7 @@ export async function shareProjectLink(input: unknown): Promise<ActionResult<{ u
     if (/warranty_ended/.test(error.message ?? "")) return { ok: false, error: "warrantyEnded" };
     return fail(error, "link");
   }
-  revalidatePath(parsed.data.contract ? `/contracts/${doc.number}` : `/quotations/${doc.number}`);
+  revalidatePath(parsed.data.contract ? `/projects/${doc.number}` : `/quotations/${doc.number}`);
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   return { ok: true, data: { url: `${base}/p/${doc.number}/${token}` } };
@@ -376,6 +376,7 @@ export async function revokeShareLink(input: unknown): Promise<ActionResult> {
   if (error) return fail(error, "link");
   revalidatePath("/quotations", "layout");
   revalidatePath("/contracts", "layout");
+  revalidatePath("/projects", "layout");
   return { ok: true };
 }
 

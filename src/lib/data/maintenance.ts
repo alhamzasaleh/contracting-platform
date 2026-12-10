@@ -43,7 +43,10 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   // chained onto the requests (their contracts → clients, photo links) and the members (names): ~3 round trips in all
   const contractsP = rowsP.then(({ data }) => {
     const contractIds = [...new Set((data ?? []).map((r) => r.contract_id))];
-    return contractIds.length ? rows(supabase.from("contracts").select("id, number, client_id, title").in("id", contractIds)) : [];
+    // through the function: a field supervisor can't read contracts (and never sees their value)
+    return contractIds.length
+      ? supabase.rpc("project_contracts", { p_org: orgId }).then(({ data: cs }) => (cs ?? []).filter((c) => contractIds.includes(c.id)).map((c) => ({ id: c.id, number: c.number, client_id: c.client_id, title: c.title, client_name: c.client_name, client_phone: c.client_phone })))
+      : [];
   });
   const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }, costRows] = await Promise.all([
     rowsP,
@@ -51,15 +54,13 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
       // the project's name next to the client (one client, several projects)
       const list = r.data ?? [];
       const nums = list.map((w) => w.number);
-      const titles = nums.length ? await rows(supabase.from("contracts").select("number, title").eq("organization_id", orgId).in("number", nums)) : [];
+      const titles = nums.length ? ((await supabase.rpc("project_contracts", { p_org: orgId })).data ?? []).filter((c) => nums.includes(c.number)) : [];
       const title = new Map(titles.map((t) => [t.number, t.title]));
       return { data: list.map((w) => ({ ...w, client_name: projectLabel(w.client_name, title.get(w.number)) })) };
     }),
     contractsP,
-    contractsP.then((cs) => {
-      const clientIds = [...new Set(cs.map((c) => c.client_id))];
-      return clientIds.length ? rows(supabase.from("clients").select("id, name, phone").in("id", clientIds)) : [];
-    }),
+    // the client's name and phone come with the contract (a field supervisor has no clients.view)
+    contractsP.then((cs) => [...new Map(cs.map((c) => [c.client_id, { id: c.client_id, name: c.client_name, phone: c.client_phone }])).values()]),
     rowsP.then(async ({ data }) => {
       const paths = [...new Set((data ?? []).flatMap((r) => r.photos))];
       return paths.length ? ((await supabase.storage.from("project-photos").createSignedUrls(paths, 600)).data ?? []) : [];

@@ -1,0 +1,100 @@
+/**
+ * The project file (owner, Dec 2026): one page per project from the first contract draft to the end of the
+ * warranty. This module decides which tabs a viewer gets and what «يحتاج إجراء» lists — pure, unit-tested.
+ *
+ * Items are only those the viewer can act on, one per subject, ordered by group then oldest first:
+ * 0 = site duty, 1 = waiting on us, 2 = money due, 3 = waiting on the client. The first item is the next step
+ * (the phones' bottom bar). A cancelled contract lists nothing.
+ */
+
+export type FileTab = "now" | "execution" | "payments" | "contract" | "costs" | "warranty";
+
+export type FileState = {
+  status: "draft" | "sent" | "accepted" | "cancelled";
+  /** the final stage was confirmed by the client */
+  handedOver: boolean;
+  /** what the viewer may see / do */
+  can: {
+    /** projects.view on an accepted contract (the execution tab) */
+    execution: boolean;
+    /** projects.manage: check-in, stages, notes, maintenance */
+    manageProject: boolean;
+    /** quotes.view: the contract text, payments, addenda (the contract detail is loaded) */
+    contract: boolean;
+    /** quotes.manage: send the contract, links */
+    manageContract: boolean;
+    /** finance.view: received / left */
+    money: boolean;
+    /** finance.manage: record a payment, confirm a transfer receipt */
+    finance: boolean;
+    /** costs.view (the cost card exists) */
+    costs: boolean;
+  };
+  /** today the viewer checked in on this project / a stage is under way (site duty) */
+  checkedInToday?: boolean;
+  stageUnderWay?: boolean;
+  newNotes?: number;
+  openMaintenance?: number;
+  transferWaiting?: number;
+  /** requested payments left unpaid: the oldest one's days since the request */
+  latePayments?: { count: number; days: number };
+  /** payments staff can ask for now */
+  requestable?: number;
+  /** a stage sent to the client, waiting for his confirmation */
+  stageWithClient?: boolean;
+  /** measurement sheets waiting for the client / objected by him */
+  sheetWithClient?: boolean;
+  sheetObjected?: boolean;
+  /** additional works sent, waiting for the client */
+  addendumWithClient?: boolean;
+};
+
+export type NeedItem = {
+  key: "checkIn" | "sendContract" | "notes" | "sheetObjected" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
+  group: 0 | 1 | 2 | 3;
+  tab: FileTab;
+  /** where on the tab (an element id) */
+  anchor?: string;
+  count?: number;
+  days?: number;
+};
+
+export function fileTabs(s: FileState): FileTab[] {
+  const tabs: FileTab[] = ["now"];
+  if (s.status === "accepted" && s.can.execution) tabs.push("execution");
+  if (s.can.contract) tabs.push("payments", "contract");
+  if (s.status === "accepted" && s.can.costs) tabs.push("costs");
+  if (s.status === "accepted" && s.handedOver && s.can.execution) tabs.push("warranty");
+  return tabs;
+}
+
+export function fileNeeds(s: FileState): NeedItem[] {
+  if (s.status === "cancelled") return [];
+  const items: NeedItem[] = [];
+  const accepted = s.status === "accepted";
+  // 0 — the site, today
+  if (accepted && !s.handedOver && s.can.manageProject && s.stageUnderWay && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
+  // 1 — waiting on us
+  if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
+  if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });
+  if (accepted && s.can.manageProject && s.can.contract && s.sheetObjected) items.push({ key: "sheetObjected", group: 1, tab: "execution", anchor: "measurements" });
+  if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
+  if (accepted && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });
+  // 2 — money due (a payment with a receipt waiting is already the transfer item)
+  if (s.can.money && s.latePayments && s.latePayments.count > 0 && !(s.transferWaiting ?? 0)) items.push({ key: "late", group: 2, tab: "payments", anchor: "payments", count: s.latePayments.count, days: s.latePayments.days });
+  if (s.can.contract && (s.requestable ?? 0) > 0) items.push({ key: "request", group: 2, tab: "payments", anchor: "payments", count: s.requestable });
+  // 3 — waiting on the client
+  if (s.status === "sent" && s.can.contract) items.push({ key: "awaitContract", group: 3, tab: "contract", anchor: "client-page" });
+  if (accepted && s.stageWithClient && s.can.execution) items.push({ key: "awaitStage", group: 3, tab: "execution" });
+  if (accepted && s.sheetWithClient && s.can.execution) items.push({ key: "awaitSheet", group: 3, tab: "execution", anchor: "measurements" });
+  if (accepted && s.addendumWithClient && s.can.contract) items.push({ key: "awaitAddendum", group: 3, tab: "payments", anchor: "addenda" });
+  return items.sort((a, b) => a.group - b.group);
+}
+
+/** ?tab= / #anchor → the tab to open (a tab the viewer doesn't have falls back to «now»). */
+export function openTab(requested: string | null | undefined, tabs: FileTab[], hash?: string | null): FileTab {
+  if (requested && (tabs as string[]).includes(requested)) return requested as FileTab;
+  // links kept from the contract page: #payments
+  if (hash === "payments" && tabs.includes("payments")) return "payments";
+  return "now";
+}

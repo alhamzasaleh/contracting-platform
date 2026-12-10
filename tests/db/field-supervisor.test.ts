@@ -87,6 +87,25 @@ describe("field supervisor role", () => {
     expect(after).toBe(1);
   });
 
+  it("reads the same quantities as the bill of quantities, without prices", async () => {
+    await asAdmin(async (q) => {
+      const v = (await q<{ id: string }>("select v.id from public.quote_versions v join public.contracts c on c.quote_id = v.quote_id and c.quote_version = v.version where c.id = $1", [contract.id])).rows[0].id;
+      await q(
+        "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines, purchase_list) values ($1,$2,1000,1050,20,$3::jsonb,$4::jsonb)",
+        [v, org, JSON.stringify([{ key: "b", group: "material", need: 30, needUnit: "m2", cost: 220, unitPrice: 22, purchase: { kind: "units", perPack: 2.88 } }]),
+          JSON.stringify([{ key: "b", label: "لوح جبس", brand: "Knauf", colour: null, packs: [{ size: 2.88, count: 11, price: 22 }], qty: 11, unit: "sheet", leftover: 1.68, productId: null, cost: 242 }])],
+      );
+    });
+    const field_ = await as({ userId: field }, async (q) => (await q<{ r: { items: unknown[]; needs: unknown[] } }>("select public.project_quantities($1) as r", [contract.id])).rows[0].r);
+    const own = await as({ userId: owner }, async (q) => {
+      const v = (await q<{ id: string }>("select v.id from public.quote_versions v join public.contracts c on c.quote_id = v.quote_id and c.quote_version = v.version where c.id = $1", [contract.id])).rows[0].id;
+      return (await q<{ r: { items: unknown[]; needs: unknown[] } }>("select public.quote_version_quantities($1) as r", [v])).rows[0].r;
+    });
+    expect(field_.items).toEqual(own.items);
+    expect(field_.needs).toEqual(own.needs);
+    expect(field_.items).toHaveLength(1);
+  });
+
   it("reads quantities without prices, never for a draft", async () => {
     const qty = await as({ userId: field }, async (q) => (await q<{ r: Record<string, unknown> }>("select public.project_quantities($1) as r", [contract.id])).rows[0].r);
     expect(JSON.stringify(qty)).not.toMatch(/price|cost|total/i);
@@ -126,6 +145,18 @@ describe("field supervisor role", () => {
     await as({ userId: field }, (q) => q("insert into public.maintenance_requests (organization_id, contract_id, body) values ($1,$2,'دهان متقشر')", [org, contract.id]));
     const costs = await as({ userId: owner }, async (q) => (await q<{ cost: string | null }>("select cost from public.maintenance_costs($1) order by created_at", [org])).rows);
     expect(costs.map((c) => (c.cost == null ? null : Number(c.cost)))).toEqual([300, 0]);
+  });
+
+  it("does his site work: a progress update and a purchase for his project", async () => {
+    const stage = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.project_stages where contract_id = $1 order by seq limit 1", [contract.id])).rows[0].id);
+    await as({ userId: field }, (q) => q("insert into public.progress_updates (organization_id, contract_id, stage_id, progress, note) values ($1,$2,$3,40,'تقدم')", [org, contract.id, stage]));
+    const status = await as({ userId: field }, async (q) => {
+      const p = (await q<{ id: string }>("insert into public.purchases (organization_id, contract_id, supplier_name, subtotal, vat, total) values ($1,$2,'مورد',100,0,100) returning id", [org, contract.id])).rows[0];
+      await q("insert into public.purchase_lines (organization_id, purchase_id, seq, kind, description, quantity, unit_price, amount) values ($1,$2,1,'expense','نقل',1,100,100)", [org, p.id]);
+      await q("select public.submit_purchase($1)", [p.id]);
+      return (await q<{ status: string }>("select status from public.purchases where id = $1", [p.id])).rows[0].status;
+    });
+    expect(["recorded", "pending_approval"]).toContain(status);
   });
 
   it("can't issue a subcontractor's page link", async () => {

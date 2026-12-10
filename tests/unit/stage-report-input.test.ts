@@ -42,7 +42,9 @@ function table(name: string) {
   return b;
 }
 const storage = { from: () => ({ download: async (p: string) => (downloaded.push(p), { data: new Blob([new Uint8Array([0xff, 0xd8, 0xff])]), error: null }) }) };
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: table, storage }) }));
+// the action finds the contract through project_contracts (a field supervisor can't read contracts)
+const rpc = async (name: string) => (name === "project_contracts" ? { data: [{ id: C, status: "accepted", service: "interior" }], error: null } : { data: null, error: null });
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: table, storage, rpc }) }));
 
 beforeEach(() => {
   calls.length = 0;

@@ -130,7 +130,7 @@ describe("#6 maintenance cost = what the company pays (covered by the warranty)"
 
 describe("#7 project links follow the page's permission", () => {
   it("contract with quotes.view, else project with projects.view, else no link", () => {
-    expect(projectHref("C-2026-001", { contracts: true, projects: true })).toBe("/contracts/C-2026-001");
+    expect(projectHref("C-2026-001", { contracts: true, projects: true })).toBe("/projects/C-2026-001");
     expect(projectHref("C-2026-001", { contracts: false, projects: true })).toBe("/projects/C-2026-001");
     expect(projectHref("C-2026-001", { contracts: false, projects: false })).toBeNull();
   });

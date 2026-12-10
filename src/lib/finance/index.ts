@@ -184,7 +184,8 @@ export function companyPaidRepairs<T extends { covered: boolean; cost: number }>
 
 /** A project's page for the viewer: the contract with quotes.view, else the project with projects.view, else none. */
 export function projectHref(number: string, links: { contracts: boolean; projects: boolean }): string | null {
-  return links.contracts ? `/contracts/${number}` : links.projects ? `/projects/${number}` : null;
+  // one project file for the contract and the project (owner, Dec 2026): quotes.view sees every status, projects.view accepted ones
+  return links.contracts || links.projects ? `/projects/${number}` : null;
 }
 
 /**
