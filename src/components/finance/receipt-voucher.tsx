@@ -45,7 +45,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
       <dl>
         <Row label={t("receivedFrom")}>{data.client.name}</Row>
         <Row label={t("for")}>
-          {r.label} · {t("contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
+          {r.label.replaceAll(" — ", " · ")} · {t("contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
         </Row>
         {data.contract.title && <Row label={t("project")}><span data-testid="doc-project">{data.contract.title}</span></Row>}
         {r.method && <Row label={t("method")}>{t(`m_${r.method}`)}</Row>}

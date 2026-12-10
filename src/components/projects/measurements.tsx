@@ -154,7 +154,7 @@ export function MeasurementsCard({
         <p className="rounded-2xl bg-warning-soft px-4 py-2 text-[13px] font-bold">{t("owedToClient", { amount: fmt.money(owed) })}</p>
       )}
       {sheets.map((m) => (
-        <article key={m.id} className={`grid gap-3 rounded-2xl border p-4 ${focus === m.number ? "border-primary" : "border-border"}`}>
+        <article key={m.id} id={`sheet-${m.number}`} className={`scroll-mt-32 grid gap-3 rounded-2xl border p-4 ${focus === m.number ? "border-primary" : "border-border"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 font-bold">
               <DocNo>{m.number}</DocNo>

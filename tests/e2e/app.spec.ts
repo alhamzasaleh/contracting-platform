@@ -515,7 +515,7 @@ test.describe("per-project access (design preview)", () => {
 
   test("finance records a supplier payment on a recorded purchase", async ({ page }) => {
     await page.goto("/dev/preview/purchases/recorded");
-    await expect(page.getByText(/سداد المورد —/)).toBeVisible();
+    await expect(page.getByText(/سداد المورد،/)).toBeVisible();
     await page.getByText("نقداً").click();
     await expect(page.getByRole("button", { name: "تسجيل سداد المورد" })).toBeEnabled();
   });

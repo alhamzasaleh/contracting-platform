@@ -52,10 +52,10 @@ describe("clientTemplate", () => {
 describe("values read well", () => {
   it("money, payment lines, deadlines and visits", () => {
     expect(waMoney(12000)).toBe("12,000.00 ر.س");
-    expect(waPaymentLine({ label: "الثانية", due_event: "board_closing" })).toBe("الثانية — عند استلام مرحلة تقفيل ألواح الجبس");
+    expect(waPaymentLine({ label: "الثانية", due_event: "board_closing" })).toBe("الثانية · عند استلام مرحلة تقفيل ألواح الجبس");
     expect(waPaymentLine({ label: "عند توقيع العقد", due_event: "signing" })).toBe("عند توقيع العقد");
     expect(waPaymentLine({ label: "بعد الأبواب", due_event: "custom" })).toBe("بعد الأبواب");
-    expect(waPaymentLine({ addendum: "AD-2026-001", title: "سقف" })).toBe("ملحق الأعمال الإضافية AD-2026-001 — سقف");
+    expect(waPaymentLine({ addendum: "AD-2026-001", title: "سقف" })).toBe("ملحق الأعمال الإضافية AD-2026-001 · سقف");
     expect(waPaymentLine({ pay_kind: "measurement", label: "x" })).toBe("تسوية الأمتار");
     expect(waMoment("2026-12-06T12:00:00Z")).toMatch(/الأحد،? 6 ديسمبر الساعة 3:00/);
     expect(waVisit("2026-12-06", "10:00:00")).toMatch(/^يوم الأحد،? 6 ديسمبر الساعة 10:00/);

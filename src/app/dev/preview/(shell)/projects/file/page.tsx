@@ -9,5 +9,5 @@ const SAMPLE_PROJECT = { ...BASE, contract: { ...BASE.contract, number: SAMPLE_C
 /** A running project, seen by the owner: every tab. */
 export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  return <ProjectFile base="/dev/preview" tab={tab ?? null} today="2026-11-30" contract={contractSide({ ...SAMPLE_CONTRACT_ACCEPTED, contract: { ...SAMPLE_CONTRACT_ACCEPTED.contract, service: BASE.contract.service } })} project={projectSide(SAMPLE_PROJECT)} />;
+  return <ProjectFile onSite={false} base="/dev/preview" tab={tab ?? null} today="2026-11-30" contract={contractSide({ ...SAMPLE_CONTRACT_ACCEPTED, contract: { ...SAMPLE_CONTRACT_ACCEPTED.contract, service: BASE.contract.service } })} project={projectSide(SAMPLE_PROJECT)} />;
 }

@@ -1,5 +1,5 @@
 /**
- * Notifications (§3.18) — shared types and the WhatsApp text (Arabic, the
+ * Notifications (§3.18)، shared types and the WhatsApp text (Arabic, the
  * owner's language). In-app text comes from messages/*.json ("notify" namespace).
  */
 import type { NotificationKind } from "@/lib/supabase/database.types";
@@ -32,15 +32,15 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "stage_confirmed":
       if (p.final) return `العميل وقّع الاستلام النهائي لـ ${s("number")}`;
       // no remarks within the period: taken as received, its payment requested (owner, Nov 2026)
-      return p.auto ? `اعتُبرت مرحلة «${s("stage")}» في ${s("number")} مستلمة تلقائياً — مرّت المهلة بدون ملاحظات${p.payment ? " وطُلبت دفعتها" : ""}` : `العميل أكّد استلام مرحلة «${s("stage")}» في ${s("number")}`;
+      return p.auto ? `اعتُبرت مرحلة «${s("stage")}» في ${s("number")} مستلمة تلقائياً، مرّت المهلة بدون ملاحظات${p.payment ? " وطُلبت دفعتها" : ""}` : `العميل أكّد استلام مرحلة «${s("stage")}» في ${s("number")}`;
     case "contract_accepted":
       return `وافق العميل على العقد ${s("number")}`;
     case "addendum_accepted":
       return `وافق العميل على الملحق ${s("number")} (${s("title")})`;
     case "payment_received":
-      return `استلمنا ${money(p.amount)} — ${s("label")} (${s("number")})`;
+      return `استلمنا ${money(p.amount)}، ${s("label")} (${s("number")})`;
     case "payment_late":
-      return `دفعة متأخرة ${s("days")} يوم: ${s("label")} (${s("number")}) — المتبقي ${money(p.amount)}`;
+      return `دفعة متأخرة ${s("days")} يوم: ${s("label")} (${s("number")})، المتبقي ${money(p.amount)}`;
     case "maintenance_request":
       return `طلب صيانة جديد ${s("number")} على ${s("contract")}: ${s("body")}`;
     case "project_delay":
@@ -49,11 +49,11 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return `مواد المشروع ${s("number")} (${s("client")}) تجاوزت التقدير بـ ${s("percent")}%`;
     case "project_losing":
       return Number(p.profit) < 0
-        ? `المشروع ${s("number")} (${s("client")}) يخسر — الربح الفعلي ${money(p.profit)}`
-        : `ربح المشروع ${s("number")} (${s("client")}) أقل من نصف المتوقع — الفعلي ${money(p.profit)}`;
+        ? `المشروع ${s("number")} (${s("client")}) يخسر، الربح الفعلي ${money(p.profit)}`
+        : `ربح المشروع ${s("number")} (${s("client")}) أقل من نصف المتوقع، الفعلي ${money(p.profit)}`;
     case "agreement_review":
-      if (s("addendum").startsWith("MS-")) return `العميل وقّع كشف القياس ${s("addendum")} على ${s("number")} — راجع كمية اتفاقيات مقاولي الباطن بالمتر (${s("count")})`;
-      return `الملحق ${s("addendum")} على ${s("number")} مقبول — راجع كمية وسعر اتفاقيات مقاولي الباطن (${s("count")})`;
+      if (s("addendum").startsWith("MS-")) return `العميل وقّع كشف القياس ${s("addendum")} على ${s("number")}، راجع كمية اتفاقيات مقاولي الباطن بالمتر (${s("count")})`;
+      return `الملحق ${s("addendum")} على ${s("number")} مقبول، راجع كمية وسعر اتفاقيات مقاولي الباطن (${s("count")})`;
     case "quote_accepted":
       return `وافق العميل ${s("name")} على عرض السعر ${s("number")}`;
     case "quote_opened":
@@ -65,37 +65,37 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "quote_rejected":
       return `العميل اعتذر عن عرض السعر ${s("number")}${s("note") ? `: ${s("note")}` : ""}`;
     case "commission_due":
-      return `مكافأة شريك النجاح ${s("marketer")} مستحقة الصرف — ${money(p.amount)} (${s("number")})`;
+      return `مكافأة شريك النجاح ${s("marketer")} مستحقة الصرف، ${money(p.amount)} (${s("number")})`;
     case "measurement_approved":
-      return `العميل وقّع كشف القياس ${s("measurement")} على ${s("number")} — الفرق ${money(p.amount)}`;
+      return `العميل وقّع كشف القياس ${s("measurement")} على ${s("number")}، الفرق ${money(p.amount)}`;
     case "measurement_objected":
       return `العميل اعترض على كشف القياس ${s("measurement")} على ${s("number")}`;
     case "commission_overpaid":
       return `انصرف لشريك النجاح ${s("marketer")} أكثر من مكافأته بعد تسوية الأمتار بـ ${money(p.amount)} (${s("number")})`;
     case "price_rise":
-      return `${s("supplier")} رفع سعر ${s("material")} (${packSize(p)}) من ${money(p.from)} إلى ${money(p.to)} — ${s("percent")}%`;
+      return `${s("supplier")} رفع سعر ${s("material")} (${packSize(p)}) من ${money(p.from)} إلى ${money(p.to)}، ${s("percent")}%`;
     case "price_drop":
       return p.basis === "preferred"
-        ? `${s("supplier")} أرخص من المورد المفضّل في ${s("material")} (${packSize(p)}): ${money(p.to)} بدل ${money(p.from)} — ${s("percent")}%`
+        ? `${s("supplier")} أرخص من المورد المفضّل في ${s("material")} (${packSize(p)}): ${money(p.to)} بدل ${money(p.from)}، ${s("percent")}%`
         : `${s("supplier")} سعره أقل من المعتاد في ${s("material")} (${packSize(p)}): ${money(p.to)} والمعتاد ${money(p.from)}`;
     case "price_stale":
-      return `${s("count")} من المواد أسعارها قديمة (أكثر من ${s("days")} يوم) أو انتهى عرض المورد — راجعها`;
+      return `${s("count")} من المواد أسعارها قديمة (أكثر من ${s("days")} يوم) أو انتهى عرض المورد، راجعها`;
     case "quote_price_rise":
-      return `عرض السعر ${s("number")} محسوب على ${money(p.from)} لـ ${s("material")} (${packSize(p)}) والسعر الحين ${money(p.to)} — ${s("percent")}%`;
+      return `عرض السعر ${s("number")} محسوب على ${money(p.from)} لـ ${s("material")} (${packSize(p)}) والسعر الحين ${money(p.to)}، ${s("percent")}%`;
     case "service_request":
       return p.moved
         ? `${s("name")} غيّر موعد المعاينة في الطلب ${s("number")} إلى ${s("date")} ${s("time")}`
-        : `طلب خدمة جديد من الموقع ${s("number")}: ${s("name")} — ${s("city")} — ${s("date")} ${s("time")}`;
+        : `طلب خدمة جديد من الموقع ${s("number")}: ${s("name")}، ${s("city")}، ${s("date")} ${s("time")}`;
     case "transfer_proof":
       return p.waiting
-        ? `إيصال حوالة ${s("client")} ${money(p.amount)} — ${s("label")} (${s("number")}) ينتظر تأكيدك من ${s("waiting")} يوم`
-        : `${s("client")} رفع إيصال حوالة ${money(p.amount)} — ${s("label")} (${s("number")})${p.flagged ? " — فيه ملاحظات راجعها" : ""}. تأكّد من وصولها للحساب قبل تسجيلها`;
+        ? `إيصال حوالة ${s("client")} ${money(p.amount)}، ${s("label")} (${s("number")}) ينتظر تأكيدك من ${s("waiting")} يوم`
+        : `${s("client")} رفع إيصال حوالة ${money(p.amount)}، ${s("label")} (${s("number")})${p.flagged ? "، فيه ملاحظات راجعها" : ""}. تأكّد من وصولها للحساب قبل تسجيلها`;
     case "wa_message":
       return s("body") ? `رسالة واتساب جديدة من ${s("name")}: ${s("body")}` : `${s("name")} أرسل ${WA_KIND[s("kind")] ?? "رسالة"} على واتساب الشركة`;
     case "measurement_waiting":
       return `كشف القياس ${s("measurement")} على ${s("number")} ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":
-      return `مبلغ مستحق للعميل ${money(p.amount)} من كشف القياس ${s("measurement")} على ${s("number")} — سجّل صرفه`;
+      return `مبلغ مستحق للعميل ${money(p.amount)} من كشف القياس ${s("measurement")} على ${s("number")}، سجّل صرفه`;
     case "missed_visit":
       return `ما فيه زيارة موقع للمشروع ${s("number")} (${s("client")}) من ${s("days")} أيام`;
     case "doc_expiry":
@@ -103,11 +103,11 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
   }
 }
 
-/** Messages to clients (receipt issued, maintenance done) — plain Arabic, no links (the client opens their own page). */
+/** Messages to clients (receipt issued, maintenance done)، plain Arabic, no links (the client opens their own page). */
 export function clientMessageText(kind: "receipt" | "maintenance_done", p: Record<string, unknown>): string {
   const s = (k: string) => (p[k] == null ? "" : String(p[k]));
   if (kind === "receipt") {
-    return `مرحباً ${s("name")}، استلمنا ${money(p.amount)} — ${s("label")} (عقد ${s("contract")}). سند القبض رقم ${s("number")} متاح في صفحة مشروعك. شكراً لك.`;
+    return `مرحباً ${s("name")}، استلمنا ${money(p.amount)}، ${s("label")} (عقد ${s("contract")}). سند القبض رقم ${s("number")} متاح في صفحة مشروعك. شكراً لك.`;
   }
   return `مرحباً ${s("name")}، تم إنجاز طلب الصيانة ${s("number")}${s("reply") ? `: ${s("reply")}` : ""}. فضلاً أكّد الاستلام من صفحة مشروعك.`;
 }

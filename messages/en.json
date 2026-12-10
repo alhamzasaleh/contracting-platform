@@ -2910,10 +2910,10 @@
     "stageSent": "The stage was sent to the client to confirm",
     "costMaterialsEstimate": "Materials per the quote",
     "costMaterialsActual": "Materials used so far",
-    "costPartSubs": "Subcontractors (earned)",
-    "costPartLabour": "Our team (work days)",
-    "costPartMaintenance": "Repairs on the company",
-    "costPartRewards": "Partner rewards paid"
+    "costPartSubs": "Subcontractors",
+    "costPartLabour": "In-house labour",
+    "costPartMaintenance": "Warranty maintenance (our cost)",
+    "costPartRewards": "Success partner reward"
   },
   "addenda": {
     "estimate": "Estimated cost",

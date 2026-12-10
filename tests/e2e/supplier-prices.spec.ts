@@ -170,7 +170,7 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(sup.getByRole("textbox").nth(1)).toHaveValue("310000000000013");
   // his unified number and address read too (owner, Dec 2026)
   await expect(sup.getByRole("textbox").nth(2)).toHaveValue("7001234567");
-  await expect(sup.getByRole("textbox").nth(3)).toHaveValue("الرياض، حي السلي، طريق الخرج");
+  await expect(sup.getByRole("textbox").nth(3)).toHaveValue("الرياض — حي السلي، طريق الخرج");
   // every line priced from its own total with VAT: no document switch to guess
   await expect(dialog.getByText("الأسعار من إجمالي كل سطر بعد الخصم شامل الضريبة")).toBeVisible();
   const lines = dialog.getByTestId("quote-lines").locator("li");
@@ -191,12 +191,12 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(dialog.getByTestId("quote-ai-suggestions")).toHaveCount(0);
   // MAX PRIMER 16.2 L: a new pack of «أساس خارجي — الجزيرة», not a new material
   await expect(lines.nth(1).getByText("عبوة جديدة", { exact: true })).toBeVisible();
-  await expect(lines.nth(1).getByRole("combobox").locator("option:checked")).toHaveText(/عبوة جديدة: أساس خارجي — الجزيرة Al-Jazeera · 16.2/);
+  await expect(lines.nth(1).getByRole("combobox").locator("option:checked")).toHaveText(/عبوة جديدة: أساس خارجي، الجزيرة Al-Jazeera · 16.2/);
   await expect(lines.nth(1).getByRole("textbox").last()).toHaveValue("130.41");
   await expect(lines.nth(1).getByRole("checkbox").first()).not.toBeChecked();
   // BLUE BIRD 20 YARDS 2 IN: a new brand on «شريط لاصق», the roll in metres / cm — not «بدون ماركة»
   await expect(lines.nth(2).getByText("ماركة جديدة", { exact: true })).toBeVisible();
-  await expect(lines.nth(2).getByRole("combobox").locator("option:checked")).toHaveText(/ماركة جديدة: BLUE BIRD — شريط لاصق · لفة 18.3 م × 5.1 سم/);
+  await expect(lines.nth(2).getByRole("combobox").locator("option:checked")).toHaveText(/ماركة جديدة: BLUE BIRD، شريط لاصق · لفة 18.3 م × 5.1 سم/);
   // the tape is counted by length now (owner, Dec 2026): 20 yards = our 18.3 m roll, nothing to review
   await expect(lines.nth(2).getByTestId("quote-size-differs")).toHaveCount(0);
   await lines.nth(1).getByRole("checkbox").first().check();

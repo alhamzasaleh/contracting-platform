@@ -41,7 +41,7 @@ test("printed sheet: agreed vs actual, the difference and the client's signature
 test("contract page: the value after the quantity settlement", async ({ page }) => {
   await page.goto("/dev/preview/contracts/detail");
   await expect(page.getByText("قيمة العقد بعد تسوية الأمتار (شامل الضريبة)")).toBeVisible();
-  await expect(page.getByRole("link", { name: "افتح كشوف القياس في صفحة المشروع" })).toHaveAttribute("href", "/dev/preview/projects/C-2026-004#measurements");
+  await expect(page.getByRole("link", { name: "كشوف القياس في تبويب التنفيذ" })).toHaveAttribute("href", "/dev/preview/projects/C-2026-004?tab=execution#measurements");
 });
 
 test("owed to the client: the amount is said and finance records the payment back", async ({ page }) => {

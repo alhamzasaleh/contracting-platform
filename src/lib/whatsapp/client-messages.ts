@@ -60,13 +60,13 @@ export function waVisit(date: unknown, time: unknown): string {
   return /^\d{2}:\d{2}$/.test(t) ? `يوم ${dateFmt.format(d)} الساعة ${timeFmt.format(d)}` : `يوم ${dateFmt.format(d)}`;
 }
 
-/** The payment as the contract names it: «الثانية — عند استلام مرحلة …», a settlement, or an additional work. */
+/** The payment as the contract names it: «الثانية · عند استلام مرحلة …», a settlement, or an additional work. */
 export function waPaymentLine(p: Record<string, unknown>): string {
-  if (p.addendum) return `ملحق الأعمال الإضافية ${s(p.addendum)}${p.title ? ` — ${s(p.title)}` : ""}`;
+  if (p.addendum) return `ملحق الأعمال الإضافية ${s(p.addendum)}${p.title ? ` · ${s(p.title)}` : ""}`;
   if (p.pay_kind === "measurement") return (ar.measure as Record<string, string>).settlementLabel;
   const d = paymentDue({ label: s(p.label), due_event: s(p.due_event) || null }, (e) => c[`event_${e}`] ?? e);
   const due = d.event ? c[`due_${d.event}`] : d.text;
-  return d.name && due ? `${d.name} — ${due}` : due ?? s(p.label);
+  return d.name && due ? `${d.name} · ${due}` : due ?? s(p.label);
 }
 
 export function clientTemplate(kind: string, p: Record<string, unknown>): { name: WaTemplateName; values: string[] } | null {

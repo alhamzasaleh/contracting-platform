@@ -45,6 +45,9 @@ export function layoutIssues(): string[] {
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return false;
     if (e.closest("[aria-hidden=true], .sr-only, [inert], [data-radix-popper-content-wrapper]")) return false;
+    // inside a closed <details> (a folded section): Chrome still lays it out, but nobody sees it
+    const fold = e.closest("details:not([open])");
+    if (fold && !e.closest("summary")) return false;
     for (let n: Element | null = e; n && n !== document.documentElement; n = n.parentElement) {
       const s = getComputedStyle(n);
       if (s.visibility === "hidden" || s.display === "none" || parseFloat(s.opacity) === 0) return false;

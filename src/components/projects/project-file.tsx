@@ -106,11 +106,13 @@ export function ProjectFile({
   const needs = fileNeeds(state);
   // #payments (links kept from the contract page) opens the payments tab; a tap picks another
   const hash = React.useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => "");
-  const [picked, setTab] = React.useState<FileTab | null>(null);
-  const tab: FileTab = picked && tabs.includes(picked) ? picked : openTab(asked, tabs, hash);
+  // a tap holds only while the page was opened with the same ?tab=: a link to another tab of this file
+  // («كشوف القياس في تبويب التنفيذ», a bell link) opens that tab even after a tap (bug review, Dec 2026)
+  const [picked, setPicked] = React.useState<{ tab: FileTab; asked: typeof asked; m: typeof focusMeasure } | null>(null);
+  const tab: FileTab = picked && picked.asked === asked && picked.m === focusMeasure && tabs.includes(picked.tab) ? picked.tab : openTab(asked, tabs, hash);
 
   const go = (item: { tab: FileTab; anchor?: string }) => {
-    setTab(item.tab);
+    setPicked({ tab: item.tab, asked, m: focusMeasure });
     const url = new URL(window.location.href);
     url.searchParams.set("tab", item.tab);
     url.hash = item.anchor ?? "";
@@ -123,10 +125,17 @@ export function ProjectFile({
   React.useEffect(() => {
     if (!anchor) return;
     const el = document.getElementById(anchor);
-    if (el instanceof HTMLDetailsElement) el.open = true;
+    // a section folded away (visits, notes…) opens before it is shown
+    const fold = el instanceof HTMLDetailsElement ? el : el?.closest("details");
+    if (fold) fold.open = true;
     el?.scrollIntoView({ block: "start" });
     setAnchor(null);
   }, [anchor, tab]);
+  // opened from a link (a notification's ?m=MS-…, a #section): go to that sheet / section once the tab is drawn
+  React.useEffect(() => {
+    const target = focusMeasure ? `sheet-${focusMeasure}` : hash;
+    if (target) setAnchor(target);
+  }, [asked, focusMeasure, hash]);
 
   const next: NeedItem | undefined = needs[0];
   const flow = stageFlow(stages);

@@ -586,7 +586,7 @@ export function ContractView({
         <>
           <ContractPayments summary={part === "all"} detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
           <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} payInList={part === "payments"} />
-          {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} inFile={part === "payments"} />}
+          {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} inFile={part === "payments" && !!detail.canSeeMoney} />}
           {/* in the project file the ready messages and the money documents sit folded under the payments */}
           <Fold folded={part === "payments"} title={tpf("messages_title")} testId="fold-messages">
             {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
@@ -827,6 +827,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
   const tf = useTranslations("finance");
   const tp = useTranslations("projects");
   const tpf = useTranslations("projectFile");
+  const tms = useTranslations("measure");
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState<number | null>(null);
   const c = detail.contract;
@@ -857,6 +858,8 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                   <span className="font-latin font-bold text-foreground tabular-nums">{fmt.money(p.amount)}</span>
                   <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{tp(`pay_${p.status}` as "pay_pending")}</Badge>
                   {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: fmt.number(p.late_days) })}</Badge> : null}
+                  {/* a signed measurement sheet changed this payment: said on its line (bug review, Dec 2026) */}
+                  {!!p.adjust && <span data-testid="pay-adjusted">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
                   {money && p.paid > 0 && p.left > 0 && <span>{t("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</span>}
                 </span>
               </span>

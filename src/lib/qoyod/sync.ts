@@ -303,7 +303,7 @@ async function invoiceSource(ctx: Ctx, job: QoyodJobRow): Promise<InvoiceSource>
       reference: inv?.number ?? invoiceRef(con.number, pay.seq),
       clientId: con.client_id,
       // the project's name too, so the official invoice says which of his projects it bills
-      description: con.title ? `${con.number} — ${con.title} — ${line}` : `${con.number} — ${line}`,
+      description: con.title ? `${con.number} · ${con.title} · ${line}` : `${con.number} · ${line}`,
       line,
       // the app's invoice as issued (a measurement may later take part of the payment off with a credit note)
       gross: inv ? Number(inv.total) : Number(pay.amount),

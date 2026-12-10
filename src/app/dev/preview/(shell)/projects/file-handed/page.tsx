@@ -11,7 +11,7 @@ export default async function P({ searchParams }: { searchParams: Promise<{ tab?
   const { tab } = await searchParams;
   const stages = SAMPLE_PROJECT.stages.map((s) => ({ ...s, status: "confirmed" as const, progress: 100, confirmed_at: "2026-11-28T10:00:00Z", confirmed_name: "خالد", signed: s.is_final }));
   return (
-    <ProjectFile
+    <ProjectFile onSite={false}
       base="/dev/preview"
       tab={tab ?? null}
       today="2026-11-30"

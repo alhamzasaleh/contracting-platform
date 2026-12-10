@@ -36,3 +36,38 @@ test("phones keep the next step under the thumb", async ({ page }) => {
   await page.goto("/dev/preview/projects/file");
   await expect(page.getByTestId("next-bar")).toBeVisible();
 });
+
+/** Batch 5 (Sara, Dec 2026): payments one line each, execution stages as lines, clauses in a dialog. */
+test("payments: one line per payment; the receipt opens from its line; an early payment sits in «⋯»", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file?tab=payments");
+  await expect(page.getByTestId("payments-compact")).toBeVisible();
+  await page.getByTestId("pay-row-1").getByTestId("review-proof").click();
+  await expect(page.getByTestId("pay-row-1").getByText("وصل المبلغ، سجّله")).toBeVisible();
+  await page.getByTestId("pay-row-3").getByRole("button", { name: "خيارات الدفعة" }).click();
+  await expect(page.getByRole("menuitem", { name: /تسجيل استلام/ })).toBeVisible();
+});
+
+test("a link from the payments tab to the sheets opens the execution tab, even after a tap", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file");
+  await page.getByRole("tab", { name: "الدفعات" }).click();
+  await page.getByRole("link", { name: "كشوف القياس في تبويب التنفيذ" }).click();
+  await expect(page.getByRole("tab", { name: "التنفيذ" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#measurements")).toBeInViewport();
+});
+
+test("execution: stages done read as one line, a signed sheet folds its table", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file?tab=execution");
+  await expect(page.getByTestId("stage-line").first()).toBeVisible();
+  await expect(page.getByTestId("sheet-fold").first()).toBeVisible();
+});
+
+test("a sent contract's clauses are edited in a dialog", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file-sent?tab=contract");
+  await page.getByTestId("edit-clauses").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("a handed-over project says when it was handed over", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file-handed");
+  await expect(page.getByTestId("file-handed")).toContainText("سُلّم في");
+});

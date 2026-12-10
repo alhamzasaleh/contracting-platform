@@ -6,7 +6,7 @@ import { SAMPLE_CONTRACT } from "../../../sample-contracts";
 export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
   return (
-    <ProjectFile
+    <ProjectFile onSite={false}
       base="/dev/preview"
       tab={tab ?? null}
       today="2026-11-30"

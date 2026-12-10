@@ -191,3 +191,16 @@ describe("project file, batch 5 costs", () => {
     expect(c.materials + p.subcontractors + (p.labour ?? 0) + p.maintenance + p.commission).toBe(c.actual);
   });
 });
+
+describe("project file, batch 5 bug review", () => {
+  const withSheet = { ...SAMPLE_CONTRACT_ACCEPTED, payments: SAMPLE_CONTRACT_ACCEPTED.payments.map((p, i) => (i === 1 ? { ...p, adjust: -200 } : p)) };
+  it("a payment a signed sheet changed says so on its line", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(withSheet)} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).toContain('data-testid="pay-adjusted"');
+  });
+  it("without money view, the value after the settlement stays on the measurements card", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide({ ...withSheet, canSeeMoney: false })} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).not.toContain('data-testid="money-summary"');
+    expect(html).toContain("قيمة العقد بعد تسوية الأمتار");
+  });
+});
