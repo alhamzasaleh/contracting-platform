@@ -63,4 +63,31 @@ describe("a contract without a warranty", () => {
     const msgs = await asAdmin((q) => q("select 1 from public.client_messages where kind = 'warranty_ending'"));
     expect(msgs.rowCount).toBe(0);
   });
+
+  it("a later update of the handed-over contract never pushes the page past its 90 days", async () => {
+    await asAdmin((q) => q("update public.contracts set duration_days = duration_days, warranty_months = 0 where id = $1", [contract]));
+    const r = await asAdmin((q) => q<{ over: number }>(
+      "select count(*)::int as over from public.client_portal_links where contract_id = $1 and revoked_at is null and expires_at > ((private.page_end($1) + 1)::timestamp at time zone 'Asia/Riyadh')", [contract]));
+    expect(r.rows[0].over).toBe(0);
+  });
+});
+
+describe("the quote stage of the client page", () => {
+  it("states the warranty of the draft contract made from it (0 = none), not the company default", async () => {
+    const T = "tok_" + "w".repeat(40);
+    const { number, quote, client } = await as({ userId: owner }, async (q) => {
+      const client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number) values ($1,'عميل ثاني','966511113334','1000000008') returning id", [org])).rows[0].id;
+      const quote = (await q<{ id: string; number: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id, number", [org, client])).rows[0];
+      await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',10000,10000)", [org, quote.id]);
+      await q("select public.issue_quote($1, null)", [quote.id]);
+      await q("select public.issue_quote_link($1, $2)", [quote.id, hash(T)]);
+      return { number: quote.number, quote: quote.id, client };
+    });
+    const before = await as("service_role", (s) => s<{ v: { quote: { warranty_months: number } } }>("select public.portal_view($1,$2) as v", [number, T]));
+    expect(before.rows[0].v.quote.warranty_months).toBe(6);
+    await as({ userId: owner }, (q) => q("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status, warranty_months) values ($1,$2,1,$3,'gypsum',current_date,10,10000,'draft',0)", [org, quote, client]));
+    const after = await as("service_role", (s) => s<{ v: { stage: string; quote: { warranty_months: number } } }>("select public.portal_view($1,$2) as v", [number, T]));
+    expect(after.rows[0].v.stage).toBe("quote");
+    expect(after.rows[0].v.quote.warranty_months).toBe(0);
+  });
 });

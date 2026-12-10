@@ -961,7 +961,7 @@
     "needsApproval": "Needs approval before issuing",
     "notReady": "Some items aren't priced — complete them, then issue",
     "quoteLocked": "The quote is accepted — it can't be changed",
-    "warrantyEnded": "The warranty has ended — the client page is closed",
+    "warrantyEnded": "The client page has ended — it is closed",
     "quoteContractSent": "A contract was made from this quote (draft or sent to the client) — the quote can't change now. Cancel the contract to change it.",
     "paymentNotAccepted": "Payments are requested once the client accepts the contract",
     "paymentByStage": "This is a stage payment — it is requested automatically when the client confirms the stage",
@@ -2431,6 +2431,7 @@
     "stageConfirmed": "You confirmed: {name} — {date}",
     "confirmHint": "Review the stage and photos; if all is well, confirm receipt.",
     "finalHint": "This is the final handover — sign with your finger to issue the handover certificate and start the warranty.",
+    "finalHintNoWarranty": "This is the final handover — sign with your finger to issue the handover certificate.",
     "confirmStage": "I confirm receipt of this stage",
     "signHandover": "Sign the final handover",
     "notesTitle": "Your notes",
@@ -2897,6 +2898,7 @@
     "resend": "Send the handover again",
     "sendHint": "The stage appears on the client's page for him to confirm; its payment is requested once he confirms — or when the period ({period} from sending) passes with no remarks. Send him the WhatsApp now: the period starts when you send, and sending again restarts it.",
     "finalHint": "The client signs the final handover; the certificate is issued and the warranty starts.",
+    "finalHintNoWarranty": "The client signs the final handover and the handover certificate is issued.",
     "internal": "internal",
     "replyPlaceholder": "Reply to the client (optional)",
     "resolve": "Resolved",
@@ -4707,6 +4709,7 @@
     "problem_payments": "Payments must total 100% and each needs a name",
     "problem_terms": "Duration must be 1 to 365 days",
     "costTitle": "Items: cost and price",
-    "lineProfit": "Margin"
+    "lineProfit": "Margin",
+    "warrantyZeroHint": "0 = no warranty — it isn't mentioned in the quote or on the client page."
   }
 }

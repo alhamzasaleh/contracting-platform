@@ -894,7 +894,7 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                   : progress < 100 && !sentToClient
                     ? t("reportHint")
                     : s.is_final
-                      ? t("finalHint")
+                      ? t(data.contract.warranty_months > 0 ? "finalHint" : "finalHintNoWarranty")
                       : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}
               </p>
               {s.is_final && progress === 100 && <FinalMeasureWarning data={data} />}

@@ -23,7 +23,7 @@ export default async function QuotePage({ params }: { params: Promise<{ number: 
       <QuoteView
         detail={detail}
         org={{ name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, logoUrl }}
-        warrantyMonths={Number(settings?.default_warranty_months ?? 6)}
+        warrantyMonths={detail.contract?.warranty_months ?? Number(settings?.default_warranty_months ?? 6)}
         actions={{ issue: issueQuote, decide: decideApproval, options: setQuoteOptions, send: sendQuote, revokeLink: revokeQuoteLink, share: shareProjectLink, revokeShare: revokeShareLink, ...(detail.canDelete ? { deleteQuote } : {}) }}
       />
     </div>

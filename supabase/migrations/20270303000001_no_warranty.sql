@@ -131,3 +131,81 @@ begin
   return null;
 end;
 $$;
+
+-- The quote stage of the client page: the warranty of the contract being prepared (a draft keeps
+-- the link on the quote stage), not the company default — a contract without one shows none.
+create or replace function private.portal_quote_payload(p_link public.client_portal_links)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'stage', 'quote',
+    'org', jsonb_build_object('name', o.name, 'legal_name', o.legal_name, 'cr_number', o.cr_number, 'vat_number', o.vat_number,
+                              'phone', o.phone, 'city', o.city, 'address', o.address, 'logo_path', o.logo_path, 'brand', o.brand,
+                              'signatory_name', o.signatory_name, 'signatory_title', o.signatory_title),
+    'client', jsonb_build_object('name', cl.name, 'phone', cl.phone, 'city', cl.city, 'district', cl.district, 'id_number', cl.id_number,
+                                 'site_own', exists (select 1 from private.quote_site_place(q.id)),
+                                 'site_city', (select x.city from private.quote_site_place(q.id) x), 'site_district', (select x.district from private.quote_site_place(q.id) x)),
+    'quote', jsonb_build_object(
+      'number', q.number, 'status', q.status, 'service', q.service,
+      -- nothing of an unissued version (draft / waiting for approval) reaches the client
+      'version', case when q.status in ('issued', 'accepted', 'rejected') then q.current_version end,
+      'date', case when q.status in ('issued', 'accepted', 'rejected') then v.created_at end,
+      'valid_until', q.valid_until,
+      'total', case when q.status in ('issued', 'accepted', 'rejected') then v.total end,
+      -- the contract being prepared from it states the warranty (0 = none — never mentioned); else the company's default
+      'warranty_months', coalesce((select c.warranty_months from public.contracts c where c.id = p_link.contract_id and c.status <> 'cancelled'),
+                                  (select s.default_warranty_months from public.pricing_settings s where s.organization_id = q.organization_id), 6),
+      'client_view', case when q.status in ('issued', 'accepted', 'rejected') then v.client_view end,
+      'notes', case when q.status in ('issued', 'accepted', 'rejected') then v.notes end,
+      'decision', q.client_decision, 'decided_at', q.client_decided_at, 'decided_name', q.client_name,
+      'decision_note', q.client_note, 'chosen_version', q.client_version),
+    'options', case when q.options is not null and q.status in ('issued', 'accepted', 'rejected') then coalesce((
+      select jsonb_agg(jsonb_build_object('version', x.version, 'label', e.e ->> 'label', 'subtotal', x.subtotal, 'vat', x.vat,
+                                          'total', x.total, 'date', x.created_at, 'notes', x.notes, 'client_view', x.client_view) order by e.ord)
+      from jsonb_array_elements(q.options) with ordinality as e(e, ord)
+      join public.quote_versions x on x.quote_id = q.id and x.version = (e.e ->> 'version')::int), '[]'::jsonb) else '[]'::jsonb end,
+    'contract', (select jsonb_build_object('number', c.number, 'status', c.status) from public.contracts c where c.id = p_link.contract_id),
+    'expires_at', p_link.expires_at)
+  from public.quotes q
+  join public.organizations o on o.id = q.organization_id
+  join public.clients cl on cl.id = q.client_id
+  left join public.quote_versions v on v.quote_id = q.id and v.version = q.current_version
+  where q.id = p_link.quote_id
+$$;
+revoke all on function private.portal_quote_payload(public.client_portal_links) from public, anon, authenticated;
+
+-- «not handed over yet» = no page end yet (warranty_end is null for ever without a warranty)
+create or replace function private.contract_portal_link()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.client_portal_links l set contract_id = new.id
+    where l.quote_id = new.quote_id and l.contract_id is null and l.revoked_at is null and l.expires_at > now()
+      and l.organization_id = new.organization_id;
+  end if;
+  if new.status <> 'cancelled' and private.page_end(new.id) is null then
+    update public.client_portal_links l
+    set expires_at = greatest(l.expires_at, private.portal_planned_expiry(new.id))
+    where l.contract_id = new.id and l.revoked_at is null and l.expires_at > now();
+  end if;
+  return null;
+end;
+$$;
+
+-- Contracts without a warranty handed over before this change: their links closed the day after
+-- the handover — open them again until 90 days after it (only links still not revoked).
+update public.client_portal_links l
+set expires_at = ((private.page_end(l.contract_id) + 1)::timestamp at time zone 'Asia/Riyadh')
+from public.contracts c
+where c.id = l.contract_id and c.warranty_months <= 0 and c.status = 'accepted' and l.revoked_at is null
+  and private.page_end(c.id) is not null
+  and private.page_end(c.id) >= (now() at time zone 'Asia/Riyadh')::date
+  and l.expires_at < ((private.page_end(c.id) + 1)::timestamp at time zone 'Asia/Riyadh');

@@ -230,7 +230,7 @@ export function PortalView({
           </a>
         )}
         {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} />}
-        {ex && ex.stages.length > 0 && <WorkProgress stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
+        {ex && ex.stages.length > 0 && <WorkProgress warranty={hasWarranty(c.warranty_months)} stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
         <PortalMeasurements list={data.measurements ?? []} payments={data.payments} clientName={data.client.name} number={number} token={token} onAnswer={onAnswerMeasurement} />
         {ex && !readOnly && <ClientNotes data={data} number={number} token={token} onAdd={onAddNote} />}
 
@@ -440,7 +440,7 @@ function StageBar({ value }: { value: number }) {
 }
 
 /** Stages as they progress; the client confirms each stage it was sent (final = signature). */
-function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, token, onConfirm }: { stages: PortalStage[]; notes?: PortalNote[]; acceptedAt?: string | null; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function WorkProgress({ warranty = true, stages, notes = [], acceptedAt, clientName, number, token, onConfirm }: { warranty?: boolean; stages: PortalStage[]; notes?: PortalNote[]; acceptedAt?: string | null; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const tc = useTranslations("contract");
@@ -477,7 +477,7 @@ function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, toke
               </p>
             )}
             {deemedAt(s, notes) && <p className="text-[12px] text-muted-foreground">{t(readOnly ? "stageDeemedAtView" : "stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes)!) })}</p>}
-            {s.status === "awaiting_client" && !readOnly && <ConfirmStage stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
+            {s.status === "awaiting_client" && !readOnly && <ConfirmStage warranty={warranty} stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
           </li>
         ))}
       </ol>
@@ -485,7 +485,7 @@ function WorkProgress({ stages, notes = [], acceptedAt, clientName, number, toke
   );
 }
 
-function ConfirmStage({ stage, clientName, number, token, onConfirm }: { stage: PortalStage; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function ConfirmStage({ warranty = true, stage, clientName, number, token, onConfirm }: { warranty?: boolean; stage: PortalStage; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
   const t = useTranslations("portal");
   const failure = useFailureText({ clientPage: true });
   const router = useRouter();
@@ -497,7 +497,7 @@ function ConfirmStage({ stage, clientName, number, token, onConfirm }: { stage: 
   const needSig = stage.is_final;
   return (
     <div className="grid gap-3 border-t border-border pt-3">
-      <p className="text-[13px] text-muted-foreground">{needSig ? t("finalHint") : t("confirmHint")}</p>
+      <p className="text-[13px] text-muted-foreground">{needSig ? t(warranty ? "finalHint" : "finalHintNoWarranty") : t("confirmHint")}</p>
       <Field id={`cs-${stage.id}`} label={t("yourName")}>
         <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </Field>

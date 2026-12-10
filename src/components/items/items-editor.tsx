@@ -231,7 +231,7 @@ export function ItemsEditorView({
             <Field id="i-days" label={t("days")}>
               <NumberInput id="i-days" defaultValue={days} onChange={(e) => num(e.target.value, (x) => setDays(Math.round(x)), 1, 365)} suffix={t("daysUnit")} />
             </Field>
-            <Field id="i-warranty" label={t("warranty")}>
+            <Field id="i-warranty" label={t("warranty")} hint={t("warrantyZeroHint")}>
               <NumberInput id="i-warranty" defaultValue={warranty} onChange={(e) => num(e.target.value, (x) => setWarranty(Math.round(x)), 0, 120)} suffix={t("monthsUnit")} />
             </Field>
           </div>
