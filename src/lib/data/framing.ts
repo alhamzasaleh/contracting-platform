@@ -61,6 +61,6 @@ export async function loadProjectFraming(session: SessionContext, number: string
   if (error || !q) notFound();
   return {
     kind: "project", number: pc.number, quoteNumber: q.quote_number ?? "—", version: q.version, option: optionLabel(q.options as never, q.version), date: q.created_at,
-    client: { name: pc.client_name, city: pc.client_city }, service: pc.service as ServiceKind, ...framingOf(q.framing as never),
+    client: { name: pc.client_name, city: pc.client_city }, service: pc.service as ServiceKind, ...framingOf({ framing: q.framing, gypsumRooms: q.has_rooms ? [true] : [] }),
   };
 }

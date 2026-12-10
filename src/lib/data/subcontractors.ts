@@ -15,21 +15,26 @@ type ProjectRef = { id: string; number: string; client: string; area?: number };
 
 async function projects(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, canSee: boolean): Promise<ProjectRef[]> {
   if (!canSee) return [];
-  const [{ data: contracts }, { data: clients }] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, quote_id, quote_version, title").eq("organization_id", orgId).eq("status", "accepted").order("created_at", { ascending: false }),
-    supabase.from("clients").select("id, name").eq("organization_id", orgId),
+  // the list through project_contracts: a field supervisor (projects.view, no contract reads) charges his petty
+  // cash to his projects too; the quoted area (pre-fills an agreement) only where the contract can be read
+  const [{ data: list }, { data: contracts }] = await Promise.all([
+    supabase.rpc("project_contracts", { p_org: orgId }),
+    supabase.from("contracts").select("id, quote_id, quote_version").eq("organization_id", orgId).eq("status", "accepted"),
   ]);
-  const names = new Map((clients ?? []).map((c) => [c.id, c.name]));
+  const accepted = (list ?? []).filter((c) => c.status === "accepted").sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const quoteIds = [...new Set((contracts ?? []).map((c) => c.quote_id))];
   const { data: versions } = quoteIds.length
     ? await supabase.from("quote_versions").select("quote_id, version, client_view").eq("organization_id", orgId).in("quote_id", quoteIds)
     : { data: [] as { quote_id: string; version: number; client_view: unknown }[] };
-  const areaOf = (quote: string, version: number) => {
-    const v = (versions ?? []).find((x) => x.quote_id === quote && x.version === version)?.client_view as { workTypes?: { area?: number }[] } | null;
+  const quoteOf = new Map((contracts ?? []).map((c) => [c.id, c]));
+  const areaOf = (contract: string) => {
+    const c = quoteOf.get(contract);
+    if (!c) return undefined;
+    const v = (versions ?? []).find((x) => x.quote_id === c.quote_id && x.version === c.quote_version)?.client_view as { workTypes?: { area?: number }[] } | null;
     const a = (v?.workTypes ?? []).reduce((s, w) => s + Number(w.area ?? 0), 0);
     return a > 0 ? Math.round(a * 100) / 100 : undefined;
   };
-  return (contracts ?? []).map((c) => ({ id: c.id, number: c.number, client: projectLabel(names.get(c.client_id) ?? "—", c.title), area: areaOf(c.quote_id, c.quote_version) }));
+  return accepted.map((c) => ({ id: c.id, number: c.number, client: projectLabel(c.client_name, c.title), area: areaOf(c.id) }));
 }
 
 export type SubAgreementView = {

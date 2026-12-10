@@ -83,7 +83,10 @@ export function navVisible(item: NavItem, permissions: readonly string[]): boole
   return !item.permission || permissions.includes(item.permission);
 }
 
+/** pages that sit under another item (maintenance is a tab of the projects since Dec 2026) */
+const UNDER: Record<string, string[]> = { "/projects": ["/maintenance", "/contracts"] };
+
 export function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return [href, ...(UNDER[href] ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`));
 }

@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import {
-  CalendarDays, ClipboardList, FileBadge, FileText, Grid3x3, MapPin, MoreHorizontal, Pencil, Phone, Printer, Ruler, ShoppingCart, Wrench, XCircle,
+  CalendarDays, ClipboardList, MessageCircle, FileBadge, FileText, Grid3x3, MapPin, MoreHorizontal, Pencil, Phone, Printer, Ruler, ShoppingCart, Wrench, XCircle,
 } from "lucide-react";
 import { ContractView } from "@/components/contracts/contract-views";
 import { DocNo } from "@/components/doc-no";
-import { useActionRunner } from "@/components/forms/form-kit";
+import { useActionRunner, useListSep } from "@/components/forms/form-kit";
 import { CheckIn, Progress, ProjectView } from "@/components/projects/project-views";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useFormatter } from "@/components/formatter-provider";
 import { mapLink } from "@/lib/geo";
+import { waHref } from "@/lib/whatsapp-link";
+import { ltr } from "@/lib/utils";
 import { currentStage, overallProgress } from "@/lib/execution";
 import { fileNeeds, fileTabs, openTab, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
 import { cn } from "@/lib/utils";
@@ -56,7 +58,13 @@ export function ProjectFile({
   const status = d?.contract.status ?? "accepted";
   const service = d?.contract.service ?? p!.contract.service;
   const title = d?.quote.title ?? p?.contract.title ?? null;
-  const client = { name: d?.client.name ?? p!.client.name, number: d?.client.number ?? p?.client.number, phone: d?.client.phone ?? p?.client.phone ?? null };
+  const sep = useListSep();
+  const client = {
+    name: d?.client.name ?? p!.client.name, number: d?.client.number ?? p?.client.number, phone: d?.client.phone ?? p?.client.phone ?? null,
+    place: [p?.client.district ?? d?.client.district, p?.client.city ?? d?.client.city].filter(Boolean).join(sep),
+  };
+  const tw = useTranslations("wa");
+  const whatsapp = waHref(client.phone, tw("general", { name: client.name, contract: ltr(number), org: p?.orgName ?? contract?.org.name ?? "" }));
   const canOpenClient = d ? true : !!p?.canOpenClient;
   const stages = p?.stages ?? [];
   const final = stages.find((s) => s.is_final && s.status === "confirmed");
@@ -71,6 +79,7 @@ export function ProjectFile({
       execution: !!p, manageProject: !!p?.canManage, contract: !!d, manageContract: !!d?.canManage,
       money: !!d?.canSeeMoney, finance: !!d?.canFinance, costs: !!p?.cost,
     },
+    started: !p?.dates || p.dates.start <= today,
     checkedInToday: (p?.visits ?? []).some((v) => new Date(v.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) === today),
     stageUnderWay: !!cur && cur.status !== "awaiting_client",
     newNotes: (p?.notes ?? []).filter((n) => n.status === "new").length,
@@ -108,6 +117,10 @@ export function ProjectFile({
   const nextButton = (size: "md" | "lg") =>
     next?.key === "checkIn" && p ? (
       <CheckIn data={p} actions={project?.actions} size={size} />
+    ) : next?.key === "maintenance" ? (
+      <Button size={size} asChild data-testid="next-step">
+        <Link href={`${base}/maintenance?contract=${number}`}>{t(`do_${next.key}`)}</Link>
+      </Button>
     ) : next ? (
       <Button size={size} onClick={() => go(next)} data-testid="next-step">
        {t(`do_${next.key}`)}
@@ -136,6 +149,7 @@ export function ProjectFile({
               ) : (
                 client.name
               )}
+              {client.place && <span> · {client.place}</span>}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -151,6 +165,11 @@ export function ProjectFile({
                 {client.phone && (
                   <DropdownMenuItem asChild>
                     <a href={`tel:+${client.phone}`}><Phone /> {tpr("call")}</a>
+                  </DropdownMenuItem>
+                )}
+                {whatsapp && (
+                  <DropdownMenuItem asChild>
+                    <a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tw("btnOpen")}</a>
                   </DropdownMenuItem>
                 )}
                 {(site || p?.client.location_url) && (
@@ -211,7 +230,10 @@ export function ProjectFile({
             </div>
             <div>
               <dt className="text-muted-foreground">{tpr("deliveryDate")}</dt>
-              <dd className="font-bold">{fmt.date(p.dates.delivery)}</dd>
+              <dd className="font-bold">
+                {fmt.date(p.dates.delivery)}
+                {p.dates.extraDays > 0 && <span className="ms-1 font-normal text-muted-foreground">({tpr("plusAddenda", { n: p.dates.extraDays })})</span>}
+              </dd>
             </div>
             <div className="col-span-2 sm:col-span-1">
               <dt className="text-muted-foreground">{tpr("warrantyEnd")}</dt>
@@ -266,7 +288,11 @@ export function ProjectFile({
                       {t(`need_${n.key}`, { count: n.count ?? 0, days: n.days ?? 0 })}
                     </span>
                     {/* the first item's button is the header's / bottom bar's; here a plain one */}
-                    {n.key === "checkIn" ? null : (
+                    {n.key === "checkIn" ? null : n.key === "maintenance" ? (
+                      <Button size="sm" variant={i === 0 ? "secondary" : "ghost"} asChild>
+                        <Link href={`${base}/maintenance?contract=${number}`}>{t(`do_${n.key}`)}</Link>
+                      </Button>
+                    ) : (
                       <Button size="sm" variant={i === 0 ? "secondary" : "ghost"} onClick={() => go(n)}>
                         {t(`do_${n.key}`)}
                       </Button>
@@ -304,6 +330,11 @@ export function ProjectFile({
             )}
           </aside>
         </div>
+      )}
+      {tab === "execution" && project && p?.canManage && project.actions && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="checkin-card">
+          <CheckIn data={p} actions={project.actions} hint size="md" />
+        </section>
       )}
       {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} />}
       {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} />}
@@ -392,7 +423,7 @@ function DocumentsMenu({ d, p, number, service, final, base }: {
             <Link href={`${base}/print/contracts/${number}/framing`} target="_blank"><Grid3x3 /> {tk("framingPlan")}</Link>
           </DropdownMenuItem>
         )}
-        {final && d && (
+        {final && (d || p) && (
           <DropdownMenuItem asChild>
             <Link href={`${base}/print/handover/${number}`} target="_blank"><FileBadge /> {tpr("certificate")}</Link>
           </DropdownMenuItem>

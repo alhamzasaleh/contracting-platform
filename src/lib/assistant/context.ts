@@ -88,8 +88,11 @@ export function buildFacts(
 export const SAFE_LINK =
   /^\/(?:reports|schedule|team\/payroll|purchases\/costs|partners|(?:purchases|projects|contracts|invoices|clients|quotations)(?:\/[A-Z]{1,3}-\d{4}-\d{3,6})?|maintenance(?:\?r=MR-\d{4}-\d{3,6})?)$/;
 
-/** The permissions each page the assistant can link to needs (the same as the page's own guards). */
-const LINK_PERMISSION: [RegExp, string[]][] = [
+/**
+ * The permissions each page the assistant can link to needs (the same as the page's own guards): all of them,
+ * or any one when the entry says "any" (the project file opens with projects.view or quotes.view).
+ */
+const LINK_PERMISSION: [RegExp, string[], ("any" | "all")?][] = [
   [/^\/reports$/, ["finance.view"]],
   [/^\/partners$/, ["finance.view"]],
   [/^\/invoices(?:\/|$)/, ["finance.view"]],
@@ -98,8 +101,10 @@ const LINK_PERMISSION: [RegExp, string[]][] = [
   // the costs page sits inside the purchases section (its layout needs purchases.view)
   [/^\/purchases\/costs$/, ["costs.view", "purchases.view"]],
   [/^\/purchases(?:\/|$)/, ["purchases.view"]],
-  [/^\/(?:projects|maintenance)(?:[/?]|$)/, ["projects.view"]],
-  [/^\/(?:contracts|quotations)(?:\/|$)/, ["quotes.view"]],
+  [/^\/maintenance(?:[/?]|$)/, ["projects.view"]],
+  // the project file (old contract links redirect to it)
+  [/^\/(?:projects|contracts)(?:[/?]|$)/, ["projects.view", "quotes.view"], "any"],
+  [/^\/quotations(?:\/|$)/, ["quotes.view"]],
   [/^\/clients(?:\/|$)/, ["clients.view"]],
 ];
 const DOC_NO = /[A-Z]{1,3}-\d{4}-\d{3,6}/g;
@@ -112,8 +117,10 @@ export function assistantLinks<L extends { href: string }>(links: L[], permissio
   const known = new Set(JSON.stringify(facts ?? {}).match(DOC_NO) ?? []);
   return links.filter((l) => {
     if (!SAFE_LINK.test(l.href)) return false;
-    const need = LINK_PERMISSION.find(([re]) => re.test(l.href))?.[1];
-    if (!need || !need.every((p) => permissions.includes(p))) return false;
+    const rule = LINK_PERMISSION.find(([re]) => re.test(l.href));
+    if (!rule) return false;
+    const [, need, mode = "all"] = rule;
+    if (!(mode === "any" ? need.some((p) => permissions.includes(p)) : need.every((p) => permissions.includes(p)))) return false;
     return (l.href.match(DOC_NO) ?? []).every((n) => known.has(n));
   });
 }

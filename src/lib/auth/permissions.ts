@@ -72,7 +72,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "audit.view",
     "hr.view",
   ],
-  /** «مشرف ميداني»: runs the site, never sees a price or an amount (owner, Dec 2026). */
+  /**
+   * «مشرف ميداني» (owner, Dec 2026): runs the site and buys for his projects. Never sees a selling price, a
+   * contract value, payments, subcontractors' money or repair costs; the purchases he records (and their
+   * prices) he does see — purchases.view / purchases.manage.
+   */
   field: ["projects.view", "projects.manage", "projects.quantities", "schedule.view", "purchases.view", "purchases.manage"],
   viewer: ["clients.view", "quotes.view", "projects.view", "schedule.view"],
 };

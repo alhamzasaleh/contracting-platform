@@ -161,7 +161,7 @@ describe("field supervisor role", () => {
 
   it("can't issue a subcontractor's page link", async () => {
     const sub = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.subcontractors limit 1")).rows[0].id);
-    await expectDenied(as({ userId: field }, (q) => q("select public.issue_subcontractor_link($1, $2, now() + interval '1 year')", [sub, hash("x")])));
+    await expectDenied(as({ userId: field }, (q) => q("select public.issue_subcontractor_link($1, $2)", [sub, hash("x")])), /not allowed/);
   });
 
   it("isn't told about money in notifications", async () => {
@@ -174,5 +174,31 @@ describe("field supervisor role", () => {
     expect(kinds).not.toContain("measurement_waiting");
     const supKinds = await as({ userId: sup }, async (q) => (await q<{ kind: string }>("select kind from public.notifications where user_id = auth.uid()")).rows.map((r) => r.kind));
     expect(supKinds).toEqual(expect.arrayContaining(["agreement_review", "measurement_waiting"]));
+  });
+
+  it("can't change a subcontractor's IBAN / VAT number nor a supplier's VAT number on file", async () => {
+    const sub = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.subcontractors limit 1")).rows[0].id);
+    await expectDenied(as({ userId: field }, (q) => q("update public.subcontractors set iban = 'SA0380000000608010167519' where id = $1", [sub])), /payee numbers/);
+    await expectDenied(as({ userId: field }, (q) => q("insert into public.subcontractors (organization_id, name, iban) values ($1,'مقاول وهمي','SA0380000000608010167519')", [org])), /payee numbers/);
+    await as({ userId: field }, (q) => q("update public.subcontractors set phone = '966500000001' where id = $1", [sub]));
+    const supplier = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.suppliers (organization_id, name, vat_number) values ($1,'مورد ضريبي','300000000000003') returning id", [org])).rows[0].id);
+    await expectDenied(as({ userId: field }, (q) => q("update public.suppliers set vat_number = '311111111111113' where id = $1", [supplier])), /payee numbers/);
+    await as({ userId: owner }, (q) => q("update public.subcontractors set iban = 'SA0380000000608010167519' where id = $1", [sub]));
+  });
+
+  it("notification links open the project file at its tab", async () => {
+    const link = (user: string, kind: string) =>
+      asAdmin(async (q) => (await q<{ l: string | null }>("select private.member_link($1, $2, $3, '/reports', $4) as l", [org, user, kind, contract.id])).rows[0].l);
+    expect(await link(owner, "payment_late")).toBe(`/projects/${contract.number}?tab=payments#payments`);
+    expect(await link(owner, "transfer_proof")).toBe(`/projects/${contract.number}?tab=payments#payments`);
+    expect(await link(owner, "project_losing")).toBe(`/projects/${contract.number}?tab=costs`);
+    expect(await link(field, "payment_late")).toBe(`/projects/${contract.number}`);
+  });
+
+  it("a contract's state is told only to its organization's members", async () => {
+    // a signed-in account that isn't a member of the contract's organization
+    const other = await createUser("966500009005");
+    const rows = await as({ userId: other }, async (q) => (await q("select * from private.contract_state($1)", [contract.id])).rows);
+    expect(rows).toEqual([]);
   });
 });

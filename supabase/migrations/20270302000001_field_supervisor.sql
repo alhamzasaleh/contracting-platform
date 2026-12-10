@@ -85,7 +85,7 @@ security definer
 set search_path = ''
 as $$
   select c.organization_id, c.status from public.contracts c
-  where c.id = p_contract and (current_user not in ('authenticated', 'anon') or private.is_member(c.organization_id));
+  where c.id = p_contract and (auth.uid() is null or private.is_member(c.organization_id));
 $$;
 revoke all on function private.contract_state(uuid) from public;
 grant execute on function private.contract_state(uuid) to authenticated, service_role;
@@ -179,6 +179,8 @@ begin
   return jsonb_build_object(
     'quote_number', q.number, 'version', v.version, 'created_at', v.created_at, 'options', c.options,
     'framing', v.quantities -> 'framing',
+    -- measured rooms tell «priced before the plan existed» from «totals only» (framingOf)
+    'has_rooms', coalesce(jsonb_array_length(case when jsonb_typeof(v.quantities -> 'gypsumRooms') = 'array' then v.quantities -> 'gypsumRooms' end), 0) > 0,
     'items', coalesce(v_items, '[]'::jsonb), 'needs', coalesce(v_needs, '[]'::jsonb));
 end;
 $$;
@@ -605,3 +607,85 @@ begin
   end loop;
 end;
 $$;
+
+-- 9. Notification links open the project file at the right tab (owner, Dec 2026) ---------------------
+create or replace function private.member_link(p_org uuid, p_user uuid, p_kind text, p_link text, p_contract uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_perms text[] := private.member_permissions(p_org, p_user);
+  v_number text;
+  v_project text;
+begin
+  if p_contract is null or p_kind not in ('payment_received', 'payment_late', 'project_over_budget', 'project_losing', 'agreement_review', 'transfer_proof') then
+    return p_link;
+  end if;
+  select c.number into v_number from public.contracts c where c.id = p_contract and c.organization_id = p_org;
+  if v_number is null then
+    return p_link;
+  end if;
+  -- the project page reads its contract: projects.view with quotes.view or finance.view (contracts RLS)
+  v_project := case
+    when 'quotes.view' = any (v_perms) or 'projects.view' = any (v_perms) then '/projects/' || v_number
+  end;
+  if p_kind = 'transfer_proof' then
+    return case
+      when 'quotes.view' = any (v_perms) then '/projects/' || v_number || '?tab=payments#payments'
+      when 'finance.view' = any (v_perms) then '/reports'
+      else null
+    end;
+  elsif p_kind in ('payment_received', 'payment_late') then
+    return case
+      when 'quotes.view' = any (v_perms) then '/projects/' || v_number || '?tab=payments#payments'
+      when 'projects.view' = any (v_perms) then '/projects/' || v_number
+      else p_link
+    end;
+  elsif p_kind in ('project_over_budget', 'project_losing') then
+    return case
+      when 'projects.view' = any (v_perms) and 'costs.view' = any (v_perms) then '/projects/' || v_number || '?tab=costs'
+      when 'projects.view' = any (v_perms) and ('quotes.view' = any (v_perms) or 'finance.view' = any (v_perms)) then '/projects/' || v_number
+      when 'purchases.view' = any (v_perms) then p_link
+      else null
+    end;
+  else -- agreement_review
+    return case when 'purchases.view' = any (v_perms) then p_link else v_project end;
+  end if;
+end;
+$$;
+revoke all on function private.member_link(uuid, uuid, text, text, uuid) from public, anon, authenticated;
+
+-- 10. Bank and tax numbers are money: a member who records purchases (field supervisor) can't change a
+-- subcontractor's IBAN / VAT number nor a supplier's VAT number already on file (review, Dec 2026).
+create or replace function private.guard_payee_numbers()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null
+     or private.has_permission(new.organization_id, 'costs.view')
+     or private.has_permission(new.organization_id, 'finance.manage') then
+    return new;
+  end if;
+  if tg_table_name = 'subcontractors' then
+    if (tg_op = 'INSERT' and (new.iban is not null or new.vat_number is not null))
+       or (tg_op = 'UPDATE' and (new.iban is distinct from old.iban or new.vat_number is distinct from old.vat_number)) then
+      raise exception 'payee numbers need costs.view' using errcode = '42501';
+    end if;
+  elsif tg_op = 'UPDATE' and old.vat_number is not null and new.vat_number is distinct from old.vat_number then
+    raise exception 'payee numbers need costs.view' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists subcontractors_payee_numbers on public.subcontractors;
+create trigger subcontractors_payee_numbers before insert or update on public.subcontractors
+  for each row execute function private.guard_payee_numbers();
+drop trigger if exists suppliers_payee_numbers on public.suppliers;
+create trigger suppliers_payee_numbers before update on public.suppliers
+  for each row execute function private.guard_payee_numbers();

@@ -437,7 +437,7 @@ export function ContractView({
           )}
           {editable && (
             <Button asChild variant="secondary" size="sm">
-              <Link href={`${base}/projects/${c.number}/edit`}>
+              <Link href={`${base}/contracts/${c.number}/edit`}>
                 <Pencil /> {t("edit")}
               </Link>
             </Button>

@@ -10,6 +10,8 @@
 export type FileTab = "now" | "execution" | "payments" | "contract" | "costs" | "warranty";
 
 export type FileState = {
+  /** the agreed start has come (no check-in asked for before it) */
+  started?: boolean;
   status: "draft" | "sent" | "accepted" | "cancelled";
   /** the final stage was confirmed by the client */
   handedOver: boolean;
@@ -73,7 +75,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   const items: NeedItem[] = [];
   const accepted = s.status === "accepted";
   // 0 — the site, today
-  if (accepted && !s.handedOver && s.can.manageProject && s.stageUnderWay && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
+  if (accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.stageUnderWay && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
   // 1 — waiting on us
   if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
   if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });

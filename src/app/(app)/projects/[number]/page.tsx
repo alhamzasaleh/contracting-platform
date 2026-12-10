@@ -30,7 +30,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     <div className="min-w-0">
       <PageHeader title={t("pageTitle")} />
       <ProjectFile
-        tab={typeof tab === "string" ? tab : null}
+        // a measurement sheet link (?m=MS-…, notifications) opens the execution tab, where the sheets are
+        tab={typeof m === "string" ? "execution" : typeof tab === "string" ? tab : null}
         focusMeasure={typeof m === "string" ? m : null}
         contract={detail ? {
           detail,

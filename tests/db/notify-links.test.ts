@@ -41,7 +41,7 @@ const linkOf = async (user: string, kind: string) =>
 describe("payments open the contract, else the project, else the reports", () => {
   it("by what each recipient may open", async () => {
     await asAdmin((q) => q("select private.notify($1,'finance.view','payment_received','{}'::jsonb,'/reports','t1',$2)", [org, contract]));
-    expect(await linkOf(owner, "payment_received")).toBe(`/contracts/${number}#payments`);
+    expect(await linkOf(owner, "payment_received")).toBe(`/projects/${number}?tab=payments#payments`);
     expect(await linkOf(finProj, "payment_received")).toBe(`/projects/${number}`);
     expect(await linkOf(finOnly, "payment_received")).toBe("/reports");
   });
@@ -50,10 +50,11 @@ describe("payments open the contract, else the project, else the reports", () =>
 describe("over budget / losing open the project's cost card", () => {
   it("else the costs page for purchasing staff, else no link (never a page he can't open)", async () => {
     await asAdmin((q) => q("select private.notify($1,'costs.view','project_over_budget','{}'::jsonb,'/purchases/costs','t2',$2)", [org, contract]));
-    expect(await linkOf(owner, "project_over_budget")).toBe(`/projects/${number}`);
+    expect(await linkOf(owner, "project_over_budget")).toBe(`/projects/${number}?tab=costs`);
     expect(await linkOf(costPur, "project_over_budget")).toBe("/purchases/costs");
     expect(await linkOf(costOnly, "project_over_budget")).toBeNull();
-    expect(await linkOf(costProj, "project_over_budget")).toBe("/purchases/costs");
+    // the project file's costs tab opens with projects.view + costs.view (Dec 2026)
+    expect(await linkOf(costProj, "project_over_budget")).toBe(`/projects/${number}?tab=costs`);
   });
 });
 

@@ -75,7 +75,7 @@ describe("the client uploads a transfer receipt", () => {
     const n = await asAdmin((q) => q<{ user_id: string; link: string }>("select user_id, link from public.notifications where kind = 'transfer_proof' and organization_id = $1", [org])).then((r) => r.rows);
     // finance.manage only (owner + finance), never the viewer; the link opens the payments card
     expect(n.map((x) => x.user_id).sort()).toEqual([owner, fin].sort());
-    expect(n.map((x) => x.link)).toEqual([`/contracts/${c.number}#payments`, `/contracts/${c.number}#payments`]);
+    expect(n.map((x) => x.link)).toEqual([`/projects/${c.number}?tab=payments#payments`, `/projects/${c.number}?tab=payments#payments`]);
     // the client sees it waiting on his page, next to the payment it is for
     const b = await bank(c, "a");
     expect(b.due[0].target).toBe(c.payment);

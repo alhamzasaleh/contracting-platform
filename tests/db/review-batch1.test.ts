@@ -107,7 +107,7 @@ describe("#1 addendum payments", () => {
     const n = await asAdmin((q) => q<{ link: string }>("select link from public.notifications where kind = 'payment_received' and user_id = $1 and params ->> 'label' like $2", [fin, `${ad.number}%`]));
     expect(n.rows.length).toBe(2);
     // the contract's payments card (notify-links.test.ts: else the project, else /reports)
-    expect(n.rows[0].link).toBe(`/contracts/${c.number}#payments`);
+    expect(n.rows[0].link).toBe(`/projects/${c.number}?tab=payments#payments`);
   });
 
   it("late addendum payments are reminded like contract payments", async () => {
@@ -116,7 +116,7 @@ describe("#1 addendum payments", () => {
     await as("service_role", (q) => q("select public.run_daily_reminders()"));
     const n = await asAdmin((q) => q<{ link: string; params: { amount: number } }>("select link, params from public.notifications where kind = 'payment_late' and user_id = $1 and dedupe_key like $2", [fin, `late:${late.id}:%`]));
     expect(n.rows).toHaveLength(1);
-    expect(n.rows[0].link).toBe(`/contracts/${c.number}#payments`);
+    expect(n.rows[0].link).toBe(`/projects/${c.number}?tab=payments#payments`);
     expect(Number(n.rows[0].params.amount)).toBe(300);
   });
 });
@@ -318,7 +318,7 @@ describe("#6 per-project access", () => {
     await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, 10, 'cash', null)", [hidden.payments[0]]));
     const n = await asAdmin((q) => q<{ user_id: string; link: string }>("select user_id, link from public.notifications where kind = 'payment_received' and params ->> 'number' = $1", [hidden.number]));
     expect(n.rows.length).toBeGreaterThan(0);
-    expect(n.rows.every((r) => r.link === `/contracts/${hidden.number}#payments`)).toBe(true);
+    expect(n.rows.every((r) => r.link === `/projects/${hidden.number}?tab=payments#payments`)).toBe(true);
     // an explicit contract is honoured even when the link names no project
     await asAdmin((q) => q("select private.notify($1,'projects.view','project_delay','{}'::jsonb,'/reports','x6',$2)", [org, hidden.id]));
     const got = await asAdmin((q) => q<{ user_id: string }>("select user_id from public.notifications where dedupe_key = 'x6'"));
@@ -508,9 +508,9 @@ describe("review findings on batch 1", () => {
     expect(n.rows).toEqual([
       { kind: "missed_visit", link: `/projects/${c.number}` },
       { kind: "project_delay", link: `/projects/${c.number}` },
-      // the project page (its cost card) for whoever may open it — notify-links.test.ts covers the others
-      { kind: "project_losing", link: `/projects/${c.number}` },
-      { kind: "project_over_budget", link: `/projects/${c.number}` },
+      // the project file's costs tab for whoever may open it — notify-links.test.ts covers the others
+      { kind: "project_losing", link: `/projects/${c.number}?tab=costs` },
+      { kind: "project_over_budget", link: `/projects/${c.number}?tab=costs` },
     ]);
   });
 

@@ -302,19 +302,28 @@ export async function loadProject(session: SessionContext, number: string): Prom
   };
 }
 
-/** Final handover certificate (print): only once the client has signed the final stage. */
+/**
+ * Final handover certificate (print): only once the client has signed the final stage. Read through
+ * project_contracts so a field supervisor can print it for his project; the client's ID number only for
+ * whoever reads the contract or the client (the field supervisor's copy has none — owner, Dec 2026).
+ */
 export async function loadCertificate(session: SessionContext, number: string) {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: c } = await supabase.from("contracts").select("id, number, service, start_date, warranty_months, client_id, total, client_id_number, title").eq("organization_id", orgId).eq("number", number).maybeSingle();
-  if (!c) notFound();
-  const [{ data: client }, { data: final }] = await Promise.all([
-    supabase.from("clients").select("name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
-    supabase.from("project_stages").select("confirmed_at, confirmed_name, confirmed_signature, confirmed_ip").eq("contract_id", c.id).eq("is_final", true).eq("status", "confirmed").maybeSingle(),
+  const pc = (await supabase.rpc("project_contracts", { p_org: orgId, p_number: number })).data?.[0];
+  if (!pc || pc.status !== "accepted") notFound();
+  const [{ data: c }, { data: client }, { data: final }] = await Promise.all([
+    supabase.from("contracts").select("client_id_number").eq("id", pc.id).maybeSingle(),
+    supabase.from("clients").select("id_number").eq("id", pc.client_id).maybeSingle(),
+    supabase.from("project_stages").select("confirmed_at, confirmed_name, confirmed_signature, confirmed_ip").eq("contract_id", pc.id).eq("is_final", true).eq("status", "confirmed").maybeSingle(),
   ]);
   if (!final) notFound();
   // the certificate names the client by the ID number the contract was signed with
-  return { contract: { ...c, total: Number(c.total) }, client: client ? { ...client, id_number: c.client_id_number ?? client.id_number } : client, final };
+  return {
+    contract: { number: pc.number, service: pc.service, warranty_months: pc.warranty_months, title: pc.title },
+    client: { name: pc.client_name, id_number: c?.client_id_number ?? client?.id_number ?? null },
+    final,
+  };
 }
 
 /** Measurement sheets in metres only (projects.view alone): no price, no money, no basis to create one. */
