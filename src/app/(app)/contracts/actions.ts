@@ -10,7 +10,7 @@ import { runBackground } from "@/lib/background";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { linkExpiry, percentSum, portalLinkState, scheduleSaveError } from "@/lib/contracts";
-import { loadWarrantyEnd } from "@/lib/data/contracts";
+import { loadWarrantyDates } from "@/lib/data/contracts";
 import { effectiveVatPercent } from "@/lib/costing";
 import { paymentRecordError, paymentRequestError } from "@/lib/finance";
 import { termsSchema } from "@/lib/contracts/terms";
@@ -116,7 +116,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const cl = (c as unknown as { clients: { name: string; phone: string | null } | null }).clients;
   // the client page closes when the warranty ends: no new link after that (the database enforces it too)
   if (c.status === "accepted") {
-    const end = await loadWarrantyEnd(session, c.id);
+    const { pageEnd: end } = await loadWarrantyDates(session, c.id);
     if (portalLinkState(c.status, end, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" })).warrantyEnded) return { ok: false, error: "warrantyEnded" };
   }
 

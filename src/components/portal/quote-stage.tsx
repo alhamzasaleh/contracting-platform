@@ -15,7 +15,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
-import { lastValidDay } from "@/lib/contracts";
+import { hasWarranty, lastValidDay } from "@/lib/contracts";
 import type { PortalQuoteData } from "@/lib/portal";
 import { acceptInput, quoteStageState } from "@/lib/portal-flow";
 import { IdNumberField, idNumberReady } from "@/components/portal/id-number-field";
@@ -72,7 +72,7 @@ export function QuoteStageView({
     <div className="min-h-dvh bg-background">
       <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: (isItemsView(view) ? itemsName(view) : tp(`kind_${q.service}`)) })} number={q.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
-        <PortalTimeline current={current} items={q.service === "items"} />
+        <PortalTimeline current={current} items={q.service === "items"} warranty={hasWarranty(q.warranty_months)} />
         {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
 
 

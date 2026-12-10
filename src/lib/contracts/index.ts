@@ -84,11 +84,30 @@ export function suggestedDays(area: number, productivity: number): number {
   return Math.max(1, Math.ceil(area / Math.max(1, productivity)));
 }
 
-/** The client page stays valid until the warranty ends (+30 days grace), at least 90 days. */
+/** A contract has a warranty only with at least one month (0 = none: never mentioned to the client). */
+export const hasWarranty = (months: number | null | undefined) => (months ?? 0) > 0;
+
+/** Days the client page stays open after the final handover when there is no warranty (= DB `private.page_end`). */
+export const NO_WARRANTY_PAGE_DAYS = 90;
+
+/**
+ * The client page's last day once handed over: the warranty's end, or 90 days after the handover
+ * (Riyadh day) when there is none — mirrors `private.page_end()`.
+ */
+export function pageEnd(warrantyEnd: string | null, handoverAt: string | null): string | null {
+  if (warrantyEnd) return warrantyEnd;
+  if (!handoverAt) return null;
+  const day = new Date(handoverAt).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + NO_WARRANTY_PAGE_DAYS);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The client page stays valid until the warranty ends (+30 days grace; no warranty → 90 days), at least 90 days. */
 export function linkExpiry(startDate: string, durationDays: number, warrantyMonths: number, now = new Date()): Date {
   const end = new Date(`${startDate}T00:00:00Z`);
-  end.setUTCDate(end.getUTCDate() + durationDays + 30);
-  end.setUTCMonth(end.getUTCMonth() + warrantyMonths);
+  end.setUTCDate(end.getUTCDate() + durationDays + 30 + (hasWarranty(warrantyMonths) ? 0 : NO_WARRANTY_PAGE_DAYS));
+  end.setUTCMonth(end.getUTCMonth() + (hasWarranty(warrantyMonths) ? warrantyMonths : 0));
   const min = new Date(now.getTime() + 90 * 86_400_000);
   return end > min ? end : min;
 }

@@ -26,7 +26,7 @@ import { idDigits } from "@/lib/validation/national-id";
 import { Input, Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { shrinkImage } from "@/lib/client/image";
-import { lastValidDay } from "@/lib/contracts";
+import { hasWarranty, lastValidDay } from "@/lib/contracts";
 import { deemedAt, portalStep, stagePeriod } from "@/lib/execution";
 import { PortalMeasurements } from "@/components/portal/measurements";
 import { portalHeadline } from "@/lib/contracts";
@@ -36,6 +36,7 @@ import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
 const STEPS = ["quote", "contract", "accepted", "work", "handover", "warranty"] as const;
+const SM_COLS: Record<number, string> = { 4: "sm:grid-cols-4", 5: "sm:grid-cols-5", 6: "sm:grid-cols-6" };
 
 /** Finger / mouse signature, exported as a small PNG data URL. */
 export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
@@ -184,7 +185,7 @@ export function PortalView({
       <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t(c.service === "items" ? "introOrder" : "intro", { service: (isItemsView(quoteView) ? itemsName(quoteView) : tp(`kind_${c.service}`)) })} number={c.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
 
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
-        <PortalTimeline current={current} items={c.service === "items"} />
+        <PortalTimeline current={current} items={c.service === "items"} warranty={hasWarranty(c.warranty_months)} />
         {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
 
 
@@ -252,7 +253,7 @@ export function PortalView({
           )
         )}
 
-        {data.warranty && !readOnly && <WarrantySection w={data.warranty} number={number} token={token} onAdd={onAddMaintenance} onConfirm={onConfirmMaintenance} />}
+        {data.warranty && hasWarranty(c.warranty_months) && !readOnly && <WarrantySection w={data.warranty} number={number} token={token} onAdd={onAddMaintenance} onConfirm={onConfirmMaintenance} />}
 
         <ReceiptsList items={data.receipts ?? []} hrefFor={(rv) => `/p/${encodeURIComponent(number)}/${token}/receipt/${encodeURIComponent(rv)}`} newTab />
 
@@ -395,13 +396,14 @@ export function PortalHero({ org, logoUrl, clientName, intro, number, project, b
  * acceptance of the quote is the agreement — the «العقد» step is left out (`current` stays an
  * index into the full list).
  */
-export function PortalTimeline({ current, items = false }: { current: number; items?: boolean }) {
+export function PortalTimeline({ current, items = false, warranty = true }: { current: number; items?: boolean; warranty?: boolean }) {
   const t = useTranslations("portal");
-  const steps = items ? STEPS.filter((s) => s !== "contract") : STEPS;
+  // no warranty (0 months): the «الضمان» step isn't shown at all (owner, Dec 2026)
+  const steps = STEPS.filter((s) => !(items && s === "contract") && !(!warranty && s === "warranty"));
   const at = items && current >= 1 ? current - 1 : current;
   return (
     <section className="rounded-3xl border border-border bg-surface p-5 shadow-sm">
-      <ol className={cn("grid grid-cols-3 gap-y-4", items ? "sm:grid-cols-5" : "sm:grid-cols-6")}>
+      <ol className={cn("grid grid-cols-3 gap-y-4", SM_COLS[steps.length])}>
         {steps.map((s, i) => (
           <li key={s} className="flex flex-col items-center gap-1.5 text-center">
             <span

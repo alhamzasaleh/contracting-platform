@@ -20,7 +20,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
-import { addendumPaymentRows, capPercent, labelForEvent, portalHeadline, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
+import { addendumPaymentRows, capPercent, labelForEvent, portalHeadline, contractPaymentRows, firstPaymentWarning, hasWarranty, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
 import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
 import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
 import { proofsFor } from "@/lib/transfers";
@@ -159,7 +159,7 @@ export function ContractEditor({
             <Field id="ct-days" label={t("duration")} hint={t("durationHint", { n: draft.suggestedDays })}>
               <NumberInput defaultValue={days} onChange={(e) => setDays(Math.max(1, Math.round(Number(toNumber(e.target.value)) || 1)))} suffix={t("daysUnit")} />
             </Field>
-            <Field id="ct-warranty" label={t("warranty")}>
+            <Field id="ct-warranty" label={t("warranty")} hint={t("warrantyZeroHint")}>
               <NumberInput defaultValue={warranty} onChange={(e) => setWarranty(Math.max(0, Math.round(Number(toNumber(e.target.value)) || 0)))} suffix={t("monthsUnit")} />
             </Field>
           </div>
@@ -339,10 +339,12 @@ export function ContractView({
   const phone = client.phone;
   const [today] = React.useState(() => detail.today ?? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }));
   // before acceptance the link carries the quote/contract; after it the client follows the project
-  const linkState = portalLinkState(c.status, detail.warrantyEnd ?? null, today);
-  const message = url ? tw(linkState.message, { name: client.name, org: org.name, url }) : "";
+  const linkState = portalLinkState(c.status, detail.pageEnd ?? detail.warrantyEnd ?? null, today);
+  // no warranty: the WhatsApp text never mentions it (owner, Dec 2026)
+  const noW = !hasWarranty(c.warranty_months) && linkState.message === "projectLink" ? "NoWarranty" : "";
+  const message = url ? tw(`${linkState.message}${noW}` as "projectLink", { name: client.name, org: org.name, url }) : "";
   // one link for every stage: without a fresh address, the text points to the link already in the chat
-  const sameLinkText = tw(portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, contract: ltr(c.number) });
+  const sameLinkText = tw(c.status === "accepted" && !hasWarranty(c.warranty_months) ? "projectSameLinkNoWarranty" : portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, contract: ltr(c.number) });
 
   return (
     <div className="grid gap-6">
@@ -535,9 +537,9 @@ export function ContractView({
             )}
             {link.active && !url && c.status !== "draft" && <WhatsAppButton phone={phone} text={sameLinkText} label={t("sendWhatsapp")} />}
             {/* reissue any time (also after acceptance, e.g. a lost or expired link) — the database keeps it valid until the warranty ends; not once it has ended */}
-            {linkState.warrantyEnded && detail.warrantyEnd && (
+            {linkState.warrantyEnded && (detail.pageEnd ?? detail.warrantyEnd) && (
               <p className="text-[13px] text-muted-foreground" data-testid="link-warranty-ended">
-                {t("linkWarrantyEnded", { date: fmt.date(detail.warrantyEnd) })}
+                {t(hasWarranty(c.warranty_months) ? "linkWarrantyEnded" : "linkPageEnded", { date: fmt.date((detail.pageEnd ?? detail.warrantyEnd)!) })}
               </p>
             )}
             {linkState.canIssue && (

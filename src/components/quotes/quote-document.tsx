@@ -186,7 +186,7 @@ function AreaQuoteDocument({
         )}
         {view.method === "unit" && <p>• {t("termUnit")}</p>}
         {view.estimated && <p>• {t("termEstimated")}</p>}
-        <p>• {t("termWarranty", { n: warrantyMonths })}</p>
+        {warrantyMonths > 0 && <p>• {t("termWarranty", { n: warrantyMonths })}</p>}
         {validUntil && (
           <p>• {t("termValidity", { date: fmt.date(validUntil) })}</p>
         )}

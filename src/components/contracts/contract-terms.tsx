@@ -10,7 +10,7 @@ import { ItemsBody, ItemsTerms, useItemsServiceName } from "@/components/items/i
 import { isItemsView, type ItemsClientView } from "@/lib/items";
 import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
-import { paymentDue } from "@/lib/contracts";
+import { hasWarranty, paymentDue } from "@/lib/contracts";
 import { stagePeriod } from "@/lib/execution";
 import { fillPlaceholders, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { useListSep, useUnitText } from "@/components/forms/form-kit";
@@ -122,7 +122,7 @@ function OrderDocument({ data, org, client, project, view }: ContractTermsProps 
         <dl className="grid grid-cols-3 gap-3 rounded-2xl border border-sand p-3 text-[13px]">
           <div><dt className="text-doc-muted">{ti("orderStart")}</dt><dd className="font-latin">{fmt.date(data.start_date)}</dd></div>
           <div><dt className="text-doc-muted">{ti("orderEnd")}</dt><dd className="font-latin">{fmt.date(end.toISOString().slice(0, 10))}</dd></div>
-          <div><dt className="text-doc-muted">{ti("orderWarranty")}</dt><dd>{ti("months", { n: data.warranty_months })}</dd></div>
+          {hasWarranty(data.warranty_months) && <div><dt className="text-doc-muted">{ti("orderWarranty")}</dt><dd>{ti("months", { n: data.warranty_months })}</dd></div>}
         </dl>
         <ItemsBody view={view} />
         <ItemsTerms view={view} accepted notes={null} />
@@ -155,6 +155,7 @@ function AreaContractTerms({ data, org, client, terms, project }: ContractTermsP
   end.setUTCDate(end.getUTCDate() + data.duration_days);
   const pt = data.project_type;
   const v = data.view;
+  const warranty = hasWarranty(data.warranty_months);
   // the project's place: its survey's own site, else the client's address
   // (a survey site without names: no place line — never the client's house by mistake)
   const ownSite = client.site_own ?? !!(client.site_city || client.site_district);
@@ -295,7 +296,7 @@ function AreaContractTerms({ data, org, client, terms, project }: ContractTermsP
       {pt !== "labour" && <li>{t("o1_supply")}</li>}
       {pt !== "supply" && <li>{t("o1_safety")}</li>}
       {pt !== "supply" && <li>{t("o1_clean")}</li>}
-      {pt !== "supply" && <li>{t("o1_warranty")}</li>}
+      {pt !== "supply" && warranty && <li>{t("o1_warranty")}</li>}
     </ul>,
   );
   add(
@@ -311,7 +312,9 @@ function AreaContractTerms({ data, org, client, terms, project }: ContractTermsP
   );
   add("handover", t("s_handover"), <p>{t("s_handoverBody", { period })}</p>);
   add("additional", t("s_additional"), <p>{t("s_additionalBody")}</p>);
-  if (pt !== "supply") add("warranty", t("s_warranty"), <p>{t("s_warrantyBody", { n: data.warranty_months })}</p>);
+  // no warranty (0 months): the clause isn't there at all — the owner's own clauses placed after it stay
+  if (pt !== "supply" && warranty) add("warranty", t("s_warranty"), <p>{t("s_warrantyBody", { n: data.warranty_months })}</p>);
+  else custom("warranty");
   add("termination", t("s_termination"), <p>{t("s_terminationBody")}</p>);
   add("force", t("s_force"), <p>{t("s_forceBody")}</p>);
   add("notices", t("s_notices"), <p>{t("s_noticesBody")}</p>);

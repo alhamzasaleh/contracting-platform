@@ -49,7 +49,7 @@ export function HandoverCertificate({ data }: { data: CertificateData }) {
           date: fmt.date(data.final.confirmed_at),
         })}
       </p>
-      <p>{t(data.contract.service === "items" ? "certWarrantyOrder" : "certWarranty", { n: data.contract.warranty_months, from: fmt.date(data.final.confirmed_at), to: fmt.date(end) })}</p>
+      {data.contract.warranty_months > 0 && <p>{t(data.contract.service === "items" ? "certWarrantyOrder" : "certWarranty", { n: data.contract.warranty_months, from: fmt.date(data.final.confirmed_at), to: fmt.date(end) })}</p>}
       <p className="text-[13px] text-doc-muted">{t("certNote")}</p>
       <section className="grid gap-4 border-t border-sand pt-5 grid-cols-2">
         <div className="grid content-start gap-1">

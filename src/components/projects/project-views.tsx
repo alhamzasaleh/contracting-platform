@@ -287,7 +287,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
             </div>
             <div>
               <dt className="text-muted-foreground">{t("warrantyEnd")}</dt>
-              <dd className="font-bold">{data.dates.warrantyEnd ? fmt.date(data.dates.warrantyEnd) : t("warrantyAfterHandover", { n: data.contract.warranty_months })}</dd>
+              <dd className="font-bold">{data.dates.warrantyEnd ? fmt.date(data.dates.warrantyEnd) : data.contract.warranty_months > 0 ? t("warrantyAfterHandover", { n: data.contract.warranty_months }) : t("noWarranty")}</dd>
             </div>
           </dl>
         )}
