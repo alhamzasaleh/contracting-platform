@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { ProjectsTabs } from "@/components/projects/project-views";
 import { ProjectsMapView } from "@/components/projects/projects-map";
 import { PageHeader } from "@/components/shell/app-shell";
 import { can, requirePermission } from "@/lib/auth/session";
@@ -11,6 +12,7 @@ export default async function ProjectsMapPage() {
   return (
     <div className="min-w-0">
       <PageHeader title={t("projectsMap")} description={t("projectsMapSub")} />
+      <ProjectsTabs />
       <ProjectsMapView projects={await loadProjects(session)} canSetSite={can(session, "projects.manage")} />
     </div>
   );

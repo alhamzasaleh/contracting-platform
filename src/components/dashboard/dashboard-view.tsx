@@ -15,6 +15,8 @@ import type { QuoteWaiting } from "@/lib/portal-flow";
 import type { UpcomingSurvey } from "@/lib/survey/upcoming";
 import { mapLink } from "@/lib/geo";
 import { DocNo } from "@/components/doc-no";
+import { Badge } from "@/components/ui/badge";
+import type { TodayProject } from "@/lib/data/projects";
 import { cn } from "@/lib/utils";
 
 export type SetupStep = {
@@ -38,6 +40,8 @@ export type DashboardData = {
   quotesWaiting?: QuoteWaiting[] | null;
   /** «معاينات قادمة» (clients.view) */
   upcomingSurveys?: UpcomingSurvey[] | null;
+  /** «مشاريعي اليوم»: site staff (projects.manage) without the owner's finance view */
+  todayProjects?: TodayProject[] | null;
 };
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -58,6 +62,8 @@ const item = {
 export function DashboardView({ data }: { data: DashboardData }) {
   const t = useTranslations("dashboard");
   const tp = useTranslations("payroll");
+  const tf = useTranslations("projectFile");
+  const tm = useTranslations("maps");
   const { fmt } = useFormatter();
   const hour = Number(
     new Intl.DateTimeFormat("en-u-nu-latn", {
@@ -111,6 +117,39 @@ export function DashboardView({ data }: { data: DashboardData }) {
             <ArrowUpLeft className="ms-auto size-4 ltr:-scale-x-100" />
           </Link>
         </motion.div>
+      )}
+
+      {data.todayProjects && (
+        <motion.section variants={item} className="grid gap-3 rounded-3xl border border-border bg-surface p-5" aria-labelledby="today-projects" data-testid="today-projects">
+          <div>
+            <h2 id="today-projects" className="text-[17px] font-bold">{tf("today_title")}</h2>
+            {data.todayProjects.length > 0 && <p className="text-[13px] text-muted-foreground">{tf("today_hint")}</p>}
+          </div>
+          {data.todayProjects.length === 0 ? (
+            <p className="text-[14px] text-muted-foreground">{tf("today_empty")}</p>
+          ) : (
+            <ul className="grid gap-2">
+              {data.todayProjects.slice(0, 10).map((p) => (
+                <li key={p.id}>
+                  <Link href={`${base}/projects/${p.number}`} className="grid min-h-11 gap-1 rounded-2xl border border-border px-4 py-3 text-[14px] transition-colors hover:border-primary/40">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="font-bold">{p.client}</span>{p.title && <span> · {p.title}</span>} · <DocNo>{p.number}</DocNo>
+                      </span>
+                      <span className="flex flex-wrap gap-1.5">
+                        {p.late && <Badge tone="danger">{tm("late")}</Badge>}
+                        <Badge tone={p.visitedToday ? "success" : "warning"}>{p.visitedToday ? tf("today_visited") : tf("today_notVisited")}</Badge>
+                      </span>
+                    </span>
+                    <span className="text-[13px] text-muted-foreground">
+                      {p.stage ?? ""} <span className="font-latin tabular-nums">{p.progress}%</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </motion.section>
       )}
 
       {!!data.upcomingSurveys?.length && (

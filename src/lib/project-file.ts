@@ -98,3 +98,20 @@ export function openTab(requested: string | null | undefined, tabs: FileTab[], h
   if (hash === "payments" && tabs.includes("payments")) return "payments";
   return "now";
 }
+
+type TodayInput = {
+  id: string; status?: "draft" | "sent" | "accepted" | "cancelled"; start_date: string; done: boolean; lastVisit: string | null; late?: boolean;
+};
+
+/**
+ * «مشاريعي اليوم» on the field supervisor's home: accepted projects that have started and aren't handed over.
+ * Late ones first, then those with no visit today (Riyadh day), then the rest.
+ */
+export function todayProjects<T extends TodayInput>(list: T[], today: string): (T & { visitedToday: boolean })[] {
+  const day = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(iso));
+  const rank = (x: { late?: boolean; visitedToday: boolean }) => (x.late ? 0 : x.visitedToday ? 2 : 1);
+  return list
+    .filter((p) => (p.status ?? "accepted") === "accepted" && !p.done && p.start_date <= today)
+    .map((p) => ({ ...p, visitedToday: p.lastVisit != null && day(p.lastVisit) === today }))
+    .sort((a, b) => rank(a) - rank(b));
+}

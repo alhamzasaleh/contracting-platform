@@ -13,6 +13,8 @@ import { WhatsAppButton } from "@/components/whatsapp-button";
 import { useFormatter } from "@/components/formatter-provider";
 import { useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
+import { Segmented } from "@/components/ui/segmented";
+import { SectionTabs } from "@/components/ui/section-tabs";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
@@ -50,23 +52,43 @@ export function Progress({ value, className }: { value: number; className?: stri
 
 // --- List ---------------------------------------------------------------------------
 
+/** Which list a project sits in (owner, Dec 2026): one list for the contract and the project. */
+export type ProjectFilter = "running" | "draft" | "sent" | "warranty" | "cancelled" | "all";
+export function projectGroup(p: Pick<ProjectListItem, "status" | "done">): Exclude<ProjectFilter, "all"> {
+  const s = p.status ?? "accepted";
+  if (s !== "accepted") return s;
+  return p.done ? "warranty" : "running";
+}
+
 export function ProjectsList({ projects, base = "" }: { projects: ProjectListItem[]; base?: string }) {
   const t = useTranslations("projects");
+  const tf = useTranslations("projectFile");
+  const tk = useTranslations("contract");
   const tm = useTranslations("maps");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
+  const counts = new Map<string, number>();
+  for (const p of projects) counts.set(projectGroup(p), (counts.get(projectGroup(p)) ?? 0) + 1);
+  const offered = (["running", "draft", "sent", "warranty", "cancelled"] as const).filter((k) => counts.get(k));
+  const [filter, setFilter] = React.useState<ProjectFilter>(() => (counts.get("running") ? "running" : "all"));
   if (!projects.length) return <EmptyState icon={<HardHat />} title={t("emptyTitle")} description={t("emptyBody")} />;
+  const shown = filter === "all" ? projects : projects.filter((p) => projectGroup(p) === filter);
   return (
     <div className="grid gap-3">
-    <div className="flex justify-end">
-      <Button asChild variant="secondary" size="sm">
-        <Link href={`${base}/projects/map`}>
-          <MapPin /> {tm("onTheMap")}
-        </Link>
-      </Button>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {offered.length > 1 ? (
+        <Segmented
+          name={tf("filterName")}
+          value={filter}
+          onChange={(v) => setFilter(v as ProjectFilter)}
+          options={[{ value: "all", label: tf("f_all") }, ...offered.map((k) => ({ value: k, label: `${tf(`f_${k}`)} ${fmt.number(counts.get(k) ?? 0)}` }))]}
+        />
+      ) : <span />}
     </div>
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {projects.map((p) => (
+    <ul className="grid gap-3 sm:grid-cols-2" data-testid="projects-list">
+      {shown.map((p) => {
+        const group = projectGroup(p);
+        return (
         <li key={p.id}>
           <Link href={`${base}/projects/${p.number}`} className="grid gap-3 rounded-3xl border border-border bg-surface p-5 transition-colors hover:border-primary/40">
             <div className="flex items-start justify-between gap-2">
@@ -77,27 +99,55 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
                   {tp(`kind_${p.service}`)} · <DocNo>{p.number}</DocNo>
                 </p>
               </div>
-              {p.newNotes > 0 && (
-                <Badge tone="warning">
-                  <MessageSquare className="size-3" /> {t("newNotes", { n: p.newNotes })}
-                </Badge>
+              {group === "draft" || group === "sent" || group === "cancelled" ? (
+                <Badge tone={group === "cancelled" ? "danger" : group === "sent" ? "info" : "neutral"}>{tk(`status_${group}`)}</Badge>
+              ) : (
+                <>
+                  {p.newNotes > 0 && (
+                    <Badge tone="warning">
+                      <MessageSquare className="size-3" /> {t("newNotes", { n: p.newNotes })}
+                    </Badge>
+                  )}
+                  {p.done && <Badge tone="success">{t("handedOver")}</Badge>}
+                  {p.late && <Badge tone="danger">{tm("late")}</Badge>}
+                </>
               )}
-              {p.done && <Badge tone="success">{t("handedOver")}</Badge>}
-              {p.late && <Badge tone="danger">{tm("late")}</Badge>}
             </div>
-            <div className="grid gap-1.5">
-              <div className="flex justify-between text-[13px]">
-                <span>{p.stage ?? t("allDone")}</span>
-                <span className="font-latin font-bold tabular-nums">{p.progress}%</span>
-              </div>
-              <Progress value={p.progress} />
-            </div>
-            <p className="text-[12px] text-muted-foreground">{p.lastVisit ? t("lastVisit", { when: fmt.relative(p.lastVisit) }) : t("noVisits")}</p>
+            {group === "running" || group === "warranty" ? (
+              <>
+                <div className="grid gap-1.5">
+                  <div className="flex justify-between text-[13px]">
+                    <span>{p.stage ?? t("allDone")}</span>
+                    <span className="font-latin font-bold tabular-nums">{p.progress}%</span>
+                  </div>
+                  <Progress value={p.progress} />
+                </div>
+                <p className="text-[12px] text-muted-foreground">{p.lastVisit ? t("lastVisit", { when: fmt.relative(p.lastVisit) }) : t("noVisits")}</p>
+              </>
+            ) : (
+              <p className="text-[12px] text-muted-foreground">{tf("startOn", { date: fmt.date(p.start_date) })}</p>
+            )}
           </Link>
         </li>
-      ))}
+        );
+      })}
     </ul>
     </div>
+  );
+}
+
+/** «المشاريع / الخريطة / الصيانة»: one place for projects (owner, Dec 2026). */
+export function ProjectsTabs({ base = "", maintenance = true }: { base?: string; maintenance?: boolean }) {
+  const tf = useTranslations("projectFile");
+  return (
+    <SectionTabs
+      basePath={base}
+      tabs={[
+        { href: "/projects", label: tf("list_projects"), exact: true },
+        { href: "/projects/map", label: tf("list_map") },
+        ...(maintenance ? [{ href: "/maintenance", label: tf("list_maintenance") }] : []),
+      ]}
+    />
   );
 }
 

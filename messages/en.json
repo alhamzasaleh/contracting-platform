@@ -4636,6 +4636,22 @@
     "start": "Start date",
     "warrantyUntil": "The warranty runs until {date}.",
     "cancelConfirm": "Cancelling is final: the client's link stops and the contract can't come back. If needed later, make a new contract from the quote.",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "filterName": "Filter projects",
+    "f_all": "All",
+    "f_running": "In progress",
+    "f_draft": "Drafts",
+    "f_sent": "With the client",
+    "f_warranty": "In warranty",
+    "f_cancelled": "Cancelled",
+    "startOn": "Agreed start {date}",
+    "list_projects": "Projects",
+    "list_map": "Map",
+    "list_maintenance": "Maintenance",
+    "today_title": "My projects today",
+    "today_empty": "No projects in progress today.",
+    "today_visited": "Visited today",
+    "today_notVisited": "No visit today",
+    "today_hint": "Projects under way now — late ones and those not visited today first."
   }
 }

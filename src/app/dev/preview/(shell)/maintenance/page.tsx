@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/shell/app-shell";
+import { ProjectsTabs } from "@/components/projects/project-views";
 import { MaintenanceView } from "@/components/projects/maintenance-view";
 import type { MaintenancePageData } from "@/lib/data/maintenance";
 import { previewNoop } from "../../preview-actions";
@@ -28,6 +29,7 @@ export default function PreviewMaintenance() {
   return (
     <div>
       <PageHeader title="الصيانة والضمان" />
+      <ProjectsTabs base="/dev/preview" />
       <MaintenanceView data={DATA} focus={null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop }} />
     </div>
   );

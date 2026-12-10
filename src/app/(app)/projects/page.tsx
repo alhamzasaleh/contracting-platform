@@ -1,16 +1,19 @@
 import { getTranslations } from "next-intl/server";
-import { ProjectsList } from "@/components/projects/project-views";
+import { ProjectsList, ProjectsTabs } from "@/components/projects/project-views";
 import { PageHeader } from "@/components/shell/app-shell";
-import { requirePermission } from "@/lib/auth/session";
+import { can, requireAnyPermission } from "@/lib/auth/session";
 import { loadProjects } from "@/lib/data/projects";
 
+/** One list for contracts and projects: drafts and sent contracts with quotes.view, accepted ones with projects.view. */
 export default async function ProjectsPage() {
-  const session = await requirePermission("projects.view");
+  const session = await requireAnyPermission(["projects.view", "quotes.view"]);
   const t = await getTranslations("projects");
+  const field = can(session, "projects.view");
   return (
     <div className="min-w-0">
       <PageHeader title={t("title")} description={t("subtitle")} />
-      <ProjectsList projects={await loadProjects(session)} />
+      {field && <ProjectsTabs />}
+      <ProjectsList projects={await loadProjects(session, { all: can(session, "quotes.view") })} />
     </div>
   );
 }

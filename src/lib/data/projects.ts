@@ -18,8 +18,13 @@ import type { ServiceKind } from "@/lib/pricing";
 import type { StageStatus } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
+/** a running project on the field supervisor's home (`todayProjects()`) */
+export type TodayProject = ProjectListItem & { visitedToday: boolean };
+
 export type ProjectListItem = {
   id: string; number: string; client: string; service: ServiceKind; start_date: string; duration_days: number;
+  /** draft / sent / accepted / cancelled — drafts and contracts with the client show to quotes.view only */
+  status?: "draft" | "sent" | "accepted" | "cancelled";
   /** the project's name (the survey's title) */
   title?: string | null;
   progress: number; stage: string | null; stageStatus: StageStatus | null; lastVisit: string | null; newNotes: number; done: boolean;
@@ -52,19 +57,22 @@ function laterPendingPins(orgId: string) {
   }
 }
 
-export async function loadProjects(session: SessionContext): Promise<ProjectListItem[]> {
+export async function loadProjects(session: SessionContext, opts: { all?: boolean } = {}): Promise<ProjectListItem[]> {
   // stages whose remark period passed show as received in the list and on the map too
   await autoConfirmStages();
   const supabase = await createClient();
   const orgId = session.organization.id;
+  // through the function: a field supervisor can't read contracts (and never gets their value); quotes.view
+  // also sees drafts, contracts with the client and cancelled ones (the list's filters, owner Dec 2026)
+  const pcP = Promise.resolve(supabase.rpc("project_contracts", { p_org: orgId })).then(({ data }) => data ?? []);
   const [{ data: contracts }, { data: clients }, { data: stages }, { data: visits }, { data: notes }, { data: addenda }, sites] = await Promise.all([
-    // through the function: a field supervisor can't read contracts (and never gets their value)
-    supabase.rpc("project_contracts", { p_org: orgId }).then(({ data }) => ({ data: (data ?? []).filter((c) => c.status === "accepted") })),
-    supabase.rpc("project_contracts", { p_org: orgId }).then(({ data }) => ({ data: (data ?? []).map((c) => ({ id: c.client_id, number: c.client_number ?? undefined, name: c.client_name })) })),
+    pcP.then((cs) => ({ data: cs.filter((c) => (opts.all ? true : c.status === "accepted")) })),
+    pcP.then((cs) => ({ data: cs.map((c) => ({ id: c.client_id, number: c.client_number ?? undefined, name: c.client_name })) })),
     supabase.from("project_stages").select("contract_id, seq, name, status, progress, is_final").eq("organization_id", orgId),
     supabase.from("site_visits").select("contract_id, checked_in_at").eq("organization_id", orgId).order("checked_in_at", { ascending: false }).limit(2000),
     supabase.from("client_notes").select("contract_id").eq("organization_id", orgId).eq("status", "new"),
-    supabase.from("addenda").select("contract_id, extra_days").eq("organization_id", orgId).eq("status", "accepted"),
+    // accepted additional works' days come with the contract (a field supervisor can't read addenda)
+    pcP.then((cs) => ({ data: cs.map((c) => ({ contract_id: c.id, extra_days: c.extra_days })) })),
     loadProjectSites(supabase, orgId),
   ]);
   // clients' short map links not read yet: read after the response (the list never waits for Google)
@@ -75,7 +83,7 @@ export async function loadProjects(session: SessionContext): Promise<ProjectList
     const own = (stages ?? []).filter((s) => s.contract_id === c.id);
     const cur = currentStage(own);
     return {
-      id: c.id, number: c.number, client: byId.get(c.client_id)?.name ?? "—", title: c.title ?? null, service: c.service, start_date: c.start_date, duration_days: c.duration_days,
+      id: c.id, number: c.number, status: c.status, client: byId.get(c.client_id)?.name ?? "—", title: c.title ?? null, service: c.service, start_date: c.start_date, duration_days: c.duration_days,
       progress: overallProgress(own), stage: cur?.name ?? null, stageStatus: cur?.status ?? null,
       lastVisit: (visits ?? []).find((v) => v.contract_id === c.id)?.checked_in_at ?? null,
       newNotes: (notes ?? []).filter((n) => n.contract_id === c.id).length,

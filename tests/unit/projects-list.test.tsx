@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from "vitest";
+import { ProjectsList, projectGroup } from "@/components/projects/project-views";
+import { DashboardView } from "@/components/dashboard/dashboard-view";
+import { SAMPLE_PROJECTS } from "@/app/dev/preview/sample-projects";
+import { render } from "./helpers/render";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {}, push() {} }), usePathname: () => "/projects", useSearchParams: () => new URLSearchParams() }));
+
+const base = SAMPLE_PROJECTS[0];
+
+/** One list for contracts and projects (owner, Dec 2026). */
+describe("projects list", () => {
+  it("groups by the contract's state", () => {
+    expect(projectGroup({ status: "draft", done: false })).toBe("draft");
+    expect(projectGroup({ status: "sent", done: false })).toBe("sent");
+    expect(projectGroup({ status: "cancelled", done: false })).toBe("cancelled");
+    expect(projectGroup({ status: "accepted", done: false })).toBe("running");
+    expect(projectGroup({ status: "accepted", done: true })).toBe("warranty");
+    expect(projectGroup({ done: false })).toBe("running");
+  });
+  it("opens on the running projects, offers the other states, and shows no progress for a draft", () => {
+    const html = render(<ProjectsList projects={[base, { ...base, id: "d", number: "C-2026-099", status: "draft" }]} />);
+    expect(html).toContain("قيد التنفيذ");
+    expect(html).toContain("مسودات");
+    expect(html).not.toContain("C-2026-099"); // filtered to running on open
+  });
+  it("a list of one state has no filter", () => {
+    const html = render(<ProjectsList projects={[base]} />);
+    expect(html).not.toContain('role="radiogroup"');
+  });
+  it("the field home lists today's projects with the visit state", () => {
+    const html = render(
+      <DashboardView data={{ userName: "م", finance: null, setup: [], todayProjects: [{ ...base, visitedToday: false, late: true }] }} />,
+    );
+    expect(html).toContain('data-testid="today-projects"');
+    expect(html).toContain("ما فيه زيارة اليوم");
+    expect(html).toContain(`/projects/${base.number}`);
+  });
+  it("says so when nothing runs today", () => {
+    const html = render(<DashboardView data={{ userName: "م", finance: null, setup: [], todayProjects: [] }} />);
+    expect(html).toContain("ما عندك مشاريع جارية اليوم.");
+  });
+});
