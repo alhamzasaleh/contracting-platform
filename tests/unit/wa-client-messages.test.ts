@@ -125,3 +125,13 @@ describe("the contract's link template (no warranty → names none)", async () =
     expect(contractLinkTemplate("accepted", null)).toBe("lcp_project_follow");
   });
 });
+
+describe("a supply-and-install contract's payment messages use its own wording", () => {
+  it("«عند الموافقة على العرض», never «توقيع العقد»", () => {
+    const t = clientTemplate("payment_request", { name: "محمد", label: "الأولى", due_event: "signing", project_service: "items", amount: 100 })!;
+    expect(t.values[1]).toContain("عند الموافقة على العرض");
+    expect(t.values[1]).not.toContain("توقيع العقد");
+    expect(clientTemplate("payment_late", { name: "محمد", label: "الثانية", due_event: "material_supply", project_service: "items", amount: 100, days: 7 })!.values[1]).toContain("عند توريد الأجهزة");
+    expect(clientTemplate("payment_request", { name: "محمد", label: "الأولى", due_event: "signing", project_service: "interior", amount: 100 })!.values[1]).toContain("توقيع العقد");
+  });
+});

@@ -85,7 +85,9 @@ export function waPaymentLine(p: Record<string, unknown>): string {
   if (p.addendum) return p.title ? `ملحق الأعمال الإضافية «${s(p.title)}»` : "ملحق الأعمال الإضافية";
   if (p.pay_kind === "measurement") return (ar.measure as Record<string, string>).settlementLabel;
   const d = paymentDue({ label: s(p.label), due_event: s(p.due_event) || null }, (e) => c[`event_${e}`] ?? e);
-  const due = d.event ? c[`due_${d.event}`] : d.text;
+  // a supply-and-install contract (items) says «عند الموافقة على العرض», never «توقيع العقد» / «توريد المواد»
+  const items = p.project_service === "items" || p.service === "items";
+  const due = d.event ? (items ? (ar.items as Record<string, string>)[`on_${d.event}`] : undefined) ?? c[`due_${d.event}`] : d.text;
   return d.name && due ? `${d.name} — ${due}` : due ?? s(p.label);
 }
 
