@@ -92,7 +92,7 @@ describe("the project page without a warranty", () => {
     const { ProjectView } = await import("@/components/projects/project-views");
     const { SAMPLE_PROJECT } = await import("@/app/dev/preview/sample-projects");
     expect(hrefs(render(<ProjectView data={SAMPLE_PROJECT} />)).some((h) => h.includes("/maintenance"))).toBe(true);
-    const none = { ...SAMPLE_PROJECT, contract: { ...SAMPLE_PROJECT.contract, warranty_months: 0 }, dates: { ...SAMPLE_PROJECT.dates, warrantyEnd: null } };
+    const none = { ...SAMPLE_PROJECT, contract: { ...SAMPLE_PROJECT.contract, warranty_months: 0 }, dates: { ...SAMPLE_PROJECT.dates!, warrantyEnd: null } };
     const html = render(<ProjectView data={none} />);
     expect(hrefs(html).some((h) => h.includes("/maintenance"))).toBe(false);
     expect(html).toContain("بدون ضمان");
