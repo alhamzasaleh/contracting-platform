@@ -2,8 +2,8 @@
 -- don't mention the warranty at all»). Non-destructive: functions only.
 --
 -- * there is no warranty end → no maintenance requests from the client page, no «warranty
---   ending» reminder, no warranty in the handover message (that message isn't sent: the client
---   has just signed the handover on his page), and `contract_warranties` gives it a null warranty end (the maintenance page leaves it out);
+--   ending» reminder, the handover message carries no warranty end (template lc_handover_final
+--   names none), and `contract_warranties` gives it a null warranty end (the maintenance page leaves it out);
 -- * the client page still needs an end: 90 days after the final handover (his invoices,
 --   receipts and certificate), and before handover the planned end + 30 days + 90 days.
 
@@ -119,11 +119,10 @@ declare
 begin
   if new.status = 'confirmed' and old.status is distinct from 'confirmed' then
     if new.is_final then
+      -- without a warranty the message (template lc_handover_final) names none
       v_end := private.warranty_end(new.contract_id);
-      if v_end is not null then
-        perform private.message_client(new.contract_id, 'handover_done',
-          jsonb_build_object('warranty_end', v_end), 'handover:' || new.contract_id);
-      end if;
+      perform private.message_client(new.contract_id, 'handover_done',
+        jsonb_build_object('warranty_end', v_end), 'handover:' || new.contract_id);
     elsif new.confirmed_name is null then
       perform private.message_client(new.contract_id, 'stage_received', jsonb_build_object('stage', new.name), 'stage:ok:' || new.id);
     end if;
@@ -209,3 +208,17 @@ where c.id = l.contract_id and c.warranty_months <= 0 and c.status = 'accepted' 
   and private.page_end(c.id) is not null
   and private.page_end(c.id) >= (now() at time zone 'Asia/Riyadh')::date
   and l.expires_at < ((private.page_end(c.id) + 1)::timestamp at time zone 'Asia/Riyadh');
+
+-- A request opened by staff on a contract without a warranty isn't «covered by the warranty» by
+-- default (there is none); staff may still switch it on afterwards.
+create or replace function private.maintenance_default_covered()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.contracts c where c.id = new.contract_id and c.warranty_months <= 0) then
+    new.covered := false;
+  end if;
+  return new;
+end $$;
+revoke all on function private.maintenance_default_covered() from public;
+create trigger maintenance_requests_default_covered before insert on public.maintenance_requests
+  for each row execute function private.maintenance_default_covered();

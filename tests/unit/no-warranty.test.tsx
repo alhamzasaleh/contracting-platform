@@ -43,6 +43,20 @@ describe("the contract without a warranty", () => {
     expect(html).not.toContain("الضمان");
     expect(html).toContain("نص البند الخاص");
   });
+
+  it("leaves out the owner's own text that names the warranty period", () => {
+    const terms = {
+      overrides: { termination: { body: "ينتهي العقد بعد {warranty} شهر من التسليم" } },
+      custom: [{ id: "yy11", after: "payments" as const, title: "صيانة مجانية", body: "صيانة مجانية طوال {warranty} أشهر" }],
+    };
+    const withW = render(<ContractTerms data={base} org={org} client={client} terms={terms} />);
+    expect(withW).toContain("صيانة مجانية طوال");
+    expect(withW).toContain("ينتهي العقد بعد");
+    const html = render(<ContractTerms data={{ ...base, warranty_months: 0 }} org={org} client={client} terms={terms} />);
+    expect(html).not.toContain("صيانة مجانية");
+    expect(html).not.toContain("ينتهي العقد بعد");
+    expect(html).not.toMatch(/\b0 (أشهر|شهر)/);
+  });
 });
 
 describe("the quote without a warranty", () => {

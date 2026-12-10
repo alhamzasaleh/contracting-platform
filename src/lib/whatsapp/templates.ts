@@ -52,6 +52,12 @@ export const WA_TEMPLATES = {
     examples: ["محمد", "C-2026-001"],
     button: { text: "صفحة المشروع", path: "p", example: "C-2026-001/AbCdEfGhIjKlMnOp" },
   },
+  // a contract without a warranty: the same page, never naming a warranty (owner, Dec 2026)
+  lc_project_page: {
+    body: "مرحباً {{1}}، هذه صفحة مشروعك رقم {{2}}، تتابع منها مراحل العمل والدفعات والفواتير من الزر تحت.",
+    examples: ["محمد", "C-2026-001"],
+    button: { text: "صفحة المشروع", path: "p", example: "C-2026-001/AbCdEfGhIjKlMnOp" },
+  },
   // --- money
   // --- money (the payment texts say where to upload a transfer receipt; Meta names can't be reused)
   lc_payment_due: {
@@ -99,6 +105,10 @@ export const WA_TEMPLATES = {
   lc_handover_done: {
     body: "مرحباً {{1}}، تم الاستلام النهائي لمشروعك {{2}}، وضمان الأعمال ساري حتى {{3}}. شهادة التسليم وطلبات الصيانة في صفحة مشروعك، شكراً لك.",
     examples: ["محمد", "C-2026-001", "الأحد، 6 يونيو 2027"],
+  },
+  lc_handover_final: {
+    body: "مرحباً {{1}}، تم الاستلام النهائي لمشروعك {{2}}. شهادة التسليم والفواتير وسندات القبض في صفحة مشروعك، شكراً لثقتك بنا.",
+    examples: ["محمد", "C-2026-001"],
   },
   lc_measurement: {
     body: "مرحباً {{1}}، كشف القياس رقم {{2}} لمشروعك {{3}} جاهز في صفحة مشروعك. فضلاً راجعه ووقّع عليه أو اكتب ملاحظتك. شكراً لك.",
@@ -224,9 +234,9 @@ export function renderTemplate(name: WaTemplateName, params: readonly string[]):
  * may not be allowed to see (hr.view, rewards), so they are never copied there.
  */
 const CLIENT_TEMPLATES = new Set<WaTemplateName>([
-  "lc_survey_booked", "lc_request_declined", "lc_quote_link", "lc_quote_pending", "lc_contract_link", "lc_contract_reminder", "lc_project_link",
+  "lc_survey_booked", "lc_request_declined", "lc_quote_link", "lc_quote_pending", "lc_contract_link", "lc_contract_reminder", "lc_project_link", "lc_project_page",
   "lc_payment_due", "lc_payment_overdue", "lc_credit_due", "lc_refund_paid", "lc_receipt", "lc_transfer_rejected",
-  "lc_stage_done", "lc_stage_update", "lc_stage_final", "lc_stage_received", "lc_handover_done", "lc_measurement", "lc_addendum",
+  "lc_stage_done", "lc_stage_update", "lc_stage_final", "lc_stage_received", "lc_handover_done", "lc_handover_final", "lc_measurement", "lc_addendum",
   "lc_maintenance_received", "lc_maintenance_done", "lc_maintenance_closed", "lc_maintenance_declined", "lc_maintenance_update", "lc_warranty_ending",
 ]);
 export const keptInInbox = (name: WaTemplateName) => CLIENT_TEMPLATES.has(name);

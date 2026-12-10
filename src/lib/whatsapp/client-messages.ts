@@ -111,7 +111,8 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
     case "stage_received":
       return { name: "lc_stage_received", values: [name, s(p.stage), s(p.contract)] };
     case "handover_done":
-      return { name: "lc_handover_done", values: [name, s(p.contract), waDay(p.warranty_end)] };
+      // no warranty (0 months): the message never names one
+      return p.warranty_end ? { name: "lc_handover_done", values: [name, s(p.contract), waDay(p.warranty_end)] } : { name: "lc_handover_final", values: [name, s(p.contract)] };
     case "warranty_ending":
       return { name: "lc_warranty_ending", values: [name, s(p.contract), waDay(p.warranty_end)] };
     case "credit_due":

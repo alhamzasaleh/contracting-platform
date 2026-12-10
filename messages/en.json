@@ -3804,6 +3804,7 @@
   "clauses": {
     "hint": "Hide any clause, change its title and text, or add your own clauses after any clause. Tables (scope, specifications, payments) stay automatic from the quote.",
     "placeholders": "Words in braces are replaced with the contract's values:",
+    "warrantyNote": "A clause using {warranty} is left out of a contract without a warranty (0 months).",
     "edited": "Edited",
     "show": "Show",
     "hide": "Hide",

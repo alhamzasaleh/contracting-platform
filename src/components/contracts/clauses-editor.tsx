@@ -57,6 +57,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
             </li>
           ))}
         </ul>
+        <p>{tc("warrantyNote", { warranty: "{warranty}" })}</p>
       </div>
       <ol className="grid gap-2">
         {EDITABLE.map((key, i) => {

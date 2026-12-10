@@ -155,9 +155,9 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   // a new page link: the contract to sign, or (accepted) the project's page
-  // the approved «project page» template mentions the warranty: a contract without one isn't sent
-  // automatically — the owner's own «أرسل من واتسابي» text has no warranty (owner, Dec 2026)
-  const autoSent = c.status === "accepted" && !hasWarranty(c.warranty_months) ? false : await autoWhatsApp(session, cl?.phone, c.status === "accepted" ? "lc_project_link" : "lc_contract_link", [cl?.name ?? "", c.number], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
+  // a contract without a warranty gets the project-page template that never names one (owner, Dec 2026)
+  const template = c.status !== "accepted" ? "lc_contract_link" : hasWarranty(c.warranty_months) ? "lc_project_link" : "lc_project_page";
+  const autoSent = await autoWhatsApp(session, cl?.phone, template, [cl?.name ?? "", c.number], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
   return done({ url: `${base}/p/${c.number}/${token}`, autoSent });
 }
 

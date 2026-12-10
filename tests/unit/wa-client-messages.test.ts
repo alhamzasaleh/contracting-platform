@@ -45,6 +45,14 @@ describe("clientTemplate", () => {
       expect(t!.values.every((v) => v.trim().length > 0)).toBe(true);
     });
   }
+  it("the final handover without a warranty uses the template that names none", () => {
+    const t = clientTemplate("handover_done", { name: "محمد", contract: "C-2026-001", warranty_end: null })!;
+    expect(t.name).toBe("lc_handover_final");
+    expect(t.values).toEqual(["محمد", "C-2026-001"]);
+    expect(WA_TEMPLATES.lc_handover_final.body).not.toContain("ضمان");
+    expect(WA_TEMPLATES.lc_project_page.body).not.toContain("ضمان");
+    expect(clientTemplate("handover_done", { name: "محمد", contract: "C-2026-001", warranty_end: "2027-06-06" })!.name).toBe("lc_handover_done");
+  });
   it("an unknown kind sends nothing", () => expect(clientTemplate("nope", {})).toBeNull());
   it("a missing name still greets", () => expect(clientTemplate("request_declined", {})!.values[0]).toBe("عميلنا"));
 });

@@ -12,7 +12,7 @@ import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
 import { hasWarranty, paymentDue } from "@/lib/contracts";
 import { stagePeriod } from "@/lib/execution";
-import { fillPlaceholders, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
+import { fillPlaceholders, usesWarranty, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { useListSep, useUnitText } from "@/components/forms/form-kit";
 
 export type ContractTermsData = {
@@ -173,13 +173,14 @@ function AreaContractTerms({ data, org, client, terms, project }: ContractTermsP
     period,
   };
   const custom = (after: ClauseKey) =>
-    (terms?.custom ?? []).filter((c) => c.after === after).forEach((c) => clauses.push({ title: c.title, body: <p className="whitespace-pre-line">{fillPlaceholders(c.body, values)}</p> }));
+    (terms?.custom ?? []).filter((c) => c.after === after && (warranty || !(usesWarranty(c.body) || usesWarranty(c.title)))).forEach((c) => clauses.push({ title: c.title, body: <p className="whitespace-pre-line">{fillPlaceholders(c.body, values)}</p> }));
   const add = (key: ClauseKey, title: string, body: React.ReactNode, table?: React.ReactNode) => {
     const o = overrides[key];
     if (!o?.hidden) {
       clauses.push({
         title: o?.title?.trim() || title,
-        body: o?.body?.trim() ? (
+        // an own text naming the warranty period falls back to the standard text when there is none
+        body: o?.body?.trim() && (warranty || !usesWarranty(o.body)) ? (
           <>
             <p className="whitespace-pre-line">{fillPlaceholders(o.body, values)}</p>
             {table}

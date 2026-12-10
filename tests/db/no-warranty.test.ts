@@ -44,11 +44,18 @@ describe("a contract without a warranty", () => {
     await expectDenied(as("service_role", (q) => q("select public.portal_add_maintenance($1,$2,'تشقق',$3)", [C, TOKEN, []])));
     const link = await asAdmin((q) => q<{ days: number }>("select (expires_at at time zone 'Asia/Riyadh')::date - (now() at time zone 'Asia/Riyadh')::date as days from public.client_portal_links where contract_id = $1 and revoked_at is null", [contract]));
     expect(link.rows[0].days).toBe(91);
-    const msgs = await asAdmin((q) => q<{ kind: string }>("select kind from public.client_messages where contract_id = $1", [contract]));
-    expect(msgs.rows.map((m) => m.kind)).not.toContain("handover_done");
+    // the handover message is sent without a warranty end (its template names none)
+    const msgs = await asAdmin((q) => q<{ kind: string; params: { warranty_end: string | null } }>("select kind, params from public.client_messages where contract_id = $1 and kind = 'handover_done'", [contract]));
+    expect(msgs.rows).toHaveLength(1);
+    expect(msgs.rows[0].params.warranty_end).toBeNull();
     const list = await as({ userId: owner }, (q) => q<{ warranty_end: string | null; handover_at: string | null }>("select warranty_end, handover_at from public.contract_warranties($1)", [org]));
     expect(list.rows[0].warranty_end).toBeNull();
     expect(list.rows[0].handover_at).not.toBeNull();
+  });
+
+  it("a request staff open on it isn't «covered by the warranty» by default", async () => {
+    const r = await as({ userId: owner }, (q) => q<{ covered: boolean }>("insert into public.maintenance_requests (organization_id, contract_id, body) values ($1,$2,'اتصال من العميل') returning covered", [org, contract]));
+    expect(r.rows[0].covered).toBe(false);
   });
 
   it("the link can be reissued within the 90 days, not after", async () => {
