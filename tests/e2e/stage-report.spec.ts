@@ -6,8 +6,8 @@ import { expect, test } from "@playwright/test";
  * on an unfinished stage (no handover), and «تسليم المرحلة للعميل» only at 100 %.
  */
 test("an unfinished stage sends a report, never a handover; at 100 % it is handed over", async ({ page }) => {
+  // the stage worked on now opens by itself (the one waiting for the client stays closed — Sara, Dec 2026)
   await page.goto("/dev/preview/projects/detail");
-  await page.getByRole("button", { name: /تركيب الألواح/ }).first().click();
   const report = page.getByTestId("send-report");
   await expect(report).toBeVisible();
   await expect(page.getByTestId("send-stage")).toHaveCount(0);
@@ -26,8 +26,8 @@ test("an unfinished stage sends a report, never a handover; at 100 % it is hande
 });
 
 test("an internal update offers no sending", async ({ page }) => {
+  // the stage worked on now opens by itself (the one waiting for the client stays closed — Sara, Dec 2026)
   await page.goto("/dev/preview/projects/detail");
-  await page.getByRole("button", { name: /تركيب الألواح/ }).first().click();
   await page.getByRole("switch", { name: /تظهر للعميل/ }).click();
   await expect(page.getByLabel("ملاحظة داخلية")).toBeVisible();
   await expect(page.getByTestId("send-report")).toHaveCount(0);

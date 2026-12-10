@@ -113,7 +113,7 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
         const group = projectGroup(p);
         return (
         <li key={p.id}>
-          <Link href={`${base}/projects/${p.number}`} className="grid gap-3 rounded-3xl border border-border bg-surface p-5 transition-colors hover:border-primary/40">
+          <Link href={`${base}/projects/${p.number}`} className="grid h-full content-start gap-3 rounded-3xl border border-border bg-surface p-5 transition-colors hover:border-primary/40">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[16px] font-bold">{p.client}</p>
