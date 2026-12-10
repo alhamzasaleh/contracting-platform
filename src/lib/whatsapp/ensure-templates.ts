@@ -17,6 +17,11 @@ export function missingTemplates(existing: readonly string[]): WaTemplateName[] 
   return (Object.keys(WA_TEMPLATES) as WaTemplateName[]).filter((n) => !have.has(n));
 }
 
+/** Meta's answer when a template of that name and language exists already. Pure — tested. */
+export function alreadyExists(err: { error_subcode?: number; message?: string } | undefined): boolean {
+  return !!err && (err.error_subcode === 2388023 || err.error_subcode === 2388024 || /already exists/i.test(err.message ?? ""));
+}
+
 export async function ensureWaTemplates(): Promise<void> {
   const token = process.env.WHATSAPP_TOKEN;
   const waba = process.env.WHATSAPP_WABA_ID || DEFAULT_WABA;
@@ -45,11 +50,15 @@ export async function ensureWaTemplates(): Promise<void> {
         body: JSON.stringify(templateCreateBody(name)),
         signal: AbortSignal.timeout(15_000),
       }).catch(() => null);
-      if (!res?.ok) {
-        ok = false;
-        const code = await res?.json().then((j: { error?: { code?: number; error_subcode?: number } }) => j?.error).catch(() => undefined);
-        console.error("[whatsapp] template not created", { name, status: res?.status, code: code?.code, subcode: code?.error_subcode });
-      } else console.info("[whatsapp] template created", { name });
+      if (res?.ok) {
+        console.info("[whatsapp] template created", { name });
+        continue;
+      }
+      const err = await res?.json().then((j: { error?: { code?: number; error_subcode?: number; message?: string } }) => j?.error).catch(() => undefined);
+      // created meanwhile (another server instance / the daily job at the same moment) = in place
+      if (alreadyExists(err)) continue;
+      ok = false;
+      console.error("[whatsapp] template not created", { name, status: res?.status, code: err?.code, subcode: err?.error_subcode });
     }
     done = ok;
   } catch {

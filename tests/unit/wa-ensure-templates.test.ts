@@ -11,3 +11,13 @@ describe("templates created on Meta by themselves", () => {
     expect(missingTemplates(without).sort()).toEqual(["lc_handover_final", "lc_project_page"]);
   });
 });
+
+import { alreadyExists } from "@/lib/whatsapp/ensure-templates";
+describe("a template created meanwhile", () => {
+  it("counts as in place, any other refusal doesn't", () => {
+    expect(alreadyExists({ error_subcode: 2388024 })).toBe(true);
+    expect(alreadyExists({ message: "Message template with that name already exists" })).toBe(true);
+    expect(alreadyExists({ error_subcode: 2388042, message: "invalid parameter" })).toBe(false);
+    expect(alreadyExists(undefined)).toBe(false);
+  });
+});

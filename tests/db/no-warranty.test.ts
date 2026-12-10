@@ -53,9 +53,8 @@ describe("a contract without a warranty", () => {
     expect(list.rows[0].handover_at).not.toBeNull();
   });
 
-  it("a request staff open on it isn't «covered by the warranty» by default", async () => {
-    const r = await as({ userId: owner }, (q) => q<{ covered: boolean }>("insert into public.maintenance_requests (organization_id, contract_id, body) values ($1,$2,'اتصال من العميل') returning covered", [org, contract]));
-    expect(r.rows[0].covered).toBe(false);
+  it("takes no maintenance request, not even from staff (no maintenance section for the client)", async () => {
+    await expectDenied(as({ userId: owner }, (q) => q("insert into public.maintenance_requests (organization_id, contract_id, body) values ($1,$2,'اتصال من العميل')", [org, contract])));
   });
 
   it("the link can be reissued within the 90 days, not after", async () => {

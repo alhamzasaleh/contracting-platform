@@ -209,16 +209,16 @@ where c.id = l.contract_id and c.warranty_months <= 0 and c.status = 'accepted' 
   and private.page_end(c.id) >= (now() at time zone 'Asia/Riyadh')::date
   and l.expires_at < ((private.page_end(c.id) + 1)::timestamp at time zone 'Asia/Riyadh');
 
--- A request opened by staff on a contract without a warranty isn't «covered by the warranty» by
--- default (there is none); staff may still switch it on afterwards.
-create or replace function private.maintenance_default_covered()
+-- Maintenance requests belong to the warranty: a contract without one takes none — the client's page
+-- has no maintenance section to follow or confirm it, and its messages would send him there.
+create or replace function private.maintenance_needs_warranty()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if exists (select 1 from public.contracts c where c.id = new.contract_id and c.warranty_months <= 0) then
-    new.covered := false;
+    raise exception 'no warranty' using errcode = '22023';
   end if;
   return new;
 end $$;
-revoke all on function private.maintenance_default_covered() from public;
-create trigger maintenance_requests_default_covered before insert on public.maintenance_requests
-  for each row execute function private.maintenance_default_covered();
+revoke all on function private.maintenance_needs_warranty() from public;
+create trigger maintenance_requests_needs_warranty before insert on public.maintenance_requests
+  for each row execute function private.maintenance_needs_warranty();
