@@ -121,9 +121,10 @@ export function ProjectFile({
     setAnchor(item.anchor ?? null);
     if (!item.anchor) window.scrollTo({ top: 0 });
     // «تحديث المرحلة» opens the stage's form too (it starts folded in the tab)
-    if (item.anchor === "stage-current") setStageSignal((n) => n + 1);
+    if (item.anchor === "stage-current") setOpenStage(true);
   };
-  const [stageSignal, setStageSignal] = React.useState(0);
+  const [openStage, setOpenStage] = React.useState(false);
+  const stageOpened = React.useCallback(() => setOpenStage(false), []);
   // on a phone the tabs may not all fit: the side with more fades out (Sara, Dec 2026)
   const strip = React.useRef<HTMLElement>(null);
   const more = useMoreSides(strip);
@@ -417,7 +418,7 @@ export function ProjectFile({
           <CheckIn data={p} actions={project.actions} hint size="md" quiet={!!next} />
         </section>
       )}
-      {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openSignal={stageSignal} />}
+      {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openStage={openStage} onStageOpened={stageOpened} />}
       {tab === "payments" && d?.canSeeMoney && <MoneySummary d={d} />}
       {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} />}
       {tab === "costs" && project && <ProjectView {...project} part="costs" base={base} />}
@@ -545,8 +546,10 @@ function useMoreSides(ref: React.RefObject<HTMLElement | null>) {
     };
     check();
     el.addEventListener("scroll", check, { passive: true });
+    // the strip and each tab: a badge or a tab added later changes what fits without resizing the strip
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
     ro?.observe(el);
+    for (const child of el.children) ro?.observe(child);
     window.addEventListener("resize", check);
     return () => {
       el.removeEventListener("scroll", check);

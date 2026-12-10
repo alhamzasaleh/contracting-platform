@@ -95,6 +95,11 @@ test("the stage worked on opens on «تحديث المرحلة», from its card 
   await expect(page.getByTestId("send-report")).toHaveCount(0);
   await page.getByTestId("open-stage-form").click();
   await expect(page.getByRole("button", { name: "حفظ التحديث" })).toBeVisible();
+  // back on the tab later, it starts folded again
+  await page.getByTestId("tab-now").click();
+  await page.getByTestId("tab-execution").click();
+  await expect(page.getByTestId("open-stage-form")).toBeVisible();
+  await expect(page.getByRole("button", { name: "حفظ التحديث" })).toHaveCount(0);
 });
 
 test("on a phone the tab strip fades on the side that holds more tabs", async ({ page }, info) => {

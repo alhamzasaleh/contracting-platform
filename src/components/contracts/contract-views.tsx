@@ -351,8 +351,7 @@ export function ContractView({
   const sameLinkText = tw(portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, contract: ltr(c.number) });
 
   const show = (p: "contract" | "payments") => part === "all" || part === p;
-  // internal: in the project file the contract tab opens on the client's link, the reward sits at its end
-  // (an accepted project shows it on its costs tab) — Sara, Dec 2026
+  // internal: in the project file the contract tab opens on the client's link, the reward sits at its end (Sara, Dec 2026)
   const reward = detail.reward ? (
     <section className="grid rounded-3xl border border-dashed border-primary/40 bg-surface px-5 py-3 text-[13px]" data-testid="contract-reward">
       <RewardLine reward={detail.reward} base={base} />
@@ -620,7 +619,9 @@ export function ContractView({
           payments: detail.payments, accepted: c.accepted_at ? { at: c.accepted_at, name: c.accepted_name ?? "" } : null,
         }}
       /></Fold>}
-      {part === "contract" && c.status !== "accepted" && reward}
+      {/* with its links (partner, voucher) for whoever the contract side loads it for — costs.view, finance.view
+          or marketers.manage — whatever the contract's state (bug review, Dec 2026) */}
+      {part === "contract" && reward}
       {/* the quote annex: in the project file it opens from «المستندات» */}
       {part === "all" && detail.quote.view && (
         <QuoteDocument
@@ -883,7 +884,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                   </Button>
                 )}
                 {act === "record" && (
-                  <Button size="sm" variant={variant} onClick={() => onRecord({ id: p.id!, label: p.label, left: p.left })}>
+                  <Button size="sm" variant={variant} onClick={() => onRecord({ id: p.id!, label: nameOf(p), left: p.left })}>
                     <Check /> {tf("recordPayment")}
                   </Button>
                 )}
@@ -907,7 +908,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => onRecord({ id: p.id!, label: p.label, left: p.left })}>
+                      <DropdownMenuItem onSelect={() => onRecord({ id: p.id!, label: nameOf(p), left: p.left })}>
                         <Check /> {tf("recordPayment")}
                       </DropdownMenuItem>
                     </DropdownMenuContent>

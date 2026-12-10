@@ -269,3 +269,12 @@ describe("project file, batch 6 costs and sample", () => {
     expect(c.reward!.status).not.toBe("due");
   });
 });
+
+describe("project file, batch 6 bug review", () => {
+  it("an accepted contract's reward stays on the contract tab with its partner / voucher links", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="contract" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+    const i = html.indexOf('data-testid="contract-reward"');
+    expect(i).toBeGreaterThan(-1);
+    expect(html.slice(i, html.indexOf("</section>", i))).toContain("/print/payment-vouchers/PV-2026-001");
+  });
+});

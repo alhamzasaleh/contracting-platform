@@ -50,7 +50,12 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
   };
   const insert = (p: string) => {
     const at = target.current;
-    if (!at || !at.el.isConnected) return;
+    if (!at || !at.el.isConnected) {
+      // its clause was folded or removed: nothing to write into until another text is tapped
+      target.current = null;
+      setHasTarget(false);
+      return;
+    }
     const { el } = at;
     const token = `{${p}}`;
     const start = el.selectionStart ?? el.value.length;

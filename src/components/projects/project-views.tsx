@@ -221,11 +221,12 @@ export type ProjectActions = {
 };
 
 export function ProjectView({
-  data, actions, base = "", focusMeasure, part = "all", openSignal = 0,
+  data, actions, base = "", focusMeasure, part = "all", openStage = false, onStageOpened,
 }: {
   data: ProjectDetail; actions?: ProjectActions; base?: string; focusMeasure?: string | null;
-  /** the project file's «تحديث المرحلة»: each new value opens the stage worked on */
-  openSignal?: number;
+  /** the project file's «تحديث المرحلة» was pressed: open the stage worked on, then say so (once) */
+  openStage?: boolean;
+  onStageOpened?: () => void;
   /** inside the project file (owner, Dec 2026): the execution tab or the costs tab, no header of its own */
   part?: "all" | "execution" | "costs";
 }) {
@@ -237,12 +238,16 @@ export function ProjectView({
   const cur = workingStage(data.stages);
   // the project file opens the stage worked on only when asked («تحديث المرحلة»): the tab stays short
   const [open, setOpen] = React.useState<string | null>(part === "execution" ? null : (cur?.id ?? null));
-  // the file's own «تحديث المرحلة» (header / bottom bar) opens it: a new signal → that stage open
-  const [seenSignal, setSeenSignal] = React.useState(0);
-  if (openSignal !== seenSignal) {
-    setSeenSignal(openSignal);
-    if (cur) setOpen(cur.id);
+  // the file's own «تحديث المرحلة» (header / bottom bar) opens it once; coming back to the tab later starts
+  // folded again (bug review, Dec 2026)
+  const [asked, setAsked] = React.useState(false);
+  if (openStage !== asked) {
+    setAsked(openStage);
+    if (openStage && cur) setOpen(cur.id);
   }
+  React.useEffect(() => {
+    if (openStage) onStageOpened?.();
+  }, [openStage, onStageOpened]);
   const site = data.site ?? null;
   const placeText = (data.place ? [data.place.city, data.place.district] : [data.client.city, data.client.district]).filter(Boolean).join(" · ");
   const [editSite, setEditSite] = React.useState(false);
