@@ -19,6 +19,10 @@ describe("project file tabs", () => {
   it("opens the asked tab only when the viewer has it", () => {
     expect(openTab("costs", ["now", "execution"])).toBe("now");
     expect(openTab(null, ["now", "payments"], "payments")).toBe("payments");
+    // the payments tab's «كشوف القياس» link and a client-notes link land on the execution tab (Sara, Dec 2026)
+    expect(openTab(null, ["now", "execution", "payments"], "measurements")).toBe("execution");
+    expect(openTab(null, ["now", "execution"], "client-notes")).toBe("execution");
+    expect(openTab(null, ["now", "payments"], "measurements")).toBe("now");
     expect(openTab("execution", ["now", "execution"])).toBe("execution");
   });
 });
@@ -31,6 +35,8 @@ describe("«يحتاج إجراء»", () => {
   it("no check-in item once checked in today, nor after handover", () => {
     expect(fileNeeds(state({ stageUnderWay: true, checkedInToday: true })).map((i) => i.key)).not.toContain("checkIn");
     expect(fileNeeds(state({ stageUnderWay: true, handedOver: true })).map((i) => i.key)).not.toContain("checkIn");
+    // the site visit is the people on site's step (field / supervisor), never the owner's next step from the office (Sara, Dec 2026)
+    expect(fileNeeds(state({ stageUnderWay: true, onSite: false })).map((i) => i.key)).not.toContain("checkIn");
   });
   it("a late payment with a receipt waiting is one item: review the receipt", () => {
     const keys = fileNeeds(state({ transferWaiting: 1, latePayments: { count: 1, days: 12 } })).map((i) => i.key);

@@ -693,7 +693,7 @@ function MeasurementSummary({ detail, base, refund }: { detail: ContractDetail; 
       )}
       {m.owed > 0 && <p className="rounded-xl bg-warning-soft px-3 py-2 font-bold">{t("owedToClient", { amount: fmt.money(m.owed) })}</p>}
       {detail.canViewProject && (
-        <Link href={`${base}/projects/${detail.contract.number}#measurements`} className="justify-self-start text-primary underline">
+        <Link href={`${base}/projects/${detail.contract.number}?tab=execution#measurements`} className="justify-self-start text-primary underline">
           {t("openOnProject")}
         </Link>
       )}

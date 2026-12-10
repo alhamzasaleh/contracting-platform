@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import {
-  CalendarDays, ClipboardList, MessageCircle, FileBadge, FileText, Grid3x3, MapPin, MoreHorizontal, Pencil, Phone, Printer, Ruler, ShoppingCart, Wrench, XCircle,
+  CalendarDays, ClipboardList, FileBadge, FileText, Grid3x3, MoreHorizontal, Pencil, Printer, Ruler, ShoppingCart, Wrench, XCircle,
 } from "lucide-react";
 import { ContractView } from "@/components/contracts/contract-views";
 import { DocNo } from "@/components/doc-no";
 import { useActionRunner, useListSep } from "@/components/forms/form-kit";
 import { CheckIn, Progress, ProjectView } from "@/components/projects/project-views";
+import { IconAction } from "@/components/ui/icon-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,8 +37,10 @@ const STATUS_TONE = { draft: "neutral", sent: "info", accepted: "success", cance
  * tabs that follow the state and the viewer's permissions. Sections are the contract and project views' own.
  */
 export function ProjectFile({
-  contract, project, tab: asked, base = "", focusMeasure, today: todayProp,
+  contract, project, tab: asked, base = "", focusMeasure, today: todayProp, onSite = true,
 }: {
+  /** the viewer works on site (field supervisor / supervisor): a check-in is then the next step */
+  onSite?: boolean;
   /** quotes.view: the contract detail (text, payments, addenda, documents) */
   contract?: Omit<ContractProps, "part" | "base">;
   /** projects.view on an accepted contract: execution (stages, visits, notes, measurements) */
@@ -84,6 +87,7 @@ export function ProjectFile({
       money: !!d?.canSeeMoney, finance: !!d?.canFinance, costs: !!p?.cost,
     },
     started: !p?.dates || p.dates.start <= today,
+    onSite,
     checkedInToday: (p?.visits ?? []).some((v) => new Date(v.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) === today),
     stageUnderWay: !!cur && cur.status !== "awaiting_client",
     newNotes: (p?.notes ?? []).filter((n) => n.status === "new").length,
@@ -109,9 +113,18 @@ export function ProjectFile({
     url.searchParams.set("tab", item.tab);
     url.hash = item.anchor ?? "";
     window.history.replaceState(null, "", url.toString());
-    if (item.anchor) requestAnimationFrame(() => document.getElementById(item.anchor!)?.scrollIntoView({ block: "start" }));
-    else window.scrollTo({ top: 0 });
+    // the section is scrolled to once the tab has rendered (an effect below), never before
+    setAnchor(item.anchor ?? null);
+    if (!item.anchor) window.scrollTo({ top: 0 });
   };
+  const [anchor, setAnchor] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!anchor) return;
+    const el = document.getElementById(anchor);
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el?.scrollIntoView({ block: "start" });
+    setAnchor(null);
+  }, [anchor, tab]);
 
   const next: NeedItem | undefined = needs[0];
   const flow = stageFlow(stages);
@@ -159,7 +172,7 @@ export function ProjectFile({
     ) : null;
 
   return (
-    <div className="grid gap-5 pb-24 md:pb-0 [&>*]:min-w-0" data-testid="project-file">
+    <div className="grid gap-5 pb-24 md:pb-0 [&>*]:min-w-0 [&_[id]]:scroll-mt-32" data-testid="project-file">
       {/* header: where it stands, one next step, documents and the rest */}
       <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -178,33 +191,21 @@ export function ProjectFile({
               )}
               {client.place && <span> · {client.place}</span>}
             </p>
-            {/* the client at one tap: call, WhatsApp, the site on the map */}
-            {(client.phone || whatsapp || mapHref) && (
-              <div className="mt-1 flex flex-wrap gap-2" data-testid="file-contact">
-                {client.phone && (
-                  <Button asChild size="md" variant="secondary">
-                    <a href={`tel:+${client.phone}`}><Phone /> {t("call")}</a>
-                  </Button>
-                )}
-                {whatsapp && (
-                  <Button asChild size="md" variant="secondary">
-                    <a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {t("whatsapp")}</a>
-                  </Button>
-                )}
-                {mapHref && (
-                  <Button asChild size="md" variant="secondary">
-                    <a href={mapHref} target="_blank" rel="noopener noreferrer"><MapPin /> {t("map")}</a>
-                  </Button>
-                )}
-              </div>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="hidden md:inline-flex">{nextButton("md")}</span>
+            {/* the client at one tap: call, WhatsApp, the site on the map — icons, the name as a tooltip */}
+            {(client.phone || whatsapp || mapHref) && (
+              <span className="flex items-center gap-2" data-testid="file-contact">
+                {client.phone && <IconAction kind="call" href={`tel:+${client.phone}`} label={t("call")} />}
+                {whatsapp && <IconAction kind="whatsapp" href={whatsapp} label={t("whatsapp")} newTab />}
+                {mapHref && <IconAction kind="map" href={mapHref} label={t("map")} newTab />}
+              </span>
+            )}
             <DocumentsMenu d={d} p={p} number={number} service={service} final={!!final} base={base} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="md" aria-label={t("more")} data-testid="file-more">
+                <Button variant="secondary" size="icon" className="size-11 rounded-full" aria-label={t("more")} title={t("more")} data-testid="file-more">
                   <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
@@ -289,7 +290,7 @@ export function ProjectFile({
 
       {/* tabs */}
       {tabs.length > 1 && (
-        <nav role="tablist" aria-label={t("tabs")} className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
+        <nav role="tablist" aria-label={t("tabs")} className="scrollbar-none sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-background/95 px-4 backdrop-blur sm:mx-0 sm:px-0 print:static">
           {tabs.map((k) => {
             const count = k === "now" ? needs.length : 0;
             return (
@@ -298,7 +299,7 @@ export function ProjectFile({
                 type="button"
                 role="tab"
                 aria-selected={tab === k}
-                ref={tab === k ? (el) => { el?.scrollIntoView({ block: "nearest", inline: "nearest" }); } : undefined}
+                ref={tab === k ? (el) => { showTab(el); } : undefined}
                 onClick={() => go({ tab: k })}
                 data-testid={`tab-${k}`}
                 className={cn(
@@ -368,7 +369,7 @@ export function ProjectFile({
             {p && (
               <p className="flex justify-between gap-2">
                 <span className="text-muted-foreground">{t("stagesDone")}</span>
-                <span className="font-latin font-bold tabular-nums">{fmt.number(stages.filter((s) => s.status === "confirmed").length)} / {fmt.number(stages.length)}</span>
+                <span className="font-latin font-bold tabular-nums"><bdi dir="ltr">{fmt.number(stages.filter((s) => s.status === "confirmed").length)} / {fmt.number(stages.length)}</bdi></span>
               </p>
             )}
             {p && (
@@ -505,6 +506,15 @@ function MoneySummary({ d, plain = false }: { d: NonNullable<ContractProps["deta
   );
 }
 
+/** Brings the selected tab into the strip sideways only (scrollIntoView would also move the page). */
+function showTab(el: HTMLElement | null) {
+  const strip = el?.parentElement;
+  if (!el || !strip) return;
+  const r = el.getBoundingClientRect();
+  const s = strip.getBoundingClientRect();
+  if (r.left < s.left || r.right > s.right) strip.scrollLeft += r.left - s.left - (s.width - r.width) / 2;
+}
+
 function subscribeHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
@@ -522,8 +532,8 @@ function DocumentsMenu({ d, p, number, service, final, base }: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="md" data-testid="file-documents">
-          <FileText /> {t("documents")}
+        <Button variant="secondary" size="md" className="max-sm:size-11 max-sm:px-0" aria-label={t("documents")} title={t("documents")} data-testid="file-documents">
+          <FileText /> <span className="max-sm:sr-only">{t("documents")}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

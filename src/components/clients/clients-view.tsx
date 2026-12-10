@@ -1,7 +1,7 @@
 "use client";
 import type { MarketerChoice } from "@/lib/data/marketers";
 import { DocNo } from "@/components/doc-no";
-import { ClipboardList, FileSignature, FileText, HardHat, Inbox, MapPin, MessageCircle, Pencil, Phone, Plus, Receipt, Search, Users, Wrench } from "lucide-react";
+import { ClipboardList, FileSignature, FileText, HardHat, Inbox, Pencil, Plus, Receipt, Search, Users, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,6 +10,7 @@ import { DECISION_TONE } from "@/lib/portal-flow";
 import { useFormatter } from "@/components/formatter-provider";
 import { FormDialog, str, useActionRunner } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
+import { IconAction } from "@/components/ui/icon-action";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
@@ -356,20 +357,8 @@ export function ClientDetailView({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {client.phone && (
-            <Button asChild variant="secondary" size="sm">
-              <a href={`tel:+${client.phone}`}>
-                <Phone /> {t("call")}
-              </a>
-            </Button>
-          )}
-          {wa && (
-            <Button asChild variant="secondary" size="sm">
-              <a href={wa} target="_blank" rel="noopener noreferrer">
-                <MessageCircle /> {t("whatsapp")}
-              </a>
-            </Button>
-          )}
+          {client.phone && <IconAction kind="call" href={`tel:+${client.phone}`} label={t("call")} />}
+          {wa && <IconAction kind="whatsapp" href={wa} label={t("whatsapp")} newTab />}
           {detail.waThread && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/inbox?t=${detail.waThread.id}`}>
@@ -378,13 +367,7 @@ export function ClientDetailView({
               </Link>
             </Button>
           )}
-          {(site || client.location_url) && (
-            <Button asChild variant="secondary" size="sm">
-              <a href={site ? mapLink(site) : client.location_url!} target="_blank" rel="noopener noreferrer">
-                <MapPin /> {t("openMap")}
-              </a>
-            </Button>
-          )}
+          {(site || client.location_url) && <IconAction kind="map" href={site ? mapLink(site) : client.location_url!} label={t("openMap")} newTab />}
           {canManage && (
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
               <Pencil /> {t("edit")}

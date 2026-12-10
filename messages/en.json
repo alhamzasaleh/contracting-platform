@@ -4220,7 +4220,7 @@
     "finalSheetOpen": "A measurement sheet is with the client — he must answer it before signing the final handover.",
     "finalNotMeasured": "Some items have no signed measurement sheet — if you hand over now, the final payment is requested at its original amount and the difference is settled separately later.",
     "valueAfter": "Contract value after the quantity settlement (incl. VAT)",
-    "openOnProject": "Open the measurement sheets on the project page",
+    "openOnProject": "Measurement sheets in the execution tab",
     "paymentsNow": "Payments after the quantity settlement",
     "creditNotesTitle": "Credit notes",
     "creditNotesHint": "They reduce earlier invoices after the quantity settlement in the signed measurement sheets.",

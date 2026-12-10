@@ -34,6 +34,8 @@ export type FileState = {
   };
   /** today the viewer checked in on this project / a stage is under way (site duty) */
   checkedInToday?: boolean;
+  /** the viewer works on site (field supervisor / supervisor): only then is a visit «the next step» */
+  onSite?: boolean;
   stageUnderWay?: boolean;
   newNotes?: number;
   openMaintenance?: number;
@@ -76,7 +78,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   const items: NeedItem[] = [];
   const accepted = s.status === "accepted";
   // 0 — the site, today
-  if (accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.stageUnderWay && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
+  if (accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.onSite !== false && s.stageUnderWay && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
   // 1 — waiting on us
   if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
   if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });
@@ -97,8 +99,9 @@ export function fileNeeds(s: FileState): NeedItem[] {
 /** ?tab= / #anchor → the tab to open (a tab the viewer doesn't have falls back to «now»). */
 export function openTab(requested: string | null | undefined, tabs: FileTab[], hash?: string | null): FileTab {
   if (requested && (tabs as string[]).includes(requested)) return requested as FileTab;
-  // links kept from the contract page: #payments
+  // links kept from the contract page (#payments) and to a section of the execution tab
   if (hash === "payments" && tabs.includes("payments")) return "payments";
+  if ((hash === "measurements" || hash === "client-notes") && tabs.includes("execution")) return "execution";
   return "now";
 }
 

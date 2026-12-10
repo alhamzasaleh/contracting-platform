@@ -66,6 +66,8 @@ describe("project file, batch 4", () => {
     const html = render(<ProjectFile today="2026-11-30" contract={ACC} project={projectSide(SAMPLE_PROJECT)} />);
     expect(html).toContain('data-testid="file-contact"');
     expect(html).toMatch(/href="tel:\+/);
+    // icons, each with its name for screen readers and as a tooltip (owner, Dec 2026)
+    for (const k of ["call", "whatsapp", "map"]) expect(html).toMatch(new RegExp(`aria-label="[^"]+"[^>]*data-testid="contact-${k}"`));
   });
   it("each needed action says which stage or how much", () => {
     const html = render(<ProjectFile today="2026-11-30" contract={ACC} project={projectSide(SAMPLE_PROJECT)} />);
