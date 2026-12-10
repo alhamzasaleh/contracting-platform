@@ -25,16 +25,17 @@ test("the items quote shows every item with its price and no contract button", a
   await expect(page.getByRole("link", { name: /إنشاء عقد/ })).toHaveCount(0);
 });
 
-test("on the client page accepting the items quote is the agreement", async ({ page }) => {
+test("on the client page accepting the items quote signs a simplified contract", async ({ page }) => {
   await page.goto("/dev/preview/portal/quote-items");
-  await expect(page.getByText(/موافقتك على هذا العرض هي الاتفاق/)).toBeVisible();
-  await expect(page.getByText("العقد", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/موافقتك على هذا العرض توقيع على عقد توريد وتركيب مبسّط/)).toBeVisible();
   await expect(page.getByTestId("items-terms")).toContainText("دفعة مقدمة");
 });
 
-test("after acceptance the client sees the work order once, without a contract", async ({ page }) => {
+test("after acceptance the client sees the simplified contract once", async ({ page }) => {
   await page.goto("/dev/preview/portal/order-items");
   await expect(page.getByTestId("order-document")).toBeVisible();
   await expect(page.getByTestId("items-table")).toHaveCount(1);
-  await expect(page.getByText("تحميل أمر العمل PDF")).toBeVisible();
+  await expect(page.getByText("تحميل العقد PDF")).toBeVisible();
+  await expect(page.getByTestId("order-document")).toContainText("عقد توريد وتركيب");
+  await expect(page.getByText(/أمر العمل|أمر عمل/)).toHaveCount(0);
 });
