@@ -408,7 +408,8 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
   let purchasesQ = supabase.from("purchases").select("id, number, contract_id, status, total, subtotal, vat, supplier_vat, invoice_date, recorded_at, vat_in_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let agreementsQ = supabase.from("subcontractor_agreements").select("id, contract_id").eq("organization_id", orgId);
   let pettyQ = supabase.from("petty_cash_entries").select("contract_id, amount").eq("organization_id", orgId).eq("kind", "expense").not("contract_id", "is", null);
-  let repairsQ = supabase.from("maintenance_requests").select("contract_id, cost").eq("organization_id", orgId).eq("covered", true).gt("cost", 0);
+  // repair cost is costs.view only (column not selectable by users) — read through the function
+  let repairsQ = supabase.rpc("maintenance_costs", { p_org: orgId }).eq("covered", true).gt("cost", 0);
   // expense lines of recorded project purchases (filtered in the database through the purchase)
   let expenseQ = supabase.from("purchase_lines").select("purchase_id, amount, purchases!inner(contract_id, status)").eq("organization_id", orgId).eq("kind", "expense").eq("purchases.status", "recorded").not("purchases.contract_id", "is", null);
   let rewardsQ = supabase.from("commission_payments").select("contract_id, amount").eq("organization_id", orgId);

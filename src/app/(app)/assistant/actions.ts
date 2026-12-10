@@ -36,7 +36,7 @@ export async function askFinanceAssistant(input: unknown): Promise<ActionResult<
     loadOwnerFinance(session, today),
     supabase.from("client_receipts").select("paid_on, amount").eq("organization_id", orgId).gte("paid_on", since),
     supabase.from("purchases").select("invoice_date, recorded_at, total").eq("organization_id", orgId).eq("status", "recorded").gte("created_at", since),
-    supabase.from("maintenance_requests").select("created_at, cost, covered").eq("organization_id", orgId).gte("created_at", since),
+    supabase.rpc("maintenance_costs", { p_org: orgId }).gte("created_at", since),
     // quotes and the client's answers (RLS: quotes.view — none without it)
     can(session, "quotes.view")
       ? supabase.from("quotes").select("number, status, created_at, client_decision, client_decided_at").eq("organization_id", orgId).gte("created_at", since)

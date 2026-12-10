@@ -48,7 +48,7 @@ describe("#2 maintenance closed or rejected by staff", () => {
       ...base, reply: "تم الكشف: التشقق من حركة المبنى", contract: "C-2026-001", client: "أبو فهد", client_phone: "966511112222", source: "client", status: "closed",
       assigned_to: null, covered: true, cost: 0, internal_note: null, client_confirmed_at: null, closed_at: "2026-11-22T09:00:00Z", closed_by: "u2", ...over,
     }],
-    warranties: [], members: [{ id: "u2", name: "سالم" }], canManage: true, orgName: "ملمس",
+    warranties: [], members: [{ id: "u2", name: "سالم" }], canManage: true, canSeeCost: true, orgName: "ملمس",
   });
   const waText = (html: string) => {
     const m = html.match(/href="https:\/\/wa\.me\/[^"?]*\?text=([^"]*)"/);

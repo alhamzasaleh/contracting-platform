@@ -68,6 +68,7 @@
   "roles": {
     "owner": "Owner",
     "supervisor": "Supervisor",
+    "field": "Field supervisor",
     "finance": "Finance",
     "viewer": "Viewer"
   },
@@ -453,6 +454,7 @@
     "quotes_manage": "Create & edit quotations",
     "projects_view": "View projects",
     "projects_manage": "Manage projects",
+    "projects_quantities": "Project quantities (no prices)",
     "schedule_view": "View schedule",
     "schedule_manage": "Manage schedule",
     "purchases_view": "View purchases",

@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   "quotes.manage",
   "projects.view",
   "projects.manage",
+  "projects.quantities",
   "schedule.view",
   "schedule.manage",
   "purchases.view",
@@ -37,7 +38,7 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-export const ROLES = ["owner", "supervisor", "finance", "viewer"] as const;
+export const ROLES = ["owner", "supervisor", "field", "finance", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
@@ -71,6 +72,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "audit.view",
     "hr.view",
   ],
+  /** «مشرف ميداني»: runs the site, never sees a price or an amount (owner, Dec 2026). */
+  field: ["projects.view", "projects.manage", "projects.quantities", "schedule.view", "purchases.view", "purchases.manage"],
   viewer: ["clients.view", "quotes.view", "projects.view", "schedule.view"],
 };
 
@@ -82,7 +85,7 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
   { key: "hr", permissions: ["hr.view", "hr.manage"] },
   {
     key: "operations",
-    permissions: ["projects.view", "projects.manage", "schedule.view", "schedule.manage"],
+    permissions: ["projects.view", "projects.manage", "projects.quantities", "schedule.view", "schedule.manage"],
   },
   {
     key: "finance",

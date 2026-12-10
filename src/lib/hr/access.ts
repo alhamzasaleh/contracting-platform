@@ -4,13 +4,13 @@
  */
 import { normalizeSaudiMobile } from "@/lib/validation/phone";
 
-export type InviteRole = "supervisor" | "finance" | "viewer";
+export type InviteRole = "supervisor" | "field" | "finance" | "viewer";
 type MemberRole = "owner" | InviteRole;
 
 /** The role suggested from the job title (the owner can change it in the dialog). */
 export function suggestRole(jobTitle: string | null | undefined, opts: { canInviteFinance?: boolean } = {}): InviteRole {
   const j = (jobTitle ?? "").toLowerCase();
-  if (/مشرف|supervisor/.test(j)) return "supervisor";
+  if (/مشرف|supervisor|foreman/.test(j)) return "field";
   if (/مالي|محاسب|finance|account/.test(j)) return opts.canInviteFinance === false ? "viewer" : "finance";
   return "viewer";
 }

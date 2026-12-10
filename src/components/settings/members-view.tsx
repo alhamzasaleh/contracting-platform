@@ -93,6 +93,7 @@ type Actions = {
 const ROLE_TONE: Record<Role, "primary" | "info" | "success" | "neutral"> = {
   owner: "primary",
   supervisor: "info",
+  field: "info",
   finance: "success",
   viewer: "neutral",
 };
@@ -214,7 +215,7 @@ export function MembersView({
                         value={m.role}
                         onValueChange={(role) => run(actions && (() => actions.update({ membershipId: m.id, role: role as Role })))}
                       >
-                        {(["owner", "supervisor", "finance", "viewer"] as Role[])
+                        {(["owner", "supervisor", "field", "finance", "viewer"] as Role[])
                           .filter((r) => isOwner || (r !== "owner" && r !== "finance"))
                           .map((r) => (
                             <DropdownMenuRadioItem key={r} value={r}>
@@ -392,7 +393,7 @@ function InviteForm({
   const failure = useFailureText();
 
   const match = employee ? null : matchEmployee(phoneText, employees);
-  const roles = (["supervisor", "finance", "viewer"] as const).filter((r) => isOwner || r !== "finance");
+  const roles = (["supervisor", "field", "finance", "viewer"] as const).filter((r) => isOwner || r !== "finance");
   const hint: Record<string, string> = {
     supervisor: t("settings.roleSupervisorHint"),
     finance: t("settings.roleFinanceHint"),

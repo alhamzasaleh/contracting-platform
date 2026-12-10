@@ -33,7 +33,7 @@ describe("staff pages show the linked employee's «name · job» from the loader
   it("maintenance: next to the assignee and in the assignee list", () => {
     const html = render(
       <MaintenanceView
-        data={{ canManage: true, warranties: [], members: [{ id: "u1", name: "صالح" }, { id: "u2", name: "محمد القحطاني · مشرف" }], requests: [{ id: "m", number: "MR-2026-001", contract: "C-2026-001", client: "أم خالد", client_phone: null, body: "تقشر", photos: [], source: "client", status: "in_progress", assigned_to: "u2", covered: true, cost: 0, reply: null, internal_note: null, created_at: new Date().toISOString(), resolved_at: null, client_confirmed_at: null }] }}
+        data={{ canManage: true, canSeeCost: true, warranties: [], members: [{ id: "u1", name: "صالح" }, { id: "u2", name: "محمد القحطاني · مشرف" }], requests: [{ id: "m", number: "MR-2026-001", contract: "C-2026-001", client: "أم خالد", client_phone: null, body: "تقشر", photos: [], source: "client", status: "in_progress", assigned_to: "u2", covered: true, cost: 0, reply: null, internal_note: null, created_at: new Date().toISOString(), resolved_at: null, client_confirmed_at: null }] }}
         focus="MR-2026-001"
         contract={null}
       />,
@@ -45,7 +45,7 @@ describe("staff pages show the linked employee's «name · job» from the loader
 describe("maintenance: a suspended member keeps his name (review #1)", () => {
   const html = render(
     <MaintenanceView
-      data={{ canManage: true, warranties: [], members: [{ id: "u1", name: "صالح" }], names: { u1: "صالح", u2: "محمد القحطاني · مشرف" }, requests: [{ id: "m", number: "MR-2026-001", contract: "C-2026-001", client: "أم خالد", client_phone: null, body: "تقشر", photos: [], source: "client", status: "rejected", assigned_to: "u2", covered: true, cost: 0, reply: null, internal_note: null, created_at: new Date().toISOString(), resolved_at: null, client_confirmed_at: null, closed_at: new Date().toISOString(), closed_by: "u2" }] }}
+      data={{ canManage: true, canSeeCost: true, warranties: [], members: [{ id: "u1", name: "صالح" }], names: { u1: "صالح", u2: "محمد القحطاني · مشرف" }, requests: [{ id: "m", number: "MR-2026-001", contract: "C-2026-001", client: "أم خالد", client_phone: null, body: "تقشر", photos: [], source: "client", status: "rejected", assigned_to: "u2", covered: true, cost: 0, reply: null, internal_note: null, created_at: new Date().toISOString(), resolved_at: null, client_confirmed_at: null, closed_at: new Date().toISOString(), closed_by: "u2" }] }}
       focus="MR-2026-001"
       contract={null}
     />,

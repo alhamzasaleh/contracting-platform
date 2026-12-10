@@ -73,7 +73,7 @@ describe("#23 maintenance closed by staff or the client", () => {
         ...base, contract: "C-2026-001", client: "أبو فهد", client_phone: null, source: "client", status: "closed", assigned_to: null, covered: true, cost: 0,
         internal_note: null, client_confirmed_at: null, closed_at: "2026-11-22T09:00:00Z", closed_by: "u2",
       }],
-      warranties: [], members: [{ id: "u2", name: "سالم" }], canManage: true,
+      warranties: [], members: [{ id: "u2", name: "سالم" }], canManage: true, canSeeCost: true,
     };
     const html = render(<MaintenanceView data={data} focus="MR-2026-004" />);
     expect(html).toContain("أغلقه سالم");

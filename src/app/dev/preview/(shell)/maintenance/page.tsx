@@ -8,6 +8,7 @@ const inDays = (d: number) => new Date(Date.now() + d * 864e5).toISOString().sli
 
 const DATA: MaintenancePageData = {
   canManage: true,
+  canSeeCost: true,
   members: [{ id: "u1", name: "صالح العتيبي" }, { id: "u2", name: "محمد القحطاني · مشرف" }],
   names: { u1: "صالح العتيبي", u2: "محمد القحطاني · مشرف" },
   requests: [

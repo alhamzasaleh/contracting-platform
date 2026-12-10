@@ -14,7 +14,7 @@ const inviteSchema = z
   .object({
     phone: saudiMobileSchema,
     full_name: z.string().trim().max(120).optional(),
-    role: z.enum(["supervisor", "finance", "viewer"]),
+    role: z.enum(["supervisor", "field", "finance", "viewer"]),
     /** the invitation is for this employee: the database links his record to the account on acceptance */
     employee_id: z.uuid().optional(),
   })
@@ -43,7 +43,7 @@ export async function inviteMember(input: z.input<typeof inviteSchema>): Promise
 const memberUpdateSchema = z
   .object({
     membershipId: z.uuid(),
-    role: z.enum(["owner", "supervisor", "finance", "viewer"]).optional(),
+    role: z.enum(["owner", "supervisor", "field", "finance", "viewer"]).optional(),
     status: z.enum(["active", "suspended"]).optional(),
     permissions: z.array(z.enum(PERMISSIONS)).optional(),
     project_scope: z.enum(["all", "assigned"]).optional(),

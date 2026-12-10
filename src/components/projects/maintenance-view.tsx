@@ -19,7 +19,7 @@ import type { ActionResult } from "@/lib/actions";
 import type { MaintenanceItem, MaintenancePageData } from "@/lib/data/maintenance";
 import { companyPaidRepairs } from "@/lib/finance";
 import type { MaintenanceStatus } from "@/lib/supabase/database.types";
-import { ltr } from "@/lib/utils";
+import { cn, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
@@ -40,7 +40,7 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
   const year = new Date().getFullYear().toString();
   // the numbers follow the ?contract= filter too
   // what the company pays (covered by the warranty); repairs charged to the client are not our cost
-  const cost = companyPaidRepairs(scoped.filter((r) => r.created_at.startsWith(year))).reduce((s, r) => s + r.cost, 0);
+  const cost = companyPaidRepairs(scoped.filter((r) => r.created_at.startsWith(year)).map((r) => ({ ...r, cost: r.cost ?? 0 }))).reduce((s, r) => s + r.cost, 0);
   const kpis = [
     { label: t("kOpen"), value: scoped.filter((r) => r.status === "open").length },
     { label: t("kProgress"), value: scoped.filter((r) => r.status === "in_progress").length },
@@ -49,17 +49,19 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
 
   return (
     <div className="grid gap-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={cn("grid gap-3", data.canSeeCost ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-3")}>
         {kpis.map((k) => (
           <div key={k.label} className="rounded-3xl border border-border bg-surface p-4">
             <p className="text-[13px] text-muted-foreground">{k.label}</p>
             <p className="mt-1 text-[26px] font-extrabold">{fmt.number(k.value)}</p>
           </div>
         ))}
-        <div className="rounded-3xl border border-border bg-surface p-4">
-          <p className="text-[13px] text-muted-foreground">{t("kCost", { year })}</p>
-          <p className="mt-1 text-[clamp(1rem,5vw,1.375rem)] font-extrabold break-words">{fmt.money(cost)}</p>
-        </div>
+        {data.canSeeCost && (
+          <div className="rounded-3xl border border-border bg-surface p-4">
+            <p className="text-[13px] text-muted-foreground">{t("kCost", { year })}</p>
+            <p className="mt-1 text-[clamp(1rem,5vw,1.375rem)] font-extrabold break-words">{fmt.money(cost)}</p>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -125,12 +127,13 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
   const { fmt } = useFormatter();
   const router = useRouter();
   const [edit, setEdit] = React.useState(open);
+  const canSeeCost = data.canSeeCost;
   const [v, setV] = React.useState({ status: r.status, assigned_to: r.assigned_to, covered: r.covered, cost: String(r.cost || ""), reply: r.reply ?? "", internal_note: r.internal_note ?? "" });
   const [pending, start] = React.useTransition();
   const save = () =>
     start(async () => {
       if (!actions) return void toast(tc("saved"));
-      const res = await settle(() => actions.update({ id: r.id, status: v.status, assigned_to: v.assigned_to, covered: v.covered, cost: Number(v.cost || 0), reply: v.reply || null, internal_note: v.internal_note || null }));
+      const res = await settle(() => actions.update({ id: r.id, status: v.status, assigned_to: v.assigned_to, ...(canSeeCost ? { covered: v.covered, cost: Number(v.cost || 0) } : {}), reply: v.reply || null, internal_note: v.internal_note || null }));
       if (res.ok) {
         toast.success(tc("saved"));
         setEdit(false);
@@ -159,7 +162,7 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
           <p className="text-[12px] text-muted-foreground">
             {fmt.dateTime(r.created_at)} · {t(r.source === "client" ? "fromClient" : "fromStaff")}
             {assignee && ` · ${t("assignedTo", { name: assignee })}`}
-            {r.cost > 0 && ` · ${fmt.money(r.cost)}${r.covered ? "" : ` (${t("charged")})`}`}
+            {r.cost != null && r.cost > 0 && ` · ${fmt.money(r.cost)}${r.covered ? "" : ` (${t("charged")})`}`}
           </p>
         </div>
         <span className="flex flex-wrap items-center gap-2">
@@ -216,13 +219,17 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
                 ))}
               </NativeSelect>
             </Field>
-            <Field id={`co-${r.id}`} label={t("cost")} hint={t("costHint")}>
-              <Input inputMode="decimal" value={v.cost} onChange={(e) => setV({ ...v, cost: e.target.value.replace(/[^\d.]/g, "") })} dir="ltr" />
-            </Field>
-            <label className="flex items-center justify-between gap-3 self-end rounded-2xl border border-border px-4 py-3 text-sm">
-              <span>{t("covered")}</span>
-              <Switch checked={v.covered} onCheckedChange={(c) => setV({ ...v, covered: c })} aria-label={t("covered")} />
-            </label>
+            {canSeeCost && (
+              <>
+                <Field id={`co-${r.id}`} label={t("cost")} hint={t("costHint")}>
+                  <Input inputMode="decimal" value={v.cost} onChange={(e) => setV({ ...v, cost: e.target.value.replace(/[^\d.]/g, "") })} dir="ltr" />
+                </Field>
+                <label className="flex items-center justify-between gap-3 self-end rounded-2xl border border-border px-4 py-3 text-sm">
+                  <span>{t("covered")}</span>
+                  <Switch checked={v.covered} onCheckedChange={(c) => setV({ ...v, covered: c })} aria-label={t("covered")} />
+                </label>
+              </>
+            )}
             <Field id={`re-${r.id}`} label={t("reply")} hint={t("replyHint")} className="sm:col-span-2">
               <Textarea rows={2} maxLength={1000} value={v.reply} onChange={(e) => setV({ ...v, reply: e.target.value })} />
             </Field>

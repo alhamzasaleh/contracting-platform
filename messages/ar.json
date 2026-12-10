@@ -68,6 +68,7 @@
   "roles": {
     "owner": "المالك",
     "supervisor": "مشرف",
+    "field": "مشرف ميداني",
     "finance": "مالية",
     "viewer": "مشاهد"
   },
@@ -453,6 +454,7 @@
     "quotes_manage": "إنشاء وتعديل العروض",
     "projects_view": "عرض المشاريع",
     "projects_manage": "إدارة المشاريع",
+    "projects_quantities": "كميات المشروع (بدون أسعار)",
     "schedule_view": "عرض الجدول",
     "schedule_manage": "إدارة الجدول",
     "purchases_view": "عرض المشتريات",

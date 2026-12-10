@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 export type MaintenanceItem = {
   /** project = the project's name */
   id: string; number: string; contract: string; project?: string | null; client: string; client_phone: string | null; body: string; photos: string[]; source: "client" | "staff";
-  status: MaintenanceStatus; assigned_to: string | null; covered: boolean; cost: number; reply: string | null; internal_note: string | null;
+  status: MaintenanceStatus; assigned_to: string | null; covered: boolean; cost: number | null; reply: string | null; internal_note: string | null;
   created_at: string; resolved_at: string | null; client_confirmed_at: string | null;
   /** closed / rejected: when, and by which staff member (null = the client confirmed) */
   closed_at?: string | null; closed_by?: string | null;
@@ -23,23 +23,29 @@ export type MaintenancePageData = {
   /** names of every member (a suspended assignee / closer keeps his name) */
   names?: Record<string, string>;
   canManage: boolean;
+  /** repair cost and «covered by the warranty» (costs.view) */
+  canSeeCost: boolean;
   /** signs the ready WhatsApp messages */
   orgName?: string;
 };
+
+/** every column but `cost` (costs.view only — read through maintenance_costs) */
+const MAINTENANCE_COLUMNS =
+  "id, organization_id, number, contract_id, body, photos, source, status, assigned_to, covered, reply, internal_note, resolved_at, closed_at, client_confirmed_at, created_at, created_by, updated_at, closed_by";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 
 export async function loadMaintenance(session: SessionContext): Promise<MaintenancePageData> {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const rowsP = once(supabase.from("maintenance_requests").select("*").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(300));
+  const rowsP = once(supabase.from("maintenance_requests").select(MAINTENANCE_COLUMNS).eq("organization_id", orgId).order("created_at", { ascending: false }).limit(300));
   const membershipsP = once(supabase.from("memberships").select("user_id, status").eq("organization_id", orgId));
   // chained onto the requests (their contracts → clients, photo links) and the members (names): ~3 round trips in all
   const contractsP = rowsP.then(({ data }) => {
     const contractIds = [...new Set((data ?? []).map((r) => r.contract_id))];
     return contractIds.length ? rows(supabase.from("contracts").select("id, number, client_id, title").in("id", contractIds)) : [];
   });
-  const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }] = await Promise.all([
+  const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }, costRows] = await Promise.all([
     rowsP,
     supabase.rpc("contract_warranties", { p_org: orgId }).then(async (r) => {
       // the project's name next to the client (one client, several projects)
@@ -61,7 +67,9 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     // every member's name (linked employees: «name · job», projects.view — no hr data)
     membershipsP.then(({ data }) => loadStaffNames(supabase, orgId, (data ?? []).map((m) => m.user_id))),
     membershipsP,
+    can(session, "costs.view") ? rows(supabase.rpc("maintenance_costs", { p_org: orgId })) : [],
   ]);
+  const repairCost = new Map(costRows.map((c) => [c.id, c.cost]));
   const list = list0 ?? [];
   const contract = new Map(contracts.map((c) => [c.id, c]));
   const client = new Map(clients.map((c) => [c.id, c]));
@@ -75,7 +83,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
       return {
         id: r.id, number: r.number, contract: c?.number ?? "—", project: c?.title ?? null, client: cl?.name ?? "—", client_phone: cl?.phone ?? null, body: r.body,
         photos: r.photos.map((p) => url.get(p)).filter((u): u is string => !!u), source: r.source, status: r.status, assigned_to: r.assigned_to,
-        covered: r.covered, cost: Number(r.cost), reply: r.reply, internal_note: r.internal_note, created_at: r.created_at, resolved_at: r.resolved_at, client_confirmed_at: r.client_confirmed_at,
+        covered: r.covered, cost: repairCost.has(r.id) ? Number(repairCost.get(r.id)) : null, reply: r.reply, internal_note: r.internal_note, created_at: r.created_at, resolved_at: r.resolved_at, client_confirmed_at: r.client_confirmed_at,
         closed_at: r.closed_at, closed_by: r.closed_by,
       };
     }),
@@ -86,6 +94,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     members: (memberships ?? []).filter((m) => m.status === "active").map((m) => ({ id: m.user_id, name: staff.get(m.user_id) ?? "—" })),
     names: Object.fromEntries(staff),
     canManage: can(session, "projects.manage"),
+    canSeeCost: can(session, "costs.view"),
     orgName: session.organization.name,
   };
 }

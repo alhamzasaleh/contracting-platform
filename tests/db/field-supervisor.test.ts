@@ -1,0 +1,147 @@
+import { createHash, randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
+
+/**
+ * Field supervisor «مشرف ميداني» (owner, Dec 2026): runs the site — stages, visits, maintenance,
+ * purchases for his projects, quantities without prices — and never reads a selling price, a contract
+ * value, a payment, a subcontractor's money or a repair's cost.
+ */
+let owner: string, field: string, scoped: string, sup: string;
+let org: string, client: string, contract: { id: string; number: string }, draftContract: string;
+const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
+const VIEW = JSON.stringify({ method: "unit", service: "gypsum", discountPercent: 0, vatPercent: 15, subtotal: 5000, discount: 0,
+  workTypes: [{ workType: "ceilings", area: 100, pricePerM2: 50, total: 5000 }] });
+
+async function makeContract(accept: boolean) {
+  const token = "tok_" + randomBytes(24).toString("hex");
+  const made = await as({ userId: owner }, async (q) => {
+    const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
+    await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total, vat_percent) values ($1,$2,1,'{}','{}',$3::jsonb,5000,5750,15)", [org, quote, VIEW]);
+    await q("select public.issue_quote($1, null)", [quote]);
+    const c = (await q<{ id: string; number: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date,10,5750,'sent') returning id, number", [org, quote, client])).rows[0];
+    await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'الدفعة',100,5750,'custom')", [org, c.id]);
+    await q("insert into public.client_portal_links (organization_id, contract_id, token_hash, expires_at) values ($1,$2,$3, now() + interval '60 days')", [org, c.id, hash(token)]);
+    return c;
+  });
+  if (accept) await as("service_role", (q) => q("select public.portal_accept($1,$2,'محمد',null,'1.1.1.1','x')", [made.number, token]));
+  return made;
+}
+
+beforeAll(async () => {
+  await resetDatabase();
+  owner = await createUser("966500009001");
+  field = await createUser("966500009002");
+  scoped = await createUser("966500009003");
+  sup = await createUser("966500009004");
+  org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org F') as id")).rows[0].id);
+  await as({ userId: owner }, async (q) => {
+    await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'field'),($1,$3,'field'),($1,$4,'supervisor')", [org, field, scoped, sup]);
+    await q("update public.memberships set project_scope = 'assigned' where organization_id = $1 and user_id = $2", [org, scoped]);
+    client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number, city) values ($1,'عميل ميداني','966511119999','1000000008','الرياض') returning id", [org])).rows[0].id;
+  });
+  contract = await makeContract(true);
+  draftContract = (await makeContract(false)).id;
+  await asAdmin(async (q) => {
+    const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول جبس') returning id", [org])).rows[0].id;
+    const ag = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule) values ($1,$2,$3,'أسقف',  'per_m2', 12, 100, 'weekly') returning id", [org, sub, contract.id])).rows[0].id;
+    await q("insert into public.subcontractor_work (organization_id, agreement_id, quantity_m2, amount) values ($1,$2,40,480)", [org, ag]);
+    await q("insert into public.addenda (organization_id, contract_id, title, description, amount, vat, total, extra_days, status) values ($1,$2,'إضافة','أعمال إضافية',1000,150,1150,3,'sent')", [org, contract.id]);
+    await q("insert into public.maintenance_requests (organization_id, contract_id, body, covered, cost) values ($1,$2,'تشقق في السقف',true,300)", [org, contract.id]);
+  });
+});
+afterAll(closePool);
+
+describe("field supervisor role", () => {
+  it("has its own permissions and can be invited", async () => {
+    const perms = await as({ userId: field }, async (q) => (await q<{ p: string[] }>("select private.member_permissions($1, auth.uid()) as p", [org])).rows[0].p);
+    expect([...perms].sort()).toEqual(["projects.manage", "projects.quantities", "projects.view", "purchases.manage", "purchases.view", "schedule.view"]);
+    await as({ userId: owner }, (q) => q("insert into public.member_invitations (organization_id, phone, role) values ($1,'966500009099','field')", [org]));
+  });
+
+  it("can't read contracts, quotes, payments or invoices directly", async () => {
+    await as({ userId: field }, async (q) => {
+      for (const t of ["contracts", "quotes", "quote_versions", "quote_version_costs", "contract_payments", "invoices", "client_receipts", "addenda", "contract_measurements", "subcontractor_agreements", "subcontractor_work", "subcontractor_payments"]) {
+        expect((await q(`select 1 from public.${t}`)).rowCount, t).toBe(0);
+      }
+    });
+  });
+
+  it("lists accepted projects through project_contracts, without the value", async () => {
+    const rows = await as({ userId: field }, async (q) => (await q<Record<string, unknown>>("select * from public.project_contracts($1)", [org])).rows);
+    expect(rows.map((r) => r.id)).toEqual([contract.id]);
+    expect(rows[0]).not.toHaveProperty("total");
+    expect(rows[0].client_name).toBe("عميل ميداني");
+    expect(rows[0].client_phone).toBe("966511119999");
+    expect(rows[0].client_number).toBeNull(); // no clients.view → no link to the client's file
+    // a supervisor with quotes.view sees the draft too
+    const all = await as({ userId: sup }, async (q) => (await q<{ id: string }>("select id from public.project_contracts($1)", [org])).rows.map((r) => r.id));
+    expect(all).toEqual(expect.arrayContaining([contract.id, draftContract]));
+  });
+
+  it("sees only his assigned projects when scoped", async () => {
+    const before = await as({ userId: scoped }, async (q) => (await q("select 1 from public.project_contracts($1)", [org])).rowCount);
+    expect(before).toBe(0);
+    await as({ userId: owner }, (q) => q("insert into public.project_members (organization_id, contract_id, user_id) values ($1,$2,$3)", [org, contract.id, scoped]));
+    const after = await as({ userId: scoped }, async (q) => (await q("select 1 from public.project_contracts($1)", [org])).rowCount);
+    expect(after).toBe(1);
+  });
+
+  it("reads quantities without prices, never for a draft", async () => {
+    const qty = await as({ userId: field }, async (q) => (await q<{ r: Record<string, unknown> }>("select public.project_quantities($1) as r", [contract.id])).rows[0].r);
+    expect(JSON.stringify(qty)).not.toMatch(/price|cost|total/i);
+    await expectDenied(as({ userId: field }, (q) => q("select public.project_quantities($1)", [draftContract])), /not allowed/);
+  });
+
+  it("sees addenda, subcontractors and measurements without money", async () => {
+    await as({ userId: field }, async (q) => {
+      const ad = (await q<Record<string, unknown>>("select * from public.project_addenda_field($1)", [contract.id])).rows;
+      expect(ad).toHaveLength(1);
+      expect(ad[0]).not.toHaveProperty("total");
+      const subs = (await q<Record<string, unknown>>("select * from public.project_subcontractors_field($1)", [contract.id])).rows;
+      expect(subs[0]).toMatchObject({ name: "مقاول جبس", scope: "أسقف" });
+      expect(Number(subs[0].done_m2)).toBe(40);
+      expect(subs[0]).not.toHaveProperty("rate");
+      expect(subs[0]).not.toHaveProperty("amount");
+    });
+  });
+
+  it("can't create or send a measurement sheet (it carries prices), nor read its basis", async () => {
+    await expectDenied(as({ userId: field }, (q) => q("insert into public.contract_measurements (organization_id, contract_id, lines) values ($1,$2,'[{\"work_type\":\"ceilings\",\"measured_area\":101}]'::jsonb)", [org, contract.id])));
+    await expectDenied(as({ userId: field }, (q) => q("select public.measurement_basis($1)", [contract.id])), /not allowed/);
+  });
+
+  it("handles maintenance but never reads or sets its cost", async () => {
+    await expectDenied(as({ userId: field }, (q) => q("select cost from public.maintenance_requests")), /permission denied/);
+    await as({ userId: field }, async (q) => {
+      const r = (await q<{ id: string; covered: boolean }>("select id, covered from public.maintenance_requests")).rows;
+      expect(r).toHaveLength(1);
+      expect((await q("select * from public.maintenance_costs($1)", [org])).rowCount).toBe(0);
+    });
+    const id = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.maintenance_requests limit 1")).rows[0].id);
+    await as({ userId: field }, (q) => q("update public.maintenance_requests set status = 'in_progress', reply = 'نجي بكرة' where id = $1", [id]));
+    await expectDenied(as({ userId: field }, (q) => q("update public.maintenance_requests set cost = 50 where id = $1", [id])));
+    await expectDenied(as({ userId: field }, (q) => q("update public.maintenance_requests set covered = false where id = $1", [id])), /costs\.view/);
+    // a new request by the field supervisor: allowed without cost / covered
+    await as({ userId: field }, (q) => q("insert into public.maintenance_requests (organization_id, contract_id, body) values ($1,$2,'دهان متقشر')", [org, contract.id]));
+    const costs = await as({ userId: owner }, async (q) => (await q<{ cost: string | null }>("select cost from public.maintenance_costs($1) order by created_at", [org])).rows);
+    expect(costs.map((c) => (c.cost == null ? null : Number(c.cost)))).toEqual([300, 0]);
+  });
+
+  it("can't issue a subcontractor's page link", async () => {
+    const sub = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.subcontractors limit 1")).rows[0].id);
+    await expectDenied(as({ userId: field }, (q) => q("select public.issue_subcontractor_link($1, $2, now() + interval '1 year')", [sub, hash("x")])));
+  });
+
+  it("isn't told about money in notifications", async () => {
+    await asAdmin(async (q) => {
+      await q("select private.notify($1, 'purchases.manage', 'agreement_review', '{}'::jsonb, '/purchases/subcontractors', 'test:ar', $2)", [org, contract.id]);
+      await q("select private.notify($1, 'projects.manage', 'measurement_waiting', '{}'::jsonb, '/projects/x', 'test:mw', $2)", [org, contract.id]);
+    });
+    const kinds = await as({ userId: field }, async (q) => (await q<{ kind: string }>("select kind from public.notifications where user_id = auth.uid()")).rows.map((r) => r.kind));
+    expect(kinds).not.toContain("agreement_review");
+    expect(kinds).not.toContain("measurement_waiting");
+    const supKinds = await as({ userId: sup }, async (q) => (await q<{ kind: string }>("select kind from public.notifications where user_id = auth.uid()")).rows.map((r) => r.kind));
+    expect(supKinds).toEqual(expect.arrayContaining(["agreement_review", "measurement_waiting"]));
+  });
+});

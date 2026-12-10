@@ -58,7 +58,7 @@ export type MembershipRow = Timestamps & {
   id: string;
   organization_id: string;
   user_id: string;
-  role: "owner" | "supervisor" | "finance" | "viewer";
+  role: "owner" | "supervisor" | "field" | "finance" | "viewer";
   status: "active" | "suspended";
   permission_overrides: { grant?: string[]; deny?: string[] };
   project_scope: "all" | "assigned";
@@ -72,7 +72,7 @@ export type InvitationRow = Timestamps & {
   organization_id: string;
   phone: string;
   full_name: string | null;
-  role: "supervisor" | "finance" | "viewer";
+  role: "supervisor" | "field" | "finance" | "viewer";
   expires_at: string;
   accepted_at: string | null;
   accepted_by: string | null;
@@ -1120,6 +1120,12 @@ export type Database = {
       project_stage_sync: { Args: { p_contract: string }; Returns: { template: string[]; differs: boolean; started: boolean; lost_payments: { seq: number; label: string; due_event: string }[] } | null };
       resync_project_stages: { Args: { p_contract: string }; Returns: number };
       survey_contracts: { Args: { p_survey: string }; Returns: { number: string; status: string }[] };
+      maintenance_costs: { Args: { p_org: string }; Returns: { id: string; contract_id: string; created_at: string; covered: boolean; cost: number }[] };
+      project_contracts: { Args: { p_org: string; p_number?: string | null }; Returns: { id: string; number: string; status: ContractStatus; client_id: string; client_number: string | null; client_name: string; client_phone: string | null; client_city: string | null; client_district: string | null; client_location_url: string | null; service: string; project_type: string; start_date: string | null; duration_days: number | null; warranty_months: number; accepted_at: string | null; created_at: string; title: string | null; site_city: string | null; site_district: string | null }[] };
+      project_quantities: { Args: { p_contract: string }; Returns: { quote_number: string; version: number; created_at: string; options: unknown; framing: unknown; items: unknown[]; needs: unknown[] } | null };
+      project_measurements_field: { Args: { p_contract: string }; Returns: { id: string; number: string; status: string; lines: { work_type: string; agreed_area: number; measured_area: number }[]; sent_at: string | null; client_decided_at: string | null; client_note: string | null; created_at: string }[] };
+      project_addenda_field: { Args: { p_contract: string }; Returns: { id: string; number: string; title: string; description: string; extra_days: number; status: string; accepted_at: string | null }[] };
+      project_subcontractors_field: { Args: { p_contract: string }; Returns: { agreement_id: string; subcontractor_id: string; subcontractor_number: string; name: string; scope: string; basis: "lump" | "per_m2"; quantity_m2: number | null; done_m2: number; done_percent: number; status: "active" | "closed" }[] };
       project_site_list: { Args: { p_org: string }; Returns: { contract_id: string; latitude: number | null; longitude: number | null; own: boolean; source: "project" | "survey" | "client" | null; city: string | null; district: string | null }[] };
       auth_phone_allowed: { Args: { p_phone: string }; Returns: boolean };
       check_rate_limit: { Args: { p_key: string; p_max: number; p_window_seconds: number }; Returns: boolean };

@@ -14,8 +14,9 @@ const updateSchema = z
     id: z.uuid(),
     status: z.enum(["open", "in_progress", "resolved", "closed", "rejected"]),
     assigned_to: z.uuid().nullable(),
-    covered: z.boolean(),
-    cost: z.number().min(0).max(1_000_000),
+    // who pays and the cost: costs.view only (the database refuses them otherwise)
+    covered: z.boolean().optional(),
+    cost: z.number().min(0).max(1_000_000).optional(),
     reply: z.string().trim().max(1000).nullable(),
     internal_note: z.string().trim().max(2000).nullable(),
   })
@@ -28,6 +29,7 @@ export async function updateMaintenance(input: unknown): Promise<ActionResult> {
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const { id, ...v } = parsed.data;
+  if ((v.covered !== undefined || v.cost !== undefined) && !can(session, "costs.view")) return { ok: false, error: "noAccess" };
   const supabase = await createClient();
   const { error } = await supabase
     .from("maintenance_requests")

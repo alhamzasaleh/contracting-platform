@@ -3,9 +3,9 @@ import { employeeAccess, inviteError, matchEmployee, staffName, staffNames, sugg
 
 describe("suggestRole: from the job title, editable in the dialog", () => {
   it("supervisor / finance / everything else → viewer", () => {
-    expect(suggestRole("مشرف")).toBe("supervisor");
-    expect(suggestRole("مشرف موقع")).toBe("supervisor");
-    expect(suggestRole("Site supervisor")).toBe("supervisor");
+    expect(suggestRole("مشرف")).toBe("field");
+    expect(suggestRole("مشرف موقع")).toBe("field");
+    expect(suggestRole("Site supervisor")).toBe("field");
     expect(suggestRole("محاسب")).toBe("finance");
     expect(suggestRole("مالية")).toBe("finance");
     expect(suggestRole("Finance officer")).toBe("finance");
