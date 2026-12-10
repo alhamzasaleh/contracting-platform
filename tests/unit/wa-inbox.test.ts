@@ -123,7 +123,7 @@ describe("only clients' messages are copied into the inbox", () => {
   it("salaries, iqama reminders, partners' rewards and subcontractors' payments stay out", async () => {
     const { keptInInbox } = await import("@/lib/whatsapp/templates");
     for (const n of ["lc_salary_paid", "lc_document_expiry", "lcp_partner_paid", "lcp_partner_reward_due", "lcp_partner_account", "lcp_sub_paid", "lcp_sub_agreement", "lcp_sub_account", "lcp_staff_update"] as const) expect(keptInInbox(n), n).toBe(false);
-    for (const n of ["lcp_receipt", "lcp_payment_due", "lcp_quote_link", "lcp_stage_done", "lcp_maintenance_done"] as const) expect(keptInInbox(n), n).toBe(true);
+    for (const n of ["lcp_receipt", "lcp_payment_due", "lcp_quote_link", "lcp_stage_done", "lcp_maintenance_done", "lcp_project_follow", "lcp_handover_final"] as const) expect(keptInInbox(n), n).toBe(true);
   });
 });
 

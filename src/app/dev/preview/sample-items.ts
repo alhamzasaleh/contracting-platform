@@ -45,7 +45,7 @@ export const SAMPLE_ITEMS_EDITOR: ItemsEditorData = {
 
 export const SAMPLE_ITEMS_QUOTE: QuoteDetail = {
   ...SAMPLE_QUOTE,
-  quote: { ...SAMPLE_QUOTE.quote, id: "q9", number: "Q-2026-011", service: "items", status: "issued", version: 1, valid_until: "2027-12-31" },
+  quote: { ...SAMPLE_QUOTE.quote, title: "كاميرات فيلا الملقا", id: "q9", number: "Q-2026-011", service: "items", status: "issued", version: 1, valid_until: "2027-12-31" },
   current: { version: 1, clientView: view, notes: null, estimated: false, created_at: "2026-12-09T09:00:00Z", quantities: SAMPLE_QUOTE.current!.quantities },
   versions: [{ version: 1, total: outcome.total, created_at: "2026-12-09T09:00:00Z", brands: [] }],
   internal: {
@@ -58,6 +58,7 @@ export const SAMPLE_ITEMS_QUOTE: QuoteDetail = {
 
 export const SAMPLE_ITEMS_QUOTE_STAGE: PortalQuoteData = {
   ...SAMPLE_QUOTE_STAGE,
+  project: "كاميرات فيلا الملقا",
   options: [],
   quote: { ...SAMPLE_QUOTE_STAGE.quote, number: "Q-2026-011", service: "items", version: 1, total: outcome.total, client_view: view, notes: null, warranty_months: 12 },
 };
@@ -65,6 +66,7 @@ export const SAMPLE_ITEMS_QUOTE_STAGE: PortalQuoteData = {
 /** after the client accepted: the order (no contract) with its stages and payments */
 export const SAMPLE_ITEMS_ORDER: PortalData = {
   ...SAMPLE_PORTAL,
+  project: "كاميرات فيلا الملقا",
   contract: { ...SAMPLE_PORTAL.contract, number: "C-2026-012", service: "items", status: "accepted", total: outcome.total, start_date: "2026-12-10", duration_days: 3, warranty_months: 12, accepted_at: "2026-12-09T18:40:00Z", accepted_name: SAMPLE_PORTAL.client.name },
   quote: { ...SAMPLE_PORTAL.quote, number: "Q-2026-011", version: 1, client_view: view, notes: null },
   payments: [

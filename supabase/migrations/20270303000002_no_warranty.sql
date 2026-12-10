@@ -2,7 +2,7 @@
 -- don't mention the warranty at all»). Non-destructive: functions only.
 --
 -- * there is no warranty end → no maintenance requests from the client page, no «warranty
---   ending» reminder, the handover message carries no warranty end (template lc_handover_final
+--   ending» reminder, the handover message carries no warranty end (template lcp_handover_final
 --   names none), and `contract_warranties` gives it a null warranty end (the maintenance page leaves it out);
 -- * the client page still needs an end: 90 days after the final handover (his invoices,
 --   receipts and certificate), and before handover the planned end + 30 days + 90 days.
@@ -119,7 +119,7 @@ declare
 begin
   if new.status = 'confirmed' and old.status is distinct from 'confirmed' then
     if new.is_final then
-      -- without a warranty the message (template lc_handover_final) names none
+      -- without a warranty the message (template lcp_handover_final) names none
       v_end := private.warranty_end(new.contract_id);
       perform private.message_client(new.contract_id, 'handover_done',
         jsonb_build_object('warranty_end', v_end), 'handover:' || new.contract_id);

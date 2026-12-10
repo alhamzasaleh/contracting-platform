@@ -55,6 +55,7 @@ describe("clientTemplate", () => {
     expect(WA_TEMPLATES.lcp_handover_final.body).not.toContain("ضمان");
     expect(WA_TEMPLATES.lcp_project_follow.body).not.toContain("ضمان");
     expect(clientTemplate("handover_done", { name: "محمد", contract: "C-2026-001", warranty_end: "2027-06-06" })!.name).toBe("lcp_handover_done");
+    expect(clientTemplate("handover_done", { name: "محمد", contract: "C-2026-001", project_title: "كاميرات فيلا الملقا", warranty_end: null })!.values).toEqual(["محمد", "كاميرات فيلا الملقا"]);
   });
   it("an unknown kind sends nothing", () => expect(clientTemplate("nope", {})).toBeNull());
   // owner, Dec 2026: «they don't know our numbering» — the project's name, never C- / Q- / MS- / AD-
@@ -112,5 +113,15 @@ describe("the owner's ready WhatsApp texts name the project", () => {
     }
     expect(waProjectName(" مجلس السهلي ", "C-2026-001")).toBe("مجلس السهلي");
     expect(waProjectName(null, "C-2026-001")).toContain("C-2026-001");
+  });
+});
+
+describe("the contract's link template (no warranty → names none)", async () => {
+  const { contractLinkTemplate } = await import("@/lib/portal-flow");
+  it("picks by status and warranty", () => {
+    expect(contractLinkTemplate("sent", 6)).toBe("lcp_contract_link");
+    expect(contractLinkTemplate("accepted", 6)).toBe("lcp_project_page");
+    expect(contractLinkTemplate("accepted", 0)).toBe("lcp_project_follow");
+    expect(contractLinkTemplate("accepted", null)).toBe("lcp_project_follow");
   });
 });

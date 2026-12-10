@@ -52,6 +52,12 @@ export type PortalWaKey = "quoteLink" | "quoteSameLink" | "contractLink" | "cont
  * The WhatsApp text (messages → wa) for each stage. The link's token is shown once and never
  * stored, so without a freshly issued address the text points to the link already in the chat.
  */
+/** The automatic WhatsApp template for a contract's client-page link: a project without a warranty names none. */
+export function contractLinkTemplate(status: string, warrantyMonths: number | null | undefined): "lcp_contract_link" | "lcp_project_page" | "lcp_project_follow" {
+  if (status !== "accepted") return "lcp_contract_link";
+  return (warrantyMonths ?? 0) > 0 ? "lcp_project_page" : "lcp_project_follow";
+}
+
 export function portalWaKey(stage: "quote" | "contract" | "project", hasUrl: boolean): PortalWaKey {
   return `${stage}${hasUrl ? "Link" : "SameLink"}` as PortalWaKey;
 }

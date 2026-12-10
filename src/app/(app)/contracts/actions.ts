@@ -10,7 +10,8 @@ import { z } from "zod";
 import { runBackground } from "@/lib/background";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
-import { hasWarranty, linkExpiry, percentSum, portalLinkState, scheduleSaveError } from "@/lib/contracts";
+import { linkExpiry, percentSum, portalLinkState, scheduleSaveError } from "@/lib/contracts";
+import { contractLinkTemplate } from "@/lib/portal-flow";
 import { loadWarrantyDates } from "@/lib/data/contracts";
 import { effectiveVatPercent } from "@/lib/costing";
 import { paymentRecordError, paymentRequestError } from "@/lib/finance";
@@ -157,7 +158,7 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   // a new page link: the contract to sign, or (accepted) the project's page
   // a contract without a warranty gets the project-page template that never names one (owner, Dec 2026)
-  const template = c.status !== "accepted" ? "lcp_contract_link" : hasWarranty(c.warranty_months) ? "lcp_project_page" : "lcp_project_follow";
+  const template = contractLinkTemplate(c.status, c.warranty_months);
   const autoSent = await autoWhatsApp(session, cl?.phone, template, [cl?.name ?? "", waProject({ project_title: c.title, project_service: c.service, contract: c.number })], { suffix: `${c.number}/${token}`, tokenHash }, c.id);
   return done({ url: `${base}/p/${c.number}/${token}`, autoSent });
 }
