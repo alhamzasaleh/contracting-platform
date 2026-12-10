@@ -43,7 +43,7 @@ export function MeasurementTable({ m }: { m: Pick<Measurement, "lines" | "diff_s
   const t = useTranslations("measure");
   const { fmt } = useFormatter();
   const name = useWorkTypeName();
-  const signed = (v: number, money = false) => `${v > 0 ? "+" : ""}${money ? fmt.money(v) : fmt.number(v, 2)}`;
+  const signed = (v: number, money = false) => money ? fmt.signedMoney(v) : `${v > 0 ? "+" : ""}${fmt.number(v, 2)}`;
   return (
     <div className="grid gap-2">
       {/* scrolls sideways on a phone; on paper it sits inside the page (no negative margin) */}

@@ -184,7 +184,7 @@ export function ProjectFile({
     ) : null;
 
   return (
-    <div className="grid gap-5 pb-24 md:pb-0 [&>*]:min-w-0 [&_[id]]:scroll-mt-32" data-testid="project-file">
+    <div data-project-file className="grid gap-5 pb-24 md:pb-0 [&>*]:min-w-0 [&_[id]]:scroll-mt-32" data-testid="project-file">
       {/* header: where it stands, one next step, documents and the rest */}
       <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

@@ -1,5 +1,10 @@
 import { intlLocale, type Locale, type Numerals } from "@/i18n/config";
 
+/** Wraps the first figure (with its sign) of a formatted amount in a left-to-right isolate (LRI … PDI). */
+function isolateFigure(s: string, sign = ""): string {
+  return s.replace(/\u200e?([-+\u2212]?)([0-9\u0660-\u0669][0-9\u0660-\u0669.,\u066b\u066c]*)/, (_, own: string, digits: string) => `\u2066${sign || own}${digits}\u2069`);
+}
+
 /** Formatting helpers that honour the user's numerals choice (٠١٢ or 012). */
 export function createFormatter(locale: Locale, numerals: Numerals) {
   const tag = intlLocale(locale, numerals);
@@ -15,8 +20,18 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
   return {
     number: (n: number, digits = 0) =>
       nf(`n${digits}`, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n),
-    money: (n: number) =>
-      nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n),
+    // a sign stays on its own number in Arabic: the figure is isolated left-to-right (Sara, Dec 2026 — «-190.00 ر.س.»
+    // showed as «190.00 - ر.س.»); English is untouched
+    money: (n: number) => {
+      const s = nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+      return n < 0 && locale === "ar" ? isolateFigure(s) : s;
+    },
+    /** an amount that is a difference: «+450.00» / «-190.00», the sign always shown and kept on the figure */
+    signedMoney: (n: number) => {
+      const s = nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n));
+      const sign = n > 0.004 ? "+" : n < -0.004 ? "-" : "";
+      return locale === "ar" ? isolateFigure(s, sign) : `${sign}${s}`;
+    },
     compactMoney: (n: number) =>
       nf("csar", { style: "currency", currency: "SAR", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(n),
     percent: (ratio: number, digits = 1) =>

@@ -1,6 +1,6 @@
 "use client";
 import { readPlanRequest } from "@/lib/client/plan-read";
-import { ArrowLeft, Copy, Hammer, PaintBucket, PaintRoller, Pencil, Plus, Ruler, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Hammer, PaintBucket, PaintRoller, Pencil, Plus, Ruler } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -9,7 +9,8 @@ import { SurveySiteCard, type ReadMapLink, type ReadPlace } from "@/components/c
 import { SurveyFacadeImport, useFacadeName } from "@/components/clients/survey-facade-import";
 import { facadeArea, facadesTotal, type Facade } from "@/lib/survey/facade";
 import { useFormatter } from "@/components/formatter-provider";
-import { FormDialog, NumberInput, str, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
+import { DeleteButton, FormDialog, NumberInput, str, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
+import { IconButton } from "@/components/ui/icon-action";
 import { DocNo } from "@/components/doc-no";
 import { Pills } from "./pills";
 import { SurveyAiDraft } from "./survey-ai-draft";
@@ -340,21 +341,20 @@ export function SurveyView({
                       {r.unit_label && <span className="ms-2 text-[12px] font-normal text-muted-foreground">{r.unit_label}</span>}
                     </p>
                     <p className="font-latin text-[13px] text-muted-foreground" dir="ltr">
-                      {fmt.number(r.length_m, 2)} × {fmt.number(r.width_m, 2)} × {fmt.number(r.height_m, 2)} m
+                      {fmt.number(r.length_m, 2)} × {fmt.number(r.width_m, 2)} × {fmt.number(r.height_m, 2)} {unitText("m")}
                     </p>
                     {isShaped(r) && <p className="text-[12px] text-muted-foreground" data-testid="room-shaped">{shapeSummary(r)}</p>}
                   </div>
                   {canManage && (
-                    <div className="flex">
-                      <Button variant="ghost" size="icon-sm" aria-label={t("editRoom")} onClick={() => setRoom(r)}>
+                    // 44 px on touch, apart from each other; deleting asks first (Sara, Dec 2026: one tap removed a room)
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <IconButton label={t("editRoom")} onClick={() => setRoom(r)}>
                         <Pencil />
-                      </Button>
-                      <Button variant="ghost" size="icon-sm" aria-label={t("duplicateRoom")} onClick={() => setRoom({ ...r, id: undefined, name: `${r.name} 2` })}>
+                      </IconButton>
+                      <IconButton label={t("duplicateRoom")} onClick={() => setRoom({ ...r, id: undefined, name: `${r.name} 2` })}>
                         <Copy />
-                      </Button>
-                      <Button variant="ghost" size="icon-sm" aria-label={t("deleteRoom")} onClick={() => run(actions && (() => actions.deleteRoom({ id: r.id })))}>
-                        <Trash2 />
-                      </Button>
+                      </IconButton>
+                      <DeleteButton pending={pending} onConfirm={() => run(actions && (() => actions.deleteRoom({ id: r.id })))} />
                     </div>
                   )}
                 </div>

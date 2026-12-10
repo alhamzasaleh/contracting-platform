@@ -664,7 +664,7 @@ function MeasurementSummary({ detail, base, refund, inFile = false }: {
               <Badge tone={MEASURE_TONE[x.status]}>{t(`st_${x.status}`)}</Badge>
             </span>
             <span className="flex flex-wrap items-center gap-2">
-              <span className="font-latin tabular-nums">{`${x.diff_total > 0 ? "+" : ""}${fmt.money(x.diff_total)}`}</span>
+              <span className="font-latin tabular-nums">{fmt.signedMoney(x.diff_total)}</span>
               {x.status === "approved" && x.credit_amount > 0 && !x.refunded_at && detail.canFinance && x.id && (
                 <Button size="sm" variant="secondary" onClick={() => setRefunding({ id: x.id!, number: x.number, credit_amount: x.credit_amount })}>
                   <Wallet /> {t("recordRefund")}
