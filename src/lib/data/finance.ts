@@ -8,7 +8,7 @@ import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
 import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
 import { cashPosition, moveHref, type CashMove, type CashSide } from "@/lib/finance/cash";
@@ -36,7 +36,7 @@ export type PaymentRow = {
   client_phone?: string | null;
 };
 export type ProfitRow = {
-  id: string; number: string; client: string; service: ServiceKind; revenue: number; estimatedCost: number | null; actualCost: number;
+  id: string; number: string; client: string; service: QuoteService; revenue: number; estimatedCost: number | null; actualCost: number;
   expected: number | null; actual: number; expectedMargin: number | null; actualMargin: number | null; losing: boolean; progress: number; month: string;
 };
 export type ApprovalRow = { id: string; kind: string; entity: string; entity_id: string; details: Record<string, unknown>; created_at: string; link: string | null };

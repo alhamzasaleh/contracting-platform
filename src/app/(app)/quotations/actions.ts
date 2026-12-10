@@ -185,7 +185,8 @@ export async function issueQuote(input: unknown): Promise<ActionResult> {
   const { data: rows } = await supabase.from("quote_versions").select("version, selection, quantities").eq("quote_id", quote.id).in("version", versions);
   if ((rows ?? []).length !== versions.length) return { ok: false, error: "invalid" };
   const { ctx, canSeeCrewCost } = await loadPricingContext(session);
-  for (const version of rows ?? []) {
+  // an items quote was priced from its own lines when saved (frozen problems = 0; the database refuses otherwise)
+  for (const version of quote.service === "items" ? [] : rows ?? []) {
     const sel = version.selection as unknown as Selection;
     const outcome = priceSelection(sel, version.quantities as never, ctx);
     if (issueBlockers(outcome.problems, sel, canSeeCrewCost).length) return { ok: false, error: "notReady" };
@@ -254,8 +255,8 @@ export async function setQuoteOptions(input: unknown): Promise<ActionResult> {
   const { quote_id, options } = parsed.data;
   const orgId = session.organization.id;
   const supabase = await createClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, status, current_version").eq("id", quote_id).eq("organization_id", orgId).maybeSingle();
-  if (!q) return { ok: false, error: "invalid" };
+  const { data: q } = await supabase.from("quotes").select("id, number, status, current_version, service").eq("id", quote_id).eq("organization_id", orgId).maybeSingle();
+  if (!q || q.service === "items") return { ok: false, error: "invalid" };
   if (q.status === "accepted") return { ok: false, error: "quoteLocked" };
   const { data: contract } = await supabase.from("contracts").select("id, status").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle();
   if (contract) return { ok: false, error: contract.status === "sent" ? "quoteContractSent" : "quoteLocked" };

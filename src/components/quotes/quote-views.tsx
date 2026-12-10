@@ -33,6 +33,7 @@ import { useBuyText } from "./buy-text";
 import { itemParts, needsFromLines } from "@/lib/quotes/materials";
 import { QuoteDocument, type DocOrg } from "./quote-document";
 import { QuoteOptionsPanel } from "./quote-options";
+import { ItemsCostTable, type ItemCostLine } from "@/components/items/items-cost";
 import { DeleteRecord } from "@/components/forms/delete-record";
 import { quoteDeleteBlock } from "@/lib/deletion";
 import type { PastStats } from "@/lib/pricing/history";
@@ -292,7 +293,9 @@ export function QuoteView({
   const open = approvals.filter((a) => a.status === "pending" && (a.details.version as number) === quote.version);
   const rejected = approvals.filter((a) => a.status === "rejected" && (a.details.version as number) === quote.version);
   const buyText = useBuyText();
-  const needOf = React.useMemo(() => new Map(needsFromLines(internal?.lines ?? []).map((x) => [x.key, x])), [internal]);
+  // a service priced by items (cameras, network…): no contract, no materials list, its own cost lines
+  const items = quote.service === "items";
+  const needOf = React.useMemo(() => new Map(items ? [] : needsFromLines(internal?.lines ?? []).map((x) => [x.key, x])), [internal, items]);
 
   return (
     <div className="grid gap-6">
@@ -315,12 +318,13 @@ export function QuoteView({
         <div className="flex flex-wrap gap-2">
           {detail.contract ? (
             <Button asChild size="sm">
-              <Link href={`${base}/contracts/${detail.contract.number}`}>
-                <FileSignature /> {t("openContract", { number: detail.contract.number })}
+              <Link href={`${base}/contracts/${detail.contract.number}`} data-testid="open-contract">
+                <FileSignature /> {items ? t("openOrder", { number: detail.contract.number }) : t("openContract", { number: detail.contract.number })}
               </Link>
             </Button>
           ) : (
             detail.canManage &&
+            !items &&
             quote.status === "issued" && (
               <Button asChild size="sm" variant={detail.clientDecision?.decision === "accepted" ? "primary" : "secondary"}>
                 <Link href={`${base}/contracts/new?quote=${quote.number}`}>
@@ -343,7 +347,7 @@ export function QuoteView({
               </Link>
             </Button>
           )}
-          {current && (
+          {current && !items && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/print/quotations/${quote.number}/materials`} target="_blank">
                 <ClipboardList /> {t("materialsTable")}
@@ -376,7 +380,7 @@ export function QuoteView({
       </section>
 
       <ClientDecisionCard detail={detail} />
-      {detail.canManage && quote.status === "issued" && !detail.contract && detail.link?.active && detail.clientDecision?.decision !== "accepted" && (
+      {detail.canManage && !items && quote.status === "issued" && !detail.contract && detail.link?.active && detail.clientDecision?.decision !== "accepted" && (
         <p className="flex items-start gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]" data-testid="contract-without-acceptance">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" /> {t("contractWithoutAcceptance")}
         </p>
@@ -492,7 +496,7 @@ export function QuoteView({
             </section>
           )}
           {internal?.suppliers && <SupplierComparisonCard data={internal.suppliers} compact supplierLinks={internal.supplierLinks} base={base} />}
-          <QuoteOptionsPanel detail={detail} save={actions?.options} preview={!actions} />
+          {!items && <QuoteOptionsPanel detail={detail} save={actions?.options} preview={!actions} />}
           <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4">
             <p className="text-[14px] font-bold">{t("versions")}</p>
             <ul className="grid gap-1 text-[13px]">
@@ -509,7 +513,8 @@ export function QuoteView({
           </section>
         </aside>
       </div>
-      {internal && (
+      {internal && items && <ItemsCostTable lines={internal.lines as unknown as ItemCostLine[]} />}
+      {internal && !items && (
         <details className="rounded-2xl border border-border bg-surface p-4">
           <summary className="cursor-pointer text-[14px] font-bold">{t("pricedLines")}</summary>
           <div className="mt-3">
@@ -584,7 +589,7 @@ function QuoteClientPage({
       <p className="flex items-center gap-2 text-[15px] font-bold">
         <Link2 className="size-5" /> {t("clientPageTitle")}
       </p>
-      <p className="text-[13px] text-muted-foreground">{t("sendToClientHint")}</p>
+      <p className="text-[13px] text-muted-foreground">{detail.quote.service === "items" ? t("sendToClientHintItems") : t("sendToClientHint")}</p>
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
       {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
       {!issued && !answered && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}

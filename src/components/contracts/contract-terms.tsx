@@ -5,8 +5,10 @@ import { useTranslations } from "next-intl";
 import { formatIban } from "@/lib/validation/iban";
 import { IbanQr } from "@/components/documents/iban-qr";
 import { useFormatter } from "@/components/formatter-provider";
-import { IncludedList, workItemLabel } from "@/components/quotes/quote-document";
-import type { ServiceKind } from "@/lib/pricing";
+import { IncludedList, QuoteHead, workItemLabel } from "@/components/quotes/quote-document";
+import { ItemsBody, ItemsTerms, useItemsServiceName } from "@/components/items/items-document";
+import { isItemsView, type ItemsClientView } from "@/lib/items";
+import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
 import { paymentDue } from "@/lib/contracts";
 import { stagePeriod } from "@/lib/execution";
@@ -17,7 +19,7 @@ export type ContractTermsData = {
   number: string;
   /** contract date (created) */
   date: string;
-  service: ServiceKind;
+  service: QuoteService;
   project_type: "full" | "labour" | "supply";
   start_date: string;
   duration_days: number;
@@ -62,11 +64,14 @@ export type ContractClient = {
 const localPhone = (p: string | null) => (p ? (p.startsWith("966") ? `0${p.slice(3)}` : p) : null);
 
 /** When a payment falls due, in the contract's words (event → «عند استلام مرحلة …»; «أخرى» → its own wording). */
-export function usePaymentDue() {
+export function usePaymentDue(service?: string | null) {
   const t = useTranslations("contract");
+  const ti = useTranslations("items");
+  // an items order has no contract: its first payment falls due on accepting the quote
+  const items = service === "items";
   return (p: { label: string; due_event?: string | null }) => {
     const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"));
-    const dueText = d.event ? t(`due_${d.event}`) : d.text;
+    const dueText = d.event ? (items && d.event === "signing" ? ti("due_signing") : t(`due_${d.event}`)) : d.text;
     // one line for lists and messages: «الأولى — عند استلام مرحلة …», or just when it's due
     return { ...d, dueText, line: (d.name && dueText ? `${d.name} — ${dueText}` : (dueText ?? p.label)) as string };
   };
@@ -75,19 +80,67 @@ export function usePaymentDue() {
 /** One contract title for one or several services (owner: «عقد أعمال دهانات خارجية» / «عقد أعمال تشطيبات»). */
 export function useContractWork() {
   const t = useTranslations("contract");
-  return (services: ServiceKind[]) => (services.length === 1 ? t(`work_${services[0]}`) : t("work_finishing"));
+  return (services: QuoteService[]) => (services.length === 1 ? t(`work_${services[0]}`) : t("work_finishing"));
 }
 
 /**
  * The contract (app, client page, print): parties, preamble, numbered clauses
  * with the scope of works, specifications, value, payments and legal terms.
  */
-export function ContractTerms({ data, org, client, terms, project }: { data: ContractTermsData; org: ContractOrg; client: ContractClient; terms?: ContractTermsConfig | null; /** the project's name (the quote's / survey's title) */ project?: string | null }) {
+type ContractTermsProps = { data: ContractTermsData; org: ContractOrg; client: ContractClient; terms?: ContractTermsConfig | null; /** the project's name (the quote's / survey's title) */ project?: string | null };
+
+/**
+ * The contract — or, for an items service, the order: no contract text (owner, Dec 2026); the
+ * quote the client accepted, with its items, terms and his acceptance.
+ */
+export function ContractTerms(props: ContractTermsProps) {
+  const v = props.data.view as unknown;
+  return props.data.service === "items" && isItemsView(v) ? <OrderDocument {...props} view={v} /> : <AreaContractTerms {...props} />;
+}
+
+function OrderDocument({ data, org, client, project, view }: ContractTermsProps & { view: ItemsClientView }) {
+  const ti = useTranslations("items");
+  const { fmt } = useFormatter();
+  const serviceName = useItemsServiceName();
+  const end = new Date(`${data.start_date}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + data.duration_days);
+  return (
+    <Paper>
+      <article className="min-w-0 quote-doc mx-auto grid max-w-[820px] gap-6 rounded-3xl border border-border bg-white text-[14px] text-basalt print:max-w-none print:rounded-none print:border-0 print:p-0 p-10" data-testid="order-document">
+        <QuoteHead
+          org={{ ...org, logoUrl: null }}
+          title={ti("orderTitle")}
+          number={data.number}
+          sub={ti("orderFrom", { quote: data.quoteNumber })}
+          date={data.accepted?.at ?? data.date}
+          validUntil={null}
+          client={client}
+          project={project}
+          service={serviceName(view)}
+        />
+        <dl className="grid grid-cols-3 gap-3 rounded-2xl border border-sand p-3 text-[13px]">
+          <div><dt className="text-doc-muted">{ti("orderStart")}</dt><dd className="font-latin">{fmt.date(data.start_date)}</dd></div>
+          <div><dt className="text-doc-muted">{ti("orderEnd")}</dt><dd className="font-latin">{fmt.date(end.toISOString().slice(0, 10))}</dd></div>
+          <div><dt className="text-doc-muted">{ti("orderWarranty")}</dt><dd>{ti("months", { n: data.warranty_months })}</dd></div>
+        </dl>
+        <ItemsBody view={view} />
+        <ItemsTerms view={view} accepted notes={null} />
+        {data.accepted && (
+          <p className="rounded-2xl bg-primary/10 px-3 py-2 text-[13px] text-primary" data-testid="order-accepted">
+            {ti("orderAcceptedBy", { name: data.accepted.name, date: fmt.dateTime(data.accepted.at) })}
+          </p>
+        )}
+      </article>
+    </Paper>
+  );
+}
+
+function AreaContractTerms({ data, org, client, terms, project }: ContractTermsProps) {
   const unitText = useUnitText();
   const sep = useListSep();
   const t = useTranslations("contract");
   const td = useTranslations("doc");
-  const dueOf = usePaymentDue();
+  const dueOf = usePaymentDue(data.service);
   const { fmt } = useFormatter();
   const work = useContractWork()([data.service]);
   const end = new Date(`${data.start_date}T00:00:00Z`);

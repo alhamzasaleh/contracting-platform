@@ -24,7 +24,8 @@ const AUTHENTICATED_DEFINER = [
 // policies and invoker triggers call them as the user. Each answers only about the caller's own
 // organizations (membership filter, or auth.uid()-based). Adding one here means you checked that.
 const AUTHENTICATED_PRIVATE_DEFINER = [
-  "agreement_contract", "can_access_contract", "contract_site", "has_permission", "is_member", "is_owner", "member_permissions",
+  "agreement_contract", "can_access_contract", "contract_site", "has_permission", "is_member", "is_owner",
+        "items_service_ok", "member_permissions",
   "purchase_contract", "quote_has_open_approvals", "quote_status", "quote_version_total", "shares_organization",
   "stage_deadline_for",
 ];

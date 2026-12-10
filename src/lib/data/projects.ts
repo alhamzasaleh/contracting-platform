@@ -14,12 +14,12 @@ import { loadStaffNames } from "@/lib/data/staff";
 import { loadMeasurements } from "@/lib/data/measurements";
 import { measurementTotals, type MeasureBasis, type Measurement } from "@/lib/measurements";
 import { readPendingPins } from "@/lib/geo-pins";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 import type { StageStatus } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
 export type ProjectListItem = {
-  id: string; number: string; client: string; service: ServiceKind; start_date: string; duration_days: number;
+  id: string; number: string; client: string; service: QuoteService; start_date: string; duration_days: number;
   /** the project's name (the survey's title) */
   title?: string | null;
   progress: number; stage: string | null; stageStatus: StageStatus | null; lastVisit: string | null; newNotes: number; done: boolean;
@@ -93,7 +93,7 @@ export type StageView = {
 };
 export type ProjectDetail = {
   /** title = the project's name (the survey's title) */
-  contract: { id: string; number: string; service: ServiceKind; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null };
+  contract: { id: string; number: string; service: QuoteService; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null };
   client: { number?: string; name: string; phone: string | null; city: string | null; district: string | null; location_url: string | null };
   /** where the project is: its own pin (siteOwn), else the client's; null = not set */
   site?: LatLng | null;

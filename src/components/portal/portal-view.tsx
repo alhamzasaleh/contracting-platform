@@ -1,4 +1,6 @@
 "use client";
+import { useItemsServiceName } from "@/components/items/items-document";
+import { isItemsView } from "@/lib/items";
 import { PortalReadOnly, usePortalReadOnly } from "@/components/portal/read-only";
 import { opensProjectList, projectsListHref } from "@/lib/client-page-shared";
 import { Rights } from "@/components/rights";
@@ -173,20 +175,21 @@ export function PortalView({
       } else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "chooseOption" ? t("errChooseOption") : r.error === "idRequired" ? t("errIdRequired") : r.error === "invalid" ? t("errInvalid") : t("errGeneric")));
     });
 
+  const itemsName = useItemsServiceName();
   const readOnly = !!data.shared;
   const tr = useTranslations("portal");
   return (
     <PortalReadOnly.Provider value={readOnly}>
     <div className="min-h-dvh bg-background">
-      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("intro", { service: tp(`kind_${c.service}`) })} number={c.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
+      <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t(c.service === "items" ? "introOrder" : "intro", { service: (isItemsView(quoteView) ? itemsName(quoteView) : tp(`kind_${c.service}`)) })} number={c.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
 
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
-        <PortalTimeline current={current} />
+        <PortalTimeline current={current} items={c.service === "items"} />
         {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
 
 
         <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3" data-testid="portal-headline">
-          <Kpi label={head.changed ? t("totalNow") : t("total")} value={fmt.money(head.value)} strong />
+          <Kpi label={head.changed ? t("totalNow") : c.service === "items" ? t("totalOrder") : t("total")} value={fmt.money(head.value)} strong />
           <Kpi label={t("start")} value={fmt.date(c.start_date)} />
           <Kpi label={t("delivery")} value={fmt.date(head.delivery)} />
           {(head.changed || head.extraDays > 0) && (
@@ -287,7 +290,7 @@ export function PortalView({
         />
 
         <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/contract`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
-          <Download className="size-4" /> {t("contractPdf")}
+          <Download className="size-4" /> {c.service === "items" ? t("orderPdf") : t("contractPdf")}
         </a>
         <ContractTerms
           project={data.project}
@@ -300,7 +303,8 @@ export function PortalView({
             payments, accepted: c.accepted_at ? { at: c.accepted_at, name: c.accepted_name ?? "" } : null,
           }}
         />
-        <QuoteDocument
+        {/* an items order already lists the accepted quote's items: no annex */}
+        {c.service !== "items" && <QuoteDocument
           org={{ name: org.name, legal_name: org.legal_name, cr_number: org.cr_number, vat_number: org.vat_number, phone: org.phone, city: org.city, logoUrl }}
           number={data.quote.number}
           version={shown?.version ?? data.quote.version}
@@ -311,7 +315,7 @@ export function PortalView({
           notes={shown ? shown.notes : data.quote.notes}
           warrantyMonths={c.warranty_months}
           project={data.project}
-        />
+        />}
         {awaitingAccept && !readOnly && (
           <div id="accept" className="grid scroll-mt-4 gap-6">
 
@@ -386,22 +390,29 @@ export function PortalHero({ org, logoUrl, clientName, intro, number, project, b
 }
 
 /** Quote → contract → accepted → work → handover → warranty, with the current step highlighted. */
-export function PortalTimeline({ current }: { current: number }) {
+/**
+ * The project's steps. An items service (cameras, network…) has no contract: the client's
+ * acceptance of the quote is the agreement — the «العقد» step is left out (`current` stays an
+ * index into the full list).
+ */
+export function PortalTimeline({ current, items = false }: { current: number; items?: boolean }) {
   const t = useTranslations("portal");
+  const steps = items ? STEPS.filter((s) => s !== "contract") : STEPS;
+  const at = items && current >= 1 ? current - 1 : current;
   return (
     <section className="rounded-3xl border border-border bg-surface p-5 shadow-sm">
-      <ol className="grid grid-cols-3 gap-y-4 sm:grid-cols-6">
-        {STEPS.map((s, i) => (
+      <ol className={cn("grid grid-cols-3 gap-y-4", items ? "sm:grid-cols-5" : "sm:grid-cols-6")}>
+        {steps.map((s, i) => (
           <li key={s} className="flex flex-col items-center gap-1.5 text-center">
             <span
               className={cn(
                 "flex size-9 items-center justify-center rounded-full border-2 text-[13px] font-bold",
-                i < current ? "border-clay bg-clay text-gypsum" : i === current ? "border-clay text-primary" : "border-border text-subtle-foreground",
+                i < at ? "border-clay bg-clay text-gypsum" : i === at ? "border-clay text-primary" : "border-border text-subtle-foreground",
               )}
             >
-              {i < current ? <Check className="size-4" /> : i + 1}
+              {i < at ? <Check className="size-4" /> : i + 1}
             </span>
-            <span className={cn("text-[12px]", i <= current ? "font-bold" : "text-muted-foreground")}>{t(`step_${s}`)}</span>
+            <span className={cn("text-[12px]", i <= at ? "font-bold" : "text-muted-foreground")}>{t(`step_${s}`)}</span>
           </li>
         ))}
       </ol>

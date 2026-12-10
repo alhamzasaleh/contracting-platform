@@ -128,6 +128,26 @@ export type ServiceRow = OrgRow & Upd & {
   sort_order: number;
   /** shown on the company website (Settings → Company) */
   show_on_site?: boolean;
+  /** area = the pricing engine (gypsum / paint); items = a list of items with their cost (cameras, network…) */
+  pricing?: "area" | "items";
+  /** the subcontractor who supplies and installs an items service */
+  subcontractor_id?: string | null;
+  /** an items service's usual duration (days) and warranty (months) */
+  order_days?: number | null;
+  warranty_months?: number | null;
+};
+
+/** an item of a service priced by items: our cost per unit before VAT (costs.view) */
+export type ServiceItemRow = OrgRow & Upd & {
+  service_id: string;
+  name: string;
+  model: string | null;
+  brand: string | null;
+  unit: "pcs" | "m" | "m2" | "set" | "lump";
+  cost: number;
+  notes: string | null;
+  is_active: boolean;
+  sort_order: number;
 };
 
 export type ServiceStageRow = OrgRow & Upd & {
@@ -509,7 +529,9 @@ export type QuoteRow = OrgRow & Upd & {
   options?: QuoteOption[] | null;
   client_id: string;
   survey_id: string | null;
-  service: "gypsum" | "interior" | "exterior";
+  /** items = a service priced by items (service_id names it) */
+  service: "gypsum" | "interior" | "exterior" | "items";
+  service_id?: string | null;
   title: string | null;
   status: QuoteStatus;
   current_version: number;
@@ -600,7 +622,8 @@ export type ContractRow = OrgRow & Upd & {
   quote_id: string;
   quote_version: number;
   client_id: string;
-  service: "gypsum" | "interior" | "exterior";
+  /** items = an order opened by the client's acceptance of an items quote (no contract text) */
+  service: "gypsum" | "interior" | "exterior" | "items";
   project_type: "full" | "labour" | "supply";
   start_date: string;
   duration_days: number;
@@ -1013,6 +1036,7 @@ export type Database = {
       audit_log: Table<AuditRow>;
       pricing_settings: Table<PricingSettingsRow>;
       services: Table<ServiceRow>;
+      service_items: Table<ServiceItemRow, Pick<ServiceItemRow, "organization_id" | "service_id" | "name" | "cost"> & Partial<ServiceItemRow>>;
       service_stages: Table<ServiceStageRow>;
       spec_templates: Table<SpecTemplateRow>;
       materials: Table<MaterialRow>;

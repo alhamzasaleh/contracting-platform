@@ -405,11 +405,13 @@ export function ContractView({
             </Button>
           )}
           {/* every status: the contract's version quantities; bought columns once accepted */}
-          <Button asChild variant="secondary" size="sm">
-            <Link href={`${base}/print/contracts/${c.number}/materials`} target="_blank">
-              <ClipboardList /> {t("materialsTable")}
-            </Link>
-          </Button>
+          {c.service !== "items" && (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}/print/contracts/${c.number}/materials`} target="_blank">
+                <ClipboardList /> {t("materialsTable")}
+              </Link>
+            </Button>
+          )}
           {c.service === "gypsum" && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/print/contracts/${c.number}/framing`} target="_blank">
@@ -462,7 +464,7 @@ export function ContractView({
       {c.status === "accepted" && (
         <section className="grid gap-1 rounded-3xl border border-success/40 bg-success-soft/40 p-5 text-[14px]">
           <p className="flex items-center gap-2 font-bold text-success">
-            <Check className="size-5" /> {t("acceptedTitle")}
+            <Check className="size-5" /> {c.service === "items" ? t("acceptedTitleItems") : t("acceptedTitle")}
           </p>
           <p>{t("acceptedBy", { name: c.accepted_name ?? "", date: c.accepted_at ? fmt.dateTime(c.accepted_at) : "" })}</p>
           <p className="text-[12px] text-muted-foreground">
@@ -597,7 +599,7 @@ export function ContractView({
           payments: detail.payments, accepted: c.accepted_at ? { at: c.accepted_at, name: c.accepted_name ?? "" } : null,
         }}
       />
-      {detail.quote.view && (
+      {detail.quote.view && c.service !== "items" && (
         <QuoteDocument
           org={org}
           number={detail.quote.number}
@@ -695,7 +697,7 @@ function ContractPayments({ detail, request, record, recordProof, transfer, orgN
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
-  const dueOf = usePaymentDue();
+  const dueOf = usePaymentDue(detail.contract.service);
   // each payment says when it falls due, as in the contract (settlement / additional-work rows keep their own name)
   const lineOf = (p: { label: string; kind?: string; due_event?: string | null }) => (p.kind === "measurement" ? p.label : dueOf(p).line);
   const c = detail.contract;
@@ -779,7 +781,7 @@ function ContractPayments({ detail, request, record, recordProof, transfer, orgN
 /** Ready messages from the owner's own WhatsApp: payment requests, receipts, addenda awaiting acceptance. */
 function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; orgName: string; hasBank: boolean }) {
   const t = useTranslations("wa");
-  const dueOf = usePaymentDue();
+  const dueOf = usePaymentDue(detail.contract.service);
   const { fmt } = useFormatter();
   const { contract: c, client } = detail;
   if (!client.phone) return null;

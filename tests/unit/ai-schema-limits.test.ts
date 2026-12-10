@@ -13,6 +13,7 @@ import { facadeDraftSchema } from "@/lib/survey/facade";
 import { planDraftSchema } from "@/lib/survey/plan";
 import { surveyDraftSchema } from "@/lib/survey/ai-draft";
 import { transferReadSchema } from "@/lib/transfers";
+import { itemsQuoteWire } from "@/lib/items/read";
 
 /**
  * The API compiles a structured-output schema into a grammar and refuses it (400) above
@@ -30,6 +31,7 @@ const SENT: Record<string, unknown> = {
   planDraftSchema,
   surveyDraftSchema,
   transferReadSchema,
+  itemsQuoteWire,
 };
 
 type Json = { [k: string]: unknown };

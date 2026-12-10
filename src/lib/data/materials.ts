@@ -63,7 +63,7 @@ export async function loadQuoteMaterials(session: SessionContext, number: string
     supabase.from("clients").select("name, phone, city").eq("id", q.client_id).maybeSingle(),
     supabase.from("quote_versions").select("id, version, created_at").eq("quote_id", q.id).eq("version", q.current_version).maybeSingle(),
   ]);
-  if (!v) notFound();
+  if (!v || q.service === "items") notFound();
   const src = await source(supabase, v.id, prices);
   return {
     kind: "quote", number: q.number, quoteNumber: q.number, version: v.version, option: optionLabel(q.options, v.version), date: v.created_at,

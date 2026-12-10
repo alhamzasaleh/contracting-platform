@@ -29,6 +29,11 @@ export type ServiceSummary = {
   recipeLines: number;
   costPerUnit: number | null; // null when costs are hidden
   missingPrices: number;
+  /** area = the pricing engine; items = a list of items (cameras, network…) */
+  pricing?: "area" | "items";
+  subcontractor_id?: string | null;
+  order_days?: number | null;
+  warranty_months?: number | null;
 };
 
 export type ServiceInput = {
@@ -39,6 +44,10 @@ export type ServiceInput = {
   unit: "m2" | "m" | "piece" | "lump";
   waste_percent: string;
   is_active: boolean;
+  pricing?: "area" | "items";
+  subcontractor_id?: string | null;
+  order_days?: string;
+  warranty_months?: string;
 };
 
 export type ServicesActions = {
@@ -140,17 +149,21 @@ export function ServiceDialog({
   service,
   onSave,
   basePath = "",
+  subcontractors = [],
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   service?: ServiceSummary;
   onSave?: (i: ServiceInput) => Promise<ActionResult<{ code: string }>>;
   basePath?: string;
+  /** who can supply and install an items service (purchases.view) */
+  subcontractors?: { id: string; name: string }[];
 }) {
   const t = useTranslations();
   const router = useRouter();
   const { run, pending, fieldText } = useActionRunner();
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [pricing, setPricing] = React.useState<"area" | "items">(service?.pricing ?? "area");
 
   const submit = (fd: FormData) => {
     const input: ServiceInput = {
@@ -161,6 +174,10 @@ export function ServiceDialog({
       unit: str(fd, "unit") as ServiceInput["unit"],
       waste_percent: str(fd, "waste_percent"),
       is_active: bool(fd, "is_active"),
+      pricing,
+      ...(pricing === "items"
+        ? { subcontractor_id: str(fd, "subcontractor_id") || null, order_days: str(fd, "order_days"), warranty_months: str(fd, "warranty_months") }
+        : {}),
     };
     run(onSave && (() => onSave(input)), {
       onFieldErrors: setErrors,
@@ -186,6 +203,32 @@ export function ServiceDialog({
       <Field id="svc-name-en" label={t("catalogue.nameEn")} optional={t("common.optional")}>
         <Input name="name_en" defaultValue={service?.name_en ?? ""} dir="ltr" className="font-latin rtl:text-right" />
       </Field>
+      <Field id="svc-pricing" label={t("catalogue.pricingKind")} hint={t(`catalogue.pricingKindHint_${pricing}`)}>
+        <NativeSelect value={pricing} onChange={(e) => setPricing(e.target.value as "area" | "items")} data-testid="svc-pricing">
+          <option value="area">{t("catalogue.pricing_area")}</option>
+          <option value="items">{t("catalogue.pricing_items")}</option>
+        </NativeSelect>
+      </Field>
+      {pricing === "items" && (
+        <>
+          <Field id="svc-sub" label={t("catalogue.itemsSub")} optional={t("common.optional")} hint={t("catalogue.itemsSubHint")}>
+            <NativeSelect name="subcontractor_id" defaultValue={service?.subcontractor_id ?? ""}>
+              <option value="">{t("catalogue.itemsSubNone")}</option>
+              {subcontractors.map((x) => (
+                <option key={x.id} value={x.id}>{x.name}</option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <div className="field-row grid gap-4 sm:grid-cols-2">
+            <Field id="svc-days" label={t("catalogue.itemsDays")} optional={t("common.optional")} error={fieldText(errors.order_days)}>
+              <NumberInput name="order_days" defaultValue={service?.order_days ?? ""} suffix={t("items.daysUnit")} />
+            </Field>
+            <Field id="svc-warranty" label={t("catalogue.itemsWarranty")} optional={t("common.optional")} error={fieldText(errors.warranty_months)}>
+              <NumberInput name="warranty_months" defaultValue={service?.warranty_months ?? ""} suffix={t("items.monthsUnit")} />
+            </Field>
+          </div>
+        </>
+      )}
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id="svc-unit" label={t("catalogue.unit")}>
           <NativeSelect name="unit" defaultValue={service?.unit ?? "m2"}>

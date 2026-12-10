@@ -53,10 +53,13 @@ export async function addTemplateExtra(input: unknown): Promise<ActionResult<{ p
   const orgId = session.organization.id;
   const { data: c } = await supabase.from("contracts").select("service, quote_id, quote_version").eq("organization_id", orgId).eq("id", x.contract_id).maybeSingle();
   if (!c) return { ok: false, error: "notFound" };
+  // an items order has no pricing template (its items are on the service)
+  if (c.service === "items") return { ok: false, error: "invalid" };
+  const service = c.service;
   const [catalogue, { data: version }, { data: row, error: rowErr }, { data: bought, error: boughtErr }] = await Promise.all([
     loadEngineData(session),
     supabase.from("quote_versions").select("client_view").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle(),
-    supabase.from("pricing_templates").select("data").eq("organization_id", orgId).eq("service", c.service).maybeSingle(),
+    supabase.from("pricing_templates").select("data").eq("organization_id", orgId).eq("service", service).maybeSingle(),
     // what the project already bought of it (recorded purchases, through the stock item's product)
     supabase
       .from("purchase_lines")
@@ -70,7 +73,7 @@ export async function addTemplateExtra(input: unknown): Promise<ActionResult<{ p
   if (rowErr || boughtErr) return { ok: false, error: "error" };
   const product = catalogue.products.find((p) => p.id === x.product_id);
   if (!product?.lineId) return { ok: false, error: "extraNoProduct" };
-  if (product.role && stepRoles(c.service).has(product.role)) return { ok: false, error: "extraIsStep" };
+  if (product.role && stepRoles(service).has(product.role)) return { ok: false, error: "extraIsStep" };
   const area = ((version?.client_view as { workTypes?: { area?: number }[] } | null)?.workTypes ?? []).reduce((s, w) => s + Number(w.area ?? 0), 0);
   const sizes = product.packs.map((k) => k.size);
   let units = extraUnits({ quantity: x.quantity, unit: x.unit, packs: sizes, productUnit: product.unit });
@@ -80,14 +83,14 @@ export async function addTemplateExtra(input: unknown): Promise<ActionResult<{ p
   }
   const perM2 = units != null && area > 0 ? Math.round((units / area) * 10000) / 10000 : null;
   if (perM2 == null || perM2 <= 0 || perM2 > 100) return { ok: false, error: "extraNoRate" };
-  const base = defaultSelection(c.service, catalogue, (row?.data as Partial<Selection> | null) ?? null);
+  const base = defaultSelection(service, catalogue, (row?.data as Partial<Selection> | null) ?? null);
   const before = base.extras?.find((e) => e.productId === product.id)?.perM2 ?? null;
   const extras = [...(base.extras ?? []).filter((e) => e.productId !== product.id), { productId: product.id, perM2 }];
   const sel = selectionSchema.safeParse({ ...base, extras });
   if (!sel.success) return { ok: false, error: "invalid" };
   const { error } = await supabase
     .from("pricing_templates")
-    .upsert({ organization_id: orgId, service: c.service, data: sel.data }, { onConflict: "organization_id,service" });
+    .upsert({ organization_id: orgId, service, data: sel.data }, { onConflict: "organization_id,service" });
   if (error) {
     console.error("[pricing] template extra failed", { code: error.code });
     return { ok: false, error: error.code === "42501" ? "noAccess" : "error" };

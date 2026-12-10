@@ -3,7 +3,7 @@
  * Dates are "YYYY-MM-DD" strings; a span is inclusive (start … end).
  * Durations are calendar days, the same as the contract's duration.
  */
-import type { ServiceKind } from "@/lib/pricing";
+import type { ServiceKind, QuoteService } from "@/lib/pricing";
 
 export type Day = string;
 export type Span = { start: Day; end: Day };
@@ -46,11 +46,11 @@ export function earliestStart(busy: Span[], from: Day, days: number): Day {
 }
 
 /** Teams that can take a job: the priced team when known and active, else active teams doing the service (else all active). */
-function teamPool(teams: TeamInfo[], service: ServiceKind, preferTeam?: string | null): TeamInfo[] {
+function teamPool(teams: TeamInfo[], service: QuoteService, preferTeam?: string | null): TeamInfo[] {
   const active = teams.filter((t) => t.is_active);
   const preferred = preferTeam ? active.find((t) => t.id === preferTeam) : undefined;
   if (preferred) return [preferred];
-  const able = active.filter((t) => t.services.includes(service));
+  const able = active.filter((t) => (t.services as string[]).includes(service));
   return able.length ? able : active;
 }
 
@@ -62,7 +62,7 @@ function teamPool(teams: TeamInfo[], service: ServiceKind, preferTeam?: string |
 export function suggestStart(
   teams: TeamInfo[],
   entries: Entry[],
-  service: ServiceKind,
+  service: QuoteService,
   from: Day,
   days: number,
   exclude?: { contract_id?: string },
@@ -80,7 +80,7 @@ export function suggestStart(
 }
 
 /** Is at least one suitable team free for the whole span? (contract start warning) */
-export function anyTeamFree(teams: TeamInfo[], entries: Entry[], service: ServiceKind, span: Span, exclude?: { contract_id?: string }, preferTeam?: string | null): boolean {
+export function anyTeamFree(teams: TeamInfo[], entries: Entry[], service: QuoteService, span: Span, exclude?: { contract_id?: string }, preferTeam?: string | null): boolean {
   const pool = teamPool(teams, service, preferTeam);
   if (!pool.length) return true; // no teams set up yet → nothing to warn about
   return pool.some((t) => !entries.some((e) => e.team_id === t.id && (!exclude?.contract_id || e.contract_id !== exclude.contract_id) && overlaps(e, span)));

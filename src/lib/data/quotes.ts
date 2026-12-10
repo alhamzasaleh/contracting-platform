@@ -9,7 +9,7 @@ import { defaultPartner } from "@/lib/marketers";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { loadPricingContext } from "@/lib/data/pricing";
-import type { Quantities, Selection, ServiceKind } from "@/lib/pricing";
+import type { Quantities, Selection, ServiceKind, QuoteService } from "@/lib/pricing";
 import type { ClientView, PurchaseItem } from "@/lib/quotes";
 import type { QuoteStatus } from "@/lib/supabase/database.types";
 import { rows } from "@/lib/data/query";
@@ -28,7 +28,7 @@ export type QuoteListItem = {
   clientNumber: string;
   /** the project's name (the survey's title) */
   title?: string | null;
-  service: ServiceKind;
+  service: QuoteService;
   status: QuoteStatus;
   version: number;
   total: number | null;
@@ -92,8 +92,8 @@ export async function loadQuoteEditor(session: SessionContext, args: { surveyNum
   let notes: string | null = null;
   if (args.quoteNumber) {
     const { data } = await supabase.from("quotes").select("id, number, service, survey_id, current_version, marketer_id, marketer_set").eq("organization_id", orgId).eq("number", args.quoteNumber).maybeSingle();
-    if (!data || !data.survey_id) notFound();
-    quote = data;
+    if (!data || !data.survey_id || data.service === "items") notFound();
+    quote = { ...data, service: data.service };
   }
   const kind = (quote?.service ?? args.service)!;
   const [v, src, [{ ctx, templates, canSeeCrewCost }, history]] = await Promise.all([
@@ -186,7 +186,7 @@ export async function loadPastStats(session: SessionContext, kind: ServiceKind, 
 
 export type QuoteDetail = {
   /** title = the project's name (its survey's title) */
-  quote: { id: string; number: string; service: ServiceKind; status: QuoteStatus; version: number; valid_until: string | null; created_at: string; title?: string | null };
+  quote: { id: string; number: string; service: QuoteService; status: QuoteStatus; version: number; valid_until: string | null; created_at: string; title?: string | null };
   /** with the project's place when its survey has its own site (site_own) */
   client: { number: string; name: string; phone: string | null; city: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
   survey: { number: string } | null;

@@ -18,7 +18,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import type { ActionResult } from "@/lib/actions";
 import type { ScheduleData, ScheduleEntry, ScheduleProject, ScheduleTeam } from "@/lib/data/schedule";
-import type { ServiceKind } from "@/lib/pricing";
+import type { ServiceKind, QuoteService } from "@/lib/pricing";
 import { addDays, conflicts, daysBetween, earliestStart, overlaps, weekStart, windowDays, type Day } from "@/lib/schedule";
 import { projectHref } from "@/lib/finance";
 import { cn, ltr } from "@/lib/utils";
@@ -362,7 +362,7 @@ function EntryDialog({ data, today, base, initial, onClose, actions }: { data: S
   const [kind, setKind] = React.useState<ScheduleEntry["kind"]>(initial.kind ?? "work");
   const [contractId, setContractId] = React.useState(initial.contract_id ?? "");
   const project = data.projects.find((p) => p.id === contractId) as ScheduleProject | undefined;
-  const pickTeam = (svc?: ServiceKind) => teams.find((x) => svc && x.services.includes(svc))?.id ?? teams[0]?.id ?? "";
+  const pickTeam = (svc?: QuoteService) => teams.find((x) => svc && (x.services as string[]).includes(svc))?.id ?? teams[0]?.id ?? "";
   const [teamId, setTeamId] = React.useState(initial.team_id ?? pickTeam(project?.service));
   const [start, setStart] = React.useState(initial.start ?? today);
   const [end, setEnd] = React.useState(initial.end ?? today);
@@ -375,7 +375,7 @@ function EntryDialog({ data, today, base, initial, onClose, actions }: { data: S
   const busy = data.entries.filter((e) => e.team_id === teamId && e.id !== initial.id);
   const earliest = valid && teamId ? earliestStart(busy, start < today ? today : start, length) : null;
   const team = teams.find((x) => x.id === teamId);
-  const wrongService = kind === "work" && project && team && team.services.length > 0 && !team.services.includes(project.service);
+  const wrongService = kind === "work" && project && team && team.services.length > 0 && project.service !== "items" && !team.services.includes(project.service);
   const projectOf = new Map(data.projects.map((p) => [p.id, p]));
 
   return (

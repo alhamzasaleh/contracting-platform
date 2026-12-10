@@ -46,9 +46,9 @@ export type ClientDetail = {
   surveys: { id: string; number: string; title: string | null; mode: "total" | "rooms"; visit_date: string | null; visit_time?: string | null; ownSite?: boolean; rooms: number; quotes?: number }[];
   /** hasContract = any contract, even cancelled (owner only — for «حذف») */
   /** title = the project's name (the survey's title) */
-  quotes: { id: string; number: string; title?: string | null; service: "gypsum" | "interior" | "exterior"; status: string; version: number; total: number | null; created_at: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null; hasContract?: boolean }[];
+  quotes: { id: string; number: string; title?: string | null; service: "gypsum" | "interior" | "exterior" | "items"; status: string; version: number; total: number | null; created_at: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null; hasContract?: boolean }[];
   /** contracts (quotes.view) — accepted ones are projects; openMaintenance = open requests */
-  contracts?: { number: string; title?: string | null; service: "gypsum" | "interior" | "exterior"; status: string; total: number; openMaintenance: number }[];
+  contracts?: { number: string; title?: string | null; service: "gypsum" | "interior" | "exterior" | "items"; status: string; total: number; openMaintenance: number }[];
   /** what he owes (finance.view): accepted contracts + accepted additional works vs receipt vouchers */
   balance?: { billed: number; received: number; outstanding: number } | null;
   /** his invoices (finance.view) */
@@ -82,7 +82,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
   const surveysP = once(supabase.from("surveys").select("id, number, title, mode, visit_date, visit_time, latitude").eq("client_id", client.id).order("created_at", { ascending: false }));
   const owner = session.role === "owner";
   const quotesP = once(supabase.from("quotes").select("id, number, service, status, current_version, created_at, client_decision, survey_id, title").eq("client_id", client.id).order("created_at", { ascending: false }));
-  const contractsP: Promise<{ data: { id: string; number: string; service: "gypsum" | "interior" | "exterior"; status: string; total: number; title?: string | null }[] | null }> = can(session, "quotes.view")
+  const contractsP: Promise<{ data: { id: string; number: string; service: "gypsum" | "interior" | "exterior" | "items"; status: string; total: number; title?: string | null }[] | null }> = can(session, "quotes.view")
     ? once(supabase.from("contracts").select("id, number, service, status, total, title").eq("client_id", client.id).neq("status", "cancelled").order("created_at", { ascending: false }))
     : Promise.resolve({ data: [] });
   // one parallel round after the client; queries that need his surveys / quotes / contracts are chained onto them
@@ -168,7 +168,9 @@ export type SurveyDetail = {
   canDelete?: boolean;
   quotes?: number;
   /** quotes.view: the quotes priced from this survey, per service (newest first) */
-  builtQuotes?: { number: string; service: "gypsum" | "interior" | "exterior"; status: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null }[];
+  builtQuotes?: { number: string; service: "gypsum" | "interior" | "exterior" | "items"; status: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null }[];
+  /** active services priced by items (cameras, network…) — priced from the survey without measurements */
+  itemServices?: { code: string; name: string }[];
 };
 
 /** The website request a survey was booked from, with the org's service names (clients.view, RLS). */
@@ -192,7 +194,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
     .maybeSingle();
   if (!survey) notFound();
   const owner = session.role === "owner";
-  const [{ data: found }, { data: rooms }, onSurvey, project, built, request] = await Promise.all([
+  const [{ data: found }, { data: rooms }, onSurvey, project, built, request, itemServices] = await Promise.all([
     supabase.from("clients").select("id, number, name, latitude, longitude, city, district, location_url, pin_pending").eq("id", survey.client_id).maybeSingle(),
     supabase.from("survey_rooms").select("*").eq("survey_id", survey.id).order("sort_order").order("created_at"),
     owner ? rows(supabase.from("quotes").select("id").eq("survey_id", survey.id)) : Promise.resolve([] as { id: string }[]),
@@ -202,6 +204,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
       ? rows(supabase.from("quotes").select("number, service, status, client_decision").eq("organization_id", orgId).eq("survey_id", survey.id).order("created_at", { ascending: false }))
       : Promise.resolve(null),
     loadSurveyRequest(supabase, orgId, survey.id, session.profile.locale === "en"),
+    rows(supabase.from("services").select("code, name_ar, name_en").eq("organization_id", orgId).eq("pricing", "items").eq("is_active", true).order("sort_order")),
   ]);
   if (!found || found.number !== clientNumber) notFound();
   const { pin_pending, ...client } = found;
@@ -221,6 +224,7 @@ export async function loadSurvey(session: SessionContext, clientNumber: string, 
     canOpenProject: can(session, "projects.view"),
     canOpenContract: can(session, "quotes.view"),
     ...(owner ? { quotes: onSurvey.length } : {}),
+    itemServices: itemServices.map((x) => ({ code: x.code, name: (session.profile.locale === "en" && x.name_en) || x.name_ar })),
     ...(built ? { builtQuotes: built.map((q) => ({ number: q.number, service: q.service, status: q.status, clientDecision: q.client_decision ?? null })) } : {}),
   };
 }

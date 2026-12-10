@@ -1,0 +1,74 @@
+/**
+ * A service priced by items, from a real subcontractor's quote (cameras: NVR, 6 cameras, disk,
+ * cabinet, installation) — what the owner gets from him, and what the client gets from us.
+ */
+import type { QuoteDetail } from "@/lib/data/quotes";
+import type { ItemsEditorData } from "@/lib/data/items";
+import { itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
+import type { CatalogueItem } from "@/lib/items/read";
+import type { PortalData, PortalQuoteData } from "@/lib/portal";
+import type { ClientView } from "@/lib/quotes";
+import { SAMPLE_PORTAL, SAMPLE_QUOTE_STAGE } from "./sample-contracts";
+import { SAMPLE_QUOTE } from "./sample-quotes";
+
+export const SAMPLE_ITEMS_SERVICE = { id: "00000000-0000-4000-8000-0000000000a1", code: "cctv-k3x1", name: "كاميرات وأنظمة أمنية", nameEn: "CCTV & security", days: 3, warrantyMonths: 12, subcontractor: { id: "sub1", name: "عدسة رؤيا الأمنية", vat: true } };
+
+export const SAMPLE_SERVICE_ITEMS: CatalogueItem[] = [
+  { id: "i1", name: "جهاز تسجيل 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", cost: 650, active: true },
+  { id: "i2", name: "كاميرا 8 ميجا ملونة ليلاً", model: "DS-2CD2087G2-LU", brand: "Hikvision", unit: "pcs", cost: 575, active: true },
+  { id: "i3", name: "هارديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD Purple", unit: "pcs", cost: 450, active: true },
+  { id: "i4", name: "كبينة جدارية 9U", model: null, brand: null, unit: "pcs", cost: 550, active: true },
+  { id: "i5", name: "تركيب وبرمجة وتشغيل", model: null, brand: null, unit: "lump", cost: 450, active: true },
+];
+
+const qty: Record<string, number> = { i2: 6 };
+export const SAMPLE_ITEMS_SELECTION: ItemsSelection = {
+  kind: "items", serviceId: SAMPLE_ITEMS_SERVICE.id,
+  lines: SAMPLE_SERVICE_ITEMS.map((i) => ({ itemId: i.id, name: i.name, model: i.model, brand: i.brand, unit: i.unit, qty: qty[i.id] ?? 1, cost: i.cost })),
+  marginPercent: 28, contingencyPercent: 0, roundingStep: 1, showModels: true,
+  order: { days: 3, warrantyMonths: 12, payments: [{ label: "دفعة مقدمة", percent: 60, event: "signing" }, { label: "الدفعة الأخيرة", percent: 40, event: "handover" }] },
+};
+const outcome = priceItems(SAMPLE_ITEMS_SELECTION, { discountPercent: 0, vatPercent: 0 });
+export const SAMPLE_ITEMS_VIEW = itemsClientView(SAMPLE_ITEMS_SELECTION, outcome, { name: SAMPLE_ITEMS_SERVICE.name, nameEn: SAMPLE_ITEMS_SERVICE.nameEn });
+const view = SAMPLE_ITEMS_VIEW as unknown as ClientView;
+
+export const SAMPLE_ITEMS_EDITOR: ItemsEditorData = {
+  quote: null,
+  survey: { id: "00000000-0000-4000-8000-0000000000b1", number: "SV-2026-004", title: "فيلا النرجس" },
+  client: { number: SAMPLE_QUOTE.client.number, name: SAMPLE_QUOTE.client.name },
+  service: SAMPLE_ITEMS_SERVICE,
+  items: SAMPLE_SERVICE_ITEMS,
+  initial: SAMPLE_ITEMS_SELECTION,
+  discount: 0, notes: null, minMargin: 20, vatPercent: 0, costVatPercent: 0, canRemember: true,
+  partners: [], partnerId: null,
+};
+
+export const SAMPLE_ITEMS_QUOTE: QuoteDetail = {
+  ...SAMPLE_QUOTE,
+  quote: { ...SAMPLE_QUOTE.quote, id: "q9", number: "Q-2026-011", service: "items", status: "issued", version: 1, valid_until: "2027-12-31" },
+  current: { version: 1, clientView: view, notes: null, estimated: false, created_at: "2026-12-09T09:00:00Z", quantities: SAMPLE_QUOTE.current!.quantities },
+  versions: [{ version: 1, total: outcome.total, created_at: "2026-12-09T09:00:00Z", brands: [] }],
+  internal: {
+    cost: outcome.cost, costWithContingency: outcome.costWithContingency, marginPercent: outcome.marginPercent,
+    lines: outcome.lines.map((l) => ({ name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as never,
+    purchaseList: [], reward: null, suppliers: null, supplierLinks: false,
+  },
+  approvals: [],
+};
+
+export const SAMPLE_ITEMS_QUOTE_STAGE: PortalQuoteData = {
+  ...SAMPLE_QUOTE_STAGE,
+  options: [],
+  quote: { ...SAMPLE_QUOTE_STAGE.quote, number: "Q-2026-011", service: "items", version: 1, total: outcome.total, client_view: view, notes: null, warranty_months: 12 },
+};
+
+/** after the client accepted: the order (no contract) with its stages and payments */
+export const SAMPLE_ITEMS_ORDER: PortalData = {
+  ...SAMPLE_PORTAL,
+  contract: { ...SAMPLE_PORTAL.contract, number: "C-2026-012", service: "items", status: "accepted", total: outcome.total, start_date: "2026-12-10", duration_days: 3, warranty_months: 12, accepted_at: "2026-12-09T18:40:00Z", accepted_name: SAMPLE_PORTAL.client.name },
+  quote: { ...SAMPLE_PORTAL.quote, number: "Q-2026-011", version: 1, client_view: view, notes: null },
+  payments: [
+    { seq: 1, label: "دفعة مقدمة", percent: 60, amount: Math.round(outcome.total * 60) / 100, due_event: "signing", status: "requested" },
+    { seq: 2, label: "الدفعة الأخيرة", percent: 40, amount: Math.round((outcome.total - Math.round(outcome.total * 60) / 100) * 100) / 100, due_event: "handover", status: "pending" },
+  ],
+};

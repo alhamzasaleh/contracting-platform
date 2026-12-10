@@ -814,7 +814,24 @@
     "editInPricing": "Edit materials in Pricing",
     "templateStepOff": "Not used",
     "templateExtra": "Material added from purchases",
-    "extraPerM2": "{qty} {unit} per m²"
+    "extraPerM2": "{qty} {unit} per m²",
+    "pricingKind": "Pricing",
+    "pricing_area": "By area (gypsum, paint)",
+    "pricing_items": "By items (cameras, network, devices…)",
+    "pricingKindHint_area": "Priced from the survey's measurements.",
+    "pricingKindHint_items": "Each item with its price and quantity; the quote itself is the agreement — no contract.",
+    "itemsSub": "Subcontractor who supplies and installs",
+    "itemsSubHint": "On the client's acceptance his agreement is made with the items' total cost.",
+    "itemsSubNone": "None",
+    "itemsDays": "Usual duration",
+    "itemsWarranty": "Usual warranty",
+    "itemsTitle": "Service items",
+    "itemsHint": "Our cost per unit (the subcontractor's price before VAT, supply + install). Quotes pick from them.",
+    "itemsAdd": "Add item",
+    "itemsEdit": "Edit item",
+    "itemsNoCosts": "Items and their costs show with the costs permission.",
+    "itemsEmpty": "No items yet — add them here or save them from the first quote.",
+    "itemsCostHint": "Before VAT"
   },
   "units": {
     "m2": "m²",
@@ -1024,7 +1041,12 @@
     "brandOptionExists": "This brand in the same thickness / size is already under this material (if it is hidden, show it below)",
     "extraNoProduct": "The line isn't linked to a catalogue product — link it first so the template can price it",
     "extraNoRate": "Couldn't work out the quantity per m² from this line (unclear unit or pack, or the quote has no area) — enter the quantity in the material's own unit",
-    "extraIsStep": "This material belongs to one of the service's steps — link it to the list line, or pick its brand in Pricing"
+    "extraIsStep": "This material belongs to one of the service's steps — link it to the list line, or pick its brand in Pricing",
+    "notAQuote": "The file doesn't look like a quote — try another.",
+    "aiFailed": "We couldn't read the file — try again or type the lines.",
+    "aiRefused": "We couldn't read the file — type the lines.",
+    "aiNotConfigured": "AI reading isn't set up.",
+    "servicePricingInUse": "A service with quotes can't change its pricing, and gypsum / paint services can't become items — create a new service."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1438,7 +1460,9 @@
     "optionHint": "The same material and brand — each thickness or size has its own prices and suppliers.",
     "optionAdd": "+ Thickness",
     "optionFieldsHint": "The thickness or size this brand sells of this material. Leave empty if it doesn't matter.",
-    "optionsOnBrands": "Steel gauge, profile width and board thickness are set under each brand — one material, its thicknesses underneath."
+    "optionsOnBrands": "Steel gauge, profile width and board thickness are set under each brand — one material, its thicknesses underneath.",
+    "unit_set": "set",
+    "unit_lump": "lump sum"
   },
   "pricing": {
     "service": "Service",
@@ -1547,7 +1571,8 @@
     "extrasTitle": "Materials added from purchases",
     "extraGone": "Material removed from the catalogue",
     "extraRemove": "Remove",
-    "extraUnit": "{unit} per m²"
+    "extraUnit": "{unit} per m²",
+    "kind_items": "Supply & install"
   },
   "clients": {
     "contracts": "Contracts & projects",
@@ -1899,7 +1924,9 @@
     "sketchNote": "Rough sketch of the shape — the dashed line is a side without a wall",
     "partsTooBig": "The cut corner is bigger than the room — check the size",
     "aiPickPhotos": "From library",
-    "aiPhotosLimit": "Up to 4 photos"
+    "aiPhotosLimit": "Up to 4 photos",
+    "svc_items": "Supply & install",
+    "itemsServiceHint": "Priced by items (no measurements): pick the items and quantities or read the subcontractor's quote."
   },
   "quotes": {
     "service_gypsum": "Gypsum",
@@ -2005,7 +2032,10 @@
     "partnerHint": "Their reward is added to the price automatically and never shown to the client.",
     "partnerNone": "None",
     "partnerOption": "{name} — {percent}%",
-    "partnerRewardLine": "Success partner reward — {name} {percent}%"
+    "partnerRewardLine": "Success partner reward — {name} {percent}%",
+    "service_items": "Supply & install",
+    "openOrder": "Work order {number}",
+    "sendToClientHintItems": "One link opens the quote for the client. His acceptance is the agreement (no contract): the work order opens, the first payment is requested, and he follows installation and warranty on the same link."
   },
   "doc": {
     "title": "Quotation",
@@ -2340,7 +2370,9 @@
     "period_work2": "2 working days",
     "period_days3": "3 days",
     "periodClause_work2": "2 working days",
-    "periodClause_days3": "3 days"
+    "periodClause_days3": "3 days",
+    "work_items": "Supply & install",
+    "acceptedTitleItems": "The client accepted the quote — it is the agreement (no contract)"
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2513,7 +2545,11 @@
     "errStagesChanged": "The project's stages were updated — pick the stage again and send your note.",
     "shareActive": "A view-only link is live until {date} — opened {count, plural, =0 {never} one {once} other {# times}}",
     "shareStop": "Stop the view-only link",
-    "stageDeemedAtView": "This stage is taken as received on {date} unless the project owner writes remarks."
+    "stageDeemedAtView": "This stage is taken as received on {date} unless the project owner writes remarks.",
+    "quoteAcceptHintItems": "Accepting this quote is our agreement — there is no separate contract. We then start preparing, the first payment is requested, and you follow the installation and payments on this same link.",
+    "introOrder": "Quote and work order for {service}",
+    "orderPdf": "Download the work order (PDF)",
+    "totalOrder": "Order value"
   },
   "schedule": {
     "view": "View",
@@ -4574,5 +4610,84 @@
     "step_quoteRevising": "A new version is being prepared",
     "step_quoteChanges": "You asked for changes — we are on it",
     "step_quoteExpired": "The offer has expired"
+  },
+  "items": {
+    "qty": "Qty",
+    "unitPrice": "Unit price",
+    "lumpQty": "Lump sum",
+    "termSupplyInstall": "Prices include supplying, installing and setting up the items on site.",
+    "termDays": "Completion within {n} days of acceptance.",
+    "termPayments": "Payments:",
+    "termAcceptance": "The client's acceptance of this quote on his page is a binding agreement on the items, prices and terms above.",
+    "termAccepted": "The client accepted this quote; it is the binding agreement between the parties.",
+    "due_signing": "due on acceptance",
+    "due_material_supply": "due when the devices are supplied",
+    "due_handover": "due on handover",
+    "due_custom": "as agreed",
+    "orderTitle": "Work order",
+    "orderFrom": "Based on quote {quote}",
+    "orderStart": "Start",
+    "orderEnd": "Expected handover",
+    "orderWarranty": "Warranty",
+    "months": "{n, plural, =0 {none} =1 {1 month} other {# months}}",
+    "orderAcceptedBy": "Accepted by {name} on the client page on {date}.",
+    "addLine": "New line",
+    "addPayment": "Payment",
+    "addSaved": "Add a saved item…",
+    "belowMin": "Margin below the minimum — needs the owner's approval.",
+    "brand": "Brand",
+    "contingency": "Contingency",
+    "cost": "Our cost",
+    "costHint": "Cost = the supplier's unit price before VAT, supply and installation included.",
+    "costIsSub": "Cost = subcontractor {name}'s unit price before VAT, supply and installation included.",
+    "costVatAdded": "His {n}% VAT is added as our cost (the company has no VAT number).",
+    "days": "Duration",
+    "daysUnit": "days",
+    "discountApproval": "Any discount needs the owner's approval.",
+    "lineTotal": "Total",
+    "linesTitle": "{service} items",
+    "margin": "Margin",
+    "minMargin": "Minimum {n}%",
+    "model": "Model",
+    "monthsUnit": "months",
+    "name": "Item",
+    "noLines": "No items yet — read the subcontractor's quote or add a line.",
+    "payLabel": "Payment",
+    "payPercent": "Share",
+    "paySum": "Total {n}% (must be 100%)",
+    "payWhen": "Due",
+    "pay_signing": "Advance payment",
+    "pay_material_supply": "Supply payment",
+    "pay_handover": "Final payment",
+    "pay_custom": "Payment",
+    "paymentsTitle": "Payments",
+    "previewRead": "Files aren't read in the preview.",
+    "priceToClient": "Client unit price",
+    "readDone": "Read {n} lines from {supplier}'s quote — review them before saving.",
+    "readSub": "Read the subcontractor's quote",
+    "readTotalsDiffer": "The lines don't add up to the quote's subtotal — check quantities and prices.",
+    "readVatOut": "Prices included VAT — taken out.",
+    "remember": "Save the new lines to the service's items",
+    "removeLine": "Remove line",
+    "removePayment": "Remove payment",
+    "rounding": "Round price up to",
+    "showModels": "Show model and brand to the client",
+    "sumCost": "Cost",
+    "sumProfit": "Expected profit",
+    "sumReward": "{name}'s reward",
+    "sumSubtotal": "Price before VAT",
+    "sumTotal": "Total to the client",
+    "sumVat": "VAT {n}%",
+    "termsTitle": "Terms (the client accepts them with the quote)",
+    "unclear": "This line wasn't read clearly — check it.",
+    "unit": "Unit",
+    "warranty": "Warranty",
+    "problem_noLines": "Add at least one line",
+    "problem_badLine": "Every line needs a name and a quantity",
+    "problem_margin": "Margin plus reward must stay under 90%",
+    "problem_payments": "Payments must total 100% and each needs a name",
+    "problem_terms": "Duration must be 1 to 365 days",
+    "costTitle": "Items: cost and price",
+    "lineProfit": "Margin"
   }
 }

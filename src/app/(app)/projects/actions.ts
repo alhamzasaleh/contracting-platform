@@ -289,7 +289,7 @@ export async function draftReport(input: unknown): Promise<ActionResult<{ text: 
     if (data) photos.push(new Uint8Array(await data.arrayBuffer()));
   }
   const notes = [internal ? null : v.note, ...(updates ?? []).map((u) => u.note as string | null)].filter((n): n is string => !!n);
-  const service = { gypsum: "جبس بورد", interior: "دهانات داخلية", exterior: "دهانات خارجية" }[contract?.service ?? "gypsum"] ?? "";
+  const service = { gypsum: "جبس بورد", interior: "دهانات داخلية", exterior: "دهانات خارجية", items: "توريد وتركيب" }[contract?.service ?? "gypsum"] ?? "";
   const r = await draftStageReport({ service, stage: stage.name, next: next?.name ?? null, progress: v.progress ?? stage.progress, notes, photos });
   if (!r.ok) return { ok: false, error: r.error };
   return { ok: true, data: { text: r.text } };

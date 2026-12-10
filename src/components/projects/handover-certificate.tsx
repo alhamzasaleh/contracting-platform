@@ -5,13 +5,13 @@ import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
 import { useContractWork } from "@/components/contracts/contract-terms";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 
 export type CertificateData = {
   org: { name: string; legal_name: string | null; cr_number: string | null; logoUrl?: string | null };
   client: { name: string; id_number?: string | null };
   /** title = the project's name */
-  contract: { number: string; service: ServiceKind; warranty_months: number; title?: string | null };
+  contract: { number: string; service: QuoteService; warranty_months: number; title?: string | null };
   final: { confirmed_at: string; confirmed_name: string | null; signature?: string | null };
 };
 

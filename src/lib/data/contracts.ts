@@ -12,7 +12,7 @@ import { can, type SessionContext } from "@/lib/auth/session";
 import { defaultStages, suggestedDays, type DueEvent } from "@/lib/contracts";
 import { loadPricingSettings } from "@/lib/data/catalogue";
 import type { Line } from "@/lib/engine";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
 import { effectiveVatPercent } from "@/lib/costing";
 import { lateDays } from "@/lib/finance";
@@ -32,7 +32,7 @@ async function materialCost(supabase: Supabase, quoteId: string, version: number
   return (c.lines as unknown as Line[]).filter((l) => l.group === "material").reduce((s, l) => s + l.cost, 0);
 }
 
-export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: ServiceKind; status: ContractStatus; total: number; start_date: string; created_at: string };
+export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: QuoteService; status: ContractStatus; total: number; start_date: string; created_at: string };
 
 export async function loadContracts(session: SessionContext): Promise<ContractListItem[]> {
   const supabase = await createClient();
@@ -46,7 +46,7 @@ export async function loadContracts(session: SessionContext): Promise<ContractLi
 }
 
 export type ContractDraft = {
-  quote: { id: string; number: string; service: ServiceKind; version: number; total: number; projectType: "full" | "labour" | "supply" };
+  quote: { id: string; number: string; service: QuoteService; version: number; total: number; projectType: "full" | "labour" | "supply" };
   client: { name: string };
   contract: { id: string; number: string; start_date: string; duration_days: number; warranty_months: number; notes: string | null } | null;
   payments: { label: string; percent: number; due_event: DueEvent }[];
@@ -86,7 +86,8 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
     const { data: quote } = await supabase.from("quotes").select(quoteCols).eq("organization_id", orgId).eq("number", by.quoteNumber!).maybeSingle();
     q = quote;
   }
-  if (!q) notFound();
+  // an items quote has no contract: the client's acceptance opens its order
+  if (!q || q.service === "items") notFound();
   // a new contract from a quote the client accepted on his page = the version (option) he accepted
   const accepted = q.client_decision === "accepted" && q.client_version != null && q.client_decided_at ? q : null;
   // editing: the contract's own version (its option); new: the accepted one, else the current one
@@ -126,7 +127,7 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
 
 export type ContractDetail = {
   contract: {
-    id: string; number: string; status: ContractStatus; service: ServiceKind; project_type: "full" | "labour" | "supply";
+    id: string; number: string; status: ContractStatus; service: QuoteService; project_type: "full" | "labour" | "supply";
     start_date: string; duration_days: number; warranty_months: number; total: number; notes: string | null; created_at: string;
     accepted_at: string | null; accepted_name: string | null; accepted_ip: string | null; accepted_user_agent: string | null; signed: boolean;
     /** the bank account it was sent with (database only; null while a draft — see documentBank) */
