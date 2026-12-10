@@ -1199,7 +1199,7 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
 }
 
 /** «قيمة العقد · الربح الفعلي ونسبته» — revenue before VAT minus the full actual cost (projectProfit, as /reports). */
-export function ProfitLine({ revenue, actual, labourHidden = false }: { revenue: number; actual: number; labourHidden?: boolean }) {
+export function ProfitLine({ revenue, actual, labourHidden = false, running = false }: { revenue: number; actual: number; labourHidden?: boolean; /** not handed over: costs still coming in */ running?: boolean }) {
   const t = useTranslations("purchases");
   const { fmt } = useFormatter();
   const p = projectProfit(revenue, null, actual);
@@ -1210,11 +1210,12 @@ export function ProfitLine({ revenue, actual, labourHidden = false }: { revenue:
         <span className="text-muted-foreground">{t("contractValue")} </span>
         <span className="font-latin font-bold tabular-nums">{fmt.money(revenue)}</span>
       </span>
-      <span className={cn("font-bold", loss ? "text-danger" : "text-success")}>
-        {loss ? t("actualLoss") : t("actualProfit")} <span className="font-latin tabular-nums">{fmt.money(Math.abs(p.actual))}</span>
-        {p.actualMargin != null && <span className="font-latin tabular-nums"> ({fmt.number(p.actualMargin, 0)}%)</span>}
+      <span className={cn("font-bold", running ? "text-foreground" : loss ? "text-danger" : "text-success")}>
+        {running ? t("profitSoFar") : loss ? t("actualLoss") : t("actualProfit")} <span className="font-latin tabular-nums">{fmt.money(Math.abs(p.actual))}</span>
+        {!running && p.actualMargin != null && <span className="font-latin tabular-nums"> ({fmt.number(p.actualMargin, 0)}%)</span>}
       </span>
       {/* without hr.view our team's days aren't in the actual cost: the profit reads higher */}
+      {running && <span className="w-full text-[11px] font-normal text-subtle-foreground" data-testid="profit-running">{t("profitSoFarNote")}</span>}
       {labourHidden && <span className="w-full text-[11px] font-normal text-subtle-foreground">{t("profitNoLabour")}</span>}
     </p>
   );

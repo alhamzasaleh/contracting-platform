@@ -6,6 +6,7 @@ import { RewardLine } from "@/components/marketers/reward-line";
 import { DocNo } from "@/components/doc-no";
 import { Wallet, AlertTriangle, CalendarClock, CalendarDays, Check, ClipboardList, Grid3x3, Copy, FileSignature, HardHat, Link2, MessageCircle, Pencil, Plus, Printer, Ruler, Send, ShoppingCart, Trash2, Wrench, XCircle, IdCard } from "lucide-react";
 import Link from "next/link";
+import { Fold } from "@/components/ui/fold";
 import { MEASURE_TONE, RefundDialog, type MeasurementActions } from "@/components/projects/measurements";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -330,6 +331,7 @@ export function ContractView({
   const invoiceLineOf = useInvoiceLine();
   const tpr = useTranslations("projects");
   const tq = useTranslations("quotes");
+  const tpf = useTranslations("projectFile");
   const { fmt } = useFormatter();
   const tw = useTranslations("wa");
   const { run, pending } = useActionRunner();
@@ -582,13 +584,23 @@ export function ContractView({
 
       {show("payments") && (
         <>
-          <ContractPayments detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
-          {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
+          <ContractPayments summary={part === "all"} detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
           <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />
           {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
-          <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
-          <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
-          <ReceiptsList items={detail.receipts ?? []} hrefFor={(n) => `/print/receipts/${encodeURIComponent(n)}`} newTab />
+          {/* in the project file the ready messages and the money documents sit folded under the payments */}
+          <Fold folded={part === "payments"} title={tpf("messages_title")} testId="fold-messages">
+            {(c.status === "accepted" || c.status === "sent") && !!client.phone && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
+          </Fold>
+          <Fold
+            folded={part === "payments"}
+            title={tpf("docs_money")}
+            count={(detail.creditNotes?.length ?? 0) + (detail.invoices?.length ?? 0) + (detail.receipts?.length ?? 0)}
+            testId="fold-documents"
+          >
+            <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
+            <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
+            <ReceiptsList items={detail.receipts ?? []} hrefFor={(n) => `/print/receipts/${encodeURIComponent(n)}`} newTab />
+          </Fold>
         </>
       )}
       {show("contract") && termsSave && detail.canManage && (c.status === "draft" || c.status === "sent") && (
@@ -697,7 +709,7 @@ type RecordInput = { payment_id: string; paid_on: string; amount: number; method
  * left (finance.view), «طلب الدفعة» for one no stage will request (quotes.manage / finance.manage)
  * and «تسجيل استلام» (finance.manage) — the same rules as /reports.
  */
-function ContractPayments({ detail, request, record, recordProof, transfer, orgName }: { detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; recordProof?: (fd: FormData) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
+function ContractPayments({ summary = true, detail, request, record, recordProof, transfer, orgName }: { summary?: boolean; detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; recordProof?: (fd: FormData) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
   const t = useTranslations("contract");
   const tf = useTranslations("finance");
   const tp = useTranslations("projects");
@@ -712,19 +724,21 @@ function ContractPayments({ detail, request, record, recordProof, transfer, orgN
   const { rows, totals } = contractPaymentRows([...detail.payments, ...addendumPaymentRows(detail.addenda)], { accepted: c.status === "accepted" });
   if (!rows.length || c.status === "draft") return null;
   const money = detail.canSeeMoney;
+  // one clay button: the oldest payment that can be recorded; the rest are secondary
+  const firstRecord = detail.canFinance ? rows.find((p) => p.canRecord)?.seq : undefined;
   // the value the client sees on his page (after accepted additions and signed measurement sheets)
   const head = portalHeadline(c, detail.addenda.map((a) => ({ status: a.status, total: a.total, extra_days: a.extra_days })), (detail.measurements?.sheets ?? []).map((m) => ({ status: m.status, diff_total: m.diff_total })));
   return (
     <section id="payments" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="contract-payments">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[15px] font-bold">{t("paymentsTitle")}</p>
-        {money && (
+        {money && summary && (
           <p className="text-[13px] text-muted-foreground">
             {t("paymentsTotals", { paid: fmt.money(totals.paid), left: fmt.money(totals.left) })}
           </p>
         )}
       </div>
-      {head.changed && <p className="text-[13px]" data-testid="value-now">{t("valueNow", { v: fmt.money(head.value), agreed: fmt.money(head.original) })}</p>}
+      {summary && head.changed && <p className="text-[13px]" data-testid="value-now">{t("valueNow", { v: fmt.money(head.value), agreed: fmt.money(head.original) })}</p>}
       {rows.some((p) => p.canRequest) && <p className="text-[12px] text-muted-foreground">{t("requestHint")}</p>}
       <ul className="grid gap-2">
         {rows.map((p) => (
@@ -750,7 +764,7 @@ function ContractPayments({ detail, request, record, recordProof, transfer, orgN
                     </Button>
                   )}
                   {p.canRecord && detail.canFinance && (
-                    <Button size="sm" onClick={() => setPaying({ id: p.id!, label: p.label, left: p.left })}>
+                    <Button size="sm" variant={p.seq === firstRecord ? "primary" : "secondary"} onClick={() => setPaying({ id: p.id!, label: p.label, left: p.left })}>
                       <Check /> {tf("recordPayment")}
                     </Button>
                   )}
@@ -846,3 +860,4 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
     </section>
   );
 }
+

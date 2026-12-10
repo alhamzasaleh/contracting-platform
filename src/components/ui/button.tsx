@@ -20,11 +20,12 @@ export const buttonVariants = cva(
       },
       size: {
         // a minimum height, not a fixed one: in a narrow card a long label wraps inside the pill instead of sticking out
-        sm: "min-h-8 px-3 py-1 text-[13px]",
+        // on touch screens a small button still meets the 44 px finger target (Sara, Dec 2026)
+        sm: "min-h-8 pointer-coarse:min-h-11 px-3 py-1 text-[13px]",
         md: "min-h-11 px-5 py-2",
         lg: "min-h-12 px-6 py-2 text-[15px]",
         xl: "min-h-14 px-7 py-2 text-base",
-        icon: "size-10",
+        icon: "size-10 pointer-coarse:size-11",
         "icon-sm": "size-8",
       },
     },

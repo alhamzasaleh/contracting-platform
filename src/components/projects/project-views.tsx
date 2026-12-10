@@ -12,6 +12,7 @@ import * as React from "react";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { useFormatter } from "@/components/formatter-provider";
 import { useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Button } from "@/components/ui/button";
@@ -29,12 +30,14 @@ import { FAR_METERS, mapLink, visitPins, type LatLng } from "@/lib/geo";
 import { SitePinField } from "@/components/maps/site-pin-field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MapLegend } from "@/components/maps/map-legend";
+import { Fold } from "@/components/ui/fold";
 import { MeasurementsCard, useWorkTypeName, type MeasurementActions } from "@/components/projects/measurements";
 import { canMeasure, measurableTypes, type Measurement } from "@/lib/measurements";
 import dynamic from "next/dynamic";
 
 const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /> });
 import type { StageStatus } from "@/lib/supabase/database.types";
+import { foldCity } from "@/lib/saudi-cities";
 import { cn, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
@@ -59,6 +62,12 @@ export function projectGroup(p: Pick<ProjectListItem, "status" | "done">): Exclu
   return p.done ? "warranty" : "running";
 }
 
+/** The projects list's search: client, project name or number, Arabic spellings folded (أ/ا, ة/ه…). */
+export function matchesProject(p: { client: string; title?: string | null; number: string }, q: string) {
+  const query = foldCity(q);
+  return !query || foldCity([p.client, p.title ?? "", p.number].join(" ")).includes(query);
+}
+
 export function ProjectsList({ projects, base = "" }: { projects: ProjectListItem[]; base?: string }) {
   const t = useTranslations("projects");
   const tf = useTranslations("projectFile");
@@ -80,8 +89,13 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
     url.searchParams.set("f", f);
     window.history.replaceState(null, "", url.toString());
   };
+  const [q, setQ] = React.useState("");
   if (!projects.length) return <EmptyState icon={<HardHat />} title={t("emptyTitle")} description={t("emptyBody")} />;
-  const shown = filter === "all" ? projects : projects.filter((p) => projectGroup(p) === filter);
+  // a search looks through every project, whatever the filter
+  const query = foldCity(q);
+  const shown = query
+    ? projects.filter((p) => matchesProject(p, q))
+    : filter === "all" ? projects : projects.filter((p) => projectGroup(p) === filter);
   return (
     <div className="grid gap-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,7 +121,19 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
           ))}
         </div>
       ) : <span />}
+      {projects.length > 6 && (
+        <Input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={tf("searchList")}
+          aria-label={tf("searchList")}
+          className="w-full sm:w-72"
+          data-testid="projects-search"
+        />
+      )}
     </div>
+    {query && !shown.length && <p className="text-[13px] text-muted-foreground">{tf("searchNone")}</p>}
     <ul className="grid gap-3 sm:grid-cols-2" data-testid="projects-list">
       {shown.map((p) => {
         const group = projectGroup(p);
@@ -368,7 +394,8 @@ export function ProjectView({
         </section>
 
         <aside className="grid content-start gap-5">
-          {/* client notes */}
+          {/* client notes — folded in the project file while none waits for an answer */}
+          <Fold folded={part === "execution" && newNotes === 0} title={t("clientNotes")} count={data.notes.length} hideTitle testId="fold-notes">
           <section id="client-notes" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
             <p className="flex items-center gap-2 text-[15px] font-bold">
               <MessageSquare className="size-4" /> {t("clientNotes")}
@@ -380,8 +407,10 @@ export function ProjectView({
               data.notes.map((n) => <NoteCard key={n.id} note={n} stages={data.stages} canManage={data.canManage} update={actions?.updateNote} />)
             )}
           </section>
+          </Fold>
 
-          {/* visits */}
+          {/* visits — folded in the project file (the check-in card is at the top of the tab) */}
+          <Fold folded={part === "execution"} title={t("visits")} count={data.visits.length || undefined} hideTitle testId="fold-visits">
           <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
             <p className="text-[15px] font-bold">{t("visits")}</p>
             {/* the site, the check-ins around it and the 300 m ring (owner, Nov 2026) */}
@@ -441,6 +470,7 @@ export function ProjectView({
               })}
             </ul>
           </section>
+          </Fold>
 
           {/* payments: the contract page's rows (its own payments + accepted additional works), received / left with finance.view */}
           {all && data.payments.length > 0 && (() => {
@@ -658,16 +688,18 @@ function ProjectCostCard({ data, base }: { data: ProjectDetail; base: string }) 
       </span>
       {/* the estimate is materials only: compare like with like */}
       <span className="flex flex-wrap justify-between gap-2">
-        <span className="text-muted-foreground">{t("costMaterials")}</span>
-        <span className="font-latin font-bold tabular-nums">
-          {cost.estimated == null ? "—" : fmt.money(cost.estimated)} / {fmt.money(cost.materials)}
-        </span>
+        <span className="text-muted-foreground">{t("costMaterialsEstimate")}</span>
+        <span className="font-latin font-bold tabular-nums">{cost.estimated == null ? "—" : fmt.money(cost.estimated)}</span>
+      </span>
+      <span className="flex flex-wrap justify-between gap-2">
+        <span className="text-muted-foreground">{t("costMaterialsActual")}</span>
+        <span className="font-latin font-bold tabular-nums">{fmt.money(cost.materials)}</span>
       </span>
       <span className="flex flex-wrap justify-between gap-2">
         <span className="text-muted-foreground">{t("costActualTotal")}</span>
         <span className="font-latin font-bold tabular-nums">{fmt.money(cost.actual)}</span>
       </span>
-      {cost.revenue != null && <ProfitLine revenue={cost.revenue} actual={cost.actual} labourHidden={cost.labourHidden} />}
+      {cost.revenue != null && <ProfitLine revenue={cost.revenue} actual={cost.actual} labourHidden={cost.labourHidden} running={!data.stages.some((s) => s.is_final && s.status === "confirmed")} />}
       {cost.reward && <RewardLine reward={cost.reward} base={base} noLinks={data.canOpenCosts} />}
     </CostCard>
   );
@@ -1018,13 +1050,13 @@ function StageCard({ stage: s, open, onToggle, data, actions }: { stage: StageVi
                 </Button>
                 {/* a report on a stage still under way — never a handover */}
                 {visible && !sentToClient && progress < 100 && (
-                  <Button data-testid="send-report" loading={pending} disabled={uploading || !note.trim()} onClick={() => save("update")}>
+                  <Button data-testid="send-report" variant={note.trim() ? "primary" : "secondary"} loading={pending} disabled={uploading || !note.trim()} onClick={() => save("update")}>
                     <Send /> {t("sendReport")}
                   </Button>
                 )}
                 {/* only a complete stage goes to the client to confirm */}
                 {visible && progress === 100 && (
-                  <Button data-testid="send-stage" loading={pending} disabled={uploading || !note.trim()} onClick={() => save("handover")}>
+                  <Button data-testid="send-stage" variant={note.trim() ? "primary" : "secondary"} loading={pending} disabled={uploading || !note.trim()} onClick={() => save("handover")}>
                     <Send /> {sentToClient ? t("resend") : s.is_final ? t("sendFinal") : t("sendToClient")}
                   </Button>
                 )}
@@ -1127,7 +1159,7 @@ function NoteCard({ note: n, stages, canManage, update }: { note: ProjectDetail[
         <>
           <Textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder={t("replyPlaceholder")} />
           <div className="flex gap-2">
-            <Button size="sm" loading={pending} onClick={() => run(update && (() => update({ id: n.id, status: "resolved", reply: reply.trim() || null })))}>
+            <Button size="sm" variant="secondary" loading={pending} onClick={() => run(update && (() => update({ id: n.id, status: "resolved", reply: reply.trim() || null })))}>
               <Check /> {t("resolve")}
             </Button>
             {n.status === "new" && (

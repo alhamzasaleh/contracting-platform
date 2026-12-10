@@ -2786,7 +2786,9 @@
     "addedToTemplate": "Added to the service template — included in new quotes",
     "addedToTemplateRate": "Added to the service template: {rate} per m² (from this project's purchases)",
     "addedToTemplateRateWas": "Updated in the service template: {rate} per m² instead of {was}",
-    "profitNoLabour": "Profit without our team's cost — you can't see salaries, so it reads higher than it is"
+    "profitNoLabour": "Profit without our team's cost — you can't see salaries, so it reads higher than it is",
+    "profitSoFar": "Difference so far",
+    "profitSoFarNote": "Not handed over yet, so costs aren't complete. The actual profit shows after handover."
   },
   "projects": {
     "startDate": "Start",
@@ -2797,7 +2799,6 @@
     "costTitle": "Cost",
     "costEstimated": "Estimated",
     "costActual": "Actual so far",
-    "costMaterials": "Materials: estimated / actual",
     "costActualTotal": "Total actual cost so far",
     "openSchedule": "Schedule & teams",
     "projectPurchases": "Project purchases",
@@ -2906,7 +2907,9 @@
     "sendNeedsConnection": "Sending to the client needs a connection — save the update on your device and send it when you're back online.",
     "sendPhotosWaiting": "Some photos aren't uploaded yet — wait for the connection, or remove them and send.",
     "reportSent": "Update saved and the report is on the client's page",
-    "stageSent": "The stage was sent to the client to confirm"
+    "stageSent": "The stage was sent to the client to confirm",
+    "costMaterialsEstimate": "Materials per the quote",
+    "costMaterialsActual": "Materials used so far"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -4654,6 +4657,34 @@
     "today_notVisited": "No visit today",
     "today_hint": "Projects under way now — late ones and those not visited today first.",
     "handedOverOn": "Handed over on",
-    "next": "Next"
+    "next": "Next",
+    "money_title": "Money at a glance",
+    "money_value": "Current value",
+    "money_vat": "incl. VAT",
+    "money_received": "Received",
+    "money_left": "Left to collect",
+    "money_agreed": "Agreed in the contract {v}; changed by additional works and signed measurement sheets.",
+    "money_open": "Payment details",
+    "docs_money": "Invoices and vouchers",
+    "docs_moneyHint": "This project's invoices, receipt vouchers and credit notes.",
+    "messages_title": "Ready messages for the client",
+    "ctx_stage": "Stage: {name}",
+    "ctx_left": "Left {amount}",
+    "ctx_amount": "Amount {amount}",
+    "ctx_seen": "Client opened it {date}",
+    "ctx_notSeen": "The client hasn't opened it yet",
+    "call": "Call",
+    "whatsapp": "WhatsApp",
+    "map": "Location",
+    "flow_title": "Workflow",
+    "flow_done": "Last stage finished",
+    "flow_now": "Now",
+    "flow_next": "Next",
+    "flow_none": "None yet",
+    "maint_title": "Maintenance requests",
+    "maint_none": "No maintenance requests on this project.",
+    "maint_all": "All maintenance requests",
+    "searchList": "Search by client, project name or number",
+    "searchNone": "No project matches the search."
   }
 }

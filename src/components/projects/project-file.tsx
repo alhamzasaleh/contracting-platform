@@ -18,13 +18,16 @@ import { useFormatter } from "@/components/formatter-provider";
 import { mapLink } from "@/lib/geo";
 import { waHref } from "@/lib/whatsapp-link";
 import { ltr } from "@/lib/utils";
-import { workingStage, overallProgress } from "@/lib/execution";
+import { stageFlow, workingStage, overallProgress } from "@/lib/execution";
+import { moneySummary } from "@/lib/contracts";
 import { fileNeeds, fileTabs, openTab, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
 import { cn } from "@/lib/utils";
 
 type ContractProps = React.ComponentProps<typeof ContractView>;
 type ProjectProps = React.ComponentProps<typeof ProjectView>;
 
+// the maintenance page's colours and words for each state
+const MAINT_TONE: Record<string, "neutral" | "info" | "warning" | "success" | "primary"> = { open: "warning", in_progress: "info", resolved: "primary", closed: "success", rejected: "neutral" };
 const STATUS_TONE = { draft: "neutral", sent: "info", accepted: "success", cancelled: "danger" } as const;
 
 /**
@@ -48,6 +51,7 @@ export function ProjectFile({
   const tk = useTranslations("contract");
   const tp = useTranslations("pricing");
   const tpr = useTranslations("projects");
+  const tm = useTranslations("maintenance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const d = contract?.detail;
@@ -110,7 +114,30 @@ export function ProjectFile({
   };
 
   const next: NeedItem | undefined = needs[0];
+  const flow = stageFlow(stages);
+  // one line under each «يحتاج إجراء» item: which stage, how much, whether the client opened it
+  const money = !!d?.canSeeMoney;
+  const leftOf = (rows: { amount: number; paid_amount?: number }[]) => rows.reduce((s, x) => s + Math.max(0, x.amount - (x.paid_amount ?? 0)), 0);
+  const needNote = (k: NeedItem["key"]): string | null => {
+    const withClient = stages.find((s) => s.status === "awaiting_client");
+    switch (k) {
+      case "checkIn": return cur ? t("ctx_stage", { name: cur.name }) : null;
+      case "awaitStage": return withClient ? t("ctx_stage", { name: withClient.name }) : null;
+      case "late": return money ? t("ctx_left", { amount: fmt.money(leftOf(late)) }) : null;
+      case "request": return money ? t("ctx_amount", { amount: fmt.money(leftOf((d?.payments ?? []).filter((x) => x.requestable))) }) : null;
+      case "transfer": return money ? t("ctx_amount", { amount: fmt.money((d?.transferProofs ?? []).filter((x) => x.status === "pending").reduce((s, x) => s + x.amount, 0)) }) : null;
+      case "awaitAddendum": {
+        const a = (d?.addenda ?? []).filter((x) => x.status === "sent");
+        return a.length ? [a.map((x) => ltr(x.number)).join(sep), money ? fmt.money(a.reduce((s, x) => s + x.total, 0)) : null].filter(Boolean).join(" · ") : null;
+      }
+      case "awaitSheet": return (p?.measure?.sheets ?? []).filter((m) => m.status === "sent").map((m) => ltr(m.number)).join(sep) || null;
+      case "sheetObjected": return (p?.measure?.sheets ?? []).filter((m) => m.status === "objected").map((m) => ltr(m.number)).join(sep) || null;
+      case "awaitContract": return d?.link.active ? (d.link.first_seen_at ? t("ctx_seen", { date: fmt.dateTime(d.link.first_seen_at) }) : t("ctx_notSeen")) : null;
+      default: return null;
+    }
+  };
   const site = p?.site ?? null;
+  const mapHref = site ? mapLink(site) : (p?.client.location_url ?? null);
   const editable = !!d?.canManage && (status === "draft" || status === "sent");
   const [cancelOpen, setCancelOpen] = React.useState(false);
 
@@ -145,12 +172,32 @@ export function ProjectFile({
             {title && <p className="text-[17px] font-extrabold" data-testid="detail-project">{title}</p>}
             <p className="text-[13px] text-muted-foreground">
               {canOpenClient && client.number ? (
-                <Link href={`${base}/clients/${client.number}`} className="hover:underline">{client.name}</Link>
+                <Link href={`${base}/clients/${client.number}`} className="-my-3 inline-block py-3 hover:underline">{client.name}</Link>
               ) : (
                 client.name
               )}
               {client.place && <span> · {client.place}</span>}
             </p>
+            {/* the client at one tap: call, WhatsApp, the site on the map */}
+            {(client.phone || whatsapp || mapHref) && (
+              <div className="mt-1 flex flex-wrap gap-2" data-testid="file-contact">
+                {client.phone && (
+                  <Button asChild size="md" variant="secondary">
+                    <a href={`tel:+${client.phone}`}><Phone /> {t("call")}</a>
+                  </Button>
+                )}
+                {whatsapp && (
+                  <Button asChild size="md" variant="secondary">
+                    <a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {t("whatsapp")}</a>
+                  </Button>
+                )}
+                {mapHref && (
+                  <Button asChild size="md" variant="secondary">
+                    <a href={mapHref} target="_blank" rel="noopener noreferrer"><MapPin /> {t("map")}</a>
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="hidden md:inline-flex">{nextButton("md")}</span>
@@ -162,21 +209,6 @@ export function ProjectFile({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {client.phone && (
-                  <DropdownMenuItem asChild>
-                    <a href={`tel:+${client.phone}`}><Phone /> {tpr("call")}</a>
-                  </DropdownMenuItem>
-                )}
-                {whatsapp && (
-                  <DropdownMenuItem asChild>
-                    <a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tw("btnOpen")}</a>
-                  </DropdownMenuItem>
-                )}
-                {(site || p?.client.location_url) && (
-                  <DropdownMenuItem asChild>
-                    <a href={site ? mapLink(site) : p!.client.location_url!} target="_blank" rel="noopener noreferrer"><MapPin /> {tpr("openMap")}</a>
-                  </DropdownMenuItem>
-                )}
                 {status !== "cancelled" && (p?.canSchedule ?? !!d) && (
                   <DropdownMenuItem asChild>
                     <Link href={`${base}/schedule?contract=${number}${(d?.bookTeam ?? p?.bookTeam) ? `&team=${d?.bookTeam ?? p?.bookTeam}` : ""}`}><CalendarDays /> {t("schedule")}</Link>
@@ -296,9 +328,12 @@ export function ProjectFile({
               <ul className="grid gap-2">
                 {needs.map((n, i) => (
                   <li key={n.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-sunken/60 px-4 py-3 text-[14px]" data-testid={`need-${n.key}`}>
-                    <span>
-                      <span className="me-2 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-muted-foreground">{t(`group_${n.group}`)}</span>
-                      {t(`need_${n.key}`, { count: n.count ?? 0, days: n.days ?? 0 })}
+                    <span className="grid gap-0.5">
+                      <span>
+                        <span className="me-2 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-muted-foreground">{t(`group_${n.group}`)}</span>
+                        {t(`need_${n.key}`, { count: n.count ?? 0, days: n.days ?? 0 })}
+                      </span>
+                      {needNote(n.key) && <span className="text-[12px] text-muted-foreground" data-testid={`need-note-${n.key}`}>{needNote(n.key)}</span>}
                     </span>
                     {/* the first item's button is the header's / bottom bar's; here a plain one */}
                     {i === 0 ? (
@@ -319,11 +354,16 @@ export function ProjectFile({
           </section>
           <aside className="grid content-start gap-3 self-start rounded-3xl border border-border bg-surface p-5 text-[13px]">
             <p className="text-[15px] font-bold">{t("summary")}</p>
-            {d && d.canSeeMoney && (
-              <p className="flex justify-between gap-2">
-                <span className="text-muted-foreground">{t("value")}</span>
-                <span className="font-latin font-bold tabular-nums">{fmt.money(d.contract.total)}</span>
-              </p>
+            {d && d.canSeeMoney && <MoneySummary d={d} plain />}
+            {p && stages.length > 0 && (
+              <ol className="grid gap-1.5 border-b border-border pb-3" data-testid="file-flow" aria-label={t("flow_title")}>
+                {([["flow_done", flow.done], ["flow_now", flow.now], ["flow_next", flow.next]] as const).map(([k, v]) => (
+                  <li key={k} className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">{t(k)}</span>
+                    <span className={cn("text-end font-bold", k === "flow_now" && v && "text-primary")}>{v ?? t("flow_none")}</span>
+                  </li>
+                ))}
+              </ol>
             )}
             {p && (
               <p className="flex justify-between gap-2">
@@ -352,16 +392,35 @@ export function ProjectFile({
         </section>
       )}
       {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} />}
+      {tab === "payments" && d?.canSeeMoney && <MoneySummary d={d} />}
       {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} />}
       {tab === "costs" && project && <ProjectView {...project} part="costs" base={base} />}
       {tab === "warranty" && p && (
         <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="warranty-tab">
           <p className="text-[15px] font-bold">{t("tab_warranty")}</p>
           <p>{p.dates?.warrantyEnd ? t("warrantyUntil", { date: fmt.date(p.dates.warrantyEnd) }) : tpr("warrantyAfterHandover", { n: p.contract.warranty_months })}</p>
-          <Button asChild variant="secondary" size="sm" className="justify-self-start">
+          <p className="text-[14px] font-bold">{t("maint_title")}</p>
+          {(p.maintenance ?? []).length === 0 ? (
+            <p className="text-[13px] text-muted-foreground">{t("maint_none")}</p>
+          ) : (
+            <ul className="grid gap-2" data-testid="warranty-requests">
+              {(p.maintenance ?? []).map((m) => (
+                <li key={m.number}>
+                  <Link href={`${base}/maintenance?r=${m.number}`} className="grid min-h-11 gap-0.5 rounded-2xl bg-surface-sunken/60 px-4 py-2.5 hover:bg-surface-sunken">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <DocNo className="text-[13px] font-bold">{m.number}</DocNo>
+                      <Badge tone={MAINT_TONE[m.status] ?? "neutral"}>{tm(`st_${m.status}` as "st_open")}</Badge>
+                    </span>
+                    <span className="line-clamp-2 text-[13px]">{m.body}</span>
+                    <span className="text-[12px] text-muted-foreground">{fmt.date(m.created_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button asChild variant="secondary" size="md" className="justify-self-start">
             <Link href={`${base}/maintenance?contract=${number}`}>
-              <Wrench /> {tpr("openMaintenance")}
-              {(p.openMaintenance ?? 0) > 0 && <Badge tone="warning">{p.openMaintenance}</Badge>}
+              <Wrench /> {t("maint_all")}
             </Link>
           </Button>
         </section>
@@ -393,6 +452,55 @@ export function ProjectFile({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/**
+ * «المال باختصار»: one value, received and left (moneySummary) — the same figures in «الآن» and on the
+ * payments tab, as the client page's headline and the receipt vouchers count them.
+ */
+function MoneySummary({ d, plain = false }: { d: NonNullable<ContractProps["detail"]>; plain?: boolean }) {
+  const t = useTranslations("projectFile");
+  const { fmt } = useFormatter();
+  const c = d.contract;
+  const m = moneySummary(
+    c,
+    d.payments,
+    d.addenda,
+    (d.measurements?.sheets ?? []).map((s) => ({ status: s.status, diff_total: s.diff_total })),
+    c.status === "accepted",
+  );
+  const collecting = c.status === "sent" || c.status === "accepted";
+  const figures = (
+    <dl className={cn("grid gap-2", collecting && !plain && "sm:grid-cols-3 sm:gap-3")} data-testid="money-summary">
+      <div className={cn("flex flex-wrap items-baseline justify-between gap-x-2", !plain && "sm:grid sm:justify-start")}>
+        <dt className="text-[13px] text-muted-foreground">
+          {t("money_value")}
+          {d.vatPercent > 0 && <span className="ms-1 text-[12px]">({t("money_vat")})</span>}
+        </dt>
+        <dd className="font-latin text-[15px] font-bold tabular-nums" data-testid="money-value">{fmt.money(m.value)}</dd>
+      </div>
+      {collecting && (
+        <>
+          <div className={cn("flex flex-wrap items-baseline justify-between gap-x-2", !plain && "sm:grid sm:justify-start")}>
+            <dt className="text-[13px] text-muted-foreground">{t("money_received")}</dt>
+            <dd className="font-latin text-[15px] font-bold tabular-nums text-success" data-testid="money-received">{fmt.money(m.received)}</dd>
+          </div>
+          <div className={cn("flex flex-wrap items-baseline justify-between gap-x-2", !plain && "sm:grid sm:justify-start")}>
+            <dt className="text-[13px] text-muted-foreground">{t("money_left")}</dt>
+            <dd className="font-latin text-[15px] font-bold tabular-nums" data-testid="money-left">{fmt.money(m.left)}</dd>
+          </div>
+        </>
+      )}
+    </dl>
+  );
+  if (plain) return figures;
+  return (
+    <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
+      <p className="text-[15px] font-bold">{t("money_title")}</p>
+      {figures}
+      {m.changed && <p className="text-[12px] text-muted-foreground" data-testid="value-now">{t("money_agreed", { v: fmt.money(m.original) })}</p>}
+    </section>
   );
 }
 

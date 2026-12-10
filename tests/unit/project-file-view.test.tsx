@@ -44,3 +44,55 @@ describe("project file", () => {
     expect(html).not.toContain('data-testid="next-step"');
   });
 });
+
+/** Batch 4 (owner, Dec 2026): money at a glance, context lines, the client at one tap, workflow, warranty requests. */
+describe("project file, batch 4", () => {
+  const ACC = contractSide(SAMPLE_CONTRACT_ACCEPTED);
+  const num = (html: string, id: string) => html.match(new RegExp(`data-testid="${id}"[^>]*>([^<]+)<`))?.[1];
+  it("one value, received and left: the same figures in «الآن» and on the payments tab", () => {
+    const now = render(<ProjectFile today="2026-11-30" contract={ACC} project={projectSide(SAMPLE_PROJECT)} />);
+    const pay = render(<ProjectFile today="2026-11-30" tab="payments" contract={ACC} project={projectSide(SAMPLE_PROJECT)} />);
+    for (const id of ["money-value", "money-received", "money-left"]) {
+      expect(num(now, id)).toBeTruthy();
+      expect(num(pay, id)).toBe(num(now, id));
+    }
+    // the agreed figure is said once, as what changed
+    expect(pay).toContain('data-testid="value-now"');
+    // messages and money documents are folded under the payments
+    expect(pay).toContain('data-testid="fold-messages"');
+    expect(pay).toContain('data-testid="fold-documents"');
+  });
+  it("the client's call / WhatsApp / map sit in the header, not in «⋯»", () => {
+    const html = render(<ProjectFile today="2026-11-30" contract={ACC} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).toContain('data-testid="file-contact"');
+    expect(html).toMatch(/href="tel:\+/);
+  });
+  it("each needed action says which stage or how much", () => {
+    const html = render(<ProjectFile today="2026-11-30" contract={ACC} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).toContain('data-testid="need-note-checkIn"');
+    expect(html).toContain('data-testid="file-flow"');
+  });
+  it("the field supervisor's needs carry no amount", () => {
+    const html = render(<ProjectFile today="2026-11-30" project={FIELD} />);
+    expect(html).not.toContain('data-testid="money-summary"');
+    expect(html).not.toMatch(/ر\.س|SAR/);
+  });
+  it("the warranty tab lists the project's maintenance requests", () => {
+    const stages = SAMPLE_PROJECT.stages.map((s) => ({ ...s, status: "confirmed" as const, progress: 100, confirmed_at: "2026-11-28T10:00:00Z" }));
+    const html = render(
+      <ProjectFile
+        today="2026-12-10"
+        tab="warranty"
+        project={projectSide({ ...SAMPLE_PROJECT, stages, maintenance: [{ number: "MR-2026-004", status: "open", body: "تشقق في السقف", created_at: "2026-12-06T09:30:00Z" }] })}
+      />,
+    );
+    expect(html).toContain('data-testid="warranty-requests"');
+    expect(html).toContain("maintenance?r=MR-2026-004");
+  });
+  it("before handover the cost card never calls the difference a profit", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="costs" contract={ACC} project={projectSide({ ...SAMPLE_PROJECT, cost: { estimated: 7000, materials: 4000, actual: 6000, revenue: 16000 } })} />);
+    expect(html).toContain('data-testid="profit-running"');
+    expect(html).toContain("الفرق حتى الآن");
+    expect(html).not.toMatch(/الربح الفعلي <span/);
+  });
+});

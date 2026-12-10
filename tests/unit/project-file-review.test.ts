@@ -65,3 +65,13 @@ describe("the stage worked on now (Sara, Dec 2026)", () => {
     expect(workingStage([st(1, "confirmed")])).toBeNull();
   });
 });
+
+describe("short workflow in «الآن» (owner, Dec 2026)", () => {
+  const st = (seq: number, status: "pending" | "in_progress" | "awaiting_client" | "confirmed") => ({ seq, status, progress: 0, is_final: false, name: `S${seq}` });
+  it("the last stage finished, the one worked on and the one after it", async () => {
+    const { stageFlow } = await import("@/lib/execution");
+    expect(stageFlow([st(2, "awaiting_client"), st(1, "confirmed"), st(3, "in_progress"), st(4, "pending")])).toEqual({ done: "S1", now: "S3", next: "S4" });
+    expect(stageFlow([st(1, "pending"), st(2, "pending")])).toEqual({ done: null, now: "S1", next: "S2" });
+    expect(stageFlow([st(1, "confirmed"), st(2, "confirmed")])).toEqual({ done: "S2", now: null, next: null });
+  });
+});

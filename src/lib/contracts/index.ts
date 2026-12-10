@@ -193,6 +193,23 @@ export function portalHeadline(
   return { value, original: c.total, changed: Math.abs(value - c.total) >= 0.01, delivery: deliveryDate(c.start_date, c.duration_days, extraDays), extraDays };
 }
 
+/**
+ * «المال باختصار» (owner, Dec 2026): the project file's one value (as the client page's headline and the
+ * receipt vouchers), what was received and what is left to collect, over the contract's payments and each
+ * accepted additional work's.
+ */
+export function moneySummary(
+  c: { total: number; start_date: string; duration_days: number },
+  payments: readonly PaymentRowIn[],
+  addenda: readonly { id: string; number: string; title: string; total: number; status: string; payment_status: string; paid_amount?: number; late_days?: number | null; extra_days: number }[],
+  measurements: readonly { status: string; diff_total: number }[],
+  accepted: boolean,
+) {
+  const head = portalHeadline(c, addenda, measurements);
+  const { totals } = contractPaymentRows([...payments, ...addendumPaymentRows(addenda)], { accepted });
+  return { value: head.value, original: head.original, changed: head.changed, received: totals.paid, left: totals.left };
+}
+
 /** Accepted additional works as payment rows (their own payment, recorded with `ad:<id>`); a legacy paid row counts in full. */
 export function addendumPaymentRows(addenda: readonly { id: string; number: string; title: string; total: number; status: string; payment_status: string; paid_amount?: number; late_days?: number | null }[]): PaymentRowIn[] {
   return addenda

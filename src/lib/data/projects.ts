@@ -19,6 +19,8 @@ import type { StageStatus } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
 /** a running project on the field supervisor's home (`todayProjects()`) */
+const OPEN_MAINTENANCE = ["open", "in_progress", "resolved"];
+
 export type TodayProject = ProjectListItem & { visitedToday: boolean };
 
 export type ProjectListItem = {
@@ -148,6 +150,8 @@ export type ProjectDetail = {
   bookTeam?: string | null;
   /** open maintenance requests on this project */
   openMaintenance?: number;
+  /** its latest maintenance requests (the warranty tab) */
+  maintenance?: { number: string; status: string; body: string; created_at: string }[];
   /** may open the schedule (schedule.view) */
   canSchedule?: boolean;
   canManage: boolean;
@@ -199,7 +203,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const notesP = Promise.resolve(supabase.from("client_notes").select("id, body, photos, status, reply, stage_id, created_at").eq("contract_id", c.id).order("created_at", { ascending: false }));
   const [
     { data: client }, { data: stages }, { data: updates }, { data: visits }, { data: notes }, { data: payments }, who,
-    { data: addenda }, { count: openMaintenance }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting }, { data: stageSync },
+    { data: addenda }, { data: maintenanceRows }, costs, warrantyEnd, bookTeam, signed, reward, sites, measures, subs, { count: transferWaiting }, { data: stageSync },
   ] = await Promise.all([
     Promise.resolve({ data: { number: pc.client_number ?? undefined, name: pc.client_name, phone: pc.client_phone, city: pc.client_city, district: pc.client_district, location_url: pc.client_location_url } }),
     supabase.from("project_stages").select("*").eq("contract_id", c.id).order("seq"),
@@ -216,7 +220,8 @@ export async function loadProject(session: SessionContext, number: string): Prom
       : supabase.rpc("project_addenda_field", { p_contract: c.id }).then(({ data }) => ({
           data: (data ?? []).filter((a) => a.status === "accepted").map((a) => ({ id: a.id, number: a.number, title: a.title, total: 0, payment_status: "pending" as const, extra_days: a.extra_days, paid_amount: 0 })),
         })),
-    supabase.from("maintenance_requests").select("id", { count: "exact", head: true }).eq("contract_id", c.id).in("status", ["open", "in_progress", "resolved"]),
+    // this project's maintenance requests (the warranty tab lists them; the open ones are counted)
+    supabase.from("maintenance_requests").select("number, status, body, created_at").eq("contract_id", c.id).order("created_at", { ascending: false }).limit(20),
     // this project's costs only (filtered in the database; the same figures as the costs page)
     can(session, "costs.view") ? loadProjectCosts(session, c.id, { revenue: true }) : Promise.resolve(null),
     // the database's own warranty end (handover + warranty months)
@@ -288,7 +293,8 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // the estimate covers materials only: compare it with actual materials; the full actual apart
     cost: own ? { estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null, labourHidden: !can(session, "hr.view") } : null,
     bookTeam,
-    openMaintenance: openMaintenance ?? 0,
+    openMaintenance: (maintenanceRows ?? []).filter((m) => OPEN_MAINTENANCE.includes(m.status)).length,
+    maintenance: (maintenanceRows ?? []).map((m) => ({ number: m.number, status: m.status, body: m.body, created_at: m.created_at })),
     canSchedule: can(session, "schedule.view"),
     canManage: can(session, "projects.manage"),
     canPurchase: can(session, "purchases.manage") && can(session, "quotes.view"),

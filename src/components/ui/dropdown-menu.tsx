@@ -30,7 +30,7 @@ export function DropdownMenuContent({
 }
 
 const itemClass =
-  "relative flex min-h-9 cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-1.5 outline-none transition-colors data-[highlighted]:bg-surface-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground";
+  "relative flex min-h-9 pointer-coarse:min-h-11 cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-1.5 outline-none transition-colors data-[highlighted]:bg-surface-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground";
 
 export function DropdownMenuItem({
   className,

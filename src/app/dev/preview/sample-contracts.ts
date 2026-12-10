@@ -159,7 +159,10 @@ export const SAMPLE_CONTRACT_ACCEPTED: ContractDetail = {
     requestable: p.due_event === "material_supply",
     // requested 9 days ago: the WhatsApp reminder says it's late
     late_days: i === 0 ? 9 : null,
-  })),
+  }) as ContractDetail["payments"][number]).concat([
+    // the signed sheet's increase is a «تسوية الأمتار» payment, asked with the final handover (as the database does)
+    { seq: SAMPLE_PAYMENTS.length + 1, id: "pay-settle", label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", paid_amount: 0, requestable: false, late_days: null, kind: "measurement" } as ContractDetail["payments"][number],
+  ]),
   // quantity settlement: one sheet signed by the client (+517.50), one still with him
   measurements: {
     sheets: [

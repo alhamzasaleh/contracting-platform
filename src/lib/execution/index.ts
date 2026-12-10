@@ -24,6 +24,15 @@ export function workingStage<S extends StageLite>(stages: S[]): S | null {
   return left.find((s) => s.status !== "awaiting_client") ?? left[0] ?? null;
 }
 
+/** «سير العمل» in the project file: the last stage finished, the one worked on now (workingStage) and the one after it. */
+export function stageFlow<S extends StageLite & { name: string }>(stages: S[]) {
+  const sorted = [...stages].sort((a, b) => a.seq - b.seq);
+  const now = workingStage(sorted);
+  const done = sorted.filter((s) => s.status === "confirmed").at(-1) ?? null;
+  const next = now ? (sorted.slice(sorted.indexOf(now) + 1).find((s) => s.status !== "confirmed") ?? null) : null;
+  return { done: done?.name ?? null, now: now?.name ?? null, next: next?.name ?? null };
+}
+
 /** Client page timeline: quote → contract → accepted → work → handover → warranty. */
 export function portalStep(contractStatus: string, stages: StageLite[]): number {
   if (contractStatus !== "accepted") return 1;

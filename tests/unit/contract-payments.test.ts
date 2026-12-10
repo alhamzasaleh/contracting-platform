@@ -97,3 +97,26 @@ describe("additional works on the payments card", () => {
     expect(t.rows.find((r) => r.id === "ad:x")).toMatchObject({ canRecord: true, canRequest: false, left: 1000 });
   });
 });
+
+import { moneySummary } from "@/lib/contracts";
+/** «المال باختصار» (owner, Dec 2026): one value, received and left everywhere in the project file. */
+describe("money summary", () => {
+  const C = { total: 20000, start_date: "2026-12-01", duration_days: 10 };
+  it("value = contract + accepted additional works + signed measurement sheets; received / left over the contract's and the works' payments", () => {
+    const s = moneySummary(
+      C,
+      [P({ seq: 1, id: "a", amount: 12000, status: "paid", paid_amount: 12000 }), P({ seq: 2, id: "b", amount: 8000, status: "requested", paid_amount: 2000 })],
+      [
+        { id: "x", number: "AD-2026-001", title: "سقف إضافي", total: 3000, status: "accepted", payment_status: "requested", paid_amount: 1000, extra_days: 2 },
+        { id: "y", number: "AD-2026-002", title: "لم يقبل", total: 9000, status: "sent", payment_status: "pending", paid_amount: 0, extra_days: 0 },
+      ],
+      [{ status: "approved", diff_total: 500 }, { status: "sent", diff_total: 900 }],
+      true,
+    );
+    expect(s).toMatchObject({ value: 23500, original: 20000, changed: true, received: 15000, left: 8000 });
+  });
+  it("before acceptance nothing is received and the whole value is left", () => {
+    const s = moneySummary(C, [P({ seq: 1, id: "a", amount: 20000 })], [], [], false);
+    expect(s).toMatchObject({ value: 20000, changed: false, received: 0, left: 20000 });
+  });
+});

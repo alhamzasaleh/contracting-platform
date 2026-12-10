@@ -46,3 +46,21 @@ describe("projects list", () => {
     expect(html).not.toMatch(/المرحلة \d/);
   });
 });
+
+import { matchesProject } from "@/components/projects/project-views";
+describe("projects list search (Sara, Dec 2026)", () => {
+  const p = { client: "أبو محمد العتيبي", title: "فيلا النرجس", number: "C-2026-004" };
+  it("finds by client, project name or number, whatever the spelling of alef / teh marbuta", () => {
+    expect(matchesProject(p, "ابو محمد")).toBe(true);
+    expect(matchesProject(p, "النرجسه")).toBe(false);
+    expect(matchesProject(p, "فيلا النرجس")).toBe(true);
+    expect(matchesProject(p, "2026-004")).toBe(true);
+    expect(matchesProject(p, "C-2026-005")).toBe(false);
+    expect(matchesProject(p, "  ")).toBe(true);
+  });
+  it("the search box shows once the list is long", () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...base, id: `p${i}`, number: `C-2026-0${10 + i}` }));
+    expect(render(<ProjectsList projects={many} />)).toContain('data-testid="projects-search"');
+    expect(render(<ProjectsList projects={[base]} />)).not.toContain('data-testid="projects-search"');
+  });
+});
