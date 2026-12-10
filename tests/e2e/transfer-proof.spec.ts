@@ -53,7 +53,7 @@ test("the project page says a receipt is waiting and opens the contract's paymen
   await page.goto("/dev/preview/projects/detail");
   const link = page.getByTestId("project-transfer-waiting");
   await expect(link).toContainText("إيصال حوالة واحد ينتظر التأكيد");
-  await expect(link).toHaveAttribute("href", "/dev/preview/contracts/C-2026-003#payments");
+  await expect(link).toHaveAttribute("href", "/dev/preview/projects/C-2026-003?tab=payments#payments");
 });
 
 test("a confirmed receipt stays on its payment with the client's file", async ({ page }) => {

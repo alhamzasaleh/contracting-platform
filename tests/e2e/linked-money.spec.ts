@@ -44,5 +44,5 @@ test("contract page says the value the client sees now; the project page shows t
   await page.goto("/dev/preview/projects/detail");
   const p = page.getByTestId("project-payments");
   await expect(p).toBeVisible();
-  await expect(p.getByRole("link", { name: "الدفعات في العقد" })).toHaveAttribute("href", /\/contracts\/C-.*#payments$/);
+  await expect(p.getByRole("link", { name: "الدفعات في العقد" })).toHaveAttribute("href", /\/projects\/C-.*\?tab=payments#payments$/);
 });

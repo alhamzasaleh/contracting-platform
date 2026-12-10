@@ -6,7 +6,7 @@ test("schedule: booking a project's team offers to open the project", async ({ p
   await page.getByTitle(/C-2026-003/).first().click();
   const open = page.getByRole("dialog").getByTestId("schedule-open-project");
   await expect(open).toBeVisible();
-  await expect(open).toHaveAttribute("href", "/dev/preview/contracts/C-2026-003");
+  await expect(open).toHaveAttribute("href", "/dev/preview/projects/C-2026-003");
 });
 
 test("survey: the quotes priced from it, under their service", async ({ page }) => {

@@ -65,7 +65,8 @@ test.describe("settings (design preview)", () => {
     await page.getByRole("button", { name: /دعوة عضو/ }).first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("مشرف")).toBeVisible();
+    await expect(dialog.getByText("مشرف", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("مشرف ميداني", { exact: true })).toBeVisible();
   });
 });
 
@@ -542,7 +543,7 @@ test.describe("linked flows (design preview)", () => {
   test("the project page leads to its contract and to purchases", async ({ page }) => {
     await page.goto("/dev/preview/projects/detail");
     await expect(page.getByRole("link", { name: "تسجيل مشتريات للمشروع" })).toHaveAttribute("href", /\/purchases\/new\?project=C-/);
-    await expect(page.getByRole("link", { name: "فتح العقد" }).first()).toHaveAttribute("href", /\/contracts\/C-/);
+    await expect(page.getByRole("link", { name: "فتح العقد" }).first()).toHaveAttribute("href", /\/projects\/C-/);
   });
 });
 
