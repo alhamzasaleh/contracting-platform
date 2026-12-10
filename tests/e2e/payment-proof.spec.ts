@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 /** Staff attach the bank's transfer proof when recording the money (owner, Dec 2026). */
 test("recording a transfer offers the proof; a staff-attached proof shows under its payment", async ({ page }) => {
   await page.goto("/dev/preview/contracts/detail");
-  await expect(page.getByText(/إثبات الحوالة: .* سُجّل مع الدفعة/).first()).toBeVisible();
+  await expect(page.getByText(/إثبات الحوالة: .*سُجّل مع الدفعة/).first()).toBeVisible();
   await page.getByRole("button", { name: "تسجيل استلام" }).first().click();
   const dialog = page.getByRole("dialog");
   const proof = dialog.getByTestId("payment-proof");

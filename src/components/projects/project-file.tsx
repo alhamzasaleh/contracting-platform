@@ -476,7 +476,8 @@ function MoneySummary({ d, plain = false }: { d: NonNullable<ContractProps["deta
       <div className={cn("flex flex-wrap items-baseline justify-between gap-x-2", !plain && "sm:grid sm:justify-start")}>
         <dt className="text-[13px] text-muted-foreground">
           {t("money_value")}
-          {d.vatPercent > 0 && <span className="ms-1 text-[12px]">({t("money_vat")})</span>}
+          {/* the contract's own VAT (its agreed version), not the company's number today */}
+          {(d.quote.view?.vatPercent ?? 0) > 0 && <span className="ms-1 text-[12px]">({t("money_vat")})</span>}
         </dt>
         <dd className="font-latin text-[15px] font-bold tabular-nums" data-testid="money-value">{fmt.money(m.value)}</dd>
       </div>

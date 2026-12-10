@@ -5,8 +5,8 @@ test("contract page: every payment's state, what's received and left, request an
   await page.goto("/dev/preview/contracts/detail");
   const card = page.getByTestId("contract-payments");
   await expect(card.getByText("الدفعات", { exact: true })).toBeVisible();
-  // the 4 contract payments + the accepted additional work's own payment
-  await expect(card.locator(":scope > ul > li")).toHaveCount(5);
+  // the 4 contract payments + the signed sheet's settlement payment + the accepted additional work's own payment
+  await expect(card.locator(":scope > ul > li")).toHaveCount(6);
   await expect(card.getByText(/AD-2026-001/)).toBeVisible();
   await expect(card.getByText(/المقبوض .* · المتبقي/)).toBeVisible();
   await expect(card.getByText(/انقبض .* · باقي/).first()).toBeVisible();

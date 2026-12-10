@@ -72,7 +72,12 @@ describe("client opened the quote", () => {
     expect(await seen(qt.number, tok("c"))).toBe(true);
     expect((await notes("contract_opened")).length).toBe(0);
     await as({ userId: owner }, (q) => q("update public.contracts set status = 'sent' where id = $1", [c.id]));
+    // the quote was opened before: once the contract is sent, «opened» starts again (the file says «ما فتحه للحين»)
+    const before = await asAdmin((q) => q<{ seen: Date | null }>("select first_seen_at as seen from public.client_portal_links where token_hash = $1", [hash(tok("c"))]));
+    expect(before.rows[0].seen).toBeNull();
     expect(await seen(c.number, tok("c"))).toBe(true);
+    const after = await asAdmin((q) => q<{ seen: Date | null }>("select first_seen_at as seen from public.client_portal_links where token_hash = $1", [hash(tok("c"))]));
+    expect(after.rows[0].seen).not.toBeNull();
     expect(await seen(c.number, tok("c"))).toBe(true);
     const n = await notes("contract_opened");
     expect(n).toHaveLength(1);

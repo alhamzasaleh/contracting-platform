@@ -96,3 +96,18 @@ describe("project file, batch 4", () => {
     expect(html).not.toMatch(/الربح الفعلي <span/);
   });
 });
+
+describe("project file, batch 4 review", () => {
+  const ACC = contractSide(SAMPLE_CONTRACT_ACCEPTED);
+  it("under way, a cost above the value keeps its minus and reads in red", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="costs" contract={ACC} project={projectSide({ ...SAMPLE_PROJECT, cost: { estimated: 7000, materials: 9000, actual: 12000, revenue: 10000 } })} />);
+    expect(html).toContain("data-loss");
+    expect(html).toMatch(/-2,000|−2,000|2,000\.00-|-‏?2,000/);
+  });
+  it("«incl. VAT» follows the contract's own version, not the company's number today", () => {
+    const noVat = { ...SAMPLE_CONTRACT_ACCEPTED, vatPercent: 15, quote: { ...SAMPLE_CONTRACT_ACCEPTED.quote, view: { ...SAMPLE_CONTRACT_ACCEPTED.quote.view, vatPercent: 0 } } };
+    const withVat = { ...SAMPLE_CONTRACT_ACCEPTED, vatPercent: 0, quote: { ...SAMPLE_CONTRACT_ACCEPTED.quote, view: { ...SAMPLE_CONTRACT_ACCEPTED.quote.view, vatPercent: 15 } } };
+    expect(render(<ProjectFile today="2026-11-30" contract={contractSide(noVat)} />)).not.toContain("شامل الضريبة");
+    expect(render(<ProjectFile today="2026-11-30" contract={contractSide(withVat)} />)).toContain("شامل الضريبة");
+  });
+});

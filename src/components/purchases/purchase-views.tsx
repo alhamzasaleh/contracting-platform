@@ -1210,8 +1210,9 @@ export function ProfitLine({ revenue, actual, labourHidden = false, running = fa
         <span className="text-muted-foreground">{t("contractValue")} </span>
         <span className="font-latin font-bold tabular-nums">{fmt.money(revenue)}</span>
       </span>
-      <span className={cn("font-bold", running ? "text-foreground" : loss ? "text-danger" : "text-success")}>
-        {running ? t("profitSoFar") : loss ? t("actualLoss") : t("actualProfit")} <span className="font-latin tabular-nums">{fmt.money(Math.abs(p.actual))}</span>
+      {/* under way: the difference keeps its sign, and a cost already above the value reads in red */}
+      <span className={cn("font-bold", loss ? "text-danger" : running ? "text-foreground" : "text-success")} data-loss={loss || undefined}>
+        {running ? t("profitSoFar") : loss ? t("actualLoss") : t("actualProfit")} <span className="font-latin tabular-nums">{fmt.money(running ? p.actual : Math.abs(p.actual))}</span>
         {!running && p.actualMargin != null && <span className="font-latin tabular-nums"> ({fmt.number(p.actualMargin, 0)}%)</span>}
       </span>
       {/* without hr.view our team's days aren't in the actual cost: the profit reads higher */}
