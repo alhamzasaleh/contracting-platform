@@ -132,10 +132,10 @@ describe("project file, integration review", () => {
 describe("project file, batch 5 payments", () => {
   const pay = () => render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
   const row = (html: string, seq: string) => { const i = html.indexOf(`data-testid="pay-row-${seq}"`); return html.slice(i, html.indexOf("</li>", i)); };
-  it("one line per payment, with one clay button in the list", () => {
+  it("one line per payment; the list's buttons stay outline, the header holds the clay one (batch 6)", () => {
     const html = pay();
     const list = html.slice(html.indexOf('data-testid="payments-compact"'), html.indexOf("</ul>", html.indexOf('data-testid="payments-compact"')));
-    expect(list.match(/bg-primary /g)?.length).toBe(1);
+    expect(list.match(/bg-primary /g)?.length ?? 0).toBe(0);
     expect([...html.matchAll(/data-testid="pay-row-/g)].length).toBeGreaterThanOrEqual(5);
   });
   it("a payment with a receipt waiting says «review the receipt», a payment not asked for can't be recorded from its line", () => {
@@ -202,5 +202,70 @@ describe("project file, batch 5 bug review", () => {
     const html = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide({ ...withSheet, canSeeMoney: false })} project={projectSide(SAMPLE_PROJECT)} />);
     expect(html).not.toContain('data-testid="money-summary"');
     expect(html).toContain("قيمة العقد بعد تسوية الأمتار");
+  });
+});
+
+/** Batch 6 (Sara, Dec 2026): each tab short, one clay button. */
+describe("project file, batch 6 execution", () => {
+  const exec = (p = SAMPLE_PROJECT) => render(<ProjectFile today="2026-11-30" tab="execution" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(p)} />);
+  it("the stage worked on starts folded, with «تحديث المرحلة» to open its form", () => {
+    const html = exec();
+    expect(html).toContain('data-testid="open-stage-form"');
+    expect(html).not.toContain('data-testid="send-report"');
+    expect(html).not.toContain("حفظ التحديث");
+  });
+  it("the field supervisor gets no update button on a stage he can't change", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="execution" project={projectSide({ ...SAMPLE_PROJECT, canManage: false })} />);
+    expect(html).not.toContain('data-testid="open-stage-form"');
+  });
+});
+
+describe("project file, batch 6 payments", () => {
+  const pay = () => render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+  it("an accepted addendum is a payment line, its card folds away under «المقبولة والملغاة»", () => {
+    const html = pay();
+    const card = html.slice(html.indexOf('id="addenda"'));
+    expect(card).toContain('data-testid="addenda-done"');
+    const before = card.slice(0, card.indexOf('data-testid="addenda-done"'));
+    for (const a of SAMPLE_CONTRACT_ACCEPTED.addenda.filter((x) => x.status === "accepted")) expect(before).not.toContain(a.number);
+  });
+  it("one clay button on each tab: the header's next step (its phone copy in the bottom bar is the same button)", () => {
+    for (const tab of ["now", "execution", "payments", "contract", "costs"] as const) {
+      const html = render(<ProjectFile today="2026-11-30" tab={tab} contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+      const ids = [...html.matchAll(/<(?:button|a)[^>]*class="[^"]*bg-primary [^"]*"[^>]*>/g)].map((m) => m[0].match(/data-testid="([^"]+)"/)?.[1]);
+      expect(new Set(ids).size, `${tab}: ${ids.join(", ")}`).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("project file, batch 6 contract", () => {
+  it("the contract tab doesn't open on the partner's reward, and folds the contract text", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="contract" contract={contractSide({ ...SAMPLE_CONTRACT, reward: SAMPLE_CONTRACT_ACCEPTED.reward })} />);
+    expect(html).toContain('data-testid="fold-terms"');
+    expect(html.indexOf('data-testid="contract-reward"')).toBeGreaterThan(html.indexOf('data-testid="fold-terms"'));
+  });
+});
+
+describe("project file, batch 6 payment names", () => {
+  it("every schedule payment reads «الدفعة n · when it's due»; «⋯» keeps the row's last column", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+    const rowText = (seq: number) => { const i = html.indexOf(`data-testid="pay-row-${seq}"`); return html.slice(i, html.indexOf("</li>", i)).replace(/<[^>]+>/g, ""); };
+    for (const seq of [1, 2, 3, 4]) expect(rowText(seq)).toContain(`الدفعة ${seq} · `);
+    expect(rowText(1)).not.toContain("الدفعة الأولى");
+    expect(rowText(3)).toContain("بعد تركيب الأبواب والنوافذ");
+  });
+});
+
+describe("project file, batch 6 costs and sample", () => {
+  it("the quote's estimate is said under the materials line, not as an item of the actual cost", () => {
+    const html = render(<ProjectFile today="2026-11-30" tab="costs" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).toContain('data-testid="cost-estimate"');
+    expect(html.replace(/<[^>]+>/g, "").replace(/[\u200e\u200f\u2066-\u2069]/g, "")).toContain("من 8,100.00");
+  });
+  it("the preview tells one story: subcontractor cost = his earned, reward = its % of the value", () => {
+    const c = SAMPLE_PROJECT.cost!;
+    expect(c.parts!.subcontractors).toBe(SAMPLE_PROJECT.subcontractors!.reduce((s, x) => s + x.earned, 0));
+    expect(c.reward!.amount).toBe(Math.round(((c.revenue ?? 0) * c.reward!.percent) / 100));
+    expect(c.reward!.status).not.toBe("due");
   });
 });

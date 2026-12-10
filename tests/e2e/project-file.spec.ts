@@ -71,3 +71,38 @@ test("a handed-over project says when it was handed over", async ({ page }) => {
   await page.goto("/dev/preview/projects/file-handed");
   await expect(page.getByTestId("file-handed")).toContainText("سُلّم في");
 });
+
+/** Batch 6 (Sara, Dec 2026). */
+test("a clause value is named in Arabic and goes in at the cursor", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file-sent?tab=contract");
+  await page.getByTestId("edit-clauses").click();
+  const dialog = page.getByRole("dialog");
+  const values = dialog.getByTestId("clause-values");
+  await expect(values.getByRole("button", { name: "اسم العميل" })).toBeDisabled();
+  const body = dialog.locator("textarea").last();
+  await body.fill("يلتزم الطرف الثاني .");
+  await body.focus();
+  await body.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(18, 18));
+  await values.getByRole("button", { name: "اسم العميل" }).click();
+  await expect(body).toHaveValue("يلتزم الطرف الثاني{client} .");
+  // the close button is a finger's size
+  const close = dialog.getByRole("button", { name: "إغلاق" });
+  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("the stage worked on opens on «تحديث المرحلة», from its card or the file's next step", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file?tab=execution");
+  await expect(page.getByTestId("send-report")).toHaveCount(0);
+  await page.getByTestId("open-stage-form").click();
+  await expect(page.getByRole("button", { name: "حفظ التحديث" })).toBeVisible();
+});
+
+test("on a phone the tab strip fades on the side that holds more tabs", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "phone only");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/dev/preview/projects/file");
+  const strip = page.getByRole("tablist");
+  await expect(strip).toHaveAttribute("data-more", /end/);
+  await page.getByTestId("tab-costs").click();
+  await expect(page.getByTestId("tab-costs")).toBeInViewport({ ratio: 1 });
+});

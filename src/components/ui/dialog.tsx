@@ -45,7 +45,8 @@ export function DialogContent({
           </div>
         )}
         <D.Close
-          className="absolute end-3.5 top-3.5 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+          // 44 px: a finger's size on a phone / iPad (Sara, Dec 2026)
+          className="absolute end-2 top-2 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
           aria-label={closeLabel ?? t("close")}
         >
           <X className="size-4" />
@@ -56,7 +57,8 @@ export function DialogContent({
 }
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1.5 p-6 pb-2", className)} {...props} />;
+  // pe-14: the title never runs under the close button
+  return <div className={cn("flex flex-col gap-1.5 p-6 pb-2 pe-14", className)} {...props} />;
 }
 export function DialogTitle({ className, ...props }: React.ComponentProps<typeof D.Title>) {
   return <D.Title className={cn("text-lg font-semibold tracking-tight", className)} {...props} />;

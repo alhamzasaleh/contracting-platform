@@ -120,7 +120,13 @@ export function ProjectFile({
     // the section is scrolled to once the tab has rendered (an effect below), never before
     setAnchor(item.anchor ?? null);
     if (!item.anchor) window.scrollTo({ top: 0 });
+    // «تحديث المرحلة» opens the stage's form too (it starts folded in the tab)
+    if (item.anchor === "stage-current") setStageSignal((n) => n + 1);
   };
+  const [stageSignal, setStageSignal] = React.useState(0);
+  // on a phone the tabs may not all fit: the side with more fades out (Sara, Dec 2026)
+  const strip = React.useRef<HTMLElement>(null);
+  const more = useMoreSides(strip);
   const [anchor, setAnchor] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (!anchor) return;
@@ -178,7 +184,7 @@ export function ProjectFile({
        {t(`do_${next.key}`)}
       </Button>
     ) : p?.canManage && cur ? (
-      <Button size={size} onClick={() => go({ tab: "execution" })} data-testid="next-step">
+      <Button size={size} onClick={() => go({ tab: "execution", anchor: "stage-current" })} data-testid="next-step">
         {t("do_updateStage")}
       </Button>
     ) : null;
@@ -302,7 +308,7 @@ export function ProjectFile({
 
       {/* tabs */}
       {tabs.length > 1 && (
-        <nav role="tablist" aria-label={t("tabs")} className="scrollbar-none sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-background/95 px-4 backdrop-blur sm:mx-0 sm:px-0 print:static">
+        <nav ref={strip} style={fadeMask(more)} data-more={[more.start && "start", more.end && "end"].filter(Boolean).join(" ") || undefined} role="tablist" aria-label={t("tabs")} className="scrollbar-none sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-background/95 px-4 backdrop-blur sm:mx-0 sm:px-0 print:static">
           {tabs.map((k) => {
             const count = k === "now" ? needs.length : 0;
             return (
@@ -408,10 +414,10 @@ export function ProjectFile({
       )}
       {tab === "execution" && project && p?.canManage && project.actions && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="checkin-card">
-          <CheckIn data={p} actions={project.actions} hint size="md" />
+          <CheckIn data={p} actions={project.actions} hint size="md" quiet={!!next} />
         </section>
       )}
-      {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} />}
+      {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openSignal={stageSignal} />}
       {tab === "payments" && d?.canSeeMoney && <MoneySummary d={d} />}
       {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} />}
       {tab === "costs" && project && <ProjectView {...project} part="costs" base={base} />}
@@ -523,6 +529,40 @@ function MoneySummary({ d, plain = false }: { d: NonNullable<ContractProps["deta
       {m.changed && <p className="text-[12px] text-muted-foreground" data-testid="value-now">{t("money_agreed", { v: fmt.money(m.original) })}</p>}
     </section>
   );
+}
+
+/** Which sides of a sideways-scrolling strip hold more (RTL-aware: scrollLeft is ≤ 0 there). */
+function useMoreSides(ref: React.RefObject<HTMLElement | null>) {
+  const [more, setMore] = React.useState({ start: false, end: false });
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      const pos = Math.abs(el.scrollLeft);
+      const room = el.scrollWidth - el.clientWidth;
+      const next = { start: room > 1 && pos > 2, end: room > 1 && pos < room - 2 };
+      setMore((m) => (m.start === next.start && m.end === next.end ? m : next));
+    };
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    ro?.observe(el);
+    window.addEventListener("resize", check);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro?.disconnect();
+      window.removeEventListener("resize", check);
+    };
+  }, [ref]);
+  return more;
+}
+
+/** A fade on the side(s) that hold more tabs; the strip's own direction decides which edge is «start». */
+function fadeMask(more: { start: boolean; end: boolean }): React.CSSProperties | undefined {
+  if (!more.start && !more.end) return undefined;
+  const toEnd = typeof document !== "undefined" && document.documentElement.dir === "rtl" ? "left" : "right";
+  const image = `linear-gradient(to ${toEnd}, ${more.start ? "transparent, black 2.5rem" : "black"}, ${more.end ? "black calc(100% - 2.5rem), transparent" : "black"})`;
+  return { maskImage: image, WebkitMaskImage: image };
 }
 
 /** Brings the selected tab into the strip sideways only (scrollIntoView would also move the page). */

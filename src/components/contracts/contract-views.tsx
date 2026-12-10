@@ -351,13 +351,16 @@ export function ContractView({
   const sameLinkText = tw(portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, contract: ltr(c.number) });
 
   const show = (p: "contract" | "payments") => part === "all" || part === p;
+  // internal: in the project file the contract tab opens on the client's link, the reward sits at its end
+  // (an accepted project shows it on its costs tab) — Sara, Dec 2026
+  const reward = detail.reward ? (
+    <section className="grid rounded-3xl border border-dashed border-primary/40 bg-surface px-5 py-3 text-[13px]" data-testid="contract-reward">
+      <RewardLine reward={detail.reward} base={base} />
+    </section>
+  ) : null;
   return (
     <div className="grid gap-6">
-      {show("contract") && detail.reward && (
-        <section className="grid rounded-3xl border border-dashed border-primary/40 bg-surface px-5 py-3 text-[13px]">
-          <RewardLine reward={detail.reward} base={base} />
-        </section>
-      )}
+      {part === "all" && reward}
       {part === "all" && <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
         <div>
           <p className="flex flex-wrap items-center gap-2">
@@ -606,7 +609,7 @@ export function ContractView({
       {show("contract") && termsSave && detail.canManage && (c.status === "draft" || c.status === "sent") && (
         <ClausesPanel mode="contract" dialog={part === "contract"} initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
       )}
-      {show("contract") && <ContractTerms
+      {show("contract") && <Fold folded={part === "contract"} title={tpf("contractText")} testId="fold-terms"><ContractTerms
         project={detail.quote.title}
         terms={detail.terms}
         org={org}
@@ -616,7 +619,8 @@ export function ContractView({
           warranty_months: c.warranty_months, total: c.total, notes: c.notes, method: detail.quote.view?.method ?? "unit",
           payments: detail.payments, accepted: c.accepted_at ? { at: c.accepted_at, name: c.accepted_name ?? "" } : null,
         }}
-      />}
+      /></Fold>}
+      {part === "contract" && c.status !== "accepted" && reward}
       {/* the quote annex: in the project file it opens from «المستندات» */}
       {part === "all" && detail.quote.view && (
         <QuoteDocument
@@ -728,7 +732,7 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
   const { rows, totals } = contractPaymentRows([...detail.payments, ...addendumPaymentRows(detail.addenda)], { accepted: c.status === "accepted" });
   if (!rows.length || c.status === "draft") return null;
   const money = detail.canSeeMoney;
-  // one clay button: the oldest payment that can be recorded; the rest are secondary
+  // the full card (contract page): one clay button, the oldest payment that can be recorded
   const firstRecord = detail.canFinance ? rows.find((p) => p.canRecord)?.seq : undefined;
   // the value the client sees on his page (after accepted additions and signed measurement sheets)
   const head = portalHeadline(c, detail.addenda.map((a) => ({ status: a.status, total: a.total, extra_days: a.extra_days })), (detail.measurements?.sheets ?? []).map((m) => ({ status: m.status, diff_total: m.diff_total })));
@@ -828,6 +832,12 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
   const tp = useTranslations("projects");
   const tpf = useTranslations("projectFile");
   const tms = useTranslations("measure");
+  const tinv = useTranslations("invoice");
+  const dueOf = usePaymentDue();
+  // one way of naming every payment of the schedule: «الدفعة 2 · تستحق عند …» (Sara, Dec 2026); a settlement
+  // and an additional work keep their own names
+  const nameOf = (p: (typeof rows)[number]) =>
+    p.kind === "measurement" || p.seq >= 1000 ? lineOf(p) : `${tinv("itemPaymentNo", { n: p.seq })} · ${dueOf(p).dueText ?? p.label}`;
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState<number | null>(null);
   const c = detail.contract;
@@ -841,19 +851,22 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
     if (p.canRequest && (detail.canManage || finance)) return "request" as const;
     return null;
   };
-  const first = rows.find((p) => actionOf(p))?.seq;
   return (
     <ul className="grid divide-y divide-border rounded-2xl bg-surface-2" data-testid="payments-compact">
       {rows.map((p) => {
         const act = actionOf(p);
         const proofs = money ? proofsFor(detail.transferProofs ?? [], p.id) : [];
-        const variant = p.seq === first ? "primary" : "secondary";
+        // the file's header holds the screen's one clay button (its next step leads here when money waits):
+        // the list's own buttons stay outline (Sara, Dec 2026, on iPad)
+        const variant = "secondary" as const;
         const extraRecord = finance && p.canRecord && act !== "record";
         return (
           <li key={p.seq} className="grid gap-2 px-3 py-2.5 text-[13px]" data-testid={`pay-row-${p.seq}`}>
+            {/* «⋯» keeps one place at the row's end, whatever the row holds (Sara, Dec 2026) */}
+            <div className={cn("grid items-center gap-2", finance && "grid-cols-[minmax(0,1fr)_auto]")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="grid min-w-0 gap-0.5">
-                <span className="font-medium">{lineOf(p)}</span>
+                <span className="font-medium">{nameOf(p)}</span>
                 <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
                   <span className="font-latin font-bold text-foreground tabular-nums">{fmt.money(p.amount)}</span>
                   <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{tp(`pay_${p.status}` as "pay_pending")}</Badge>
@@ -884,7 +897,9 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                     {open === p.seq ? tpf("hideProofs") : tpf("proofsCount", { n: proofs.length })}
                   </Button>
                 )}
-                {extraRecord && (
+              </span>
+            </div>
+                {extraRecord ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button size="icon" variant="ghost" className="rounded-full" aria-label={tpf("moreForPayment")} title={tpf("moreForPayment")}>
@@ -897,8 +912,9 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                )}
-              </span>
+                ) : finance ? (
+                  <span className="size-10 pointer-coarse:size-11" aria-hidden />
+                ) : null}
             </div>
             {open === p.seq && (
               <TransferProofs

@@ -140,7 +140,7 @@ export function MeasurementsCard({
           <Ruler className="size-4" /> {t("title")}
         </p>
         {canManage && canMeasure(basis) && free.length > 0 && (
-          <Button size="sm" onClick={() => setEditing("new")}>
+          <Button size="sm" variant={compact ? "secondary" : "primary"} onClick={() => setEditing("new")}>
             <Ruler /> {t("new")}
           </Button>
         )}
@@ -217,7 +217,8 @@ export function MeasurementsCard({
           )}
           {canManage && (m.status === "draft" || m.status === "objected") && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" loading={pending} onClick={() => run(actions && (() => actions.send({ id: m.id })))}>
+              {/* the project file: the clay button of the screen is the file's next step (Sara, Dec 2026) */}
+              <Button size="sm" variant={compact ? "secondary" : "primary"} loading={pending} onClick={() => run(actions && (() => actions.send({ id: m.id })))}>
                 <Send /> {m.status === "objected" ? t("resend") : t("send")}
               </Button>
               <IconButton label={t("edit")} onClick={() => setEditing(m)}>

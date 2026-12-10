@@ -221,9 +221,11 @@ export type ProjectActions = {
 };
 
 export function ProjectView({
-  data, actions, base = "", focusMeasure, part = "all",
+  data, actions, base = "", focusMeasure, part = "all", openSignal = 0,
 }: {
   data: ProjectDetail; actions?: ProjectActions; base?: string; focusMeasure?: string | null;
+  /** the project file's «تحديث المرحلة»: each new value opens the stage worked on */
+  openSignal?: number;
   /** inside the project file (owner, Dec 2026): the execution tab or the costs tab, no header of its own */
   part?: "all" | "execution" | "costs";
 }) {
@@ -233,7 +235,14 @@ export function ProjectView({
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
   const cur = workingStage(data.stages);
-  const [open, setOpen] = React.useState<string | null>(cur?.id ?? null);
+  // the project file opens the stage worked on only when asked («تحديث المرحلة»): the tab stays short
+  const [open, setOpen] = React.useState<string | null>(part === "execution" ? null : (cur?.id ?? null));
+  // the file's own «تحديث المرحلة» (header / bottom bar) opens it: a new signal → that stage open
+  const [seenSignal, setSeenSignal] = React.useState(0);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    if (cur) setOpen(cur.id);
+  }
   const site = data.site ?? null;
   const placeText = (data.place ? [data.place.city, data.place.district] : [data.client.city, data.client.district]).filter(Boolean).join(" · ");
   const [editSite, setEditSite] = React.useState(false);
@@ -398,6 +407,7 @@ export function ProjectView({
                 // the project file: stages done or not started yet read as one line each; the one worked on and one
                 // waiting for the client keep their card (Sara, Dec 2026)
                 line={part === "execution" && s.id !== cur?.id && (s.status === "confirmed" || (s.status === "pending" && s.progress === 0))}
+                folded={part === "execution" && s.id === cur?.id}
               />
               {notesFirst && s.id === cur?.id && notesCard}
             </React.Fragment>
@@ -596,7 +606,11 @@ export function ProjectView({
 
 /** Check-in on site (owner, Nov 2026): the phone's position, ≤ 150 m accurate, within 300 m of the site — the
  * database refuses anything else; the screen says why before and after asking. */
-export function CheckIn({ data, actions, hint, size = "lg" }: { data: ProjectDetail; actions?: ProjectActions; hint?: boolean; size?: "lg" | "md" }) {
+export function CheckIn({ data, actions, hint, size = "lg", quiet = false }: {
+  data: ProjectDetail; actions?: ProjectActions; hint?: boolean; size?: "lg" | "md";
+  /** outline: another clay button on the screen already says it (the project file's next step) */
+  quiet?: boolean;
+}) {
   const t = useTranslations("projects");
   const tm = useTranslations("maps");
   const { fmt } = useFormatter();
@@ -643,7 +657,7 @@ export function CheckIn({ data, actions, hint, size = "lg" }: { data: ProjectDet
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <Button size={size} loading={locating || checking} onClick={checkIn} data-testid="check-in">
+        <Button size={size} variant={quiet ? "secondary" : "primary"} loading={locating || checking} onClick={checkIn} data-testid="check-in">
           <MapPin /> {t("checkIn")}
         </Button>
         {hint && <p className="text-[12px] text-muted-foreground">{t("checkInHint")}</p>}
@@ -703,14 +717,18 @@ function ProjectCostCard({ data, base }: { data: ProjectDetail; base: string }) 
       <span className="flex items-center gap-2 text-[15px] font-bold">
         <Wallet className="size-4" /> {t("costTitle")}
       </span>
-      {/* the estimate is materials only: compare like with like */}
-      <span className="flex flex-wrap justify-between gap-2">
-        <span className="text-muted-foreground">{t("costMaterialsEstimate")}</span>
-        <span className="font-latin font-bold tabular-nums">{cost.estimated == null ? "—" : fmt.money(cost.estimated)}</span>
-      </span>
-      <span className="flex flex-wrap justify-between gap-2">
-        <span className="text-muted-foreground">{t("costMaterialsActual")}</span>
-        <span className="font-latin font-bold tabular-nums">{fmt.money(cost.materials)}</span>
+      {/* the estimate is materials only: said under the materials line, never as one of the items that add up
+          to the actual cost (Sara, Dec 2026) */}
+      <span className="grid gap-0.5">
+        <span className="flex flex-wrap justify-between gap-2">
+          <span className="text-muted-foreground">{t("costMaterialsActual")}</span>
+          <span className="font-latin font-bold tabular-nums">{fmt.money(cost.materials)}</span>
+        </span>
+        {cost.estimated != null && (
+          <span className="text-[12px] text-muted-foreground" data-testid="cost-estimate">
+            {t("costMaterialsOf", { amount: fmt.money(cost.estimated) })}
+          </span>
+        )}
       </span>
       {/* what else the actual cost holds besides materials (Sara, Dec 2026) — each line only when there is one */}
       {cost.parts && ([["costPartSubs", cost.parts.subcontractors], ["costPartLabour", cost.parts.labour], ["costPartMaintenance", cost.parts.maintenance], ["costPartRewards", cost.parts.commission]] as const)
@@ -858,7 +876,11 @@ export function StageSyncCard({
   );
 }
 
-function StageCard({ stage: s, open, onToggle, data, actions, line = false }: { stage: StageView; open: boolean; onToggle: () => void; data: ProjectDetail; actions?: ProjectActions; line?: boolean }) {
+function StageCard({ stage: s, open, onToggle, data, actions, line = false, folded = false }: {
+  stage: StageView; open: boolean; onToggle: () => void; data: ProjectDetail; actions?: ProjectActions; line?: boolean;
+  /** the project file: the stage worked on starts closed, its form opens on «تحديث المرحلة» (Sara, Dec 2026) */
+  folded?: boolean;
+}) {
   const tw = useTranslations("wa");
   const t = useTranslations("projects");
   const tk = useTranslations("contract");
@@ -974,7 +996,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false }: { 
   };
 
   return (
-    <article className={cn("rounded-3xl border bg-surface", open ? "border-primary/40" : "border-border")}>
+    <article id={folded ? "stage-current" : undefined} className={cn("rounded-3xl border bg-surface", open ? "border-primary/40" : "border-border")}>
       <button type="button" onClick={onToggle} className={cn("grid w-full gap-2 text-start", line && !open ? "min-h-12 px-4 py-2.5" : "p-5")} aria-expanded={open} data-testid={line && !open ? "stage-line" : "stage-card"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 font-bold">
@@ -994,6 +1016,14 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false }: { 
         {s.status === "awaiting_client" && !s.is_final && stageRemarked(s, data.notes) && <p className="text-[12px] text-warning-foreground">{t("autoStopped")}</p>}
         {deemedAt(s, data.notes) && <p className="text-[12px] text-muted-foreground">{t("autoAt", { date: fmt.dateTime(deemedAt(s, data.notes)!) })}</p>}
       </button>
+      {folded && !open && !locked && (
+        <div className="px-5 pb-5">
+          {/* outline: the clay button of the screen is the file's own next step */}
+          <Button variant="secondary" onClick={onToggle} data-testid="open-stage-form">
+            {t("addUpdate")}
+          </Button>
+        </div>
+      )}
 
       {open && (
         <div className="grid gap-4 border-t border-border p-5">

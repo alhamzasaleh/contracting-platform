@@ -1,6 +1,6 @@
 "use client";
 import { DocNo } from "@/components/doc-no";
-import { Calculator, Check, FilePlus2, FileText, Pencil, Send, X } from "lucide-react";
+import { Calculator, Check, ChevronDown, FilePlus2, FileText, Pencil, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -58,6 +58,11 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
   const c = detail.contract;
   if (c.status !== "accepted" && detail.addenda.length === 0) return null;
   const delivery = deliveryWithAddenda(c.start_date, c.duration_days, detail.addenda);
+  const settled = (a: AddendumView) => a.status === "accepted" || a.status === "cancelled";
+  const open = payInList ? detail.addenda.filter((a) => !settled(a)) : detail.addenda;
+  const done = payInList ? detail.addenda.filter(settled) : [];
+  // one clay button per screen: in the payments tab the payments list holds it
+  const lead = payInList ? "secondary" : "primary";
 
   return (
     <section id="addenda" className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
@@ -76,8 +81,14 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
       {detail.addenda.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">{t("none")}</p>
       ) : (
+        <>
+        {/* the project file: what waits for a decision stays open; accepted / cancelled ones fold away, an
+            accepted one's money is already a line of the payments list (Sara, Dec 2026) */}
+        {[open, done].map((list, i) => {
+          if (!list.length) return null;
+          const ul = (
         <ul className="grid gap-2">
-          {detail.addenda.map((a) => (
+          {list.map((a) => (
             <li key={a.id} className="grid gap-2 rounded-2xl bg-surface-sunken/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex flex-wrap items-center gap-2 font-bold">
@@ -109,7 +120,7 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
                 )}
                 {a.status === "pending_approval" && detail.canDecide && a.approval_id && actions && (
                   <>
-                    <Button size="sm" loading={pending} onClick={() => run(() => actions.decide({ approval_id: a.approval_id, decision: "approved" }))}>
+                    <Button size="sm" variant={lead} loading={pending} onClick={() => run(() => actions.decide({ approval_id: a.approval_id, decision: "approved" }))}>
                       <Check /> {t("approve")}
                     </Button>
                     <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => actions.decide({ approval_id: a.approval_id, decision: "rejected" }))}>
@@ -118,7 +129,7 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
                   </>
                 )}
                 {a.status === "approved" && detail.canManage && actions && (
-                  <Button size="sm" loading={pending} onClick={() => run(() => actions.send({ id: a.id }))}>
+                  <Button size="sm" variant={lead} loading={pending} onClick={() => run(() => actions.send({ id: a.id }))}>
                     <Send /> {t("send")}
                   </Button>
                 )}
@@ -141,6 +152,22 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
             </li>
           ))}
         </ul>
+          );
+          return i === 0 || !payInList ? (
+            <React.Fragment key={i}>{ul}</React.Fragment>
+          ) : (
+            <details key={i} className="group rounded-2xl border border-border" data-testid="addenda-done">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[13px] font-bold [&::-webkit-details-marker]:hidden">
+                <span>
+                  {t("doneList")} <span className="font-latin font-normal text-muted-foreground tabular-nums">({list.length})</span>
+                </span>
+                <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="p-2">{ul}</div>
+            </details>
+          );
+        })}
+        </>
       )}
       {paying && (
         <RecordPaymentDialog

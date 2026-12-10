@@ -30,6 +30,38 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
   const [open, setOpen] = React.useState<ClauseKey | null>(null);
   const [draft, setDraft] = React.useState({ title: "", body: "", after: "second" as ClauseKey });
   const overrides = value.overrides ?? {};
+  // the text field last used: a value chip goes in at its cursor (Sara, Dec 2026)
+  // which text it is, not a saved setter: the write uses this render's state (a title typed since stays)
+  type Aim = { kind: "clause"; key: ClauseKey } | { kind: "custom"; id: string } | { kind: "draft" };
+  const target = React.useRef<{ el: HTMLTextAreaElement; aim: Aim } | null>(null);
+  const [hasTarget, setHasTarget] = React.useState(false);
+  // one focus handler for every text field: which text it is comes from its data-aim
+  const onAim = (e: React.FocusEvent<HTMLTextAreaElement>) => {
+    const [kind, id] = (e.currentTarget.dataset.aim ?? "").split(":");
+    const a: Aim | null = kind === "clause" ? { kind, key: id as ClauseKey } : kind === "custom" ? { kind, id } : kind === "draft" ? { kind } : null;
+    if (!a) return;
+    target.current = { el: e.currentTarget, aim: a };
+    setHasTarget(true);
+  };
+  const write = (a: Aim, v: string) => {
+    if (a.kind === "clause") setOverride(a.key, { body: v === defaultText(a.key) ? null : v });
+    else if (a.kind === "custom") onChange({ ...value, custom: custom.map((x) => (x.id === a.id ? { ...x, body: v } : x)) });
+    else setDraft((d) => ({ ...d, body: v }));
+  };
+  const insert = (p: string) => {
+    const at = target.current;
+    if (!at || !at.el.isConnected) return;
+    const { el } = at;
+    const token = `{${p}}`;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    const next = (el.value.slice(0, start) + token + el.value.slice(end)).slice(0, 4000);
+    write(at.aim, next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
   const custom = value.custom ?? [];
 
   const defaultText = (key: ClauseKey) =>
@@ -50,14 +82,25 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
         <p>
           {tc("hint")} {tc("placeholders")}
         </p>
-        {/* a wrapping list, not inline chips: "}{" between chips is no line-break opportunity in every Chromium build */}
-        <ul className="flex flex-wrap gap-1">
+        {/* a wrapping list of chips: each puts its value where the cursor is in the text being edited */}
+        <ul className="flex flex-wrap gap-1.5" data-testid="clause-values">
           {PLACEHOLDERS.map((p) => (
             <li key={p}>
-              <code className="rounded bg-surface-2 px-1 font-latin text-[12px]" dir="ltr">{`{${p}}`}</code>
+              <button
+                type="button"
+                disabled={!hasTarget}
+                title={hasTarget ? `{${p}}` : tc("phPick")}
+                // keep the text field's cursor: the chip never takes the focus
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => insert(p)}
+                className="min-h-9 rounded-full border border-border bg-surface px-3 text-[13px] text-foreground transition-colors hover:border-primary/40 disabled:opacity-50 pointer-coarse:min-h-11"
+              >
+                {tc(`ph_${p}`)}
+              </button>
             </li>
           ))}
         </ul>
+        {!hasTarget && <p className="text-[12px]">{tc("phPick")}</p>}
       </div>
       <ol className="grid gap-2">
         {EDITABLE.map((key, i) => {
@@ -66,7 +109,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
           return (
             <li key={key} className={cn("rounded-2xl border bg-surface", o?.hidden ? "border-dashed border-border opacity-60" : "border-border")}>
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <button type="button" onClick={() => setOpen(open === key ? null : key)} className="flex min-w-0 items-center gap-2 text-start font-semibold" aria-expanded={open === key}>
+                <button type="button" onClick={() => setOpen(open === key ? null : key)} className="flex min-h-11 min-w-0 items-center gap-2 text-start font-semibold" aria-expanded={open === key}>
                   <span className="text-muted-foreground tabular-nums">{i + 1}.</span>
                   <span className="truncate">{o?.title || t(`s_${key}`)}</span>
                   {changed && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] text-primary">{tc("edited")}</span>}
@@ -82,7 +125,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                     <Input value={o?.title ?? ""} placeholder={t(`s_${key}`)} maxLength={120} onChange={(e) => setOverride(key, { title: e.target.value || null })} />
                   </Field>
                   <Field id={`b-${key}`} label={tc("text")} hint={key === "scope" || key === "specs" || key === "payments" ? tc("tableStays") : undefined}>
-                    <Textarea rows={5} maxLength={4000} value={o?.body ?? defaultText(key)} onChange={(e) => setOverride(key, { body: e.target.value === defaultText(key) ? null : e.target.value })} />
+                    <Textarea rows={5} maxLength={4000} value={o?.body ?? defaultText(key)} data-aim={`clause:${key}`} onFocus={onAim} onChange={(e) => setOverride(key, { body: e.target.value === defaultText(key) ? null : e.target.value })} />
                   </Field>
                   {/* the system applies the period (two working days): an own text without it may say something else */}
                   {key === "handover" && o?.body && !o.body.includes("{period}") && (
@@ -104,7 +147,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                     </IconButton>
                   </div>
                   <Input value={c.title} maxLength={120} aria-label={tc("title")} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, title: e.target.value } : x)) })} />
-                  <Textarea rows={3} maxLength={4000} value={c.body} aria-label={tc("text")} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, body: e.target.value } : x)) })} />
+                  <Textarea rows={3} maxLength={4000} value={c.body} aria-label={tc("text")} data-aim={`custom:${c.id}`} onFocus={onAim} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, body: e.target.value } : x)) })} />
                 </div>
               ))}
             </li>
@@ -118,7 +161,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
           <Input value={draft.title} maxLength={120} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
         </Field>
         <Field id="new-body" label={tc("text")}>
-          <Textarea rows={3} maxLength={4000} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+          <Textarea rows={3} maxLength={4000} value={draft.body} data-aim="draft" onFocus={onAim} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
         </Field>
         <Field id="new-after" label={tc("after")}>
           <NativeSelect value={draft.after} onChange={(e) => setDraft({ ...draft, after: e.target.value as ClauseKey })}>
