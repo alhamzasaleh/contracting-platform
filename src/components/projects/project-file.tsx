@@ -86,7 +86,7 @@ export function ProjectFile({
     status, handedOver,
     can: {
       execution: !!p, manageProject: !!p?.canManage, contract: !!d, manageContract: !!d?.canManage,
-      money: !!d?.canSeeMoney, finance: !!d?.canFinance, costs: !!p?.cost,
+      money: !!d?.canSeeMoney, finance: !!d?.canFinance, costs: !!p?.cost, decide: !!d?.canDecide,
     },
     started: !p?.dates || p.dates.start <= today,
     onSite,
@@ -101,6 +101,9 @@ export function ProjectFile({
     sheetWithClient: (p?.measure?.sheets ?? []).some((m) => m.status === "sent"),
     sheetObjected: (p?.measure?.sheets ?? []).some((m) => m.status === "objected"),
     addendumWithClient: (d?.addenda ?? []).some((a) => a.status === "sent"),
+    addendumToDecide: (d?.addenda ?? []).filter((a) => a.status === "pending_approval" && a.approval_id).length,
+    addendumToSend: (d?.addenda ?? []).filter((a) => a.status === "approved").length,
+    sheetDraft: (p?.measure?.sheets ?? []).filter((m) => m.status === "draft").length,
   };
   const tabs = fileTabs(state);
   const needs = fileNeeds(state);
@@ -415,7 +418,7 @@ export function ProjectFile({
       )}
       {tab === "execution" && project && p?.canManage && project.actions && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="checkin-card">
-          <CheckIn data={p} actions={project.actions} hint size="md" quiet={!!next} />
+          <CheckIn data={p} actions={project.actions} hint size="md" quiet={!!next || !!(p.canManage && cur)} />
         </section>
       )}
       {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openStage={openStage} onStageOpened={stageOpened} />}

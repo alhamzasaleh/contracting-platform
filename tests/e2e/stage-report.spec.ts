@@ -38,3 +38,14 @@ test("the client's page shows the progress report of a stage still under way", a
   await page.goto("/dev/preview/portal/work");
   await expect(page.getByText(/تم تقفيل ألواح الصالة والمجلس، وبلغت نسبة إنجاز المرحلة 60%/)).toBeVisible();
 });
+
+test("in the project file: open the stage, write the report, send it (no handover)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file?tab=execution");
+  await page.getByTestId("open-stage-form").click();
+  const report = page.getByTestId("send-report");
+  await expect(report).toBeDisabled();
+  await page.getByLabel("التقرير للعميل").fill("تم تقفيل ألواح الصالة، وسيستكمل الفريق المجلس.");
+  await expect(report).toBeEnabled();
+  await report.click();
+  await expect(page.getByText("انحفظ التحديث وظهر التقرير في صفحة العميل")).toBeVisible();
+});

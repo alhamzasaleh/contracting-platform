@@ -278,3 +278,12 @@ describe("project file, batch 6 bug review", () => {
     expect(html.slice(i, html.indexOf("</section>", i))).toContain("/print/payment-vouchers/PV-2026-001");
   });
 });
+
+describe("project file, batch 6 integration review", () => {
+  it("with nothing to do, the header's «تحديث المرحلة» is the only clay button: the check-in card is outline", () => {
+    const quiet = { ...SAMPLE_PROJECT, notes: [], openMaintenance: 0, measure: SAMPLE_PROJECT.measure && { ...SAMPLE_PROJECT.measure, sheets: [] }, stages: SAMPLE_PROJECT.stages.map((s) => (s.status === "awaiting_client" ? { ...s, status: "in_progress" as const } : s)) };
+    const html = render(<ProjectFile today="2026-11-30" onSite={false} tab="execution" project={projectSide(quiet)} />);
+    const ids = [...html.matchAll(/<(?:button|a)[^>]*class="[^"]*bg-primary [^"]*"[^>]*>/g)].map((m) => m[0].match(/data-testid="([^"]+)"/)?.[1]);
+    expect(new Set(ids).size, ids.join(", ")).toBeLessThanOrEqual(1);
+  });
+});

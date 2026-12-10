@@ -31,6 +31,8 @@ export type FileState = {
     finance: boolean;
     /** costs.view (the cost card exists) */
     costs: boolean;
+    /** approvals.decide: approve additional works */
+    decide?: boolean;
   };
   /** today the viewer checked in on this project / a stage is under way (site duty) */
   checkedInToday?: boolean;
@@ -51,10 +53,15 @@ export type FileState = {
   sheetObjected?: boolean;
   /** additional works sent, waiting for the client */
   addendumWithClient?: boolean;
+  /** additional works waiting for the owner's approval / approved, not sent yet */
+  addendumToDecide?: number;
+  addendumToSend?: number;
+  /** measurement sheets drafted, not sent yet */
+  sheetDraft?: number;
 };
 
 export type NeedItem = {
-  key: "checkIn" | "sendContract" | "notes" | "sheetObjected" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
+  key: "checkIn" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
   group: 0 | 1 | 2 | 3;
   tab: FileTab;
   /** where on the tab (an element id) */
@@ -83,6 +90,10 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
   if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });
   if (accepted && s.can.manageProject && s.can.contract && s.sheetObjected) items.push({ key: "sheetObjected", group: 1, tab: "execution", anchor: "measurements" });
+  // their buttons inside the tabs are outline (one clay button per screen): so they must be here (review, Dec 2026)
+  if (accepted && s.can.contract && s.can.decide && (s.addendumToDecide ?? 0) > 0) items.push({ key: "addendumDecide", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToDecide });
+  if (accepted && s.can.contract && s.can.manageContract && (s.addendumToSend ?? 0) > 0) items.push({ key: "addendumSend", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToSend });
+  if (accepted && s.can.manageProject && s.can.contract && (s.sheetDraft ?? 0) > 0) items.push({ key: "sheetDraft", group: 1, tab: "execution", anchor: "measurements", count: s.sheetDraft });
   if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
   if (accepted && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });
   // 2 — money due (a payment with a receipt waiting is already the transfer item)

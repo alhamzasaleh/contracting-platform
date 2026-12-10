@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
  */
 test("a pasted link sets the pin, fills the district, and the pin stays", async ({ page }) => {
   await page.goto("/dev/preview/clients/detail");
-  await page.getByRole("button", { name: "معاينة جديدة بالمناطق" }).or(page.getByRole("button", { name: /بالمناطق/ })).first().click();
+  await page.getByRole("button", { name: "معاينة بالمناطق" }).first().click();
   await page.getByText("موقع ثاني").click();
   await page.locator("#sv-site-link").fill("https://www.google.com/maps/place/x/@24.8031,46.6105,17z");
   await expect(page.locator("#sv-district")).toHaveValue("الملقا");

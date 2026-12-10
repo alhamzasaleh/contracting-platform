@@ -58,3 +58,15 @@ describe("«يحتاج إجراء»", () => {
     expect(fileNeeds(state({ openMaintenance: 1 }))[0]).toMatchObject({ key: "maintenance", tab: "execution" });
   });
 });
+
+/** Batch 6 review: the buttons inside the tabs are outline, so what they do must be listed here. */
+describe("«يحتاج إجراء», batch 6", () => {
+  it("additional works waiting for the owner's approval or for sending, and a sheet not sent", () => {
+    const keys = fileNeeds(state({ can: { ...OWNER, decide: true }, addendumToDecide: 1, addendumToSend: 1, sheetDraft: 1 })).map((n) => n.key);
+    expect(keys).toEqual(expect.arrayContaining(["addendumDecide", "addendumSend", "sheetDraft"]));
+  });
+  it("no approval item without approvals.decide; the field supervisor gets none of them", () => {
+    expect(fileNeeds(state({ addendumToDecide: 1 })).map((n) => n.key)).not.toContain("addendumDecide");
+    expect(fileNeeds(state({ can: FIELD, addendumToDecide: 1, addendumToSend: 1, sheetDraft: 1 }))).toEqual([]);
+  });
+});

@@ -20,7 +20,7 @@ export default async function P({ searchParams }: { searchParams: Promise<{ tab?
         // handed over: every sheet signed, the reward due once everything is paid
         measure: SAMPLE_PROJECT.measure && { ...SAMPLE_PROJECT.measure, sheets: SAMPLE_PROJECT.measure.sheets.map((m) => ({ ...m, status: "approved" as const, client_note: null })) },
         cost: SAMPLE_PROJECT.cost && { ...SAMPLE_PROJECT.cost, reward: SAMPLE_PROJECT.cost.reward && { ...SAMPLE_PROJECT.cost.reward, status: "due" as const } },
-        openMaintenance: 1, maintenance: [{ number: "MR-2026-003", status: "open", body: "ظهر شق بسيط في سقف المجلس جهة الشباك.", created_at: "2026-12-09T09:30:00Z" }, { number: "MR-2026-002", status: "closed", body: "صوت طقطقة في السقف المعلّق.", created_at: "2026-11-10T15:00:00Z" }], dates: SAMPLE_PROJECT.dates && { ...SAMPLE_PROJECT.dates, warrantyEnd: "2027-05-28" } })}
+        openMaintenance: 1, maintenance: [{ number: "MR-2026-005", status: "open", body: "ظهر شق بسيط في سقف المجلس جهة الشباك.", created_at: "2026-12-09T09:30:00Z" }, { number: "MR-2026-003", status: "closed", body: "صوت طقطقة في السقف المعلّق.", created_at: "2026-11-10T15:00:00Z" }], dates: SAMPLE_PROJECT.dates && { ...SAMPLE_PROJECT.dates, warrantyEnd: "2027-05-28" } })}
     />
   );
 }

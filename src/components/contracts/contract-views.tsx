@@ -787,7 +787,7 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
               <TransferProofs
                 proofs={proofsFor(detail.transferProofs ?? [], p.id)}
                 left={p.left}
-                description={`${ltr(c.number)} · ${p.label}`}
+                description={`${ltr(c.number)} · ${lineOf(p)}`}
                 today={detail.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
                 canDecide={!!detail.canFinance}
                 actions={transfer}
@@ -921,7 +921,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
               <TransferProofs
                 proofs={proofs}
                 left={p.left}
-                description={`${ltr(c.number)} · ${p.label}`}
+                description={`${ltr(c.number)} · ${nameOf(p)}`}
                 today={today}
                 canDecide={finance}
                 actions={transfer}
