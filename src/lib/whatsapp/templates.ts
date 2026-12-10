@@ -54,7 +54,7 @@ export const WA_TEMPLATES = {
   },
   // a contract without a warranty: the same page, never naming a warranty (owner, Dec 2026)
   lc_project_page: {
-    body: "مرحباً {{1}}، تم تفعيل متابعة مشروعك رقم {{2}}: مراحل العمل والدفعات والفواتير من الزر تحت.",
+    body: "مرحباً {{1}}، تم تفعيل متابعة مشروعك رقم {{2}}: مراحل العمل والدفعات من الزر تحت.",
     examples: ["محمد", "C-2026-001"],
     button: { text: "صفحة المشروع", path: "p", example: "C-2026-001/AbCdEfGhIjKlMnOp" },
   },

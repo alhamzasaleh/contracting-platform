@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 import { ContractTerms } from "@/components/contracts/contract-terms";
 import { HandoverCertificate } from "@/components/projects/handover-certificate";
 import { PortalTimeline } from "@/components/portal/portal-view";
 import { hasWarranty, linkExpiry, pageEnd } from "@/lib/contracts";
-import { render } from "./helpers/render";
+import { hrefs, render } from "./helpers/render";
 
 /**
  * A contract with no warranty (0 months) never mentions one (owner, Dec 2026): no warranty clause
@@ -84,5 +84,18 @@ describe("the handover certificate and the client page's steps", () => {
     expect(render(<PortalTimeline current={2} />)).toContain("الضمان");
     expect(render(<PortalTimeline current={2} warranty={false} />)).not.toContain("الضمان");
     expect(render(<PortalTimeline current={2} items warranty={false} />)).not.toContain("الضمان");
+  });
+});
+
+describe("the project page without a warranty", () => {
+  it("offers no maintenance and names the row «الضمان»", async () => {
+    const { ProjectView } = await import("@/components/projects/project-views");
+    const { SAMPLE_PROJECT } = await import("@/app/dev/preview/sample-projects");
+    expect(hrefs(render(<ProjectView data={SAMPLE_PROJECT} />)).some((h) => h.includes("/maintenance"))).toBe(true);
+    const none = { ...SAMPLE_PROJECT, contract: { ...SAMPLE_PROJECT.contract, warranty_months: 0 }, dates: { ...SAMPLE_PROJECT.dates, warrantyEnd: null } };
+    const html = render(<ProjectView data={none} />);
+    expect(hrefs(html).some((h) => h.includes("/maintenance"))).toBe(false);
+    expect(html).toContain("بدون ضمان");
+    expect(html).not.toContain("نهاية الضمان");
   });
 });

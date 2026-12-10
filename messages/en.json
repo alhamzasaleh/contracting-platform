@@ -2945,7 +2945,8 @@
     "sendNeedsConnection": "Sending to the client needs a connection — save the update on your device and send it when you're back online.",
     "sendPhotosWaiting": "Some photos aren't uploaded yet — wait for the connection, or remove them and send.",
     "reportSent": "Update saved and the report is on the client's page",
-    "stageSent": "The stage was sent to the client to confirm"
+    "stageSent": "The stage was sent to the client to confirm",
+    "warrantyLabel": "Warranty"
   },
   "addenda": {
     "estimate": "Estimated cost",

@@ -391,7 +391,7 @@ export function ContractView({
               </Link>
             </Button>
           )}
-          {c.status === "accepted" && detail.canViewProject && (
+          {c.status === "accepted" && detail.canViewProject && hasWarranty(c.warranty_months) && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/maintenance?contract=${c.number}`}>
                 <Wrench /> {t("openMaintenance")}

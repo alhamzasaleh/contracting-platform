@@ -286,7 +286,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">{t("warrantyEnd")}</dt>
+              <dt className="text-muted-foreground">{t(data.contract.warranty_months > 0 ? "warrantyEnd" : "warrantyLabel")}</dt>
               <dd className="font-bold">{data.dates.warrantyEnd ? fmt.date(data.dates.warrantyEnd) : data.contract.warranty_months > 0 ? t("warrantyAfterHandover", { n: data.contract.warranty_months }) : t("noWarranty")}</dd>
             </div>
           </dl>
@@ -529,12 +529,15 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                 </Link>
               </Button>
             )}
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`${base}/maintenance?contract=${data.contract.number}`}>
-                <Wrench /> {t("openMaintenance")}
-                {(data.openMaintenance ?? 0) > 0 && <Badge tone="warning">{data.openMaintenance}</Badge>}
-              </Link>
-            </Button>
+            {/* maintenance belongs to the warranty: none without one */}
+            {data.contract.warranty_months > 0 && (
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`${base}/maintenance?contract=${data.contract.number}`}>
+                  <Wrench /> {t("openMaintenance")}
+                  {(data.openMaintenance ?? 0) > 0 && <Badge tone="warning">{data.openMaintenance}</Badge>}
+                </Link>
+              </Button>
+            )}
           </div>
           {data.canViewContract && (
             <Link href={`${base}/contracts/${data.contract.number}`} className="text-[13px] text-primary underline">
