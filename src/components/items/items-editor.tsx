@@ -34,7 +34,7 @@ export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft &
 
 export function ItemsEditorView({
   quote, survey, client, service, items, initial, discount: initialDiscount, notes: initialNotes,
-  minMargin, vatPercent, costVatPercent, canRemember, partners = [], partnerId = null, onSave, onRead, base = "",
+  minMargin, vatPercent, costVatPercent, canRemember, supplyStage = true, partners = [], partnerId = null, onSave, onRead, base = "",
 }: {
   quote: { id: string; number: string } | null;
   survey: { id: string; number: string; title: string | null };
@@ -42,6 +42,7 @@ export function ItemsEditorView({
   service: { id: string; name: string; subcontractor: { name: string; vat: boolean } | null };
   items: CatalogueItem[];
   initial: ItemsSelection;
+  supplyStage?: boolean;
   discount: number;
   notes: string | null;
   minMargin: number;
@@ -199,12 +200,12 @@ export function ItemsEditorView({
                     </div>
                     <div className="field-row grid grid-cols-3 gap-2">
                       <Field id={`${r.key}-u`} label={t("unit")}>
-                        <NativeSelect id={`${r.key}-u`} value={r.unit} onChange={(e) => patch(r.key, { unit: e.target.value as Row["unit"] })}>
+                        <NativeSelect id={`${r.key}-u`} value={r.unit} onChange={(e) => { const unit = e.target.value as Row["unit"]; patch(r.key, unit === "lump" ? { unit, qty: 1 } : { unit }); }}>
                           {ITEM_UNITS.map((u) => <option key={u} value={u}>{unitText(u)}</option>)}
                         </NativeSelect>
                       </Field>
                       <Field id={`${r.key}-q`} label={t("qty")}>
-                        <NumberInput id={`${r.key}-q`} defaultValue={r.qty} onChange={(e) => num(e.target.value, (x) => patch(r.key, { qty: x }), 0, 100000)} />
+                        <NumberInput key={r.unit === "lump" ? "lump" : "qty"} id={`${r.key}-q`} defaultValue={r.qty} disabled={r.unit === "lump"} onChange={(e) => num(e.target.value, (x) => patch(r.key, { qty: x }), 0, 100000)} />
                       </Field>
                       <Field id={`${r.key}-c`} label={t("cost")}
                         action={<button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} aria-label={t("removeLine")} className="text-danger"><Trash2 className="size-4" /></button>}>
@@ -253,6 +254,9 @@ export function ItemsEditorView({
               </li>
             ))}
           </ul>
+          {!supplyStage && payments.some((p) => p.event === "material_supply") && (
+            <p className="text-[12px] text-warning" data-testid="items-no-supply-stage">{t("noSupplyStage")}</p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {payments.length < 12 && (
               <Button type="button" variant="secondary" size="sm" onClick={() => setPayments((ps) => [...ps, { key: key(), label: t("pay_handover"), percent: Math.max(0, 100 - paySum), event: "handover" }])} data-testid="items-add-payment">

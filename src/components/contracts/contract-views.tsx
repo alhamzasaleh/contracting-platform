@@ -324,7 +324,7 @@ export function ContractView({
   const ts = useTranslations("schedule");
   const tms = useTranslations("measure");
   const t = useTranslations("contract");
-  const invoiceLineOf = useInvoiceLine();
+  const invoiceLineOf = useInvoiceLine(detail.contract.service);
   const tpr = useTranslations("projects");
   const tq = useTranslations("quotes");
   const { fmt } = useFormatter();
@@ -580,7 +580,8 @@ export function ContractView({
 
       <ContractPayments detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
       {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
-      <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />
+      {/* a work order takes no additional works: more items are a new quote */}
+      {detail.contract.service !== "items" && <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} />}
       {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} />}
       <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
       <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />

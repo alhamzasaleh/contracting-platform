@@ -5,6 +5,8 @@ export const SERVICE_PRODUCTS = [
   { service: "gypsum", sku: "SRV-GYPSUM", ar: "أعمال الجبس", en: "Gypsum works" },
   { service: "interior", sku: "SRV-INTERIOR-PAINT", ar: "أعمال الدهانات الداخلية", en: "Interior painting works" },
   { service: "exterior", sku: "SRV-EXTERIOR-PAINT", ar: "أعمال دهانات الواجهات الخارجية", en: "Exterior painting works" },
+  // every service priced by items (cameras, networks…) — its work orders are contracts with service "items"
+  { service: "items", sku: "SRV-ITEMS", ar: "توريد وتركيب أنظمة", en: "Systems supply & installation" },
   { service: "addendum", sku: "SRV-ADDITIONAL", ar: "أعمال إضافية", en: "Additional works" },
 ] as const;
 

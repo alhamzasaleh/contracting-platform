@@ -95,6 +95,7 @@ export function ItemsBody({ view }: { view: ItemsClientView }) {
 export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsClientView; validUntil?: string | null; notes?: string | null; accepted?: boolean }) {
   const t = useTranslations("doc");
   const ti = useTranslations("items");
+  const tc = useTranslations("contract");
   const due = useOrderDue();
   const { fmt } = useFormatter();
   const o = view.order;
@@ -116,6 +117,8 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
           ))}
         </ul>
       </div>
+      {/* the client agrees to the stage rule with the quote (there is no contract to state it) */}
+      <p data-testid="items-term-handover">• {ti("termHandover", { period: tc("periodClause_work2") })}</p>
       {o.warrantyMonths > 0 && <p>• {t("termWarranty", { n: o.warrantyMonths })}</p>}
       {validUntil && !accepted && <p>• {t("termValidity", { date: fmt.date(validUntil) })}</p>}
       <p>• {accepted ? ti("termAccepted") : ti("termAcceptance")}</p>

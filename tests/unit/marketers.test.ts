@@ -159,7 +159,7 @@ describe("Qoyod: a reward is an expense bill", () => {
     // a connection made before rewards existed gets the rewards account picked once
     expect(autoSetupNext({ auto_setup_at: "2026-11-01", commission_setup_at: null, commission_account_id: null }, auto).commission_account_id).toBe(9);
     const { autoSetupDue } = await import("@/lib/qoyod/payloads");
-    const full = { inventory_id: 1, receive_account_id: 8, expense_account_id: 5, addendum_product_id: 3, salary_account_id: null, cash_account_id: null, subcontract_account_id: null, service_products: { gypsum: 1, interior: 2, exterior: 3 }, auto_setup_at: "2026-11-01" };
+    const full = { inventory_id: 1, receive_account_id: 8, expense_account_id: 5, addendum_product_id: 3, salary_account_id: null, cash_account_id: null, subcontract_account_id: null, service_products: { gypsum: 1, interior: 2, exterior: 3, items: 4 }, auto_setup_at: "2026-11-01" };
     expect(autoSetupDue({ ...full, commission_setup_at: null })).toBe(true);
     expect(autoSetupDue({ ...full, commission_setup_at: "2026-11-25" })).toBe(false);
   });

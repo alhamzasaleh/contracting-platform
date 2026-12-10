@@ -33,6 +33,12 @@ describe("reading a subcontractor's items quote", () => {
     expect(d.vatIncluded).toBe(true);
   });
 
+  it("keeps VAT in the cost when nobody will add it back (company not registered, subcontractor without a VAT number)", () => {
+    const d = cleanItemsQuote({ ...READ, prices_include_vat: "yes", subtotal: -1, vat_amount: -1 }, 15, false)!;
+    expect(d.lines[0].cost).toBe(650);
+    expect(d.vatIncluded).toBe(true);
+  });
+
   it("fills a missing price / quantity from the amount; flags what disagrees or is missing", () => {
     const d = cleanItemsQuote({ ...READ, lines: [
       { ...READ.lines[1], unit_price: -1 },

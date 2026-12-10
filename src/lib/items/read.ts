@@ -48,7 +48,12 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 const pos = (x: number) => (Number.isFinite(x) && x >= 0 ? x : null);
 
 /** the reading → lines with a cost before VAT; implausible numbers dropped or flagged */
-export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteDraft | null {
+/**
+ * `stripVat`: take VAT out of prices that include it only when it is added back elsewhere —
+ * the company claims it (VAT number) or pricing adds it as our cost (`costVatFor`); otherwise
+ * the VAT we pay him IS our cost and stays in it.
+ */
+export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = true): ItemsQuoteDraft | null {
   if (!w.is_quote) return null;
   const vatIncluded = w.prices_include_vat === "yes";
   const lines: ReadItem[] = [];
@@ -71,7 +76,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     }
     // the printed amount disagrees with quantity × price
     if (amount != null && Math.abs(amount - qty * price) > 0.5) unclear = true;
-    const cost = vatIncluded ? r2(price / (1 + vatPercent / 100)) : r2(price);
+    const cost = vatIncluded && stripVat ? r2(price / (1 + vatPercent / 100)) : r2(price);
     lines.push({
       itemId: null,
       name,

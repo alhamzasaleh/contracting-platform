@@ -96,7 +96,8 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
       },
       costs: {
         cost: outcome.cost, cost_with_contingency: outcome.costWithContingency, margin_percent: outcome.marginPercent,
-        lines: outcome.lines.map((l) => ({ name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
+        // `cost` + `group` as every quote's cost lines (expected profit, losing-money alerts read them)
+        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
         purchase_list: [] as Json,
         marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
       },
@@ -160,7 +161,9 @@ export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<Items
   const r = await readItemsQuote(bytes, type);
   if (!r.ok) return { ok: false, error: r.error };
   const { data: settings } = await supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId).maybeSingle();
-  const draft = cleanItemsQuote(r.read, n(settings?.vat_percent ?? 15));
+  const vat = n(settings?.vat_percent ?? 15);
+  // VAT comes out of his prices only when something adds it back (we claim it, or pricing adds it as our cost)
+  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVatFor(session, service, vat) > 0);
   if (!draft) return { ok: false, error: "notAQuote" };
   const items = await loadServiceItems(supabase, service.id);
   return { ok: true, data: { ...draft, matches: matchItems(draft.lines, items) } };

@@ -6,6 +6,8 @@ export type InvoiceDoc = {
   number: string; kind: "tax" | "simple"; issue_date: string; due_date: string; description: string;
   seller: InvoiceParty; buyer: InvoiceParty; subtotal: number; vat_percent: number; vat: number; total: number; paid: number;
   contract: string;
+  /** the contract's service — «items» = a work order (no contract) */
+  service?: string | null;
   /** the project's name (the contract's title) */
   project?: string | null;
   /** issue time (for the ZATCA QR) */
@@ -16,13 +18,14 @@ export type InvoiceDoc = {
   payment?: InvoicePayment | null;
 };
 /** count: how many payments the schedule has (null in lists — only an invoice's own page reads it) */
-export type InvoicePayment = { seq: number; count: number | null; label: string; due_event: string | null; kind: string | null };
+/** `service`: the contract's — a work order (items) is due on accepting the quote, never «signing the contract» */
+export type InvoicePayment = { seq: number; count: number | null; label: string; due_event: string | null; kind: string | null; service?: string | null };
 
 export type InvoiceLineTexts = {
   payment: (n: number, count: number | null) => string;
   measurement: string;
   eventName: (e: string) => string;
-  eventDue: (e: string) => string;
+  eventDue: (e: string, service?: string | null) => string;
   due: (when: string) => string;
 };
 
@@ -36,18 +39,18 @@ export function invoiceLine(p: InvoicePayment, x: InvoiceLineTexts): { title: st
   if (p.kind === "measurement") return { title: x.measurement, sub: null, line: x.measurement };
   const d = paymentDue({ label: p.label, due_event: p.due_event }, x.eventName);
   const title = x.payment(p.seq, p.count);
-  const sub = d.event ? [d.name, x.due(x.eventDue(d.event))].filter(Boolean).join(" — ") : d.text;
+  const sub = d.event ? [d.name, x.due(x.eventDue(d.event, p.service))].filter(Boolean).join(" — ") : d.text;
   return { title, sub, line: sub ? `${title} — ${sub}` : title };
 }
 
 /** The Arabic texts (Qoyod's official invoice is written in Arabic whatever the user's language). */
-export function arabicInvoiceTexts(m: { invoice: Record<string, string>; contract: Record<string, string> }): InvoiceLineTexts {
+export function arabicInvoiceTexts(m: { invoice: Record<string, string>; contract: Record<string, string>; items: Record<string, string> }): InvoiceLineTexts {
   const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
   return {
     payment: (n, count) => (count ? fill(m.invoice.itemPayment, { n, count }) : fill(m.invoice.itemPaymentNo, { n })),
     measurement: m.invoice.itemMeasurement,
     eventName: (e) => m.contract[`event_${e}`] ?? e,
-    eventDue: (e) => m.contract[`due_${e}`] ?? e,
+    eventDue: (e, service) => (service === "items" ? m.items[`on_${e}`] : undefined) ?? m.contract[`due_${e}`] ?? e,
     due: (when) => fill(m.invoice.dueWhen, { when }),
   };
 }

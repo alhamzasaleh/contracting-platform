@@ -39,7 +39,7 @@ export const SAMPLE_ITEMS_EDITOR: ItemsEditorData = {
   service: SAMPLE_ITEMS_SERVICE,
   items: SAMPLE_SERVICE_ITEMS,
   initial: SAMPLE_ITEMS_SELECTION,
-  discount: 0, notes: null, minMargin: 20, vatPercent: 0, costVatPercent: 0, canRemember: true,
+  discount: 0, notes: null, minMargin: 20, vatPercent: 0, costVatPercent: 0, canRemember: true, supplyStage: true,
   partners: [], partnerId: null,
 };
 

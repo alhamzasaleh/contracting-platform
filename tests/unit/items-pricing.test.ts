@@ -22,6 +22,13 @@ const sel = (over: Partial<ItemsSelection> = {}): ItemsSelection => ({
 });
 
 describe("pricing items", () => {
+  it("a line without a cost is a problem (never sold for 0); a lump sum is one", () => {
+    const zero = priceItems(sel({ lines: [{ ...LINES[0], cost: 0 }] }), { discountPercent: 0, vatPercent: 0 });
+    expect(zero.problems).toContain("noCost");
+    const lump = priceItems(sel({ lines: [{ ...LINES[4], qty: 2 }] }), { discountPercent: 0, vatPercent: 0 });
+    expect(lump.problems).toContain("lumpQty");
+  });
+
   it("price per unit = cost ÷ (1 − margin), rounded up; the subcontractor's 5,550 sells at 7,711", () => {
     const o = priceItems(sel(), { discountPercent: 0, vatPercent: 0 });
     expect(o.lines.map((l) => l.price)).toEqual([903, 799, 625, 764, 625]);

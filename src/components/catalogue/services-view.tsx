@@ -59,9 +59,12 @@ export function ServicesView({
   services,
   canManage,
   actions,
+  subcontractors,
   basePath = "",
 }: {
   services: ServiceSummary[];
+  /** who can supply / install an items service (names only) */
+  subcontractors?: { id: string; name: string }[];
   canManage: boolean;
   actions?: ServicesActions;
   basePath?: string;
@@ -91,7 +94,7 @@ export function ServicesView({
             )
           }
         />
-        <ServiceDialog open={open} onOpenChange={setOpen} onSave={actions?.save} basePath={basePath} />
+        <ServiceDialog open={open} onOpenChange={setOpen} onSave={actions?.save} basePath={basePath} subcontractors={subcontractors} />
       </>
     );
   }
@@ -138,7 +141,7 @@ export function ServicesView({
           </Link>
         ))}
       </div>
-      <ServiceDialog open={open} onOpenChange={setOpen} onSave={actions?.save} basePath={basePath} />
+      <ServiceDialog open={open} onOpenChange={setOpen} onSave={actions?.save} basePath={basePath} subcontractors={subcontractors} />
     </div>
   );
 }

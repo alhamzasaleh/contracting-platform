@@ -435,7 +435,7 @@ function Profit({ f, base }: { f: OwnerFinance; base: string }) {
       ],
     };
   }, [rows, fmt, t]);
-  const byService = ["gypsum", "interior", "exterior"]
+  const byService = ["gypsum", "interior", "exterior", "items"]
     .map((s) => {
       const rs = f.profits.filter((r) => r.service === s);
       return { s, revenue: rs.reduce((a, r) => a + r.revenue, 0), expected: rs.reduce((a, r) => a + (r.expected ?? 0), 0), actual: rs.reduce((a, r) => a + r.actual, 0) };

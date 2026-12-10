@@ -49,7 +49,7 @@ export type ItemsSelection = {
 
 export type PricedItem = ItemLine & { unitCost: number; price: number; total: number; costTotal: number };
 
-export type ItemsProblem = "noLines" | "badLine" | "margin" | "payments" | "terms";
+export type ItemsProblem = "noLines" | "badLine" | "noCost" | "lumpQty" | "margin" | "payments" | "terms";
 
 export type ItemsOutcome = {
   lines: PricedItem[];
@@ -124,6 +124,9 @@ export function priceItems(
   const contingency = Math.max(0, sel.contingencyPercent);
   const lines: PricedItem[] = sel.lines.map((l) => {
     if (!(l.qty > 0) || !(l.cost >= 0) || !l.name.trim()) problems.add("badLine");
+    // an item is never sold for 0 (a price the reading missed), and a lump sum is one
+    else if (!(l.cost > 0)) problems.add("noCost");
+    if (l.unit === "lump" && l.qty !== 1) problems.add("lumpQty");
     const unitCost = r2(l.cost * (1 + costVat / 100));
     const raw = denom > 0.05 ? (unitCost * (1 + contingency / 100)) / denom : unitCost;
     const price = ceilStep(raw, sel.roundingStep);

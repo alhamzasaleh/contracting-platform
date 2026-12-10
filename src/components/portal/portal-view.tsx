@@ -130,7 +130,7 @@ export function PortalView({
   /** transfer receipts: read (fills the form) and send (finance confirms) */
   transfer?: TransferActions;
 }) {
-  const invoiceLineOf = useInvoiceLine();
+  const invoiceLineOf = useInvoiceLine(data.contract.service);
   const t = useTranslations("portal");
   const tms = useTranslations("measure");
   const failure = useFailureText({ clientPage: true });

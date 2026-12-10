@@ -240,7 +240,8 @@ export async function loadProject(session: SessionContext, number: string): Prom
     visits: (visits ?? []).map((v) => ({ ...v, latitude: v.latitude == null ? null : Number(v.latitude), longitude: v.longitude == null ? null : Number(v.longitude), accuracy_m: v.accuracy_m == null ? null : Number(v.accuracy_m), by: v.created_by ? (who.get(v.created_by) ?? null) : null })),
     notes: (notes ?? []).map((n) => ({ ...n, photos: n.photos.map(photo) })),
     payments: (payments ?? []).map((p) => ({ seq: p.seq, label: p.label, amount: Number(p.amount), due_event: p.due_event, status: p.status, kind: p.kind, adjust: Number(p.measure_adjust ?? 0), paid_amount: Number(p.paid_amount ?? 0) })),
-    measure: {
+    // a work order (items) has no measured quantities: no measurement sheets
+    measure: c.service === "items" ? undefined : {
       basis: measures.basis,
       sheets: measures.sheets.map((m) => ({ ...m, photos: m.photos.map(photo) })),
       owed: measurementTotals(measures.sheets).owed,

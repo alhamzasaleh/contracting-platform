@@ -68,10 +68,10 @@ export function usePaymentDue(service?: string | null) {
   const t = useTranslations("contract");
   const ti = useTranslations("items");
   // an items order has no contract: its first payment falls due on accepting the quote
-  const items = service === "items";
-  return (p: { label: string; due_event?: string | null }) => {
+  return (p: { label: string; due_event?: string | null; service?: string | null }) => {
+    const items = (p.service ?? service) === "items";
     const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"));
-    const dueText = d.event ? (items && d.event === "signing" ? ti("due_signing") : t(`due_${d.event}`)) : d.text;
+    const dueText = d.event ? (items ? ti(`on_${d.event}` as "on_signing") : t(`due_${d.event}`)) : d.text;
     // one line for lists and messages: «الأولى — عند استلام مرحلة …», or just when it's due
     return { ...d, dueText, line: (d.name && dueText ? `${d.name} — ${dueText}` : (dueText ?? p.label)) as string };
   };
@@ -100,6 +100,7 @@ export function ContractTerms(props: ContractTermsProps) {
 
 function OrderDocument({ data, org, client, project, view }: ContractTermsProps & { view: ItemsClientView }) {
   const ti = useTranslations("items");
+  const t = useTranslations("contract");
   const { fmt } = useFormatter();
   const serviceName = useItemsServiceName();
   const end = new Date(`${data.start_date}T00:00:00Z`);
@@ -125,6 +126,13 @@ function OrderDocument({ data, org, client, project, view }: ContractTermsProps 
         </dl>
         <ItemsBody view={view} />
         <ItemsTerms view={view} accepted notes={null} />
+        {/* where to pay — as in the contract's payments clause (never on the quote itself) */}
+        {org.bank_name && org.bank_account_name && org.bank_iban && (
+          <div className="flex items-center gap-4 text-[13px]" data-testid="order-bank">
+            <p className="flex-1">{t("s_paymentsBank", { bank: org.bank_name, holder: org.bank_account_name, iban: ltr(formatIban(org.bank_iban)) })}</p>
+            <IbanQr iban={org.bank_iban} />
+          </div>
+        )}
         {data.accepted && (
           <p className="rounded-2xl bg-primary/10 px-3 py-2 text-[13px] text-primary" data-testid="order-accepted">
             {ti("orderAcceptedBy", { name: data.accepted.name, date: fmt.dateTime(data.accepted.at) })}

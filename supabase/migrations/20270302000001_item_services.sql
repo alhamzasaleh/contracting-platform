@@ -347,6 +347,11 @@ begin
      and exists (select 1 from public.subcontractors x where x.id = s.subcontractor_id and x.is_active)
      and not exists (select 1 from public.subcontractor_agreements a where a.subcontractor_id = s.subcontractor_id and a.contract_id = v_id) then
     select c.cost into v_cost from public.quote_version_costs c where c.quote_version_id = v.id;
+    -- a VAT-registered company prices on his cost before VAT (it claims the VAT back), but pays
+    -- a VAT-registered subcontractor his price with VAT: the agreement is what we pay him
+    if coalesce(v.vat_percent, 0) > 0 and exists (select 1 from public.subcontractors x where x.id = s.subcontractor_id and x.vat_number is not null) then
+      v_cost := round(v_cost * (1 + v.vat_percent / 100), 2);
+    end if;
     insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule)
     values (q.organization_id, s.subcontractor_id, v_id, left(s.name_ar || ' — ' || v_number, 1000), 'lump', greatest(coalesce(v_cost, 0), 0), 'progress');
   end if;
@@ -398,3 +403,39 @@ end;
 $$;
 revoke all on function public.portal_accept_quote(text, text, text, text, text, int, text) from public, anon, authenticated;
 grant execute on function public.portal_accept_quote(text, text, text, text, text, int, text) to service_role;
+
+-- 7. A work order takes no additional works: the quote is the whole agreement (owner) — more
+--    items are a new quote (definer: users never read another way to the contract's service)
+create or replace function private.guard_items_addendum()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.contracts c where c.id = new.contract_id and c.service = 'items') then
+    raise exception 'work order has no addenda' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.guard_items_addendum() from public, anon, authenticated;
+create trigger addenda_items_guard before insert or update of contract_id on public.addenda
+  for each row execute function private.guard_items_addendum();
+
+-- 8. One notice for one answer: a work order is opened by the client's acceptance of the quote,
+--    which already told staff (quote_accepted) — no second «accepted the contract»
+create or replace function private.notify_on_contract()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status = 'accepted' and old.status <> 'accepted' and new.service <> 'items' then
+    perform private.notify(new.organization_id, 'quotes.view', 'contract_accepted',
+      jsonb_build_object('number', new.number, 'name', new.accepted_name), '/contracts/' || new.number, 'contract:' || new.id, new.id);
+  end if;
+  return null;
+end;
+$$;

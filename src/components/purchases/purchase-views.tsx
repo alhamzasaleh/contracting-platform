@@ -530,7 +530,8 @@ export function PurchaseEditor({ form, actions, base = "", initialProject }: { f
                           const product = r.product || (r.item !== "new" ? form.items.find((i) => i.id === r.item)?.product_id : null) || null;
                           const qty = toNumber(r.quantity);
                           if (addedToTemplate[r.key] != null) return <Badge tone="success" data-testid="added-to-template">{t("addedToTemplate")}</Badge>;
-                          if (!actions?.addToTemplate || !product || typeof qty !== "number" || qty <= 0 || r.kind !== "material") return null;
+                          // a work order (items) has no pricing template to learn from
+                          if (!actions?.addToTemplate || !product || typeof qty !== "number" || qty <= 0 || r.kind !== "material" || form.projects.find((x) => x.id === project)?.service === "items") return null;
                           const add = actions.addToTemplate;
                           return (
                             <Button

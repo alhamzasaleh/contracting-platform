@@ -21,7 +21,7 @@ import { waitsForApproved } from "@/lib/qoyod/payloads";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
-const SERVICES = ["gypsum", "interior", "exterior"] as const;
+const SERVICES = ["gypsum", "interior", "exterior", "items"] as const;
 const num = (v: string) => (v ? Number(v) : null);
 
 /** Settings → Qoyod: key, the accounts/warehouse/products to use, and the sync log. */
@@ -238,7 +238,7 @@ export function QoyodSettingsView({ data, preview, sampleOptions, base = "" }: {
                         enabled: s.enabled, invoice_status: s.invoice_status, inventory_id: s.inventory_id, receive_account_id: s.receive_account_id, expense_account_id: s.expense_account_id,
                         salary_account_id: s.salary_account_id ?? null, cash_account_id: s.cash_account_id ?? null, subcontract_account_id: s.subcontract_account_id ?? null,
                         commission_account_id: s.commission_account_id ?? null,
-                        service_products: { gypsum: s.service_products.gypsum ?? null, interior: s.service_products.interior ?? null, exterior: s.service_products.exterior ?? null },
+                        service_products: { gypsum: s.service_products.gypsum ?? null, interior: s.service_products.interior ?? null, exterior: s.service_products.exterior ?? null, items: s.service_products.items ?? null },
                         addendum_product_id: s.addendum_product_id,
                       }),
                     tc("saved"),

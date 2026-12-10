@@ -15,7 +15,7 @@ vi.mock("@/app/(app)/settings/qoyod/actions", () => ({}));
 /** Qoyod petty-cash reconciliation, fourth review (Nov 2026). */
 
 describe("#4 the owner's choice of optional accounts sticks", () => {
-  const required = { inventory_id: 1, receive_account_id: 2, expense_account_id: 3, addendum_product_id: 7, service_products: { gypsum: 1, interior: 2, exterior: 3 } };
+  const required = { inventory_id: 1, receive_account_id: 2, expense_account_id: 3, addendum_product_id: 7, service_products: { gypsum: 1, interior: 2, exterior: 3, items: 4 } };
   const auto = { inventory_id: 11, receive_account_id: 12, expense_account_id: 13, salary_account_id: 14, cash_account_id: 15, subcontract_account_id: 16, service_products: { gypsum: 21, interior: 22, exterior: 23 }, addendum_product_id: 24 };
 
   it("first setup (never run): due, and the optional accounts are picked", () => {

@@ -20,9 +20,9 @@ const ORDER = {
 };
 const view = (order: unknown = ORDER) => JSON.stringify({ service: "items", items: [], workTypes: [], order });
 
-async function itemsQuote(q: Q, total = 8099, cost = 5550, order: unknown = ORDER): Promise<{ id: string; number: string }> {
+async function itemsQuote(q: Q, total = 8099, cost = 5550, order: unknown = ORDER, vatPercent = 0): Promise<{ id: string; number: string }> {
   const r = await q<{ id: string; number: string }>("insert into public.quotes (organization_id, client_id, service, service_id) values ($1,$2,'items',$3) returning id, number", [org, client, service]);
-  const v = await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,'{}','{}',$3,$4,0,0,$4) returning id", [org, r.rows[0].id, view(order), total]);
+  const v = await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,'{}','{}',$3,$4,$5,0,$4) returning id", [org, r.rows[0].id, view(order), total, vatPercent]);
   await asServer(q, "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines) values ($1,$2,$3,$3,28,'[]')", [v.rows[0].id, org, cost]);
   await q("update public.quotes set current_version = 1 where id = $1", [r.rows[0].id]);
   return r.rows[0];
@@ -135,9 +135,20 @@ describe("the client accepts → the order", () => {
     // the same link now opens the order (contract stage)
     const v = await svc<{ v: { stage: string; contract: { number: string; service: string } } }>("select public.portal_view($1,$2) as v", [qt.number, tok("a")]);
     expect(v.rows[0].v).toMatchObject({ stage: "contract", contract: { number: k.number, service: "items" } });
+    // one notice for one answer: the quote's acceptance, never also «accepted the contract»
+    const kinds = await asAdmin((q) => q<{ kind: string }>("select distinct kind from public.notifications where organization_id = $1 and kind in ('quote_accepted','contract_accepted') and created_at > now() - interval '1 minute'", [org]));
+    expect(kinds.rows.map((r) => r.kind)).toEqual(["quote_accepted"]);
     // an invoice for the signing payment
     const inv = await asAdmin((q) => q("select count(*)::int as n from public.invoices where contract_id = $1", [k.id]));
     expect(inv.rows[0].n).toBe(1);
+  });
+
+  it("no additional works on a work order (more items = a new quote)", async () => {
+    const k = await asAdmin((q) => q<{ id: string }>("select id from public.contracts where quote_id = $1", [qt.id]));
+    await expectDenied(
+      as({ userId: owner }, (q) => q("insert into public.addenda (organization_id, contract_id, title, description, amount, vat, total, extra_days) values ($1,$2,'كاميرا إضافية','كاميرا',500,0,500,1)", [org, k.rows[0].id])),
+      /work order has no addenda/,
+    );
   });
 
   it("the service's own stages when it has them", async () => {
@@ -157,5 +168,29 @@ describe("the client accepts → the order", () => {
       { name: "التركيب", payment_event: null, is_final: false },
       { name: "التسليم والتدريب", payment_event: "handover", is_final: true },
     ]);
+  });
+
+  it("a VAT-registered company pays a VAT-registered subcontractor his price with VAT: the agreement says so", async () => {
+    // the cost on the quote is before VAT (claimed back); what we pay him carries it
+    await as({ userId: owner }, async (q) => {
+      await q("update public.organizations set vat_number = '311111111111113' where id = $1", [org]);
+      await q("update public.subcontractors set vat_number = '300000000000003' where id = $1", [sub]);
+    });
+    try {
+      const x = await as({ userId: owner }, async (q) => {
+        const y = await itemsQuote(q, 1150, 600, ORDER, 15);
+        await q("select public.issue_quote($1, current_date + 7)", [y.id]);
+        await q("select public.issue_quote_link($1,$2)", [y.id, hash(tok("c"))]);
+        return y;
+      });
+      expect(await accept(x.number, tok("c"))).toBe(true);
+      const ag = await asAdmin((q) => q("select a.rate from public.subcontractor_agreements a join public.contracts c on c.id = a.contract_id where c.quote_id = $1", [x.id]));
+      expect(ag.rows).toEqual([{ rate: "690.00" }]);
+    } finally {
+      await as({ userId: owner }, async (q) => {
+        await q("update public.organizations set vat_number = null where id = $1", [org]);
+        await q("update public.subcontractors set vat_number = null where id = $1", [sub]);
+      });
+    }
   });
 });

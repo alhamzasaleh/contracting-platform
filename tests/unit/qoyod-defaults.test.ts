@@ -25,6 +25,6 @@ describe("qoyod automatic setup", () => {
 
   it("every service has its own stable SKU", () => {
     expect(new Set(SERVICE_PRODUCTS.map((p) => p.sku)).size).toBe(SERVICE_PRODUCTS.length);
-    expect(SERVICE_PRODUCTS.map((p) => p.service)).toEqual(["gypsum", "interior", "exterior", "addendum"]);
+    expect(SERVICE_PRODUCTS.map((p) => p.service)).toEqual(["gypsum", "interior", "exterior", "items", "addendum"]);
   });
 });

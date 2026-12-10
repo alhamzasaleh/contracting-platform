@@ -1,5 +1,5 @@
 import "server-only";
-import { loadServiceItems } from "@/lib/data/items";
+import { loadServiceItems, loadSubcontractorChoices } from "@/lib/data/items";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { ServiceSummary } from "@/components/catalogue/services-view";
@@ -122,7 +122,7 @@ export async function loadServiceDetail(session: SessionContext, code: string) {
   const [items, subcontractors] = service.pricing === "items"
     ? await Promise.all([
         can(session, "costs.view") ? loadServiceItems(supabase, service.id) : Promise.resolve(null),
-        supabase.from("subcontractors").select("id, name, is_active").eq("organization_id", orgId).order("name").then((r) => (r.data ?? []).filter((x) => x.is_active || x.id === service.subcontractor_id).map((x) => ({ id: x.id, name: x.name }))),
+        can(session, "catalogue.manage") ? loadSubcontractorChoices(orgId, service.subcontractor_id) : Promise.resolve([]),
       ])
     : [null, []];
   return {

@@ -33,7 +33,8 @@ export default async function PrintContractPage({ params }: { params: Promise<{ 
             payments: detail.payments, accepted: c.accepted_at ? { at: c.accepted_at, name: c.accepted_name ?? "" } : null,
           }}
         />
-        {detail.quote.view && (
+        {/* a work order already carries the quote's items: no annex */}
+        {detail.quote.view && c.service !== "items" && (
           <div className="break-before-page">
             <QuoteDocument
               org={{ ...org, logoUrl }}

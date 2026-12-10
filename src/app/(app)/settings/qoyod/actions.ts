@@ -116,7 +116,7 @@ const settingsSchema = z
     cash_account_id: id.optional(),
     subcontract_account_id: id.optional(),
     commission_account_id: id.optional(),
-    service_products: z.object({ gypsum: id, interior: id, exterior: id }).strict(),
+    service_products: z.object({ gypsum: id, interior: id, exterior: id, items: id.optional() }).strict(),
     addendum_product_id: id,
   })
   .strict();

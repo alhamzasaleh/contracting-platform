@@ -235,7 +235,7 @@ export function ProjectView({ data, actions, base = "", focusMeasure }: { data: 
                 </Link>
               </Button>
             )}
-            {data.canViewContract && (
+            {data.canViewContract && data.contract.service !== "items" && (
               <Button asChild variant="secondary" size="sm">
                 <Link href={`${base}/print/contracts/${data.contract.number}/materials`} target="_blank">
                   <ClipboardList /> {t("materialsTable")}

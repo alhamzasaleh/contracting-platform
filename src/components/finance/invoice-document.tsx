@@ -76,7 +76,7 @@ export function InvoiceDocument({
               <dt className="text-doc-muted">{t("dueDate")}</dt><dd className="font-semibold">{fmt.date(data.due_date)}</dd>
             </>
           )}
-          <dt className="text-doc-muted">{t("contract")}</dt><dd className="font-semibold"><bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract}</bdi></dd>
+          <dt className="text-doc-muted">{t(data.service === "items" ? "order" : "contract")}</dt><dd className="font-semibold"><bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract}</bdi></dd>
           {data.project && <><dt className="text-doc-muted">{t("project")}</dt><dd className="font-semibold" data-testid="doc-project">{data.project}</dd></>}
         </dl>
       </section>
@@ -150,16 +150,17 @@ export function InvoiceDocument({
 }
 
 /** The invoice's line in the user's language: { title, sub, line } — the payment as the contract's schedule says it, else the description. */
-export function useInvoiceLine() {
+export function useInvoiceLine(service?: string | null) {
   const t = useTranslations("invoice");
   const tc = useTranslations("contract");
+  const ti = useTranslations("items");
   return (doc: { description: string; payment?: InvoicePayment | null }) =>
     doc.payment
-      ? invoiceLine(doc.payment, {
+      ? invoiceLine({ ...doc.payment, service: doc.payment.service ?? service }, {
           payment: (n, count) => (count ? t("itemPayment", { n, count }) : t("itemPaymentNo", { n })),
           measurement: t("itemMeasurement"),
           eventName: (e) => tc(`event_${e}` as "event_signing"),
-          eventDue: (e) => tc(`due_${e}` as "due_signing"),
+          eventDue: (e, svc) => (svc === "items" ? ti(`on_${e}` as "on_signing") : tc(`due_${e}` as "due_signing")),
           due: (when) => t("dueWhen", { when }),
         })
       : { title: doc.description, sub: null, line: doc.description };
