@@ -371,3 +371,26 @@ describe("merge: WhatsApp texts name the project", () => {
     expect(html).toContain(encodeURIComponent(title));
   });
 });
+
+describe("merge review: a supply-and-install order in the project file", () => {
+  it("the payments tab says when each payment falls due as the order does, never «عند توقيع العقد»", async () => {
+    const { default: Items } = await import("@/app/dev/preview/(shell)/projects/file-items/page");
+    const html = render(await Items({ searchParams: Promise.resolve({ tab: "payments" }) }));
+    expect(html).toContain("عند الموافقة على العرض");
+    expect(html).not.toContain("عند توقيع العقد");
+    expect(html).not.toContain('id="addenda"');
+  });
+});
+
+describe("merge review: the header of a handed-over project without a warranty", () => {
+  it("names the cell «الضمان: بدون ضمان» and keeps the handover date on small phones", async () => {
+    const { default: Handed } = await import("@/app/dev/preview/(shell)/projects/file-handed/page");
+    const html = render(await Handed({ searchParams: Promise.resolve({ warranty: "0" }) }));
+    expect(html).not.toContain("نهاية الضمان");
+    expect(html).toMatch(/data-testid="file-warranty-date"[^>]*>[\s\S]*?<dt[^>]*>الضمان<\/dt>/);
+    expect(html).toMatch(/data-testid="file-handed-date"(?![^>]*max-\[399px\]:hidden)/);
+    // with a warranty the date that decides is its end: the handover date gives way on small phones
+    const withW = render(await Handed({ searchParams: Promise.resolve({}) }));
+    expect(withW).toMatch(/class="[^"]*max-\[399px\]:hidden[^"]*" data-testid="file-handed-date"/);
+  });
+});

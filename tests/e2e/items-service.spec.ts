@@ -39,3 +39,12 @@ test("after acceptance the client sees the simplified contract once", async ({ p
   await expect(page.getByTestId("order-document")).toContainText("عقد توريد وتركيب");
   await expect(page.getByText(/أمر العمل|أمر عمل/)).toHaveCount(0);
 });
+
+test("a supply-and-install order in the project file: payments due as the order says, no sheets, no additional works", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file-items?tab=payments");
+  await expect(page.locator("main")).toContainText("عند الموافقة على العرض");
+  await expect(page.locator("main")).not.toContainText("عند توقيع العقد");
+  await expect(page.locator("#addenda")).toHaveCount(0);
+  await page.goto("/dev/preview/projects/file-items?tab=execution");
+  await expect(page.locator("#measurements")).toHaveCount(0);
+});

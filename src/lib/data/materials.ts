@@ -106,7 +106,8 @@ export async function loadProjectMaterials(session: SessionContext, number: stri
 async function loadProjectQuantitiesDoc(session: SessionContext, supabase: Supa, number: string): Promise<MaterialsDoc> {
   const orgId = session.organization.id;
   const pc = (await supabase.rpc("project_contracts", { p_org: orgId, p_number: number })).data?.[0];
-  if (!pc) notFound();
+  // a supply-and-install order (items) has no bill of quantities, as on the priced path
+  if (!pc || pc.service === "items") notFound();
   const { data: q, error } = await supabase.rpc("project_quantities", { p_contract: pc.id });
   // never "nothing to buy" because the database refused: the page shows the error instead
   if (error) throw new Error(`project_quantities: ${error.code ?? "error"}`);

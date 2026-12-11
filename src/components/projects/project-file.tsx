@@ -68,6 +68,7 @@ export function ProjectFile({
   const status = d?.contract.status ?? "accepted";
   const service = d?.contract.service ?? p!.contract.service;
   const title = d?.quote.title ?? p?.contract.title ?? null;
+  const warrantyOn = hasWarranty(p?.contract.warranty_months ?? d?.contract.warranty_months);
   const sep = useListSep();
   const client = {
     name: d?.client.name ?? p!.client.name, number: d?.client.number ?? p?.client.number, phone: d?.client.phone ?? p?.client.phone ?? null,
@@ -95,7 +96,7 @@ export function ProjectFile({
     stageUnderWay: !!cur && cur.status !== "awaiting_client",
     updatedToday: (cur?.updates ?? []).some((u) => new Date(u.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) === today),
     newNotes: (p?.notes ?? []).filter((n) => n.status === "new").length,
-    warranty: hasWarranty(p?.contract.warranty_months ?? d?.contract.warranty_months),
+    warranty: warrantyOn,
     openMaintenance: p?.openMaintenance ?? d?.openMaintenance ?? 0,
     transferWaiting: (d?.transferProofs ?? []).filter((x) => x.status === "pending").length,
     latePayments: late.length ? { count: late.length, days: Math.max(...late.map((x) => x.late_days ?? 0)) } : undefined,
@@ -286,13 +287,14 @@ export function ProjectFile({
           <dl className="grid grid-cols-2 gap-3 text-[13px] max-[399px]:grid-cols-1" data-testid="file-dates">
             {final?.confirmed_at ? (
               <>
-                <div className="max-[399px]:hidden">
+                {/* without a warranty the handover date is the one that decides: it stays on small phones */}
+                <div className={warrantyOn ? "max-[399px]:hidden" : undefined} data-testid="file-handed-date">
                   <dt className="text-muted-foreground">{t("handedOverOn")}</dt>
                   <dd className="font-bold">{fmt.date(final.confirmed_at)}</dd>
                 </div>
-                <div>
-                  <dt className="text-muted-foreground">{tpr("warrantyEnd")}</dt>
-                  <dd className="font-bold">{!hasWarranty(p.contract.warranty_months) ? tpr("noWarranty") : p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : "—"}</dd>
+                <div className={warrantyOn ? undefined : "max-[399px]:hidden"} data-testid="file-warranty-date">
+                  <dt className="text-muted-foreground">{tpr(warrantyOn ? "warrantyEnd" : "warrantyLabel")}</dt>
+                  <dd className="font-bold">{!warrantyOn ? tpr("noWarranty") : p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : "—"}</dd>
                 </div>
               </>
             ) : (

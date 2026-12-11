@@ -56,7 +56,8 @@ export async function loadProjectFraming(session: SessionContext, number: string
   // through the functions (owner, Dec 2026): a field supervisor (projects.quantities) opens the plan of his
   // accepted projects; quotes.view any contract — per-project access is checked by the database
   const pc = (await supabase.rpc("project_contracts", { p_org: orgId, p_number: number })).data?.[0];
-  if (!pc) notFound();
+  // a supply-and-install order (items) has no framing plan
+  if (!pc || pc.service === "items") notFound();
   const { data: q, error } = await supabase.rpc("project_quantities", { p_contract: pc.id });
   if (error || !q) notFound();
   return {

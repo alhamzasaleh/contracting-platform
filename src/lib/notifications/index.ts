@@ -96,7 +96,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "wa_message":
       return s("body") ? `رسالة واتساب جديدة من ${s("name")}: ${s("body")}` : `${s("name")} أرسل ${WA_KIND[s("kind")] ?? "رسالة"} على واتساب الشركة`;
     case "measurement_waiting":
-      return `كشف القياس ${s("measurement")} على ${s("number")} — ينتظر رد العميل من ${s("days")} أيام`;
+      return `كشف القياس ${s("measurement")} على ${s("number")}، ينتظر رد العميل من ${s("days")} أيام`;
     case "measurement_credit":
       return `مبلغ مستحق للعميل ${money(p.amount)} من كشف القياس ${s("measurement")} على ${s("number")}، سجّل صرفه`;
     case "missed_visit":

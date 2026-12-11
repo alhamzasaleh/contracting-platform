@@ -18,3 +18,16 @@ test("staff pages of a contract without a warranty: no warranty clause, no maint
   await expect(page.locator("main")).toContainText("بدون ضمان");
   await expect(page.locator('main a[href*="maintenance?contract"]')).toHaveCount(0);
 });
+
+test("the project file of a handed-over project without a warranty: no warranty tab, no maintenance, «الضمان: بدون ضمان»", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file-handed?warranty=0");
+  await expect(page.getByTestId("file-header")).toContainText("بدون ضمان");
+  await expect(page.getByTestId("tab-warranty")).toHaveCount(0);
+  await page.getByTestId("file-more").click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.locator('a[href*="maintenance?contract"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // with a warranty the same project has its tab
+  await page.goto("/dev/preview/projects/file-handed");
+  await expect(page.getByTestId("tab-warranty")).toBeVisible();
+});

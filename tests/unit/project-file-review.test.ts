@@ -7,11 +7,12 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 
 let quantities: Record<string, unknown> = {};
+let service = "gypsum";
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     rpc: async (name: string) =>
       name === "project_contracts"
-        ? { data: [{ id: "c1", number: "C-2026-001", status: "accepted", service: "gypsum", client_name: "ع", client_city: null }], error: null }
+        ? { data: [{ id: "c1", number: "C-2026-001", status: "accepted", service, client_name: "ع", client_city: null }], error: null }
         : { data: { quote_number: "Q-2026-001", version: 1, created_at: "2026-11-20T00:00:00Z", options: null, ...quantities }, error: null },
   }),
 }));
@@ -36,6 +37,20 @@ describe("project file — review fixes", () => {
     expect((await loadProjectFraming(session, "C-2026-001")).missing).toBe("old");
     quantities = { framing: null, has_rooms: false };
     expect((await loadProjectFraming(session, "C-2026-001")).missing).toBe("total");
+  });
+
+  it("a supply-and-install order has no bill of quantities nor framing plan, even from a direct link (merge review)", async () => {
+    const { loadProjectFraming } = await import("@/lib/data/framing");
+    const { loadProjectMaterials } = await import("@/lib/data/materials");
+    const session = { organization: { id: "o" }, permissions: ["projects.view", "projects.quantities"], role: "field" } as never;
+    quantities = { framing: null, has_rooms: false, items: [], needs: [] };
+    service = "items";
+    try {
+      await expect(loadProjectFraming(session, "C-2026-001")).rejects.toThrow("NEXT_NOT_FOUND");
+      await expect(loadProjectMaterials(session, "C-2026-001", false)).rejects.toThrow("NEXT_NOT_FOUND");
+    } finally {
+      service = "gypsum";
+    }
   });
 
   it("the assistant links the project file for quotes.view or projects.view", () => {

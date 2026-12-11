@@ -665,7 +665,7 @@ function MeasurementSummary({ detail, base, refund, inFile = false }: {
   const t = useTranslations("measure");
   const tp = useTranslations("projects");
   const { fmt } = useFormatter();
-  const dueOfM = usePaymentDue();
+  const dueOfM = usePaymentDue(detail.contract.service);
   const [refunding, setRefunding] = React.useState<{ id: string; number: string; credit_amount: number } | null>(null);
   const m = detail.measurements;
   if (!m || !m.sheets.length) return null;
@@ -848,7 +848,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
   const tpf = useTranslations("projectFile");
   const tms = useTranslations("measure");
   const tinv = useTranslations("invoice");
-  const dueOf = usePaymentDue();
+  const dueOf = usePaymentDue(detail.contract.service);
   // one way of naming every payment of the schedule: «الدفعة 2 · تستحق عند …» (Sara, Dec 2026); a settlement
   // and an additional work keep their own names
   const nameOf = (p: (typeof rows)[number]) =>
