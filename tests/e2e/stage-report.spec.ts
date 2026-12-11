@@ -17,7 +17,7 @@ test("an unfinished stage sends a report, never a handover; at 100 % it is hande
   await expect(page.getByText("آخر تقرير وصل العميل")).toBeVisible();
   // nothing written yet → nothing to send
   await expect(report).toBeDisabled();
-  await page.getByRole("button", { name: /اكتب التقرير بالذكاء/ }).click();
+  await page.getByRole("button", { name: "اكتب مسودة التقرير" }).click();
   await expect(page.getByLabel("التقرير للعميل")).not.toHaveValue("");
   await expect(report).toBeEnabled();
   await page.locator('input[type="range"]').first().fill("100");

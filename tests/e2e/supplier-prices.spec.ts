@@ -142,7 +142,7 @@ test("supplier quote: the AI's suggestions wait for the owner, then one tap conf
   const dialog = page.getByRole("dialog");
   await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
   const ai = dialog.getByTestId("quote-lines").locator("li").nth(3);
-  await expect(ai.getByText("مقترح", { exact: true })).toBeVisible();
+  await expect(ai.getByText("مقترح آلياً", { exact: true })).toBeVisible();
   await expect(ai.getByRole("checkbox").first()).not.toBeChecked();
   await expect(dialog.getByRole("button", { name: "اعتماد 1 من الأسعار" })).toBeEnabled();
   await dialog.getByTestId("quote-ai-suggestions").getByRole("button", { name: "اعتماد كل الاقتراحات" }).click();
