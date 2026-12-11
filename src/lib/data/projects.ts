@@ -14,7 +14,7 @@ import { loadStaffNames } from "@/lib/data/staff";
 import { loadMeasurements } from "@/lib/data/measurements";
 import { measurementTotals, type MeasureBasis, type MeasureLine, type Measurement } from "@/lib/measurements";
 import { readPendingPins } from "@/lib/geo-pins";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 import type { StageStatus } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,7 +24,7 @@ const OPEN_MAINTENANCE = ["open", "in_progress", "resolved"] as const;
 export type TodayProject = ProjectListItem & { visitedToday: boolean };
 
 export type ProjectListItem = {
-  id: string; number: string; client: string; service: ServiceKind; start_date: string; duration_days: number;
+  id: string; number: string; client: string; service: QuoteService; start_date: string; duration_days: number;
   /** draft / sent / accepted / cancelled — drafts and contracts with the client show to quotes.view only */
   status?: "draft" | "sent" | "accepted" | "cancelled";
   /** the project's name (the survey's title) */
@@ -104,7 +104,7 @@ export type StageView = {
 };
 export type ProjectDetail = {
   /** title = the project's name (the survey's title) */
-  contract: { id: string; number: string; service: ServiceKind; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null };
+  contract: { id: string; number: string; service: QuoteService; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null };
   client: { number?: string; name: string; phone: string | null; city: string | null; district: string | null; location_url: string | null };
   /** where the project is: its own pin (siteOwn), else the client's; null = not set */
   site?: LatLng | null;
@@ -292,7 +292,8 @@ export async function loadProject(session: SessionContext, number: string): Prom
     visits: (visits ?? []).map((v) => ({ ...v, latitude: v.latitude == null ? null : Number(v.latitude), longitude: v.longitude == null ? null : Number(v.longitude), accuracy_m: v.accuracy_m == null ? null : Number(v.accuracy_m), by: v.created_by ? (who.get(v.created_by) ?? null) : null })),
     notes: (notes ?? []).map((n) => ({ ...n, photos: n.photos.map(photo) })),
     payments: (payments ?? []).map((p) => ({ seq: p.seq, label: p.label, amount: Number(p.amount), due_event: p.due_event, status: p.status, kind: p.kind, adjust: Number(p.measure_adjust ?? 0), paid_amount: Number(p.paid_amount ?? 0) })),
-    measure: {
+    // a work order (items) has no measured quantities: no measurement sheets
+    measure: c.service === "items" ? undefined : {
       basis: measures.basis,
       sheets: measures.sheets.map((m) => ({ ...m, photos: m.photos.map(photo) })),
       owed: measurementTotals(measures.sheets).owed,

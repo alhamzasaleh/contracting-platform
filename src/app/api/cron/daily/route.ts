@@ -8,6 +8,7 @@ import { readPendingPins } from "@/lib/geo-pins";
 import { autoConfirmStages } from "@/lib/background";
 import { fetchPendingMedia } from "@/lib/whatsapp/media";
 import { ensureWaWebhook } from "@/lib/whatsapp/subscribe";
+import { ensureWaTemplates } from "@/lib/whatsapp/ensure-templates";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
   if (transferError) console.error("[cron] transfer reminders failed", { code: transferError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue
   const pins = readPendingPins({ orgId: null, limit: 50, budgetMs: 25_000 });
-  await Promise.allSettled([flushWhatsApp(200), flushPush(200), ensureBackgroundHook(), fetchPendingMedia(50), ensureWaWebhook()]);
+  await Promise.allSettled([flushWhatsApp(200), flushPush(200), ensureBackgroundHook(), fetchPendingMedia(50), ensureWaWebhook(), ensureWaTemplates()]);
   const qoyod = await runQoyodSync(50);
   await pins;
   return NextResponse.json({ reminders: reminders ?? 0, qoyod });

@@ -7,7 +7,7 @@ export type ClientPageProject = {
   number: string;
   kind: "quote" | "contract";
   title: string | null;
-  service: "gypsum" | "interior" | "exterior";
+  service: "gypsum" | "interior" | "exterior" | "items";
   status: string;
   decision: "accepted" | "changes_requested" | "rejected" | null;
   /** the quote's validity (quotes only) */

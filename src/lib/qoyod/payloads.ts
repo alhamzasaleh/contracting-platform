@@ -371,7 +371,7 @@ type SetupState = {
  */
 export function autoSetupDue(s: SetupState): boolean {
   const p = s.service_products ?? {};
-  if (!s.inventory_id || !s.receive_account_id || !s.expense_account_id || !s.addendum_product_id || !p.gypsum || !p.interior || !p.exterior) return true;
+  if (!s.inventory_id || !s.receive_account_id || !s.expense_account_id || !s.addendum_product_id || !p.gypsum || !p.interior || !p.exterior || !p.items) return true;
   return !s.auto_setup_at || !s.commission_setup_at;
 }
 

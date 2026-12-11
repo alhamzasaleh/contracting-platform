@@ -1,0 +1,47 @@
+"use client";
+/** The quote's items with their cost to us and the price to the client (costs.view only). */
+import { useTranslations } from "next-intl";
+import { useFormatter } from "@/components/formatter-provider";
+import { useUnitText } from "@/components/forms/form-kit";
+
+export type ItemCostLine = { name: string; model: string | null; brand: string | null; unit: string; qty: number; unitCost: number; costTotal: number; price: number; total: number };
+
+export function ItemsCostTable({ lines }: { lines: ItemCostLine[] }) {
+  const t = useTranslations("items");
+  const unitText = useUnitText();
+  const { fmt } = useFormatter();
+  const m = (x: number) => <span className="font-latin tabular-nums">{fmt.money(x)}</span>;
+  if (!Array.isArray(lines) || !lines.length) return null;
+  return (
+    <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4" data-testid="items-cost">
+      <p className="text-[14px] font-bold">{t("costTitle")}</p>
+      <div className="-mx-1 overflow-x-auto px-1">
+        <table className="w-full min-w-[560px] text-[13px]">
+          <thead className="text-muted-foreground">
+            <tr className="border-b border-border">
+              <th className="py-1.5 text-start font-medium">{t("name")}</th>
+              <th className="py-1.5 text-end font-medium">{t("qty")}</th>
+              <th className="py-1.5 text-end font-medium">{t("cost")}</th>
+              <th className="py-1.5 text-end font-medium">{t("priceToClient")}</th>
+              <th className="py-1.5 text-end font-medium">{t("lineProfit")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={i} className="border-b border-border last:border-0">
+                <td className="py-1.5">
+                  {l.name}
+                  {l.model && <span className="block font-latin text-[11px] text-muted-foreground" dir="ltr">{l.model}</span>}
+                </td>
+                <td className="py-1.5 text-end tabular-nums">{l.unit === "lump" ? t("lumpQty") : `${fmt.number(l.qty, Number.isInteger(l.qty) ? 0 : 2)} ${unitText(l.unit)}`}</td>
+                <td className="py-1.5 text-end">{m(l.unitCost)}</td>
+                <td className="py-1.5 text-end">{m(l.price)}</td>
+                <td className="py-1.5 text-end">{m(l.total - l.costTotal)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

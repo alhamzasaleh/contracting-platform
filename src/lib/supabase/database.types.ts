@@ -128,6 +128,26 @@ export type ServiceRow = OrgRow & Upd & {
   sort_order: number;
   /** shown on the company website (Settings → Company) */
   show_on_site?: boolean;
+  /** area = the pricing engine (gypsum / paint); items = a list of items with their cost (cameras, network…) */
+  pricing?: "area" | "items";
+  /** the subcontractor who supplies and installs an items service */
+  subcontractor_id?: string | null;
+  /** an items service's usual duration (days) and warranty (months) */
+  order_days?: number | null;
+  warranty_months?: number | null;
+};
+
+/** an item of a service priced by items: our cost per unit before VAT (costs.view) */
+export type ServiceItemRow = OrgRow & Upd & {
+  service_id: string;
+  name: string;
+  model: string | null;
+  brand: string | null;
+  unit: "pcs" | "m" | "m2" | "set" | "lump";
+  cost: number;
+  notes: string | null;
+  is_active: boolean;
+  sort_order: number;
 };
 
 export type ServiceStageRow = OrgRow & Upd & {
@@ -509,7 +529,9 @@ export type QuoteRow = OrgRow & Upd & {
   options?: QuoteOption[] | null;
   client_id: string;
   survey_id: string | null;
-  service: "gypsum" | "interior" | "exterior";
+  /** items = a service priced by items (service_id names it) */
+  service: "gypsum" | "interior" | "exterior" | "items";
+  service_id?: string | null;
   title: string | null;
   status: QuoteStatus;
   current_version: number;
@@ -600,7 +622,8 @@ export type ContractRow = OrgRow & Upd & {
   quote_id: string;
   quote_version: number;
   client_id: string;
-  service: "gypsum" | "interior" | "exterior";
+  /** items = an order opened by the client's acceptance of an items quote (no contract text) */
+  service: "gypsum" | "interior" | "exterior" | "items";
   project_type: "full" | "labour" | "supply";
   start_date: string;
   duration_days: number;
@@ -1013,6 +1036,7 @@ export type Database = {
       audit_log: Table<AuditRow>;
       pricing_settings: Table<PricingSettingsRow>;
       services: Table<ServiceRow>;
+      service_items: Table<ServiceItemRow, Pick<ServiceItemRow, "organization_id" | "service_id" | "name" | "cost"> & Partial<ServiceItemRow>>;
       service_stages: Table<ServiceStageRow>;
       spec_templates: Table<SpecTemplateRow>;
       materials: Table<MaterialRow>;
@@ -1121,7 +1145,7 @@ export type Database = {
       resync_project_stages: { Args: { p_contract: string }; Returns: number };
       survey_contracts: { Args: { p_survey: string }; Returns: { number: string; status: string }[] };
       maintenance_costs: { Args: { p_org: string }; Returns: { id: string; contract_id: string; created_at: string; covered: boolean; cost: number }[] };
-      project_contracts: { Args: { p_org: string; p_number?: string | null }; Returns: { id: string; number: string; status: ContractStatus; client_id: string; client_number: string | null; client_name: string; client_phone: string | null; client_city: string | null; client_district: string | null; client_location_url: string | null; service: import("@/lib/pricing").ServiceKind; project_type: string; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; created_at: string; title: string | null; site_city: string | null; site_district: string | null; extra_days: number }[] };
+      project_contracts: { Args: { p_org: string; p_number?: string | null }; Returns: { id: string; number: string; status: ContractStatus; client_id: string; client_number: string | null; client_name: string; client_phone: string | null; client_city: string | null; client_district: string | null; client_location_url: string | null; service: import("@/lib/pricing").QuoteService; project_type: string; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; created_at: string; title: string | null; site_city: string | null; site_district: string | null; extra_days: number }[] };
       project_quantities: { Args: { p_contract: string }; Returns: { quote_number: string; version: number; created_at: string; options: unknown; framing: unknown; has_rooms: boolean; items: unknown[]; needs: unknown[] } | null };
       project_measurements_field: { Args: { p_contract: string }; Returns: { id: string; number: string; status: string; lines: { work_type: string; agreed_area: number; measured_area: number }[]; sent_at: string | null; client_decided_at: string | null; client_note: string | null; created_at: string }[] };
       project_addenda_field: { Args: { p_contract: string }; Returns: { id: string; number: string; title: string; description: string; extra_days: number; status: string; accepted_at: string | null }[] };
@@ -1247,6 +1271,9 @@ export type Database = {
       delete_survey: { Args: { p_survey: string }; Returns: undefined };
       delete_quote: { Args: { p_quote: string }; Returns: undefined };
       schedule_roster: { Args: { p_org: string }; Returns: { id: string; full_name: string; job_title: string | null }[] };
+      notification_feed: { Args: { p_org: string; p_limit?: number }; Returns: { id: string; kind: string; params: Json; link: string | null; read_at: string | null; created_at: string; project: string | null; unread: number }[] };
+      notification_project_of: { Args: { p_id: string }; Returns: string | null };
+      client_message_project: { Args: { p_id: string }; Returns: Json | null };
       staff_employee_names: { Args: { p_org: string }; Returns: { user_id: string; full_name: string; job_title: string | null }[] };
       portal_view: { Args: { p_number: string; p_token: string }; Returns: Json };
       portal_accept: { Args: { p_number: string; p_token: string; p_name: string; p_signature: string | null; p_ip: string; p_user_agent: string; p_version?: number | null; p_id_number?: string | null }; Returns: boolean };

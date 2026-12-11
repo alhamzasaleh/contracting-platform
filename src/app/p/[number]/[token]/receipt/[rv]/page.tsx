@@ -32,7 +32,7 @@ export default async function PortalReceiptPage({ params }: { params: Promise<{ 
         data={{
           org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, address: o.address, signatory_name: o.signatory_name, signatory_title: o.signatory_title, logoUrl },
           client: { name: data.client.name, phone: data.client.phone },
-          contract: { number: data.contract.number, value, title: data.project ?? null },
+          contract: { number: data.contract.number, value, title: data.project ?? null, service: data.contract.service },
           ...totals,
         }}
       />

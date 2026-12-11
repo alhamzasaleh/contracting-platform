@@ -54,6 +54,11 @@ const serviceSchema = z
     unit: z.enum(["m2", "m", "piece", "lump"]),
     waste_percent: optionalNum({ min: 0, max: 100 }),
     is_active: z.boolean(),
+    /** area = the pricing engine; items = a list of items (cameras, network…) */
+    pricing: z.enum(["area", "items"]).optional(),
+    subcontractor_id: id.nullable().optional(),
+    order_days: optionalNum({ min: 1, max: 365 }),
+    warranty_months: optionalNum({ min: 0, max: 120 }),
   })
   .strict();
 
@@ -70,7 +75,16 @@ export async function saveService(input: unknown): Promise<ActionResult<{ code: 
   if (!isCtx(ctx)) return ctx;
   const parsed = serviceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const { id: serviceId, ...data } = parsed.data;
+  const { id: serviceId, ...raw } = parsed.data;
+  const data = {
+    ...raw,
+    ...(raw.order_days != null ? { order_days: Math.round(raw.order_days) } : {}),
+    ...(raw.warranty_months != null ? { warranty_months: Math.round(raw.warranty_months) } : {}),
+  };
+  const svcError = (error: { code?: string; message: string } | null) =>
+    error?.code === "22023" && /pricing in use/.test(error.message) ? ({ ok: false, error: "servicePricingInUse" } as ActionResult)
+      : error?.code === "23514" && /items_code/.test(error.message) ? ({ ok: false, error: "servicePricingInUse" } as ActionResult)
+        : dbError(error);
 
   if (serviceId) {
     const { data: row, error } = await ctx.supabase
@@ -80,16 +94,18 @@ export async function saveService(input: unknown): Promise<ActionResult<{ code: 
       .eq("organization_id", ctx.orgId)
       .select("code")
       .single();
-    const err = dbError(error);
+    const err = svcError(error);
     if (err) return err;
     done();
     return { ok: true, data: { code: row!.code } };
   }
 
   const base = slugify(data.name_en ?? "") || "service";
-  const code = `${base.length >= 2 ? base : "service"}-${Date.now().toString(36).slice(-4)}`;
+  // an items service's code never starts like an area service's (gypsum / interior / exterior)
+  const stem = base.length >= 2 ? base : "service";
+  const code = `${data.pricing === "items" && /^(gypsum|interior|exterior)/.test(stem) ? `items-${stem}` : stem}-${Date.now().toString(36).slice(-4)}`.slice(0, 40);
   const { error } = await ctx.supabase.from("services").insert({ ...data, code, organization_id: ctx.orgId });
-  const err = dbError(error);
+  const err = svcError(error);
   if (err) return err;
   done();
   return { ok: true, data: { code } };
@@ -442,5 +458,42 @@ export async function saveSupplier(input: unknown): Promise<ActionResult> {
   const { error } = supplierId
     ? await ctx.supabase.from("suppliers").update(data).eq("id", supplierId).eq("organization_id", ctx.orgId)
     : await ctx.supabase.from("suppliers").insert({ ...data, organization_id: ctx.orgId });
+  return dbError(error) ?? done();
+}
+
+// --- Items of a service priced by items (cameras, network…) ---------------------------------
+
+const serviceItemSchema = z
+  .object({
+    id: id.optional(),
+    service_id: id,
+    name: z.string().trim().min(2, "required").max(200),
+    model: optionalText(80),
+    brand: optionalText(80),
+    unit: z.enum(["pcs", "m", "m2", "set", "lump"]),
+    cost: num({ min: 0, max: 10000000 }),
+    notes: optionalText(500),
+    is_active: z.boolean(),
+  })
+  .strict();
+
+export async function saveServiceItem(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize("catalogue.manage", "costs.view");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = serviceItemSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const { id: itemId, ...data } = parsed.data;
+  const { error } = itemId
+    ? await ctx.supabase.from("service_items").update(data).eq("id", itemId).eq("organization_id", ctx.orgId)
+    : await ctx.supabase.from("service_items").insert({ ...data, organization_id: ctx.orgId });
+  return dbError(error) ?? done();
+}
+
+export async function deleteServiceItem(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize("catalogue.manage", "costs.view");
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ id }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { error } = await ctx.supabase.from("service_items").delete().eq("id", parsed.data.id).eq("organization_id", ctx.orgId);
   return dbError(error) ?? done();
 }

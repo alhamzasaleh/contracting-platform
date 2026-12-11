@@ -185,7 +185,7 @@ function MarketerCard({ m, data, actions, onEdit, onPay, base, highlight }: { m:
                     <WhatsAppButton
                       phone={m.phone}
                       label={t("waPaidButton")}
-                      text={t("waPaid", { name: m.name, amount: fmt.money(k.vouchers?.at(-1)?.amount ?? k.paid), contract: k.contract, voucher: k.voucher.number, org: data.orgName })}
+                      text={t("waPaid", { name: m.name, amount: fmt.money(k.vouchers?.at(-1)?.amount ?? k.paid), project: k.client, voucher: k.voucher.number, org: data.orgName })}
                     />
                   )}
                 </div>

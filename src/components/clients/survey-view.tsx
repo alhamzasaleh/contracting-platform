@@ -1,6 +1,6 @@
 "use client";
 import { readPlanRequest } from "@/lib/client/plan-read";
-import { ArrowLeft, Copy, Hammer, PaintBucket, PaintRoller, Pencil, Plus, Ruler } from "lucide-react";
+import { ArrowLeft, Copy, Hammer, PackageCheck, PaintBucket, PaintRoller, Pencil, Plus, Ruler, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -516,6 +516,25 @@ export function SurveyView({
               </div>
             );
           })}
+          {(detail.itemServices ?? []).map((svc) => (
+            <div key={svc.code} className="grid content-start gap-2 rounded-2xl border border-primary/30 bg-surface p-4" data-testid={`survey-items-${svc.code}`}>
+              <p className="flex items-center gap-2 text-[15px] font-bold">
+                <PackageCheck className="size-5" /> {svc.name}
+              </p>
+              <p className="text-[13px] text-muted-foreground">{t("itemsServiceHint")}</p>
+              {canQuote && (
+                <Button
+                  size="sm"
+                  className="mt-1"
+                  disabled={dirty}
+                  title={dirty ? t("saveFirst") : undefined}
+                  onClick={() => router.push(`${base}/quotations/new?survey=${survey.number}&service=${encodeURIComponent(svc.code)}`)}
+                >
+                  {t("priceIt", { service: svc.name })}
+                </Button>
+              )}
+            </div>
+          ))}
         </div>
         {(detail.builtQuotes ?? []).length > 0 && (
           // quotes already priced from this survey (quotes.view): open them before making another

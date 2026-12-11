@@ -5,13 +5,13 @@ import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
 import { useContractWork } from "@/components/contracts/contract-terms";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 
 export type CertificateData = {
   org: { name: string; legal_name: string | null; cr_number: string | null; logoUrl?: string | null };
   client: { name: string; id_number?: string | null };
   /** title = the project's name */
-  contract: { number: string; service: ServiceKind; warranty_months: number; title?: string | null };
+  contract: { number: string; service: QuoteService; warranty_months: number; title?: string | null };
   final: { confirmed_at: string; confirmed_name: string | null; signature?: string | null };
 };
 
@@ -40,7 +40,7 @@ export function HandoverCertificate({ data }: { data: CertificateData }) {
       <p className="text-center text-[24px] font-extrabold text-primary">{t("certTitle")}</p>
       {data.contract.title && <p className="text-center text-[16px] font-bold" data-testid="doc-project">{td("projectName", { name: data.contract.title })}</p>}
       <p>
-        {t("certBody", {
+        {t(data.contract.service === "items" ? "certBodyOrder" : "certBody", {
           client: data.client.name,
           id: data.client.id_number ? t("certId", { n: data.client.id_number }) : "",
           work,
@@ -49,7 +49,7 @@ export function HandoverCertificate({ data }: { data: CertificateData }) {
           date: fmt.date(data.final.confirmed_at),
         })}
       </p>
-      <p>{t("certWarranty", { n: data.contract.warranty_months, from: fmt.date(data.final.confirmed_at), to: fmt.date(end) })}</p>
+      {data.contract.warranty_months > 0 && <p>{t(data.contract.service === "items" ? "certWarrantyOrder" : "certWarranty", { n: data.contract.warranty_months, from: fmt.date(data.final.confirmed_at), to: fmt.date(end) })}</p>}
       <p className="text-[13px] text-doc-muted">{t("certNote")}</p>
       <section className="grid gap-4 border-t border-sand pt-5 grid-cols-2">
         <div className="grid content-start gap-1">

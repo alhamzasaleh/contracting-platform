@@ -19,6 +19,7 @@ import { canMeasure, measureDiff, measurableTypes, type MeasureBasis, type Measu
 import { ltr } from "@/lib/utils";
 import { toNumber } from "@/lib/validation/numbers";
 import { IconButton } from "@/components/ui/icon-action";
+import { waProjectName } from "@/lib/project-label";
 
 export type MeasurementActions = {
   save: (i: Record<string, unknown>) => Promise<ActionResult<{ id: string; number: string }>>;
@@ -111,7 +112,7 @@ export function MeasurementsCard({
   basis: MeasureBasis | null;
   sheets: Measurement[];
   owed: number;
-  contract: { id: string; number: string };
+  contract: { id: string; number: string; title?: string | null };
   client: { name: string; phone: string | null };
   orgName?: string;
   canManage: boolean;
@@ -172,7 +173,7 @@ export function MeasurementsCard({
                 <WhatsAppButton
                   phone={client.phone}
                   label={tw("btnNotify")}
-                  text={tw("measurement", { name: client.name, number: ltr(m.number), contract: ltr(contract.number), org: orgName ?? "" })}
+                  text={tw("measurement", { name: client.name, project: waProjectName(contract.title, contract.number), org: orgName ?? "" })}
                 />
               )}
             </div>

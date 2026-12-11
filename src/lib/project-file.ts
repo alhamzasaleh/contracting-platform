@@ -17,6 +17,8 @@ export type FileState = {
   status: "draft" | "sent" | "accepted" | "cancelled";
   /** the final stage was confirmed by the client */
   handedOver: boolean;
+  /** false = a contract without a warranty (warranty_months 0): no warranty tab, no maintenance */
+  warranty?: boolean;
   /** what the viewer may see / do */
   can: {
     /** projects.view on an accepted contract (the execution tab) */
@@ -77,7 +79,7 @@ export type NeedItem = {
 export function fileTabs(s: FileState): FileTab[] {
   const tabs: FileTab[] = ["now"];
   // a handed-over project opens on its warranty: second, before the rest
-  if (s.status === "accepted" && s.handedOver && s.can.execution) tabs.push("warranty");
+  if (s.status === "accepted" && s.handedOver && s.warranty !== false && s.can.execution) tabs.push("warranty");
   if (s.status === "accepted" && s.can.execution) tabs.push("execution");
   if (s.can.contract) tabs.push("payments", "contract");
   if (s.status === "accepted" && s.can.costs) tabs.push("costs");
@@ -102,7 +104,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (accepted && s.can.contract && s.can.manageContract && (s.addendumToSend ?? 0) > 0) items.push({ key: "addendumSend", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToSend });
   if (accepted && s.can.manageProject && s.can.contract && (s.sheetDraft ?? 0) > 0) items.push({ key: "sheetDraft", group: 1, tab: "execution", anchor: "measurements", count: s.sheetDraft });
   if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
-  if (accepted && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });
+  if (accepted && s.warranty !== false && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });
   // 2 — money due (latePayments leaves out a payment whose receipt waits: that one is the transfer item)
   if (s.can.money && s.latePayments && s.latePayments.count > 0) items.push({ key: "late", group: 2, tab: "payments", anchor: "payments", count: s.latePayments.count, days: s.latePayments.days });
   if (s.can.contract && (s.requestable ?? 0) > 0) items.push({ key: "request", group: 2, tab: "payments", anchor: "payments", count: s.requestable });
@@ -154,3 +156,6 @@ export function todayProjects<T extends TodayInput>(list: T[], today: string): (
     .map((p) => ({ ...p, visitedToday: p.lastVisit != null && day(p.lastVisit) === today }))
     .sort((a, b) => rank(a) - rank(b));
 }
+
+/** The bill of quantities / framing plan exist only for measured work: a supply-and-install contract (items) has none. */
+export const showsQuantities = (service: string, canSee: boolean) => canSee && service !== "items";

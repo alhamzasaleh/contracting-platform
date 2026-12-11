@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileNeeds, fileTabs, lateRows, openTab, type FileState } from "@/lib/project-file";
+import { fileNeeds, fileTabs, lateRows, openTab, showsQuantities, type FileState } from "@/lib/project-file";
 
 const OWNER = { execution: true, manageProject: true, contract: true, manageContract: true, money: true, finance: true, costs: true };
 const FIELD = { execution: true, manageProject: true, contract: false, manageContract: false, money: false, finance: false, costs: false };
@@ -12,6 +12,10 @@ describe("project file tabs", () => {
   it("a running project adds execution and costs; the warranty once handed over", () => {
     expect(fileTabs(state())).toEqual(["now", "execution", "payments", "contract", "costs"]);
     expect(fileTabs(state({ handedOver: true }))).toContain("warranty");
+  });
+  it("a contract without a warranty never gets the warranty tab nor a maintenance item (merge with no-warranty contracts)", () => {
+    expect(fileTabs(state({ handedOver: true, warranty: false }))).not.toContain("warranty");
+    expect(fileNeeds(state({ handedOver: true, warranty: false, openMaintenance: 2 })).map((n) => n.key)).not.toContain("maintenance");
   });
   it("the field supervisor never gets payments, contract or costs", () => {
     expect(fileTabs(state({ can: FIELD }))).toEqual(["now", "execution"]);
@@ -109,5 +113,13 @@ describe("«يحتاج إجراء», batch 7 (Sara)", () => {
     );
     expect(rows.map((r) => r.id)).toEqual(["p1", "ad:a1"]);
     expect(rows.map((r) => r.left)).toEqual([1000, 1000]);
+  });
+});
+
+describe("supply-and-install contracts (items)", () => {
+  it("offer no bill of quantities nor framing plan", () => {
+    expect(showsQuantities("items", true)).toBe(false);
+    expect(showsQuantities("gypsum", true)).toBe(true);
+    expect(showsQuantities("gypsum", false)).toBe(false);
   });
 });

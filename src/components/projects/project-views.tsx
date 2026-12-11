@@ -42,6 +42,7 @@ import { cn, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { IconAction } from "@/components/ui/icon-action";
+import { waProjectName } from "@/lib/project-label";
 
 const TONE: Record<StageStatus, "neutral" | "primary" | "warning" | "success"> = { pending: "neutral", in_progress: "primary", awaiting_client: "warning", confirmed: "success" };
 
@@ -254,7 +255,7 @@ export function ProjectView({
   const tm = useTranslations("maps");
   const tms = useTranslations("measure");
   const tk = useTranslations("contract");
-  const dueOf = usePaymentDue();
+  const dueOf = usePaymentDue(data.contract.service);
   const tt = useTranslations("transfers");
   const pins = visitPins(site, data.visits);
   const progress = overallProgress(data.stages);
@@ -321,7 +322,7 @@ export function ProjectView({
             <WhatsAppButton
               phone={data.client.phone}
               label={tw("btnOpen")}
-              text={tw("general", { name: data.client.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })}
+              text={tw("general", { name: data.client.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "" })}
             />
             {data.canViewContract && (
               <Button asChild variant="secondary" size="sm">
@@ -337,7 +338,7 @@ export function ProjectView({
                 </Link>
               </Button>
             )}
-            {data.canViewContract && (
+            {data.canViewContract && data.contract.service !== "items" && (
               <Button asChild variant="secondary" size="sm">
                 <Link href={`${base}/print/contracts/${data.contract.number}/materials`} target="_blank">
                   <ClipboardList /> {t("materialsTable")}
@@ -388,8 +389,8 @@ export function ProjectView({
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">{t("warrantyEnd")}</dt>
-              <dd className="font-bold">{data.dates.warrantyEnd ? fmt.date(data.dates.warrantyEnd) : t("warrantyAfterHandover", { n: data.contract.warranty_months })}</dd>
+              <dt className="text-muted-foreground">{t(data.contract.warranty_months > 0 ? "warrantyEnd" : "warrantyLabel")}</dt>
+              <dd className="font-bold">{data.dates.warrantyEnd ? fmt.date(data.dates.warrantyEnd) : data.contract.warranty_months > 0 ? t("warrantyAfterHandover", { n: data.contract.warranty_months }) : t("noWarranty")}</dd>
             </div>
           </dl>
         )}
@@ -591,12 +592,15 @@ export function ProjectView({
                 </Link>
               </Button>
             )}
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`${base}/maintenance?contract=${data.contract.number}`}>
-                <Wrench /> {t("openMaintenance")}
-                {(data.openMaintenance ?? 0) > 0 && <Badge tone="warning">{data.openMaintenance}</Badge>}
-              </Link>
-            </Button>
+            {/* maintenance belongs to the warranty: none without one */}
+            {data.contract.warranty_months > 0 && (
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`${base}/maintenance?contract=${data.contract.number}`}>
+                  <Wrench /> {t("openMaintenance")}
+                  {(data.openMaintenance ?? 0) > 0 && <Badge tone="warning">{data.openMaintenance}</Badge>}
+                </Link>
+              </Button>
+            )}
           </div>}
           {all && data.canViewContract && (
             <Link href={`${base}/projects/${data.contract.number}`} className="text-[13px] text-primary underline">
@@ -1146,7 +1150,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                 )}
                 {/* a progress report from the owner's own WhatsApp too (automatic messages may be off) */}
                 {!sentToClient && s.report_sent_at && (
-                  <WhatsAppButton phone={data.client.phone} label={tw("btnNotify")} text={tw("stageUpdate", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })} />
+                  <WhatsAppButton phone={data.client.phone} label={tw("btnNotify")} text={tw("stageUpdate", { name: data.client.name, stage: s.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "" })} />
                 )}
                 {sentToClient && (
                   <WhatsAppButton
@@ -1155,8 +1159,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                     text={
                       // the notice states the remark period (the final handover needs his signature instead)
                       s.is_final
-                        ? tw("stageFinal", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "" })
-                        : tw("stage", { name: data.client.name, stage: s.name, contract: ltr(data.contract.number), org: data.orgName ?? "", period: tk(`period_${stagePeriod(data.contract.accepted_at)}`), until: s.deemed_at ? tw("stageUntil", { date: fmt.dateTime(s.deemed_at) }) : "" })
+                        ? tw("stageFinal", { name: data.client.name, stage: s.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "" })
+                        : tw("stage", { name: data.client.name, stage: s.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "", period: tk(`period_${stagePeriod(data.contract.accepted_at)}`), until: s.deemed_at ? tw("stageUntil", { date: fmt.dateTime(s.deemed_at) }) : "" })
                     }
                   />
                 )}
@@ -1167,7 +1171,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                   : progress < 100 && !sentToClient
                     ? t("reportHint")
                     : s.is_final
-                      ? t("finalHint")
+                      ? t(data.contract.warranty_months > 0 ? "finalHint" : "finalHintNoWarranty")
                       : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}
               </p>
               {s.is_final && progress === 100 && <FinalMeasureWarning data={data} />}

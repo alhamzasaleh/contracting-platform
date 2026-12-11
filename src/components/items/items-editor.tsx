@@ -1,0 +1,349 @@
+"use client";
+/**
+ * Pricing a service by items (owner, Dec 2026): pick the service's saved items or read the
+ * subcontractor's quote, set quantities, margin and the order's terms (payments, days, warranty)
+ * — the client accepts the quote itself, there is no contract. The price shown here is a preview;
+ * the server prices it again on save.
+ */
+import { FileUp, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { toast } from "sonner";
+import { DocNo } from "@/components/doc-no";
+import { useFormatter } from "@/components/formatter-provider";
+import { NumberInput, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { ActionResult } from "@/lib/actions";
+import { settle } from "@/lib/client/action";
+import { useFailureText } from "@/lib/client/failure-text";
+import type { MarketerChoice } from "@/lib/data/marketers";
+import { ITEM_UNITS, ORDER_EVENTS, priceItems, type ItemLine, type ItemsSelection, type OrderEvent } from "@/lib/items";
+import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
+import { toNumber } from "@/lib/validation/numbers";
+import { cn } from "@/lib/utils";
+
+type Row = ItemLine & { key: string; unclear?: boolean };
+
+export type ItemsSave = (input: unknown) => Promise<ActionResult<{ number: string; status: string }>>;
+export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft & { matches: (string | null)[] }>>;
+
+export function ItemsEditorView({
+  quote, survey, client, service, items, initial, discount: initialDiscount, notes: initialNotes,
+  minMargin, vatPercent, costVatPercent, canRemember, supplyStage = true, partners = [], partnerId = null, onSave, onRead, base = "",
+}: {
+  quote: { id: string; number: string } | null;
+  survey: { id: string; number: string; title: string | null };
+  client: { number: string; name: string };
+  service: { id: string; name: string; subcontractor: { name: string; vat: boolean } | null };
+  items: CatalogueItem[];
+  initial: ItemsSelection;
+  supplyStage?: boolean;
+  discount: number;
+  notes: string | null;
+  minMargin: number;
+  vatPercent: number;
+  costVatPercent: number;
+  canRemember: boolean;
+  partners?: MarketerChoice[];
+  partnerId?: string | null;
+  onSave?: ItemsSave;
+  onRead?: ItemsRead;
+  base?: string;
+}) {
+  const t = useTranslations("items");
+  const tq = useTranslations("quotes");
+  const unitText = useUnitText();
+  const { fmt } = useFormatter();
+  const router = useRouter();
+  const failure = useFailureText();
+  const { run, pending, errorText } = useActionRunner();
+
+  // row keys: stable for the server's first render (index), a counter for rows added afterwards
+  const seq = React.useRef(0);
+  const key = () => `n${++seq.current}`;
+  const [rows, setRows] = React.useState<Row[]>(() => initial.lines.map((l, i) => ({ ...l, key: `l${i}` })));
+  const [margin, setMargin] = React.useState(initial.marginPercent);
+  const [contingency, setContingency] = React.useState(initial.contingencyPercent);
+  const [rounding, setRounding] = React.useState(initial.roundingStep);
+  const [showModels, setShowModels] = React.useState(initial.showModels);
+  const [days, setDays] = React.useState(initial.order.days);
+  const [warranty, setWarranty] = React.useState(initial.order.warrantyMonths);
+  const [payments, setPayments] = React.useState(() =>
+    initial.order.payments.map((p, i) => ({ ...p, label: p.label || t(`pay_${p.event}`), key: `p${i}` })),
+  );
+  const [discount, setDiscount] = React.useState(initialDiscount);
+  const [notes, setNotes] = React.useState(initialNotes ?? "");
+  const [partner, setPartner] = React.useState(partnerId ?? "");
+  const [remember, setRemember] = React.useState(canRemember);
+  const [reading, setReading] = React.useState(false);
+  const [readNote, setReadNote] = React.useState<string | null>(null);
+  const fileRef = React.useRef<HTMLInputElement>(null);
+  const chosen = partners.find((m) => m.id === partner) ?? null;
+
+  const sel: ItemsSelection = {
+    kind: "items", serviceId: service.id,
+    lines: rows.map((r) => ({ itemId: r.itemId, name: r.name, model: r.model, brand: r.brand, unit: r.unit, qty: r.qty, cost: r.cost })),
+    marginPercent: margin, contingencyPercent: contingency, roundingStep: rounding, showModels,
+    order: { days, warrantyMonths: warranty, payments: payments.map((p) => ({ label: p.label, percent: p.percent, event: p.event })) },
+  };
+  const o = priceItems(sel, { discountPercent: discount, vatPercent, commissionPercent: chosen?.commission_percent ?? 0, costVatPercent });
+  const paySum = payments.reduce((s, p) => s + (p.percent || 0), 0);
+  const active = items.filter((i) => i.active !== false);
+
+  const patch = (k: string, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...p } : r)));
+  const addItem = (id: string) => {
+    const it = active.find((i) => i.id === id);
+    if (!it) return;
+    setRows((rs) => [...rs, { key: key(), itemId: it.id, name: it.name, model: it.model, brand: it.brand, unit: it.unit, qty: 1, cost: it.cost }]);
+  };
+  const addBlank = () => setRows((rs) => [...rs, { key: key(), itemId: null, name: "", model: null, brand: null, unit: "pcs", qty: 1, cost: 0 }]);
+
+  async function read(file: File) {
+    if (!onRead) {
+      toast(t("previewRead"));
+      return;
+    }
+    setReading(true);
+    setReadNote(null);
+    const fd = new FormData();
+    fd.set("file", file);
+    fd.set("service_id", service.id);
+    const r = await settle(() => onRead(fd));
+    setReading(false);
+    if (!r.ok) {
+      toast.error(failure(r.error) ?? errorText(r.error));
+      return;
+    }
+    const d = r.data!;
+    setRows((rs) => [
+      ...rs.filter((x) => x.name.trim()),
+      ...d.lines.map((l, i) => ({ key: key(), itemId: d.matches[i], name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, cost: l.cost, unclear: l.unclear })),
+    ]);
+    const parts = [t("readDone", { n: d.lines.length, supplier: d.supplierName ?? "—" })];
+    if (d.vatIncluded) parts.push(t("readVatOut"));
+    if (d.totalsDiffer) parts.push(t("readTotalsDiffer"));
+    setReadNote(parts.join(" "));
+  }
+
+  const money = (x: number) => <span className="font-latin tabular-nums">{fmt.money(x)}</span>;
+  const num = (v: string, f: (x: number) => void, min = 0, max = 1e7) => {
+    const x = toNumber(v);
+    f(typeof x === "number" ? Math.min(max, Math.max(min, x)) : 0);
+  };
+
+  return (
+    <div className="grid gap-4 min-[1150px]:grid-cols-[1fr_360px]" data-testid="items-editor">
+      <div className="grid min-w-0 gap-4 self-start">
+        <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[14px] font-bold">{t("linesTitle", { service: service.name })}</p>
+            <Link href={`${base}/clients/${client.number}/surveys/${survey.number}`} className="text-[12px] text-primary underline-offset-2 hover:underline">
+              {client.name}{survey.title && ` · ${survey.title}`} · <DocNo>{survey.number}</DocNo>
+            </Link>
+          </div>
+          <p className="text-[12px] text-muted-foreground">
+            {service.subcontractor ? t("costIsSub", { name: service.subcontractor.name }) : t("costHint")}
+            {costVatPercent > 0 && ` ${t("costVatAdded", { n: costVatPercent })}`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/pdf,image/*"
+              className="hidden"
+              data-testid="items-read-file"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void read(f);
+              }}
+            />
+            <Button type="button" variant="secondary" loading={reading} onClick={() => fileRef.current?.click()} data-testid="items-read">
+              <FileUp className="size-4" /> {t("readSub")}
+            </Button>
+            {active.length > 0 && (
+              <NativeSelect aria-label={t("addSaved")} value="" onChange={(e) => addItem(e.target.value)} className="max-w-72" data-testid="items-add-saved">
+                <option value="">{t("addSaved")}</option>
+                {active.map((i) => (
+                  <option key={i.id} value={i.id}>{[i.name, i.model].filter(Boolean).join(" · ")}</option>
+                ))}
+              </NativeSelect>
+            )}
+            <Button type="button" variant="secondary" onClick={addBlank} data-testid="items-add-line">
+              <Plus className="size-4" /> {t("addLine")}
+            </Button>
+          </div>
+          {readNote && <p className="rounded-xl bg-primary/10 px-3 py-2 text-[12px] text-primary" data-testid="items-read-note">{readNote}</p>}
+          {rows.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-4 text-center text-[13px] text-muted-foreground">{t("noLines")}</p>
+          ) : (
+            <ul className="grid gap-2">
+              {rows.map((r, i) => {
+                const p = o.lines[i];
+                return (
+                  <li key={r.key} className={cn("grid gap-2 rounded-xl border p-3", r.unclear ? "border-warning" : "border-border")} data-testid="items-line">
+                    <div className="field-row grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr]">
+                      <Field id={`${r.key}-n`} label={t("name")} className="col-span-2 sm:col-span-1">
+                        <Input id={`${r.key}-n`} value={r.name} onChange={(e) => patch(r.key, { name: e.target.value, itemId: null })} />
+                      </Field>
+                      <Field id={`${r.key}-m`} label={t("model")}>
+                        <Input id={`${r.key}-m`} dir="ltr" value={r.model ?? ""} onChange={(e) => patch(r.key, { model: e.target.value || null, itemId: null })} />
+                      </Field>
+                      <Field id={`${r.key}-b`} label={t("brand")}>
+                        <Input id={`${r.key}-b`} value={r.brand ?? ""} onChange={(e) => patch(r.key, { brand: e.target.value || null })} />
+                      </Field>
+                    </div>
+                    <div className="field-row grid grid-cols-3 gap-2">
+                      <Field id={`${r.key}-u`} label={t("unit")}>
+                        <NativeSelect id={`${r.key}-u`} value={r.unit} onChange={(e) => { const unit = e.target.value as Row["unit"]; patch(r.key, unit === "lump" ? { unit, qty: 1 } : { unit }); }}>
+                          {ITEM_UNITS.map((u) => <option key={u} value={u}>{unitText(u)}</option>)}
+                        </NativeSelect>
+                      </Field>
+                      <Field id={`${r.key}-q`} label={t("qty")}>
+                        <NumberInput key={r.unit === "lump" ? "lump" : "qty"} id={`${r.key}-q`} defaultValue={r.qty} disabled={r.unit === "lump"} onChange={(e) => num(e.target.value, (x) => patch(r.key, { qty: x }), 0, 100000)} />
+                      </Field>
+                      <Field id={`${r.key}-c`} label={t("cost")}
+                        action={<button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} aria-label={t("removeLine")} className="text-danger"><Trash2 className="size-4" /></button>}>
+                        <NumberInput id={`${r.key}-c`} defaultValue={r.cost} onChange={(e) => num(e.target.value, (x) => patch(r.key, { cost: x }))} />
+                      </Field>
+                    </div>
+                    <p className="flex flex-wrap gap-x-3 text-[12px]" data-testid="items-line-price">
+                      <span className="text-muted-foreground">{t("priceToClient")}</span>
+                      <span className="font-bold">{p ? money(p.price) : "—"}</span>
+                      {p && <span className="text-subtle-foreground">{t("lineTotal")} {money(p.total)}</span>}
+                    </p>
+                    {r.unclear && <p className="text-[12px] text-warning">{t("unclear")}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
+          <p className="text-[14px] font-bold">{t("termsTitle")}</p>
+          <div className="field-row grid grid-cols-2 gap-3">
+            <Field id="i-days" label={t("days")}>
+              <NumberInput id="i-days" defaultValue={days} onChange={(e) => num(e.target.value, (x) => setDays(Math.round(x)), 1, 365)} suffix={t("daysUnit")} />
+            </Field>
+            <Field id="i-warranty" label={t("warranty")} hint={t("warrantyZeroHint")}>
+              <NumberInput id="i-warranty" defaultValue={warranty} onChange={(e) => num(e.target.value, (x) => setWarranty(Math.round(x)), 0, 120)} suffix={t("monthsUnit")} />
+            </Field>
+          </div>
+          <p className="text-[13px] font-bold">{t("paymentsTitle")}</p>
+          <ul className="grid gap-2">
+            {payments.map((p) => (
+              <li key={p.key} className="field-row grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_2fr]" data-testid="items-payment">
+                <Field id={`${p.key}-l`} label={t("payLabel")} className="col-span-2 sm:col-span-1">
+                  <Input id={`${p.key}-l`} value={p.label} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, label: e.target.value } : x)))} />
+                </Field>
+                <Field id={`${p.key}-p`} label={t("payPercent")}>
+                  <NumberInput id={`${p.key}-p`} defaultValue={p.percent} suffix="%" onChange={(e) => num(e.target.value, (x) => setPayments((ps) => ps.map((y) => (y.key === p.key ? { ...y, percent: x } : y))), 0, 100)} />
+                </Field>
+                <Field id={`${p.key}-e`} label={t("payWhen")}
+                  action={payments.length > 1 ? <button type="button" onClick={() => setPayments((ps) => ps.filter((x) => x.key !== p.key))} aria-label={t("removePayment")} className="text-danger"><Trash2 className="size-4" /></button> : undefined}>
+                  <NativeSelect id={`${p.key}-e`} value={p.event} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, event: e.target.value as OrderEvent } : x)))}>
+                    {ORDER_EVENTS.map((ev) => <option key={ev} value={ev}>{t(`due_${ev}`)}</option>)}
+                  </NativeSelect>
+                </Field>
+              </li>
+            ))}
+          </ul>
+          {!supplyStage && payments.some((p) => p.event === "material_supply") && (
+            <p className="text-[12px] text-warning" data-testid="items-no-supply-stage">{t("noSupplyStage")}</p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {payments.length < 12 && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setPayments((ps) => [...ps, { key: key(), label: t("pay_handover"), percent: Math.max(0, 100 - paySum), event: "handover" }])} data-testid="items-add-payment">
+                <Plus className="size-4" /> {t("addPayment")}
+              </Button>
+            )}
+            <span className={cn("text-[12px]", Math.abs(paySum - 100) < 0.01 ? "text-muted-foreground" : "text-danger")}>{t("paySum", { n: fmt.number(paySum, 2) })}</span>
+          </div>
+        </section>
+      </div>
+
+      <aside className="grid gap-3 self-start rounded-2xl border-2 border-primary/30 bg-surface p-4 min-[1150px]:sticky min-[1150px]:top-20">
+        <p className="text-[14px] font-bold">{quote ? tq("newVersionOf", { number: quote.number }) : tq("newQuote")}</p>
+        <div className="field-row grid grid-cols-2 gap-3">
+          <Field id="i-margin" label={t("margin")} hint={t("minMargin", { n: minMargin })}>
+            <NumberInput id="i-margin" defaultValue={margin} suffix="%" onChange={(e) => num(e.target.value, setMargin, 0, 89)} />
+          </Field>
+          <Field id="i-cont" label={t("contingency")}>
+            <NumberInput id="i-cont" defaultValue={contingency} suffix="%" onChange={(e) => num(e.target.value, setContingency, 0, 50)} />
+          </Field>
+          <Field id="i-round" label={t("rounding")}>
+            <NativeSelect id="i-round" value={String(rounding)} onChange={(e) => setRounding(Number(e.target.value))}>
+              {[0.01, 1, 5, 10, 50].map((s) => <option key={s} value={s}>{fmt.number(s, s < 1 ? 2 : 0)}</option>)}
+            </NativeSelect>
+          </Field>
+          <Field id="i-discount" label={tq("discountPercent")} hint={tq("discountHint")}>
+            <NumberInput id="i-discount" defaultValue={discount || ""} suffix="%" onChange={(e) => num(e.target.value, setDiscount, 0, 100)} />
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={showModels} onChange={(e) => setShowModels(e.target.checked)} /> {t("showModels")}
+        </label>
+        {(partners.length > 0 || partner) && (
+          <Field id="i-partner" label={tq("partner")} hint={tq("partnerHint")}>
+            <NativeSelect id="i-partner" value={partner} onChange={(e) => setPartner(e.target.value)}>
+              <option value="">{tq("partnerNone")}</option>
+              {partners.filter((m) => m.is_active || m.id === partner).map((m) => (
+                <option key={m.id} value={m.id}>{m.commission_percent != null ? tq("partnerOption", { name: m.name, percent: fmt.number(m.commission_percent) }) : m.name}</option>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
+        <dl className="grid gap-1 text-[13px]" data-testid="items-summary">
+          <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumCost")}</dt><dd>{money(o.cost)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumSubtotal")}</dt><dd>{money(o.subtotal)}</dd></div>
+          {o.discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{tq("discountPercent")}</dt><dd>− {money(o.discount)}</dd></div>}
+          {o.vat > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumVat", { n: vatPercent })}</dt><dd>{money(o.vat)}</dd></div>}
+          <div className="flex justify-between font-bold"><dt>{t("sumTotal")}</dt><dd>{money(o.total)}</dd></div>
+          {o.commission.amount > 0 && chosen && <div className="flex justify-between text-[12px]"><dt className="text-muted-foreground">{t("sumReward", { name: chosen.name })}</dt><dd>{money(o.commission.amount)}</dd></div>}
+          <div className="flex justify-between text-[12px]"><dt className="text-muted-foreground">{t("sumProfit")}</dt><dd>{money(o.net - o.costWithContingency - o.commission.amount)} <span className={cn(o.marginPercent < minMargin && "text-warning")}>({fmt.number(o.marginPercent, 1)}%)</span></dd></div>
+        </dl>
+        {o.marginPercent < minMargin && o.lines.length > 0 && <p className="text-[12px] text-warning">{t("belowMin")}</p>}
+        {o.discount > 0 && <p className="text-[12px] text-warning">{t("discountApproval")}</p>}
+        <Field id="i-notes" label={tq("notes")} hint={tq("notesHint")}>
+          <Textarea id="i-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+        </Field>
+        {canRemember && rows.some((r) => !r.itemId) && (
+          <label className="flex items-center gap-2 text-[13px]">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t("remember")}
+          </label>
+        )}
+        {o.problems.length > 0 && <p className="text-[12px] text-danger" data-testid="items-problems">{o.problems.map((p) => t(`problem_${p}`)).join(" · ")}</p>}
+        <Button
+          loading={pending}
+          disabled={o.problems.length > 0}
+          data-testid="items-save"
+          onClick={() =>
+            run(
+              onSave &&
+                (() =>
+                  onSave({
+                    quote_id: quote?.id ?? null,
+                    survey_id: survey.id,
+                    selection: { ...sel, lines: sel.lines.map((l) => ({ ...l, name: l.name.trim(), model: l.model?.trim() || null, brand: l.brand?.trim() || null })) },
+                    discount_percent: discount,
+                    notes: notes.trim() || null,
+                    marketer_id: partner || null,
+                    ...(chosen ? { commission_percent: chosen.commission_percent ?? 0 } : {}),
+                    remember: canRemember && remember,
+                  })),
+              { onSuccess: (r) => r.ok && r.data && router.push(`${base}/quotations/${r.data.number}`) },
+            )
+          }
+        >
+          {quote ? tq("saveVersion") : tq("saveQuote")}
+        </Button>
+      </aside>
+    </div>
+  );
+}

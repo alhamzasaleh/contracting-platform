@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Services priced by items (owner, Dec 2026: cameras from a subcontractor, sold with our margin;
+ * the quote is the agreement — no contract).
+ */
+test("the items editor prices each line from its cost and the margin", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-editor");
+  const summary = page.getByTestId("items-summary");
+  await expect(summary).toContainText("5,550.00");
+  await expect(summary).toContainText("7,711.00");
+  // a higher margin raises the price shown before saving
+  await page.getByLabel("هامش الربح").fill("35");
+  await expect(summary).not.toContainText("7,711.00");
+  // the payments must total 100 %
+  await page.getByTestId("items-payment").first().getByLabel("النسبة").fill("50");
+  await expect(page.getByTestId("items-problems")).toBeVisible();
+  await expect(page.getByTestId("items-save")).toBeDisabled();
+});
+
+test("the items quote shows every item with its price and no contract button", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items");
+  await expect(page.getByTestId("items-table").first()).toContainText("DS-2CD2087G2-LU");
+  await expect(page.getByTestId("items-cost")).toContainText("575.00");
+  await expect(page.getByRole("link", { name: /إنشاء عقد/ })).toHaveCount(0);
+});
+
+test("on the client page accepting the items quote signs a simplified contract", async ({ page }) => {
+  await page.goto("/dev/preview/portal/quote-items");
+  await expect(page.getByText(/موافقتك على هذا العرض توقيع على عقد توريد وتركيب مبسّط/)).toBeVisible();
+  await expect(page.getByTestId("items-terms")).toContainText("دفعة مقدمة");
+});
+
+test("after acceptance the client sees the simplified contract once", async ({ page }) => {
+  await page.goto("/dev/preview/portal/order-items");
+  await expect(page.getByTestId("order-document")).toBeVisible();
+  await expect(page.getByTestId("items-table")).toHaveCount(1);
+  await expect(page.getByText("تحميل العقد PDF")).toBeVisible();
+  await expect(page.getByTestId("order-document")).toContainText("عقد توريد وتركيب");
+  await expect(page.getByText(/أمر العمل|أمر عمل/)).toHaveCount(0);
+});

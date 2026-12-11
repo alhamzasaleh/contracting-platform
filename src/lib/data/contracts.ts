@@ -9,10 +9,10 @@ import { measurementTotals } from "@/lib/measurements";
 import { loadContractCommission, type ContractCommission } from "@/lib/data/marketers";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
-import { defaultStages, suggestedDays, type DueEvent } from "@/lib/contracts";
+import { defaultStages, pageEnd, suggestedDays, type DueEvent } from "@/lib/contracts";
 import { loadPricingSettings } from "@/lib/data/catalogue";
 import type { Line } from "@/lib/engine";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
 import { effectiveVatPercent } from "@/lib/costing";
 import { lateDays } from "@/lib/finance";
@@ -32,7 +32,7 @@ async function materialCost(supabase: Supabase, quoteId: string, version: number
   return (c.lines as unknown as Line[]).filter((l) => l.group === "material").reduce((s, l) => s + l.cost, 0);
 }
 
-export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: ServiceKind; status: ContractStatus; total: number; start_date: string; created_at: string };
+export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: QuoteService; status: ContractStatus; total: number; start_date: string; created_at: string };
 
 export async function loadContracts(session: SessionContext): Promise<ContractListItem[]> {
   const supabase = await createClient();
@@ -46,7 +46,7 @@ export async function loadContracts(session: SessionContext): Promise<ContractLi
 }
 
 export type ContractDraft = {
-  quote: { id: string; number: string; service: ServiceKind; version: number; total: number; projectType: "full" | "labour" | "supply" };
+  quote: { id: string; number: string; service: QuoteService; version: number; total: number; projectType: "full" | "labour" | "supply" };
   client: { name: string };
   contract: { id: string; number: string; start_date: string; duration_days: number; warranty_months: number; notes: string | null } | null;
   payments: { label: string; percent: number; due_event: DueEvent }[];
@@ -86,7 +86,8 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
     const { data: quote } = await supabase.from("quotes").select(quoteCols).eq("organization_id", orgId).eq("number", by.quoteNumber!).maybeSingle();
     q = quote;
   }
-  if (!q) notFound();
+  // an items quote has no contract: the client's acceptance opens its order
+  if (!q || q.service === "items") notFound();
   // a new contract from a quote the client accepted on his page = the version (option) he accepted
   const accepted = q.client_decision === "accepted" && q.client_version != null && q.client_decided_at ? q : null;
   // editing: the contract's own version (its option); new: the accepted one, else the current one
@@ -126,7 +127,7 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
 
 export type ContractDetail = {
   contract: {
-    id: string; number: string; status: ContractStatus; service: ServiceKind; project_type: "full" | "labour" | "supply";
+    id: string; number: string; status: ContractStatus; service: QuoteService; project_type: "full" | "labour" | "supply";
     start_date: string; duration_days: number; warranty_months: number; total: number; notes: string | null; created_at: string;
     accepted_at: string | null; accepted_name: string | null; accepted_ip: string | null; accepted_user_agent: string | null; signed: boolean;
     /** the bank account it was sent with (database only; null while a draft — see documentBank) */
@@ -189,6 +190,8 @@ export type ContractDetail = {
   bookTeam?: string | null;
   /** warranty end from the database (private.warranty_end) once handed over — closes the client page */
   warrantyEnd?: string | null;
+  /** the client page's last day once handed over (warranty end, or 90 days after the handover without one) */
+  pageEnd?: string | null;
   /** today in Riyadh (YYYY-MM-DD), so the view and the server agree */
   today?: string;
   /** the success partner's reward (internal: costs.view / finance.view) */
@@ -214,12 +217,20 @@ export async function loadBookingTeam(session: SessionContext, selection: unknow
   return bookingTeam(labour, rates ?? [], teams ?? []);
 }
 
-/** The warranty end the database computes (handover + warranty months); null before handover or without projects.view. */
-export async function loadWarrantyEnd(session: SessionContext, contractId: string): Promise<string | null> {
-  if (!can(session, "projects.view")) return null;
+/**
+ * The warranty end the database computes (handover + warranty months; none without a warranty)
+ * and the client page's last day (`pageEnd()`); null before handover or without projects.view.
+ */
+export async function loadWarrantyDates(session: SessionContext, contractId: string): Promise<{ warrantyEnd: string | null; pageEnd: string | null }> {
+  if (!can(session, "projects.view")) return { warrantyEnd: null, pageEnd: null };
   const supabase = await createClient();
   const { data } = await supabase.rpc("contract_warranties", { p_org: session.organization.id });
-  return (data ?? []).find((w) => w.contract_id === contractId)?.warranty_end ?? null;
+  const w = (data ?? []).find((x) => x.contract_id === contractId);
+  return { warrantyEnd: w?.warranty_end ?? null, pageEnd: pageEnd(w?.warranty_end ?? null, w?.handover_at ?? null) };
+}
+
+export async function loadWarrantyEnd(session: SessionContext, contractId: string): Promise<string | null> {
+  return (await loadWarrantyDates(session, contractId)).warrantyEnd;
 }
 
 export type AddendumView = {
@@ -255,7 +266,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   const [
     { data: client }, { data: q }, { data: ver }, { data: payments }, { data: links },
     { data: addenda }, settings, { data: receipts }, { data: tpl }, { data: requestableRows },
-    bookTeam, warrantyEnd, { data: invoices }, { count: openMaintenance },
+    bookTeam, warrantyDates, { data: invoices }, { count: openMaintenance },
     adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs,
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
@@ -270,7 +281,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     // exactly what request_contract_payment accepts for this user (stages may be hidden from him)
     c.status === "accepted" ? supabase.rpc("requestable_payments", { p_org: orgId, p_contract: c.id }) : Promise.resolve({ data: [] as { payment_id: string }[] }),
     verP.then(({ data }) => loadBookingTeam(session, data?.selection)),
-    c.status === "accepted" ? loadWarrantyEnd(session, c.id) : Promise.resolve(null),
+    c.status === "accepted" ? loadWarrantyDates(session, c.id) : Promise.resolve({ warrantyEnd: null, pageEnd: null }),
     can(session, "finance.view")
       ? supabase.from("invoices").select("number, description, total, issue_date, payment:contract_payments(seq, label, due_event, kind)").eq("contract_id", c.id).order("issue_date").order("number")
       : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string; payment: { seq: number; label: string; due_event: string | null; kind: string } | null }[] }),
@@ -351,7 +362,8 @@ export async function loadContract(session: SessionContext, number: string): Pro
     })),
     canCosts: can(session, "costs.view"),
     bookTeam,
-    warrantyEnd,
+    warrantyEnd: warrantyDates.warrantyEnd,
+    pageEnd: warrantyDates.pageEnd,
     today,
     canDecide: can(session, "approvals.decide"),
     canFinance: can(session, "finance.manage"),

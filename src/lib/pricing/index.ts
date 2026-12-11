@@ -32,6 +32,8 @@ import { unitKey } from "@/lib/purchases";
 export const MAX_MARGIN_AND_REWARD = 90;
 
 export type ServiceKind = "gypsum" | "interior" | "exterior";
+/** a quote / contract's service: an area service, or one priced by items (src/lib/items) */
+export type QuoteService = ServiceKind | "items";
 export const SERVICE_KINDS: ServiceKind[] = ["gypsum", "interior", "exterior"];
 
 /** A coat count asked per surface (walls / ceilings / façades / wet…). */

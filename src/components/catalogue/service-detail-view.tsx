@@ -17,6 +17,8 @@ import { materialCostPerUnit, recipeQtyPerUnit, suggestedDurationDays } from "@/
 import { cn } from "@/lib/utils";
 import { GENERIC_DEFAULT_BRAND } from "@/lib/engine/defaults";
 import type { ServiceKind, TemplateMaterial } from "@/lib/pricing";
+import { ServiceItemsCard } from "@/components/items/service-items-card";
+import type { CatalogueItem } from "@/lib/items/read";
 import { ServiceDialog, SwitchField, type ServiceInput, type ServiceSummary } from "./services-view";
 
 export type Stage = {
@@ -52,6 +54,8 @@ export type ServiceDetailActions = {
   deleteSpec: (i: { id: string }) => Promise<ActionResult>;
   saveRecipeLine: (i: Record<string, unknown>) => Promise<ActionResult>;
   deleteRecipeLine: (i: { id: string }) => Promise<ActionResult>;
+  saveServiceItem?: (i: Record<string, unknown>) => Promise<ActionResult>;
+  deleteServiceItem?: (i: { id: string }) => Promise<ActionResult>;
 };
 
 export function ServiceDetailView({
@@ -61,6 +65,8 @@ export function ServiceDetailView({
   recipe,
   materials,
   template = null,
+  items = null,
+  subcontractors = [],
   defaultWastePercent,
   canManage,
   canSeeCosts,
@@ -74,6 +80,9 @@ export function ServiceDetailView({
   materials: MaterialOption[];
   /** priced services: the materials of their pricing template (replaces the old recipe card) */
   template?: { kind: ServiceKind; saved: boolean; rows: TemplateMaterial[] } | null;
+  /** a service priced by items: its items (null without costs.view) */
+  items?: CatalogueItem[] | null;
+  subcontractors?: { id: string; name: string }[];
   defaultWastePercent: number;
   canManage: boolean;
   canSeeCosts: boolean;
@@ -178,8 +187,17 @@ export function ServiceDetailView({
 
           {template && <TemplateMaterialsCard template={template} canEdit={canSeeCosts} basePath={basePath} />}
 
+          {service.pricing === "items" && (
+            <ServiceItemsCard
+              serviceId={service.id}
+              items={items}
+              canManage={canManage && canSeeCosts}
+              actions={actions?.saveServiceItem && actions.deleteServiceItem ? { save: actions.saveServiceItem, remove: actions.deleteServiceItem } : undefined}
+            />
+          )}
+
           {/* Recipe (services the pricing screen doesn't price) */}
-          {!template && <Card>
+          {!template && service.pricing !== "items" && <Card>
             <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
               <div>
                 <CardTitle>{t("catalogue.recipe")}</CardTitle>
@@ -295,7 +313,7 @@ export function ServiceDetailView({
         </div>
       </div>
 
-      <ServiceDialog open={editService} onOpenChange={setEditService} service={service} onSave={actions?.saveService} basePath={basePath} />
+      <ServiceDialog open={editService} onOpenChange={setEditService} service={service} onSave={actions?.saveService} basePath={basePath} subcontractors={subcontractors} />
 
       {/* Stage dialog */}
       {stageDialog && (

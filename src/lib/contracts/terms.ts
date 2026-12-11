@@ -45,5 +45,8 @@ export function fillPlaceholders(body: string, values: Partial<Record<(typeof PL
   return body.replace(/\{([a-z]+)\}/g, (m, k: string) => (k in values && values[k as keyof typeof values] != null ? String(values[k as keyof typeof values]) : m));
 }
 
+/** An owner's text that uses the warranty period — left out of a contract without a warranty. */
+export const usesWarranty = (text: string | null | undefined) => /\{warranty\}/.test(text ?? "");
+
 /** Clauses that keep a table under the (editable) text. */
 export const CLAUSES_WITH_TABLE: ClauseKey[] = ["scope", "specs", "payments"];

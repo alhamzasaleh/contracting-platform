@@ -12,7 +12,7 @@ export async function loadReceipt(session: SessionContext, number: string): Prom
   const { data: rec } = await supabase.from("client_receipts").select("contract_id").eq("organization_id", session.organization.id).eq("number", number).maybeSingle();
   if (!rec) notFound();
   const [{ data: c }, { data: all }, { data: ads }, { data: ms }] = await Promise.all([
-    supabase.from("contracts").select("number, total, client_id, title").eq("id", rec.contract_id).single(),
+    supabase.from("contracts").select("number, total, client_id, title, service").eq("id", rec.contract_id).single(),
     supabase.from("client_receipts").select("number, label, amount, paid_on, method, reference, created_at").eq("contract_id", rec.contract_id),
     supabase.from("addenda").select("total").eq("contract_id", rec.contract_id).eq("status", "accepted"),
     // the quantity settlement the client signed (measurement sheets)
@@ -28,7 +28,7 @@ export async function loadReceipt(session: SessionContext, number: string): Prom
   return {
     org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, address: o.address, signatory_name: o.signatory_name, signatory_title: o.signatory_title },
     client: { name: client?.name ?? "—", phone: client?.phone ?? null },
-    contract: { number: c.number, value, title: c.title ?? null },
+    contract: { number: c.number, value, title: c.title ?? null, service: c.service },
     ...totals,
   };
 }

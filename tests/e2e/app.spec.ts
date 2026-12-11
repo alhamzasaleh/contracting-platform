@@ -535,7 +535,12 @@ test.describe("WhatsApp from the owner's own number (design preview)", () => {
     await page.goto("/dev/preview/contracts/detail");
     await expect(page.getByText("مراسلة العميل")).toBeVisible();
     await expect(page.getByRole("link", { name: "واتساب العميل" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "تذكير بالواتساب" }).first()).toBeVisible();
+    const remind = page.getByRole("link", { name: "تذكير بالواتساب" }).first();
+    await expect(remind).toBeVisible();
+    // owner, Dec 2026: the client doesn't know our numbering — the project's name, not C-…
+    const text = decodeURIComponent((await remind.getAttribute("href"))!.split("text=")[1]);
+    expect(text).toContain("لمشروعك «");
+    expect(text).not.toMatch(/C-\d{4}-\d+/);
   });
 });
 

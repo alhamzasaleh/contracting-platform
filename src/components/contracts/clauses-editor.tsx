@@ -97,6 +97,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
           {tc("hint")} {tc("placeholders")}
         </p>
         {!hasTarget && <p className="text-[12px]">{tc("phPick")}</p>}
+        <p>{tc("warrantyNote", { warranty: `[${tags.warranty}]` })}</p>
       </div>
       <ol className="grid gap-2">
         {EDITABLE.map((key, i) => {

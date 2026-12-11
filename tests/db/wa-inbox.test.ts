@@ -97,7 +97,7 @@ describe("WhatsApp inbox", () => {
 
     // Meta's «delivered» can arrive before the sender kept the message: it is applied once kept
     await as("service_role", (q) => q("select public.wa_status($1,'auto1','delivered',null,null,now())", [PHONE_ID]));
-    await as("service_role", (q) => q("select public.wa_record_out($1,'966500008888','auto1','عزيزنا سعد، تم استلام دفعتك','lc_receipt',null)", [org]));
+    await as("service_role", (q) => q("select public.wa_record_out($1,'966500008888','auto1','عزيزنا سعد، تم استلام دفعتك','lcp_receipt',null)", [org]));
     expect((await asAdmin((q) => q<{ status: string }>("select status from public.wa_messages where wa_id = 'auto1'"))).rows[0].status).toBe("delivered");
     // failed is final: a late «sent» doesn't bring it back
     await as("service_role", (q) => q("select public.wa_status($1,'auto1','failed','131026 x',null,now())", [PHONE_ID]));
@@ -105,7 +105,7 @@ describe("WhatsApp inbox", () => {
     expect((await asAdmin((q) => q<{ status: string }>("select status from public.wa_messages where wa_id = 'auto1'"))).rows[0].status).toBe("failed");
     const t = (await asAdmin((q) => q<{ client_id: string | null; unread: number; last_direction: string }>("select client_id, unread, last_direction from public.wa_threads where phone = '966500008888'"))).rows[0];
     expect(t).toEqual({ client_id: null, unread: 0, last_direction: "out" });
-    await expectDenied(as({ userId: owner }, (q) => q("select public.wa_record_out($1,'966500008888','a2','x','lc_receipt',null)", [org])));
+    await expectDenied(as({ userId: owner }, (q) => q("select public.wa_record_out($1,'966500008888','a2','x','lcp_receipt',null)", [org])));
   });
 
   it("a client added after the number wrote is linked to the conversation at once", async () => {
@@ -136,7 +136,7 @@ describe("WhatsApp inbox", () => {
     await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role, project_scope, permission_overrides) values ($1,$2,'viewer','assigned','{\"grant\":[\"inbox.manage\"],\"deny\":[]}')", [org, helper]));
     const quote = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id);
     const contract = (await asAdmin((q) => q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date,10,1000,'draft') returning id", [org, quote, client]))).rows[0].id;
-    await as("service_role", (q) => q("select public.wa_record_out($1,'966500007777','pay1','دفعة 400 ر.س','lc_payment_due',$2)", [org, contract]));
+    await as("service_role", (q) => q("select public.wa_record_out($1,'966500007777','pay1','دفعة 400 ر.س','lcp_payment_due',$2)", [org, contract]));
     const see = (u: string) => as({ userId: u }, async (q) => (await q<{ wa_id: string }>("select wa_id from public.wa_messages where wa_id = 'pay1'")).rows.length);
     expect(await see(owner)).toBe(1);
     expect(await see(helper)).toBe(0);
@@ -159,8 +159,8 @@ describe("WhatsApp inbox", () => {
     expect((await asAdmin((q) => q<{ status: string }>("select status from public.wa_messages where wa_id = 'ext1'"))).rows).toEqual([{ status: "read" }]);
     // the system's own message racing its «sent»: the line it made is filled with the text
     await as("service_role", (q) => q("select public.wa_status($1,'race1','sent',null,'966500007777',now())", [PHONE_ID]));
-    await as("service_role", (q) => q("select public.wa_record_out($1,'966500007777','race1','عزيزنا عبدالله، دفعتك وصلت','lc_receipt',null)", [org]));
-    expect((await asAdmin((q) => q<{ kind: string; body: string; template: string }>("select kind, body, template from public.wa_messages where wa_id = 'race1'"))).rows).toEqual([{ kind: "template", body: "عزيزنا عبدالله، دفعتك وصلت", template: "lc_receipt" }]);
+    await as("service_role", (q) => q("select public.wa_record_out($1,'966500007777','race1','عزيزنا عبدالله، دفعتك وصلت','lcp_receipt',null)", [org]));
+    expect((await asAdmin((q) => q<{ kind: string; body: string; template: string }>("select kind, body, template from public.wa_messages where wa_id = 'race1'"))).rows).toEqual([{ kind: "template", body: "عزيزنا عبدالله، دفعتك وصلت", template: "lcp_receipt" }]);
     // a number with no conversation and no client (a staff member's alert): nothing is made
     await as("service_role", (q) => q("select public.wa_status($1,'staff1','sent',null,'966511119999',now())", [PHONE_ID]));
     expect((await asAdmin((q) => q("select 1 from public.wa_threads where phone = '966511119999'"))).rows).toHaveLength(0);
@@ -189,7 +189,7 @@ describe("WhatsApp inbox", () => {
 
   it("the system's text fills its outside line even when Meta named the number differently", async () => {
     await as("service_role", (q) => q("select public.wa_status($1,'intl1','sent',null,'966500007777',now())", [PHONE_ID]));
-    await as("service_role", (q) => q("select public.wa_record_out($1,'5511987654321','intl1','نص القالب','lc_receipt',null)", [org]));
+    await as("service_role", (q) => q("select public.wa_record_out($1,'5511987654321','intl1','نص القالب','lcp_receipt',null)", [org]));
     expect((await asAdmin((q) => q<{ kind: string; body: string }>("select kind, body from public.wa_messages where wa_id = 'intl1'"))).rows).toEqual([{ kind: "template", body: "نص القالب" }]);
   });
 });

@@ -1,4 +1,5 @@
 import "server-only";
+import { loadServiceItems, loadSubcontractorChoices } from "@/lib/data/items";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { ServiceSummary } from "@/components/catalogue/services-view";
@@ -85,6 +86,10 @@ export async function loadServices(session: SessionContext): Promise<ServiceSumm
       unit: s.unit,
       waste_percent: n(s.waste_percent),
       is_active: s.is_active,
+      pricing: s.pricing ?? "area",
+      subcontractor_id: s.subcontractor_id ?? null,
+      order_days: s.order_days ?? null,
+      warranty_months: s.warranty_months ?? null,
       stages: (stages ?? []).filter((x) => x.service_id === s.id).length,
       // priced services: the materials of their pricing template (the old recipe isn't used by pricing)
       ...(serviceKind(s.code) && template
@@ -112,9 +117,18 @@ export async function loadServiceDetail(session: SessionContext, code: string) {
   ]);
   const matById = new Map((materials ?? []).map((m) => [m.id, m]));
 
-  const kind = serviceKind(service.code);
+  const kind = service.pricing === "items" ? null : serviceKind(service.code);
+  // a service priced by items: its items (costs.view — RLS) and who can supply / install it
+  const [items, subcontractors] = service.pricing === "items"
+    ? await Promise.all([
+        can(session, "costs.view") ? loadServiceItems(supabase, service.id) : Promise.resolve(null),
+        can(session, "catalogue.manage") ? loadSubcontractorChoices(orgId, service.subcontractor_id) : Promise.resolve([]),
+      ])
+    : [null, []];
   return {
     service,
+    items,
+    subcontractors,
     template: kind ? { kind, ...(await templateMaterialsOf(orgId, session))(kind) } : null,
     defaultWastePercent: Number(settings?.default_waste_percent ?? 5),
     stages: (stages ?? []).map((s) => ({

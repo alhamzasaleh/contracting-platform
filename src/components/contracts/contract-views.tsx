@@ -22,7 +22,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
-import { addendumPaymentRows, capPercent, labelForEvent, portalHeadline, contractPaymentRows, firstPaymentWarning, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
+import { addendumPaymentRows, capPercent, labelForEvent, portalHeadline, contractPaymentRows, firstPaymentWarning, hasWarranty, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
 import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
 import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
 import { proofsFor } from "@/lib/transfers";
@@ -40,6 +40,7 @@ import { ClausesPanel } from "./clauses-panel";
 import type { ContractTermsConfig } from "@/lib/contracts/terms";
 import { AddendaSection, type AddendaActions } from "./addenda-section";
 import { ContractTerms, usePaymentDue, type ContractOrg } from "./contract-terms";
+import { waProjectName } from "@/lib/project-label";
 
 const TONE: Record<ContractStatus, "neutral" | "primary" | "success" | "danger"> = { draft: "neutral", sent: "primary", accepted: "success", cancelled: "danger" };
 const EVENTS: DueEvent[] = ["signing", "material_supply", "board_closing", "primer_done", "handover", "custom"];
@@ -162,7 +163,7 @@ export function ContractEditor({
             <Field id="ct-days" label={t("duration")} hint={t("durationHint", { n: draft.suggestedDays })}>
               <NumberInput defaultValue={days} onChange={(e) => setDays(Math.max(1, Math.round(Number(toNumber(e.target.value)) || 1)))} suffix={t("daysUnit")} />
             </Field>
-            <Field id="ct-warranty" label={t("warranty")}>
+            <Field id="ct-warranty" label={t("warranty")} hint={t("warrantyZeroHint")}>
               <NumberInput defaultValue={warranty} onChange={(e) => setWarranty(Math.max(0, Math.round(Number(toNumber(e.target.value)) || 0)))} suffix={t("monthsUnit")} />
             </Field>
           </div>
@@ -333,7 +334,7 @@ export function ContractView({
   const ts = useTranslations("schedule");
   const tms = useTranslations("measure");
   const t = useTranslations("contract");
-  const invoiceLineOf = useInvoiceLine();
+  const invoiceLineOf = useInvoiceLine(detail.contract.service);
   const tpr = useTranslations("projects");
   const tq = useTranslations("quotes");
   const tpf = useTranslations("projectFile");
@@ -349,10 +350,12 @@ export function ContractView({
   const phone = client.phone;
   const [today] = React.useState(() => detail.today ?? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }));
   // before acceptance the link carries the quote/contract; after it the client follows the project
-  const linkState = portalLinkState(c.status, detail.warrantyEnd ?? null, today);
-  const message = url ? tw(linkState.message, { name: client.name, org: org.name, url }) : "";
+  const linkState = portalLinkState(c.status, detail.pageEnd ?? detail.warrantyEnd ?? null, today);
+  // no warranty: the WhatsApp text never mentions it (owner, Dec 2026)
+  const noW = !hasWarranty(c.warranty_months) && linkState.message === "projectLink" ? "NoWarranty" : "";
+  const message = url ? tw(`${linkState.message}${noW}` as "projectLink", { name: client.name, org: org.name, url }) : "";
   // one link for every stage: without a fresh address, the text points to the link already in the chat
-  const sameLinkText = tw(portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, contract: ltr(c.number) });
+  const sameLinkText = tw(c.status === "accepted" && !hasWarranty(c.warranty_months) ? "projectSameLinkNoWarranty" : portalWaKey(c.status === "accepted" ? "project" : "contract", false), { name: client.name, org: org.name, project: waProjectName(detail.quote.title, c.number) });
 
   const show = (p: "contract" | "payments") => part === "all" || part === p;
   // internal: in the project file the contract tab opens on the client's link, the reward sits at its end (Sara, Dec 2026)
@@ -402,7 +405,7 @@ export function ContractView({
               </Link>
             </Button>
           )}
-          {c.status === "accepted" && detail.canViewProject && (
+          {c.status === "accepted" && detail.canViewProject && hasWarranty(c.warranty_months) && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/maintenance?contract=${c.number}`}>
                 <Wrench /> {t("openMaintenance")}
@@ -418,11 +421,13 @@ export function ContractView({
             </Button>
           )}
           {/* every status: the contract's version quantities; bought columns once accepted */}
-          <Button asChild variant="secondary" size="sm">
-            <Link href={`${base}/print/contracts/${c.number}/materials`} target="_blank">
-              <ClipboardList /> {t("materialsTable")}
-            </Link>
-          </Button>
+          {c.service !== "items" && (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}/print/contracts/${c.number}/materials`} target="_blank">
+                <ClipboardList /> {t("materialsTable")}
+              </Link>
+            </Button>
+          )}
           {c.service === "gypsum" && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/print/contracts/${c.number}/framing`} target="_blank">
@@ -475,7 +480,7 @@ export function ContractView({
       {show("contract") && c.status === "accepted" && (
         <section className="grid gap-1 rounded-3xl border border-success/40 bg-success-soft/40 p-5 text-[14px]">
           <p className="flex items-center gap-2 font-bold text-success">
-            <Check className="size-5" /> {t("acceptedTitle")}
+            <Check className="size-5" /> {c.service === "items" ? t("acceptedTitleItems") : t("acceptedTitle")}
           </p>
           <p>{t("acceptedBy", { name: c.accepted_name ?? "", date: c.accepted_at ? fmt.dateTime(c.accepted_at) : "" })}</p>
           <p className="text-[12px] text-muted-foreground">
@@ -548,9 +553,9 @@ export function ContractView({
             )}
             {link.active && !url && c.status !== "draft" && <WhatsAppButton phone={phone} text={sameLinkText} label={t("sendWhatsapp")} />}
             {/* reissue any time (also after acceptance, e.g. a lost or expired link) · the database keeps it valid until the warranty ends; not once it has ended */}
-            {linkState.warrantyEnded && detail.warrantyEnd && (
+            {linkState.warrantyEnded && (detail.pageEnd ?? detail.warrantyEnd) && (
               <p className="text-[13px] text-muted-foreground" data-testid="link-warranty-ended">
-                {t("linkWarrantyEnded", { date: fmt.date(detail.warrantyEnd) })}
+                {t(hasWarranty(c.warranty_months) ? "linkWarrantyEnded" : "linkPageEnded", { date: fmt.date((detail.pageEnd ?? detail.warrantyEnd)!) })}
               </p>
             )}
             {linkState.canIssue && (
@@ -594,7 +599,8 @@ export function ContractView({
       {show("payments") && (
         <>
           <ContractPayments summary={part === "all"} detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
-          <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} payInList={part === "payments"} />
+          {/* a work order takes no additional works: more items are a new quote */}
+          {detail.contract.service !== "items" && <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} payInList={part === "payments"} />}
           {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} inFile={part === "payments" && !!detail.canSeeMoney} />}
           {/* in the project file the ready messages and the money documents sit folded under the payments */}
           <Fold folded={part === "payments"} title={tpf("messages_title")} testId="fold-messages">
@@ -630,8 +636,8 @@ export function ContractView({
           or marketers.manage — whatever the contract's state (bug review, Dec 2026) */}
       {/* an accepted project with the costs tab shows the reward there: one place, one figure (Sara, Dec 2026) */}
       {part === "contract" && !rewardInCosts && reward}
-      {/* the quote annex: in the project file it opens from «المستندات» */}
-      {part === "all" && detail.quote.view && (
+      {/* the quote annex: in the project file it opens from «المستندات»; a work order has none */}
+      {part === "all" && detail.quote.view && c.service !== "items" && (
         <QuoteDocument
           org={org}
           number={detail.quote.number}
@@ -733,7 +739,7 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
-  const dueOf = usePaymentDue();
+  const dueOf = usePaymentDue(detail.contract.service);
   // each payment says when it falls due, as in the contract (settlement / additional-work rows keep their own name)
   const lineOf = (p: { label: string; kind?: string; due_event?: string | null }) => (p.kind === "measurement" ? p.label : dueOf(p).line);
   const c = detail.contract;
@@ -799,7 +805,7 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
                 today={detail.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
                 canDecide={!!detail.canFinance}
                 actions={transfer}
-                client={{ name: detail.client.name, phone: detail.client.phone, contract: c.number, org: orgName }}
+                client={{ name: detail.client.name, phone: detail.client.phone, project: waProjectName(detail.quote.title, c.number), org: orgName }}
               />
             )}
           </li>
@@ -933,7 +939,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                 today={today}
                 canDecide={finance}
                 actions={transfer}
-                client={{ name: detail.client.name, phone: detail.client.phone, contract: c.number, org: orgName }}
+                client={{ name: detail.client.name, phone: detail.client.phone, project: waProjectName(detail.quote.title, c.number), org: orgName }}
               />
             )}
           </li>
@@ -946,14 +952,14 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
 /** Ready messages from the owner's own WhatsApp: payment requests, receipts, addenda awaiting acceptance. */
 function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; orgName: string; hasBank: boolean }) {
   const t = useTranslations("wa");
-  const dueOf = usePaymentDue();
+  const dueOf = usePaymentDue(detail.contract.service);
   const { fmt } = useFormatter();
   const { contract: c, client } = detail;
   if (!client.phone) return null;
   // «upload the receipt on your page» only when the page has the account card to upload it under
-  const base = { name: client.name, contract: ltr(c.number), org: orgName, upload: hasBank ? t("payUpload") : "" };
+  const base = { name: client.name, project: waProjectName(detail.quote.title, c.number), org: orgName, upload: hasBank ? t("payUpload") : "" };
   const items: { key: string; title: string; text: string; label: string }[] = [
-    { key: "general", title: t("generalTitle"), text: t("general", { name: client.name, contract: ltr(c.number), org: orgName }), label: t("btnOpen") },
+    { key: "general", title: t("generalTitle"), text: t("general", { name: client.name, project: waProjectName(detail.quote.title, c.number), org: orgName }), label: t("btnOpen") },
     // only what was asked for, and only what is left of it
     ...detail.payments
       .map((p) => ({ p, left: remainingAmount(p.amount, p.paid_amount) }))
@@ -969,7 +975,7 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
       }),
     ...detail.addenda
       .filter((a) => a.status === "sent")
-      .map((a) => ({ key: a.id, title: `${ltr(a.number)} · ${a.title}`, text: t("addendum", { ...base, number: ltr(a.number), title: a.title, amount: fmt.money(a.total) }), label: t("btnSend") })),
+      .map((a) => ({ key: a.id, title: `${ltr(a.number)} · ${a.title}`, text: t("addendum", { ...base, title: a.title, amount: fmt.money(a.total) }), label: t("btnSend") })),
     ...detail.addenda
       .map((a) => ({ a, left: remainingAmount(a.total, a.paid_amount) }))
       .filter(({ a, left }) => a.status === "accepted" && a.payment_status === "requested" && left > 0)

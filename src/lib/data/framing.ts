@@ -43,7 +43,7 @@ export async function loadQuoteFraming(session: SessionContext, number: string):
     supabase.from("clients").select("name, city").eq("id", q.client_id).maybeSingle(),
     supabase.from("quote_versions").select("version, created_at, quantities").eq("quote_id", q.id).eq("version", q.current_version).maybeSingle(),
   ]);
-  if (!v) notFound();
+  if (!v || q.service === "items") notFound();
   return {
     kind: "quote", number: q.number, quoteNumber: q.number, version: v.version, option: optionLabel(q.options, v.version), date: v.created_at,
     client: client ?? { name: "—", city: null }, service: q.service, ...framingOf(v.quantities),

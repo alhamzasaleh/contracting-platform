@@ -8,7 +8,7 @@ import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
 import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
-import type { ServiceKind } from "@/lib/pricing";
+import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
 import { cashPosition, moveHref, type CashMove, type CashSide } from "@/lib/finance/cash";
@@ -28,6 +28,8 @@ export type PaymentRow = {
   status: "pending" | "requested" | "paid"; requested_at: string | null; expected: string; paid_at: string | null; late: boolean;
   /** what triggers the request (material supply / custom payments are requested by staff) */
   due_event?: DueEvent;
+  /** the contract's service — «items» = a work order (its payments are due on accepting the quote…) */
+  service?: string | null;
   /** a quantity settlement keeps its own name (no stage wording) */
   kind?: "schedule" | "measurement";
   /** staff can ask for it now (pending, and no stage confirmation will request it) */
@@ -36,7 +38,7 @@ export type PaymentRow = {
   client_phone?: string | null;
 };
 export type ProfitRow = {
-  id: string; number: string; client: string; service: ServiceKind; revenue: number; estimatedCost: number | null; actualCost: number;
+  id: string; number: string; client: string; service: QuoteService; revenue: number; estimatedCost: number | null; actualCost: number;
   expected: number | null; actual: number; expectedMargin: number | null; actualMargin: number | null; losing: boolean; progress: number; month: string;
 };
 export type ApprovalRow = { id: string; kind: string; entity: string; entity_id: string; details: Record<string, unknown>; created_at: string; link: string | null };
@@ -200,7 +202,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       id: p.id, contract_id: p.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", project: c.title ?? null, seq: p.seq, label: p.kind === "measurement" ? settlementLabel : p.label, amount, paid,
       outstanding: remainingAmount(amount, paid), status: p.status, requested_at: p.requested_at, expected, paid_at: p.paid_at,
       late: p.status === "requested" && !!p.requested_at && p.requested_at.slice(0, 10) <= addDays(today, -7),
-      client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule",
+      client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule", service: c.service ?? null,
       requestable: requestable.has(p.id),
     };
   });

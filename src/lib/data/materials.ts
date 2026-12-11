@@ -58,12 +58,13 @@ export async function loadQuoteMaterials(session: SessionContext, number: string
   const orgId = session.organization.id;
   const prices = wantPrices && can(session, "costs.view");
   const { data: q } = await supabase.from("quotes").select("id, number, service, client_id, current_version, options").eq("organization_id", orgId).eq("number", number).maybeSingle();
-  if (!q) notFound();
+  // a service priced by items has no bill of quantities (its items are the quote itself)
+  if (!q || (q.service as string) === "items") notFound();
   const [{ data: client }, { data: v }] = await Promise.all([
     supabase.from("clients").select("name, phone, city").eq("id", q.client_id).maybeSingle(),
     supabase.from("quote_versions").select("id, version, created_at").eq("quote_id", q.id).eq("version", q.current_version).maybeSingle(),
   ]);
-  if (!v) notFound();
+  if (!v || q.service === "items") notFound();
   const src = await source(supabase, v.id, prices);
   return {
     kind: "quote", number: q.number, quoteNumber: q.number, version: v.version, option: optionLabel(q.options, v.version), date: v.created_at,
@@ -80,7 +81,7 @@ export async function loadProjectMaterials(session: SessionContext, number: stri
   if (!prices) return loadProjectQuantitiesDoc(session, supabase, number);
   // RLS (incl. per-project access) decides whether the contract is visible at all
   const { data: c } = await supabase.from("contracts").select("id, number, status, service, quote_id, quote_version, client_id, options").eq("organization_id", orgId).eq("number", number).maybeSingle();
-  if (!c) notFound();
+  if (!c || c.service === "items") notFound();
   // bought / still to buy: accepted projects, purchases.view — the purchase form's own loaders
   const withBought = c.status === "accepted" && can(session, "purchases.view");
   const [{ data: client }, { data: quote }, { data: v }, held, items] = await Promise.all([

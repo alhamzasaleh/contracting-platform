@@ -12,6 +12,7 @@ import { invoiceQr } from "@/lib/qr";
 import { ltr } from "@/lib/utils";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { getFormatter } from "@/i18n/server";
+import { waProjectName } from "@/lib/project-label";
 
 export default async function InvoicePage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = await params;
@@ -30,7 +31,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ number
               size="md"
               phone={inv.buyer.phone}
               label={tw("btnSend")}
-              text={tw("invoice", { name: inv.buyer.name ?? "", number: ltr(inv.number), amount: fmt.money(inv.total), contract: ltr(inv.contract), org: inv.seller.legal_name ?? inv.seller.name ?? session.organization.name })}
+              text={tw("invoice", { name: inv.buyer.name ?? "", number: ltr(inv.number), amount: fmt.money(inv.total), project: waProjectName(inv.project, inv.contract), org: inv.seller.legal_name ?? inv.seller.name ?? session.organization.name })}
             />
             {inv.qoyodJob && (
               <Button asChild variant="secondary">

@@ -1,0 +1,170 @@
+"use server";
+/**
+ * Quotes of services priced by items (owner, Dec 2026). The server prices the selection again
+ * (never the browser's numbers), freezes it as a version through save_quote_version and raises
+ * the margin / discount approvals, like the area quotes.
+ */
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { ActionResult } from "@/lib/actions";
+import { can, getSession } from "@/lib/auth/session";
+import { readItemsQuote } from "@/lib/ai/items-quote";
+import { loadItemsService, loadServiceItems, costVatFor } from "@/lib/data/items";
+import { loadMarketerChoices } from "@/lib/data/marketers";
+import { effectiveVatPercent } from "@/lib/costing";
+import { itemsApprovals, itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
+import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
+import { itemsSaveSchema } from "@/lib/items/schema";
+import { partnerCheck } from "@/lib/marketers";
+import { rateLimit } from "@/lib/rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/supabase/database.types";
+import { createClient } from "@/lib/supabase/server";
+
+const n = (v: unknown) => Number(v ?? 0);
+
+function fail(error: { code?: string; message?: string } | null, what: string): ActionResult<never> {
+  console.error(`[items-quote] ${what} failed`, { code: error?.code });
+  const m = error?.message ?? "";
+  if (error?.code === "42501") return { ok: false, error: /accepted quote/.test(m) ? "quoteLocked" : "noAccess" };
+  if (error?.code === "22023" && /client accepted this quote/.test(m)) return { ok: false, error: "quoteClientAccepted" };
+  if (error?.code === "22023" && /commission changed/.test(m)) return { ok: false, error: "rewardChanged" };
+  if (error?.code === "22023" && /marketer inactive/.test(m)) return { ok: false, error: "partnerInactive" };
+  if (error?.code === "22023" && /invalid order terms/.test(m)) return { ok: false, error: "invalid" };
+  return { ok: false, error: "error" };
+}
+
+export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResult<{ number: string; status: string }>> {
+  const session = await getSession();
+  if (!can(session, "quotes.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  const parsed = itemsSaveSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const orgId = session.organization.id;
+  const supabase = await createClient();
+
+  const [{ data: survey }, service, { data: settings }, partners] = await Promise.all([
+    supabase.from("surveys").select("id, client_id").eq("organization_id", orgId).eq("id", v.survey_id).maybeSingle(),
+    loadItemsService(supabase, orgId, { id: v.selection.serviceId }),
+    supabase.from("pricing_settings").select("min_margin_percent, vat_percent").eq("organization_id", orgId).maybeSingle(),
+    v.marketer_id ? loadMarketerChoices(supabase, orgId) : Promise.resolve([]),
+  ]);
+  if (!survey || !service) return { ok: false, error: "invalid" };
+  const partner = v.marketer_id ? partners.find((m) => m.id === v.marketer_id) : null;
+  const refused = partnerCheck(partner, !!v.marketer_id, v.commission_percent);
+  if (refused) return { ok: false, error: refused };
+  const commissionPercent = partner?.commission_percent ?? 0;
+
+  // lines from the catalogue keep their saved item only when it is this service's
+  const items = await loadServiceItems(supabase, service.id);
+  const known = new Set(items.map((i) => i.id));
+  const sel: ItemsSelection = { ...v.selection, lines: v.selection.lines.map((l) => ({ ...l, itemId: l.itemId && known.has(l.itemId) ? l.itemId : null })) };
+
+  const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
+  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, costVatPercent: costVatFor(session, service, vatPercent) });
+  if (outcome.problems.length) return { ok: false, error: "invalid" };
+  const view = itemsClientView(sel, outcome, { name: service.name, nameEn: service.nameEn });
+  const approvals = itemsApprovals(outcome, n(settings?.min_margin_percent ?? 20));
+
+  let quoteId = v.quote_id;
+  let number: string;
+  if (quoteId) {
+    const { data: existing } = await supabase.from("quotes").select("id, number, service, service_id, survey_id, status, client_decision").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
+    if (!existing || existing.service !== "items" || existing.service_id !== service.id || existing.survey_id !== v.survey_id) return { ok: false, error: "invalid" };
+    if (existing.status === "accepted") return { ok: false, error: "quoteLocked" };
+    if (existing.client_decision === "accepted") return { ok: false, error: "quoteClientAccepted" };
+    number = existing.number;
+  } else {
+    const { data: created, error } = await supabase
+      .from("quotes")
+      .insert({ organization_id: orgId, client_id: survey.client_id, survey_id: v.survey_id, service: "items", service_id: service.id })
+      .select("id, number")
+      .single();
+    if (error) return fail(error, "create");
+    quoteId = created.id;
+    number = created.number;
+  }
+
+  const { data: saved, error: e1 } = await createAdminClient().rpc("save_quote_version", {
+    p_user: session.userId,
+    p_quote: quoteId,
+    p_payload: {
+      version: {
+        selection: sel as unknown as Json, quantities: null, client_view: view as unknown as Json,
+        pricing_method: "lump", estimated: false, discount: view.discount, subtotal: view.subtotal,
+        vat_percent: view.vatPercent, vat: view.vat, total: view.total, notes: v.notes, problems: 0,
+      },
+      costs: {
+        cost: outcome.cost, cost_with_contingency: outcome.costWithContingency, margin_percent: outcome.marginPercent,
+        // `cost` + `group` as every quote's cost lines (expected profit, losing-money alerts read them)
+        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
+        purchase_list: [] as Json,
+        marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
+      },
+    } as Json,
+  });
+  const version = saved?.[0];
+  if (e1 || !version) return fail(e1, "version");
+
+  for (const kind of approvals) {
+    const { error } = await supabase.from("approvals").insert({
+      organization_id: orgId, kind, entity: "quote", entity_id: quoteId,
+      details: { version: version.version, number, margin: outcome.marginPercent, minMargin: n(settings?.min_margin_percent ?? 20), discount: view.discount, discountPercent: view.discountPercent } as Json,
+    });
+    if (error) return fail(error, "approval");
+  }
+  await supabase.from("quotes").update({ status: approvals.length ? "pending_approval" : "draft" }).eq("id", quoteId);
+
+  // new lines join the service's items (the owner's catalogue), never changing a saved one
+  if (v.remember && can(session, "catalogue.manage")) {
+    const have = new Set(items.map((i) => `${itemKey(i.model)}|${itemKey(i.name)}`));
+    const fresh = sel.lines.filter((l) => !l.itemId && !have.has(`${itemKey(l.model)}|${itemKey(l.name)}`));
+    const seen = new Set<string>();
+    const rows = fresh
+      .filter((l) => { const k = `${itemKey(l.model)}|${itemKey(l.name)}`; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map((l, i) => ({ organization_id: orgId, service_id: service.id, name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sort_order: items.length + i }));
+    if (rows.length) {
+      const { error } = await supabase.from("service_items").insert(rows);
+      if (error) console.error("[items-quote] remember items failed", { code: error.code });
+    }
+  }
+  revalidatePath("/quotations", "layout");
+  revalidatePath("/clients", "layout");
+  return { ok: true, data: { number, status: approvals.length ? "pending_approval" : "draft" } };
+}
+
+export type ItemsQuoteRead = ItemsQuoteDraft & { matches: (string | null)[] };
+
+/** Read the subcontractor's quote (PDF / photo) → lines with his price as our cost — a draft to review. */
+export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<ItemsQuoteRead>> {
+  const session = await getSession();
+  if (!can(session, "quotes.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  const serviceId = z.uuid().safeParse(fd.get("service_id"));
+  if (!serviceId.success) return { ok: false, error: "invalid" };
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "fileMissing" };
+  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "fileTooLarge" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const at = (sig: number[], o = 0) => sig.every((x, i) => bytes[o + i] === x);
+  const type = at([0x25, 0x50, 0x44, 0x46]) ? "application/pdf"
+    : at([0xff, 0xd8, 0xff]) ? "image/jpeg"
+    : at([0x89, 0x50, 0x4e, 0x47]) ? "image/png"
+    : at([0x52, 0x49, 0x46, 0x46]) && at([0x57, 0x45, 0x42, 0x50], 8) ? "image/webp"
+    : null;
+  if (!type) return { ok: false, error: "fileType" };
+  const supabase = await createClient();
+  const orgId = session.organization.id;
+  const service = await loadItemsService(supabase, orgId, { id: serviceId.data });
+  if (!service) return { ok: false, error: "invalid" };
+  const limit = await rateLimit(`ai:items-quote:${session.userId}`, 30, 3600);
+  if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "aiFailed" };
+  const r = await readItemsQuote(bytes, type);
+  if (!r.ok) return { ok: false, error: r.error };
+  const { data: settings } = await supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId).maybeSingle();
+  const vat = n(settings?.vat_percent ?? 15);
+  // VAT comes out of his prices only when something adds it back (we claim it, or pricing adds it as our cost)
+  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVatFor(session, service, vat) > 0);
+  if (!draft) return { ok: false, error: "notAQuote" };
+  const items = await loadServiceItems(supabase, service.id);
+  return { ok: true, data: { ...draft, matches: matchItems(draft.lines, items) } };
+}

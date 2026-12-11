@@ -33,7 +33,8 @@ export default async function PortalContractPage({ params }: { params: Promise<{
             payments: data.payments, accepted: c.accepted_at ? { at: c.accepted_at, name: c.accepted_name ?? "" } : null,
           }}
         />
-        <div className="break-before-page">
+        {/* a work order already carries the quote's items: no annex */}
+        {c.service !== "items" && <div className="break-before-page">
           <QuoteDocument
             org={{ name: org.name, legal_name: org.legal_name, cr_number: org.cr_number, vat_number: org.vat_number, phone: org.phone, city: org.city, logoUrl }}
             number={data.quote.number}
@@ -46,7 +47,7 @@ export default async function PortalContractPage({ params }: { params: Promise<{
             warrantyMonths={c.warranty_months}
             project={data.project}
           />
-        </div>
+        </div>}
       </div>
     </main>
   );

@@ -26,7 +26,7 @@ export type PortalData = {
   org: { name: string; legal_name: string | null; cr_number: string | null; vat_number: string | null; phone: string | null; city: string | null; address: string | null; signatory_name: string | null; signatory_title: string | null; logo_path: string | null; brand: Brand; bank_name?: string | null; bank_account_name?: string | null; bank_iban?: string | null };
   client: { name: string; phone: string | null; city: string | null; district: string | null; id_number: string | null; site_own?: boolean; site_city?: string | null; site_district?: string | null };
   contract: {
-    number: string; status: "draft" | "sent" | "accepted" | "cancelled"; service: "gypsum" | "interior" | "exterior"; project_type: "full" | "labour" | "supply";
+    number: string; status: "draft" | "sent" | "accepted" | "cancelled"; service: "gypsum" | "interior" | "exterior" | "items"; project_type: "full" | "labour" | "supply";
     start_date: string; duration_days: number; warranty_months: number; total: number; notes: string | null; accepted_at: string | null; accepted_name: string | null; created_at: string;
   };
   /** client_accepted_at: the client accepted the quote on his page before the contract (one link for every stage) */
@@ -82,7 +82,7 @@ export type PortalQuoteData = {
   client: PortalData["client"];
   quote: {
     /** version / date / total / document: only for an issued (or answered) offer */
-    number: string; status: QuoteStatus; service: "gypsum" | "interior" | "exterior"; version: number | null; date: string | null; valid_until: string | null;
+    number: string; status: QuoteStatus; service: "gypsum" | "interior" | "exterior" | "items"; version: number | null; date: string | null; valid_until: string | null;
     total: number | null; client_view: ClientView | null; notes: string | null; warranty_months: number;
     decision: QuoteDecision | null; decided_at: string | null; decided_name: string | null; decision_note: string | null; chosen_version: number | null;
   };
@@ -214,7 +214,7 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
       : Promise.resolve([] as PortalOption[]),
     call<unknown>("portal_contract_terms"),
     accepted
-      ? call<PortalInvoice[]>("portal_invoice_docs").then((inv) => (inv ?? []).map((i) => ({ ...i, subtotal: Number(i.subtotal), vat_percent: Number(i.vat_percent), vat: Number(i.vat), total: Number(i.total), paid: Number(i.paid) })))
+      ? call<PortalInvoice[]>("portal_invoice_docs").then((inv) => (inv ?? []).map((i) => ({ ...i, subtotal: Number(i.subtotal), vat_percent: Number(i.vat_percent), vat: Number(i.vat), total: Number(i.total), paid: Number(i.paid), service: d.contract.service, payment: i.payment ? { ...i.payment, service: d.contract.service } : i.payment })))
       : Promise.resolve([] as PortalInvoice[]),
     (async (): Promise<PortalWarranty | null> => {
       if (!accepted) return null;

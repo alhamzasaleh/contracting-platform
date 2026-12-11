@@ -1,6 +1,7 @@
 "use server";
 import { roomFromRow } from "@/lib/survey/shape";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
+import { waProject } from "@/lib/whatsapp/client-messages";
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -185,7 +186,8 @@ export async function issueQuote(input: unknown): Promise<ActionResult> {
   const { data: rows } = await supabase.from("quote_versions").select("version, selection, quantities").eq("quote_id", quote.id).in("version", versions);
   if ((rows ?? []).length !== versions.length) return { ok: false, error: "invalid" };
   const { ctx, canSeeCrewCost } = await loadPricingContext(session);
-  for (const version of rows ?? []) {
+  // an items quote was priced from its own lines when saved (frozen problems = 0; the database refuses otherwise)
+  for (const version of quote.service === "items" ? [] : rows ?? []) {
     const sel = version.selection as unknown as Selection;
     const outcome = priceSelection(sel, version.quantities as never, ctx);
     if (issueBlockers(outcome.problems, sel, canSeeCrewCost).length) return { ok: false, error: "notReady" };
@@ -254,8 +256,8 @@ export async function setQuoteOptions(input: unknown): Promise<ActionResult> {
   const { quote_id, options } = parsed.data;
   const orgId = session.organization.id;
   const supabase = await createClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, status, current_version").eq("id", quote_id).eq("organization_id", orgId).maybeSingle();
-  if (!q) return { ok: false, error: "invalid" };
+  const { data: q } = await supabase.from("quotes").select("id, number, status, current_version, service").eq("id", quote_id).eq("organization_id", orgId).maybeSingle();
+  if (!q || q.service === "items") return { ok: false, error: "invalid" };
   if (q.status === "accepted") return { ok: false, error: "quoteLocked" };
   const { data: contract } = await supabase.from("contracts").select("id, status").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle();
   if (contract) return { ok: false, error: contract.status === "sent" ? "quoteContractSent" : "quoteLocked" };
@@ -308,7 +310,7 @@ export async function sendQuote(input: unknown): Promise<ActionResult<{ url: str
   const parsed = z.object({ id }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, status, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: q } = await supabase.from("quotes").select("id, number, status, title, service, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!q) return { ok: false, error: "invalid" };
   if (q.status !== "issued") return { ok: false, error: "quoteNotIssued" };
   const token = newPortalToken();
@@ -323,7 +325,7 @@ export async function sendQuote(input: unknown): Promise<ActionResult<{ url: str
   revalidatePath(`/quotations/${q.number}`);
   // automatic WhatsApp from the company's number (when switched on): the link is only known now
   const cl = (q as unknown as { clients: { name: string; phone: string | null } | null }).clients;
-  const autoSent = await autoWhatsApp(session, cl?.phone, "lc_quote_link", [cl?.name ?? "", q.number], { suffix: `${q.number}/${token}`, tokenHash: hashPortalToken(token) });
+  const autoSent = await autoWhatsApp(session, cl?.phone, "lcp_quote_link", [cl?.name ?? "", waProject({ project_title: q.title, project_service: q.service, number: q.number })], { suffix: `${q.number}/${token}`, tokenHash: hashPortalToken(token) });
   return { ok: true, data: { url: `${base}/p/${q.number}/${token}`, autoSent } };
 }
 

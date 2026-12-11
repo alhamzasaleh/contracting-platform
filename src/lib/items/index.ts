@@ -1,0 +1,192 @@
+/**
+ * Services priced by items (owner, Dec 2026: cameras, security, internet — a subcontractor
+ * supplies and installs each item at one price; we sell them with our margin).
+ *
+ * Pure: the server prices the selection from these inputs and freezes the result as a quote
+ * version (client view + costs), like every quote. Price per unit =
+ *   cost × (1 + VAT on the cost when it is ours) × (1 + contingency) ÷ (1 − margin − reward),
+ * rounded UP to the rounding step — margin is on the selling price (Appendix A.5).
+ */
+import { commissionOnNet } from "@/lib/marketers";
+
+export const ITEM_UNITS = ["pcs", "m", "m2", "set", "lump"] as const;
+export type ItemUnit = (typeof ITEM_UNITS)[number];
+
+export const ORDER_EVENTS = ["signing", "material_supply", "handover", "custom"] as const;
+export type OrderEvent = (typeof ORDER_EVENTS)[number];
+
+/** margin + reward at or above this can't be priced (same rule as the area services) */
+export const MAX_MARGIN_AND_REWARD = 90;
+
+/** one line of the quote: what it is, how many, and its cost to us per unit (before VAT) */
+export type ItemLine = {
+  /** the catalogue item it came from (null = typed / read for this quote only) */
+  itemId: string | null;
+  name: string;
+  model: string | null;
+  brand: string | null;
+  unit: ItemUnit;
+  qty: number;
+  cost: number;
+};
+
+export type OrderPayment = { label: string; percent: number; event: OrderEvent };
+/** the order's terms — the client accepts them with the quote (there is no contract) */
+export type OrderTerms = { days: number; warrantyMonths: number; payments: OrderPayment[] };
+
+export type ItemsSelection = {
+  kind: "items";
+  serviceId: string;
+  lines: ItemLine[];
+  marginPercent: number;
+  contingencyPercent: number;
+  /** price per unit rounded up to this (SAR) */
+  roundingStep: number;
+  /** the maker's model / brand on the client's quote */
+  showModels: boolean;
+  order: OrderTerms;
+};
+
+export type PricedItem = ItemLine & { unitCost: number; price: number; total: number; costTotal: number };
+
+export type ItemsProblem = "noLines" | "badLine" | "noCost" | "lumpQty" | "margin" | "payments" | "terms";
+
+export type ItemsOutcome = {
+  lines: PricedItem[];
+  /** Σ cost (with the subcontractor's VAT when it is a cost to us) */
+  cost: number;
+  costWithContingency: number;
+  subtotal: number;
+  discountPercent: number;
+  discount: number;
+  net: number;
+  vatPercent: number;
+  vat: number;
+  total: number;
+  commission: { percent: number; amount: number };
+  /** achieved margin on the net after the discount and the reward */
+  marginPercent: number;
+  problems: ItemsProblem[];
+};
+
+/** what the client sees: every item with its quantity and price */
+export type ItemsClientView = {
+  service: "items";
+  /** the service's name in Arabic / English at the time of the quote */
+  serviceName: string;
+  serviceNameEn: string | null;
+  method: "lump";
+  estimated: false;
+  items: { name: string; model: string | null; brand: string | null; unit: ItemUnit; qty: number; price: number; total: number }[];
+  subtotal: number;
+  discount: number;
+  discountPercent: number;
+  net: number;
+  vatPercent: number;
+  vat: number;
+  total: number;
+  order: OrderTerms;
+  // the area quote's fields, empty: screens that read every quote's view never break
+  workTypes: [];
+  included: [];
+  excluded: [];
+  options: { projectType: "full" };
+  features: { troughM: 0; shadowM: 0; hatches: Record<string, never> };
+};
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
+/** round up to the step (a hair of float noise never adds a step) */
+export function ceilStep(x: number, step: number): number {
+  if (!(step > 0)) return r2(x);
+  return r2(Math.ceil(x / step - 1e-9) * step);
+}
+
+export function paymentsOk(p: OrderPayment[]): boolean {
+  if (p.length < 1 || p.length > 12) return false;
+  if (p.some((x) => !(x.percent > 0) || x.percent > 100 || !x.label.trim() || !ORDER_EVENTS.includes(x.event))) return false;
+  return Math.abs(p.reduce((s, x) => s + x.percent, 0) - 100) < 0.01;
+}
+
+export function termsOk(o: OrderTerms): boolean {
+  return Number.isInteger(o.days) && o.days >= 1 && o.days <= 365 && Number.isInteger(o.warrantyMonths) && o.warrantyMonths >= 0 && o.warrantyMonths <= 120;
+}
+
+export function priceItems(
+  sel: ItemsSelection,
+  opts: { discountPercent: number; vatPercent: number; commissionPercent?: number; costVatPercent?: number },
+): ItemsOutcome {
+  const problems = new Set<ItemsProblem>();
+  const reward = Math.max(0, opts.commissionPercent ?? 0);
+  const margin = sel.marginPercent;
+  const denom = 1 - margin / 100 - reward / 100;
+  if (margin + reward >= MAX_MARGIN_AND_REWARD || margin < 0) problems.add("margin");
+  const costVat = Math.max(0, opts.costVatPercent ?? 0);
+  const contingency = Math.max(0, sel.contingencyPercent);
+  const lines: PricedItem[] = sel.lines.map((l) => {
+    if (!(l.qty > 0) || !(l.cost >= 0) || !l.name.trim()) problems.add("badLine");
+    // an item is never sold for 0 (a price the reading missed), and a lump sum is one
+    else if (!(l.cost > 0)) problems.add("noCost");
+    if (l.unit === "lump" && l.qty !== 1) problems.add("lumpQty");
+    const unitCost = r2(l.cost * (1 + costVat / 100));
+    const raw = denom > 0.05 ? (unitCost * (1 + contingency / 100)) / denom : unitCost;
+    const price = ceilStep(raw, sel.roundingStep);
+    return { ...l, unitCost, price, total: r2(price * l.qty), costTotal: r2(unitCost * l.qty) };
+  });
+  if (!lines.length) problems.add("noLines");
+  if (!paymentsOk(sel.order.payments)) problems.add("payments");
+  if (!termsOk(sel.order)) problems.add("terms");
+
+  const cost = r2(lines.reduce((s, l) => s + l.costTotal, 0));
+  const costWithContingency = r2(cost * (1 + contingency / 100));
+  const subtotal = r2(lines.reduce((s, l) => s + l.total, 0));
+  const discountPercent = Math.min(100, Math.max(0, opts.discountPercent));
+  const discount = r2((subtotal * discountPercent) / 100);
+  const net = r2(subtotal - discount);
+  const vat = r2((net * opts.vatPercent) / 100);
+  const commission = commissionOnNet(subtotal, discountPercent, reward);
+  const marginPercent = net > 0 ? r2(((net - costWithContingency - commission) / net) * 100) : 0;
+  return {
+    lines, cost, costWithContingency, subtotal, discountPercent, discount, net,
+    vatPercent: opts.vatPercent, vat, total: r2(net + vat),
+    commission: { percent: reward, amount: commission },
+    marginPercent, problems: [...problems],
+  };
+}
+
+export function itemsClientView(sel: ItemsSelection, o: ItemsOutcome, service: { name: string; nameEn: string | null }): ItemsClientView {
+  return {
+    service: "items",
+    serviceName: service.name,
+    serviceNameEn: service.nameEn,
+    method: "lump",
+    estimated: false,
+    items: o.lines.map((l) => ({
+      name: l.name.trim(),
+      model: sel.showModels ? l.model?.trim() || null : null,
+      brand: sel.showModels ? l.brand?.trim() || null : null,
+      unit: l.unit, qty: l.qty, price: l.price, total: l.total,
+    })),
+    subtotal: o.subtotal, discount: o.discount, discountPercent: o.discountPercent, net: o.net,
+    vatPercent: o.vatPercent, vat: o.vat, total: o.total,
+    order: { days: sel.order.days, warrantyMonths: sel.order.warrantyMonths, payments: sel.order.payments.map((p) => ({ label: p.label.trim(), percent: p.percent, event: p.event })) },
+    workTypes: [], included: [], excluded: [], options: { projectType: "full" }, features: { troughM: 0, shadowM: 0, hatches: {} },
+  };
+}
+
+/** the approvals this version needs: margin below the minimum, any discount (as the area quotes) */
+export function itemsApprovals(o: ItemsOutcome, minMargin: number): ("quote_margin" | "quote_discount")[] {
+  const out: ("quote_margin" | "quote_discount")[] = [];
+  if (o.marginPercent < minMargin) out.push("quote_margin");
+  if (o.discount > 0) out.push("quote_discount");
+  return out;
+}
+
+/** true when a stored client view is an items quote's */
+export function isItemsView(v: unknown): v is ItemsClientView {
+  return !!v && typeof v === "object" && (v as { service?: unknown }).service === "items" && Array.isArray((v as { items?: unknown }).items);
+}
+
+/** default terms of a new items quote: the service's duration / warranty, all on acceptance */
+export function defaultOrder(days: number | null, warrantyMonths: number | null): OrderTerms {
+  return { days: days ?? 3, warrantyMonths: warrantyMonths ?? 12, payments: [{ label: "", percent: 100, event: "signing" }] };
+}

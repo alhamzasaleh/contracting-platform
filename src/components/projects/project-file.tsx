@@ -20,8 +20,9 @@ import { mapLink } from "@/lib/geo";
 import { waHref } from "@/lib/whatsapp-link";
 import { ltr } from "@/lib/utils";
 import { stageFlow, workingStage, overallProgress } from "@/lib/execution";
-import { moneySummary } from "@/lib/contracts";
-import { fileNeeds, fileTabs, lateRows, openTab, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
+import { hasWarranty, moneySummary } from "@/lib/contracts";
+import { fileNeeds, fileTabs, lateRows, openTab, showsQuantities, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
+import { waProjectName } from "@/lib/project-label";
 import { cn } from "@/lib/utils";
 
 type ContractProps = React.ComponentProps<typeof ContractView>;
@@ -73,7 +74,7 @@ export function ProjectFile({
     place: [p?.client.district ?? d?.client.district, p?.client.city ?? d?.client.city].filter(Boolean).join(sep),
   };
   const tw = useTranslations("wa");
-  const whatsapp = waHref(client.phone, tw("general", { name: client.name, contract: ltr(number), org: p?.orgName ?? contract?.org.name ?? "" }));
+  const whatsapp = waHref(client.phone, tw("general", { name: client.name, project: waProjectName(title, number), org: p?.orgName ?? contract?.org.name ?? "" }));
   const canOpenClient = d ? true : !!p?.canOpenClient;
   const stages = p?.stages ?? [];
   const final = stages.find((s) => s.is_final && s.status === "confirmed");
@@ -94,6 +95,7 @@ export function ProjectFile({
     stageUnderWay: !!cur && cur.status !== "awaiting_client",
     updatedToday: (cur?.updates ?? []).some((u) => new Date(u.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) === today),
     newNotes: (p?.notes ?? []).filter((n) => n.status === "new").length,
+    warranty: hasWarranty(p?.contract.warranty_months ?? d?.contract.warranty_months),
     openMaintenance: p?.openMaintenance ?? d?.openMaintenance ?? 0,
     transferWaiting: (d?.transferProofs ?? []).filter((x) => x.status === "pending").length,
     latePayments: late.length ? { count: late.length, days: Math.max(...late.map((x) => x.late_days ?? 0)) } : undefined,
@@ -248,7 +250,7 @@ export function ProjectFile({
                     <Link href={`${base}/purchases/new?project=${number}`}><ShoppingCart /> {tpr("recordPurchase")}</Link>
                   </DropdownMenuItem>
                 )}
-                {status === "accepted" && p && (
+                {status === "accepted" && p && hasWarranty(p.contract.warranty_months) && (
                   <DropdownMenuItem asChild>
                     <Link href={`${base}/maintenance?contract=${number}`}><Wrench /> {tpr("openMaintenance")}</Link>
                   </DropdownMenuItem>
@@ -290,7 +292,7 @@ export function ProjectFile({
                 </div>
                 <div>
                   <dt className="text-muted-foreground">{tpr("warrantyEnd")}</dt>
-                  <dd className="font-bold">{p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : "—"}</dd>
+                  <dd className="font-bold">{!hasWarranty(p.contract.warranty_months) ? tpr("noWarranty") : p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : "—"}</dd>
                 </div>
               </>
             ) : (
@@ -597,7 +599,8 @@ function DocumentsMenu({ d, p, number, service, final, base }: {
   const t = useTranslations("projectFile");
   const tk = useTranslations("contract");
   const tpr = useTranslations("projects");
-  const quantities = !!d || !!p?.canSeeQuantities;
+  // a supply-and-install contract (items) has no bill of quantities (merge with item services)
+  const quantities = showsQuantities(service, !!d || !!p?.canSeeQuantities);
   const survey = d?.surveyHref ?? p?.surveyHref ?? null;
   return (
     <DropdownMenu>

@@ -45,7 +45,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
       <dl>
         <Row label={t("receivedFrom")}>{data.client.name}</Row>
         <Row label={t("for")}>
-          {r.label.replaceAll(" — ", " · ")} · {t("contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
+          {r.label.replaceAll(" — ", " · ")} · {t(data.contract.service === "items" ? "order" : "contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
         </Row>
         {data.contract.title && <Row label={t("project")}><span data-testid="doc-project">{data.contract.title}</span></Row>}
         {r.method && <Row label={t("method")}>{t(`m_${r.method}`)}</Row>}
@@ -53,7 +53,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
       </dl>
 
       <section className="grid gap-2 rounded-2xl border border-sand p-4 text-[13px] grid-cols-3">
-        <p><span className="block text-doc-muted">{t("contractValue")}</span><span className="font-bold">{fmt.money(data.contract.value)}</span></p>
+        <p><span className="block text-doc-muted">{t(data.contract.service === "items" ? "orderValue" : "contractValue")}</span><span className="font-bold">{fmt.money(data.contract.value)}</span></p>
         <p><span className="block text-doc-muted">{t("receivedToDate")}</span><span className="font-bold">{fmt.money(data.receivedToDate)}</span></p>
         <p><span className="block text-doc-muted">{t("remaining")}</span><span className="font-bold">{fmt.money(data.remaining)}</span></p>
       </section>

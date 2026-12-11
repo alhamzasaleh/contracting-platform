@@ -350,3 +350,24 @@ describe("project file, batch 7 review", () => {
     expect(costs).toContain('data-testid="cost-open"');
   });
 });
+
+describe("merge with supply-and-install and no-warranty contracts", () => {
+  it("handed over without a warranty: no warranty tab, the header says «بدون ضمان», no maintenance link", async () => {
+    const { default: Handed } = await import("@/app/dev/preview/(shell)/projects/file-handed/page");
+    const withW = render(await Handed({ searchParams: Promise.resolve({}) }));
+    expect(withW).toContain('data-testid="tab-warranty"');
+    const html = render(await Handed({ searchParams: Promise.resolve({ warranty: "0" }) }));
+    expect(html).not.toContain('data-testid="tab-warranty"');
+    expect(html).toContain("بدون ضمان");
+    expect(html).not.toContain("/maintenance?contract=");
+  });
+});
+
+describe("merge: WhatsApp texts name the project", () => {
+  it("the header's WhatsApp to the client names the project, not only the contract number", () => {
+    const ACC = contractSide(SAMPLE_CONTRACT_ACCEPTED);
+    const html = render(<ProjectFile today="2026-11-30" contract={ACC} project={projectSide(SAMPLE_PROJECT)} />);
+    const title = SAMPLE_CONTRACT_ACCEPTED.quote.title!;
+    expect(html).toContain(encodeURIComponent(title));
+  });
+});

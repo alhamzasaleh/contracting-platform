@@ -1,0 +1,132 @@
+"use client";
+/**
+ * The items of a service priced by items (catalogue page): name, model, brand, unit and our
+ * cost (the subcontractor's price, supply + install, before VAT). Quotes pick from them.
+ */
+import { Pencil, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { useFormatter } from "@/components/formatter-provider";
+import { DeleteButton, FormDialog, NumberInput, bool, str, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { SwitchField } from "@/components/catalogue/services-view";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { ActionResult } from "@/lib/actions";
+import { ITEM_UNITS } from "@/lib/items";
+import type { CatalogueItem } from "@/lib/items/read";
+
+export type ServiceItemActions = {
+  save: (i: Record<string, unknown>) => Promise<ActionResult>;
+  remove: (i: { id: string }) => Promise<ActionResult>;
+};
+
+export function ServiceItemsCard({ serviceId, items, canManage, actions }: { serviceId: string; items: CatalogueItem[] | null; canManage: boolean; actions?: ServiceItemActions }) {
+  const t = useTranslations("items");
+  const tc = useTranslations("catalogue");
+  const tcom = useTranslations("common");
+  const unitText = useUnitText();
+  const { fmt } = useFormatter();
+  const { run, pending, fieldText } = useActionRunner();
+  const [dialog, setDialog] = React.useState<CatalogueItem | "new" | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const it = dialog === "new" ? null : dialog;
+  return (
+    <Card data-testid="service-items">
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
+        <div>
+          <CardTitle>{tc("itemsTitle")}</CardTitle>
+          <CardDescription>{tc("itemsHint")}</CardDescription>
+        </div>
+        {canManage && items && (
+          <Button size="sm" variant="soft" onClick={() => setDialog("new")}>
+            <Plus /> {tc("itemsAdd")}
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent>
+        {!items ? (
+          <p className="text-[13px] text-muted-foreground">{tc("itemsNoCosts")}</p>
+        ) : items.length === 0 ? (
+          <p className="text-[13px] text-muted-foreground">{tc("itemsEmpty")}</p>
+        ) : (
+          <ul className="grid gap-1.5 text-[13px]">
+            {items.map((i) => (
+              <li key={i.id} className="flex items-center justify-between gap-3 border-b border-border pb-1.5 last:border-0">
+                <span className="min-w-0">
+                  <span className="block">{i.name} {i.active === false && <Badge tone="warning">{tc("inactive")}</Badge>}</span>
+                  {(i.model || i.brand) && <span className="block font-latin text-[11px] text-muted-foreground" dir="ltr">{[i.brand, i.model].filter(Boolean).join(" · ")}</span>}
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="font-latin tabular-nums">{fmt.money(i.cost)}</span>
+                  <span className="text-muted-foreground">/ {unitText(i.unit)}</span>
+                  {canManage && (
+                    <button type="button" onClick={() => setDialog(i)} aria-label={tc("itemsEdit")} className="text-muted-foreground hover:text-foreground">
+                      <Pencil className="size-4" />
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+      {dialog && (
+        <FormDialog
+          open
+          onOpenChange={(v) => !v && setDialog(null)}
+          title={it ? tc("itemsEdit") : tc("itemsAdd")}
+          pending={pending}
+          footerExtra={it ? <DeleteButton pending={pending} onConfirm={() => run(actions && (() => actions.remove({ id: it.id })), { onSuccess: () => setDialog(null) })} /> : undefined}
+          onSubmit={(fd) =>
+            run(
+              actions &&
+                (() =>
+                  actions.save({
+                    ...(it ? { id: it.id } : {}),
+                    service_id: serviceId,
+                    name: str(fd, "name"),
+                    model: str(fd, "model") || null,
+                    brand: str(fd, "brand") || null,
+                    unit: str(fd, "unit"),
+                    cost: str(fd, "cost"),
+                    notes: null,
+                    is_active: bool(fd, "is_active"),
+                  })),
+              { onFieldErrors: setErrors, onSuccess: () => setDialog(null) },
+            )
+          }
+        >
+          <Field id="si-name" label={t("name")} error={fieldText(errors.name)}>
+            <Input name="name" defaultValue={it?.name ?? ""} required />
+          </Field>
+          <div className="field-row grid gap-4 sm:grid-cols-2">
+            <Field id="si-model" label={t("model")} optional={tcom("optional")}>
+              <Input name="model" defaultValue={it?.model ?? ""} dir="ltr" />
+            </Field>
+            <Field id="si-brand" label={t("brand")} optional={tcom("optional")}>
+              <Input name="brand" defaultValue={it?.brand ?? ""} />
+            </Field>
+          </div>
+          <div className="field-row grid gap-4 sm:grid-cols-2">
+            <Field id="si-unit" label={t("unit")}>
+              <NativeSelect name="unit" defaultValue={it?.unit ?? "pcs"}>
+                {ITEM_UNITS.map((u) => <option key={u} value={u}>{unitText(u)}</option>)}
+              </NativeSelect>
+            </Field>
+            <Field id="si-cost" label={t("cost")} hint={tc("itemsCostHint")} error={fieldText(errors.cost)}>
+              <NumberInput name="cost" defaultValue={it?.cost ?? ""} />
+            </Field>
+          </div>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
+            <span className="text-[14px]">{tc("isActive")}</span>
+            <SwitchField name="is_active" defaultChecked={it ? it.active !== false : true} />
+          </label>
+        </FormDialog>
+      )}
+    </Card>
+  );
+}
