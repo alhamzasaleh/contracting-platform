@@ -603,7 +603,7 @@ export function ContractView({
           {detail.contract.service !== "items" && <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} payInList={part === "payments"} />}
           {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} inFile={part === "payments" && !!detail.canSeeMoney} />}
           {/* in the project file the ready messages and the money documents sit folded under the payments */}
-          <Fold folded={part === "payments"} title={tpf("messages_title")} testId="fold-messages">
+          <Fold folded={part === "payments"} title={tpf("messages_title")} testId="fold-messages" id="client-messages">
             {(c.status === "accepted" || c.status === "sent") && <ClientMessages detail={detail} orgName={org.name} hasBank={hasTransferAccount ?? !!org.bank_iban} />}
           </Fold>
           <Fold

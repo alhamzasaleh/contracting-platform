@@ -12,6 +12,10 @@ export default async function P({ searchParams }: { searchParams: Promise<{ tab?
     contract: { ...BASE.contract, number: c.contract.number, service: "items" as const, title: c.quote.title ?? null, warranty_months: c.contract.warranty_months },
     client: { ...BASE.client, name: c.client.name, number: c.client.number },
     measure: undefined,
+    // an order takes no additional works and its own subcontractor
+    addenda: [],
+    dates: BASE.dates && { ...BASE.dates, extraDays: 0 },
+    subcontractors: [],
     stages: [
       { ...BASE.stages[0], id: "i1", seq: 1, name: "توريد الأجهزة", status: "confirmed" as const, progress: 100 },
       { ...BASE.stages[0], id: "i2", seq: 2, name: "التمديد والتركيب", status: "in_progress" as const, progress: 40 },

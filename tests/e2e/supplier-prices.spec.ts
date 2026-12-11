@@ -270,8 +270,8 @@ test("supplier quote: two steel gauges of one profile become two options of our 
   await expect(g5.getByRole("checkbox").first()).not.toBeChecked();
   // the owner may say ours is the 0.50 one: the gauge is saved on it
   await g5.getByRole("combobox").selectOption("spec:0");
-  await expect(g5.getByTestId("spec-hint")).toContainText("بتنحفظ على صفها حديد 0.5 مم");
-  await expect(g4.getByTestId("spec-hint")).toContainText("تحت «قطاع C رئيسي» نفسها");
+  await expect(g5.getByTestId("spec-hint")).toContainText("تنحفظ حديد 0.5 مم لـ«قطاع C رئيسي»");
+  await expect(g4.getByTestId("spec-hint")).toContainText("يضاف خيار حديد 0.4 مم تحت «قطاع C رئيسي»");
   await g4.getByRole("checkbox").first().check();
   await expect(dialog.getByRole("button", { name: "اعتماد 3 من الأسعار" })).toBeEnabled();
 });

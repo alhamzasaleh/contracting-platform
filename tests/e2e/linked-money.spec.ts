@@ -39,7 +39,7 @@ test("client page: value after additions / settlement and the expected delivery"
 
 test("contract page says the value the client sees now; the project page shows the same payments", async ({ page }) => {
   await page.goto("/dev/preview/contracts/detail");
-  await expect(page.getByTestId("value-now")).toContainText("قيمة العقد الآن");
+  await expect(page.getByTestId("value-now")).toContainText("قيمة العقد الحين");
   await expect(page.getByRole("link", { name: "مشتريات المشروع" })).toHaveAttribute("href", /\/purchases\?project=C-/);
   await page.goto("/dev/preview/projects/detail");
   const p = page.getByTestId("project-payments");

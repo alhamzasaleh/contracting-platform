@@ -41,9 +41,20 @@ export function projectSide(data: ProjectDetail): NonNullable<Props["project"]> 
 export function sameProject(c: ContractDetail, p: ProjectDetail): ContractDetail {
   return {
     ...c,
-    contract: { ...c.contract, number: p.contract.number, service: p.contract.service },
+    contract: {
+      ...c.contract, number: p.contract.number, service: p.contract.service,
+      // its dates and acceptance are the project's (a stage is never confirmed before the contract was signed)
+      start_date: p.contract.start_date, duration_days: p.contract.duration_days, warranty_months: p.contract.warranty_months,
+      ...(c.contract.status === "accepted" ? { accepted_at: p.contract.accepted_at, accepted_name: p.client.name } : {}),
+    },
     quote: { ...c.quote, title: p.contract.title },
     client: { ...c.client, name: p.client.name, number: p.client.number ?? c.client.number, phone: p.client.phone ?? c.client.phone, city: p.client.city, district: p.client.district },
+    surveyHref: null,
+    // the same measurement sheets on both sides; no credit note for a sheet this project doesn't have
+    measurements: c.measurements && p.measure
+      ? { ...c.measurements, sheets: c.measurements.sheets.map((s) => ({ ...s, status: p.measure!.sheets.find((m) => m.number === s.number)?.status ?? s.status })).filter((s) => p.measure!.sheets.some((m) => m.number === s.number)) }
+      : c.measurements,
+    creditNotes: (c.creditNotes ?? []).filter((n) => (p.measure?.sheets ?? []).some((m) => n.label.includes(m.number))),
   };
 }
 

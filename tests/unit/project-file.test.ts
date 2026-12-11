@@ -129,3 +129,15 @@ describe("supply-and-install contracts (items)", () => {
     expect(showsQuantities("gypsum", false)).toBe(false);
   });
 });
+
+describe("«يحتاج إجراء», batch 8 integration review", () => {
+  it("«تذكير بالدفعة» opens the ready WhatsApp messages, where the reminder is", () => {
+    const late = fileNeeds(state({ latePayments: { count: 1, days: 9 } })).find((n) => n.key === "late");
+    expect(late).toMatchObject({ tab: "payments", anchor: "client-messages" });
+  });
+  it("«تذكير بالتوقيع» only for who can send the client's link", () => {
+    expect(fileNeeds(state({ status: "sent" })).map((n) => n.key)).toContain("awaitContract");
+    const viewer = fileNeeds(state({ status: "sent", can: { ...state().can, manageContract: false } }));
+    expect(viewer.map((n) => n.key)).not.toContain("awaitContract");
+  });
+});

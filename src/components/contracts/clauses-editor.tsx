@@ -109,7 +109,7 @@ export function ClausesEditor({ value, onChange, warranty }: {
         {warrantyNote && <p data-testid="clause-warranty-note">{tc("warrantyNote", { warranty: `[${tags.warranty}]` })}</p>}
       </div>
       <ol className="grid gap-2">
-        {EDITABLE.map((key, i) => {
+        {EDITABLE.filter((k) => !(warranty === 0 && k === "warranty" && !custom.some((c) => c.after === k))).map((key, i) => {
           const o = overrides[key];
           const changed = !!(o?.title || o?.body);
           return (

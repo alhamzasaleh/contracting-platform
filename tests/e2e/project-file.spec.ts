@@ -139,6 +139,9 @@ test("a contract without a warranty offers no warranty value, and the intro is o
     await expect(bar.getByRole("button", { name: "أشهر الضمان", exact: true })).toHaveCount(0);
   }
   await expect(page.getByTestId("clause-warranty-note")).toHaveCount(0);
+  // the warranty clause itself isn't in a contract without one: nothing to edit there
+  await expect(page.locator('textarea[data-aim="clause:warranty"]')).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^\d+\.\s*الضمان/ })).toHaveCount(0);
 });
 
 test("the stage worked on opens on «تحديث المرحلة», from its card or the file's next step", async ({ page }) => {
