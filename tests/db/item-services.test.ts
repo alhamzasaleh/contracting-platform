@@ -151,6 +151,16 @@ describe("the client accepts → the order", () => {
     );
   });
 
+  it("no measurement sheet on a work order: it has no measured work types (the client never sees one)", async () => {
+    const k = await asAdmin((q) => q<{ id: string }>("select id from public.contracts where quote_id = $1", [qt.id]));
+    await expectDenied(
+      as({ userId: owner }, (q) => q("insert into public.contract_measurements (organization_id, contract_id, lines) values ($1,$2,$3)", [org, k.rows[0].id, JSON.stringify([{ work_type: "walls", measured_area: 10 }])])),
+      /work type not in the contract/,
+    );
+    const n = await asAdmin((q) => q("select count(*)::int as n from public.contract_measurements where contract_id = $1", [k.rows[0].id]));
+    expect(n.rows[0].n).toBe(0);
+  });
+
   it("the service's own stages when it has them", async () => {
     await as({ userId: owner }, async (q) => {
       await q("insert into public.service_stages (organization_id, service_id, sort_order, kind, name_ar) values ($1,$2,1,'work','توريد الكاميرات'),($1,$2,2,'work','التركيب'),($1,$2,3,'handover','التسليم والتدريب')", [org, service]);
