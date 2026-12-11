@@ -350,7 +350,7 @@ export function ProjectFile({
 
       {tab === "now" && (
         <div className="grid gap-5 min-[1150px]:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
-          <section className="grid content-start gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="needs">
+          <section className="grid content-start gap-3 self-start rounded-3xl border border-border bg-surface p-5" data-testid="needs">
             <p className="text-[15px] font-bold">{t("needsTitle")}</p>
             {status === "cancelled" ? (
               <p className="text-[13px] text-muted-foreground">{t("cancelledNote")}</p>
