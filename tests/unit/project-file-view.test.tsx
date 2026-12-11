@@ -394,3 +394,21 @@ describe("merge review: the header of a handed-over project without a warranty",
     expect(withW).toMatch(/class="[^"]*max-\[399px\]:hidden[^"]*" data-testid="file-handed-date"/);
   });
 });
+
+describe("project file, batch 8 (Sara)", () => {
+  const latePay = (c: typeof SAMPLE_CONTRACT) => ({
+    ...c,
+    payments: c.payments.map((x, i) => (i === 0 ? { ...x, status: "requested" as const, late_days: 9, paid_amount: 0 } : x)),
+  });
+  it("a contract the client hasn't signed has no late payment; its reminder says what it is for", () => {
+    const html = render(<ProjectFile today="2026-11-30" contract={contractSide(latePay({ ...SAMPLE_CONTRACT, contract: { ...SAMPLE_CONTRACT.contract, status: "sent" } }))} />);
+    expect(html).not.toContain('data-testid="need-late"');
+    expect(html).toContain("تذكير بالتوقيع");
+    expect(html).not.toContain("تذكير العميل");
+  });
+  it("an accepted contract's late payment is reminded as a payment", () => {
+    const html = render(<ProjectFile today="2026-11-30" onSite={false} contract={contractSide(latePay(SAMPLE_CONTRACT_ACCEPTED))} />);
+    expect(html).toContain('data-testid="need-late"');
+    expect(html).toContain("تذكير بالدفعة");
+  });
+});

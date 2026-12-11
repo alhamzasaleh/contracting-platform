@@ -12,7 +12,6 @@ import { Textarea } from "@/components/ui/input";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import type { ActionResult } from "@/lib/actions";
 import type { TransferProofItem } from "@/lib/transfers";
-import { ltr } from "@/lib/utils";
 import { formatIban } from "@/lib/validation/iban";
 
 export type TransferProofActions = {

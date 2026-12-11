@@ -37,6 +37,19 @@ test("phones keep the next step under the thumb", async ({ page }) => {
   await expect(page.getByTestId("next-bar")).toBeVisible();
 });
 
+test("phones: the bar steps aside while the stage form is open, so its own «حفظ التحديث» is the one button", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 768, "phones only");
+  await page.goto("/dev/preview/projects/file-field?visited=1");
+  const bar = page.getByTestId("next-bar");
+  await expect(bar).toContainText("تحديث المرحلة");
+  await bar.getByTestId("next-step").click();
+  await expect(page.getByRole("button", { name: "حفظ التحديث" })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  // folded again, the next step comes back under the thumb
+  await page.getByTestId("tab-now").click();
+  await expect(page.getByTestId("next-bar")).toBeVisible();
+});
+
 /** Batch 5 (Sara, Dec 2026): payments one line each, execution stages as lines, clauses in a dialog. */
 test("payments: one line per payment; the receipt opens from its line; an early payment sits in «⋯»", async ({ page }) => {
   await page.goto("/dev/preview/projects/file?tab=payments");
@@ -78,7 +91,7 @@ test("a clause value is an Arabic tag, put in at the cursor from a bar under the
   await page.getByTestId("edit-clauses").click();
   const dialog = page.getByRole("dialog");
   // no values until a text is being written
-  await expect(dialog.getByTestId("clause-values")).toHaveCount(0);
+  await expect(dialog.getByTestId("clause-values-bar")).toHaveCount(0);
   // a standard clause shows its values as tags, never {code}
   await dialog.getByRole("button", { name: /الضمان/ }).first().click();
   const warranty = dialog.locator('textarea[data-aim="clause:warranty"]');
@@ -92,7 +105,16 @@ test("a clause value is an Arabic tag, put in at the cursor from a bar under the
   await expect(bar).toBeVisible();
   const scroller = dialog.locator("[data-dialog-scroll]");
   const before = await scroller.evaluate((el) => el.scrollTop);
-  await bar.getByRole("button", { name: "اسم العميل" }).click();
+  // phones: every value behind one button (a row showed 3 of 10); wider screens: all as chips
+  if ((page.viewportSize()?.width ?? 0) < 640) {
+    await bar.getByTestId("clause-values-menu").click();
+    await expect(page.getByRole("menuitem")).toHaveCount(10);
+    await page.getByRole("menuitem", { name: "اسم العميل", exact: true }).click();
+  } else {
+    await expect(bar.getByTestId("clause-values").getByRole("button")).toHaveCount(10);
+    for (const b of await bar.getByTestId("clause-values").getByRole("button").all()) await expect(b).toBeInViewport();
+    await bar.getByRole("button", { name: "اسم العميل" }).click();
+  }
   await expect(body).toHaveValue("يلتزم الطرف الثاني[اسم العميل] .");
   expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - before)).toBeLessThanOrEqual(2);
   // the bar sits at the dialog's bottom, inside the screen
@@ -101,6 +123,22 @@ test("a clause value is an Arabic tag, put in at the cursor from a bar under the
   // the close button is a finger's size
   const close = dialog.getByRole("button", { name: "إغلاق" });
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("a contract without a warranty offers no warranty value, and the intro is one line (Sara, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file-sent?tab=contract&warranty=0");
+  await page.getByTestId("edit-clauses").click();
+  await page.locator('textarea[data-aim="draft"]').focus();
+  const bar = page.getByTestId("clause-values-bar");
+  if ((page.viewportSize()?.width ?? 0) < 640) {
+    await bar.getByTestId("clause-values-menu").click();
+    await expect(page.getByRole("menuitem")).toHaveCount(9);
+    await expect(page.getByRole("menuitem", { name: "أشهر الضمان", exact: true })).toHaveCount(0);
+  } else {
+    await expect(bar.getByTestId("clause-values").getByRole("button")).toHaveCount(9);
+    await expect(bar.getByRole("button", { name: "أشهر الضمان", exact: true })).toHaveCount(0);
+  }
+  await expect(page.getByTestId("clause-warranty-note")).toHaveCount(0);
 });
 
 test("the stage worked on opens on «تحديث المرحلة», from its card or the file's next step", async ({ page }) => {
@@ -124,4 +162,28 @@ test("on a phone the tab strip fades on the side that holds more tabs", async ({
   await page.getByTestId("tab-costs").click();
   // whole on screen (a fraction of a pixel is rounding)
   await expect(page.getByTestId("tab-costs")).toBeInViewport({ ratio: 0.98 });
+});
+
+test("the first «يحتاج إجراء» item opens its place; five tabs fit a 360 screen (Sara, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file");
+  const first = page.getByTestId("need-open");
+  await expect(first).toBeVisible();
+  await first.click();
+  await expect(page.getByTestId("tab-now")).toHaveAttribute("aria-selected", "false");
+  if ((page.viewportSize()?.width ?? 0) <= 400) {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const strip = page.getByRole("tablist");
+    const over = await strip.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(over).toBeLessThanOrEqual(1);
+  }
+});
+
+test("phones: reading a confirmed stage keeps the next step under the thumb (bug review, Dec 2026)", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 768, "phones only");
+  await page.goto("/dev/preview/projects/file-handed?tab=execution");
+  const bar = page.getByTestId("next-bar");
+  await expect(bar).toBeVisible();
+  await page.getByTestId("stage-line").first().click();
+  await expect(page.getByTestId("stage-card").first()).toBeVisible();
+  await expect(bar).toBeVisible();
 });

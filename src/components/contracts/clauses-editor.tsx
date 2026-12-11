@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, Eye, EyeOff, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Braces, ChevronDown, Eye, EyeOff, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { CLAUSE_KEYS, PLACEHOLDERS, clauseShown, clauseStored, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/icon-action";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 /** Message keys that make up each standard clause's text (raw, with {placeholders}). */
 const SOURCES: Partial<Record<ClauseKey, string[]>> = {
@@ -26,7 +27,12 @@ const EDITABLE = CLAUSE_KEYS.filter((k) => k !== "extra");
  * Owner's control over the contract text: hide a clause, rename it, replace its
  * text, and add his own clauses after any clause. Tables stay automatic.
  */
-export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig; onChange: (v: ContractTermsConfig) => void }) {
+export function ClausesEditor({ value, onChange, warranty }: {
+  value: ContractTermsConfig;
+  onChange: (v: ContractTermsConfig) => void;
+  /** one contract's warranty months (0 = none: its value isn't offered); undefined = the company template */
+  warranty?: number;
+}) {
   const t = useTranslations("contract");
   const tc = useTranslations("clauses");
   const [open, setOpen] = React.useState<ClauseKey | null>(null);
@@ -77,6 +83,11 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
     });
   };
   const custom = value.custom ?? [];
+  // a contract without a warranty has no «أشهر الضمان» to put in (Sara, Dec 2026)
+  const values = PLACEHOLDERS.filter((p) => !(warranty === 0 && p === "warranty"));
+  // the note on texts using the warranty only where it can matter: a text uses it, and the contract may have none
+  const usesWarranty = [...custom.map((c) => c.body), ...Object.values(overrides).map((o) => o?.body ?? "")].some((s) => s.includes("{warranty}"));
+  const warrantyNote = usesWarranty && !warranty;
 
   const defaultText = (key: ClauseKey) =>
     (SOURCES[key] ?? [])
@@ -91,13 +102,11 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
   };
 
   return (
-    <div className="grid gap-4">
+    // data-editor: the floating assistant steps aside on phones / iPad (Sara, Dec 2026)
+    <div className="grid gap-4" data-editor>
       <div className="grid gap-1.5 text-[13px] text-muted-foreground">
-        <p>
-          {tc("hint")} {tc("placeholders")}
-        </p>
-        {!hasTarget && <p className="text-[12px]">{tc("phPick")}</p>}
-        <p>{tc("warrantyNote", { warranty: `[${tags.warranty}]` })}</p>
+        <p>{tc("hint")}</p>
+        {warrantyNote && <p data-testid="clause-warranty-note">{tc("warrantyNote", { warranty: `[${tags.warranty}]` })}</p>}
       </div>
       <ol className="grid gap-2">
         {EDITABLE.map((key, i) => {
@@ -138,7 +147,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
               {custom.filter((c) => c.after === key).map((c) => (
                 <div key={c.id} className="grid gap-2 border-t border-border bg-primary-soft/30 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{tc("added")}</span>
+                    <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[12px] font-semibold text-primary">{tc("added")}</span>
                     <IconButton label={tc("remove")} onClick={() => onChange({ ...value, custom: custom.filter((x) => x.id !== c.id) })}>
                       <Trash2 />
                     </IconButton>
@@ -183,10 +192,23 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
       {/* the values stay under the thumb while a text is being written: each goes in at its cursor, the page never moves */}
       {hasTarget && (
         <div className="sticky bottom-0 z-10 -mx-1 grid gap-1.5 border-t border-border bg-surface px-1 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]" data-testid="clause-values-bar">
-          <p className="text-[12px] text-muted-foreground">{tc("valuesBar")}</p>
-          <ul className="scrollbar-none flex gap-1.5 overflow-x-auto" data-testid="clause-values">
-            {PLACEHOLDERS.map((p) => (
-              <li key={p} className="shrink-0">
+          <p className="text-[12px] text-muted-foreground max-sm:hidden">{tc("valuesBar")}</p>
+          {/* phones: one button opens every value (a row showed 3 of 10 — Sara, Dec 2026); wider screens: all as chips */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="secondary" className="justify-self-start sm:hidden" data-testid="clause-values-menu">
+                <Braces /> {tc("insertValue")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top" onCloseAutoFocus={(e) => e.preventDefault()}>
+              {values.map((p) => (
+                <DropdownMenuItem key={p} onSelect={() => insert(p)}>{tags[p]}</DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ul className="flex flex-wrap gap-1.5 max-sm:hidden" data-testid="clause-values">
+            {values.map((p) => (
+              <li key={p}>
                 <button
                   type="button"
                   title={tc(`ph_${p}`)}

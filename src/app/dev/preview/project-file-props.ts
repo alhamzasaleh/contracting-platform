@@ -33,3 +33,36 @@ export function projectSide(data: ProjectDetail): NonNullable<Props["project"]> 
     },
   };
 }
+
+/**
+ * One project on both sides of a file preview (Sara, Dec 2026: C-2026-004 read «جبس» here and «دهانات» on the
+ * client's page): the contract side takes the project's own number, service, name and client.
+ */
+export function sameProject(c: ContractDetail, p: ProjectDetail): ContractDetail {
+  return {
+    ...c,
+    contract: { ...c.contract, number: p.contract.number, service: p.contract.service },
+    quote: { ...c.quote, title: p.contract.title },
+    client: { ...c.client, name: p.client.name, number: p.client.number ?? c.client.number, phone: p.client.phone ?? c.client.phone, city: p.client.city, district: p.client.district },
+  };
+}
+
+/**
+ * A contract the client hasn't signed: nothing asked, paid, invoiced or added yet (Sara, Dec 2026: the draft
+ * and sent previews showed a late payment and accepted additional works).
+ */
+export function notSigned(c: ContractDetail, status: "draft" | "sent"): ContractDetail {
+  return {
+    ...c,
+    contract: { ...c.contract, status, accepted_at: null, accepted_name: null, accepted_ip: null, accepted_user_agent: null, signed: false },
+    payments: c.payments.filter((x) => x.kind !== "measurement").map((x) => ({ ...x, status: "pending", paid_amount: 0, late_days: null, requestable: false })),
+    receipts: [],
+    invoices: [],
+    addenda: [],
+    transferProofs: [],
+    measurements: undefined,
+    creditNotes: [],
+    reward: c.reward && { ...c.reward, status: "expected", voucher: null },
+    link: status === "draft" ? { ...c.link, active: false, first_seen_at: null, open_count: 0, last_opened_at: null } : c.link,
+  };
+}

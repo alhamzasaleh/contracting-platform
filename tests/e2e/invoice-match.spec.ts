@@ -9,16 +9,16 @@ test("the AI's stock item and product come marked for review", async ({ page }) 
   await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({ name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n") });
   const items = page.getByLabel("في المخزون");
   await expect(items.first()).toHaveValue("i2");
-  await expect(page.getByText(/اقترحه الذكاء الاصطناعي من الفاتورة/)).toHaveCount(1);
+  await expect(page.getByText(/مقترح من الفاتورة، تأكد/)).toHaveCount(1);
   // the paint: a new stock item linked to the suggested product, flagged (medium)
   await expect(items.nth(1)).toHaveValue("new");
   await expect(page.getByLabel("المنتج في الكتالوج").first()).toHaveValue("pr2");
-  await expect(page.getByText(/اقترح الذكاء الاصطناعي هذا المنتج/)).toBeVisible();
+  await expect(page.getByText(/منتج مقترح، تأكد منه/)).toBeVisible();
   // the transport line: nothing suggested
   await expect(items.nth(2)).toHaveValue("new");
   // the owner picks himself → the mark goes
   await items.first().selectOption("i1");
-  await expect(page.getByText(/اقترحه الذكاء الاصطناعي من الفاتورة/)).toHaveCount(0);
+  await expect(page.getByText(/مقترح من الفاتورة، تأكد/)).toHaveCount(0);
 });
 
 /**

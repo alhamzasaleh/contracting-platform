@@ -27,7 +27,7 @@ test("the items quote shows every item with its price and no contract button", a
 
 test("on the client page accepting the items quote signs a simplified contract", async ({ page }) => {
   await page.goto("/dev/preview/portal/quote-items");
-  await expect(page.getByText(/موافقتك على هذا العرض توقيع على عقد توريد وتركيب مبسّط/)).toBeVisible();
+  await expect(page.getByText(/موافقتك توقيع على عقد توريد وتركيب/)).toBeVisible();
   await expect(page.getByTestId("items-terms")).toContainText("دفعة مقدمة");
 });
 

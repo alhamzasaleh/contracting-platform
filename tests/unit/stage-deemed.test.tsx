@@ -86,6 +86,6 @@ describe("the client page says when a stage is taken as received, and that it wa
     const text = strip(render(<PortalView data={data} logoUrl={null} number="C-2026-001" token="x" />));
     expect(text).toContain("اعتُبرت مستلمة تلقائياً");
     expect(text).toContain("انتهت مهلة يومي عمل من الإشعار بدون ملاحظات");
-    expect(text).toContain("تُعتبر هذه المرحلة مستلمة تلقائياً في");
+    expect(text).toContain("تُعتبر المرحلة مستلمة في");
   });
 });

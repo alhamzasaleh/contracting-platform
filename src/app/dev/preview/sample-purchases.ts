@@ -8,7 +8,7 @@ const projects = [
 const items = [
   { id: "i1", name: "لوح جبس عادي 12.5 مم", unit: "board", is_general: true },
   { id: "i2", name: "مسامير ألواح (علبة 1000)", unit: "box", is_general: true, product_id: "pr3" },
-  { id: "i3", name: "دهان جوتن — لون العميل (بيج)", unit: "pail", is_general: false },
+  { id: "i3", name: "دهان جوتن · لون العميل (بيج)", unit: "pail", is_general: false },
 ];
 
 export const SAMPLE_PURCHASES: PurchaseListItem[] = [

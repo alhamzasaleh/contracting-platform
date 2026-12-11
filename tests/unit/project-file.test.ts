@@ -43,7 +43,7 @@ describe("«يحتاج إجراء»", () => {
     expect(fileNeeds(state({ stageUnderWay: true, onSite: false })).map((i) => i.key)).not.toContain("checkIn");
   });
   it("a late payment with a receipt waiting is one item: review the receipt (lateRows leaves it out)", () => {
-    const late = lateRows([{ id: "p1", amount: 1000, status: "requested", late_days: 12 }], [], [{ target: "p1", status: "pending" }]);
+    const late = lateRows([{ id: "p1", amount: 1000, status: "requested", late_days: 12 }], [], [{ target: "p1", status: "pending" }], true);
     const keys = fileNeeds(state({ transferWaiting: 1, latePayments: late.length ? { count: late.length, days: 12 } : undefined })).map((i) => i.key);
     expect(keys).toEqual(["transfer"]);
   });
@@ -110,9 +110,15 @@ describe("«يحتاج إجراء», batch 7 (Sara)", () => {
         { id: "a2", number: "AD-2026-002", title: "y", total: 800, status: "sent", payment_status: "pending", late_days: 5 },
       ],
       [{ target: "p2", status: "pending" }, { target: "p1", status: "rejected" }],
+      true,
     );
     expect(rows.map((r) => r.id)).toEqual(["p1", "ad:a1"]);
     expect(rows.map((r) => r.left)).toEqual([1000, 1000]);
+  });
+  it("lateRows: nothing is late before the client accepted the contract (Sara, Dec 2026)", () => {
+    const pay = [{ id: "p1", amount: 1000, status: "requested" as const, late_days: 9, paid_amount: 0 }];
+    expect(lateRows(pay, [], [], false)).toEqual([]);
+    expect(lateRows(pay, [], [], true).map((r) => r.id)).toEqual(["p1"]);
   });
 });
 

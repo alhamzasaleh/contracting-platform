@@ -10,7 +10,7 @@ import type { ProductCategory, PurchaseUnit } from "@/lib/supabase/database.type
 const GROUP_NAME: Record<string, string> = {
   putty: "معجون جدران داخلي",
   primer: "أساس داخلي",
-  wall_finish: "دهان جدران داخلي مطفي — درجة قياسية",
+  wall_finish: "دهان جدران داخلي مطفي، درجة قياسية",
   ceiling_paint: "دهان أسقف",
   moisture: "دهان مقاوم للرطوبة",
   decorative: "دهان ديكوري (نظام كامل)",

@@ -15,7 +15,7 @@ import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import type { OwnerFinance, PaymentRow } from "@/lib/data/finance";
 import { projectHref } from "@/lib/finance";
-import { cn, ltr } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";

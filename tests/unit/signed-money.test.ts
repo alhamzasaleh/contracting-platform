@@ -19,4 +19,9 @@ describe("amounts with a sign", () => {
     expect(en.money(-190)).not.toContain(LRI);
     expect(en.signedMoney(450).startsWith("+")).toBe(true);
   });
+  it("a difference in metres reads like a difference in money (Sara, Dec 2026: «+12.50» beside «- 4.00»)", () => {
+    expect(ar.signedNumber(12.5, 2)).toBe(`${LRI}+12.50${PDI}`);
+    expect(ar.signedNumber(-4, 2)).toBe(`${LRI}-4.00${PDI}`);
+    expect(createFormatter("en", "latn").signedNumber(-4, 2)).toBe("-4.00");
+  });
 });

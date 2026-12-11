@@ -26,6 +26,12 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
       const s = nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
       return n < 0 && locale === "ar" ? isolateFigure(s) : s;
     },
+    /** a quantity that is a difference (m²): «+12.50» / «-4.00» the same way as signedMoney (Sara, Dec 2026) */
+    signedNumber: (n: number, digits = 0) => {
+      const s = nf(`n${digits}`, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(Math.abs(n));
+      const sign = n > 0.004 ? "+" : n < -0.004 ? "-" : "";
+      return locale === "ar" ? isolateFigure(s, sign) : `${sign}${s}`;
+    },
     /** an amount that is a difference: «+450.00» / «-190.00», the sign always shown and kept on the figure */
     signedMoney: (n: number) => {
       const s = nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n));

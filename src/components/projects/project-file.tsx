@@ -83,7 +83,7 @@ export function ProjectFile({
   const cur = workingStage(stages);
   const progress = overallProgress(stages);
 
-  const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? []);
+  const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? [], status === "accepted");
   const state: FileState = {
     status, handedOver,
     can: {
@@ -132,6 +132,9 @@ export function ProjectFile({
   };
   const [openStage, setOpenStage] = React.useState(false);
   const stageOpened = React.useCallback(() => setOpenStage(false), []);
+  // a stage form open in the execution tab has its own «حفظ التحديث»: the bottom bar steps aside, and the
+  // header doesn't repeat «تحديث المرحلة» over it — one clay button (Sara, Dec 2026)
+  const [formOpen, setFormOpen] = React.useState(false);
   // on a phone the tabs may not all fit: the side with more fades out (Sara, Dec 2026)
   const strip = React.useRef<HTMLDivElement>(null);
   const more = useMoreSides(strip);
@@ -180,8 +183,10 @@ export function ProjectFile({
   const editable = !!d?.canManage && (status === "draft" || status === "sent");
   const [cancelOpen, setCancelOpen] = React.useState(false);
 
+  const stageStep = !next ? !!(p?.canManage && cur) : next.key === "updateStage";
   const nextButton = (size: "md" | "lg") =>
-    next?.key === "checkIn" && p ? (
+    tab === "execution" && formOpen && (size === "lg" || stageStep) ? null
+    : next?.key === "checkIn" && p ? (
       <CheckIn data={p} actions={project?.actions} size={size} />
     ) : next?.key === "maintenance" ? (
       <Button size={size} asChild data-testid="next-step">
@@ -333,7 +338,8 @@ export function ProjectFile({
                 onClick={() => go({ tab: k })}
                 data-testid={`tab-${k}`}
                 className={cn(
-                  "relative flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14px] whitespace-nowrap transition-colors",
+                  // under 400 px a little tighter: five tabs fit a 360 screen (Sara, Dec 2026)
+                  "relative flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14px] whitespace-nowrap transition-colors max-[399px]:gap-1 max-[399px]:px-2 max-[399px]:text-[13px]",
                   tab === k
                     ? "font-bold text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
                     : "text-muted-foreground hover:text-foreground",
@@ -363,13 +369,26 @@ export function ProjectFile({
               <ul className="grid gap-2">
                 {needs.map((n, i) => (
                   <li key={n.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-sunken/60 px-4 py-3 text-[14px]" data-testid={`need-${n.key}`}>
-                    <span className="grid gap-0.5">
-                      <span>
-                        <span className="me-2 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-muted-foreground">{t(`group_${n.group}`)}</span>
-                        {t(`need_${n.key}`, { count: n.count ?? 0, days: n.days ?? 0 })}
-                      </span>
-                      {needNote(n.key) && <span className="text-[12px] text-muted-foreground" data-testid={`need-note-${n.key}`}>{needNote(n.key)}</span>}
-                    </span>
+                    {(() => {
+                      const body = (
+                        <>
+                          <span>
+                            <span className="me-2 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-muted-foreground">{t(`group_${n.group}`)}</span>
+                            {t(`need_${n.key}`, { count: n.count ?? 0, days: n.days ?? 0 })}
+                          </span>
+                          {needNote(n.key) && <span className="text-[12px] text-muted-foreground" data-testid={`need-note-${n.key}`}>{needNote(n.key)}</span>}
+                        </>
+                      );
+                      // the first item (its button is the header's) opens its place too (Sara, Dec 2026)
+                      if (i > 0) return <span className="grid gap-0.5">{body}</span>;
+                      if (n.key === "maintenance")
+                        return <Link href={`${base}/maintenance?contract=${number}`} className="-my-1 grid min-h-11 gap-0.5 py-1 text-start hover:underline" data-testid="need-open">{body}</Link>;
+                      return (
+                        <button type="button" onClick={() => go(n.key === "checkIn" ? { tab: "execution" } : n)} className="-my-1 grid min-h-11 gap-0.5 py-1 text-start hover:underline" data-testid="need-open">
+                          {body}
+                        </button>
+                      );
+                    })()}
                     {/* the first item's button is the header's / bottom bar's; here a plain one */}
                     {i === 0 ? (
                       <Badge tone="info">{t("next")}</Badge>
@@ -436,7 +455,7 @@ export function ProjectFile({
           <CheckIn data={p} actions={project.actions} hint size="md" quiet={!!next || !!(p.canManage && cur)} />
         </section>
       )}
-      {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openStage={openStage} onStageOpened={stageOpened} />}
+      {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openStage={openStage} onStageOpened={stageOpened} onFormOpen={setFormOpen} />}
       {tab === "payments" && d?.canSeeMoney && <MoneySummary d={d} />}
       {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} rewardInCosts={tabs.includes("costs") && !!p?.cost?.reward} />}
       {tab === "costs" && project && <ProjectView {...project} part="costs" base={base} />}

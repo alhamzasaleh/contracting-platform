@@ -619,7 +619,7 @@ export function ContractView({
         </>
       )}
       {show("contract") && termsSave && detail.canManage && (c.status === "draft" || c.status === "sent") && (
-        <ClausesPanel mode="contract" dialog={part === "contract"} initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
+        <ClausesPanel mode="contract" warranty={c.warranty_months} dialog={part === "contract"} initial={detail.terms ?? {}} template={detail.templateTerms} save={(terms) => termsSave({ contract_id: c.id, terms })} />
       )}
       {show("contract") && <Fold folded={part === "contract"} title={tpf("contractText")} testId="fold-terms"><ContractTerms
         project={detail.quote.title}

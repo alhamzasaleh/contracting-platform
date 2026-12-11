@@ -17,7 +17,7 @@ export const SAMPLE_MESSAGES: InboxMessage[] = [
   msg({ id: "m1", direction: "out", at: "2026-11-30T08:00:00Z", kind: "template", auto: true, body: "عزيزنا عبدالله، أرسلنا لك مرحلة «تقفيل الألواح» في العقد C-2026-003 للاستلام. تُعتبر مستلمة بعد يومي عمل إذا ما وصلتنا ملاحظات.\n[صفحة مشروعك]" }),
   msg({ id: "m2", direction: "in", at: "2026-11-30T17:20:00Z", body: "السلام عليكم، فيه شق بسيط عند الشباك" }),
   msg({ id: "m3", direction: "in", at: "2026-11-30T17:21:00Z", kind: "image", hasMedia: true, body: "هذا هو" }),
-  msg({ id: "m4", direction: "out", at: "2026-12-01T06:30:00Z", body: "وعليكم السلام، أبشر — نرسل الفني يعالجه قبل الدهان.", by: "سالم · مشرف", reaction: "👍" }),
+  msg({ id: "m4", direction: "out", at: "2026-12-01T06:30:00Z", body: "وعليكم السلام، أبشر، نرسل الفني يعالجه قبل الدهان.", by: "سالم · مشرف", reaction: "👍" }),
   msg({ id: "m4b", direction: "out", at: "2026-12-01T07:10:00Z", kind: "outside", status: "read" }),
   msg({ id: "m5", direction: "in", at: "2026-12-01T09:10:00Z", kind: "location", latitude: 26.2794, longitude: 50.2083, body: "البيت" }),
   msg({ id: "m6", direction: "in", at: "2026-12-01T09:12:00Z", body: "طيب متى يجي الفني؟" }),

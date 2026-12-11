@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { IconButton } from "@/components/ui/icon-action";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
@@ -137,7 +138,7 @@ export function ItemsEditorView({
   };
 
   return (
-    <div className="grid gap-4 min-[1150px]:grid-cols-[1fr_360px]" data-testid="items-editor">
+    <div className="grid gap-4 min-[1150px]:grid-cols-[1fr_360px]" data-testid="items-editor" data-editor>
       <div className="grid min-w-0 gap-4 self-start">
         <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -209,7 +210,7 @@ export function ItemsEditorView({
                         <NumberInput key={r.unit === "lump" ? "lump" : "qty"} id={`${r.key}-q`} defaultValue={r.qty} disabled={r.unit === "lump"} onChange={(e) => num(e.target.value, (x) => patch(r.key, { qty: x }), 0, 100000)} />
                       </Field>
                       <Field id={`${r.key}-c`} label={t("cost")}
-                        action={<button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} aria-label={t("removeLine")} className="text-danger"><Trash2 className="size-4" /></button>}>
+                        action={<IconButton label={t("removeLine")} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="size-9 text-danger"><Trash2 /></IconButton>}>
                         <NumberInput id={`${r.key}-c`} defaultValue={r.cost} onChange={(e) => num(e.target.value, (x) => patch(r.key, { cost: x }))} />
                       </Field>
                     </div>
@@ -247,7 +248,7 @@ export function ItemsEditorView({
                   <NumberInput id={`${p.key}-p`} defaultValue={p.percent} suffix="%" onChange={(e) => num(e.target.value, (x) => setPayments((ps) => ps.map((y) => (y.key === p.key ? { ...y, percent: x } : y))), 0, 100)} />
                 </Field>
                 <Field id={`${p.key}-e`} label={t("payWhen")}
-                  action={payments.length > 1 ? <button type="button" onClick={() => setPayments((ps) => ps.filter((x) => x.key !== p.key))} aria-label={t("removePayment")} className="text-danger"><Trash2 className="size-4" /></button> : undefined}>
+                  action={payments.length > 1 ? <IconButton label={t("removePayment")} onClick={() => setPayments((ps) => ps.filter((x) => x.key !== p.key))} className="size-9 text-danger"><Trash2 /></IconButton> : undefined}>
                   <NativeSelect id={`${p.key}-e`} value={p.event} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, event: e.target.value as OrderEvent } : x)))}>
                     {ORDER_EVENTS.map((ev) => <option key={ev} value={ev}>{t(`due_${ev}`)}</option>)}
                   </NativeSelect>
@@ -287,8 +288,8 @@ export function ItemsEditorView({
             <NumberInput id="i-discount" defaultValue={discount || ""} suffix="%" onChange={(e) => num(e.target.value, setDiscount, 0, 100)} />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" checked={showModels} onChange={(e) => setShowModels(e.target.checked)} /> {t("showModels")}
+        <label className="flex min-h-11 items-center gap-3 text-[14px]">
+          <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={showModels} onChange={(e) => setShowModels(e.target.checked)} /> {t("showModels")}
         </label>
         {(partners.length > 0 || partner) && (
           <Field id="i-partner" label={tq("partner")} hint={tq("partnerHint")}>
@@ -302,7 +303,7 @@ export function ItemsEditorView({
         )}
         <dl className="grid gap-1 text-[13px]" data-testid="items-summary">
           <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumCost")}</dt><dd>{money(o.cost)}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumSubtotal")}</dt><dd>{money(o.subtotal)}</dd></div>
+          {(o.vat > 0 || o.discount > 0) && <div className="flex justify-between" data-testid="items-subtotal"><dt className="text-muted-foreground">{t("sumSubtotal")}</dt><dd>{money(o.subtotal)}</dd></div>}
           {o.discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{tq("discountPercent")}</dt><dd>− {money(o.discount)}</dd></div>}
           {o.vat > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumVat", { n: vatPercent })}</dt><dd>{money(o.vat)}</dd></div>}
           <div className="flex justify-between font-bold"><dt>{t("sumTotal")}</dt><dd>{money(o.total)}</dd></div>
@@ -315,8 +316,8 @@ export function ItemsEditorView({
           <Textarea id="i-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </Field>
         {canRemember && rows.some((r) => !r.itemId) && (
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t("remember")}
+          <label className="flex min-h-11 items-center gap-3 text-[14px]">
+            <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t("remember")}
           </label>
         )}
         {o.problems.length > 0 && <p className="text-[12px] text-danger" data-testid="items-problems">{o.problems.map((p) => t(`problem_${p}`)).join(" · ")}</p>}

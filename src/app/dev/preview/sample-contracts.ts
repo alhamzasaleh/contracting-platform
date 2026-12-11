@@ -193,6 +193,6 @@ export const SAMPLE_CONTRACT_ACCEPTED: ContractDetail = {
       flags: ["duplicate_reference"], status: "confirmed", reason: null, recorded: true, created_at: "2026-11-18T09:10:00Z", decided_at: "2026-11-18T09:10:00Z", file_type: "image/jpeg", read: null,
     },
     // an earlier one finance rejected this week: the client is told from the owner's WhatsApp
-    { id: "tp0", target: "pay-1", amount: 5000, date: "2026-11-25", reference: null, flags: ["unreadable"], status: "rejected", reason: "الصورة ما تبيّن المبلغ — أرسل لقطة الإيصال كاملة", created_at: "2026-11-25T10:00:00Z", file_type: "image/jpeg", read: null },
+    { id: "tp0", target: "pay-1", amount: 5000, date: "2026-11-25", reference: null, flags: ["unreadable"], status: "rejected", reason: "الصورة ما تبيّن المبلغ، أرسل لقطة الإيصال كاملة", created_at: "2026-11-25T10:00:00Z", file_type: "image/jpeg", read: null },
   ],
 };

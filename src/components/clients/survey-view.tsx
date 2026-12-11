@@ -1,6 +1,6 @@
 "use client";
 import { readPlanRequest } from "@/lib/client/plan-read";
-import { ArrowLeft, Copy, Hammer, PackageCheck, PaintBucket, PaintRoller, Pencil, Plus, Ruler, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Hammer, PackageCheck, PaintBucket, PaintRoller, Pencil, Plus, Ruler } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";

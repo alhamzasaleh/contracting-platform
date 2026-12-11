@@ -56,7 +56,7 @@ export const SAMPLE_FACADES: Facade[] = [
   {
     code: "E01", dir: "east", include: true,
     parts: [
-      { id: "e1", name: "الكتلة الرئيسية — الأرضي والأول", material: "paint", width_m: 10.86, height_m: 9.3, count: 1, include: true },
+      { id: "e1", name: "الكتلة الرئيسية · الأرضي والأول", material: "paint", width_m: 10.86, height_m: 9.3, count: 1, include: true },
       { id: "e2", name: "دروة السطح", material: "paint", width_m: 10.86, height_m: 1.1, count: 1, include: true },
       { id: "e3", name: "الملحق", material: "paint", width_m: 5.4, height_m: 3.3, count: 1, include: true },
       { id: "e4", name: "السور", material: "paint", width_m: 12.2, height_m: 2.2, count: 1, include: false },
@@ -73,7 +73,7 @@ export const SAMPLE_FACADES: Facade[] = [
     code: "E02", dir: "west", include: true,
     parts: [
       { id: "w1", name: "الكتلة الرئيسية", material: "paint", width_m: 13.05, height_m: 9.3, count: 1, include: true },
-      { id: "w2", name: "تكسية حجر — المدخل", material: "stone", width_m: 2.8, height_m: 9.3, count: 1, include: true },
+      { id: "w2", name: "تكسية حجر · المدخل", material: "stone", width_m: 2.8, height_m: 9.3, count: 1, include: true },
       { id: "w3", name: "واجهة زجاج", material: "glass", width_m: 3.6, height_m: 6.1, count: 1, include: true },
     ],
     openings: [{ id: "wo1", part: "w1", kind: "door", width_m: 1.2, height_m: 2.4, count: 1 }, { id: "wo2", part: "w1", kind: "window", width_m: null, height_m: 1.8, count: 2 }],

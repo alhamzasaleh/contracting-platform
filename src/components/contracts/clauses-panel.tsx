@@ -15,8 +15,10 @@ import { useFailureText } from "@/lib/client/failure-text";
 
 /** Settings → contract clauses (company template), or one contract's clauses before acceptance. */
 export function ClausesPanel({
-  initial, save, template, mode, dialog = false,
+  initial, save, template, mode, dialog = false, warranty,
 }: {
+  /** the contract's warranty months (contract mode): without one its value isn't offered */
+  warranty?: number;
   initial: ContractTermsConfig;
   save?: (terms: ContractTermsConfig) => Promise<ActionResult>;
   /** company template, offered as a starting point on a contract */
@@ -77,7 +79,7 @@ export function ClausesPanel({
               <DialogDescription>{t("contractHint")}</DialogDescription>
             </DialogHeader>
             <DialogBody>
-              <ClausesEditor value={terms} onChange={setTerms} />
+              <ClausesEditor value={terms} onChange={setTerms} warranty={mode === "contract" ? warranty : undefined} />
             </DialogBody>
             <DialogFooter className="flex flex-wrap gap-2">
               {saveButton}
@@ -94,7 +96,7 @@ export function ClausesPanel({
         <CardDescription>{mode === "template" ? t("pageHint") : t("contractHint")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <ClausesEditor value={terms} onChange={setTerms} />
+        <ClausesEditor value={terms} onChange={setTerms} warranty={mode === "contract" ? warranty : undefined} />
       </CardContent>
       <CardFooter className="flex flex-wrap gap-2">
         {saveButton}

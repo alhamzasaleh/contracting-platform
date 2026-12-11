@@ -395,6 +395,15 @@ test.describe("floating assistant (design preview)", () => {
     await page.getByRole("button", { name: "إغلاق" }).click();
     await expect(page.getByRole("button", { name: "اسأل المساعد" })).toBeVisible();
   });
+  test("steps aside in the clause and items editors on phones and iPad, where it covered fields (Sara, Dec 2026)", async ({ page }) => {
+    const wide = (page.viewportSize()?.width ?? 0) >= 1150;
+    for (const url of ["/dev/preview/settings/contract", "/dev/preview/quotations/items-editor"]) {
+      await page.goto(url);
+      await expect(page.locator("[data-editor]").first()).toBeVisible();
+      if (wide) await expect(page.getByRole("button", { name: "اسأل المساعد" })).toBeVisible();
+      else await expect(page.getByRole("button", { name: "اسأل المساعد" })).toBeHidden();
+    }
+  });
 });
 
 test.describe("invoices (design preview)", () => {

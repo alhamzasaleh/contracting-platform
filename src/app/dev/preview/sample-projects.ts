@@ -25,7 +25,7 @@ const line = (work_type: string, agreed: number, measured: number, price: number
 });
 export const SAMPLE_MEASUREMENTS: Measurement[] = [
   {
-    id: "ms1", number: "MS-2026-001", status: "approved", lines: [line("ceilings", 180, 186, 75)], notes: "قياس فعلي بعد تقفيل الألواح — زادت مساحة سقف المجلس.",
+    id: "ms1", number: "MS-2026-001", status: "approved", lines: [line("ceilings", 180, 186, 75)], notes: "قياس فعلي بعد تقفيل الألواح، زادت مساحة سقف المجلس.",
     photos: [{ path: "m1", url: ph("#d9cbb5") }], diff_subtotal: 450, diff_vat: 67.5, diff_total: 517.5, sent_at: "2026-11-24T10:00:00Z",
     client_decided_at: "2026-11-24T18:00:00Z", client_name: "م. خالد", client_note: null, credit_amount: 0, refunded_at: null,
   },
@@ -126,7 +126,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   bankDue: [{ label: "بعد توريد المواد", amount: 2877.49, target: "p2" }],
   // a receipt finance couldn't find in the bank (the client sees why), and the signing one confirmed
   transferProofs: [
-    { target: "p2", amount: 2877.49, date: "2026-11-27", reference: "FT2633100", status: "rejected", reason: "المبلغ ما وصل الحساب لحد الحين — تأكد من رقم الآيبان وأرسل الإيصال مرة ثانية", created_at: "2026-11-27T09:00:00Z" },
+    { target: "p2", amount: 2877.49, date: "2026-11-27", reference: "FT2633100", status: "rejected", reason: "المبلغ ما وصل الحساب لحد الآن، تأكد من رقم الآيبان وأرسل الإيصال مرة ثانية", created_at: "2026-11-27T09:00:00Z" },
     { target: "p1", amount: 18400, date: "2026-11-20", reference: "FT2632400", status: "confirmed", reason: null, created_at: "2026-11-20T08:00:00Z" },
   ],
   creditNotes: [{ ...{ number: "CN-2026-001", kind: "simple" as const, issue_date: "2026-11-24", description: "MS-2026-000 — تسوية الأمتار", seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 109.25, vat_percent: 0, vat: 0, total: 109.25, invoice: "INV-2026-001", contract: "C-2026-004" } }],

@@ -124,7 +124,12 @@ type LateAddendum = { id: string; number: string; title: string; total: number; 
  * something left, except those whose transfer receipt waits (that one is the transfer item — per payment, not
  * «any receipt hides every late payment», Sara, Dec 2026).
  */
-export function lateRows(payments: readonly LateIn[], addenda: readonly LateAddendum[], proofs: readonly { target: string; status: string }[]) {
+export function lateRows(
+  payments: readonly LateIn[], addenda: readonly LateAddendum[], proofs: readonly { target: string; status: string }[],
+  /** only an accepted contract owes money: before the client signs nothing can be late (Sara, Dec 2026) */
+  accepted: boolean,
+) {
+  if (!accepted) return [];
   const waiting = new Set(proofs.filter((x) => x.status === "pending").map((x) => x.target));
   return [...payments, ...addendumPaymentRows(addenda)]
     .map((x) => ({ ...x, left: x.status === "paid" ? 0 : Math.max(0, Math.round((x.amount - (x.paid_amount ?? 0)) * 100) / 100) }))

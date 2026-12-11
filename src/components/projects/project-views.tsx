@@ -38,7 +38,7 @@ import dynamic from "next/dynamic";
 const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /> });
 import type { StageStatus } from "@/lib/supabase/database.types";
 import { foldCity } from "@/lib/saudi-cities";
-import { cn, ltr } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { IconAction } from "@/components/ui/icon-action";
@@ -222,12 +222,14 @@ export type ProjectActions = {
 };
 
 export function ProjectView({
-  data, actions, base = "", focusMeasure, part = "all", openStage = false, onStageOpened,
+  data, actions, base = "", focusMeasure, part = "all", openStage = false, onStageOpened, onFormOpen,
 }: {
   data: ProjectDetail; actions?: ProjectActions; base?: string; focusMeasure?: string | null;
   /** the project file's «تحديث المرحلة» was pressed: open the stage worked on, then say so (once) */
   openStage?: boolean;
   onStageOpened?: () => void;
+  /** a stage card's form opened / closed: the project file's bottom bar steps aside meanwhile (Sara, Dec 2026) */
+  onFormOpen?: (open: boolean) => void;
   /** inside the project file (owner, Dec 2026): the execution tab or the costs tab, no header of its own */
   part?: "all" | "execution" | "costs";
 }) {
@@ -249,6 +251,13 @@ export function ProjectView({
   React.useEffect(() => {
     if (openStage) onStageOpened?.();
   }, [openStage, onStageOpened]);
+  // only a stage with a form (not confirmed, and the viewer may change it): reading a stage keeps the bar
+  const formOpen = open !== null && data.canManage && data.stages.some((s) => s.id === open && s.status !== "confirmed");
+  React.useEffect(() => {
+    onFormOpen?.(formOpen);
+  }, [formOpen, onFormOpen]);
+  // leaving the tab closes the form: the bar comes back
+  React.useEffect(() => () => onFormOpen?.(false), [onFormOpen]);
   const site = data.site ?? null;
   const placeText = (data.place ? [data.place.city, data.place.district] : [data.client.city, data.client.district]).filter(Boolean).join(" · ");
   const [editSite, setEditSite] = React.useState(false);

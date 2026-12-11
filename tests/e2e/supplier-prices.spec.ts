@@ -31,7 +31,7 @@ test("supplier page: what he sells, compared with the cheapest, and his history"
   await expect(page.getByTestId("supplier-item")).toHaveCount(2);
   // his unified number and address (owner, Dec 2026)
   await expect(page.getByTestId("supplier-cr")).toHaveText("الرقم الموحد 1010123456");
-  await expect(page.getByTestId("supplier-address")).toHaveText("الرياض — حي العليا، شارع التخصصي");
+  await expect(page.getByTestId("supplier-address")).toHaveText("الرياض، حي العليا، شارع التخصصي");
   await expect(page.getByText(/فيه مورد أرخص بـ/)).toBeVisible();
   await page.getByTestId("supplier-item").first().getByRole("button", { name: "سجل الأسعار" }).click();
   await expect(page.getByTestId("price-history").locator("li")).toHaveCount(3);
@@ -41,7 +41,7 @@ test("supplier page: what he sells, compared with the cheapest, and his history"
 test("deleting a material asks first and says what goes with it", async ({ page }) => {
   await page.goto("/dev/preview/catalogue/products/MT-2026-004");
   await page.getByRole("button", { name: "حذف المادة" }).click();
-  await expect(page.getByRole("dialog").getByText(/تنحذف المادة مع ماركاتها/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(/تنحذف المادة بماركاتها/)).toBeVisible();
 });
 
 test("the materials list and the suppliers list open these pages", async ({ page }) => {
@@ -142,7 +142,7 @@ test("supplier quote: the AI's suggestions wait for the owner, then one tap conf
   const dialog = page.getByRole("dialog");
   await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
   const ai = dialog.getByTestId("quote-lines").locator("li").nth(3);
-  await expect(ai.getByText("اقتراح الذكاء الاصطناعي")).toBeVisible();
+  await expect(ai.getByText("مقترح", { exact: true })).toBeVisible();
   await expect(ai.getByRole("checkbox").first()).not.toBeChecked();
   await expect(dialog.getByRole("button", { name: "اعتماد 1 من الأسعار" })).toBeEnabled();
   await dialog.getByTestId("quote-ai-suggestions").getByRole("button", { name: "اعتماد كل الاقتراحات" }).click();
@@ -170,7 +170,7 @@ test("suppliers list: a new supplier's quote — totals after the discount, a ne
   await expect(sup.getByRole("textbox").nth(1)).toHaveValue("310000000000013");
   // his unified number and address read too (owner, Dec 2026)
   await expect(sup.getByRole("textbox").nth(2)).toHaveValue("7001234567");
-  await expect(sup.getByRole("textbox").nth(3)).toHaveValue("الرياض — حي السلي، طريق الخرج");
+  await expect(sup.getByRole("textbox").nth(3)).toHaveValue("الرياض، حي السلي، طريق الخرج");
   // every line priced from its own total with VAT: no document switch to guess
   await expect(dialog.getByText("الأسعار من إجمالي كل سطر بعد الخصم شامل الضريبة")).toBeVisible();
   const lines = dialog.getByTestId("quote-lines").locator("li");
