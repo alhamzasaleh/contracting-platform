@@ -275,7 +275,7 @@ test.describe("payroll (design preview)", () => {
   test("payroll shows expiring documents, live net pay and advances", async ({ page }) => {
     await page.goto("/dev/preview/team/payroll");
     await expect(page.getByText("وثائق تنتهي قريباً")).toBeVisible();
-    await expect(page.getByText(/منتهية من 8 يوم/)).toBeVisible();
+    await expect(page.getByText(/منتهية من 8 أيام/)).toBeVisible();
     const overtime = page.locator("tbody tr").nth(1).locator("input").first();
     await overtime.fill("100");
     await expect(page.locator("tbody tr").nth(1).getByText("3,000.00").first()).toBeVisible();

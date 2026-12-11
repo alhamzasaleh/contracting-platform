@@ -2219,7 +2219,7 @@
     "cancel": "Cancel contract",
     "acceptedTitle": "The client accepted the contract",
     "acceptedBy": "Accepted electronically by {name} on {date}",
-    "acceptedEvidence": "Device address: {ip}",
+    "acceptedEvidence": "IP address: {ip}",
     "acceptedDevice": "Device: {device}",
     "deviceUnknown": "unknown device",
     "signed": "with signature",
@@ -3772,7 +3772,7 @@
   },
   "clauses": {
     "hint": "Hide any clause, change its title and text, or add your own clauses after any clause. Tables (scope, specifications, payments) stay automatic from the quote.",
-    "placeholders": "Tap a value to insert it where the cursor is in the text you're editing; it is filled from the contract:",
+    "placeholders": "While you write a clause, the values (client name, contract value…) show below: tap one to insert it at the cursor; it is filled from the contract.",
     "ph_client": "Client name",
     "ph_contract": "Contract number",
     "ph_quote": "Quote number",

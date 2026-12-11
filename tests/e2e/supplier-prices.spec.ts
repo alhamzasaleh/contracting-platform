@@ -95,7 +95,7 @@ test("material page: the price analysis per pack (period, lowest / highest / ave
 
 test("the old-prices reminder opens the list filtered to them", async ({ page }) => {
   await page.goto("/dev/preview/catalogue/products?stale=1");
-  await expect(page.getByTestId("stale-filter")).toContainText("مواد سعرها أقدم من 90 يوم أو انتهى عرض المورد");
+  await expect(page.getByTestId("stale-filter")).toContainText("مواد سعرها أقدم من 90 يوماً أو انتهى عرض المورد");
   await page.getByRole("link", { name: "عرض كل المواد" }).click();
   await expect(page).toHaveURL(/\/catalogue\/products$/);
   await expect(page.getByTestId("stale-filter")).toHaveCount(0);

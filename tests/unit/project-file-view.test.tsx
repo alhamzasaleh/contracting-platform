@@ -330,3 +330,23 @@ describe("project file, batch 7 next step", () => {
     expect(html).toContain("+3 أيام للأعمال الإضافية");
   });
 });
+
+/** Batch 7 review (Dec 2026): the small pieces have tests too. */
+describe("project file, batch 7 review", () => {
+  it("the stage form has quick 25 / 50 / 75 / 100 and folds the earlier updates; a stage nobody can update shows them open", async () => {
+    const { ProjectView } = await import("@/components/projects/project-views");
+    const open = render(<ProjectView data={SAMPLE_PROJECT} part="execution" openStage />);
+    expect(open).toContain('data-testid="progress-quick"');
+    expect(open).toContain('data-testid="stage-history"');
+    const viewer = render(<ProjectView data={{ ...SAMPLE_PROJECT, canManage: false }} part="execution" />);
+    expect(viewer).not.toContain('data-testid="stage-history"');
+  });
+  it("the acceptance card names the device, and the costs card links the costs page next to the reward", () => {
+    const accepted = { ...SAMPLE_CONTRACT_ACCEPTED, contract: { ...SAMPLE_CONTRACT_ACCEPTED.contract, accepted_user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1" } };
+    const c = render(<ProjectFile today="2026-11-30" tab="contract" contract={contractSide(accepted)} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(c).toContain("الجهاز: iPhone · Safari");
+    expect(c).not.toContain(">Mozilla/5.0");
+    const costs = render(<ProjectFile today="2026-11-30" tab="costs" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide({ ...SAMPLE_PROJECT, canOpenCosts: true })} />);
+    expect(costs).toContain('data-testid="cost-open"');
+  });
+});

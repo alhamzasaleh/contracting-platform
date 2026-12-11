@@ -11,7 +11,9 @@ test("an unfinished stage sends a report, never a handover; at 100 % it is hande
   const report = page.getByTestId("send-report");
   await expect(report).toBeVisible();
   await expect(page.getByTestId("send-stage")).toHaveCount(0);
-  // the report the client already has is shown
+  // the report the client already has folds under the form (Sara, Dec 2026): one tap shows it
+  await expect(page.getByText("آخر تقرير وصل العميل")).toBeHidden();
+  await page.getByTestId("stage-history").first().locator("summary").click();
   await expect(page.getByText("آخر تقرير وصل العميل")).toBeVisible();
   // nothing written yet → nothing to send
   await expect(report).toBeDisabled();

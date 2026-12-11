@@ -7,7 +7,7 @@ test("contract page → each addendum's document, printable", async ({ page }) =
   await expect(link).toHaveAttribute("href", "/dev/preview/print/addenda/AD-2026-001");
   await page.goto("/dev/preview/print/addenda/AD-2026-001");
   await expect(page.getByText("ملحق أعمال إضافية", { exact: true })).toBeVisible();
-  await expect(page.getByText(/تُضاف 3 يوم/)).toBeVisible();
+  await expect(page.getByText(/تُضاف 3 أيام/)).toBeVisible();
 });
 
 test("client page → the addendum's document under the same link", async ({ page }) => {

@@ -92,6 +92,7 @@ export function ProjectFile({
     onSite,
     checkedInToday: (p?.visits ?? []).some((v) => new Date(v.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) === today),
     stageUnderWay: !!cur && cur.status !== "awaiting_client",
+    updatedToday: (cur?.updates ?? []).some((u) => new Date(u.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) === today),
     newNotes: (p?.notes ?? []).filter((n) => n.status === "new").length,
     openMaintenance: p?.openMaintenance ?? d?.openMaintenance ?? 0,
     transferWaiting: (d?.transferProofs ?? []).filter((x) => x.status === "pending").length,

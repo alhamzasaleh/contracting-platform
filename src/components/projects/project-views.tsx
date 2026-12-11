@@ -1173,8 +1173,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
               {s.is_final && progress === 100 && <FinalMeasureWarning data={data} />}
             </div>
           )}
-          {/* while the form is open, what came before folds away: the form stays one screen (Sara, Dec 2026) */}
-          <Fold folded={open} title={t("stageHistory")} count={(!locked && s.report ? 1 : 0) + s.updates.length} testId="stage-history">
+          {/* under the form (a stage the viewer can update) what came before folds away: the form stays one screen (Sara, Dec 2026) */}
+          <Fold folded={!locked} title={t("stageHistory")} count={(s.report ? 1 : 0) + s.updates.length} testId="stage-history">
           {/* what the client reads on his page now */}
           {!locked && s.report && (
             <div className="grid gap-1 rounded-2xl border border-border p-4">

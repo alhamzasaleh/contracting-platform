@@ -3,15 +3,18 @@ import { projectSide } from "../../../project-file-props";
 import { SAMPLE_PROJECT } from "../../../sample-projects";
 
 /** The field supervisor (owner, Dec 2026): execution only, no amount anywhere. */
-export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
+// ?visited=1: he checked in this morning, so the next step is updating the stage (Sara, Dec 2026)
+export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string; visited?: string }> }) {
+  const { tab, visited } = await searchParams;
+  const visits = visited ? [{ ...SAMPLE_PROJECT.visits[0], id: "v0", checked_in_at: "2026-11-30T05:40:00Z" }, ...SAMPLE_PROJECT.visits] : SAMPLE_PROJECT.visits;
   return (
-    <ProjectFile canBook={false}
+    <ProjectFile canBook={false} onSite
       base="/dev/preview"
       tab={tab ?? null}
       today="2026-11-30"
       project={projectSide({
         ...SAMPLE_PROJECT,
+        visits,
         canSeePrices: false, canSeeQuantities: true, canViewContract: false, canSeeMoney: false, cost: null, canRefund: false, canOpenClient: false, canOpenCosts: false,
         payments: [], transferWaiting: 0, surveyHref: null,
         addenda: (SAMPLE_PROJECT.addenda ?? []).map((a) => ({ ...a, total: 0, paid_amount: 0 })),

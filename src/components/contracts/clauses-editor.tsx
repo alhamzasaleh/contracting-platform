@@ -18,6 +18,8 @@ const SOURCES: Partial<Record<ClauseKey, string[]>> = {
   notices: ["s_noticesBody"], law: ["s_lawBody"], signing: ["s_signingBody"],
 };
 const LISTS: ClauseKey[] = ["first", "second"];
+/** a clause's text as saved (with its codes): the schema's limit */
+const MAX_TEXT = 4000;
 const EDITABLE = CLAUSE_KEYS.filter((k) => k !== "extra");
 
 /**
@@ -64,7 +66,9 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
     const token = `[${tags[p]}]`;
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? start;
-    const next = stored(el.value.slice(0, start) + token + el.value.slice(end)).slice(0, 4000);
+    const next = stored(el.value.slice(0, start) + token + el.value.slice(end));
+    // over the limit nothing goes in: never cut the text's end (nor a code in two)
+    if (next.length > MAX_TEXT) return;
     write(at.aim, next);
     requestAnimationFrame(() => {
       // never scroll: the text stays where the owner was writing
@@ -117,7 +121,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                     <Input value={o?.title ?? ""} placeholder={t(`s_${key}`)} maxLength={120} onChange={(e) => setOverride(key, { title: e.target.value || null })} />
                   </Field>
                   <Field id={`b-${key}`} label={tc("text")} hint={key === "scope" || key === "specs" || key === "payments" ? tc("tableStays") : undefined}>
-                    <GrowArea rows={5} value={shown(o?.body ?? defaultText(key))} data-aim={`clause:${key}`} onFocus={onAim} onChange={(e) => { const v = stored(e.target.value).slice(0, 4000); setOverride(key, { body: v === defaultText(key) ? null : v }); }} />
+                    <GrowArea rows={5} value={shown(o?.body ?? defaultText(key))} data-aim={`clause:${key}`} onFocus={onAim} onChange={(e) => { const v = stored(e.target.value); if (v.length > MAX_TEXT) return; setOverride(key, { body: v === defaultText(key) ? null : v }); }} />
                   </Field>
                   {/* the system applies the period (two working days): an own text without it may say something else */}
                   {key === "handover" && o?.body && !o.body.includes("{period}") && (
@@ -139,7 +143,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                     </IconButton>
                   </div>
                   <Input value={c.title} maxLength={120} aria-label={tc("title")} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, title: e.target.value } : x)) })} />
-                  <GrowArea rows={3} value={shown(c.body)} aria-label={tc("text")} data-aim={`custom:${c.id}`} onFocus={onAim} onChange={(e) => { const v = stored(e.target.value).slice(0, 4000); onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, body: v } : x)) }); }} />
+                  <GrowArea rows={3} value={shown(c.body)} aria-label={tc("text")} data-aim={`custom:${c.id}`} onFocus={onAim} onChange={(e) => { const v = stored(e.target.value); if (v.length > MAX_TEXT) return; onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, body: v } : x)) }); }} />
                 </div>
               ))}
             </li>
@@ -153,7 +157,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
           <Input value={draft.title} maxLength={120} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
         </Field>
         <Field id="new-body" label={tc("text")}>
-          <GrowArea rows={3} value={shown(draft.body)} data-aim="draft" onFocus={onAim} onChange={(e) => setDraft({ ...draft, body: stored(e.target.value).slice(0, 4000) })} />
+          <GrowArea rows={3} value={shown(draft.body)} data-aim="draft" onFocus={onAim} onChange={(e) => { const v = stored(e.target.value); if (v.length <= MAX_TEXT) setDraft({ ...draft, body: v }); }} />
         </Field>
         <Field id="new-after" label={tc("after")}>
           <NativeSelect value={draft.after} onChange={(e) => setDraft({ ...draft, after: e.target.value as ClauseKey })}>
@@ -210,11 +214,26 @@ function newClauseId() {
 /** A text box that grows with its text (a long clause shows whole, no inner scrolling). */
 function GrowArea(props: React.ComponentProps<typeof Textarea>) {
   const ref = React.useRef<HTMLTextAreaElement>(null);
-  React.useLayoutEffect(() => {
+  const fit = React.useCallback(() => {
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight + 2}px`;
-  }, [props.value]);
+  }, []);
+  React.useLayoutEffect(fit, [props.value, fit]);
+  // a turned iPad or a late font changes the lines: fit again when the width changes
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== width) {
+        width = el.clientWidth;
+        fit();
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit]);
   return <Textarea {...props} ref={ref} className="min-h-28 resize-none overflow-hidden" />;
 }

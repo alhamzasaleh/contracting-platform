@@ -41,6 +41,8 @@ export type FileState = {
   /** the viewer works on site (field supervisor / supervisor): only then is a visit «the next step» */
   onSite?: boolean;
   stageUnderWay?: boolean;
+  /** the stage worked on got a progress update today (Riyadh day): the day's update is done */
+  updatedToday?: boolean;
   newNotes?: number;
   openMaintenance?: number;
   transferWaiting?: number;
@@ -90,7 +92,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   const onSiteDuty = accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.stageUnderWay;
   if (onSiteDuty && s.onSite !== false && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
   // on site, once checked in: the day's work is updating the stage (Sara, Dec 2026) · from the office it's no item
-  else if (onSiteDuty && s.onSite === true && s.checkedInToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
+  else if (onSiteDuty && s.onSite === true && s.checkedInToday && !s.updatedToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
   // 1 — waiting on us
   if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
   if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });

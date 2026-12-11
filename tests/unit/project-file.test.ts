@@ -81,6 +81,11 @@ describe("«يحتاج إجراء», batch 7 (Sara)", () => {
     expect(before[0]).toBe("checkIn");
     expect(before).not.toContain("updateStage");
   });
+  it("once today's progress is recorded the item goes: a client's new note becomes the next step (bug review)", () => {
+    const keys = fileNeeds(state({ can: FIELD, onSite: true, stageUnderWay: true, checkedInToday: true, updatedToday: true, newNotes: 1 })).map((n) => n.key);
+    expect(keys).not.toContain("updateStage");
+    expect(keys[0]).toBe("notes");
+  });
   it("from the office (not on site) updating the stage is no item", () => {
     expect(fileNeeds(state({ onSite: false, stageUnderWay: true, checkedInToday: true })).map((n) => n.key)).not.toContain("updateStage");
   });
