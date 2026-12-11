@@ -350,7 +350,10 @@ export function ProjectFile({
 
       {tab === "now" && (
         <div className="grid gap-5 min-[1150px]:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
-          <section className="grid content-start gap-3 self-start rounded-3xl border border-border bg-surface p-5" data-testid="needs">
+          {/* main column: what needs action, then where the work stands (Dec 2026: the flow sits here, so a short
+              list never leaves a hole beside the summary) */}
+          <div className="grid content-start gap-5">
+          <section className="grid content-start gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="needs">
             <p className="text-[15px] font-bold">{t("needsTitle")}</p>
             {status === "cancelled" ? (
               <p className="text-[13px] text-muted-foreground">{t("cancelledNote")}</p>
@@ -384,26 +387,29 @@ export function ProjectFile({
               </ul>
             )}
           </section>
+          {p && stages.length > 0 && (
+            <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="file-flow-card">
+              <p className="text-[15px] font-bold">{t("flow_title")}</p>
+              {p && stages.length > 0 && !flow.now && handedAt && (
+                // handed over: one line instead of «الحين: لا شيء بعد» (Sara, Dec 2026)
+                <p className="font-bold text-success" data-testid="file-handed">{t("flow_handed", { date: fmt.date(handedAt) })}</p>
+              )}
+              {p && stages.length > 0 && (flow.now || !handedAt) && (
+                <ol className="grid gap-1.5" data-testid="file-flow" aria-label={t("flow_title")}>
+                  {([["flow_done", flow.done], ["flow_now", flow.now], ["flow_next", flow.next]] as const).map(([k, v]) => (
+                    <li key={k} className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">{t(k)}</span>
+                      <span className={cn("text-end font-bold", k === "flow_now" && v && "text-primary")}>{v ?? t("flow_none")}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+          </div>
           <aside className="grid content-start gap-3 self-start rounded-3xl border border-border bg-surface p-5 text-[13px]">
             <p className="text-[15px] font-bold">{t("summary")}</p>
             {d && d.canSeeMoney && <MoneySummary d={d} plain />}
-            {p && stages.length > 0 && !flow.now && handedAt && (
-              // handed over: one line instead of «الحين: لا شيء بعد» (Sara, Dec 2026)
-              <p className="flex justify-between gap-2 border-b border-border pb-3" data-testid="file-handed">
-                <span className="text-muted-foreground">{t("flow_title")}</span>
-                <span className="font-bold text-success">{t("flow_handed", { date: fmt.date(handedAt) })}</span>
-              </p>
-            )}
-            {p && stages.length > 0 && (flow.now || !handedAt) && (
-              <ol className="grid gap-1.5 border-b border-border pb-3" data-testid="file-flow" aria-label={t("flow_title")}>
-                {([["flow_done", flow.done], ["flow_now", flow.now], ["flow_next", flow.next]] as const).map(([k, v]) => (
-                  <li key={k} className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">{t(k)}</span>
-                    <span className={cn("text-end font-bold", k === "flow_now" && v && "text-primary")}>{v ?? t("flow_none")}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
             {p && (
               <p className="flex justify-between gap-2">
                 <span className="text-muted-foreground">{t("stagesDone")}</span>
