@@ -88,7 +88,7 @@ export function Topbar({ data }: { data: ShellData }) {
   };
 
   return (
-    <header className="glass sticky top-0 z-30 border-b border-border/70 pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-30 border-b border-border/70 bg-surface pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 items-center gap-2 px-4 sm:px-6">
         {/* Mobile: menu + company */}
         <Button

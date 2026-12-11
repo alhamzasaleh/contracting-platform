@@ -30,6 +30,7 @@ import type { ContractDetail, ContractDraft, ContractListItem } from "@/lib/data
 import type { ContractStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
 import { anyTeamFree, spanOf, suggestStart, type Entry, type TeamInfo } from "@/lib/schedule";
+import { deviceLabel } from "@/lib/device-label";
 import { cn, ltr } from "@/lib/utils";
 import { portalWaKey } from "@/lib/portal-flow";
 import { remainingAmount } from "@/lib/finance";
@@ -296,9 +297,12 @@ export function ContractView({
   hasTransferAccount,
   base = "",
   part = "all",
+  rewardInCosts = false,
 }: {
   /** inside the project file (owner, Dec 2026): one tab's sections, no header of its own */
   part?: "all" | "contract" | "payments";
+  /** the file's costs tab shows the partner's reward: not again on the contract tab */
+  rewardInCosts?: boolean;
   detail: ContractDetail;
   org: DocOrg & ContractOrg;
   actions?: {
@@ -477,9 +481,12 @@ export function ContractView({
           <p className="text-[12px] text-muted-foreground">
             {t("acceptedEvidence", { ip: c.accepted_ip ?? "—" })} {c.signed && `· ${t("signed")}`}
           </p>
-          <p className="truncate text-[11px] text-subtle-foreground" dir="ltr">
-            {c.accepted_user_agent}
-          </p>
+          {/* the device in words; the browser's full signature stays as the tooltip (evidence) */}
+          {c.accepted_user_agent && (
+            <p className="text-[12px] text-muted-foreground" title={c.accepted_user_agent} data-testid="accepted-device">
+              {t("acceptedDevice", { device: deviceLabel(c.accepted_user_agent) ?? t("deviceUnknown") })}
+            </p>
+          )}
         </section>
       )}
 
@@ -621,7 +628,8 @@ export function ContractView({
       /></Fold>}
       {/* with its links (partner, voucher) for whoever the contract side loads it for — costs.view, finance.view
           or marketers.manage — whatever the contract's state (bug review, Dec 2026) */}
-      {part === "contract" && reward}
+      {/* an accepted project with the costs tab shows the reward there: one place, one figure (Sara, Dec 2026) */}
+      {part === "contract" && !rewardInCosts && reward}
       {/* the quote annex: in the project file it opens from «المستندات» */}
       {part === "all" && detail.quote.view && (
         <QuoteDocument
@@ -760,7 +768,7 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
                 {lineOf(p)} · <span className="font-latin tabular-nums">{fmt.money(p.amount)}</span>
               </span>
               <span className="flex flex-wrap items-center gap-1.5">
-                {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: fmt.number(p.late_days) })}</Badge> : null}
+                {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: p.late_days })}</Badge> : null}
                 <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{tp(`pay_${p.status}` as "pay_pending")}</Badge>
               </span>
             </div>
@@ -871,7 +879,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                 <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
                   <span className="font-latin font-bold text-foreground tabular-nums">{fmt.money(p.amount)}</span>
                   <Badge tone={p.status === "paid" ? "success" : p.status === "requested" ? "warning" : "neutral"}>{tp(`pay_${p.status}` as "pay_pending")}</Badge>
-                  {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: fmt.number(p.late_days) })}</Badge> : null}
+                  {p.late_days ? <Badge tone="danger">{t("paymentLate", { days: p.late_days })}</Badge> : null}
                   {/* a signed measurement sheet changed this payment: said on its line (bug review, Dec 2026) */}
                   {!!p.adjust && <span data-testid="pay-adjusted">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
                   {money && p.paid > 0 && p.left > 0 && <span>{t("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</span>}

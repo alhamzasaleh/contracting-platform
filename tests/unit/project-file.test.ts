@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileNeeds, fileTabs, openTab, type FileState } from "@/lib/project-file";
+import { fileNeeds, fileTabs, lateRows, openTab, type FileState } from "@/lib/project-file";
 
 const OWNER = { execution: true, manageProject: true, contract: true, manageContract: true, money: true, finance: true, costs: true };
 const FIELD = { execution: true, manageProject: true, contract: false, manageContract: false, money: false, finance: false, costs: false };
@@ -38,8 +38,9 @@ describe("«يحتاج إجراء»", () => {
     // the site visit is the people on site's step (field / supervisor), never the owner's next step from the office (Sara, Dec 2026)
     expect(fileNeeds(state({ stageUnderWay: true, onSite: false })).map((i) => i.key)).not.toContain("checkIn");
   });
-  it("a late payment with a receipt waiting is one item: review the receipt", () => {
-    const keys = fileNeeds(state({ transferWaiting: 1, latePayments: { count: 1, days: 12 } })).map((i) => i.key);
+  it("a late payment with a receipt waiting is one item: review the receipt (lateRows leaves it out)", () => {
+    const late = lateRows([{ id: "p1", amount: 1000, status: "requested", late_days: 12 }], [], [{ target: "p1", status: "pending" }]);
+    const keys = fileNeeds(state({ transferWaiting: 1, latePayments: late.length ? { count: late.length, days: 12 } : undefined })).map((i) => i.key);
     expect(keys).toEqual(["transfer"]);
   });
   it("the field supervisor sees no money and no contract items", () => {
@@ -68,5 +69,40 @@ describe("«يحتاج إجراء», batch 6", () => {
   it("no approval item without approvals.decide; the field supervisor gets none of them", () => {
     expect(fileNeeds(state({ addendumToDecide: 1 })).map((n) => n.key)).not.toContain("addendumDecide");
     expect(fileNeeds(state({ can: FIELD, addendumToDecide: 1, addendumToSend: 1, sheetDraft: 1 }))).toEqual([]);
+  });
+});
+
+describe("«يحتاج إجراء», batch 7 (Sara)", () => {
+  it("on site: after the check-in, updating the stage is the next step", () => {
+    const s = state({ can: FIELD, onSite: true, stageUnderWay: true, checkedInToday: true, stageWithClient: false });
+    expect(fileNeeds(s)[0]?.key).toBe("updateStage");
+    // before the check-in the visit comes first, never both
+    const before = fileNeeds({ ...s, checkedInToday: false }).map((n) => n.key);
+    expect(before[0]).toBe("checkIn");
+    expect(before).not.toContain("updateStage");
+  });
+  it("from the office (not on site) updating the stage is no item", () => {
+    expect(fileNeeds(state({ onSite: false, stageUnderWay: true, checkedInToday: true })).map((n) => n.key)).not.toContain("updateStage");
+  });
+  it("a late payment shows even while a receipt waits for another payment", () => {
+    const keys = fileNeeds(state({ transferWaiting: 1, latePayments: { count: 1, days: 9 } })).map((n) => n.key);
+    expect(keys).toEqual(expect.arrayContaining(["transfer", "late"]));
+  });
+  it("lateRows: payments and accepted additional works, without those whose receipt waits", () => {
+    const rows = lateRows(
+      [
+        { id: "p1", amount: 1000, status: "requested", late_days: 9, paid_amount: 0 },
+        { id: "p2", amount: 500, status: "requested", late_days: 3, paid_amount: 0 },
+        { id: "p3", amount: 500, status: "requested", late_days: 0, paid_amount: 0 },
+        { id: "p4", amount: 500, status: "requested", late_days: 4, paid_amount: 500 },
+      ],
+      [
+        { id: "a1", number: "AD-2026-001", title: "x", total: 1000, status: "accepted", payment_status: "requested", paid_amount: 0, late_days: 5 },
+        { id: "a2", number: "AD-2026-002", title: "y", total: 800, status: "sent", payment_status: "pending", late_days: 5 },
+      ],
+      [{ target: "p2", status: "pending" }, { target: "p1", status: "rejected" }],
+    );
+    expect(rows.map((r) => r.id)).toEqual(["p1", "ad:a1"]);
+    expect(rows.map((r) => r.left)).toEqual([1000, 1000]);
   });
 });

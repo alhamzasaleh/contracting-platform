@@ -7,6 +7,8 @@
  * (the phones' bottom bar). A cancelled contract lists nothing.
  */
 
+import { addendumPaymentRows } from "@/lib/contracts";
+
 export type FileTab = "now" | "execution" | "payments" | "contract" | "costs" | "warranty";
 
 export type FileState = {
@@ -61,7 +63,7 @@ export type FileState = {
 };
 
 export type NeedItem = {
-  key: "checkIn" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
+  key: "checkIn" | "updateStage" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
   group: 0 | 1 | 2 | 3;
   tab: FileTab;
   /** where on the tab (an element id) */
@@ -85,7 +87,10 @@ export function fileNeeds(s: FileState): NeedItem[] {
   const items: NeedItem[] = [];
   const accepted = s.status === "accepted";
   // 0 — the site, today
-  if (accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.onSite !== false && s.stageUnderWay && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
+  const onSiteDuty = accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.stageUnderWay;
+  if (onSiteDuty && s.onSite !== false && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
+  // on site, once checked in: the day's work is updating the stage (Sara, Dec 2026) · from the office it's no item
+  else if (onSiteDuty && s.onSite === true && s.checkedInToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
   // 1 — waiting on us
   if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
   if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });
@@ -96,8 +101,8 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (accepted && s.can.manageProject && s.can.contract && (s.sheetDraft ?? 0) > 0) items.push({ key: "sheetDraft", group: 1, tab: "execution", anchor: "measurements", count: s.sheetDraft });
   if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
   if (accepted && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });
-  // 2 — money due (a payment with a receipt waiting is already the transfer item)
-  if (s.can.money && s.latePayments && s.latePayments.count > 0 && !(s.transferWaiting ?? 0)) items.push({ key: "late", group: 2, tab: "payments", anchor: "payments", count: s.latePayments.count, days: s.latePayments.days });
+  // 2 — money due (latePayments leaves out a payment whose receipt waits: that one is the transfer item)
+  if (s.can.money && s.latePayments && s.latePayments.count > 0) items.push({ key: "late", group: 2, tab: "payments", anchor: "payments", count: s.latePayments.count, days: s.latePayments.days });
   if (s.can.contract && (s.requestable ?? 0) > 0) items.push({ key: "request", group: 2, tab: "payments", anchor: "payments", count: s.requestable });
   // 3 — waiting on the client
   if (s.status === "sent" && s.can.contract) items.push({ key: "awaitContract", group: 3, tab: "contract", anchor: "client-page" });
@@ -105,6 +110,21 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (accepted && s.sheetWithClient && s.can.execution) items.push({ key: "awaitSheet", group: 3, tab: "execution", anchor: "measurements" });
   if (accepted && s.addendumWithClient && s.can.contract) items.push({ key: "awaitAddendum", group: 3, tab: "payments", anchor: "addenda" });
   return items.sort((a, b) => a.group - b.group);
+}
+
+type LateIn = { id?: string | null; amount: number; status: string; paid_amount?: number; late_days?: number | null };
+type LateAddendum = { id: string; number: string; title: string; total: number; status: string; payment_status: string; paid_amount?: number; late_days?: number | null };
+
+/**
+ * Late money for «يحتاج إجراء»: requested contract payments and accepted additional works past their day with
+ * something left, except those whose transfer receipt waits (that one is the transfer item — per payment, not
+ * «any receipt hides every late payment», Sara, Dec 2026).
+ */
+export function lateRows(payments: readonly LateIn[], addenda: readonly LateAddendum[], proofs: readonly { target: string; status: string }[]) {
+  const waiting = new Set(proofs.filter((x) => x.status === "pending").map((x) => x.target));
+  return [...payments, ...addendumPaymentRows(addenda)]
+    .map((x) => ({ ...x, left: x.status === "paid" ? 0 : Math.max(0, Math.round((x.amount - (x.paid_amount ?? 0)) * 100) / 100) }))
+    .filter((x) => x.status === "requested" && (x.late_days ?? 0) > 0 && x.left > 0 && !(x.id && waiting.has(x.id)));
 }
 
 /** ?tab= / #anchor → the tab to open (a tab the viewer doesn't have falls back to «now»). */

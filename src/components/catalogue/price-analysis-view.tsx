@@ -95,7 +95,7 @@ export function PackPriceAnalysis({ history, current, vatRegistered, today: toda
       )}
       {cheapest.length > 0 && (
         <p className="text-[13px]">
-          {t("cheapestMost", { name: supplierName(cheapest[0].supplier), days: fmt.number(cheapest[0].days) })}
+          {t("cheapestMost", { name: supplierName(cheapest[0].supplier), days: cheapest[0].days })}
         </p>
       )}
       {season && (season.cheaper.length > 0 || season.dearer.length > 0) && (

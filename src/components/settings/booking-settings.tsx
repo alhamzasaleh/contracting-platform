@@ -154,7 +154,7 @@ export function BookingSettingsForm({
               <NativeSelect value={String(v.days_ahead)} disabled={!canEdit} onChange={(e) => set({ days_ahead: Number(e.target.value) })}>
                 {[7, 14, 30, 60, 90].map((n) => (
                   <option key={n} value={n}>
-                    {t("daysN", { n: fmt.number(n) })}
+                    {t("daysN", { n })}
                   </option>
                 ))}
               </NativeSelect>

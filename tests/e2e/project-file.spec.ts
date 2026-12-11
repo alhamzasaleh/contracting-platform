@@ -73,18 +73,31 @@ test("a handed-over project says when it was handed over", async ({ page }) => {
 });
 
 /** Batch 6 (Sara, Dec 2026). */
-test("a clause value is named in Arabic and goes in at the cursor", async ({ page }) => {
+test("a clause value is an Arabic tag, put in at the cursor from a bar under the text, the page never moves", async ({ page }) => {
   await page.goto("/dev/preview/projects/file-sent?tab=contract");
   await page.getByTestId("edit-clauses").click();
   const dialog = page.getByRole("dialog");
-  const values = dialog.getByTestId("clause-values");
-  await expect(values.getByRole("button", { name: "اسم العميل" })).toBeDisabled();
-  const body = dialog.locator("textarea").last();
+  // no values until a text is being written
+  await expect(dialog.getByTestId("clause-values")).toHaveCount(0);
+  // a standard clause shows its values as tags, never {code}
+  await dialog.getByRole("button", { name: /الضمان/ }).first().click();
+  const warranty = dialog.locator('textarea[data-aim="clause:warranty"]');
+  await expect(warranty).toHaveValue(/\[أشهر الضمان\]/);
+  await expect(warranty).not.toHaveValue(/\{[a-z]+\}/);
+  const body = dialog.locator('textarea[data-aim="draft"]');
   await body.fill("يلتزم الطرف الثاني .");
   await body.focus();
   await body.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(18, 18));
-  await values.getByRole("button", { name: "اسم العميل" }).click();
-  await expect(body).toHaveValue("يلتزم الطرف الثاني{client} .");
+  const bar = dialog.getByTestId("clause-values-bar");
+  await expect(bar).toBeVisible();
+  const scroller = dialog.locator("[data-dialog-scroll]");
+  const before = await scroller.evaluate((el) => el.scrollTop);
+  await bar.getByRole("button", { name: "اسم العميل" }).click();
+  await expect(body).toHaveValue("يلتزم الطرف الثاني[اسم العميل] .");
+  expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - before)).toBeLessThanOrEqual(2);
+  // the bar sits at the dialog's bottom, inside the screen
+  const box = (await bar.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   // the close button is a finger's size
   const close = dialog.getByRole("button", { name: "إغلاق" });
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);

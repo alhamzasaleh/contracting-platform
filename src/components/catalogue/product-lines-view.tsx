@@ -538,7 +538,7 @@ export function ProductLinesView({
     <div className="grid gap-5">
       {stale && (
         <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[14px]" data-testid="stale-filter">
-          <span>{tCat("staleHint", { days: fmt.number(stale.days) })}</span>
+          <span>{tCat("staleHint", { days: stale.days })}</span>
           <Link href={`${base}/catalogue/products`} className="text-[13px] font-bold text-primary hover:underline">
             {tCat("showAllMaterials")}
           </Link>

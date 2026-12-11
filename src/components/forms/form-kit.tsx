@@ -122,7 +122,7 @@ export function FormDialog({
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
-          <DialogBody className="grid min-h-0 flex-1 gap-5 overflow-y-auto">{children}</DialogBody>
+          <DialogBody className="scroll-fade grid min-h-0 flex-1 gap-5 overflow-y-auto">{children}</DialogBody>
           <DialogFooter className="items-center">
             {footerExtra && <div className="me-auto">{footerExtra}</div>}
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>

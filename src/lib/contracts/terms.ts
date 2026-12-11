@@ -28,6 +28,19 @@ export type ContractTermsConfig = z.infer<typeof termsSchema>;
 export type CustomClause = z.infer<typeof customClauseSchema>;
 
 /** Replace {placeholders} with the contract's values (unknown ones stay as typed). */
+/**
+ * The clause editor shows each value as an Arabic tag «[أشهر الضمان]», never its code {warranty} (Sara, Dec 2026);
+ * what is saved keeps the codes, so contracts, templates and fillPlaceholders are unchanged. A code without a tag
+ * stays as it is; a tag edited into something else is plain text.
+ */
+export function clauseShown(stored: string, tags: Partial<Record<string, string>>): string {
+  return stored.replace(/\{([a-z]+)\}/g, (m, k: string) => (tags[k] ? `[${tags[k]}]` : m));
+}
+export function clauseStored(shown: string, tags: Partial<Record<string, string>>): string {
+  const byTag = new Map(Object.entries(tags).filter(([, v]) => v).map(([k, v]) => [v as string, k]));
+  return shown.replace(/\[([^\[\]]+)\]/g, (m, label: string) => (byTag.has(label) ? `{${byTag.get(label)}}` : m));
+}
+
 export function fillPlaceholders(body: string, values: Partial<Record<(typeof PLACEHOLDERS)[number], string>>): string {
   return body.replace(/\{([a-z]+)\}/g, (m, k: string) => (k in values && values[k as keyof typeof values] != null ? String(values[k as keyof typeof values]) : m));
 }

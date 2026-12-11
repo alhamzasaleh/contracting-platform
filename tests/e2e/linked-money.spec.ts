@@ -9,7 +9,7 @@ test("contract page: every payment's state, what's received and left, request an
   await expect(card.locator(":scope > ul > li")).toHaveCount(6);
   await expect(card.getByText(/AD-2026-001/)).toBeVisible();
   await expect(card.getByText(/المقبوض .* · المتبقي/)).toBeVisible();
-  await expect(card.getByText(/انقبض .* · باقي/).first()).toBeVisible();
+  await expect(card.getByText(/المقبوض .* · الباقي/).first()).toBeVisible();
   await expect(card.getByText(/متأخرة 9 يوم/)).toBeVisible();
   // the state in words (never a missing translation key)
   await expect(card.getByText("مطلوبة", { exact: true }).first()).toBeVisible();

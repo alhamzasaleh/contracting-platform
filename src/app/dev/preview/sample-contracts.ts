@@ -25,7 +25,8 @@ export const SAMPLE_CONTRACT: ContractDetail = {
   payments: SAMPLE_PAYMENTS,
   link: { active: true, expires_at: "2027-07-10T00:00:00Z", last_opened_at: "2026-11-22T18:00:00Z", open_count: 3, first_seen_at: "2026-11-21T09:15:00Z" },
   materialCost: 7200,
-  reward: { id: "k3", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 2300, status: "paid", voucher: "PV-2026-001", canOpenPartners: true, canOpenVoucher: true },
+  // the same reward as the project card (SAMPLE_PROJECT.cost.reward): expected until the contract is fully paid
+  reward: { id: "k1", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 920, status: "expected", voucher: null, canOpenPartners: true, canOpenVoucher: true },
   canManage: true,
   canPurchase: true,
   canSeePurchases: true,

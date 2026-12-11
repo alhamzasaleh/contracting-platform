@@ -21,7 +21,7 @@ import { waHref } from "@/lib/whatsapp-link";
 import { ltr } from "@/lib/utils";
 import { stageFlow, workingStage, overallProgress } from "@/lib/execution";
 import { moneySummary } from "@/lib/contracts";
-import { fileNeeds, fileTabs, openTab, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
+import { fileNeeds, fileTabs, lateRows, openTab, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
 import { cn } from "@/lib/utils";
 
 type ContractProps = React.ComponentProps<typeof ContractView>;
@@ -81,7 +81,7 @@ export function ProjectFile({
   const cur = workingStage(stages);
   const progress = overallProgress(stages);
 
-  const late = (d?.payments ?? []).filter((x) => x.status === "requested" && (x.late_days ?? 0) > 0);
+  const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? []);
   const state: FileState = {
     status, handedOver,
     can: {
@@ -129,7 +129,7 @@ export function ProjectFile({
   const [openStage, setOpenStage] = React.useState(false);
   const stageOpened = React.useCallback(() => setOpenStage(false), []);
   // on a phone the tabs may not all fit: the side with more fades out (Sara, Dec 2026)
-  const strip = React.useRef<HTMLElement>(null);
+  const strip = React.useRef<HTMLDivElement>(null);
   const more = useMoreSides(strip);
   const [anchor, setAnchor] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -156,9 +156,9 @@ export function ProjectFile({
   const needNote = (k: NeedItem["key"]): string | null => {
     const withClient = stages.find((s) => s.status === "awaiting_client");
     switch (k) {
-      case "checkIn": return cur ? t("ctx_stage", { name: cur.name }) : null;
+      case "checkIn": case "updateStage": return cur ? t("ctx_stage", { name: cur.name }) : null;
       case "awaitStage": return withClient ? t("ctx_stage", { name: withClient.name }) : null;
-      case "late": return money ? t("ctx_left", { amount: fmt.money(leftOf(late)) }) : null;
+      case "late": return money ? t("ctx_left", { amount: fmt.money(late.reduce((s, x) => s + x.left, 0)) }) : null;
       case "request": return money ? t("ctx_amount", { amount: fmt.money(leftOf((d?.payments ?? []).filter((x) => x.requestable))) }) : null;
       case "transfer": return money ? t("ctx_amount", { amount: fmt.money((d?.transferProofs ?? []).filter((x) => x.status === "pending").reduce((s, x) => s + x.amount, 0)) }) : null;
       case "awaitAddendum": {
@@ -196,7 +196,7 @@ export function ProjectFile({
   return (
     <div data-project-file className="grid gap-5 pb-24 md:pb-0 [&>*]:min-w-0 [&_[id]]:scroll-mt-32" data-testid="project-file">
       {/* header: where it stands, one next step, documents and the rest */}
-      <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5">
+      <section className="grid gap-3 rounded-3xl border border-border bg-surface p-4 sm:gap-4 sm:p-5" data-testid="file-header">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="grid gap-1">
             <p className="flex flex-wrap items-center gap-2">
@@ -279,10 +279,11 @@ export function ProjectFile({
         )}
         {p?.dates && (
           // the dates that matter now: start + delivery while under way; handed over + warranty end after
-          <dl className="grid grid-cols-2 gap-3 text-[13px]">
+          // under 400 px only the date that decides (delivery / warranty end): the header stays half a screen (Sara, Dec 2026)
+          <dl className="grid grid-cols-2 gap-3 text-[13px] max-[399px]:grid-cols-1" data-testid="file-dates">
             {final?.confirmed_at ? (
               <>
-                <div>
+                <div className="max-[399px]:hidden">
                   <dt className="text-muted-foreground">{t("handedOverOn")}</dt>
                   <dd className="font-bold">{fmt.date(final.confirmed_at)}</dd>
                 </div>
@@ -293,7 +294,7 @@ export function ProjectFile({
               </>
             ) : (
               <>
-                <div>
+                <div className="max-[399px]:hidden">
                   <dt className="text-muted-foreground">{tpr("startDate")}</dt>
                   <dd className="font-bold">{fmt.date(p.dates.start)}</dd>
                 </div>
@@ -301,7 +302,7 @@ export function ProjectFile({
                   <dt className="text-muted-foreground">{tpr("deliveryDate")}</dt>
                   <dd className="font-bold">
                     {fmt.date(p.dates.delivery)}
-                    {p.dates.extraDays > 0 && <span className="ms-1 font-normal text-muted-foreground">({tpr("plusAddenda", { n: p.dates.extraDays })})</span>}
+                    {p.dates.extraDays > 0 && <span className="block text-[12px] font-normal text-muted-foreground" data-testid="file-extra-days">{tpr("plusAddenda", { n: p.dates.extraDays })}</span>}
                   </dd>
                 </div>
               </>
@@ -312,7 +313,9 @@ export function ProjectFile({
 
       {/* tabs */}
       {tabs.length > 1 && (
-        <nav ref={strip} style={fadeMask(more)} data-more={[more.start && "start", more.end && "end"].filter(Boolean).join(" ") || undefined} role="tablist" aria-label={t("tabs")} className="scrollbar-none sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-background/95 px-4 backdrop-blur sm:mx-0 sm:px-0 print:static">
+        // the strip is solid; only the tabs fade at a side holding more, never what scrolls under it (Sara, Dec 2026)
+        <nav className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 border-b border-border bg-background px-4 sm:mx-0 sm:px-0 print:static">
+         <div ref={strip} style={fadeMask(more)} data-more={[more.start && "start", more.end && "end"].filter(Boolean).join(" ") || undefined} role="tablist" aria-label={t("tabs")} className="scrollbar-none flex gap-1 overflow-x-auto">
           {tabs.map((k) => {
             const count = k === "now" ? needs.length : 0;
             return (
@@ -336,6 +339,7 @@ export function ProjectFile({
               </button>
             );
           })}
+         </div>
         </nav>
       )}
 
@@ -423,7 +427,7 @@ export function ProjectFile({
       )}
       {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openStage={openStage} onStageOpened={stageOpened} />}
       {tab === "payments" && d?.canSeeMoney && <MoneySummary d={d} />}
-      {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} />}
+      {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} rewardInCosts={tabs.includes("costs") && !!p?.cost?.reward} />}
       {tab === "costs" && project && <ProjectView {...project} part="costs" base={base} />}
       {tab === "warranty" && p && (
         <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="warranty-tab">
@@ -456,8 +460,8 @@ export function ProjectFile({
         </section>
       )}
 
-      {/* phones: the next step stays under the thumb (on «الآن»; the other tabs carry their own) */}
-      {tab === "now" && nextButton("lg") && (
+      {/* phones: the next step stays under the thumb on every tab, as the header keeps it from md (Sara, Dec 2026) */}
+      {nextButton("lg") && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:hidden print:hidden" data-testid="next-bar">
           {nextButton("lg")}
         </div>

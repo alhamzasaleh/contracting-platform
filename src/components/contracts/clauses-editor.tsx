@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { CLAUSE_KEYS, PLACEHOLDERS, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
+import { CLAUSE_KEYS, PLACEHOLDERS, clauseShown, clauseStored, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/icon-action";
 
@@ -30,6 +30,10 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
   const [open, setOpen] = React.useState<ClauseKey | null>(null);
   const [draft, setDraft] = React.useState({ title: "", body: "", after: "second" as ClauseKey });
   const overrides = value.overrides ?? {};
+  // values are shown as Arabic tags «[أشهر الضمان]», saved as their codes {warranty} (Sara, Dec 2026)
+  const tags = Object.fromEntries(PLACEHOLDERS.map((p) => [p, tc(`tag_${p}`)]));
+  const shown = (s: string) => clauseShown(s, tags);
+  const stored = (s: string) => clauseStored(s, tags);
   // the text field last used: a value chip goes in at its cursor (Sara, Dec 2026)
   // which text it is, not a saved setter: the write uses this render's state (a title typed since stays)
   type Aim = { kind: "clause"; key: ClauseKey } | { kind: "custom"; id: string } | { kind: "draft" };
@@ -57,13 +61,14 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
       return;
     }
     const { el } = at;
-    const token = `{${p}}`;
+    const token = `[${tags[p]}]`;
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? start;
-    const next = (el.value.slice(0, start) + token + el.value.slice(end)).slice(0, 4000);
+    const next = stored(el.value.slice(0, start) + token + el.value.slice(end)).slice(0, 4000);
     write(at.aim, next);
     requestAnimationFrame(() => {
-      el.focus();
+      // never scroll: the text stays where the owner was writing
+      el.focus({ preventScroll: true });
       el.setSelectionRange(start + token.length, start + token.length);
     });
   };
@@ -87,24 +92,6 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
         <p>
           {tc("hint")} {tc("placeholders")}
         </p>
-        {/* a wrapping list of chips: each puts its value where the cursor is in the text being edited */}
-        <ul className="flex flex-wrap gap-1.5" data-testid="clause-values">
-          {PLACEHOLDERS.map((p) => (
-            <li key={p}>
-              <button
-                type="button"
-                disabled={!hasTarget}
-                title={hasTarget ? `{${p}}` : tc("phPick")}
-                // keep the text field's cursor: the chip never takes the focus
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => insert(p)}
-                className="min-h-9 rounded-full border border-border bg-surface px-3 text-[13px] text-foreground transition-colors hover:border-primary/40 disabled:opacity-50 pointer-coarse:min-h-11"
-              >
-                {tc(`ph_${p}`)}
-              </button>
-            </li>
-          ))}
-        </ul>
         {!hasTarget && <p className="text-[12px]">{tc("phPick")}</p>}
       </div>
       <ol className="grid gap-2">
@@ -130,11 +117,11 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                     <Input value={o?.title ?? ""} placeholder={t(`s_${key}`)} maxLength={120} onChange={(e) => setOverride(key, { title: e.target.value || null })} />
                   </Field>
                   <Field id={`b-${key}`} label={tc("text")} hint={key === "scope" || key === "specs" || key === "payments" ? tc("tableStays") : undefined}>
-                    <Textarea rows={5} maxLength={4000} value={o?.body ?? defaultText(key)} data-aim={`clause:${key}`} onFocus={onAim} onChange={(e) => setOverride(key, { body: e.target.value === defaultText(key) ? null : e.target.value })} />
+                    <GrowArea rows={5} value={shown(o?.body ?? defaultText(key))} data-aim={`clause:${key}`} onFocus={onAim} onChange={(e) => { const v = stored(e.target.value).slice(0, 4000); setOverride(key, { body: v === defaultText(key) ? null : v }); }} />
                   </Field>
                   {/* the system applies the period (two working days): an own text without it may say something else */}
                   {key === "handover" && o?.body && !o.body.includes("{period}") && (
-                    <p className="rounded-2xl bg-warning-soft px-3 py-2 text-[12px]">{t("handoverNoPeriod", { period: "{period}" })}</p>
+                    <p className="rounded-2xl bg-warning-soft px-3 py-2 text-[12px]">{t("handoverNoPeriod", { period: `[${tags.period}]` })}</p>
                   )}
                   {changed && (
                     <Button type="button" size="sm" variant="secondary" className="justify-self-start" onClick={() => setOverride(key, { title: null, body: null })}>
@@ -152,7 +139,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
                     </IconButton>
                   </div>
                   <Input value={c.title} maxLength={120} aria-label={tc("title")} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, title: e.target.value } : x)) })} />
-                  <Textarea rows={3} maxLength={4000} value={c.body} aria-label={tc("text")} data-aim={`custom:${c.id}`} onFocus={onAim} onChange={(e) => onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, body: e.target.value } : x)) })} />
+                  <GrowArea rows={3} value={shown(c.body)} aria-label={tc("text")} data-aim={`custom:${c.id}`} onFocus={onAim} onChange={(e) => { const v = stored(e.target.value).slice(0, 4000); onChange({ ...value, custom: custom.map((x) => (x.id === c.id ? { ...x, body: v } : x)) }); }} />
                 </div>
               ))}
             </li>
@@ -166,7 +153,7 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
           <Input value={draft.title} maxLength={120} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
         </Field>
         <Field id="new-body" label={tc("text")}>
-          <Textarea rows={3} maxLength={4000} value={draft.body} data-aim="draft" onFocus={onAim} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+          <GrowArea rows={3} value={shown(draft.body)} data-aim="draft" onFocus={onAim} onChange={(e) => setDraft({ ...draft, body: stored(e.target.value).slice(0, 4000) })} />
         </Field>
         <Field id="new-after" label={tc("after")}>
           <NativeSelect value={draft.after} onChange={(e) => setDraft({ ...draft, after: e.target.value as ClauseKey })}>
@@ -180,13 +167,54 @@ export function ClausesEditor({ value, onChange }: { value: ContractTermsConfig;
           className="justify-self-start"
           disabled={!draft.title.trim() || !draft.body.trim() || custom.length >= 30}
           onClick={() => {
-            onChange({ ...value, custom: [...custom, { id: `c-${Date.now().toString(36)}`, title: draft.title.trim(), body: draft.body.trim(), after: draft.after }] });
+            onChange({ ...value, custom: [...custom, { id: newClauseId(), title: draft.title.trim(), body: draft.body.trim(), after: draft.after }] });
             setDraft({ title: "", body: "", after: draft.after });
           }}
         >
           <Plus /> {tc("add")}
         </Button>
       </div>
+
+      {/* the values stay under the thumb while a text is being written: each goes in at its cursor, the page never moves */}
+      {hasTarget && (
+        <div className="sticky bottom-0 z-10 -mx-1 grid gap-1.5 border-t border-border bg-surface px-1 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]" data-testid="clause-values-bar">
+          <p className="text-[12px] text-muted-foreground">{tc("valuesBar")}</p>
+          <ul className="scrollbar-none flex gap-1.5 overflow-x-auto" data-testid="clause-values">
+            {PLACEHOLDERS.map((p) => (
+              <li key={p} className="shrink-0">
+                <button
+                  type="button"
+                  title={tc(`ph_${p}`)}
+                  // keep the text field's cursor: the chip never takes the focus
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => insert(p)}
+                  className="min-h-11 rounded-full border border-border bg-surface px-3 text-[13px] whitespace-nowrap text-foreground transition-colors hover:border-primary/40"
+                >
+                  {tags[p]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
+}
+
+/** A new own clause's id (outside render). */
+function newClauseId() {
+  return `c-${Date.now().toString(36)}`;
+}
+
+/** A text box that grows with its text (a long clause shows whole, no inner scrolling). */
+function GrowArea(props: React.ComponentProps<typeof Textarea>) {
+  const ref = React.useRef<HTMLTextAreaElement>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [props.value]);
+  return <Textarea {...props} ref={ref} className="min-h-28 resize-none overflow-hidden" />;
 }

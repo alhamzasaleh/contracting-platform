@@ -282,6 +282,25 @@
     animation: var(--animate-shimmer);
   }
 
+  /* a scrolling box says there is more above / below: a soft shadow at that edge, gone at the end (Sara, Dec 2026) */
+  .scroll-fade {
+    --fade-bg: var(--surface);
+    --fade-shadow: rgb(0 0 0 / 0.14);
+    background:
+      linear-gradient(var(--fade-bg) 30%, transparent) center top,
+      linear-gradient(transparent, var(--fade-bg) 70%) center bottom,
+      radial-gradient(farthest-side at 50% 0, var(--fade-shadow), transparent) center top,
+      radial-gradient(farthest-side at 50% 100%, var(--fade-shadow), transparent) center bottom;
+    background-repeat: no-repeat;
+    background-size: 100% 2.5rem, 100% 2.5rem, 100% 0.75rem, 100% 0.75rem;
+    background-attachment: local, local, scroll, scroll;
+  }
+  /* on the dark side menu: a light edge says more items are below «الإعدادات» (Sara, Dec 2026) */
+  .scroll-fade-ink {
+    --fade-bg: var(--ink);
+    --fade-shadow: rgb(255 255 255 / 0.22);
+  }
+
   .glass {
     background: color-mix(in oklch, var(--surface) 78%, transparent);
     backdrop-filter: saturate(1.6) blur(14px);
@@ -458,5 +477,14 @@ html.site-motion [data-reveal]:not([data-shown]) {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
+  }
+}
+
+/* map zoom buttons a finger's size on touch screens (Sara, Dec 2026) */
+@media (pointer: coarse) {
+  .leaflet-container.leaflet-touch .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
   }
 }

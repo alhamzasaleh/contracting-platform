@@ -42,7 +42,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative flex min-h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1 text-center text-sm leading-tight font-medium transition-colors sm:min-w-20 sm:whitespace-nowrap sm:px-3 [&_svg]:size-4",
+              "relative flex min-h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1 pointer-coarse:min-h-11 text-center text-sm leading-tight font-medium transition-colors sm:min-w-20 sm:whitespace-nowrap sm:px-3 [&_svg]:size-4",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

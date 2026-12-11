@@ -201,7 +201,7 @@ export function SiteMap({
             disabled={l === "light" && vectorDown}
             title={l === "light" && vectorDown ? t("layerLightDown") : undefined}
             onClick={() => setBg(l)}
-            className={cn("min-h-8 px-3 disabled:opacity-50", shownLayer(bg, vectorDown) === l ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-sunken")}
+            className={cn("min-h-8 px-3 pointer-coarse:min-h-11 disabled:opacity-50", shownLayer(bg, vectorDown) === l ? "bg-foreground text-background" : "text-foreground hover:bg-surface-sunken")}
           >
             {l === "map" ? t("layerMap") : l === "light" ? t("layerLight") : t("layerSatellite")}
           </button>

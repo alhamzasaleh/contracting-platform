@@ -718,7 +718,8 @@ function ProjectCostCard({ data, base }: { data: ProjectDetail; base: string }) 
   const { fmt } = useFormatter();
   const cost = data.cost!;
   return (
-    <CostCard href={data.canOpenCosts ? `${base}/purchases/costs` : null}>
+    // with the partner's reward the card isn't one link (its partner / voucher links stay): the costs page gets its own
+    <CostCard href={data.canOpenCosts && !cost.reward ? `${base}/purchases/costs` : null}>
       <span className="flex items-center gap-2 text-[15px] font-bold">
         <Wallet className="size-4" /> {t("costTitle")}
       </span>
@@ -749,7 +750,10 @@ function ProjectCostCard({ data, base }: { data: ProjectDetail; base: string }) 
         <span className="font-latin font-bold tabular-nums">{fmt.money(cost.actual)}</span>
       </span>
       {cost.revenue != null && <ProfitLine revenue={cost.revenue} actual={cost.actual} labourHidden={cost.labourHidden} running={!data.stages.some((s) => s.is_final && s.status === "confirmed")} />}
-      {cost.reward && <RewardLine reward={cost.reward} base={base} noLinks={data.canOpenCosts} />}
+      {cost.reward && <RewardLine reward={cost.reward} base={base} />}
+      {cost.reward && data.canOpenCosts && (
+        <Link href={`${base}/purchases/costs`} className="justify-self-start py-2 text-primary hover:underline" data-testid="cost-open">{t("costsOpen")}</Link>
+      )}
     </CostCard>
   );
 }
@@ -1042,6 +1046,24 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                 {/* a stage with the client is complete: its progress stays 100 % (the database refuses less) */}
                 <input type="range" min={0} max={100} step={5} value={progress} disabled={sentToClient} onChange={(e) => setProgress(Number(e.target.value))} className="h-8 accent-[var(--primary)]" />
               </label>
+              {/* one tap with a thumb on site: the usual steps (Sara, Dec 2026) */}
+              <div className="grid grid-cols-4 gap-2" data-testid="progress-quick">
+                {[25, 50, 75, 100].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    disabled={sentToClient}
+                    aria-pressed={progress === v}
+                    onClick={() => setProgress(v)}
+                    className={cn(
+                      "min-h-11 rounded-xl border text-[14px] font-latin font-bold tabular-nums transition-colors disabled:opacity-50",
+                      progress === v ? "border-foreground bg-foreground text-background" : "border-border bg-surface hover:border-primary/40",
+                    )}
+                  >
+                    {v}%
+                  </button>
+                ))}
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="secondary" loading={uploading} onClick={() => camera.current?.click()}>
                   <Camera /> {t("addPhotos")}
@@ -1062,7 +1084,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                   </span>
                 ))}
               </div>
-              <label className="flex items-center justify-between gap-3 text-[13px]">
+              {/* the whole line switches it: a finger's size (Sara, Dec 2026) */}
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[13px]">
                 <span>{t("visibleToClient")}</span>
                 <Switch checked={visible} onCheckedChange={setVisible} aria-label={t("visibleToClient")} />
               </label>
@@ -1150,6 +1173,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
               {s.is_final && progress === 100 && <FinalMeasureWarning data={data} />}
             </div>
           )}
+          {/* while the form is open, what came before folds away: the form stays one screen (Sara, Dec 2026) */}
+          <Fold folded={open} title={t("stageHistory")} count={(!locked && s.report ? 1 : 0) + s.updates.length} testId="stage-history">
           {/* what the client reads on his page now */}
           {!locked && s.report && (
             <div className="grid gap-1 rounded-2xl border border-border p-4">
@@ -1185,6 +1210,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
               ))}
             </ul>
           )}
+          </Fold>
         </div>
       )}
     </article>

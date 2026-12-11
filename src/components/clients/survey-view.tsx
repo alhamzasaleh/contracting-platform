@@ -277,15 +277,20 @@ export function SurveyView({
               />
             )}
           </div>
-          <Segmented
-            name={t("mode")}
-            value={mode}
-            onChange={(m) => (setMode(m), setDirty(true))}
-            options={[
-              { value: "rooms", label: t("modeRooms") },
-              { value: "total", label: t("modeTotal") },
-            ]}
-          />
+          {/* the choice says what it chooses; each half wide enough for its words on a phone (Sara, Dec 2026) */}
+          <div className="grid gap-1.5" data-testid="survey-mode">
+            <span className="text-[13px] font-semibold">{t("mode")}</span>
+            <Segmented
+              name={t("mode")}
+              value={mode}
+              onChange={(m) => (setMode(m), setDirty(true))}
+              className="w-full sm:w-auto [&_button]:whitespace-nowrap"
+              options={[
+                { value: "rooms", label: t("modeRooms") },
+                { value: "total", label: t("modeTotal") },
+              ]}
+            />
+          </div>
         </div>
         <div className="field-row grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(11rem,14rem)_minmax(9rem,11rem)]">
           <Field id="sv-title" label={t("title")} optional={tc("optional")} className="sm:col-span-2 xl:col-span-1">

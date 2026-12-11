@@ -87,7 +87,7 @@ export function Sidebar({ data }: { data: ShellData }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-[256px] shrink-0 flex-col bg-ink text-ink-foreground lg:flex">
       <SidebarBrand data={data} />
-      <div className="scrollbar-none flex-1 overflow-y-auto px-3 pt-4 pb-4">
+      <div className="scroll-fade scroll-fade-ink scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-4">
         <SidebarNav data={data} />
       </div>
       <SidebarUser data={data} roleLabel={t(data.role)} />

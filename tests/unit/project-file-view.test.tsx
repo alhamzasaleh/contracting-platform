@@ -271,11 +271,30 @@ describe("project file, batch 6 costs and sample", () => {
 });
 
 describe("project file, batch 6 bug review", () => {
-  it("an accepted contract's reward stays on the contract tab with its partner / voucher links", () => {
-    const html = render(<ProjectFile today="2026-11-30" tab="contract" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+  it("without the costs tab, an accepted contract's reward stays on the contract tab with its partner / voucher links", () => {
+    const paid = { ...SAMPLE_PROJECT.cost!.reward!, status: "paid" as const, voucher: "PV-2026-001" };
+    const html = render(<ProjectFile today="2026-11-30" tab="contract" contract={contractSide({ ...SAMPLE_CONTRACT_ACCEPTED, reward: paid })} project={projectSide({ ...SAMPLE_PROJECT, cost: null })} />);
     const i = html.indexOf('data-testid="contract-reward"');
     expect(i).toBeGreaterThan(-1);
     expect(html.slice(i, html.indexOf("</section>", i))).toContain("/print/payment-vouchers/PV-2026-001");
+  });
+});
+
+/** Batch 7 (Sara, Dec 2026): the reward in one place, the same figure. */
+describe("project file, batch 7 reward", () => {
+  it("an accepted project with the costs tab shows the reward there only, with its links", () => {
+    const paid = { ...SAMPLE_PROJECT.cost!.reward!, status: "paid" as const, voucher: "PV-2026-001" };
+    const props = { contract: contractSide({ ...SAMPLE_CONTRACT_ACCEPTED, reward: paid }), project: projectSide({ ...SAMPLE_PROJECT, cost: { ...SAMPLE_PROJECT.cost!, reward: paid } }) };
+    expect(render(<ProjectFile today="2026-11-30" tab="contract" {...props} />)).not.toContain('data-testid="reward-line"');
+    const costs = render(<ProjectFile today="2026-11-30" tab="costs" {...props} />);
+    expect(costs.match(/data-testid="reward-line"/g)?.length).toBe(1);
+    expect(costs).toContain("/print/payment-vouchers/PV-2026-001");
+    expect(costs).toContain("/partners?k=");
+  });
+  it("the preview's contract and project tell the same reward; a contract not yet accepted has no paid one", () => {
+    expect(SAMPLE_CONTRACT_ACCEPTED.reward?.amount).toBe(SAMPLE_PROJECT.cost!.reward!.amount);
+    expect(SAMPLE_CONTRACT.reward?.status ?? "expected").toBe("expected");
+    expect(SAMPLE_CONTRACT.reward?.voucher ?? null).toBeNull();
   });
 });
 
@@ -285,5 +304,29 @@ describe("project file, batch 6 integration review", () => {
     const html = render(<ProjectFile today="2026-11-30" onSite={false} tab="execution" project={projectSide(quiet)} />);
     const ids = [...html.matchAll(/<(?:button|a)[^>]*class="[^"]*bg-primary [^"]*"[^>]*>/g)].map((m) => m[0].match(/data-testid="([^"]+)"/)?.[1]);
     expect(new Set(ids).size, ids.join(", ")).toBeLessThanOrEqual(1);
+  });
+});
+
+/** Batch 7 (Sara, Dec 2026): the next step under the thumb on every tab, one clay action per screen. */
+describe("project file, batch 7 next step", () => {
+  it("the phones' bar carries the next step on every tab, never only on «الآن»", () => {
+    for (const tab of ["now", "execution", "payments", "contract", "costs"]) {
+      const html = render(<ProjectFile today="2026-11-30" tab={tab} contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+      expect(html, tab).toContain('data-testid="next-bar"');
+      const ids = [...html.matchAll(/<(?:button|a)[^>]*class="[^"]*bg-primary [^"]*"[^>]*>/g)].map((m) => m[0].match(/data-testid="([^"]+)"/)?.[1]);
+      expect(new Set(ids).size, `${tab}: ${ids.join(", ")}`).toBeLessThanOrEqual(1);
+    }
+  });
+  it("on site, after the check-in, the bar says «تحديث المرحلة»", () => {
+    const visited = { ...SAMPLE_PROJECT, visits: [{ ...SAMPLE_PROJECT.visits[0], checked_in_at: "2026-11-30T06:00:00Z" }] };
+    expect(render(<ProjectFile today="2026-11-30" project={projectSide(visited)} />)).toContain('data-testid="need-updateStage"');
+    const html = render(<ProjectFile today="2026-11-30" tab="execution" project={projectSide(visited)} />);
+    const bar = html.slice(html.indexOf('data-testid="next-bar"'));
+    expect(bar).toContain("تحديث المرحلة");
+  });
+  it("the delivery's extra days sit on their own line under the date", () => {
+    const html = render(<ProjectFile today="2026-11-30" project={projectSide({ ...SAMPLE_PROJECT, dates: { ...SAMPLE_PROJECT.dates!, extraDays: 3 } })} />);
+    expect(html).toContain('data-testid="file-extra-days"');
+    expect(html).toContain("+3 أيام للأعمال الإضافية");
   });
 });
