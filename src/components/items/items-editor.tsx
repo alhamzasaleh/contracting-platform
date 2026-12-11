@@ -187,8 +187,9 @@ export function ItemsEditorView({
                 const p = o.lines[i];
                 return (
                   <li key={r.key} className={cn("grid gap-2 rounded-xl border p-3", r.unclear ? "border-warning" : "border-border")} data-testid="items-line">
-                    <div className="field-row grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr]">
-                      <Field id={`${r.key}-n`} label={t("name")} className="col-span-2 sm:col-span-1">
+                    {/* the name on its own line; model and brand side by side from 400 px (a model like DS-2CD2087G2-LU is read whole) */}
+                    <div className="field-row grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+                      <Field id={`${r.key}-n`} label={t("name")} className="col-span-full">
                         <Input id={`${r.key}-n`} value={r.name} onChange={(e) => patch(r.key, { name: e.target.value, itemId: null })} />
                       </Field>
                       <Field id={`${r.key}-m`} label={t("model")}>
