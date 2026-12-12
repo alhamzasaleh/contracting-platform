@@ -60,7 +60,9 @@ export function SectionTabs({ tabs, basePath = "", activeHref }: { tabs: Section
         <nav className="scrollbar-none mb-6 flex max-w-full gap-1 self-start overflow-x-auto rounded-xl border border-border bg-surface-sunken p-1 sm:inline-flex" data-testid="section-subtabs">
           {sub.map((s, i) => {
             // a page under the tab that none of its pages names (a service's own page) → its first page
-            const active = opens(s, rel) || (i === 0 && !sub.some((o) => opens(o, rel)));
+            // a page reached through `match` that isn't one of the row (actual consumption before it is listed) lights none
+            const listedElsewhere = (open?.match ?? []).some((m) => !m.endsWith("/") && (rel === m || rel.startsWith(`${m}/`)));
+            const active = opens(s, rel) || (i === 0 && !listedElsewhere && !sub.some((o) => opens(o, rel)));
             return (
               <Link
                 key={s.href}

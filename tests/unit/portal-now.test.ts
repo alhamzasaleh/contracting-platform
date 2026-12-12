@@ -29,6 +29,10 @@ describe("portalNow", () => {
     expect(portalNow({ ...all, stages: [], measurements: [], addenda: [] })).toEqual({ key: "pay", href: "#bank", amount: 6500, more: 1 });
     expect(portalNow({ ...all, stages: [], measurements: [], addenda: [], bankDue: [] })).toEqual({ key: "maintenance", href: "#warranty" });
   });
+  it("a sheet waiting comes before the final handover it blocks", () => {
+    const d = { ...base, measurements: [{ status: "sent", number: "MS-2026-003" }], stages: [stage(1, "confirmed"), stage(2, "awaiting_client", "التسليم", true)] };
+    expect(portalNow(d)).toEqual({ key: "measure", href: "#sheet-MS-2026-003", more: 1 });
+  });
   it("options not picked yet: choose first, then sign", () => {
     expect(portalNow({ ...base, status: "sent", accepted: false, optionsOpen: true })).toEqual({ key: "choose", href: "#options-title" });
     expect(portalNow({ ...base, status: "sent", accepted: false, optionsOpen: false })).toEqual({ key: "sign", href: "#accept" });

@@ -133,7 +133,8 @@ export const SEARCH_PAGES: SearchPage[] = [
 /** The quick search's pages inside sections, plus the settings pages, that the member may open. */
 export function searchPages(permissions: readonly string[]): { key: string; href: string; icon: LucideIcon; settings?: true }[] {
   const own = SEARCH_PAGES.filter((p) => p.all.every((q) => permissions.includes(q)));
-  const settings = SETTINGS_NAV.filter((i) => !i.permission || permissions.includes(i.permission)).map((i) => ({ key: i.key, href: i.href, icon: i.icon, settings: true as const }));
+  // «الشركة» is /settings itself, already in the search as «الإعدادات»
+  const settings = SETTINGS_NAV.filter((i) => i.key !== "company" && (!i.permission || permissions.includes(i.permission))).map((i) => ({ key: i.key, href: i.href, icon: i.icon, settings: true as const }));
   return [...own, ...settings];
 }
 

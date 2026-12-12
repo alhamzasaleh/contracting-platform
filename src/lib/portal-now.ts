@@ -47,8 +47,12 @@ export function portalNow(d: PortalNowInput): PortalNow {
   if (act) {
     const todo: PortalNow[] = [];
     const confirm = stages.find((s) => s.status === "awaiting_client" && !clientConfirmsAfter(stages, s));
+    const sheets: PortalNow[] = d.measurements.filter((x) => x.status === "sent").map((m) => ({ key: "measure", href: m.number ? `#sheet-${m.number}` : "#measurements" }));
+    // the final handover is refused while a sheet waits for him (portal_confirm_stage): the sheet first
+    const sheetFirst = !!confirm?.is_final && sheets.length > 0;
+    if (sheetFirst) todo.push(...sheets);
     if (confirm) todo.push({ key: "confirm", href: `#stage-${confirm.id}`, stage: confirm.name });
-    for (const m of d.measurements.filter((x) => x.status === "sent")) todo.push({ key: "measure", href: m.number ? `#sheet-${m.number}` : "#measurements" });
+    if (!sheetFirst) todo.push(...sheets);
     d.addenda.filter((a) => a.status === "sent").forEach(() => todo.push({ key: "addendum", href: "#addenda" }));
     const sent = new Set(d.proofTargets ?? []);
     const due = d.bankDue.filter((x) => !x.target || !sent.has(x.target)).reduce((s, x) => s + x.amount, 0);
