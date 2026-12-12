@@ -2837,7 +2837,6 @@
     "plusAddenda": "+{n, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يوماً} other {# يوم}} للأعمال الإضافية",
     "warrantyEnd": "نهاية الضمان",
     "warrantyAfterHandover": "{n, plural, zero {# شهر} one {شهر واحد} two {شهرين} few {# أشهر} many {# شهراً} other {# شهر}} من التسليم النهائي",
-    "noWarranty": "بدون ضمان",
     "costTitle": "التكلفة",
     "costsOpen": "تفاصيل تكاليف المشاريع",
     "costEstimated": "التقديرية",
@@ -2960,8 +2959,7 @@
     "costPartSubs": "مقاولو الباطن",
     "costPartLabour": "عمالة فريقنا",
     "costPartMaintenance": "صيانة الضمان (على حسابنا)",
-    "costPartRewards": "مكافأة شريك النجاح",
-    "warrantyLabel": "الضمان"
+    "costPartRewards": "مكافأة شريك النجاح"
   },
   "addenda": {
     "estimate": "التكلفة التقديرية",

@@ -190,3 +190,10 @@ test("phones: reading a confirmed stage keeps the next step under the thumb (bug
   await expect(page.getByTestId("stage-card").first()).toBeVisible();
   await expect(bar).toBeVisible();
 });
+
+test("a project past its delivery says how late in the header (batch 9)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/file?late=1");
+  await expect(page.getByTestId("file-late")).toHaveText("متأخر 3 أيام");
+  await page.goto("/dev/preview/projects/file");
+  await expect(page.getByTestId("file-late")).toHaveCount(0);
+});

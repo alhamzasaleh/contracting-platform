@@ -10,7 +10,8 @@ const SAMPLE_PROJECT = sameMoney(BASE, ACC);
 const ACCEPTED = ACC;
 
 /** A running project, seen by the owner: every tab. */
-export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
-  return <ProjectFile onSite={false} base="/dev/preview" tab={tab ?? null} today="2026-11-30" contract={contractSide(ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />;
+export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string; late?: string }> }) {
+  const { tab, late } = await searchParams;
+  // ?late=1: the same project three days past its delivery (8 Dec) · shows «متأخر» in the header
+  return <ProjectFile onSite={false} base="/dev/preview" tab={tab ?? null} today={late ? "2026-12-11" : "2026-11-30"} contract={contractSide(ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />;
 }

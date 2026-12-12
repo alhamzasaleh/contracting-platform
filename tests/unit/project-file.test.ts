@@ -157,3 +157,19 @@ describe("batch 9: header dates follow the contract", () => {
     expect(headerDates({ handedOver: false, warranty: true })).toEqual(["start", "delivery"]);
   });
 });
+
+describe("batch 9 review: a late payment keeps its «مستحق» group, shown before remarks", () => {
+  it("late is group 2 yet comes before the client's notes", () => {
+    const items = fileNeeds(state({ stageUnderWay: true, newNotes: 2, latePayments: { count: 1, days: 9 } }));
+    expect(items.find((i) => i.key === "late")?.group).toBe(2);
+    expect(items.map((i) => i.key).indexOf("late")).toBeLessThan(items.map((i) => i.key).indexOf("notes"));
+  });
+  it("deliveryLate says late exactly when projectLate does", async () => {
+    const { projectLate } = await import("@/lib/geo");
+    for (const today of ["2026-12-07", "2026-12-08", "2026-12-09"]) {
+      const late = deliveryLate({ delivery: "2026-12-08", today, handedOver: false, status: "accepted" }) > 0;
+      expect(late).toBe(projectLate({ done: false, start: "2026-11-21", days: 14, extraDays: 3, today }));
+    }
+  });
+});
+

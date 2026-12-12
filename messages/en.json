@@ -2837,7 +2837,6 @@
     "plusAddenda": "+{n, plural, one {# day} other {# days}} for additional works",
     "warrantyEnd": "Warranty ends",
     "warrantyAfterHandover": "{n, plural, one {# month} other {# months}} after final handover",
-    "noWarranty": "No warranty",
     "costTitle": "Cost",
     "costsOpen": "Project costs in detail",
     "costEstimated": "Estimated",
@@ -2960,8 +2959,7 @@
     "costPartSubs": "Subcontractors",
     "costPartLabour": "In-house labour",
     "costPartMaintenance": "Warranty maintenance (our cost)",
-    "costPartRewards": "Success partner reward",
-    "warrantyLabel": "Warranty"
+    "costPartRewards": "Success partner reward"
   },
   "addenda": {
     "estimate": "Estimated cost",

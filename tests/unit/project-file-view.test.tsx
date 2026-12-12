@@ -445,3 +445,11 @@ describe("batch 9 review: the link box's WhatsApp is outline inside the file", (
     expect(line).toMatch(/variant=\{part === "all" \? "primary" : "secondary"\}/);
   });
 });
+
+describe("batch 9 review: the side menu's close button keeps the dark menu's ground", () => {
+  it("only centred dialogs give the close button a light chip", async () => {
+    const src = (await import("node:fs")).readFileSync("src/components/ui/dialog.tsx", "utf8");
+    expect(src).toMatch(/!side && "border border-border bg-surface/);
+  });
+});
+

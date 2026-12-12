@@ -97,9 +97,9 @@ export function fileNeeds(s: FileState): NeedItem[] {
   else if (onSiteDuty && s.onSite === true && s.checkedInToday && !s.updatedToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
   // 1 — waiting on us
   if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
-  // money arrived or late comes before ordinary remarks (Sara, Dec 2026)
+  // money arrived or late comes before ordinary remarks (Sara, Dec 2026): late keeps its «مستحق» group, sorted first
   if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
-  if (s.can.money && s.latePayments && s.latePayments.count > 0) items.push({ key: "late", group: 1, tab: "payments", anchor: "client-messages", count: s.latePayments.count, days: s.latePayments.days });
+  if (s.can.money && s.latePayments && s.latePayments.count > 0) items.push({ key: "late", group: 2, tab: "payments", anchor: "client-messages", count: s.latePayments.count, days: s.latePayments.days });
   if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });
   if (accepted && s.can.manageProject && s.can.contract && s.sheetObjected) items.push({ key: "sheetObjected", group: 1, tab: "execution", anchor: "measurements" });
   // their buttons inside the tabs are outline (one clay button per screen): so they must be here (review, Dec 2026)
@@ -107,7 +107,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (accepted && s.can.contract && s.can.manageContract && (s.addendumToSend ?? 0) > 0) items.push({ key: "addendumSend", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToSend });
   if (accepted && s.can.manageProject && s.can.contract && (s.sheetDraft ?? 0) > 0) items.push({ key: "sheetDraft", group: 1, tab: "execution", anchor: "measurements", count: s.sheetDraft });
   if (accepted && s.warranty !== false && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });
-  // 2 — money to ask for (late payments sit in group 1 above; a payment whose receipt waits is the transfer item)
+  // 2 — money due (late payments are listed above, before remarks; a payment whose receipt waits is the transfer item)
   if (s.can.contract && (s.requestable ?? 0) > 0) items.push({ key: "request", group: 2, tab: "payments", anchor: "payments", count: s.requestable });
   // 3 — waiting on the client
   // the reminder is the client-page card's WhatsApp: only who can send the link (integration review, Dec 2026)
@@ -115,7 +115,8 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (accepted && s.stageWithClient && s.can.execution) items.push({ key: "awaitStage", group: 3, tab: "execution" });
   if (accepted && s.sheetWithClient && s.can.execution) items.push({ key: "awaitSheet", group: 3, tab: "execution", anchor: "measurements" });
   if (accepted && s.addendumWithClient && s.can.contract) items.push({ key: "awaitAddendum", group: 3, tab: "payments", anchor: "addenda" });
-  return items.sort((a, b) => a.group - b.group);
+  const rank = (i: NeedItem) => (i.key === "late" ? 1 : i.group);
+  return items.sort((a, b) => rank(a) - rank(b));
 }
 
 type LateIn = { id?: string | null; amount: number; status: string; paid_amount?: number; late_days?: number | null };
@@ -169,7 +170,8 @@ export const showsQuantities = (service: string, canSee: boolean) => canSee && s
 
 /** Days a running project is past its delivery day (0 when not late, handed over or not yet accepted). */
 export function deliveryLate(p: { delivery: string; today: string; handedOver: boolean; status: string }): number {
-  if (p.status !== "accepted" || p.handedOver || p.delivery >= p.today) return 0;
+  // the same rule as the projects list and map (projectLate): late once the delivery day has passed
+  if (p.status !== "accepted" || p.handedOver || !(p.delivery < p.today)) return 0;
   return Math.round((Date.parse(`${p.today}T00:00:00Z`) - Date.parse(`${p.delivery}T00:00:00Z`)) / 86_400_000);
 }
 
