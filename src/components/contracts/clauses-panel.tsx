@@ -73,7 +73,8 @@ export function ClausesPanel({
               <Pencil /> {t("editClauses")}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-3xl">
+          {/* «حفظ» stays at hand on a phone: the footer is pinned, the values bar sits above it (Sara, Dec 2026) */}
+          <DialogContent className="max-w-3xl [--clause-footer:4.75rem]">
             <DialogHeader>
               <DialogTitle>{t("contractTitle")}</DialogTitle>
               <DialogDescription>{t("contractHint")}</DialogDescription>
@@ -81,7 +82,7 @@ export function ClausesPanel({
             <DialogBody>
               <ClausesEditor value={terms} onChange={setTerms} warranty={mode === "contract" ? warranty : undefined} />
             </DialogBody>
-            <DialogFooter className="flex flex-wrap gap-2">
+            <DialogFooter className="sticky bottom-0 z-20 flex flex-row flex-wrap gap-2 bg-surface" data-testid="clauses-footer">
               {saveButton}
               {fromTemplate}
             </DialogFooter>
@@ -90,7 +91,7 @@ export function ClausesPanel({
       </section>
     );
   return (
-    <Card>
+    <Card className="[--clause-footer:4.25rem]">
       <CardHeader>
         <CardTitle>{mode === "template" ? t("pageTitle") : t("contractTitle")}</CardTitle>
         <CardDescription>{mode === "template" ? t("pageHint") : t("contractHint")}</CardDescription>
@@ -98,7 +99,7 @@ export function ClausesPanel({
       <CardContent>
         <ClausesEditor value={terms} onChange={setTerms} warranty={mode === "contract" ? warranty : undefined} />
       </CardContent>
-      <CardFooter className="flex flex-wrap gap-2">
+      <CardFooter className="sticky bottom-0 z-20 flex flex-wrap gap-2 bg-surface" data-testid="clauses-footer">
         {saveButton}
         {fromTemplate}
       </CardFooter>

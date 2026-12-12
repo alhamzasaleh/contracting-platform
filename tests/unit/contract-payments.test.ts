@@ -17,11 +17,34 @@ describe("contract payments card", () => {
     expect(r.rows.map((x) => [x.seq, x.paid, x.left, x.canRecord, x.canRequest])).toEqual([
       [1, 10000, 0, false, false],
       [2, 3000, 5000, true, false],
-      [3, 0, 12000, true, true],
+      // the second isn't paid yet: the third waits (payments are recorded in order)
+      [3, 0, 12000, false, true],
     ]);
     expect(r.totals).toEqual({ amount: 30000, paid: 13000, left: 17000 });
     // a draft / sent contract: nothing to record or request yet
     expect(contractPaymentRows([P({ status: "pending", requestable: true })], { accepted: false }).rows[0]).toMatchObject({ canRecord: false, canRequest: false });
+  });
+  it("payments are recorded in order: only the first schedule payment with something left; settlements and additional works aside", () => {
+    const r = contractPaymentRows(
+      [
+        P({ seq: 1, id: "a", status: "requested", amount: 3000, paid_amount: 1000 }),
+        P({ seq: 2, id: "b", status: "pending", amount: 3000 }),
+        P({ seq: 3, id: "c", status: "pending", amount: 0 }),
+        P({ seq: 4, id: "d", kind: "measurement", status: "requested", amount: 500 }),
+        P({ seq: 1000, id: "ad:x", status: "requested", amount: 800, kind: undefined }),
+      ],
+      { accepted: true },
+    );
+    expect(r.rows.map((x) => [x.id, x.canRecord, x.waitsFor])).toEqual([
+      ["a", true, null],
+      ["b", false, 1],
+      ["c", false, null],
+      ["d", true, null],
+      ["ad:x", true, null],
+    ]);
+    // the first paid in full → the second opens
+    const r2 = contractPaymentRows([P({ seq: 1, id: "a", status: "paid", amount: 3000, paid_amount: 3000 }), P({ seq: 2, id: "b", status: "pending", amount: 3000 })], { accepted: true });
+    expect(r2.rows[1]).toMatchObject({ canRecord: true, waitsFor: null });
   });
   it("a settlement payment shows only when it carries an amount; a payment reduced to nothing by a measurement sheet is settled", () => {
     const r = contractPaymentRows(

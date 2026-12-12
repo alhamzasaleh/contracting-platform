@@ -22,7 +22,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
-import { addendumPaymentRows, capPercent, labelForEvent, portalHeadline, contractPaymentRows, firstPaymentWarning, hasWarranty, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
+import { addendumPaymentRows, capPercent, defaultStageSchedule, orderStageRows, portalHeadline, contractPaymentRows, firstPaymentWarning, hasWarranty, lastValidDay, percentSum, portalLinkState, scheduleAmounts, type DueEvent } from "@/lib/contracts";
 import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
 import { TransferProofs, type TransferProofActions } from "@/components/finance/transfer-proofs";
 import { proofsFor } from "@/lib/transfers";
@@ -43,7 +43,6 @@ import { ContractTerms, usePaymentDue, type ContractOrg } from "./contract-terms
 import { waProjectName } from "@/lib/project-label";
 
 const TONE: Record<ContractStatus, "neutral" | "primary" | "success" | "danger"> = { draft: "neutral", sent: "primary", accepted: "success", cancelled: "danger" };
-const EVENTS: DueEvent[] = ["signing", "material_supply", "board_closing", "primer_done", "handover", "custom"];
 
 export function ContractsView({ contracts, base = "" }: { contracts: ContractListItem[]; base?: string }) {
   const t = useTranslations("contract");
@@ -91,6 +90,7 @@ export function ContractEditor({
   const t = useTranslations("contract");
   const tp = useTranslations("pricing");
   const tq = useTranslations("quotes");
+  const tinv = useTranslations("invoice");
   const ts = useTranslations("schedule");
   const { fmt } = useFormatter();
   const router = useRouter();
@@ -100,9 +100,24 @@ export function ContractEditor({
   const [days, setDays] = React.useState(draft.contract?.duration_days ?? draft.suggestedDays);
   const [warranty, setWarranty] = React.useState(draft.contract?.warranty_months ?? draft.defaultWarranty);
   const [notes, setNotes] = React.useState(draft.contract?.notes ?? "");
-  const [rows, setRows] = React.useState<Row[]>(
-    draft.payments.length ? draft.payments : draft.stages.map((e) => ({ label: t(`event_${e}`), percent: null, due_event: e })),
+  // each payment falls due on signing or on one of the service's stages (owner, Dec 2026)
+  const [rows, setRowsRaw] = React.useState<Row[]>(() =>
+    draft.payments.length
+      ? draft.payments
+      : defaultStageSchedule(draft.stages).map((r) => ({ ...r, percent: null, label: r.due_event === "signing" ? t("event_signing") : r.label })),
   );
+  // stage payments stay in the stages' order (the database refuses another)
+  const setRows = (f: (r: Row[]) => Row[]) => setRowsRaw((r) => orderStageRows(f(r), draft.stages));
+  const stageNames = draft.stages.map((s) => s.name);
+  const whenOf = (r: Row) => (r.due_event === "stage" ? `stage:${r.label}` : r.due_event);
+  const setWhen = (i: number, value: string) =>
+    setRow(i, value.startsWith("stage:") ? { due_event: "stage", label: value.slice(6) } : { due_event: value as DueEvent, label: rows[i].due_event === "stage" ? t(`event_${value}` as "event_signing") : rows[i].label });
+  // a new payment: the next stage no payment is on yet
+  const nextStage = () => {
+    const used = new Set(rows.filter((r) => r.due_event === "stage").map((r) => r.label));
+    const last = Math.max(-1, ...rows.filter((r) => r.due_event === "stage").map((r) => stageNames.indexOf(r.label)));
+    return stageNames.find((n, k) => k > last && !used.has(n)) ?? stageNames.find((n) => !used.has(n)) ?? null;
+  };
   const percents = rows.map((r) => r.percent ?? 0);
   const sum = percentSum(percents);
   const amounts = scheduleAmounts(draft.quote.total, percents);
@@ -193,6 +208,7 @@ export function ContractEditor({
             {rows.map((r, i) => (
               // narrow card: the payment's name (delete at the end of its label), then "when" + %; wide card: all in one row
               <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,6.5rem)] items-end gap-2 rounded-2xl bg-surface-sunken/50 p-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_6.5rem]">
+                {/* a stage payment is named by its stage; signing (and an older contract's own events) keep a name */}
                 <Field
                   id={`pl-${i}`}
                   label={t("payment")}
@@ -203,15 +219,23 @@ export function ContractEditor({
                     </Button>
                   }
                 >
-                  <Input value={r.label} onChange={(e) => setRow(i, { label: e.target.value })} />
+                  {r.due_event === "stage" ? (
+                    <p className="flex min-h-10 items-center text-[14px] font-medium" data-testid="pay-stage-name">{tinv("itemPaymentNo", { n: i + 1 })}</p>
+                  ) : (
+                    <Input value={r.label} onChange={(e) => setRow(i, { label: e.target.value })} />
+                  )}
                 </Field>
                 <Field id={`pe-${i}`} label={t("when")} className="col-span-2 @2xl:col-span-1">
-                  <NativeSelect value={r.due_event} onChange={(e) => setRow(i, { due_event: e.target.value as DueEvent, label: labelForEvent(r.label, r.due_event, e.target.value, (x) => t(`event_${x}` as "event_signing")) })}>
-                    {EVENTS.map((e) => (
-                      <option key={e} value={e}>
-                        {t(`event_${e}`)}
+                  <NativeSelect value={whenOf(r)} onChange={(e) => setWhen(i, e.target.value)} data-testid="pay-when">
+                    <option value="signing">{t("due_signing")}</option>
+                    {draft.stages.map((s) => (
+                      <option key={s.name} value={`stage:${s.name}`} disabled={rows.some((x, j) => j !== i && x.due_event === "stage" && x.label === s.name)}>
+                        {t("whenStage", { stage: s.name })}
                       </option>
                     ))}
+                    {/* an older contract's own event, or a stage the service no longer has */}
+                    {r.due_event !== "signing" && r.due_event !== "stage" && <option value={r.due_event}>{r.due_event === "custom" ? t("event_custom") : t(`due_${r.due_event}` as "due_signing")}</option>}
+                    {r.due_event === "stage" && !stageNames.includes(r.label) && <option value={whenOf(r)}>{t("stageGone")}</option>}
                   </NativeSelect>
                 </Field>
                 <Field id={`pp-${i}`} label={t("percent")}>
@@ -223,7 +247,7 @@ export function ContractEditor({
             ))}
           </ul>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setRows((x) => [...x, { label: "", percent: null, due_event: "custom" }])}>
+            <Button variant="ghost" size="sm" disabled={!nextStage()} onClick={() => { const s = nextStage(); if (s) setRows((x) => [...x, { label: s, percent: null, due_event: "stage" }]); }}>
               <Plus /> {t("addPayment")}
             </Button>
             {remaining > 0 && (
@@ -299,7 +323,10 @@ export function ContractView({
   base = "",
   part = "all",
   rewardInCosts = false,
+  onReviewOpen,
 }: {
+  /** the project file: a transfer receipt open for review (its bottom bar then steps aside — Sara, Dec 2026) */
+  onReviewOpen?: (open: boolean) => void;
   /** inside the project file (owner, Dec 2026): one tab's sections, no header of its own */
   part?: "all" | "contract" | "payments";
   /** the file's costs tab shows the partner's reward: not again on the contract tab */
@@ -599,7 +626,7 @@ export function ContractView({
 
       {show("payments") && (
         <>
-          <ContractPayments summary={part === "all"} detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
+          <ContractPayments summary={part === "all"} onReviewOpen={onReviewOpen} detail={detail} request={requestPayment} record={recordPayment} recordProof={recordProof} transfer={transferActions} orgName={org.name} />
           {/* a work order takes no additional works: more items are a new quote */}
           {detail.contract.service !== "items" && <AddendaSection detail={detail} actions={addendaActions} recordProof={recordProof} base={base} payInList={part === "payments"} />}
           {c.status === "accepted" && <MeasurementSummary detail={detail} base={base} refund={refundMeasurement} inFile={part === "payments" && !!detail.canSeeMoney} />}
@@ -733,7 +760,7 @@ type RecordInput = { payment_id: string; paid_on: string; amount: number; method
  * left (finance.view), «طلب الدفعة» for one no stage will request (quotes.manage / finance.manage)
  * and «تسجيل استلام» (finance.manage) — the same rules as /reports.
  */
-function ContractPayments({ summary = true, detail, request, record, recordProof, transfer, orgName }: { summary?: boolean; detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; recordProof?: (fd: FormData) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
+function ContractPayments({ summary = true, onReviewOpen, detail, request, record, recordProof, transfer, orgName }: { summary?: boolean; onReviewOpen?: (open: boolean) => void; detail: ContractDetail; request?: (i: { payment_id: string }) => Promise<ActionResult>; record?: (i: RecordInput) => Promise<ActionResult>; recordProof?: (fd: FormData) => Promise<ActionResult>; transfer?: TransferProofActions; orgName: string }) {
   const t = useTranslations("contract");
   const tf = useTranslations("finance");
   const tp = useTranslations("projects");
@@ -765,7 +792,7 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
       {summary && head.changed && <p className="text-[13px]" data-testid="value-now">{t("valueNow", { v: fmt.money(head.value), agreed: fmt.money(head.original) })}</p>}
       {summary && rows.some((p) => p.canRequest) && <p className="text-[12px] text-muted-foreground">{t("requestHint")}</p>}
       {!summary ? (
-        <CompactPayments rows={rows} detail={detail} lineOf={lineOf} pending={pending} onRequest={(id) => run(request && (() => request({ payment_id: id })))} onRecord={(p) => setPaying(p)} transfer={transfer} orgName={orgName} />
+        <CompactPayments rows={rows} detail={detail} lineOf={lineOf} pending={pending} onRequest={(id) => run(request && (() => request({ payment_id: id })))} onRecord={(p) => setPaying(p)} transfer={transfer} orgName={orgName} onReviewOpen={onReviewOpen} />
       ) : (
       <ul className="grid gap-2">
         {rows.map((p) => (
@@ -833,7 +860,8 @@ function ContractPayments({ summary = true, detail, request, record, recordProof
  * not asked yet but due → «طلب الدفعة». Recording one not asked for yet stays in the row's «⋯». One clay button
  * on the whole list: the first row that needs something.
  */
-function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, transfer, orgName }: {
+function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, transfer, orgName, onReviewOpen }: {
+  onReviewOpen?: (open: boolean) => void;
   rows: ReturnType<typeof contractPaymentRows>["rows"];
   detail: ContractDetail;
   lineOf: (p: { label: string; kind?: string; due_event?: string | null }) => string;
@@ -856,6 +884,11 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
     p.kind === "measurement" || p.seq >= 1000 ? lineOf(p) : `${tinv("itemPaymentNo", { n: p.seq })} · ${dueOf(p).dueText ?? p.label}`;
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState<number | null>(null);
+  // a receipt open under its payment: the file's bottom bar («مراجعة الإيصال») needn't repeat it
+  React.useEffect(() => {
+    onReviewOpen?.(open !== null);
+  }, [open, onReviewOpen]);
+  React.useEffect(() => () => onReviewOpen?.(false), [onReviewOpen]);
   const c = detail.contract;
   const money = !!detail.canSeeMoney;
   const finance = !!detail.canFinance;
@@ -890,6 +923,8 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                   {/* a signed measurement sheet changed this payment: said on its line (bug review, Dec 2026) */}
                   {!!p.adjust && <span data-testid="pay-adjusted">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
                   {money && p.paid > 0 && p.left > 0 && <span>{t("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</span>}
+                  {/* asked for, but an earlier payment is still unpaid: recorded after it (owner, Dec 2026) */}
+                  {finance && p.waitsFor && p.status === "requested" ? <span data-testid="pay-waits">{tf("waitsForPayment", { n: p.waitsFor })}</span> : null}
                 </span>
               </span>
               <span className="flex items-center gap-1.5">

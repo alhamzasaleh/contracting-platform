@@ -76,3 +76,11 @@ export function deemedAt(stage: { id: string; status: string; is_final: boolean;
   if (stage.status !== "awaiting_client" || stage.is_final || !stage.deemed_at || stageRemarked(stage, notes)) return null;
   return stage.deemed_at;
 }
+
+/**
+ * Stages go to the client in order (owner, Dec 2026 — the database refuses it too: `earlier stage open`):
+ * the first earlier stage not yet sent to him nor received, or null when this one may be handed over.
+ */
+export function stageWaitsFor<S extends { seq: number; status: string }>(stages: readonly S[], stage: { seq: number }): S | null {
+  return [...stages].sort((a, b) => a.seq - b.seq).find((x) => x.seq < stage.seq && x.status !== "awaiting_client" && x.status !== "confirmed") ?? null;
+}

@@ -40,7 +40,7 @@ const paymentsSchema = z
       .object({
         label: z.string().trim().min(1).max(120),
         percent: z.number().gt(0).max(100),
-        due_event: z.enum(["signing", "material_supply", "board_closing", "primer_done", "handover", "custom"]),
+        due_event: z.enum(["signing", "material_supply", "board_closing", "primer_done", "handover", "custom", "stage"]),
       })
       .strict(),
   )

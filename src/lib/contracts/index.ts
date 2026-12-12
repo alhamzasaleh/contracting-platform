@@ -4,7 +4,7 @@
  */
 import type { ServiceKind } from "@/lib/pricing";
 
-export type DueEvent = "signing" | "material_supply" | "board_closing" | "primer_done" | "handover" | "custom";
+export type DueEvent = "signing" | "material_supply" | "board_closing" | "primer_done" | "handover" | "custom" | "stage";
 export type PaymentDraft = { label: string; percent: number; due_event: DueEvent };
 
 const DUE_EVENTS: readonly string[] = ["signing", "material_supply", "board_closing", "primer_done", "handover"];
@@ -39,13 +39,43 @@ export const isEventName = (label: string, e: string) => (EVENT_NAMES[e] ?? []).
 export function paymentDue(
   p: { label: string; due_event?: string | null },
   eventName: (e: string) => string,
+  /** «عند استلام مرحلة «…»» for a payment linked to a stage (its label is the stage's name) */
+  stageDue: (stage: string) => string = (s) => s,
 ): { name: string | null; event: DueEvent | null; text: string | null } {
   const label = p.label.trim();
+  if (p.due_event === "stage") return { name: null, event: null, text: label ? stageDue(label) : null };
   if (p.due_event && DUE_EVENTS.includes(p.due_event)) {
     const repeats = label === eventName(p.due_event).trim() || isEventName(label, p.due_event);
     return { name: label && !repeats ? label : null, event: p.due_event as DueEvent, text: null };
   }
   return { name: null, event: null, text: label || null };
+}
+
+/**
+ * The new contract's default schedule (owner, Dec 2026 — «التوقيع + مراحل الخدمة»): on signing, then
+ * each stage of the service that used to carry a payment (boards / primer) and the last stage
+ * (the final handover). A stage payment's label is the stage's name. The owner enters the percentages.
+ */
+export function defaultStageSchedule(stages: readonly { name: string; event: string | null }[]): PaymentDraft[] {
+  const rows: PaymentDraft[] = [{ label: "signing", percent: 0, due_event: "signing" }];
+  stages.forEach((s, i) => {
+    if (s.event || i === stages.length - 1) rows.push({ label: s.name, percent: 0, due_event: "stage" });
+  });
+  return rows;
+}
+
+/**
+ * Stage payments are kept in the stages' order (the database refuses another: payments are recorded in
+ * order): the places held by stage payments take them sorted by stage; other payments stay put.
+ */
+export function orderStageRows<R extends { label: string; due_event: string }>(rows: readonly R[], stages: readonly { name: string }[]): R[] {
+  const at = (r: R) => {
+    const i = stages.findIndex((s) => s.name === r.label.trim());
+    return i < 0 ? stages.length : i;
+  };
+  const sorted = rows.filter((r) => r.due_event === "stage").sort((a, b) => at(a) - at(b));
+  let k = 0;
+  return rows.map((r) => (r.due_event === "stage" ? sorted[k++] : r));
 }
 
 /** Default stages (A.6 for gypsum); the owner enters the percentages. */
@@ -148,7 +178,7 @@ export function portalLinkState(status: string, warrantyEnd: string | null, toda
  * a locked contract, the 100 % rule, an unissued quote, or any other invalid schedule.
  * null = not a schedule problem (the caller's generic handling decides).
  */
-export function scheduleSaveError(error: { code?: string; message?: string } | null | undefined): "contractLocked" | "paymentsSum" | "quoteNotIssued" | "needsApproval" | "scheduleInvalid" | null {
+export function scheduleSaveError(error: { code?: string; message?: string } | null | undefined): "contractLocked" | "paymentsSum" | "quoteNotIssued" | "needsApproval" | "scheduleInvalid" | "scheduleStage" | null {
   if (!error) return null;
   const m = error.message ?? "";
   if (/contract is locked/.test(m)) return "contractLocked";
@@ -156,6 +186,7 @@ export function scheduleSaveError(error: { code?: string; message?: string } | n
   // the quote itself (create_contract, check_contract_quote)
   if (/quote not issued|needs an issued quote/.test(m)) return "quoteNotIssued";
   if (/waiting for the owner/.test(m)) return "needsApproval";
+  if (/unknown stage|stages out of order/.test(m)) return "scheduleStage";
   if (error.code === "22023") return "scheduleInvalid";
   return null;
 }
@@ -183,12 +214,20 @@ export type PaymentRowIn = {
  */
 export function contractPaymentRows<T extends PaymentRowIn>(payments: readonly T[], o: { accepted: boolean }) {
   const r2c = (x: number) => Math.round(x * 100) / 100;
+  // a schedule payment (not a settlement, not an additional work's) is recorded only once every earlier one is paid
+  // (owner, Dec 2026; the database refuses it too — `earlier payment unpaid`)
+  const schedule = (p: PaymentRowIn) => (p.kind ?? "schedule") === "schedule" && !p.id?.startsWith("ad:");
+  const unpaid = payments
+    .filter((p) => schedule(p) && p.status !== "paid" && p.amount - (p.paid_amount ?? 0) > 0.005)
+    .map((p) => p.seq);
   const rows = payments
     .filter((p) => !(p.kind === "measurement" && !(p.amount > 0)))
     .map((p) => {
       const paid = r2c(p.paid_amount ?? 0);
       const left = p.status === "paid" ? 0 : Math.max(0, r2c(p.amount - paid));
-      return { ...p, paid, left, canRecord: o.accepted && p.status !== "paid" && left > 0 && !!p.id, canRequest: o.accepted && !!p.requestable && !!p.id };
+      const before = schedule(p) && left > 0 ? unpaid.filter((s) => s < p.seq) : [];
+      const waitsFor = before.length ? Math.min(...before) : null;
+      return { ...p, paid, left, waitsFor, canRecord: o.accepted && p.status !== "paid" && left > 0 && !!p.id && waitsFor === null, canRequest: o.accepted && !!p.requestable && !!p.id };
     });
   const totals = { amount: r2c(rows.reduce((s, p) => s + p.amount, 0)), paid: r2c(rows.reduce((s, p) => s + p.paid, 0)), left: r2c(rows.reduce((s, p) => s + p.left, 0)) };
   return { rows, totals };

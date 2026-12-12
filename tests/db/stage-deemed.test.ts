@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
+import { as, closeEarlierStages, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
 
 /**
  * Owner, Nov 2026: a stage sent to the client is taken as received two working days after the
@@ -17,7 +17,11 @@ const TOKEN = "tok_" + "d".repeat(40);
 const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
 const num = () => `C-${year}-001`;
 
-const send = (id: string) => as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, sent_at = now() where id = $1", [id]));
+const send = async (id: string) => {
+  await closeEarlierStages(contract, stages.find((s) => s.id === id)!.seq, "awaiting_client");
+  return sendNow(id);
+};
+const sendNow = (id: string) => as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, sent_at = now() where id = $1", [id]));
 const sentAgo = (id: string, hours: number) => asAdmin((q) => q(`update public.project_stages set sent_at = now() - interval '${hours} hours' where id = $1`, [id]));
 // the change's moment, fixed for the tests (production: the deploy time)
 const setCutoff = (at: string) => asAdmin((q) => q(`create or replace function private.stage_ack_cutoff() returns timestamptz language sql immutable set search_path = '' as $f$ select '${at}'::timestamptz $f$`));
@@ -69,6 +73,7 @@ describe("the deadline: two working days after the notice, at the same hour (Riy
 describe("a stage is taken as received two working days after the notice", () => {
   it("staff can't backdate the notice: sending stamps the database clock", async () => {
     const boards = stages.find((s) => s.payment_event === "board_closing")!;
+    await closeEarlierStages(contract, boards.seq, "awaiting_client");
     await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, sent_at = '2020-01-01' where id = $1", [boards.id]));
     const r = await asAdmin((q) => q<{ fresh: boolean }>("select sent_at > now() - interval '1 minute' as fresh from public.project_stages where id = $1", [boards.id]));
     expect(r.rows[0].fresh).toBe(true);
@@ -151,7 +156,8 @@ describe("a stage is taken as received two working days after the notice", () =>
   it("a note written after the deadline came too late: it doesn't stop the receipt", async () => {
     // a stage of its own (the others are used above)
     const s = (await asAdmin((q) => q<{ id: string }>("insert into public.project_stages (organization_id, contract_id, seq, name, status) values ($1,$2,40,'مرحلة إضافية','in_progress') returning id", [org, contract]))).rows[0];
-    await send(s.id);
+    await closeEarlierStages(contract, 40, "awaiting_client");
+    await sendNow(s.id);
     await sentAgo(s.id, 200);
     await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,$3,'متأخرة', now() - interval '1 hour')", [org, contract, s.id]));
     expect(await run()).toBe(1);

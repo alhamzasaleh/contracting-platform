@@ -150,3 +150,15 @@ export async function asServer<T extends pg.QueryResultRow = pg.QueryResultRow>(
     if (!failed) await q(`set local role ${rows[0].r}`);
   }
 }
+
+/**
+ * Fixture: marks every stage before `seq` of a contract as received, quietly (no triggers: no
+ * messages, payments or notifications), so a test can hand over a later stage — stages go to the
+ * client in order (`private.stage_order_guard`).
+ */
+export async function closeEarlierStages(contractId: string, seq: number, status: "confirmed" | "awaiting_client" = "confirmed"): Promise<void> {
+  await asAdmin(async (q) => {
+    await q("set local session_replication_role = replica");
+    await q("update public.project_stages set status = $3, progress = 100 where contract_id = $1 and seq < $2 and status not in ('awaiting_client', 'confirmed')", [contractId, seq, status]);
+  });
+}

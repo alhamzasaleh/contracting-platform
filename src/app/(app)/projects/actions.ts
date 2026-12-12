@@ -235,7 +235,9 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
       // a report never pulls back a stage handed over meanwhile
       .in("status", send === "update" ? ["pending", "in_progress"] : ["pending", "in_progress", "awaiting_client"])
       .select("id");
-    if (e2) return e2.message?.includes("stage not complete") ? { ok: false, error: "stageNotComplete" } : fail(e2, "stage progress");
+    if (e2?.message?.includes("stage not complete")) return { ok: false, error: "stageNotComplete" };
+    if (e2?.message?.includes("earlier stage open")) return { ok: false, error: "stageEarlierOpen" };
+    if (e2) return fail(e2, "stage progress");
     // nothing updated: the stage was confirmed / handed over meanwhile, or replaced — never a false success
     if (!updated?.length) return { ok: false, error: "stagesChanged" };
   }

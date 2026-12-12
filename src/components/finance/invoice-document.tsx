@@ -162,6 +162,7 @@ export function useInvoiceLine(service?: string | null) {
           eventName: (e) => tc(`event_${e}` as "event_signing"),
           eventDue: (e, svc) => (svc === "items" ? ti(`on_${e}` as "on_signing") : tc(`due_${e}` as "due_signing")),
           due: (when) => t("dueWhen", { when }),
+          stageDue: (stage) => tc("due_stage", { stage }),
         })
       : { title: doc.description, sub: null, line: doc.description };
 }

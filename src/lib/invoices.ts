@@ -27,6 +27,8 @@ export type InvoiceLineTexts = {
   eventName: (e: string) => string;
   eventDue: (e: string, service?: string | null) => string;
   due: (when: string) => string;
+  /** «عند استلام مرحلة «…»» */
+  stageDue: (stage: string) => string;
 };
 
 /**
@@ -37,7 +39,7 @@ export type InvoiceLineTexts = {
  */
 export function invoiceLine(p: InvoicePayment, x: InvoiceLineTexts): { title: string; sub: string | null; line: string } {
   if (p.kind === "measurement") return { title: x.measurement, sub: null, line: x.measurement };
-  const d = paymentDue({ label: p.label, due_event: p.due_event }, x.eventName);
+  const d = paymentDue({ label: p.label, due_event: p.due_event }, x.eventName, (s) => x.due(x.stageDue(s)));
   const title = x.payment(p.seq, p.count);
   const sub = d.event ? [d.name, x.due(x.eventDue(d.event, p.service))].filter(Boolean).join(" · ") : d.text;
   return { title, sub, line: sub ? `${title} · ${sub}` : title };
@@ -52,6 +54,7 @@ export function arabicInvoiceTexts(m: { invoice: Record<string, string>; contrac
     eventName: (e) => m.contract[`event_${e}`] ?? e,
     eventDue: (e, service) => (service === "items" ? m.items[`on_${e}`] : undefined) ?? m.contract[`due_${e}`] ?? e,
     due: (when) => fill(m.invoice.dueWhen, { when }),
+    stageDue: (stage) => fill(m.contract.due_stage, { stage }),
   };
 }
 export type InvoiceStatus = "paid" | "partial" | "overdue" | "due";

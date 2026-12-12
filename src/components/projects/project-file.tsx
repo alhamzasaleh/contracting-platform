@@ -18,12 +18,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useFormatter } from "@/components/formatter-provider";
 import { mapLink } from "@/lib/geo";
 import { waHref } from "@/lib/whatsapp-link";
-import { ltr } from "@/lib/utils";
 import { stageFlow, workingStage, overallProgress } from "@/lib/execution";
 import { hasWarranty, moneySummary } from "@/lib/contracts";
 import { deliveryLate, fileNeeds, fileTabs, headerDates, lateRows, openTab, showsQuantities, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
 import { waProjectName } from "@/lib/project-label";
-import { cn } from "@/lib/utils";
+import { cn, iso, ltr } from "@/lib/utils";
 
 type ContractProps = React.ComponentProps<typeof ContractView>;
 type ProjectProps = React.ComponentProps<typeof ProjectView>;
@@ -85,6 +84,7 @@ export function ProjectFile({
 
   const dates = headerDates({ handedOver, warranty: warrantyOn });
   const lateBy = p?.dates ? deliveryLate({ delivery: p.dates.delivery, today, handedOver, status }) : 0;
+  const tinv = useTranslations("invoice");
   const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? [], status === "accepted");
   const state: FileState = {
     status, handedOver,
@@ -137,6 +137,7 @@ export function ProjectFile({
   // a stage form open in the execution tab has its own «حفظ التحديث»: the bottom bar steps aside, and the
   // header doesn't repeat «تحديث المرحلة» over it — one clay button (Sara, Dec 2026)
   const [formOpen, setFormOpen] = React.useState(false);
+  const [reviewOpen, setReviewOpen] = React.useState(false);
   // on a phone the tabs may not all fit: the side with more fades out (Sara, Dec 2026)
   const strip = React.useRef<HTMLDivElement>(null);
   const more = useMoreSides(strip);
@@ -165,9 +166,13 @@ export function ProjectFile({
   const needNote = (k: NeedItem["key"]): string | null => {
     const withClient = stages.find((s) => s.status === "awaiting_client");
     switch (k) {
-      case "checkIn": case "updateStage": return cur ? t("ctx_stage", { name: cur.name }) : null;
-      case "awaitStage": return withClient ? t("ctx_stage", { name: withClient.name }) : null;
-      case "late": return money ? t("ctx_left", { amount: fmt.money(late.reduce((s, x) => s + x.left, 0)) }) : null;
+      case "checkIn": case "updateStage": return cur ? t("ctx_stage", { name: iso(cur.name) }) : null;
+      case "awaitStage": return withClient ? t("ctx_stage", { name: iso(withClient.name) }) : null;
+      case "late": {
+        // which payments: «الدفعة 2» or the additional work's number (Sara, Dec 2026)
+        const names = late.map((x) => (x.id?.startsWith("ad:") ? ltr((x.label ?? "").split(" · ")[0]) : tinv("itemPaymentNo", { n: x.seq ?? 0 }))).join(sep);
+        return [names, money ? t("ctx_left", { amount: fmt.money(late.reduce((s, x) => s + x.left, 0)) }) : null].filter(Boolean).join(" · ");
+      }
       case "request": return money ? t("ctx_amount", { amount: fmt.money(leftOf((d?.payments ?? []).filter((x) => x.requestable))) }) : null;
       case "transfer": return money ? t("ctx_amount", { amount: fmt.money((d?.transferProofs ?? []).filter((x) => x.status === "pending").reduce((s, x) => s + x.amount, 0)) }) : null;
       case "awaitAddendum": {
@@ -188,6 +193,8 @@ export function ProjectFile({
   const stageStep = !next ? !!(p?.canManage && cur) : next.key === "updateStage";
   const nextButton = (size: "md" | "lg") =>
     tab === "execution" && formOpen && (size === "lg" || stageStep) ? null
+    // a transfer receipt already open in the payments tab: no second «مراجعة الإيصال» (Sara, Dec 2026)
+    : tab === "payments" && reviewOpen && next?.key === "transfer" ? null
     : next?.key === "checkIn" && p ? (
       <CheckIn data={p} actions={project?.actions} size={size} />
     ) : next?.key === "maintenance" ? (
@@ -423,7 +430,7 @@ export function ProjectFile({
                   {([["flow_done", flow.done], ["flow_now", flow.now], ["flow_next", flow.next]] as const).map(([k, v]) => (
                     <li key={k} className="flex justify-between gap-2">
                       <span className="text-muted-foreground">{t(k)}</span>
-                      <span className={cn("text-end font-bold", k === "flow_now" && v && "text-primary")}>{v ?? t("flow_none")}</span>
+                      <span className={cn("text-end font-bold", k === "flow_now" && v && "text-primary")}>{v ? <bdi>{v}</bdi> : t("flow_none")}</span>
                     </li>
                   ))}
                 </ol>
@@ -462,7 +469,7 @@ export function ProjectFile({
       )}
       {tab === "execution" && project && <ProjectView {...project} part="execution" base={base} focusMeasure={focusMeasure} openStage={openStage} onStageOpened={stageOpened} onFormOpen={setFormOpen} />}
       {tab === "payments" && d?.canSeeMoney && <MoneySummary d={d} />}
-      {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} rewardInCosts={tabs.includes("costs") && !!p?.cost?.reward} />}
+      {(tab === "payments" || tab === "contract") && contract && <ContractView {...contract} part={tab} base={base} rewardInCosts={tabs.includes("costs") && !!p?.cost?.reward} onReviewOpen={setReviewOpen} />}
       {tab === "costs" && project && <ProjectView {...project} part="costs" base={base} />}
       {tab === "warranty" && p && (
         <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="warranty-tab">

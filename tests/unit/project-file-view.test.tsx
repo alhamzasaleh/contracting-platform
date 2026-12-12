@@ -142,8 +142,8 @@ describe("project file, batch 5 payments", () => {
     const html = pay();
     expect(row(html, "1")).toContain('data-testid="review-proof"');
     expect(row(html, "3")).not.toContain("تسجيل استلام");
-    // an early payment stays possible, from the line's «⋯» only
-    expect(row(html, "3")).toContain('aria-label="خيارات الدفعة"');
+    // payments are recorded in order (owner, Dec 2026): the second isn't paid yet, so the third offers nothing
+    expect(row(html, "3")).not.toContain('aria-label="خيارات الدفعة"');
   });
   it("an accepted addendum is paid from its payment line only, never twice", () => {
     const html = pay();
@@ -406,11 +406,11 @@ describe("batch 9: the header's warranty line follows the contract (owner, Dec 2
   });
 });
 
+const latePay = (c: typeof SAMPLE_CONTRACT) => ({
+  ...c,
+  payments: c.payments.map((x, i) => (i === 0 ? { ...x, status: "requested" as const, late_days: 9, paid_amount: 0 } : x)),
+});
 describe("project file, batch 8 (Sara)", () => {
-  const latePay = (c: typeof SAMPLE_CONTRACT) => ({
-    ...c,
-    payments: c.payments.map((x, i) => (i === 0 ? { ...x, status: "requested" as const, late_days: 9, paid_amount: 0 } : x)),
-  });
   it("a contract the client hasn't signed has no late payment; its reminder says what it is for", () => {
     const html = render(<ProjectFile today="2026-11-30" contract={contractSide(latePay({ ...SAMPLE_CONTRACT, contract: { ...SAMPLE_CONTRACT.contract, status: "sent" } }))} />);
     expect(html).not.toContain('data-testid="need-late"');
@@ -453,3 +453,14 @@ describe("batch 9 review: the side menu's close button keeps the dark menu's gro
   });
 });
 
+
+describe("batch 10 (Sara): a late additional work is named on «يحتاج إجراء»", () => {
+  it("the late item names the payment or the additional work", () => {
+    const c = SAMPLE_CONTRACT_ACCEPTED;
+    const html = render(<ProjectFile today="2026-11-30" onSite={false} contract={contractSide({ ...c, payments: c.payments.map((x) => ({ ...x, late_days: null })), addenda: c.addenda.map((a) => (a.status === "accepted" ? { ...a, late_days: 8 } : a)) })} />);
+    const note = html.match(/data-testid="need-note-late">([^<]*)</)?.[1] ?? "";
+    expect(note).toContain("AD-2026-001");
+    const pay = render(<ProjectFile today="2026-11-30" onSite={false} contract={contractSide({ ...latePay(c), transferProofs: [], addenda: c.addenda.map((a) => ({ ...a, late_days: null })) })} />);
+    expect(pay.match(/data-testid="need-note-late">([^<]*)</)?.[1] ?? "").toContain("الدفعة 1");
+  });
+});

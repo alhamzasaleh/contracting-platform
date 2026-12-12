@@ -55,3 +55,18 @@ describe("batch 9 (Sara): the payment that blocks saving is named on its own lin
     expect(nextPaymentEvent(["signing", "material_supply", "handover", "custom"])).toBe("custom");
   });
 });
+
+import { QuoteView } from "@/components/quotes/quote-views";
+import { SAMPLE_ITEMS_QUOTE } from "@/app/dev/preview/sample-items";
+import { SAMPLE_ORG } from "@/app/dev/preview/sample-quotes";
+describe("batch 10 (Sara): an issued quote's «إعادة إصدار» is outline", () => {
+  it("reissuing never competes with sending it to the client", () => {
+    const issued = { ...SAMPLE_ITEMS_QUOTE, canManage: true, quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "issued" as const } };
+    const html = render(<QuoteView detail={issued} org={SAMPLE_ORG} warrantyMonths={6} />);
+    const btn = html.match(/<button[^>]*data-testid="issue-quote"[^>]*>/)?.[0] ?? "";
+    expect(btn).not.toBe("");
+    expect(btn).not.toContain("bg-primary ");
+    const draft = render(<QuoteView detail={{ ...issued, quote: { ...issued.quote, status: "draft" as const } }} org={SAMPLE_ORG} warrantyMonths={6} />);
+    expect(draft.match(/<button[^>]*data-testid="issue-quote"[^>]*>/)?.[0] ?? "").toContain("bg-primary ");
+  });
+});

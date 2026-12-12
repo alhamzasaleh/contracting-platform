@@ -32,3 +32,15 @@ describe("execution helpers", () => {
     expect(coordsFromMapLink("https://maps.app.goo.gl/abc")).toBeNull();
   });
 });
+
+import { stageWaitsFor } from "@/lib/execution";
+describe("stages are handed over in order (owner, Dec 2026)", () => {
+  const S = (seq: number, status: string) => ({ id: `s${seq}`, seq, name: `مرحلة ${seq}`, status, progress: status === "pending" ? 0 : 100 });
+  it("names the first earlier stage still with us; none when every earlier one was sent or received", () => {
+    const st = [S(1, "confirmed"), S(2, "in_progress"), S(3, "pending"), S(4, "in_progress")];
+    expect(stageWaitsFor(st, st[3])?.name).toBe("مرحلة 2");
+    expect(stageWaitsFor(st, st[1])).toBeNull();
+    const sent = [S(1, "awaiting_client"), S(2, "confirmed"), S(3, "in_progress")];
+    expect(stageWaitsFor(sent, sent[2])).toBeNull();
+  });
+});

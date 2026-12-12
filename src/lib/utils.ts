@@ -16,3 +16,5 @@ export function initials(name?: string | null) {
  * labels, <option>s, titles): U+2066 … U+2069. In JSX prefer <DocNo>.
  */
 export const ltr = (s: string | null | undefined) => (s ? `⁦${s}⁩` : "");
+/** A name of either direction inside a sentence (an Arabic stage name in English text): first-strong isolate. */
+export const iso = (s: string | null | undefined) => (s ? `\u2068${s}\u2069` : "");

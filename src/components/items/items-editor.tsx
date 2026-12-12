@@ -190,7 +190,9 @@ export function ItemsEditorView({
                   <li key={r.key} className={cn("grid gap-2 rounded-xl border p-3", r.unclear ? "border-warning" : "border-border")} data-testid="items-line">
                     {/* the name on its own line; model and brand side by side from 400 px (a model like DS-2CD2087G2-LU is read whole) */}
                     <div className="field-row grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-                      <Field id={`${r.key}-n`} label={t("name")} className="col-span-full">
+                      {/* the line's delete sits with its name, at the line's top (Sara, Dec 2026) */}
+                      <Field id={`${r.key}-n`} label={t("name")} className="col-span-full"
+                        action={<IconButton label={t("removeLine")} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="size-9 text-danger" data-testid="items-line-remove"><Trash2 /></IconButton>}>
                         <Input id={`${r.key}-n`} value={r.name} onChange={(e) => patch(r.key, { name: e.target.value, itemId: null })} />
                       </Field>
                       <Field id={`${r.key}-m`} label={t("model")}>
@@ -210,8 +212,7 @@ export function ItemsEditorView({
                       <Field id={`${r.key}-q`} label={t("qty")}>
                         <NumberInput key={r.unit === "lump" ? "lump" : "qty"} id={`${r.key}-q`} defaultValue={r.qty} disabled={r.unit === "lump"} onChange={(e) => num(e.target.value, (x) => patch(r.key, { qty: x }), 0, 100000)} />
                       </Field>
-                      <Field id={`${r.key}-c`} label={t("cost")} className="col-span-2 min-[520px]:col-span-1"
-                        action={<IconButton label={t("removeLine")} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="size-9 text-danger"><Trash2 /></IconButton>}>
+                      <Field id={`${r.key}-c`} label={t("cost")} className="col-span-2 min-[520px]:col-span-1">
                         <NumberInput id={`${r.key}-c`} defaultValue={r.cost} onChange={(e) => num(e.target.value, (x) => patch(r.key, { cost: x }))} />
                       </Field>
                     </div>

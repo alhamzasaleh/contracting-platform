@@ -9,7 +9,7 @@ import { measurementTotals } from "@/lib/measurements";
 import { loadContractCommission, type ContractCommission } from "@/lib/data/marketers";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
-import { defaultStages, pageEnd, suggestedDays, type DueEvent } from "@/lib/contracts";
+import { pageEnd, suggestedDays, type DueEvent } from "@/lib/contracts";
 import { loadPricingSettings } from "@/lib/data/catalogue";
 import type { Line } from "@/lib/engine";
 import type { QuoteService } from "@/lib/pricing";
@@ -50,7 +50,8 @@ export type ContractDraft = {
   client: { name: string };
   contract: { id: string; number: string; start_date: string; duration_days: number; warranty_months: number; notes: string | null } | null;
   payments: { label: string; percent: number; due_event: DueEvent }[];
-  stages: DueEvent[];
+  /** the stages a contract of this service will have (names + the payment event each carried) — «تستحق عند» */
+  stages: { name: string; event: string | null }[];
   suggestedDays: number;
   defaultWarranty: number;
   materialCost: number | null;
@@ -93,19 +94,19 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
   // editing: the contract's own version (its option); new: the accepted one, else the current one
   const version = contractVersion ?? (accepted ? accepted.client_version! : q.current_version);
   const verP = Promise.resolve(supabase.from("quote_versions").select("total, selection, client_view").eq("quote_id", q.id).eq("version", version).maybeSingle());
-  const [{ data: ver }, { data: client }, settings, { data: rate }, materialCostValue, bookTeam] = await Promise.all([
+  const [{ data: ver }, { data: client }, settings, { data: rate }, materialCostValue, bookTeam, { data: stageChoices }] = await Promise.all([
     verP,
     supabase.from("clients").select("name").eq("id", q.client_id).maybeSingle(),
     settingsP,
     supabase.from("consumption_rates").select("value").eq("organization_id", orgId).eq("key", `${q.service}.productivity`).maybeSingle(),
     can(session, "costs.view") ? materialCost(supabase, q.id, version) : Promise.resolve(null),
     verP.then(({ data }) => loadBookingTeam(session, data?.selection)),
+    supabase.rpc("service_stage_names", { p_org: orgId, p_service: q.service }),
   ]);
   const view = ver?.client_view as unknown as ClientView | undefined;
   const area = (view?.workTypes ?? []).reduce((s, w) => s + w.area, 0);
-  // «تنفيذ فقط»: the client supplies the materials — no «on delivery of materials» payment by default
-  const pt = (ver?.selection as { options?: { projectType?: string } } | null)?.options?.projectType;
-  const stages = defaultStages(q.service).map((s) => s.key).filter((k) => !(pt === "labour" && k === "material_supply"));
+  // each payment falls due on signing or on one of these stages (owner, Dec 2026)
+  const stages = Array.isArray(stageChoices) ? (stageChoices as { name: string; event: string | null }[]) : [];
   return {
     quote: {
       id: q.id, number: q.number, service: q.service, version, total: n(ver?.total),

@@ -229,14 +229,20 @@ describe("#6 requestable payments come from the database", () => {
     const list = (user: string) =>
       as({ userId: user }, (q) => q<{ payment_id: string }>("select payment_id from public.requestable_payments($1, $2)", [org, c.id])).then((r) => r.rows.map((x) => x.payment_id).sort());
     // signing is already requested; board closing follows the client's confirmation; primer has no stage on a gypsum project
-    expect(await list(fin)).toEqual([c.payments[1], c.payments[3]].sort());
-    expect(await list(sup)).toEqual([c.payments[1], c.payments[3]].sort());
+    // but waits for board closing to be asked for (payments are asked for in order)
+    expect(await list(fin)).toEqual([c.payments[1]]);
+    expect(await list(sup)).toEqual([c.payments[1]]);
     expect(await list(viewer)).toEqual([]);
     expect(await list(restricted)).toEqual([]);
     // whole organization (no contract given)
     const all = await as({ userId: fin }, (q) => q<{ payment_id: string }>("select payment_id from public.requestable_payments($1)", [org]));
-    expect(all.rows.map((x) => x.payment_id)).toEqual(expect.arrayContaining([c.payments[1], c.payments[3]]));
-    for (const p of [c.payments[1], c.payments[3]]) await as({ userId: fin }, (q) => q("select public.request_contract_payment($1)", [p]));
+    expect(all.rows.map((x) => x.payment_id)).toEqual(expect.arrayContaining([c.payments[1]]));
+    await expect(as({ userId: fin }, (q) => q("select public.request_contract_payment($1)", [c.payments[3]]))).rejects.toThrow(/earlier payment not requested/);
+    await as({ userId: fin }, (q) => q("select public.request_contract_payment($1)", [c.payments[1]]));
+    // board closing asked for (the client confirmed its stage) → primer opens
+    await asAdmin((q) => q("update public.contract_payments set status = 'requested' where id = $1", [c.payments[2]]));
+    expect(await list(fin)).toEqual([c.payments[3]]);
+    await as({ userId: fin }, (q) => q("select public.request_contract_payment($1)", [c.payments[3]]));
     expect(await list(fin)).toEqual([]);
     const sent = await makeContract(1000, ["signing", "custom"], false);
     expect(await as({ userId: fin }, (q) => q("select payment_id from public.requestable_payments($1, $2)", [org, sent.id])).then((r) => r.rows)).toEqual([]);

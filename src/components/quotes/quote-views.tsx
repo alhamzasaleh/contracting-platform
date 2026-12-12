@@ -363,7 +363,8 @@ export function QuoteView({
             </Button>
           )}
           {detail.canManage && (quote.status === "draft" || quote.status === "issued" || quote.status === "rejected") && current && (
-            <Button size="sm" loading={pending} onClick={() => run(actions && (() => actions.issue({ id: quote.id })))}>
+            // an issued quote: «إرسال للعميل» below is the next step, reissuing stays outline (Sara, Dec 2026)
+            <Button size="sm" variant={quote.status === "issued" ? "secondary" : "primary"} loading={pending} onClick={() => run(actions && (() => actions.issue({ id: quote.id })))} data-testid="issue-quote">
               <Send /> {quote.status === "issued" || quote.status === "rejected" ? t("reissue") : t("issue")}
             </Button>
           )}

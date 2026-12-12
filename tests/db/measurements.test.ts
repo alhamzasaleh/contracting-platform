@@ -225,7 +225,9 @@ describe("settlement in the final payment", () => {
     expect(cn.rows[0].number).toMatch(/^CN-\d{4}-\d{3}$/);
     expect(Number(cn.rows[0].total)).toBe(103.5);
     expect(cn.rows[0].inv).toBe(cn.rows[0].payment_id);
-    // the client pays exactly what is left
+    // the first payment is paid first (payments are recorded in order), then the client pays exactly what is left
+    const first = await asAdmin(async (q) => (await q<{ id: string; left: string }>("select id, amount - coalesce(paid_amount, 0) as left from public.contract_payments where contract_id = $1 and seq = 1", [c.id])).rows[0]);
+    if (Number(first.left) > 0) await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, $2, 'transfer', null)", [first.id, Number(first.left)]));
     const pay = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and seq = 2", [c.id])).rows[0].id);
     const r = await as({ userId: fin }, (q) => q<{ s: string }>("select public.record_client_payment($1, current_date, $2, 'transfer', null) as s", [pay, before[1].amount - 103.5]));
     expect(r.rows[0].s).toBe("paid");

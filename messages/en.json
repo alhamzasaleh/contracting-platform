@@ -1048,7 +1048,11 @@
     "aiFailed": "We couldn't read the file — try again or type the lines.",
     "aiRefused": "We couldn't read the file — type the lines.",
     "aiNotConfigured": "Automatic reading is not enabled.",
-    "servicePricingInUse": "A service with quotes can't change its pricing, and gypsum / paint services can't become items — create a new service."
+    "servicePricingInUse": "A service with quotes can't change its pricing, and gypsum / paint services can't become items — create a new service.",
+    "paymentEarlierUnpaid": "Record the earlier payments first; payments are recorded in order",
+    "paymentEarlierNotRequested": "Request the earlier payments first; payments are requested in order",
+    "stageEarlierOpen": "Hand over the earlier stages first; stages are handed over in order",
+    "scheduleStage": "Link each payment to one of the service's stages, in the stages' order"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2378,7 +2382,12 @@
     "periodClause_work2": "2 working days",
     "periodClause_days3": "3 days",
     "work_items": "Supply & install",
-    "acceptedTitleItems": "The client accepted the quote; it is now a supply and install contract"
+    "acceptedTitleItems": "The client accepted the quote; it is now a supply and install contract",
+    "due_stage": "On receiving the «{stage}» stage",
+    "event_stage": "Stage received",
+    "whenStage": "On receiving «{stage}»",
+    "stageGone": "A stage no longer in the service",
+    "unknownStage": "Pick one of the service's stages"
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2959,7 +2968,8 @@
     "costPartSubs": "Subcontractors",
     "costPartLabour": "In-house labour",
     "costPartMaintenance": "Warranty maintenance (our cost)",
-    "costPartRewards": "Success partner reward"
+    "costPartRewards": "Success partner reward",
+    "stageWaitsFor": "Handed over after «{stage}»"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -3316,7 +3326,8 @@
     "vatScope": "Covers the VAT on recorded purchase invoices only (not petty cash or subcontractors).",
     "vatAmountInvalid": "Enter the amount recovered (0 if nothing came back).",
     "vatZeroConfirm": "The amount is 0: the quarter closes with nothing recovered. Press again to confirm.",
-    "move_vat_refund": "Purchase VAT recovered"
+    "move_vat_refund": "Purchase VAT recovered",
+    "waitsForPayment": "Recorded after payment {n}"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",

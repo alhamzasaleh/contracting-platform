@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
+import { as, closeEarlierStages, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
 
 /**
  * Owner, Dec 2026: «everything automatic». Each event queues one client message (the app sends it as
@@ -8,7 +8,7 @@ import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDataba
  */
 let owner: string;
 let org: string, contract: string, client: string;
-let stages: { id: string; is_final: boolean; payment_event: string | null }[] = [];
+let stages: { id: string; seq: number; is_final: boolean; payment_event: string | null }[] = [];
 const year = new Date().getFullYear();
 const TOKEN = "tok_" + "w".repeat(40);
 const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
@@ -35,7 +35,7 @@ afterAll(closePool);
 describe("automatic client messages", () => {
   it("nothing is queued while the company hasn't switched them on", async () => {
     await as("service_role", (q) => q("select public.portal_accept($1,$2,'عبدالله',null,'1.1.1.1','x')", [`C-${year}-001`, TOKEN]));
-    stages = (await asAdmin((q) => q<{ id: string; is_final: boolean; payment_event: string | null }>("select id, is_final, payment_event from public.project_stages where contract_id = $1 order by seq", [contract]))).rows;
+    stages = (await asAdmin((q) => q<{ id: string; seq: number; is_final: boolean; payment_event: string | null }>("select id, seq, is_final, payment_event from public.project_stages where contract_id = $1 order by seq", [contract]))).rows;
     // the signing payment was asked for on acceptance — but automatic messages are off
     expect(await msgs()).toEqual([]);
   });
@@ -71,6 +71,7 @@ describe("automatic client messages", () => {
     m = (await msgs()).filter((x) => x.kind === "stage_done");
     expect(m).toHaveLength(2);
     const fin = stages.find((x) => x.is_final)!;
+    await closeEarlierStages(contract, fin.seq);
     await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100 where id = $1", [fin.id]));
     expect((await msgs()).filter((x) => x.kind === "stage_final")).toHaveLength(1);
   });

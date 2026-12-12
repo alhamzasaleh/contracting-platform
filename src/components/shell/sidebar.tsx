@@ -55,7 +55,7 @@ export function SidebarNav({ data, onNavigate }: { data: ShellData; onNavigate?:
                 </>
               );
               const cls = cn(
-                "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] transition-colors lg:h-10",
+                "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] transition-colors lg:h-10 lg:pointer-coarse:h-11",
                 active ? "font-bold text-gypsum" : "text-ink-foreground/80 hover:bg-ink-2/60 hover:text-gypsum",
                 soon && "cursor-default opacity-55 hover:bg-transparent hover:text-ink-foreground/80",
               );

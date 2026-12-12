@@ -120,6 +120,10 @@ test("a clause value is an Arabic tag, put in at the cursor from a bar under the
   // the bar sits at the dialog's bottom, inside the screen
   const box = (await bar.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+  // «حفظ» stays pinned at the bottom, the values bar above it (Sara, Dec 2026)
+  const footer = dialog.getByTestId("clauses-footer");
+  await expect(footer.getByRole("button").first()).toBeInViewport();
+  expect(box.y + box.height).toBeLessThanOrEqual((await footer.boundingBox())!.y + 1);
   // the close button is a finger's size
   const close = dialog.getByRole("button", { name: "إغلاق" });
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);

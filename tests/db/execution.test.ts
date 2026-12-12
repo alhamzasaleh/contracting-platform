@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, asServer, asAdmin, closePool, createUser, expectDenied, resetDatabase } from "./db";
+import { as, asServer, closeEarlierStages, asAdmin, closePool, createUser, expectDenied, resetDatabase } from "./db";
 
 let owner: string, viewer: string, ownerB: string;
 let org: string, contract: string, draftContract: string;
@@ -64,6 +64,7 @@ describe("execution", () => {
   });
 
   it("staff send a stage but only the client can confirm it", async () => {
+    await closeEarlierStages(contract, stages[2].seq);
     await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100, report = 'تم تركيب الألواح', sent_at = now() where id = $1", [stages[2].id]));
     await expectDenied(as({ userId: owner }, (q) => q("update public.project_stages set status = 'confirmed' where id = $1", [stages[2].id])), /only the client/);
     const ok = await as("service_role", (q) => q<{ ok: boolean }>("select public.portal_confirm_stage($1,$2,$3,'محمد',null,'1.1.1.1','Safari') as ok", [num(), TOKEN, stages[2].id]));
@@ -74,6 +75,7 @@ describe("execution", () => {
   });
 
   it("the final handover needs the client's signature", async () => {
+    await closeEarlierStages(contract, stages[4].seq);
     await as({ userId: owner }, (q) => q("update public.project_stages set status = 'awaiting_client', progress = 100 where id = $1", [stages[4].id]));
     await expectDenied(as("service_role", (q) => q("select public.portal_confirm_stage($1,$2,$3,'محمد',null,'1.1.1.1','x')", [num(), TOKEN, stages[4].id])), /signature/);
     const ok = await as("service_role", (q) => q<{ ok: boolean }>("select public.portal_confirm_stage($1,$2,$3,'محمد',$4,'1.1.1.1','x') as ok", [num(), TOKEN, stages[4].id, PNG]));

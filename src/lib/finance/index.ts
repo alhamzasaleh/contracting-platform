@@ -6,7 +6,7 @@ import { addDays, daysBetween, weekStart, type Day } from "@/lib/schedule";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export type DueEvent = "signing" | "material_supply" | "board_closing" | "primer_done" | "handover" | "custom";
+export type DueEvent = "signing" | "material_supply" | "board_closing" | "primer_done" | "handover" | "custom" | "stage";
 
 /**
  * When a client payment is expected (§3.16): the date finance set, else from
@@ -21,7 +21,7 @@ export function expectedPaymentDate(
   if (p.expected_date) return p.expected_date;
   if (p.status === "requested") return today;
   const at = (share: number) => addDays(c.start_date, Math.round(c.days * share));
-  const d = { signing: c.start_date, material_supply: at(0.1), board_closing: at(0.5), primer_done: at(0.55), handover: at(1), custom: at(0.5) }[p.due_event];
+  const d = { signing: c.start_date, material_supply: at(0.1), board_closing: at(0.5), primer_done: at(0.55), handover: at(1), custom: at(0.5), stage: at(0.5) }[p.due_event];
   return d < today ? today : d;
 }
 
@@ -36,8 +36,9 @@ export function canRequestPayment(p: { due_event: DueEvent; status: string }, st
 }
 
 /** Why public.request_contract_payment refused (22023), as a message key; null for anything else. */
-export function paymentRequestError(message: string | null | undefined): "paymentNotAccepted" | "paymentByStage" | "paymentAlreadyRequested" | null {
+export function paymentRequestError(message: string | null | undefined): "paymentNotAccepted" | "paymentByStage" | "paymentAlreadyRequested" | "paymentEarlierNotRequested" | null {
   if (!message) return null;
+  if (/earlier payment not requested/.test(message)) return "paymentEarlierNotRequested";
   if (/isn't accepted/.test(message)) return "paymentNotAccepted";
   if (/confirms the stage/.test(message)) return "paymentByStage";
   if (/already requested/.test(message)) return "paymentAlreadyRequested";
@@ -45,8 +46,9 @@ export function paymentRequestError(message: string | null | undefined): "paymen
 }
 
 /** A refused record_client_payment / record_addendum_payment → a message key for the person. */
-export function paymentRecordError(message: string | null | undefined): "paymentOverDue" | "paymentAlreadyPaid" | "paymentNotAccepted" | "addendumNotAccepted" | null {
+export function paymentRecordError(message: string | null | undefined): "paymentOverDue" | "paymentAlreadyPaid" | "paymentNotAccepted" | "addendumNotAccepted" | "paymentEarlierUnpaid" | null {
   if (!message) return null;
+  if (/earlier payment unpaid/.test(message)) return "paymentEarlierUnpaid";
   if (/addendum isn't accepted/.test(message)) return "addendumNotAccepted";
   if (/more than the amount due/.test(message)) return "paymentOverDue";
   if (/already paid/.test(message)) return "paymentAlreadyPaid";

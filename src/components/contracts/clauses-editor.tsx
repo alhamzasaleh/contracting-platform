@@ -192,7 +192,7 @@ export function ClausesEditor({ value, onChange, warranty }: {
 
       {/* the values stay under the thumb while a text is being written: each goes in at its cursor, the page never moves */}
       {hasTarget && (
-        <div className="sticky bottom-0 z-10 -mx-1 grid gap-1.5 border-t border-border bg-surface px-1 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]" data-testid="clause-values-bar">
+        <div className="sticky bottom-[var(--clause-footer,0px)] z-10 -mx-1 grid gap-1.5 border-t border-border bg-surface px-1 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]" data-testid="clause-values-bar">
           <p className="text-[12px] text-muted-foreground max-sm:hidden">{tc("valuesBar")}</p>
           {/* phones: one button opens every value (a row showed 3 of 10 — Sara, Dec 2026); wider screens: all as chips */}
           <DropdownMenu>

@@ -112,7 +112,7 @@ export function Topbar({ data }: { data: ShellData }) {
         <button
           type="button"
           onClick={() => setCmdOpen(true)}
-          className="ms-auto flex size-10 items-center justify-center gap-2.5 rounded-lg text-sm text-subtle-foreground transition-colors hover:text-foreground sm:ms-0 sm:h-11 sm:w-full sm:max-w-sm sm:justify-start sm:rounded-full sm:border sm:border-border sm:bg-surface sm:px-4 sm:hover:border-border-strong lg:max-w-md"
+          className="ms-auto flex size-10 max-sm:pointer-coarse:size-11 items-center justify-center gap-2.5 rounded-lg text-sm text-subtle-foreground transition-colors hover:text-foreground sm:ms-0 sm:h-11 sm:w-full sm:max-w-sm sm:justify-start sm:rounded-full sm:border sm:border-border sm:bg-surface sm:px-4 sm:hover:border-border-strong lg:max-w-md"
           aria-label={t("nav.commandHint")}
         >
           <Search className="size-4 shrink-0" />
@@ -134,7 +134,7 @@ export function Topbar({ data }: { data: ShellData }) {
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="ms-1 flex items-center gap-2.5 rounded-full p-0.5 transition-shadow hover:ring-4 hover:ring-primary-soft focus-visible:outline-2"
+                className="ms-1 flex items-center gap-2.5 rounded-full p-0.5 pointer-coarse:p-1 transition-shadow hover:ring-4 hover:ring-primary-soft focus-visible:outline-2"
                 aria-label={t("user.profile")}
               >
                 <Avatar name={data.user.name} />

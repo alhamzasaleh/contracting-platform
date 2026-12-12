@@ -25,7 +25,7 @@ import { shrinkImage } from "@/lib/client/image";
 import { isNetworkError, outboxAdd } from "@/lib/client/outbox";
 import { toast } from "sonner";
 import type { ProjectDetail, ProjectListItem, StageView } from "@/lib/data/projects";
-import { workingStage, deemedAt, overallProgress, stagePeriod, stageRemarked } from "@/lib/execution";
+import { workingStage, stageWaitsFor, deemedAt, overallProgress, stagePeriod, stageRemarked } from "@/lib/execution";
 import { FAR_METERS, mapLink, visitPins, type LatLng } from "@/lib/geo";
 import { SitePinField } from "@/components/maps/site-pin-field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,7 +38,7 @@ import dynamic from "next/dynamic";
 const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /> });
 import type { StageStatus } from "@/lib/supabase/database.types";
 import { foldCity } from "@/lib/saudi-cities";
-import { cn } from "@/lib/utils";
+import { cn, iso } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { IconAction } from "@/components/ui/icon-action";
@@ -926,6 +926,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
   const library = React.useRef<HTMLInputElement>(null);
   const locked = s.status === "confirmed" || !data.canManage;
   const sentToClient = s.status === "awaiting_client";
+  // an earlier stage still with us: this one waits for it (never offered, said instead)
+  const waitsFor = sentToClient ? null : stageWaitsFor(data.stages, s);
 
   /** Photos kept on the device (taken offline) are uploaded first; `missing` = some still aren't. */
   const uploadWaiting = async (): Promise<{ paths: string[]; missing: boolean }> => {
@@ -1026,7 +1028,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 font-bold">
             {s.status === "confirmed" ? <CheckCircle2 className="size-5 text-success" /> : <span className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-[12px]">{s.seq}</span>}
-            {s.name}
+            <bdi>{s.name}</bdi>
             {s.is_final && <Badge tone="info">{t("finalStage")}</Badge>}
           </p>
           <Badge tone={TONE[s.status]}>{t(`st_${s.status}`)}</Badge>
@@ -1144,6 +1146,9 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                 </Button>
               )}
               {err && <p className="text-[13px] text-danger">{err}</p>}
+              {visible && progress === 100 && waitsFor && (
+                <p className="text-[13px] text-muted-foreground" data-testid="stage-waits">{t("stageWaitsFor", { stage: iso(waitsFor.name) })}</p>
+              )}
               <div className="flex flex-wrap gap-2">
                 <Button variant={visible && note.trim() ? "secondary" : "primary"} loading={pending} disabled={uploading} onClick={() => save("none")}>
                   <Check /> {t("saveUpdate")}
@@ -1154,8 +1159,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                     <Send /> {t("sendReport")}
                   </Button>
                 )}
-                {/* only a complete stage goes to the client to confirm */}
-                {visible && progress === 100 && (
+                {/* only a complete stage goes to the client to confirm, and only after the stages before it (owner, Dec 2026) */}
+                {visible && progress === 100 && !waitsFor && (
                   <Button data-testid="send-stage" variant={note.trim() ? "primary" : "secondary"} loading={pending} disabled={uploading || !note.trim()} onClick={() => save("handover")}>
                     <Send /> {sentToClient ? t("resend") : s.is_final ? t("sendFinal") : t("sendToClient")}
                   </Button>
@@ -1243,7 +1248,7 @@ function NoteCard({ note: n, stages, canManage, update }: { note: ProjectDetail[
     <div className={cn("grid gap-2 rounded-2xl p-3 text-[13px]", n.status === "new" ? "bg-warning-soft/70" : "bg-surface-sunken/60")}>
       <p className="text-[12px] text-muted-foreground">
         {fmt.dateTime(n.created_at)}
-        {stage && ` · ${stage.name}`}
+        {stage && ` · ${iso(stage.name)}`}
       </p>
       <p className="whitespace-pre-line">{n.body}</p>
       {n.photos.length > 0 && (
