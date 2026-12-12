@@ -160,6 +160,7 @@ export function useNotificationText() {
       case "missed_visit":
         return t("missed_visit", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
       case "agreement_review":
+        if (p.overpaid != null) return t("agreement_overpaid", { number, addendum: ltr(s("addendum")), name: s("name"), amount: fmt.money(Number(p.overpaid)) });
         return t(s("addendum").startsWith("MS-") ? "agreement_review_measure" : "agreement_review", { number, addendum: ltr(s("addendum")), count: fmt.number(Number(p.count ?? 0)) });
       case "quote_accepted":
         return t("quote_accepted", { number, name: s("name") });

@@ -367,6 +367,65 @@ describe("review fixes", () => {
     expect(f.rows[0].r).toBe(m.id);
   });
 
+  it("a per-m² agreement for the whole project follows the measured m² (owner, Dec 2026): fewer m² lower his due", async () => {
+    const c = await makeContract();
+    const { g, sub } = await as({ userId: owner }, async (q) => {
+      const sub = (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id, number", [org])).rows[0];
+      const g = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب','per_m2',20,140,'weekly',false) returning id", [org, sub.id, c.id])).rows[0].id;
+      await q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2) values ($1,$2,current_date - 2,100),($1,$2,current_date,40)", [org, g]);
+      await q("insert into public.subcontractor_payments (organization_id, agreement_id, amount, method) values ($1,$2,2800,'transfer')", [org, g]);
+      return { g, sub };
+    });
+    const state = async () => (await asAdmin((q) => q<{ qty: string; done: string; earned: string; r: string | null }>(
+      "select a.quantity_m2 as qty, a.review_measurement_id as r, (select coalesce(sum(quantity_m2), 0) from public.subcontractor_work w where w.agreement_id = a.id) as done, (select coalesce(sum(amount), 0) from public.subcontractor_work w where w.agreement_id = a.id) as earned from public.subcontractor_agreements a where a.id = $1", [g]))).rows[0];
+    // ceilings 100 → 90 m²: approved internally (nothing above the contract), his area 140 → 130
+    const m1 = await draft(c.id, [{ work_type: "ceilings", measured_area: 90 }]);
+    await send(m1.id);
+    expect((await measurement(m1.id)).status).toBe("approved");
+    let s = await state();
+    expect([Number(s.qty), Number(s.done), Number(s.earned), s.r]).toEqual([130, 130, 2600, null]);
+    // he was paid 2800 for 2600 earned → finance is told, nothing is taken back
+    const n = await asAdmin((q) => q<{ p: { overpaid: number; name: string } }>("select params as p from public.notifications where organization_id = $1 and kind = 'agreement_review' and params ? 'overpaid' and user_id = $2", [org, fin]));
+    expect(n.rows.length).toBe(1);
+    expect(Number(n.rows[0].p.overpaid)).toBe(200);
+    expect(n.rows[0].p.name).toContain("مقاول");
+    // a later sheet counts on the area already adjusted: partitions 40 → 43 (signed by the client) → 133
+    const m2 = await draft(c.id, [{ work_type: "partitions", measured_area: 43 }]);
+    await send(m2.id);
+    await answer(c, m2.id, true);
+    s = await state();
+    expect([Number(s.qty), Number(s.done), s.r]).toEqual([133, 130, null]);
+    expect(sub.number).toMatch(/^SC-/);
+  });
+
+  it("an agreement for part of the project (its area isn't the contract's) is only flagged for review", async () => {
+    const c = await makeContract();
+    const g = await as({ userId: owner }, async (q) => {
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'سقف','per_m2',20,100,'weekly',false) returning id", [org, sub, c.id])).rows[0].id;
+    });
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 95 }]);
+    await send(m.id);
+    const f = await asAdmin((q) => q<{ r: string; qty: string }>("select review_measurement_id as r, quantity_m2 as qty from public.subcontractor_agreements where id = $1", [g]));
+    expect([f.rows[0].r, Number(f.rows[0].qty)]).toEqual([m.id, 100]);
+  });
+
+  it("an automatic progress agreement keeps following progress after the trim", async () => {
+    const c = await makeContract();
+    const g = await as({ userId: owner }, async (q) => {
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule) values ($1,$2,$3,'تركيب','per_m2',20,140,'progress') returning id", [org, sub, c.id])).rows[0].id;
+    });
+    await asAdmin((q) => q("update public.project_stages set progress = 100 where contract_id = $1", [c.id]));
+    const done = async () => Number((await asAdmin((q) => q<{ d: string }>("select coalesce(sum(quantity_m2), 0) as d from public.subcontractor_work where agreement_id = $1", [g]))).rows[0].d);
+    expect(await done()).toBe(140);
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 92 }]);
+    await send(m.id);
+    expect(await done()).toBe(132);
+    const a = await asAdmin((q) => q<{ auto: boolean }>("select auto_progress as auto from public.subcontractor_agreements where id = $1", [g]));
+    expect(a.rows[0].auto).toBe(true);
+  });
+
   it("(signed before Dec 2026) credit notes go to Qoyod; the allocation to an unpaid invoice waits for Approved", async () => {
     // Qoyod switched on for this test only (sending stays Draft)
     await asAdmin((q) => q("insert into public.qoyod_settings (organization_id, enabled) values ($1, true)", [org]));

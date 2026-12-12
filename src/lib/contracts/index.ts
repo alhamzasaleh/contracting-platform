@@ -295,3 +295,14 @@ export function addendumPaymentRows(addenda: readonly { id: string; number: stri
       late_days: a.late_days ?? null,
     }));
 }
+
+/**
+ * From this day the unit-price clause bills the agreed quantities and adds only what was measured
+ * above them (owner, Dec 2026: measured m² below the contract are never refunded). Contracts dated
+ * before keep the clause they were made with.
+ */
+export const VALUE_CLAUSE_CUTOFF = "2026-12-12";
+
+export function valueUnitKey(contractDate: string): "s_valueUnit" | "s_valueUnitActual" {
+  return contractDate.slice(0, 10) < VALUE_CLAUSE_CUTOFF ? "s_valueUnitActual" : "s_valueUnit";
+}

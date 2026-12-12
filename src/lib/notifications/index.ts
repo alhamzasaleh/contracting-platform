@@ -55,7 +55,8 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
         ? `المشروع ${s("number")} (${s("client")}) يخسر، الربح الفعلي ${money(p.profit)}`
         : `ربح المشروع ${s("number")} (${s("client")}) أقل من نصف المتوقع، الفعلي ${money(p.profit)}`;
     case "agreement_review":
-      if (s("addendum").startsWith("MS-")) return `العميل وقّع كشف القياس ${s("addendum")} على ${s("number")}، راجع كمية اتفاقيات مقاولي الباطن بالمتر (${s("count")})`;
+      if (p.overpaid != null) return `بعد كشف القياس ${s("addendum")} على ${s("number")}، المصروف لمقاول الباطن ${s("name")} أكثر من مستحقه بـ ${money(p.overpaid)}`;
+      if (s("addendum").startsWith("MS-")) return `اعتُمد كشف القياس ${s("addendum")} على ${s("number")}، راجع كمية اتفاقيات مقاولي الباطن بالمتر (${s("count")})`;
       return `الملحق ${s("addendum")} على ${s("number")} مقبول، راجع كمية وسعر اتفاقيات مقاولي الباطن (${s("count")})`;
     case "quote_accepted":
       return `وافق العميل ${s("name")} على عرض السعر ${s("number")}`;

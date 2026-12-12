@@ -10,7 +10,7 @@ import { ItemsBody, ItemsTerms, useItemsServiceName } from "@/components/items/i
 import { isItemsView, type ItemsClientView } from "@/lib/items";
 import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
-import { hasWarranty, paymentDue } from "@/lib/contracts";
+import { hasWarranty, paymentDue, valueUnitKey } from "@/lib/contracts";
 import { stagePeriod } from "@/lib/execution";
 import { fillPlaceholders, usesWarranty, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { useListSep, useUnitText } from "@/components/forms/form-kit";
@@ -235,7 +235,7 @@ function AreaContractTerms({ data, org, client, terms, project }: ContractTermsP
     t("s_value"),
     <>
       <p>{(v?.vatPercent ?? 0) > 0 ? t("s_valueVat", { total: fmt.money(data.total) }) : t("s_valueNoVat", { total: fmt.money(data.total) })}</p>
-      <p>{data.method === "unit" ? t("s_valueUnit") : t("s_valueLump")}</p>
+      <p>{data.method === "unit" ? t(valueUnitKey(data.date)) : t("s_valueLump")}</p>
     </>,
   );
   add(
