@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NAV, commandItems, isActive, sidebarItems } from "@/components/shell/nav";
+import { NAV, SEARCH_PAGES, commandItems, isActive, searchPages, sidebarItems } from "@/components/shell/nav";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 
 /**
@@ -28,5 +29,31 @@ describe("the side menu", () => {
   it("a partners-only member still reaches his page from «المالية»", () => {
     const items = sidebarItems(["marketers.manage"]);
     expect(items.find((i) => i.key === "reports")?.href).toBe("/partners");
+  });
+});
+
+describe("quick search reaches the pages inside sections (Sara, Dec 2026)", () => {
+  const ar = JSON.parse(readFileSync("messages/ar.json", "utf8")) as { navSearch: Record<string, string>; nav: Record<string, string> };
+  const en = JSON.parse(readFileSync("messages/en.json", "utf8")) as { navSearch: Record<string, string> };
+  it("offers a page only with every permission its guard asks for", () => {
+    const keys = searchPages(["catalogue.view"]).map((p) => p.key);
+    expect(keys).toContain("products");
+    expect(keys).toContain("suppliers");
+    expect(keys).not.toContain("calculator");
+    expect(searchPages(["finance.view"]).map((p) => p.key)).not.toContain("vat");
+    expect(searchPages(["finance.view", "purchases.view"]).map((p) => p.key)).toContain("vat");
+  });
+  it("every page has a label in both languages", () => {
+    for (const p of SEARCH_PAGES) {
+      expect(ar.navSearch[p.key], p.key).toBeTruthy();
+      expect(en.navSearch[p.key], p.key).toBeTruthy();
+    }
+  });
+  it("the words Sara typed find a page", () => {
+    const all = [...NAV.flatMap((g) => g.items).map((i) => i.key), ...SEARCH_PAGES.map((p) => p.key)];
+    const found = (word: string) => all.some((k) => (ar.navSearch[`kw_${k}`] ?? "").split(" ").includes(word) || (ar.navSearch[k] ?? ar.nav[k] ?? "").includes(word));
+    for (const w of ["فاتورة", "ضريبة", "مورد", "موردين", "مواد", "صيانة", "خريطة", "تحصيل", "تسعير", "عمالة", "معايرة", "مكافأة", "vat", "supplier", "material", "pricing", "maintenance"]) {
+      expect(found(w), w).toBe(true);
+    }
   });
 });

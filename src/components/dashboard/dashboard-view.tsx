@@ -167,7 +167,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
                 <span className="flex flex-wrap items-center gap-3 text-[13px]">
                   <span className="text-muted-foreground">
                     {fmt.date(s.date)}
-                    {s.time && <span className="font-latin tabular-nums" dir="ltr"> {s.time}</span>}
+                    {s.time && <> · <bdi className="font-latin tabular-nums" dir="ltr">{s.time}</bdi></>}
                   </span>
                   {(s.site || s.link) && (
                     <a href={s.site ? mapLink(s.site) : s.link!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">

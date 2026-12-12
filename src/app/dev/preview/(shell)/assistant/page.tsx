@@ -1,11 +1,13 @@
+import { getTranslations } from "next-intl/server";
 import { AssistantView } from "@/components/assistant/assistant-view";
 import { PageHeader } from "@/components/shell/app-shell";
 import { previewAsk } from "../../preview-actions";
 
-export default function PreviewAssistant() {
+export default async function PreviewAssistant() {
+  const t = await getTranslations("assistant");
   return (
     <div>
-      <PageHeader title="المساعد" description="اسأل عن أرقام شركتك بالكتابة أو الصوت." />
+      <PageHeader title={t("title")} description={t("subtitle")} />
       <AssistantView
         ready
         ask={previewAsk}

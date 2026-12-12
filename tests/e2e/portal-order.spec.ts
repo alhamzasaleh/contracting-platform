@@ -33,6 +33,15 @@ test("contract with options: the option is chosen before the contract text it ch
   expect(await top(page.getByText("الموافقة على العرض والعقد", { exact: true }))).toBeGreaterThan(await top(pdf));
 });
 
+test("contract with options: the status line asks for the option first, then the signature (Sara, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/portal/options");
+  await expect(page.getByTestId("portal-now")).toHaveAttribute("data-now", "choose");
+  await page.getByTestId("portal-now-go").click();
+  await expect(page.locator("#options-title")).toBeInViewport();
+  await page.getByRole("radio").nth(1).click();
+  await expect(page.getByTestId("portal-now")).toHaveAttribute("data-now", "sign");
+});
+
 test("contract with options: at the signature, the missing choice is said with a link up to the options", async ({ page }) => {
   await page.goto("/dev/preview/portal/options");
   const box = page.locator("#accept");

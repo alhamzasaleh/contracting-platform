@@ -11,7 +11,9 @@ export type PortalNowInput = {
   /** today, Riyadh (YYYY-MM-DD) */
   today: string;
   stages: readonly Stage[];
-  measurements: readonly { status: string }[];
+  measurements: readonly { status: string; number?: string }[];
+  /** the contract offers options and the client hasn't picked one yet */
+  optionsOpen?: boolean;
   addenda: readonly { status: string }[];
   bankDue: readonly { amount: number; target?: string }[];
   /** payments the client already sent a transfer receipt for (waiting for finance) */
@@ -20,33 +22,40 @@ export type PortalNowInput = {
 };
 
 export type PortalNow =
-  | { key: "sign" | "measure" | "addendum" | "maintenance"; href: string }
-  | { key: "confirm"; href: string; stage: string }
-  | { key: "pay"; href: string; amount: number }
+  | { key: "sign" | "choose" | "measure" | "addendum" | "maintenance"; href: string; more?: number }
+  | { key: "confirm"; href: string; stage: string; more?: number }
+  | { key: "pay"; href: string; amount: number; more?: number }
   | { key: "working" | "withClient"; stage: string }
   | { key: "proofWaiting" | "preparing" }
   | { key: "starts" | "handed"; date: string }
   | { key: "waitingSign" | "thanks" };
 
 /**
- * The one line at the top of the client page (owner, Dec 2026): what the client has to do now, in the
- * order it blocks the work (sign → measurement sheet → additional works → confirm a stage → pay →
- * close a repair), else where the project is.
+ * The one line at the top of the client page (owner, Dec 2026): what the client has to do now, else
+ * where the project is. Before acceptance: pick an option, then sign. After it, the most pressing
+ * first (Sara, Dec 2026): a stage to confirm (taken as received after two working days) → a
+ * measurement sheet → additional works → a payment → a repair to close; `more` = how many other
+ * answers wait, and the link goes to the item itself.
  */
 export function portalNow(d: PortalNowInput): PortalNow {
   const act = !d.readOnly;
-  if (!d.accepted && d.status === "sent") return act ? { key: "sign", href: "#accept" } : { key: "waitingSign" };
+  if (!d.accepted && d.status === "sent") {
+    if (!act) return { key: "waitingSign" };
+    return d.optionsOpen ? { key: "choose", href: "#options-title" } : { key: "sign", href: "#accept" };
+  }
   const stages = [...d.stages].sort((a, b) => a.seq - b.seq);
   if (act) {
-    if (d.measurements.some((m) => m.status === "sent")) return { key: "measure", href: "#measurements" };
-    if (d.addenda.some((a) => a.status === "sent")) return { key: "addendum", href: "#addenda" };
+    const todo: PortalNow[] = [];
     const confirm = stages.find((s) => s.status === "awaiting_client" && !clientConfirmsAfter(stages, s));
-    if (confirm) return { key: "confirm", href: "#work", stage: confirm.name };
+    if (confirm) todo.push({ key: "confirm", href: `#stage-${confirm.id}`, stage: confirm.name });
+    for (const m of d.measurements.filter((x) => x.status === "sent")) todo.push({ key: "measure", href: m.number ? `#sheet-${m.number}` : "#measurements" });
+    d.addenda.filter((a) => a.status === "sent").forEach(() => todo.push({ key: "addendum", href: "#addenda" }));
     const sent = new Set(d.proofTargets ?? []);
     const due = d.bankDue.filter((x) => !x.target || !sent.has(x.target)).reduce((s, x) => s + x.amount, 0);
-    if (due > 0) return { key: "pay", href: "#bank", amount: Math.round(due * 100) / 100 };
+    if (due > 0) todo.push({ key: "pay", href: "#bank", amount: Math.round(due * 100) / 100 });
+    d.maintenance.filter((m) => m.status === "resolved").forEach(() => todo.push({ key: "maintenance", href: "#warranty" }));
+    if (todo.length) return todo.length > 1 ? { ...todo[0], more: todo.length - 1 } as PortalNow : todo[0];
     if (d.bankDue.length > 0) return { key: "proofWaiting" };
-    if (d.maintenance.some((m) => m.status === "resolved")) return { key: "maintenance", href: "#warranty" };
   }
   const final = stages.find((s) => s.is_final && s.status === "confirmed");
   if (final?.confirmed_at) return { key: "handed", date: final.confirmed_at };

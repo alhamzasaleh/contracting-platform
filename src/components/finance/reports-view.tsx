@@ -58,10 +58,11 @@ export function ReportsView({
 }) {
   const t = useTranslations("finance");
   const [tab, setTab] = React.useState<"collect" | "profit" | "vat">(initialTab === "vat" && !inputVat ? "collect" : initialTab);
-  const options = [{ value: "collect" as const, label: t("tabCollect") }, { value: "profit" as const, label: t("tabProfit") }, ...(inputVat ? [{ value: "vat" as const, label: t("tabVat") }] : [])];
+  // purchase VAT is a tab of «المالية» of its own (Sara, Dec 2026); collections and profit share this one
+  const options = [{ value: "collect" as const, label: t("tabCollect") }, { value: "profit" as const, label: t("tabProfit") }];
   return (
     <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
-      <Segmented name={t("view")} value={tab} onChange={setTab} options={options} className="justify-self-start" />
+      {tab !== "vat" && <Segmented name={t("view")} value={tab} onChange={setTab} options={options} className="justify-self-start" />}
       {tab === "collect" ? <Collections f={f} actions={actions} proofs={proofs} hasBank={hasBank} base={base} /> : tab === "profit" ? <ProfitTable f={f} base={base} /> : inputVat ? <InputVatView data={inputVat} actions={actions?.vat} base={base} /> : null}
     </div>
   );

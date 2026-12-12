@@ -1,20 +1,33 @@
 "use client";
 import { useTranslations } from "next-intl";
+import { PageHeader } from "@/components/shell/app-shell";
 import { SectionTabs } from "@/components/ui/section-tabs";
 
-/** «المالية» as one section (owner, Dec 2026): collections and profit, invoices, success partners. */
-export function financeTabs(permissions: readonly string[]): { href: string; key: "tabOverview" | "tabInvoices" | "tabPartners"; exact?: boolean }[] {
+type Key = "tabOverview" | "tabVat" | "tabInvoices" | "tabPartners";
+
+/**
+ * «المالية» as one section (owner, Dec 2026): collections and profit, purchase VAT, invoices, success
+ * partners — one title above the tabs on each of their pages (Sara, Dec 2026).
+ */
+export function financeTabs(permissions: readonly string[]): { href: string; key: Key; exact?: boolean }[] {
   const finance = permissions.includes("finance.view");
   return [
     ...(finance ? [{ href: "/reports", key: "tabOverview" as const, exact: true }] : []),
+    ...(finance && permissions.includes("purchases.view") ? [{ href: "/reports?tab=vat", key: "tabVat" as const }] : []),
     ...(finance ? [{ href: "/invoices", key: "tabInvoices" as const }] : []),
     ...(finance || permissions.includes("marketers.manage") ? [{ href: "/partners", key: "tabPartners" as const }] : []),
   ];
 }
 
-export function FinanceTabs({ permissions, basePath }: { permissions: readonly string[]; basePath?: string }) {
+/** The section's title and tabs; a member with one page of it gets that page's own title. */
+export function FinanceTabs({ permissions, basePath, vat = false, title }: { permissions: readonly string[]; basePath?: string; /** the purchase-VAT tab is open (/reports?tab=vat) */ vat?: boolean; /** the page's own title, when the member has only this page */ title?: string }) {
   const t = useTranslations("financeTabs");
   const tabs = financeTabs(permissions);
-  if (tabs.length < 2) return null;
-  return <SectionTabs basePath={basePath} tabs={tabs.map((x) => ({ href: x.href, label: t(x.key), exact: x.exact }))} />;
+  if (tabs.length < 2) return title ? <PageHeader title={title} /> : null;
+  return (
+    <>
+      <PageHeader title={t("title")} />
+      <SectionTabs basePath={basePath} activeHref={vat ? "/reports?tab=vat" : undefined} tabs={tabs.map((x) => ({ href: x.href, label: t(x.key), exact: x.exact }))} />
+    </>
+  );
 }

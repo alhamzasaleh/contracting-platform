@@ -37,9 +37,9 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((k) => (
-          <div key={k.label} className="rounded-3xl border border-border bg-surface p-4">
+          <div key={k.label} className="@container rounded-3xl border border-border bg-surface p-4">
             <p className="text-[13px] text-muted-foreground">{k.label}</p>
-            <p className={`mt-1 text-[clamp(1rem,5vw,1.375rem)] font-extrabold break-words ${k.tone ?? ""}`}>{fmt.money(k.value)}</p>
+            <p className={`mt-1 text-[clamp(0.8rem,10cqi,1.375rem)] font-extrabold whitespace-nowrap tabular-nums ${k.tone ?? ""}`}>{fmt.money(k.value)}</p>
           </div>
         ))}
       </div>

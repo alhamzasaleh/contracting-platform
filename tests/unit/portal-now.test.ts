@@ -12,20 +12,27 @@ describe("portalNow", () => {
   it("asks for the signature first", () => {
     expect(portalNow({ ...base, status: "sent", accepted: false })).toEqual({ key: "sign", href: "#accept" });
   });
-  it("then a sheet, additional works, a stage, a payment, a repair — in that order", () => {
+  it("the most pressing first, with how many more wait, linking the item itself (Sara, Dec 2026)", () => {
     const all = {
       ...base,
-      measurements: [{ status: "sent" }],
+      measurements: [{ status: "approved", number: "MS-2026-001" }, { status: "sent", number: "MS-2026-002" }],
       addenda: [{ status: "sent" }],
       stages: [stage(1, "confirmed"), stage(2, "awaiting_client", "تركيب الألواح"), stage(3, "awaiting_client")],
       bankDue: [{ amount: 5000 }, { amount: 1500 }],
       maintenance: [{ status: "resolved" }],
     };
-    expect(portalNow(all).key).toBe("measure");
-    expect(portalNow({ ...all, measurements: [] }).key).toBe("addendum");
-    expect(portalNow({ ...all, measurements: [], addenda: [] })).toEqual({ key: "confirm", href: "#work", stage: "تركيب الألواح" });
-    expect(portalNow({ ...all, measurements: [], addenda: [], stages: [] })).toEqual({ key: "pay", href: "#bank", amount: 6500 });
-    expect(portalNow({ ...all, measurements: [], addenda: [], stages: [], bankDue: [] }).key).toBe("maintenance");
+    // a stage is taken as received after two working days: it comes first; the later stage waits for it
+    expect(portalNow(all)).toEqual({ key: "confirm", href: "#stage-s2", stage: "تركيب الألواح", more: 4 });
+    // the sheet waiting, not the signed one before it
+    expect(portalNow({ ...all, stages: [] })).toEqual({ key: "measure", href: "#sheet-MS-2026-002", more: 3 });
+    expect(portalNow({ ...all, stages: [], measurements: [] }).key).toBe("addendum");
+    expect(portalNow({ ...all, stages: [], measurements: [], addenda: [] })).toEqual({ key: "pay", href: "#bank", amount: 6500, more: 1 });
+    expect(portalNow({ ...all, stages: [], measurements: [], addenda: [], bankDue: [] })).toEqual({ key: "maintenance", href: "#warranty" });
+  });
+  it("options not picked yet: choose first, then sign", () => {
+    expect(portalNow({ ...base, status: "sent", accepted: false, optionsOpen: true })).toEqual({ key: "choose", href: "#options-title" });
+    expect(portalNow({ ...base, status: "sent", accepted: false, optionsOpen: false })).toEqual({ key: "sign", href: "#accept" });
+    expect(portalNow({ ...base, status: "sent", accepted: false, optionsOpen: true, readOnly: true })).toEqual({ key: "waitingSign" });
   });
   it("otherwise says where the project is", () => {
     expect(portalNow(base)).toEqual({ key: "starts", date: "2026-12-20" });

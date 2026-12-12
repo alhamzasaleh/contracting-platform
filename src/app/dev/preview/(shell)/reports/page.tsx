@@ -15,11 +15,15 @@ const PROOFS: TransferProofItem[] = [
   },
 ];
 
-export default function P() {
+/** ?tab=vat opens «ضريبة المشتريات» as the real page does */
+export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   return (
     <>
-    <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" />
+    <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" vat={tab === "vat"} />
     <ReportsView
+      key={tab ?? "collect"}
+      initialTab={tab === "vat" || tab === "profit" ? tab : "collect"}
       f={SAMPLE_FINANCE}
       base="/dev/preview"
       proofs={PROOFS}

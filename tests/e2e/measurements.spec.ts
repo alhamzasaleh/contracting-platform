@@ -26,9 +26,13 @@ test("project page: the sheets, the client's comment, edit with a live differenc
 
 test("client page: the sheet is read first, then signed — or a comment is sent", async ({ page }) => {
   await page.goto("/dev/preview/portal/work");
+  // a stage to confirm comes first (taken as received after two working days); the line counts the rest
+  await expect(page.getByTestId("portal-now")).toHaveAttribute("data-now", "confirm");
+  await expect(page.getByTestId("portal-now-more")).toBeVisible();
   await page.getByTestId("portal-now-go").click();
+  await expect(page.locator("[id^='stage-']").filter({ hasText: "أكّد" }).first()).toBeInViewport();
   const box = page.locator("#measurements");
-  await expect(box).toBeInViewport();
+  await box.scrollIntoViewIfNeeded();
   await expect(box.getByRole("button", { name: "أوافق وأوقّع" })).toBeDisabled(); // no signature yet
   await box.getByRole("button", { name: "عندي ملاحظة" }).click();
   await expect(box.getByLabel("اكتب ملاحظتك على القياس")).toBeVisible();

@@ -9,7 +9,7 @@ import { SAMPLE_INPUT_VAT } from "../../../sample-input-vat";
 export default function P() {
   return (
     <>
-    <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" />
+    <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" vat />
     <ReportsView
       f={SAMPLE_FINANCE}
       base="/dev/preview"

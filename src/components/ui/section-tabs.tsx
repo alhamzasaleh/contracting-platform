@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import * as React from "react";
 import { cn } from "@/lib/utils";
+import { fadeMask, useMoreSides } from "@/components/ui/more-sides";
 
 export type SectionTab = {
   href: string;
@@ -24,14 +26,17 @@ export function activeTab<T extends SectionTab>(tabs: T[], rel: string): T | nul
 }
 
 /** Horizontal page-section tabs (scrolls on small screens); an open tab with pages shows them below. */
-export function SectionTabs({ tabs, basePath = "" }: { tabs: SectionTab[]; basePath?: string }) {
+export function SectionTabs({ tabs, basePath = "", activeHref }: { tabs: SectionTab[]; basePath?: string; /** the page names its tab itself (a tab chosen by the address's query) */ activeHref?: string }) {
   const pathname = usePathname();
   const rel = basePath && pathname.startsWith(basePath) ? pathname.slice(basePath.length) || "/" : pathname;
-  const open = activeTab(tabs, rel);
+  const open = (activeHref ? tabs.find((t) => t.href === activeHref) : null) ?? activeTab(tabs, rel);
+  // more tabs than fit: a fade on the side holding them (Sara, Dec 2026: the fourth tab sat off screen)
+  const strip = React.useRef<HTMLElement>(null);
+  const more = useMoreSides(strip);
   const sub = open?.sub && open.sub.length > 1 ? open.sub : null;
   return (
     <>
-      <nav className={cn("scrollbar-none -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0", sub ? "mb-3" : "mb-6")}>
+      <nav ref={strip} style={fadeMask(more)} data-more={[more.start && "start", more.end && "end"].filter(Boolean).join(" ") || undefined} className={cn("scrollbar-none -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0", sub ? "mb-3" : "mb-6")}>
         {tabs.map((t) => {
           const active = t === open;
           return (
@@ -52,7 +57,7 @@ export function SectionTabs({ tabs, basePath = "" }: { tabs: SectionTab[]; baseP
         })}
       </nav>
       {sub && (
-        <nav className="scrollbar-none -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" data-testid="section-subtabs">
+        <nav className="scrollbar-none mb-6 flex max-w-full gap-1 self-start overflow-x-auto rounded-xl border border-border bg-surface-sunken p-1 sm:inline-flex" data-testid="section-subtabs">
           {sub.map((s, i) => {
             // a page under the tab that none of its pages names (a service's own page) → its first page
             const active = opens(s, rel) || (i === 0 && !sub.some((o) => opens(o, rel)));
@@ -62,8 +67,8 @@ export function SectionTabs({ tabs, basePath = "" }: { tabs: SectionTab[]; baseP
                 href={`${basePath}${s.href}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 shrink-0 items-center rounded-full border px-4 text-[14px] whitespace-nowrap transition-colors pointer-fine:min-h-9",
-                  active ? "border-foreground bg-foreground font-bold text-background" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground",
+                  "flex min-h-9 shrink-0 items-center rounded-lg border px-3 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11",
+                  active ? "border-border bg-surface text-foreground shadow-sm" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 {s.label}

@@ -743,7 +743,7 @@ export function ProductLinesView({
                                 onClick={() => setPriceFor({ line: l, brand: b, pack: k })}
                                 className={cn(
                                   "rounded-full px-2 py-0.5 font-latin tabular-nums",
-                                  k.best == null ? "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,var(--foreground))]" : "bg-primary-soft text-primary",
+                                  k.best == null ? "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,var(--foreground))]" : "bg-primary-soft font-bold text-foreground",
                                   canManage && "hover:ring-2 hover:ring-primary/30",
                                 )}
                                 aria-label={t("newPrice")}

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/app-shell";
 import { ProjectsTabs } from "@/components/projects/project-views";
 import { MaintenanceView } from "@/components/projects/maintenance-view";
@@ -26,10 +27,11 @@ const DATA: MaintenancePageData = {
 };
 
 export default async function PreviewMaintenance({ searchParams }: { searchParams: Promise<{ r?: string; contract?: string }> }) {
+  const t = await getTranslations("maintenance");
   const { r, contract } = await searchParams;
   return (
     <div>
-      <PageHeader title="الصيانة والضمان" />
+      <PageHeader title={t("title")} description={t("subtitle")} />
       <ProjectsTabs base="/dev/preview" />
       <MaintenanceView data={DATA} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop }} />
     </div>

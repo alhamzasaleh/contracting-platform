@@ -191,7 +191,7 @@ export function PortalView({
         <PortalNowLine
           now={portalNow({
             status: c.status, accepted, readOnly, start_date: c.start_date, today: riyadhToday(),
-            stages: ex?.stages ?? [], measurements: data.measurements ?? [], addenda: data.addenda ?? [],
+            stages: ex?.stages ?? [], measurements: data.measurements ?? [], addenda: data.addenda ?? [], optionsOpen: options.length > 0 && !picked,
             bankDue: accepted ? (data.bankDue ?? []) : [], proofTargets: (data.transferProofs ?? []).filter((p) => p.status === "pending").map((p) => p.target), maintenance: data.warranty?.requests ?? [],
           })}
         />
@@ -449,7 +449,7 @@ function WorkProgress({ warranty = true, stages, notes = [], acceptedAt, clientN
       <p className="text-[17px] font-bold">{t("workTitle")}</p>
       <ol className="grid gap-3">
         {stages.map((s) => (
-          <li key={s.id} className={cn("grid gap-2 rounded-2xl p-4", s.status === "awaiting_client" ? "border-2 border-primary/50" : "bg-surface-sunken/50")}>
+          <li key={s.id} id={`stage-${s.id}`} className={cn("grid scroll-mt-4 gap-2 rounded-2xl p-4", s.status === "awaiting_client" ? "border-2 border-primary/50" : "bg-surface-sunken/50")}>
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-2 font-bold">
                 {s.status === "confirmed" ? <CheckCircle2 className="size-5 text-success" /> : <span className="flex size-6 items-center justify-center rounded-full bg-surface text-[12px]">{s.seq}</span>}
@@ -583,6 +583,7 @@ function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number:
       </div>
       {msg && <p className={cn("text-[13px]", msg.ok ? "text-success" : "text-danger")}>{msg.text}</p>}
       <Button
+        variant="secondary"
         className="justify-self-start"
         loading={pending}
         disabled={!body.trim()}
@@ -793,7 +794,10 @@ export function PortalNowLine({ now }: { now: PortalNow }) {
       data-testid="portal-now"
       data-now={now.key}
     >
-      <p className="min-w-0 flex-1 text-[16px] font-bold leading-7">{text}</p>
+      <p className="w-full min-w-0 text-[16px] font-bold leading-7 min-[400px]:w-auto min-[400px]:flex-1">
+        {text}
+        {"more" in now && now.more ? <span className="block text-[14px] font-normal text-muted-foreground" data-testid="portal-now-more">{t("now_more", { count: now.more })}</span> : null}
+      </p>
       {action && (
         <a href={now.href} className="inline-flex min-h-11 items-center rounded-full border border-primary/50 px-5 text-[15px] font-bold text-primary hover:bg-primary/5" data-testid="portal-now-go">
           {t(`now_go_${now.key}`)}

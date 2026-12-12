@@ -8,7 +8,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import * as D from "@radix-ui/react-dialog";
 import { updatePreferences } from "@/app/actions/preferences";
-import { commandItems } from "./nav";
+import { commandItems, searchPages } from "./nav";
 import type { ShellData } from "./types";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
@@ -38,6 +38,10 @@ export function CommandMenu({ data, open, onOpenChange }: { data: ShellData; ope
   };
 
   const items = commandItems(data.permissions);
+  const pages = searchPages(data.permissions);
+  const go = (href: string) => run(() => router.push(`${base}${href === "/" && base ? "" : href}`));
+  /** other words for a page (singular / plural, without «ال», English), so «فاتورة» finds «الفواتير» */
+  const words = (key: string) => (t.has(`navSearch.kw_${key}`) ? t(`navSearch.kw_${key}`).split(" ") : undefined);
 
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
@@ -63,11 +67,22 @@ export function CommandMenu({ data, open, onOpenChange }: { data: ShellData; ope
               </Command.Empty>
               <Command.Group heading={t("nav.goTo")}>
                 {items.map((i) => (
-                  <Item key={i.key} onSelect={() => run(() => router.push(`${base}${i.href === "/" && base ? "" : i.href}`))}>
+                  <Item key={i.key} value={`nav-${i.key} ${t(`nav.${i.key}`)}`} keywords={words(i.key)} onSelect={() => go(i.href)}>
                     <i.icon />
                     {t(`nav.${i.key}`)}
                   </Item>
                 ))}
+              </Command.Group>
+              <Command.Group heading={t("navSearch.pages")}>
+                {pages.map((p) => {
+                  const label = p.settings ? t(`settings.${p.key}`) : t(`navSearch.${p.key}`);
+                  return (
+                    <Item key={`${p.settings ? "s" : "p"}-${p.key}`} value={`page-${p.settings ? "s" : "p"}-${p.key} ${label}`} keywords={words(p.settings ? `settings_${p.key}` : p.key)} onSelect={() => go(p.href)}>
+                      <p.icon />
+                      {label}
+                    </Item>
+                  );
+                })}
               </Command.Group>
               <Command.Group heading={t("nav.quickActions")}>
                 <Item onSelect={() => run(() => setTheme(resolvedTheme === "dark" ? "light" : "dark"))}>
@@ -95,9 +110,11 @@ export function CommandMenu({ data, open, onOpenChange }: { data: ShellData; ope
   );
 }
 
-function Item({ children, onSelect }: { children: React.ReactNode; onSelect: () => void }) {
+function Item({ children, onSelect, value, keywords }: { children: React.ReactNode; onSelect: () => void; value?: string; keywords?: string[] }) {
   return (
     <Command.Item
+      value={value}
+      keywords={keywords}
       onSelect={onSelect}
       className="group flex h-11 cursor-default items-center gap-3 rounded-lg px-2.5 text-[14px] data-[selected=true]:bg-surface-2 [&_svg]:size-4 [&_svg]:text-subtle-foreground"
     >

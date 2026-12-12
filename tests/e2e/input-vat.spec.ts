@@ -6,7 +6,9 @@ import { expect, test } from "@playwright/test";
  */
 test("the purchase VAT tab: per quarter, per project, and closing an ended quarter", async ({ page }) => {
   await page.goto("/dev/preview/reports");
-  await page.getByRole("radio", { name: "ضريبة المشتريات" }).click();
+  // a tab of «المالية» of its own (Sara, Dec 2026)
+  await page.getByRole("link", { name: "ضريبة المشتريات" }).click();
+  await expect(page.getByRole("link", { name: "ضريبة المشتريات" })).toHaveAttribute("aria-current", "page");
   const tab = page.getByTestId("input-vat");
   await expect(tab).toContainText("متوقع استرداده");
   await expect(tab.getByTestId("vat-no-number")).toContainText("ما تنسترد");

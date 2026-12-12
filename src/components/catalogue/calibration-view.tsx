@@ -25,12 +25,12 @@ export function CalibrationView({ data, apply }: { data: CalibrationData; apply?
 
   return (
     <div className="grid gap-4">
-      <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[13px] text-muted-foreground">{t("calIntro", { projects: data.projects, n: MIN_PROJECTS })}</p>
+      <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[13px] text-muted-foreground">{t("calIntro", { projects: data.projects })}</p>
       <ul className="grid gap-3">
         {data.rows.map((r) => (
           <li key={r.productId} className={cn("grid gap-3 rounded-2xl border bg-surface p-4", r.consistent ? "border-warning/60" : "border-border")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-bold">{r.label}</p>
+              <p className="font-bold">{r.label.replaceAll(" — ", " · ")}</p>
               <span className="flex flex-wrap items-center gap-2 text-[13px]">
                 <Badge>{t("calProjects", { n: r.projects.length })}</Badge>
                 {r.variance != null && (

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/app-shell";
 import { ProjectsList, ProjectsTabs } from "@/components/projects/project-views";
 import type { ProjectListItem } from "@/lib/data/projects";
@@ -11,10 +12,11 @@ const LIST: ProjectListItem[] = [
   { id: "k7", number: "C-2026-010", client: "نايف الدوسري", service: "exterior", start_date: "2026-11-10", duration_days: 8, status: "cancelled", progress: 0, stage: null, stageStatus: null, lastVisit: null, newNotes: 0, done: false },
 ];
 
-export default function P() {
+export default async function P() {
+  const t = await getTranslations("projects");
   return (
     <>
-      <PageHeader title="المشاريع" />
+      <PageHeader title={t("title")} description={t("subtitle")} />
       <ProjectsTabs base="/dev/preview" />
       <ProjectsList projects={LIST} base="/dev/preview" />
     </>

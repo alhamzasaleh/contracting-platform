@@ -75,7 +75,7 @@ test.describe("pricing calculator (design preview)", () => {
     await page.goto("/dev/preview/catalogue/calculator");
     await page.getByRole("radio", { name: "دهانات داخلية" }).click();
     await expect(page.getByText("نطاق", { exact: false }).or(page.getByText("مشمول في السعر")).first()).toBeVisible();
-    await page.getByRole("button", { name: /^معجون —/ }).click();
+    await page.getByRole("button", { name: /^معجون ·/ }).click();
     await expect(page.getByText("المساحة × الأوجه").first()).toBeVisible();
   });
 });
@@ -623,7 +623,8 @@ test.describe("purchases from the quote's list (design preview)", () => {
 test.describe("success partners (design preview)", () => {
   test("partners page: rewards per state, pay a due reward, the partner's page link", async ({ page }) => {
     await page.goto("/dev/preview/partners");
-    await expect(page.getByRole("heading", { name: "شركاء النجاح" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "المالية" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "شركاء النجاح" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("marketer-card").first()).toContainText("سعد بن فهد الدوسري");
     // a click before the page is interactive opens nothing: click again until the dialog is there
     await expect(async () => {

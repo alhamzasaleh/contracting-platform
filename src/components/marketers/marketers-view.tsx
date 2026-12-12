@@ -46,7 +46,7 @@ export function MarketersView({ data, actions, base = "", highlight = null }: { 
         <Kpi label={t("kpiPaid")} value={fmt.money(totals.paid)} />
       </div>
       {data.canManage && (
-        <Button className="justify-self-start" onClick={() => setEdit({ is_active: true, commission_percent: 5 })}>
+        <Button variant="secondary" className="justify-self-start" onClick={() => setEdit({ is_active: true, commission_percent: 5 })}>
           <Plus /> {t("new")}
         </Button>
       )}
@@ -201,9 +201,9 @@ function MarketerCard({ m, data, actions, onEdit, onPay, base, highlight }: { m:
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="min-w-0">
+    <div className="@container min-w-0">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn("font-latin tabular-nums", strong ? "text-[15px] font-extrabold" : "font-bold")}>{value}</p>
+      <p className={cn("font-latin tabular-nums whitespace-nowrap", strong ? "text-[clamp(0.7rem,11cqi,15px)] font-extrabold" : "text-[clamp(0.7rem,11cqi,14px)] font-bold")}>{value}</p>
     </div>
   );
 }
@@ -247,7 +247,7 @@ function PartnerLink({ m, orgName, actions }: { m: MarketerView; orgName: string
         <Button
           size="sm"
           loading={pending}
-          variant={m.link ? "secondary" : "primary"}
+          variant="secondary"
           onClick={() =>
             run(actions && (() => actions.issueLink({ id: m.id })), {
               silent: true,

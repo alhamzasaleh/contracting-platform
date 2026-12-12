@@ -53,7 +53,7 @@ export function PortalMeasurements({
       </h2>
       <p className="text-[13px] text-muted-foreground">{t("portalIntro")}</p>
       {list.map((m) => (
-        <article key={m.id} className={cn("grid gap-3 rounded-2xl p-4", m.status === "sent" ? "border-2 border-primary/50" : "bg-surface-sunken/50")}>
+        <article key={m.id} id={`sheet-${m.number}`} className={cn("grid scroll-mt-4 gap-3 rounded-2xl p-4", m.status === "sent" ? "border-2 border-primary/50" : "bg-surface-sunken/50")}>
           <p className="flex flex-wrap items-center justify-between gap-2 font-bold">
             <DocNo>{m.number}</DocNo>
             {m.status !== "sent" && (
@@ -62,10 +62,16 @@ export function PortalMeasurements({
               </a>
             )}
           </p>
-          {/* the sheet he signs: one layout on every screen, scaled to fit (no column behind a sideways scroll) */}
-          <Paper width={MEASURE_SHEET}>
+          {/* the sheet he signs: on a phone at its own size (scaled down it read at 7 px — Sara, Dec 2026; the
+              table keeps its four columns in a narrow box), from sm one layout scaled to fit */}
+          <div className="sm:hidden" data-testid="measure-phone">
             <MeasurementTable m={m} />
-          </Paper>
+          </div>
+          <div className="hidden sm:block">
+            <Paper width={MEASURE_SHEET}>
+              <MeasurementTable m={m} />
+            </Paper>
+          </div>
           {m.notes && <p className="whitespace-pre-line text-[14px] leading-7">{m.notes}</p>}
           {m.photos.length > 0 && (
             <div className="flex flex-wrap gap-2">

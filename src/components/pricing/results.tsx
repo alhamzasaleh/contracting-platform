@@ -136,7 +136,7 @@ export function LinesTable({
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-[14px] font-medium">
-                          {l.label}
+                          {l.label.replaceAll(" — ", " · ")}
                         </span>
                         <span className="block text-[12px] text-muted-foreground">
                           {l.group === "labour" ? t("qty") : t("buy")}:{" "}

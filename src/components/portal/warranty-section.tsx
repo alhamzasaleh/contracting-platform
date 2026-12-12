@@ -100,7 +100,7 @@ export function WarrantySection({ w, number, token, onAdd, onConfirm }: {
               </span>
             ))}
           </div>
-          <Button className="justify-self-start" loading={pending} disabled={!body.trim()} onClick={send}>
+          <Button variant="secondary" className="justify-self-start" loading={pending} disabled={!body.trim()} onClick={send}>
             <Send /> {t("send")}
           </Button>
         </div>
