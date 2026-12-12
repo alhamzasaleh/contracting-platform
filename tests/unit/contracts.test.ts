@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capPercent, firstPaymentWarning, linkExpiry, percentSum, scheduleAmounts, suggestedDays } from "@/lib/contracts";
+import { capPercent, firstPaymentWarning, materialCostOnPaymentBasis, linkExpiry, percentSum, scheduleAmounts, suggestedDays } from "@/lib/contracts";
 
 describe("contract helpers", () => {
   it("splits the total by percentages, last payment absorbs rounding", () => {
@@ -11,6 +11,10 @@ describe("contract helpers", () => {
   it("warns when the first payment covers less than 75 % of materials", () => {
     expect(firstPaymentWarning(3000, 5000)).toEqual({ warn: true, coverage: 60 });
     expect(firstPaymentWarning(4000, 5000)).toEqual({ warn: false, coverage: 80 });
+    // عبدالعزيز, Dec 2026: net 46,000 + 15 % = 52,900; first payment 40 % = 21,160 (with VAT); materials 27,000 net.
+    // Same basis: 21,160 ÷ (27,000 × 1.15 = 31,050) = 68.15 % → warn (it read 78.4 % against the net cost)
+    expect(firstPaymentWarning(21160, materialCostOnPaymentBasis(27000, 15))).toEqual({ warn: true, coverage: 68.15 });
+    expect(materialCostOnPaymentBasis(27000, 0)).toBe(27000); // not VAT-registered: unchanged
     expect(firstPaymentWarning(1000, 0).warn).toBe(false);
   });
 

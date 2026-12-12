@@ -17,7 +17,7 @@ import type { DocOrg } from "@/components/subcontractors/documents";
 export type SubPortalAgreement = {
   id: string; contract: string; client: string; title?: string | null; city: string | null; district: string | null; scope: string; basis: "lump" | "per_m2"; rate: number;
   quantity_m2: number | null; schedule: "weekly" | "progress"; status: "active" | "closed"; created_at: string;
-  work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null }[];
+  work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean }[];
 };
@@ -52,7 +52,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   }));
   const statement = subStatement(
     agreements.map((g) => ({ id: g.id, contract: g.contract, client: g.client, scope: g.scope })),
-    agreements.flatMap((g) => g.work.map((w) => ({ ...w, agreement_id: g.id }))),
+    agreements.flatMap((g) => g.work.map((w) => ({ ...w, note: null, agreement_id: g.id }))),
     agreements.flatMap((g) => g.payments.map((p) => ({ ...p, agreement_id: g.id }))),
   );
   return {

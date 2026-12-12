@@ -63,6 +63,9 @@ describe("the company's bank account", () => {
     await as({ userId: owner }, (q) => q("update public.contracts set status = 'sent' where id = $1", [c.id]));
     expect(await bank(c.number, tok("a"))).toEqual({ bank_name: "مصرف الراجحي", account_name: "مؤسسة لاست كوت", iban: IBAN, due: [], proofs: [] });
     expect(await bank(c.number, tok("x"))).toBeNull();
+    // a view-only link (someone other than the client) never gets the account nor his transfers (منيرة, Dec 2026)
+    await as({ userId: owner }, (q) => q("select public.issue_share_link(null, $1, $2)", [c.id, hash(tok("s"))]));
+    expect(await bank(c.number, tok("s"))).toBeNull();
     await expectDenied(as({ userId: owner }, (q) => q("select public.portal_bank($1,$2)", [c.number, tok("a")])), /permission denied/);
     await expectDenied(as("anon", (q) => q("select public.portal_bank($1,$2)", [c.number, tok("a")])), /permission denied/);
   });

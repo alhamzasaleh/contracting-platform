@@ -72,6 +72,8 @@ describe("his page", () => {
     // no client phone / id, no prices to the client
     expect(JSON.stringify(v)).not.toContain("966511116666");
     expect(JSON.stringify(v)).not.toContain("1099999999");
+    // staff notes on his work lines never reach his browser (منيرة, Dec 2026)
+    for (const g of v.agreements) for (const w of g.work as Record<string, unknown>[]) expect(w).not.toHaveProperty("note");
     // his voucher opens under his link, not by number alone or another token
     const pv = v.agreements[0].payments[0].number;
     const voucher = (t: string, n: string) => as("service_role", async (q) => (await q<{ v: unknown }>("select public.subcontractor_portal_voucher($1,$2,$3) as v", [subNumber, t, n])).rows[0].v);

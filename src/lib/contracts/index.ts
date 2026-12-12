@@ -118,7 +118,12 @@ export function capPercent(value: number, others: number[]): number {
   return r2(Math.min(Math.max(0, value), room));
 }
 
-/** §3.7: warn (not block) when the first payment covers less than 75 % of the material cost. */
+/** The material cost on the payments' basis: payments carry the contract's VAT, so the net cost is grossed up by it. */
+export function materialCostOnPaymentBasis(netMaterialCost: number, vatPercent: number): number {
+  return r2(netMaterialCost * (1 + Math.max(0, vatPercent) / 100));
+}
+
+/** §3.7: warn (not block) when the first payment covers less than 75 % of the material cost (both on the same VAT basis). */
 export function firstPaymentWarning(firstAmount: number, materialCost: number, threshold = 75): { warn: boolean; coverage: number } {
   if (materialCost <= 0) return { warn: false, coverage: 100 };
   const coverage = r2((firstAmount / materialCost) * 100);

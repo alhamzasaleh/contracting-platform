@@ -9,7 +9,7 @@ import { measurementTotals } from "@/lib/measurements";
 import { loadContractCommission, type ContractCommission } from "@/lib/data/marketers";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
-import { pageEnd, suggestedDays, type DueEvent } from "@/lib/contracts";
+import { materialCostOnPaymentBasis, pageEnd, suggestedDays, type DueEvent } from "@/lib/contracts";
 import { loadPricingSettings } from "@/lib/data/catalogue";
 import type { Line } from "@/lib/engine";
 import type { QuoteService } from "@/lib/pricing";
@@ -23,13 +23,17 @@ import { createClient } from "@/lib/supabase/server";
 const n = (v: unknown) => Number(v ?? 0);
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** Material cost of a quote version (for the 75 % first-payment warning) — costs.view only. */
+/**
+ * Material cost of a quote version (for the 75 % first-payment warning) — costs.view only — on the same
+ * basis as the payment it is compared with: payments include the version's VAT, so the cost is grossed up
+ * by it (عبدالعزيز, Dec 2026: once registered, a VAT-inclusive payment against a net cost hid the warning).
+ */
 async function materialCost(supabase: Supabase, quoteId: string, version: number): Promise<number | null> {
-  const { data: v } = await supabase.from("quote_versions").select("id").eq("quote_id", quoteId).eq("version", version).maybeSingle();
+  const { data: v } = await supabase.from("quote_versions").select("id, vat_percent").eq("quote_id", quoteId).eq("version", version).maybeSingle();
   if (!v) return null;
   const { data: c } = await supabase.from("quote_version_costs").select("lines").eq("quote_version_id", v.id).maybeSingle();
   if (!c) return null;
-  return (c.lines as unknown as Line[]).filter((l) => l.group === "material").reduce((s, l) => s + l.cost, 0);
+  return materialCostOnPaymentBasis((c.lines as unknown as Line[]).filter((l) => l.group === "material").reduce((s, l) => s + l.cost, 0), Number(v.vat_percent ?? 0));
 }
 
 export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: QuoteService; status: ContractStatus; total: number; start_date: string; created_at: string };
