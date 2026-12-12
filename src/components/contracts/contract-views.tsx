@@ -31,7 +31,7 @@ import type { ContractStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
 import { anyTeamFree, spanOf, suggestStart, type Entry, type TeamInfo } from "@/lib/schedule";
 import { deviceLabel } from "@/lib/device-label";
-import { cn, ltr } from "@/lib/utils";
+import { cn, iso, ltr } from "@/lib/utils";
 import { portalWaKey } from "@/lib/portal-flow";
 import { remainingAmount } from "@/lib/finance";
 import { ReceiptsList } from "@/components/finance/receipts-list";
@@ -230,7 +230,7 @@ export function ContractEditor({
                     <option value="signing">{t("due_signing")}</option>
                     {draft.stages.map((s) => (
                       <option key={s.name} value={`stage:${s.name}`} disabled={rows.some((x, j) => j !== i && x.due_event === "stage" && x.label === s.name)}>
-                        {t("whenStage", { stage: s.name })}
+                        {t("whenStage", { stage: iso(s.name) })}
                       </option>
                     ))}
                     {/* an older contract's own event, or a stage the service no longer has */}
@@ -842,7 +842,7 @@ function ContractPayments({ summary = true, onReviewOpen, detail, request, recor
       )}
       {paying && (
         <RecordPaymentDialog
-          description={`${ltr(c.number)} · ${paying.label}`}
+          description={`${ltr(c.number)} · ${lineOf(paying)}`}
           outstanding={paying.left}
           today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date())}
           onClose={() => setPaying(null)}

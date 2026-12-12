@@ -2383,7 +2383,7 @@
     "periodClause_days3": "3 days",
     "work_items": "Supply & install",
     "acceptedTitleItems": "The client accepted the quote; it is now a supply and install contract",
-    "due_stage": "On receiving the «{stage}» stage",
+    "due_stage": "On receiving the {stage} stage",
     "event_stage": "Stage received",
     "whenStage": "On receiving «{stage}»",
     "stageGone": "A stage no longer in the service",

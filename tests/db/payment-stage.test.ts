@@ -74,3 +74,46 @@ describe("payments linked to the service's stages", () => {
     expect((await payments()).map((x) => x.status)).toEqual(["requested", "requested", "pending"]);
   });
 });
+
+describe("review fixes", () => {
+  it("the signing payment comes first", async () => {
+    const draft = await as({ userId: owner }, async (q) => {
+      const qt = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
+      await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',1000,1000)", [org, qt]);
+      await q("select public.issue_quote($1, null)", [qt]);
+      return (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date,10,1000,'draft') returning id", [org, qt, client])).rows[0].id;
+    });
+    const sched = (rows: unknown[]) => as({ userId: owner }, (q) => q("select public.save_contract_schedule($1, current_date, 10, 6, null, $2)", [draft, JSON.stringify(rows)]));
+    await expect(sched([{ label: names[1], percent: 50, due_event: "stage" }, { label: "التوقيع", percent: 50, due_event: "signing" }])).rejects.toThrow(/signing first/);
+    await sched([{ label: "التوقيع", percent: 50, due_event: "signing" }, { label: names[1], percent: 50, due_event: "stage" }]);
+  });
+
+  it("stage payments follow the project's stage order, not the schedule's (stages reordered after signing)", async () => {
+    // swap the two linked stages on the project (as a resync from a reordered service would)
+    const st = (await asAdmin((q) => q<{ id: string; seq: number; name: string }>("select id, seq, name from public.project_stages where contract_id = $1 order by seq", [contract]))).rows;
+    const a = st.find((s) => s.name === names[1])!;
+    const b = st.find((s) => s.name === names[names.length - 1])!;
+    await asAdmin(async (q) => {
+      await q("set local session_replication_role = replica");
+      await q("update public.project_stages set seq = 49 where id = $1", [a.id]);
+      await q("update public.project_stages set seq = $2 where id = $1", [b.id, a.seq]);
+      await q("update public.project_stages set seq = $2 where id = $1", [a.id, b.seq]);
+    });
+    const p = await payments();
+    // the signing payment paid; the last stage now comes before the other stage payment
+    await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 300, 'cash', '')", [p[0].id]));
+    await asAdmin((q) => q("update public.contract_payments set status = 'requested' where id = $1", [p[2].id]));
+    const waiting = await as({ userId: owner }, async (q) => (await q<{ payment_id: string; waits_for: number }>("select * from public.payments_waiting($1, $2)", [org, contract])).rows);
+    expect(waiting.map((w) => w.payment_id)).toContain(p[1].id);
+    expect(waiting.map((w) => w.payment_id)).not.toContain(p[2].id);
+    // the client's transfer card offers only the payment that comes first, named as the schedule names it
+    await asAdmin((q) => q("update public.contract_payments set status = 'requested' where id = $1", [p[1].id]));
+    const due = (await asAdmin((q) => q<{ payment_id: string; label: string }>("select payment_id, label from private.transfer_due($1)", [contract]))).rows;
+    expect(due.map((d) => d.payment_id)).toEqual([p[2].id]);
+    expect(due[0].label).toBe(`الدفعة 3 · عند استلام مرحلة ${names[names.length - 1]}`);
+    await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 400, 'cash', '')", [p[2].id]));
+    // its receipt names the payment as the schedule does
+    const r = await asAdmin(async (q) => (await q<{ label: string }>("select label from public.client_receipts where payment_id = $1", [p[2].id])).rows[0]);
+    expect(r.label).toBe(`الدفعة 3 · عند استلام مرحلة ${names[names.length - 1]}`);
+  });
+});

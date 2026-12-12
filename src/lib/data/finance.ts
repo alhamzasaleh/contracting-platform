@@ -34,6 +34,8 @@ export type PaymentRow = {
   kind?: "schedule" | "measurement";
   /** staff can ask for it now (pending, and no stage confirmation will request it) */
   requestable?: boolean;
+  /** recorded only after this earlier payment is paid (public.payments_waiting) */
+  waitsFor?: number | null;
   /** for the ready WhatsApp reminder (owner's own WhatsApp) */
   client_phone?: string | null;
 };
@@ -121,7 +123,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   });
   const [
     { data: contracts }, { data: clients }, { data: settings }, { data: addenda }, { data: approvals }, { data: stages },
-    payments, versions, requestableRows,
+    payments, versions, requestableRows, waitingRows,
     hr, spend, costs, estimatedTotals, { data: tc }, { data: monthReceipts }, rewardRows, measureRows, cashMoves,
   ] = await Promise.all([
     contractsP,
@@ -136,6 +138,8 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     versionsP,
     // exactly what request_contract_payment accepts for this user (stages may be hidden from him)
     contractsP.then(({ data: list }) => (list?.length ? rowsOf(supabase.rpc("requestable_payments", { p_org: orgId })) : [])),
+    // payments are recorded in order: what each waits for (stage payments follow the project's stages)
+    contractsP.then(({ data: list }) => (list?.length ? rowsOf(supabase.rpc("payments_waiting", { p_org: orgId })) : [])),
     seeHr
       ? Promise.all([
           supabase.from("employees").select("is_saudi, basic_salary, housing_allowance, transport_allowance, other_allowances, status").eq("organization_id", orgId).neq("status", "final_exit"),
@@ -186,6 +190,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const measured = new Map<string, number>();
   for (const m of measureRows) measured.set(m.contract_id, (measured.get(m.contract_id) ?? 0) + n(m.diff_subtotal));
   const requestable = new Set((requestableRows ?? []).map((r) => r.payment_id));
+  const waits = new Map((waitingRows ?? []).map((w) => [w.payment_id, w.waits_for]));
   const clientName = new Map((clients ?? []).map((c) => [c.id, c.name]));
   const clientPhone = new Map((clients ?? []).map((c) => [c.id, (c as { phone?: string | null }).phone ?? null]));
   const extraDays = new Map<string, number>();
@@ -193,17 +198,28 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const contractOf = new Map((contracts ?? []).map((c) => [c.id, c]));
 
   // --- payments (collections) -------------------------------------------------------
+  // a payment on a stage is expected as far into the project as its place among the contract's stage payments (the last = handover)
+  const stageShare = new Map<string, number>();
+  {
+    const byContract = new Map<string, { id: string; seq: number }[]>();
+    for (const p of (payments ?? []) as { id: string; contract_id: string; seq: number; due_event: string; kind?: string }[]) {
+      if (p.due_event !== "stage" || (p.kind ?? "schedule") !== "schedule") continue;
+      byContract.set(p.contract_id, [...(byContract.get(p.contract_id) ?? []), { id: p.id, seq: p.seq }]);
+    }
+    for (const list of byContract.values()) list.sort((a, b) => a.seq - b.seq).forEach((p, i) => stageShare.set(p.id, (i + 1) / list.length));
+  }
   const rows: PaymentRow[] = ((payments ?? []) as { id: string; contract_id: string; seq: number; label: string; amount: number; due_event: DueEvent; status: "pending" | "requested" | "paid"; requested_at: string | null; expected_date: string | null; paid_amount: number | null; paid_at: string | null; kind?: "schedule" | "measurement" }[]).map((p) => {
     const c = contractOf.get(p.contract_id)!;
     const amount = n(p.amount);
     const paid = n(p.paid_amount);
-    const expected = expectedPaymentDate(p, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }, today);
+    const expected = expectedPaymentDate({ ...p, stageShare: stageShare.get(p.id) }, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }, today);
     return {
       id: p.id, contract_id: p.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", project: c.title ?? null, seq: p.seq, label: p.kind === "measurement" ? settlementLabel : p.label, amount, paid,
       outstanding: remainingAmount(amount, paid), status: p.status, requested_at: p.requested_at, expected, paid_at: p.paid_at,
       late: p.status === "requested" && !!p.requested_at && p.requested_at.slice(0, 10) <= addDays(today, -7),
       client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule", service: c.service ?? null,
       requestable: requestable.has(p.id),
+      waitsFor: waits.get(p.id) ?? null,
     };
   });
   // addenda payments: requested on acceptance, a separate line each (money recorded by record_addendum_payment)

@@ -2383,7 +2383,7 @@
     "periodClause_days3": "3 أيام",
     "work_items": "توريد وتركيب",
     "acceptedTitleItems": "وافق العميل على عرض السعر، وصار عقد توريد وتركيب",
-    "due_stage": "عند استلام مرحلة «{stage}»",
+    "due_stage": "عند استلام مرحلة {stage}",
     "event_stage": "استلام مرحلة",
     "whenStage": "عند استلام مرحلة «{stage}»",
     "stageGone": "مرحلة ما عادت في مراحل الخدمة",

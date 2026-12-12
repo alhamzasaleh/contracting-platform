@@ -119,7 +119,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   return items.sort((a, b) => rank(a) - rank(b));
 }
 
-type LateIn = { id?: string | null; seq?: number; label?: string; amount: number; status: string; paid_amount?: number; late_days?: number | null };
+type LateIn = { id?: string | null; seq?: number; label?: string; kind?: string; amount: number; status: string; paid_amount?: number; late_days?: number | null };
 type LateAddendum = { id: string; number: string; title: string; total: number; status: string; payment_status: string; paid_amount?: number; late_days?: number | null };
 
 /**

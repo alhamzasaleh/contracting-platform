@@ -1214,6 +1214,7 @@ export type Database = {
         Args: { p_contract: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };
         Returns: undefined;
       };
+      payments_waiting: { Args: { p_org: string; p_contract?: string | null }; Returns: { payment_id: string; waits_for: number }[] };
       service_stage_names: { Args: { p_org: string; p_service: string }; Returns: { name: string; event: string | null }[] };
       create_contract: {
         Args: { p_quote: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };

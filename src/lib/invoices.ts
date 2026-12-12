@@ -27,7 +27,7 @@ export type InvoiceLineTexts = {
   eventName: (e: string) => string;
   eventDue: (e: string, service?: string | null) => string;
   due: (when: string) => string;
-  /** «عند استلام مرحلة «…»» */
+  /** «عند استلام مرحلة …» */
   stageDue: (stage: string) => string;
 };
 

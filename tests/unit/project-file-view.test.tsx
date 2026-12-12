@@ -252,7 +252,8 @@ describe("project file, batch 6 payment names", () => {
     const rowText = (seq: number) => { const i = html.indexOf(`data-testid="pay-row-${seq}"`); return html.slice(i, html.indexOf("</li>", i)).replace(/<[^>]+>/g, ""); };
     for (const seq of [1, 2, 3, 4]) expect(rowText(seq)).toContain(`الدفعة ${seq} · `);
     expect(rowText(1)).not.toContain("الدفعة الأولى");
-    expect(rowText(3)).toContain("بعد تركيب الأبواب والنوافذ");
+    expect(rowText(3)).toContain("عند استلام مرحلة");
+    expect(rowText(3)).toContain("الوجه النهائي");
   });
 });
 
@@ -462,5 +463,13 @@ describe("batch 10 (Sara): a late additional work is named on «يحتاج إج�
     expect(note).toContain("AD-2026-001");
     const pay = render(<ProjectFile today="2026-11-30" onSite={false} contract={contractSide({ ...latePay(c), transferProofs: [], addenda: c.addenda.map((a) => ({ ...a, late_days: null })) })} />);
     expect(pay.match(/data-testid="need-note-late">([^<]*)</)?.[1] ?? "").toContain("الدفعة 1");
+  });
+  it("a late quantity settlement is named as a settlement, not «الدفعة n»", () => {
+    const c = SAMPLE_CONTRACT_ACCEPTED;
+    const settle = { seq: 9, id: "pm", label: "تسوية الأمتار", percent: 0, amount: 500, due_event: "handover" as const, status: "requested" as const, paid_amount: 0, kind: "measurement" as const, late_days: 8 };
+    const html = render(<ProjectFile today="2026-11-30" onSite={false} contract={contractSide({ ...c, transferProofs: [], payments: [...c.payments.map((x) => ({ ...x, late_days: null })), settle], addenda: c.addenda.map((a) => ({ ...a, late_days: null })) })} />);
+    const note = html.match(/data-testid="need-note-late">([^<]*)</)?.[1] ?? "";
+    expect(note).toContain("تسوية الأمتار");
+    expect(note).not.toContain("الدفعة 9");
   });
 });

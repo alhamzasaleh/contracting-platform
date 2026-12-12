@@ -14,14 +14,14 @@ export type DueEvent = "signing" | "material_supply" | "board_closing" | "primer
  * payments part-way. Requested but unpaid money is due now.
  */
 export function expectedPaymentDate(
-  p: { due_event: DueEvent; expected_date: string | null; status: string; requested_at: string | null },
+  p: { due_event: DueEvent; expected_date: string | null; status: string; requested_at: string | null; /** a stage payment's place among the contract's stage payments (0 < share ≤ 1; the last = handover) */ stageShare?: number },
   c: { start_date: Day; days: number },
   today: Day,
 ): Day {
   if (p.expected_date) return p.expected_date;
   if (p.status === "requested") return today;
   const at = (share: number) => addDays(c.start_date, Math.round(c.days * share));
-  const d = { signing: c.start_date, material_supply: at(0.1), board_closing: at(0.5), primer_done: at(0.55), handover: at(1), custom: at(0.5), stage: at(0.5) }[p.due_event];
+  const d = { signing: c.start_date, material_supply: at(0.1), board_closing: at(0.5), primer_done: at(0.55), handover: at(1), custom: at(0.5), stage: at(p.stageShare ?? 0.5) }[p.due_event];
   return d < today ? today : d;
 }
 

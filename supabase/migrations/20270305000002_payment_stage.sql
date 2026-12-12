@@ -144,6 +144,13 @@ begin
          on b.ord > a.ord and b.st <= a.st) then
     raise exception 'invalid payment schedule: stages out of order' using errcode = '22023';
   end if;
+  -- the signing payment comes first: one after another payment would wait for it (payments are recorded in order)
+  if exists (
+       select 1 from jsonb_array_elements(p_payments) with ordinality as x(e, ord)
+       where x.e ->> 'due_event' = 'signing'
+         and exists (select 1 from jsonb_array_elements(p_payments) with ordinality as y(e, ord) where y.ord < x.ord and y.e ->> 'due_event' <> 'signing')) then
+    raise exception 'invalid payment schedule: signing first' using errcode = '22023';
+  end if;
   select round(sum((e ->> 'percent')::numeric), 2) into v_sum from jsonb_array_elements(p_payments) e;
   if abs(v_sum - 100) >= 0.01 then
     raise exception 'invalid payment schedule: percentages must total 100 (%)', v_sum using errcode = '22023';
@@ -324,3 +331,194 @@ begin
   );
 end;
 $$;
+
+-- One wording for a payment wherever the database names it (receipt vouchers, the client's transfer
+-- card, finance's reminders): a payment on a stage reads «الدفعة n · عند استلام مرحلة …», others their name.
+create or replace function private.payment_label(p public.contract_payments)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select case when p.due_event = 'stage' and coalesce(p.kind, 'schedule') = 'schedule'
+              then 'الدفعة ' || p.seq || ' · عند استلام مرحلة ' || p.label
+              else p.label end
+$$;
+revoke all on function private.payment_label(public.contract_payments) from public, anon, authenticated;
+
+
+-- Review fixes (bug review, Dec 2026) ------------------------------------------------------------
+-- (1) Payments on stages follow the PROJECT's stage order (the service's stages may be reordered
+-- before acceptance, or resynced after): between two stage-linked payments whose stages exist, the
+-- earlier stage comes first; otherwise the schedule's own order. One rule for recording and for the
+-- screens (public.payments_waiting).
+create or replace function private.payment_waits_for(p public.contract_payments)
+returns int
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with ps as (
+    select (select min(s.seq) from public.project_stages s where s.contract_id = p.contract_id and s.name = p.label) as seq
+  )
+  select min(e.seq)
+  from public.contract_payments e, ps
+  where p.kind = 'schedule' and e.contract_id = p.contract_id and e.kind = 'schedule' and e.id <> p.id
+    and e.status <> 'paid' and e.amount - coalesce(e.paid_amount, 0) > 0.005
+    and case
+      when p.due_event = 'stage' and e.due_event = 'stage' and ps.seq is not null
+           and exists (select 1 from public.project_stages s where s.contract_id = e.contract_id and s.name = e.label)
+        then (select min(s.seq) from public.project_stages s where s.contract_id = e.contract_id and s.name = e.label) < ps.seq
+      else e.seq < p.seq
+    end
+$$;
+revoke all on function private.payment_waits_for(public.contract_payments) from public;
+
+create or replace function private.earlier_payment_unpaid(p public.contract_payments)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.payment_waits_for(p) is not null
+$$;
+revoke all on function private.earlier_payment_unpaid(public.contract_payments) from public;
+
+-- the screens: which payments wait for an earlier one (and which), so a button is never offered
+-- that the database would refuse
+create or replace function public.payments_waiting(p_org uuid, p_contract uuid default null)
+returns table (payment_id uuid, waits_for int)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, private.payment_waits_for(p)
+  from public.contract_payments p
+  where p.organization_id = p_org and (p_contract is null or p.contract_id = p_contract)
+    and p.status <> 'paid' and p.kind = 'schedule'
+    and (private.has_permission(p_org, 'finance.view') or private.has_permission(p_org, 'quotes.view'))
+    and private.can_access_contract(p_org, p.contract_id)
+    and private.payment_waits_for(p) is not null
+$$;
+revoke all on function public.payments_waiting(uuid, uuid) from public, anon;
+grant execute on function public.payments_waiting(uuid, uuid) to authenticated, service_role;
+
+-- (3) a receipt for a stage payment names it as the schedule does, never by the stage's bare name
+create or replace function private.receipt_on_contract_payment()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if coalesce(new.paid_amount, 0) > coalesce(old.paid_amount, 0) then
+    insert into public.client_receipts (organization_id, contract_id, payment_id, label, amount, paid_on, method, reference)
+    values (new.organization_id, new.contract_id, new.id,
+            private.payment_label(new),
+            new.paid_amount - coalesce(old.paid_amount, 0),
+            coalesce(new.paid_at, (now() at time zone 'Asia/Riyadh')::date), new.paid_method, new.paid_reference);
+  end if;
+  return null;
+end;
+$$;
+
+-- What the client can pay now: payments asked for, in their order (a payment waiting for an earlier
+-- one isn't offered yet), and additional works asked for.
+create or replace function private.transfer_due(p_contract uuid)
+returns table (target text, payment_id uuid, addendum_id uuid, label text, left_amount numeric, kind text, ord int, seq int)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id::text, p.id, null::uuid, private.payment_label(p), round(p.amount - coalesce(p.paid_amount, 0), 2), coalesce(p.kind, 'schedule'), 0, p.seq
+    from public.contract_payments p
+   where p.contract_id = p_contract and p.status = 'requested' and p.amount - coalesce(p.paid_amount, 0) > 0.005
+     and private.payment_waits_for(p) is null
+  union all
+  select 'ad:' || a.id::text, null::uuid, a.id, a.title, round(a.total - coalesce(a.paid_amount, 0), 2), 'addendum', 1,
+         (row_number() over (order by a.number))::int
+    from public.addenda a
+   where a.contract_id = p_contract and a.status = 'accepted' and a.payment_status = 'requested'
+     and a.total - coalesce(a.paid_amount, 0) > 0.005
+$$;
+revoke all on function private.transfer_due(uuid) from public, anon, authenticated;
+
+create or replace function public.portal_bank(p_number text, p_token text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_link public.client_portal_links;
+  o public.organizations;
+  c public.contracts;
+  v_due jsonb;
+  v_proofs jsonb;
+begin
+  v_link := private.portal_link(p_number, p_token);
+  if v_link.id is null or v_link.contract_id is null then
+    return null;
+  end if;
+  select * into c from public.contracts where id = v_link.contract_id and status in ('sent', 'accepted');
+  if c.id is null then
+    return null;
+  end if;
+  select * into o from public.organizations where id = c.organization_id;
+  if o.bank_iban is null then
+    return null;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('label', d.label, 'amount', d.left_amount, 'kind', d.kind, 'target', d.target) order by d.ord, d.seq), '[]'::jsonb)
+    into v_due
+    from private.transfer_due(c.id) d;
+  -- each receipt names its payment (also once paid and no longer due)
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'target', coalesce(t.payment_id::text, 'ad:' || t.addendum_id::text), 'amount', t.amount, 'date', t.transfer_date,
+           'reference', t.reference, 'status', t.status, 'reason', t.reject_reason, 'recorded', t.recorded, 'created_at', t.created_at,
+           'label', coalesce(case when p.id is not null then private.payment_label(p) end, a.title), 'kind', case when t.addendum_id is not null then 'addendum' else coalesce(p.kind, 'schedule') end)
+           order by t.created_at desc), '[]'::jsonb)
+    into v_proofs
+    from (select * from public.transfer_proofs where contract_id = c.id and not by_staff order by created_at desc limit 20) t
+    left join public.contract_payments p on p.id = t.payment_id
+    left join public.addenda a on a.id = t.addendum_id;
+  return jsonb_build_object('bank_name', o.bank_name, 'account_name', o.bank_account_name, 'iban', o.bank_iban, 'due', v_due, 'proofs', v_proofs);
+end $$;
+revoke all on function public.portal_bank(text, text) from public, anon, authenticated;
+grant execute on function public.portal_bank(text, text) to service_role;
+
+create or replace function public.run_transfer_reminders()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t record;
+  v_days int;
+  v_n int := 0;
+begin
+  for t in
+    select tp.*, c.number, cl.name as client_name, coalesce(case when p.id is not null then private.payment_label(p) end, a.title) as label
+      from public.transfer_proofs tp
+      join public.contracts c on c.id = tp.contract_id
+      left join public.clients cl on cl.id = c.client_id
+      left join public.contract_payments p on p.id = tp.payment_id
+      left join public.addenda a on a.id = tp.addendum_id
+     where tp.status = 'pending' and tp.created_at < now() - interval '1 day'
+  loop
+    v_days := floor(extract(epoch from now() - t.created_at) / 86400)::int;
+    v_days := case when v_days >= 7 then 7 when v_days >= 3 then 3 else 1 end;
+    perform private.notify(t.organization_id, 'finance.manage', 'transfer_proof',
+      jsonb_build_object('number', t.number, 'client', t.client_name, 'label', t.label, 'amount', t.amount, 'waiting', v_days),
+      '/contracts/' || t.number || '#payments', 'transfer_proof:' || t.id || ':' || v_days, t.contract_id, 'finance.view');
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $$;
+revoke all on function public.run_transfer_reminders() from public, anon, authenticated;
+grant execute on function public.run_transfer_reminders() to service_role;

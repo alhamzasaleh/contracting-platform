@@ -148,17 +148,19 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                       <Send /> {t("requestPayment")}
                     </Button>
                   )}
-                  {f.canManage && p.outstanding > 0 && (
+                  {f.canManage && p.outstanding > 0 && (p.waitsFor ? (
+                    <span className="text-[12px] text-muted-foreground" data-testid="pay-waits">{t("waitsForPayment", { n: p.waitsFor })}</span>
+                  ) : (
                     <Button size="sm" onClick={() => setPaying(p)}>
                       <Banknote /> {t("recordPayment")}
                     </Button>
-                  )}
+                  ))}
                 </div>
                 <div className="sm:col-span-2">
                   <TransferProofs
                     proofs={proofsFor(proofs, p.id)}
                     left={p.outstanding}
-                    description={`${projectLabel(p.client, p.project)} · ${p.label}`}
+                    description={`${projectLabel(p.client, p.project)} · ${lineOf(p)}`}
                     today={f.today}
                     canDecide={f.canManage}
                     actions={actions?.transfer}
@@ -170,7 +172,7 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
           </ul>
         </section>
       ))}
-      {paying && <PayDialog p={paying} today={f.today} onClose={() => setPaying(null)} record={actions?.record} recordProof={actions?.recordProof} />}
+      {paying && <PayDialog p={paying} line={lineOf(paying)} today={f.today} onClose={() => setPaying(null)} record={actions?.record} recordProof={actions?.recordProof} />}
     </div>
   );
 }
@@ -189,10 +191,10 @@ function ExpectedDate({ id, value, save }: { id: string; value: string; save: Re
   );
 }
 
-function PayDialog({ p, today, onClose, record, recordProof }: { p: PaymentRow; today: string; onClose: () => void; record?: ReportActions["record"]; recordProof?: ReportActions["recordProof"] }) {
+function PayDialog({ p, line, today, onClose, record, recordProof }: { p: PaymentRow; line: string; today: string; onClose: () => void; record?: ReportActions["record"]; recordProof?: ReportActions["recordProof"] }) {
   return (
     <RecordPaymentDialog
-      description={`${projectLabel(p.client, p.project)} · ${p.label}`}
+      description={`${projectLabel(p.client, p.project)} · ${line}`}
       outstanding={p.outstanding}
       today={today}
       onClose={onClose}

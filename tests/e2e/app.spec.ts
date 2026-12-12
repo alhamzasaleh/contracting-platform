@@ -108,7 +108,9 @@ test.describe("contracts and client page (design preview)", () => {
     const create = page.getByRole("button", { name: "إنشاء العقد" });
     await expect(create).toBeDisabled();
     const percents = page.getByLabel("النسبة");
-    for (const [i, v] of ["40", "30", "20", "10"].entries()) await percents.nth(i).fill(v);
+    // signing + the stages that carry a payment by default (owner, Dec 2026: each payment on a stage)
+    await expect(percents).toHaveCount(3);
+    for (const [i, v] of ["40", "30", "30"].entries()) await percents.nth(i).fill(v);
     await expect(page.getByText("المجموع 100.00%")).toBeVisible();
   });
 

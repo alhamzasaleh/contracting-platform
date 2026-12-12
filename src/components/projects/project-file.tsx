@@ -170,7 +170,7 @@ export function ProjectFile({
       case "awaitStage": return withClient ? t("ctx_stage", { name: iso(withClient.name) }) : null;
       case "late": {
         // which payments: «الدفعة 2» or the additional work's number (Sara, Dec 2026)
-        const names = late.map((x) => (x.id?.startsWith("ad:") ? ltr((x.label ?? "").split(" · ")[0]) : tinv("itemPaymentNo", { n: x.seq ?? 0 }))).join(sep);
+        const names = late.map((x) => (x.id?.startsWith("ad:") ? ltr((x.label ?? "").split(" · ")[0]) : "kind" in x && x.kind === "measurement" ? (x.label ?? "") : tinv("itemPaymentNo", { n: x.seq ?? 0 }))).join(sep);
         return [names, money ? t("ctx_left", { amount: fmt.money(late.reduce((s, x) => s + x.left, 0)) }) : null].filter(Boolean).join(" · ");
       }
       case "request": return money ? t("ctx_amount", { amount: fmt.money(leftOf((d?.payments ?? []).filter((x) => x.requestable))) }) : null;

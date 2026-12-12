@@ -8,6 +8,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { invoiceLine, invoiceRemaining, type InvoiceDoc, type InvoicePayment } from "@/lib/invoices";
 import { amountInWords } from "@/lib/tafqeet";
 import { useListSep } from "@/components/forms/form-kit";
+import { iso } from "@/lib/utils";
 
 /** Invoice (فاتورة / فاتورة ضريبية) — print-grade and branded; "tax" only when issued with a VAT number. */
 export function InvoiceDocument({
@@ -162,7 +163,7 @@ export function useInvoiceLine(service?: string | null) {
           eventName: (e) => tc(`event_${e}` as "event_signing"),
           eventDue: (e, svc) => (svc === "items" ? ti(`on_${e}` as "on_signing") : tc(`due_${e}` as "due_signing")),
           due: (when) => t("dueWhen", { when }),
-          stageDue: (stage) => tc("due_stage", { stage }),
+          stageDue: (stage) => tc("due_stage", { stage: iso(stage) }),
         })
       : { title: doc.description, sub: null, line: doc.description };
 }

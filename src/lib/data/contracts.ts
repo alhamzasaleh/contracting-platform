@@ -148,6 +148,8 @@ export type ContractDetail = {
     late_days?: number | null;
     /** measurement = «تسوية الأمتار» (0 %, made by the database) */
     kind?: "schedule" | "measurement";
+    /** the earlier payment it must wait for (public.payments_waiting) */
+    waits_for?: number | null;
     /** what measurement sheets took off this payment (≤ 0) */
     adjust?: number;
   }[];
@@ -268,7 +270,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     { data: client }, { data: q }, { data: ver }, { data: payments }, { data: links },
     { data: addenda }, settings, { data: receipts }, { data: tpl }, { data: requestableRows },
     bookTeam, warrantyDates, { data: invoices }, { count: openMaintenance },
-    adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs,
+    adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs, { data: waitingRows },
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
     supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id, title").eq("id", c.quote_id).maybeSingle(),
@@ -316,7 +318,12 @@ export async function loadContract(session: SessionContext, number: string): Pro
       : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string }[] }),
     // transfer receipts from the client page waiting for finance (finance.view, RLS)
     can(session, "finance.view") && c.status === "accepted" ? loadTransferProofs(supabase, orgId, c.id) : Promise.resolve([] as TransferProofItem[]),
+    // payments recorded only in order: what each waits for (stage payments follow the project's stages)
+    c.status === "accepted" && (can(session, "finance.view") || can(session, "quotes.view"))
+      ? supabase.rpc("payments_waiting", { p_org: orgId, p_contract: c.id })
+      : Promise.resolve({ data: null as { payment_id: string; waits_for: number }[] | null }),
   ]);
+  const waits = waitingRows ? new Map(waitingRows.map((w) => [w.payment_id, w.waits_for])) : null;
   // the survey the quote was priced from (clients.view: the survey page's guard)
   const survey = q?.survey_id && client && can(session, "clients.view") ? (await supabase.from("surveys").select("number").eq("id", q.survey_id).maybeSingle()).data : null;
   const surveyHref = survey && client ? `/clients/${client.number}/surveys/${survey.number}` : null;
@@ -343,6 +350,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     payments: (payments ?? []).map((p) => ({
       ...p, label: p.kind === "measurement" ? settlementLabel : p.label, percent: n(p.percent), amount: n(p.amount), paid_amount: n(p.paid_amount), adjust: n(p.measure_adjust),
       requestable: requestable.has(p.id),
+      ...(waits ? { waits_for: waits.get(p.id) ?? null } : {}),
       late_days: p.status === "requested" ? lateDays(p.requested_at, today) : null,
     })),
     shareLink: await shareP,

@@ -56,8 +56,8 @@ test("payments: one line per payment; the receipt opens from its line; an early 
   await expect(page.getByTestId("payments-compact")).toBeVisible();
   await page.getByTestId("pay-row-1").getByTestId("review-proof").click();
   await expect(page.getByTestId("pay-row-1").getByText("وصل المبلغ، سجّله")).toBeVisible();
-  await page.getByTestId("pay-row-3").getByRole("button", { name: "خيارات الدفعة" }).click();
-  await expect(page.getByRole("menuitem", { name: /تسجيل استلام/ })).toBeVisible();
+  // payments are recorded in order (owner, Dec 2026): a later payment offers no early recording
+  await expect(page.getByTestId("pay-row-3").getByRole("button", { name: "خيارات الدفعة" })).toHaveCount(0);
 });
 
 test("a link from the payments tab to the sheets opens the execution tab, even after a tap", async ({ page }) => {

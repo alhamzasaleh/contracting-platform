@@ -39,7 +39,7 @@ export const isEventName = (label: string, e: string) => (EVENT_NAMES[e] ?? []).
 export function paymentDue(
   p: { label: string; due_event?: string | null },
   eventName: (e: string) => string,
-  /** «عند استلام مرحلة «…»» for a payment linked to a stage (its label is the stage's name) */
+  /** «عند استلام مرحلة …» for a payment linked to a stage (its label is the stage's name) */
   stageDue: (stage: string) => string = (s) => s,
 ): { name: string | null; event: DueEvent | null; text: string | null } {
   const label = p.label.trim();
@@ -73,9 +73,11 @@ export function orderStageRows<R extends { label: string; due_event: string }>(r
     const i = stages.findIndex((s) => s.name === r.label.trim());
     return i < 0 ? stages.length : i;
   };
-  const sorted = rows.filter((r) => r.due_event === "stage").sort((a, b) => at(a) - at(b));
+  // the signing payment comes first (the database refuses it after another — `signing first`), then the stages in their order
+  const rest = rows.filter((r) => r.due_event !== "signing");
+  const sorted = rest.filter((r) => r.due_event === "stage").sort((a, b) => at(a) - at(b));
   let k = 0;
-  return rows.map((r) => (r.due_event === "stage" ? sorted[k++] : r));
+  return [...rows.filter((r) => r.due_event === "signing"), ...rest.map((r) => (r.due_event === "stage" ? sorted[k++] : r))];
 }
 
 /** Default stages (A.6 for gypsum); the owner enters the percentages. */
@@ -186,7 +188,7 @@ export function scheduleSaveError(error: { code?: string; message?: string } | n
   // the quote itself (create_contract, check_contract_quote)
   if (/quote not issued|needs an issued quote/.test(m)) return "quoteNotIssued";
   if (/waiting for the owner/.test(m)) return "needsApproval";
-  if (/unknown stage|stages out of order/.test(m)) return "scheduleStage";
+  if (/unknown stage|stages out of order|signing first/.test(m)) return "scheduleStage";
   if (error.code === "22023") return "scheduleInvalid";
   return null;
 }
@@ -205,6 +207,8 @@ export type PaymentRowIn = {
   late_days?: number | null;
   /** what measurement sheets took off it (≤ 0) */
   adjust?: number;
+  /** public.payments_waiting: the earlier payment it waits for (null = none) — the database's order */
+  waits_for?: number | null;
 };
 
 /**
@@ -226,7 +230,8 @@ export function contractPaymentRows<T extends PaymentRowIn>(payments: readonly T
       const paid = r2c(p.paid_amount ?? 0);
       const left = p.status === "paid" ? 0 : Math.max(0, r2c(p.amount - paid));
       const before = schedule(p) && left > 0 ? unpaid.filter((s) => s < p.seq) : [];
-      const waitsFor = before.length ? Math.min(...before) : null;
+      // the database's own answer when loaded (stage payments follow the project's stages), else the schedule's order
+      const waitsFor = !(schedule(p) && left > 0) ? null : p.waits_for !== undefined ? p.waits_for : before.length ? Math.min(...before) : null;
       return { ...p, paid, left, waitsFor, canRecord: o.accepted && p.status !== "paid" && left > 0 && !!p.id && waitsFor === null, canRequest: o.accepted && !!p.requestable && !!p.id };
     });
   const totals = { amount: r2c(rows.reduce((s, p) => s + p.amount, 0)), paid: r2c(rows.reduce((s, p) => s + p.paid, 0)), left: r2c(rows.reduce((s, p) => s + p.left, 0)) };

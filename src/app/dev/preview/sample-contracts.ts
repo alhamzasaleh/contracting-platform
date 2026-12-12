@@ -8,9 +8,9 @@ const view = SAMPLE_QUOTE.current!.clientView;
 const total = view.total;
 const pct = [40, 30, 20, 10];
 const amounts = scheduleAmounts(total, pct);
-// an ordinal name with its stage, and an «other» payment due as its wording says (owner, Nov 2026)
-const labels = ["الدفعة الأولى", "بعد توريد المواد", "بعد تركيب الأبواب والنوافذ", "عند التسليم النهائي"];
-const events = ["signing", "material_supply", "custom", "handover"] as const;
+// an ordinal name with its event, and a payment on one of the service's stages (owner, Dec 2026: «كل دفعه تربط بمرحله»)
+const labels = ["الدفعة الأولى", "بعد توريد المواد", "الوجه النهائي", "عند التسليم النهائي"];
+const events = ["signing", "material_supply", "stage", "handover"] as const;
 export const SAMPLE_PAYMENTS = pct.map((p, i) => ({ seq: i + 1, label: labels[i], percent: p, amount: amounts[i], due_event: events[i], status: "pending" }));
 
 export const SAMPLE_CONTRACT: ContractDetail = {
