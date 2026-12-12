@@ -32,7 +32,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { MapLegend } from "@/components/maps/map-legend";
 import { Fold } from "@/components/ui/fold";
 import { MeasurementsCard, useWorkTypeName, type MeasurementActions } from "@/components/projects/measurements";
-import { canMeasure, measurableTypes, type Measurement } from "@/lib/measurements";
+import { canMeasure, measurableTypes, measureStatusKey, type Measurement } from "@/lib/measurements";
 import dynamic from "next/dynamic";
 
 const SiteMap = dynamic(() => import("@/components/maps/site-map").then((m) => m.SiteMap), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /> });
@@ -788,7 +788,7 @@ function FieldMeasurements({ sheets }: { sheets: Measurement[] }) {
         <div key={m.id} className="grid gap-1 border-t border-border/60 pt-2">
           <p className="flex flex-wrap items-center gap-2 font-bold">
             <DocNo>{m.number}</DocNo>
-            <Badge tone={m.status === "approved" ? "success" : m.status === "objected" ? "danger" : "warning"}>{t(`st_${m.status}`)}</Badge>
+            <Badge tone={m.status === "approved" ? "success" : m.status === "objected" ? "danger" : "warning"}>{t(measureStatusKey(m))}</Badge>
           </p>
           {m.lines.map((l) => (
             <p key={l.work_type} className="flex flex-wrap justify-between gap-2">

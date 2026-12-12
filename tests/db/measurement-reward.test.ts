@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, asAdmin, asServer, closePool, createUser, resetDatabase } from "./db";
+import { as, asAdmin, asServer, closePool, createUser, resetDatabase, sendAsBefore } from "./db";
 
 /**
  * The success partner's reward follows what the client really pays (owner, Nov 2026):
@@ -28,9 +28,12 @@ async function makeContract() {
   return made;
 }
 const reward = (contract: string) => asAdmin(async (q) => (await q<{ id: string; base: string; amount: string; paid_amount: string; status: string }>("select * from public.marketer_commissions where contract_id = $1", [contract])).rows[0]);
-const sign = async (c: { id: string; number: string; token: string }, measured: number) => {
+// fewer m² lower the price only on sheets signed before Dec 2026 (`before`); since, they change nothing
+const sign = async (c: { id: string; number: string; token: string }, measured: number, before = false) => {
   const m = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.contract_measurements (organization_id, contract_id, lines) values ($1,$2,$3::jsonb) returning id", [org, c.id, JSON.stringify([{ work_type: "ceilings", measured_area: measured }])])).rows[0].id);
-  await as({ userId: owner }, (q) => q("select public.send_measurement($1)", [m]));
+  if (before) await sendAsBefore(m);
+  else await as({ userId: owner }, (q) => q("select public.send_measurement($1)", [m]));
+  if (!before && measured <= 100) return; // nothing above the contract: approved internally, nothing for the client to sign
   await as("service_role", (q) => q("select public.portal_answer_measurement($1,$2,$3,true,'محمد',null,$4,'1.1.1.1','x')", [c.number, c.token, m, SIG]));
 };
 const payAll = async (contract: string) => {
@@ -64,8 +67,12 @@ describe("reward on what the client really pays", () => {
     let k = await reward(c.id);
     expect([Number(k.base), Number(k.amount)]).toEqual([5500, 275]);
     const c2 = await makeContract();
-    await sign(c2, 80); // −1000 → base 4000 → 200
+    await sign(c2, 80); // owner, Dec 2026: fewer m² are never deducted → the client pays the contract, reward unchanged
     k = await reward(c2.id);
+    expect([Number(k.base), Number(k.amount)]).toEqual([5000, 250]);
+    const c3 = await makeContract();
+    await sign(c3, 80, true); // a sheet signed before: −1000 → base 4000 → 200
+    k = await reward(c3.id);
     expect([Number(k.base), Number(k.amount)]).toEqual([4000, 200]);
   });
 
@@ -88,12 +95,12 @@ describe("reward on what the client really pays", () => {
     expect(v.rows.map((x) => Number(x.amount))).toEqual([250, 25]);
   });
 
-  it("lowered after it was paid: finance is told, nothing is taken back", async () => {
+  it("(signed before Dec 2026) lowered after it was paid: finance is told, nothing is taken back", async () => {
     const c = await makeContract();
     await payAll(c.id);
     const k = await reward(c.id);
     await payReward(k.id);
-    await sign(c, 90); // −500 → base 4500 → 225 (25 paid too much)
+    await sign(c, 90, true); // −500 → base 4500 → 225 (25 paid too much)
     const after = await reward(c.id);
     expect([after.status, Number(after.amount), Number(after.paid_amount)]).toEqual(["paid", 225, 250]);
     const n = await asAdmin((q) => q<{ params: { amount: number } }>("select params from public.notifications where kind = 'commission_overpaid' and user_id = $1", [fin]));

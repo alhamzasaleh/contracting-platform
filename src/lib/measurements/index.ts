@@ -72,13 +72,27 @@ export function measureDiff(basis: MeasureBasis, entries: { workType: string; me
     const measured = r2(e.measured);
     const agreed = r2(w.area);
     const diffArea = r2(measured - agreed);
-    const amount = r2(diffArea * w.pricePerM2);
+    // owner, Dec 2026: only m² above the contract are charged; fewer m² stay at the agreed price
+    const amount = r2(Math.max(diffArea, 0) * w.pricePerM2);
     lines.push({ work_type: e.workType, agreed_area: agreed, measured_area: measured, price_per_m2: w.pricePerM2, diff_area: diffArea, diff_amount: amount });
     sum += amount;
   }
   const subtotal = r2(r2(sum) * (1 - basis.discountPercent / 100));
   const vat = r2((subtotal * basis.vatPercent) / 100);
   return { lines, subtotal, vat, total: r2(subtotal + vat) };
+}
+
+/** What the client sees: a line with fewer m² than the contract reads at the contract's area (no difference). */
+export function clientLines(lines: MeasureLine[]): MeasureLine[] {
+  return lines.map((l) => (l.diff_area < 0 ? { ...l, measured_area: l.agreed_area, diff_area: 0, diff_amount: 0 } : l));
+}
+
+/** Only a sheet with m² above the contract goes to the client; one with nothing above it is approved internally. */
+export const sendsToClient = (m: Pick<Measurement, "diff_total">) => m.diff_total > 0;
+
+/** Status text key: a sheet approved without the client's answer was approved internally (nothing above the contract). */
+export function measureStatusKey(m: Pick<Measurement, "status" | "client_decided_at">): `st_${MeasurementStatus}` | "st_approvedInternal" {
+  return m.status === "approved" && !m.client_decided_at ? "st_approvedInternal" : `st_${m.status}`;
 }
 
 /** Work types of the contract not yet on another sheet (each work type is measured once). */

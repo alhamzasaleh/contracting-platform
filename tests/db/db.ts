@@ -162,3 +162,32 @@ export async function closeEarlierStages(contractId: string, seq: number, status
     await q("update public.project_stages set status = $3, progress = 100 where contract_id = $1 and seq < $2 and status not in ('awaiting_client', 'confirmed')", [contractId, seq, status]);
   });
 }
+
+/**
+ * A measurement sheet sent the way it was before Dec 2026, when fewer m² also lowered the price (the
+ * owner's rule since: only m² above the contract are charged). Keeps the settlement / credit-note paths
+ * of sheets signed before tested. The draft's lines are repriced with their real difference and the sheet
+ * is marked sent with its snapshot, triggers off (as if the old functions had written it).
+ */
+export async function sendAsBefore(measurementId: string): Promise<void> {
+  await asAdmin(async (q) => {
+    await q("set local session_replication_role = replica");
+    await q(`
+      with m as (select * from public.contract_measurements where id = $1),
+      b as (select private.contract_measure_basis(m.contract_id) as b from m),
+      l as (
+        select jsonb_agg(x || jsonb_build_object('diff_amount', round((x ->> 'diff_area')::numeric * (x ->> 'price_per_m2')::numeric, 2))) as lines,
+               sum(round((x ->> 'diff_area')::numeric * (x ->> 'price_per_m2')::numeric, 2)) as s
+        from m, jsonb_array_elements(m.lines) x),
+      v as (
+        select l.lines, round(l.s * (1 - least(100, greatest(0, coalesce((b.b ->> 'discount_percent')::numeric, 0))) / 100), 2) as sub,
+               greatest(0, coalesce((b.b ->> 'vat_percent')::numeric, 0)) as vat
+        from l, b)
+      update public.contract_measurements t
+      set lines = v.lines, diff_subtotal = v.sub, diff_vat = round(v.sub * v.vat / 100, 2), diff_total = v.sub + round(v.sub * v.vat / 100, 2),
+          status = 'sent', sent_at = now(),
+          sent_snapshot = jsonb_build_object('lines', v.lines, 'notes', t.notes, 'photos', to_jsonb(t.photos),
+            'diff_subtotal', v.sub, 'diff_vat', round(v.sub * v.vat / 100, 2), 'diff_total', v.sub + round(v.sub * v.vat / 100, 2))
+      from v where t.id = $1`, [measurementId]);
+  });
+}

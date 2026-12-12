@@ -4318,7 +4318,11 @@
     "pdf": "Download PDF",
     "addendaWarning": "Enter the original contract's m² only; additional works have their own payment.",
     "project": "Project",
-    "sheetDetails": "Sheet details and photos"
+    "sheetDetails": "Sheet details and photos",
+    "st_approvedInternal": "Approved internally",
+    "approvedInternal": "Nothing above the contract, so it was approved without going to the client.",
+    "approveSheet": "Approve sheet",
+    "lessNotCharged": "Fewer m² than the contract aren't deducted; the client sees the contract's m² for them."
   },
   "subPage": {
     "intro": "This is your page to follow your projects with us, the work recorded for you, your payments and balance.",

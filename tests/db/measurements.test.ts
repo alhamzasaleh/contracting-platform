@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
+import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase, sendAsBefore } from "./db";
 
 /**
  * Measurement sheets and quantity settlement (owner, Nov 2026): the difference between measured and
@@ -85,10 +85,10 @@ describe("measurement sheet", () => {
     const r = await measurement(m.id);
     expect(r.lines).toEqual([
       { work_type: "ceilings", agreed_area: 100, measured_area: 110, price_per_m2: 50, diff_area: 10, diff_amount: 500 },
-      { work_type: "partitions", agreed_area: 40, measured_area: 38, price_per_m2: 70, diff_area: -2, diff_amount: -140 },
+      { work_type: "partitions", agreed_area: 40, measured_area: 38, price_per_m2: 70, diff_area: -2, diff_amount: 0 },
     ]);
-    // (500 − 140) × 0.9 = 324 · VAT 48.60 · 372.60
-    expect([Number(r.diff_subtotal), Number(r.diff_vat), Number(r.diff_total)]).toEqual([324, 48.6, 372.6]);
+    // owner, Dec 2026: only m² above the contract are charged — 500 × 0.9 = 450 · VAT 67.50 · 517.50
+    expect([Number(r.diff_subtotal), Number(r.diff_vat), Number(r.diff_total)]).toEqual([450, 67.5, 517.5]);
   });
 
   it("refuses a lump-sum contract, a contract not accepted, an unknown or repeated work type", async () => {
@@ -119,7 +119,7 @@ describe("measurement sheet", () => {
 
   it("users can't send, answer or settle it by hand; a sent sheet is frozen and can't be deleted", async () => {
     const c = await makeContract();
-    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 90 }]);
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 104 }]);
     await expectDenied(as({ userId: sup }, (q) => q("update public.contract_measurements set status = 'approved' where id = $1", [m.id])), /through their functions/);
     await expectDenied(as({ userId: sup }, (q) => q("update public.contract_measurements set credit_amount = 5 where id = $1", [m.id])), /through their functions/);
     await expectDenied(as({ userId: sup }, (q) => q("insert into public.contract_measurements (organization_id, contract_id, status) values ($1,$2,'approved')", [org, c.id])), /starts as a draft/);
@@ -153,7 +153,7 @@ describe("the client answers", () => {
 
   it("the final handover waits for the client's answer to a sent sheet", async () => {
     const c = await makeContract();
-    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 100 }]);
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 101 }]);
     await send(m.id);
     await expectDenied(handOver(c), /measurement pending/);
     await answer(c, m.id, true);
@@ -187,11 +187,11 @@ describe("settlement in the final payment", () => {
     expect([last.kind, last.amount, last.status]).toEqual(["measurement", 144.9, "requested"]);
   });
 
-  it("fewer m² → taken off the final payment while it is pending; a later increase gives it back first", async () => {
+  it("(signed before Dec 2026) fewer m² → taken off the final payment while it is pending; a later increase gives it back first", async () => {
     const c = await makeContract();
     const before = await payments(c.id);
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 90 }]);
-    await send(m.id);
+    await sendAsBefore(m.id);
     await answer(c, m.id, true);
     // −10 × 50 × 0.9 × 1.15 = −517.50
     let p = await payments(c.id);
@@ -209,12 +209,12 @@ describe("settlement in the final payment", () => {
     expect([p[2].kind, p[2].amount]).toEqual(["measurement", 207]);
   });
 
-  it("fewer m² on a requested final payment → its unpaid part goes down, with a credit note on its invoice", async () => {
+  it("(signed before Dec 2026) fewer m² on a requested final payment → its unpaid part goes down, with a credit note on its invoice", async () => {
     const c = await makeContract();
     await handOver(c); // final payment requested and invoiced, not paid
     const before = await payments(c.id);
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 98 }]); // −103.50
-    await send(m.id);
+    await sendAsBefore(m.id);
     await answer(c, m.id, true);
     const p = await payments(c.id);
     expect(p[1].amount).toBe(before[1].amount - 103.5);
@@ -233,14 +233,14 @@ describe("settlement in the final payment", () => {
     expect(r.rows[0].s).toBe("paid");
   });
 
-  it("fewer m² once everything is paid → owed to the client (credit note, finance told); finance records the refund", async () => {
+  it("(signed before Dec 2026) fewer m² once everything is paid → owed to the client (credit note, finance told); finance records the refund", async () => {
     const c = await makeContract();
     await handOver(c);
     for (const p of await asAdmin(async (q) => (await q<{ id: string; amount: string }>("select id, amount from public.contract_payments where contract_id = $1", [c.id])).rows)) {
       await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, $2, 'transfer', null)", [p.id, Number(p.amount)]));
     }
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 98 }]);
-    await send(m.id);
+    await sendAsBefore(m.id);
     await answer(c, m.id, true);
     expect(Number((await measurement(m.id)).credit_amount)).toBe(103.5);
     const cn = await asAdmin((q) => q<{ total: string; payment_id: string | null }>("select total, payment_id from public.credit_notes where measurement_id = $1", [m.id]));
@@ -254,10 +254,10 @@ describe("settlement in the final payment", () => {
     await expectDenied(as({ userId: owner }, (q) => q("insert into public.credit_notes (organization_id, contract_id, invoice_id, kind, issue_date, description, seller, buyer, subtotal, total) select organization_id, contract_id, invoice_id, kind, issue_date, description, seller, buyer, 1, 1 from public.credit_notes limit 1")));
   });
 
-  it("a final payment reduced to nothing is settled at the handover — no invoice, no Qoyod job", async () => {
+  it("(signed before Dec 2026) a final payment reduced to nothing is settled at the handover — no invoice, no Qoyod job", async () => {
     const c = await makeContract({ percents: [95, 5] });
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 90 }]); // −517.50 > 5 % (403.65)
-    await send(m.id);
+    await sendAsBefore(m.id);
     await answer(c, m.id, true);
     const p = await payments(c.id);
     expect(p[1].amount).toBe(0);
@@ -271,6 +271,52 @@ describe("settlement in the final payment", () => {
     expect([after[1].status, after[1].paid]).toEqual(["paid", 0]);
     const inv = await asAdmin((q) => q("select 1 from public.invoices where payment_id = (select id from public.contract_payments where contract_id = $1 and seq = 2)", [c.id]));
     expect(inv.rowCount).toBe(0);
+  });
+});
+
+describe("owner, Dec 2026: only m² above the contract are charged; fewer m² are never paid back nor shown", () => {
+  const portal = (c: Made) => as("service_role", async (q) => (await q<{ v: { number: string; lines: { work_type: string; agreed_area: number; measured_area: number; diff_area: number; diff_amount: number }[]; diff_total: number }[] }>("select public.portal_measurements($1,$2) as v", [c.number, c.token])).rows[0].v);
+
+  it("a sheet with nothing above the contract is approved internally — never sent, no money moves, the handover isn't held", async () => {
+    const c = await makeContract();
+    await handOver(c);
+    const p0 = await payments(c.id);
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 90 }, { work_type: "partitions", measured_area: 40 }]);
+    await send(m.id);
+    const r = await asAdmin(async (q) => (await q<{ status: string; diff_total: string; credit_amount: string; client_decided_at: string | null; sent_snapshot: unknown; lines: { diff_area: number }[] }>("select * from public.contract_measurements where id = $1", [m.id])).rows[0]);
+    expect([r.status, Number(r.diff_total), Number(r.credit_amount), r.client_decided_at, r.sent_snapshot]).toEqual(["approved", 0, 0, null, null]);
+    expect(r.lines[0].diff_area).toBe(-10); // the real difference stays for us
+    expect(await payments(c.id)).toEqual(p0);
+    const cn = await asAdmin((q) => q("select 1 from public.credit_notes where measurement_id = $1", [m.id]));
+    expect(cn.rowCount).toBe(0);
+    const msg = await asAdmin((q) => q("select 1 from public.client_messages where contract_id = $1 and kind like 'measurement%'", [c.id]));
+    expect(msg.rowCount).toBe(0);
+    expect(await portal(c)).toEqual([]);
+    expect(await answer(c, m.id, true)).toBe(false);
+  });
+
+  it("a mixed sheet charges the line above the contract; the client sees the line below it at the contract's m²", async () => {
+    const c = await makeContract();
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 110 }, { work_type: "partitions", measured_area: 30 }]);
+    await send(m.id);
+    const [s] = await portal(c);
+    expect(s.lines.map((l) => [l.work_type, Number(l.agreed_area), Number(l.measured_area), Number(l.diff_area), Number(l.diff_amount)]))
+      .toEqual([["ceilings", 100, 110, 10, 500], ["partitions", 40, 40, 0, 0]]);
+    expect(Number(s.diff_total)).toBe(517.5);
+    await answer(c, m.id, true);
+    expect((await payments(c.id)).slice(2).map((p) => [p.kind, p.amount])).toEqual([["measurement", 517.5]]);
+    expect(Number((await measurement(m.id)).credit_amount)).toBe(0);
+  });
+
+  it("an objected sheet corrected to nothing above the contract is approved internally and leaves the client's page", async () => {
+    const c = await makeContract();
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 104 }]);
+    await send(m.id);
+    await answer(c, m.id, false, "السقف 100 بس", null);
+    await as({ userId: sup }, (q) => q("update public.contract_measurements set lines = '[{\"work_type\":\"ceilings\",\"measured_area\":100}]' where id = $1", [m.id]));
+    await send(m.id);
+    expect((await measurement(m.id)).status).toBe("approved");
+    expect(await portal(c)).toEqual([]);
   });
 });
 
@@ -301,14 +347,14 @@ describe("review fixes", () => {
     expect(f.rows[0].r).toBe(m.id);
   });
 
-  it("credit notes go to Qoyod; the allocation to an unpaid invoice waits for Approved", async () => {
+  it("(signed before Dec 2026) credit notes go to Qoyod; the allocation to an unpaid invoice waits for Approved", async () => {
     // Qoyod switched on for this test only (sending stays Draft)
     await asAdmin((q) => q("insert into public.qoyod_settings (organization_id, enabled) values ($1, true)", [org]));
     try {
       const c = await makeContract();
       await handOver(c);
       const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 98 }]);
-      await send(m.id);
+      await sendAsBefore(m.id);
       await answer(c, m.id, true);
       const jobs = await asAdmin((q) => q<{ kind: string }>("select kind from public.qoyod_sync_jobs where organization_id = $1 and kind in ('credit_note','credit_allocation') order by kind", [org]));
       expect(jobs.rows.map((j) => j.kind)).toEqual(["credit_allocation", "credit_note"]);
@@ -323,18 +369,18 @@ describe("review fixes", () => {
     }
   });
 
-  it("client page: a partly paid invoice reduced by a credit note shows what was really paid", async () => {
+  it("(signed before Dec 2026) client page: a partly paid invoice reduced by a credit note shows what was really paid", async () => {
     const c = await makeContract();
     const pay1 = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and seq = 1", [c.id])).rows[0].id);
     await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, 1000, 'transfer', null)", [pay1]));
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 0 }, { work_type: "partitions", measured_area: 0 }]); // −8073
-    await send(m.id);
+    await sendAsBefore(m.id);
     await answer(c, m.id, true);
     const docs = await as("service_role", async (q) => (await q<{ v: { total: number; paid: number }[] }>("select public.portal_invoice_docs($1,$2) as v", [c.number, c.token])).rows[0].v);
     expect(Number(docs[0].paid)).toBe(1000);
   });
 
-  it("owed to the client: credit notes sit on paid payment invoices, never on an addendum's, never above an invoice", async () => {
+  it("(signed before Dec 2026) owed to the client: credit notes sit on paid payment invoices, never on an addendum's, never above an invoice", async () => {
     const c = await makeContract();
     const pay1 = await asAdmin(async (q) => (await q<{ id: string; amount: string }>("select id, amount from public.contract_payments where contract_id = $1 and seq = 1", [c.id])).rows[0]);
     await as({ userId: fin }, (q) => q("select public.record_client_payment($1, current_date, $2, 'transfer', null)", [pay1.id, Number(pay1.amount)]));
@@ -344,7 +390,7 @@ describe("review fixes", () => {
       await q("update public.addenda set status = 'accepted', payment_status = 'requested', accepted_at = now() where id = $1", [ad]);
     });
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 0 }, { work_type: "partitions", measured_area: 0 }]); // −8073
-    await send(m.id);
+    await sendAsBefore(m.id);
     await answer(c, m.id, true);
     const notes = await asAdmin((q) => q<{ total: string; inv_total: string; addendum_id: string | null }>("select n.total, i.total as inv_total, i.addendum_id from public.credit_notes n join public.invoices i on i.id = n.invoice_id where n.measurement_id = $1", [m.id]));
     expect(notes.rows.length).toBeGreaterThan(0);
@@ -354,11 +400,11 @@ describe("review fixes", () => {
     }
   });
 
-  it("«send from date» also queues credit notes made while Qoyod was off", async () => {
+  it("(signed before Dec 2026) «send from date» also queues credit notes made while Qoyod was off", async () => {
     const c = await makeContract();
     await handOver(c);
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 98 }]);
-    await send(m.id);
+    await sendAsBefore(m.id);
     await answer(c, m.id, true); // Qoyod off: no job yet
     await asAdmin((q) => q("insert into public.qoyod_settings (organization_id, enabled) values ($1, true)", [org]));
     try {
@@ -376,7 +422,7 @@ describe("review fixes", () => {
 
   it("a sheet waiting for the client is reminded after 3 days", async () => {
     const c = await makeContract();
-    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 100 }]);
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 101 }]);
     await send(m.id);
     await asAdmin((q) => q("update public.contract_measurements set sent_at = now() - interval '3 days' where id = $1", [m.id]));
     await asAdmin((q) => q("select public.run_daily_reminders()"));

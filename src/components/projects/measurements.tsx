@@ -1,6 +1,6 @@
 "use client";
 import { Fold } from "@/components/ui/fold";
-import { Camera, FileText, Pencil, Ruler, Send, Wallet, X } from "lucide-react";
+import { Camera, Check, FileText, Pencil, Ruler, Send, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -15,7 +15,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import type { ActionResult } from "@/lib/actions";
 import { shrinkImage } from "@/lib/client/image";
-import { canMeasure, measureDiff, measurableTypes, type MeasureBasis, type Measurement, type MeasurementStatus } from "@/lib/measurements";
+import { canMeasure, measureDiff, measurableTypes, measureStatusKey, sendsToClient, type MeasureBasis, type Measurement, type MeasurementStatus } from "@/lib/measurements";
 import { ltr } from "@/lib/utils";
 import { toNumber } from "@/lib/validation/numbers";
 import { IconButton } from "@/components/ui/icon-action";
@@ -90,6 +90,10 @@ export function MeasurementTable({ m }: { m: Pick<Measurement, "lines" | "diff_s
           <dd className="font-latin tabular-nums">{fmt.money(Math.abs(m.diff_total))}</dd>
         </div>
       </dl>
+      {/* fewer m² than the contract are kept at the contract's price (owner, Dec 2026); the client's copy never has them */}
+      {m.lines.some((l) => l.diff_area < 0 && l.diff_amount === 0) && (
+        <p className="text-[12px] text-muted-foreground" data-testid="less-not-charged">{t("lessNotCharged")}</p>
+      )}
     </div>
   );
 }
@@ -159,7 +163,7 @@ export function MeasurementsCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 font-bold">
               <DocNo>{m.number}</DocNo>
-              <Badge tone={MEASURE_TONE[m.status]}>{t(`st_${m.status}`)}</Badge>
+              <Badge tone={MEASURE_TONE[m.status]}>{t(measureStatusKey(m))}</Badge>
             </p>
             <div className="flex flex-wrap gap-2">
               {m.status !== "draft" && (
@@ -206,6 +210,7 @@ export function MeasurementsCard({
             </div>
           )}
           {m.status === "sent" && <p className="text-[12px] text-muted-foreground">{t("waitingClient")}</p>}
+          {m.status === "approved" && !m.client_decided_at && <p className="text-[12px] text-success" data-testid="sheet-internal">{t("approvedInternal")}</p>}
           {m.status === "approved" && m.credit_amount > 0 && (
             <p className="flex flex-wrap items-center gap-2 text-[13px]">
               {m.refunded_at ? t("refunded", { amount: fmt.money(m.credit_amount), date: fmt.date(m.refunded_at) }) : t("owedLine", { amount: fmt.money(m.credit_amount) })}
@@ -220,7 +225,7 @@ export function MeasurementsCard({
             <div className="flex flex-wrap items-center gap-2">
               {/* the project file: the clay button of the screen is the file's next step (Sara, Dec 2026) */}
               <Button size="sm" variant={compact ? "secondary" : "primary"} loading={pending} onClick={() => run(actions && (() => actions.send({ id: m.id })))}>
-                <Send /> {m.status === "objected" ? t("resend") : t("send")}
+                {sendsToClient(m) ? <><Send /> {m.status === "objected" ? t("resend") : t("send")}</> : <><Check /> {t("approveSheet")}</>}
               </Button>
               <IconButton label={t("edit")} onClick={() => setEditing(m)}>
                 <Pencil />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMeasure, measureDiff, measurableTypes, measurementError, measurementTotals, r2, toBasis } from "@/lib/measurements";
+import { canMeasure, clientLines, measureDiff, measureStatusKey, sendsToClient, measurableTypes, measurementError, measurementTotals, r2, toBasis } from "@/lib/measurements";
 
 const basis = toBasis({
   method: "unit", discount_percent: 10, vat_percent: 15,
@@ -9,10 +9,25 @@ const basis = toBasis({
 describe("measurements (mirror of the database rule)", () => {
   it("prices the difference at the contract price per m², discount % then VAT — same numbers as tests/db/measurements", () => {
     const d = measureDiff(basis, [{ workType: "ceilings", measured: 110 }, { workType: "partitions", measured: 38 }]);
-    expect(d.lines.map((l) => [l.work_type, l.diff_area, l.diff_amount])).toEqual([["ceilings", 10, 500], ["partitions", -2, -140]]);
-    expect([d.subtotal, d.vat, d.total]).toEqual([324, 48.6, 372.6]);
-    expect(measureDiff(basis, [{ workType: "ceilings", measured: 90 }]).total).toBe(-517.5);
+    // owner, Dec 2026: only m² above the contract are charged; fewer m² stay at the agreed price (nothing back)
+    expect(d.lines.map((l) => [l.work_type, l.diff_area, l.diff_amount])).toEqual([["ceilings", 10, 500], ["partitions", -2, 0]]);
+    expect([d.subtotal, d.vat, d.total]).toEqual([450, 67.5, 517.5]);
+    expect(measureDiff(basis, [{ workType: "ceilings", measured: 90 }]).total).toBe(0);
     expect(measureDiff(basis, [{ workType: "walls", measured: 9 }]).lines).toEqual([]);
+  });
+
+  it("the client sees a line with fewer m² at the contract's area; one with more at what was measured", () => {
+    const d = measureDiff(basis, [{ workType: "ceilings", measured: 110 }, { workType: "partitions", measured: 38 }]);
+    expect(clientLines(d.lines).map((l) => [l.work_type, l.agreed_area, l.measured_area, l.diff_area, l.diff_amount]))
+      .toEqual([["ceilings", 100, 110, 10, 500], ["partitions", 40, 40, 0, 0]]);
+  });
+
+  it("a sheet with nothing above the contract is approved, not sent; its status says so", () => {
+    expect(sendsToClient({ diff_total: 0 })).toBe(false);
+    expect(sendsToClient({ diff_total: 51.75 })).toBe(true);
+    expect(measureStatusKey({ status: "approved", client_decided_at: null })).toBe("st_approvedInternal");
+    expect(measureStatusKey({ status: "approved", client_decided_at: "2026-12-01T10:00:00Z" })).toBe("st_approved");
+    expect(measureStatusKey({ status: "sent", client_decided_at: null })).toBe("st_sent");
   });
 
   it("rounds like Postgres (half away from zero, also below zero)", () => {
