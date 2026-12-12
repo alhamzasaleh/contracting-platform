@@ -80,7 +80,7 @@ describe("the client uploads a transfer receipt", () => {
     const b = await bank(c, "a");
     expect(b.due[0].target).toBe(c.payment);
     // named after its payment, also once that payment is paid and no longer due
-    expect(b.proofs).toEqual([expect.objectContaining({ target: c.payment, status: "pending", amount: 4000, reason: null, label: "عند التوقيع" })]);
+    expect(b.proofs).toEqual([expect.objectContaining({ target: c.payment, status: "pending", amount: 4000, reason: null, label: "عند التوقيع", seq: 1, due_event: "signing", name: "عند التوقيع" })]);
     // the client page's upload is written in the audit log as the client's own action
     const audit = await asAdmin((q) => q<{ n: number }>("select count(*)::int as n from public.audit_log where action = 'client_transfer_proof' and record_id = $1", [id])).then((r) => r.rows[0].n);
     expect(audit).toBe(1);

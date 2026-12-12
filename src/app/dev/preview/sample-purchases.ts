@@ -63,6 +63,7 @@ export const SAMPLE_INVENTORY: InventoryData = {
   items,
   projects,
   canManage: true,
+  showValue: true,
   products: [{ id: "pr1", label: "Knauf — لوح جبس عادي 12.5 مم" }],
   balances: [
     { item_id: "i1", contract_id: null, quantity: 120, value: 2640 },

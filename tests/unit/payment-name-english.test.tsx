@@ -7,6 +7,7 @@ import { FormatterProvider } from "@/components/formatter-provider";
 import { PortalBank } from "@/components/portal/portal-bank";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { isArabicOrdinal } from "@/lib/contracts";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 
 /** Payment names on an English page (Dec 2026): no Arabic the page itself composed. */
 const page = (locale: "ar" | "en", node: React.ReactNode) =>
@@ -22,7 +23,7 @@ function Line({ label }: { label: string }) {
 
 describe("payment names in the page's language", () => {
   it("knows the Arabic ordinals and nothing else", () => {
-    for (const n of ["الأولى", "الاولى", "الدفعة الثانية", "النهائية", "الأخيرة", "المقدمة"]) expect(isArabicOrdinal(n), n).toBe(true);
+    for (const n of ["الأولى", "الاولى", "الدفعة الثانية", "الدفعة الأولى", "النهائية", "الأخيرة", "المقدمة", "دفعة مقدمة", "الدفعة الأخيرة"]) expect(isArabicOrdinal(n), n).toBe(true);
     for (const n of ["بعد تركيب الأبواب", "عند التوقيع", "", null]) expect(isArabicOrdinal(n)).toBe(false);
   });
   it("an invoice line drops «الأولى» in English and keeps it in Arabic", () => {
@@ -35,5 +36,30 @@ describe("payment names in the page's language", () => {
     expect(html).toContain("Payment 3 ·");
     expect(html).toContain("الوجه النهائي");
     expect(html).not.toContain("الدفعة 3");
+  });
+  const BANK = { bank_name: "Bank", bank_account_name: "Last Coat", bank_iban: "SA0380000000608010167519" };
+  it("the transfer card never keeps an ordinal name: «Payment 1 · On signing the contract», «الدفعة 1 · عند توقيع العقد»", () => {
+    const due = [{ label: "x", amount: 100, kind: "schedule" as const, target: "p1", seq: 1, due_event: "signing", name: "الدفعة الأولى" }];
+    const en_ = page("en", <PortalBank org={BANK} due={due} />);
+    expect(en_).toContain("Payment 1 · On signing the contract");
+    expect(en_).not.toMatch(/[\u0600-\u06FF]{3}/); // no Arabic word composed into the line
+    const ar_ = page("ar", <PortalBank org={BANK} due={due} />);
+    expect(ar_).toContain("الدفعة 1 · عند توقيع العقد");
+    expect(ar_).not.toContain("الدفعة الأولى");
+  });
+  it("an order (supply and install) is due on accepting the offer, never «on signing the contract»", () => {
+    const due = [{ label: "x", amount: 100, kind: "schedule" as const, target: "p1", seq: 1, due_event: "signing", name: "دفعة مقدمة" }];
+    const ar_ = page("ar", <PortalBank org={BANK} due={due} service="items" />);
+    expect(ar_).toContain(ar.items.on_signing);
+    expect(ar_).not.toContain(ar.contract.due_signing);
+    expect(page("en", <PortalBank org={BANK} due={due} service="items" />)).toContain(`Payment 1 · ${en.items.on_signing}`);
+  });
+  it("a caller that writes «Payment n» itself (collections) gets the line without it, so it never shows twice", () => {
+    function Due() {
+      return <p>{usePaymentDue()({ label: "الثانية", due_event: "material_supply", seq: null }).line}</p>;
+    }
+    const html = page("en", <Due />);
+    expect(html).not.toContain("Payment");
+    expect(html).not.toContain("الثانية");
   });
 });

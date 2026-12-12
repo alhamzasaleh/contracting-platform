@@ -107,7 +107,7 @@ describe("inventory", () => {
     await as({ userId: buyer }, (q) => q("select public.move_stock($1, 50, null, $2, 'صرف')", [boards, contractB]));
     expect(await balance(boards, null)).toBe(250);
     expect(await balance(boards, contractB)).toBe(50);
-    const cost = await as({ userId: owner }, (q) => q<{ c: string }>("select unit_cost as c from public.inventory_movements where kind = 'issue' and quantity > 0"));
+    const cost = await as({ userId: owner }, (q) => q<{ c: string }>("select m.unit_cost as c from public.inventory_move_costs($1) m join public.inventory_movements i on i.id = m.id where i.kind = 'issue' and m.quantity > 0", [org]));
     expect(Number(cost.rows[0].c)).toBe(20);
     await as({ userId: buyer }, (q) => q("select public.move_stock($1, 20, $2, $3)", [boards, contractA, contractB]));
     expect(await balance(boards, contractB)).toBe(70);

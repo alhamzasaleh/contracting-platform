@@ -182,6 +182,22 @@ describe("field supervisor role", () => {
     });
   });
 
+  it("sees stock quantities but never their value or cost, general stock included (Saleh, Dec 2026)", async () => {
+    await asAdmin(async (q) => {
+      const item = (await q<{ id: string }>("insert into public.inventory_items (organization_id, name, unit) values ($1,'مسامير جبس','pcs') returning id", [org])).rows[0].id;
+      await q("insert into public.inventory_movements (organization_id, item_id, contract_id, kind, quantity, unit_cost) values ($1,$2,null,'adjust',500,0.12),($1,$2,$3,'adjust',200,0.12)", [org, item, contract.id]);
+    });
+    await as({ userId: field }, async (q) => {
+      const qty = (await q<{ quantity: string }>("select quantity from public.inventory_movements order by quantity")).rows.map((r) => Number(r.quantity));
+      expect(qty).toEqual([200, 500]);
+      expect((await q("select * from public.inventory_move_costs($1)", [org])).rowCount).toBe(0);
+    });
+    await expectDenied(as({ userId: field }, (q) => q("select unit_cost from public.inventory_movements")), /permission denied/);
+    await expectDenied(as({ userId: owner }, (q) => q("select unit_cost from public.inventory_movements")), /permission denied/);
+    const costs = await as({ userId: owner }, async (q) => (await q<{ unit_cost: string }>("select unit_cost from public.inventory_move_costs($1)", [org])).rows.map((r) => Number(r.unit_cost)));
+    expect(costs).toEqual([0.12, 0.12]);
+  });
+
   it("can't issue a subcontractor's page link", async () => {
     const sub = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.subcontractors limit 1")).rows[0].id);
     await expectDenied(as({ userId: field }, (q) => q("select public.issue_subcontractor_link($1, $2)", [sub, hash("x")])), /not allowed/);

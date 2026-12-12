@@ -77,7 +77,8 @@ export function usePaymentDue(service?: string | null) {
     // an Arabic ordinal name on an English page reads «Payment n» (it only repeated the number)
     const own = english && isArabicOrdinal(d.name) ? (p.seq ? t("paymentN", { n: p.seq }) : null) : d.name;
     const named = own ?? (p.due_event === "stage" && p.seq ? t("paymentN", { n: p.seq }) : null);
-    return { ...d, dueText, line: (named && dueText ? `${named} · ${dueText}` : (dueText ?? p.label)) as string };
+    // `name` too: the contract's payments table writes «1. الأولى» from it (never an Arabic ordinal on an English page)
+    return { ...d, name: english && isArabicOrdinal(d.name) ? null : d.name, dueText, line: (named && dueText ? `${named} · ${dueText}` : (dueText ?? p.label)) as string };
   };
 }
 

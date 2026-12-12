@@ -15,6 +15,7 @@ import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { shrinkImage } from "@/lib/client/image";
 import type { PortalTransferProof } from "@/lib/transfers";
+import { isArabicOrdinal } from "@/lib/contracts";
 import { formatIban } from "@/lib/validation/iban";
 import { toNumber } from "@/lib/validation/numbers";
 
@@ -27,15 +28,15 @@ export type BankDue = {
 };
 
 /** A payment's line in the page's language: «Payment 2 · On receipt of stage …»; additional works keep their title. */
-function usePaymentName() {
+function usePaymentName(service?: string | null) {
   const tm = useTranslations("measure");
   const tc = useTranslations("contract");
-  const due = usePaymentDue();
+  const due = usePaymentDue(service);
   return (d: { label?: string | null; kind?: string | null; seq?: number | null; due_event?: string | null; name?: string | null }) => {
     if (d.kind === "measurement") return tm("settlementLabel");
     if (d.kind === "addendum" || d.seq == null || !d.due_event) return d.label ?? "";
     const x = due({ label: d.name ?? "", due_event: d.due_event, seq: d.seq });
-    const named = x.name && x.name !== tc("paymentN", { n: d.seq }) ? x.name : null;
+    const named = x.name && !isArabicOrdinal(x.name) && x.name !== tc("paymentN", { n: d.seq }) ? x.name : null;
     return [tc("paymentN", { n: d.seq }), named, x.dueText ?? x.text].filter(Boolean).join(" · ");
   };
 }
@@ -52,10 +53,10 @@ export type TransferActions = {
  * copy button and a line against fraud (only this account counts). Below it the client uploads the
  * bank's receipt once he transferred — finance checks the bank, then records it (never automatic).
  */
-export function PortalBank({ org, due, proofs = [], number, token, transfer }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions }) {
+export function PortalBank({ org, due, proofs = [], number, token, transfer, service }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions; /** «items» = an order: its own payment moments */ service?: string | null }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
-  const name = usePaymentName();
+  const name = usePaymentName(service);
   const { fmt } = useFormatter();
   const [copied, setCopied] = React.useState(false);
   // paying and the client's own transfer receipts are his business, not a viewer's

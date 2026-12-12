@@ -72,6 +72,12 @@ test("client page: the payments after the settlement (handed over, sheet signed)
   await expect(page.getByText("الدفعات بعد تسوية الأمتار").first()).toBeVisible();
 });
 
+test("client page: a credit note from a sheet signed before Dec 2026", async ({ page }) => {
+  await page.goto("/dev/preview/portal/credit-note");
+  await expect(page.getByRole("heading", { name: "الإشعارات الدائنة" })).toBeVisible();
+  await expect(page.getByText("CN-2026-001").first()).toBeVisible();
+});
+
 test("credit note document", async ({ page }) => {
   await page.goto("/dev/preview/print/credit-notes/CN-2026-001");
   await expect(page.getByText("إشعار دائن ضريبي")).toBeVisible();

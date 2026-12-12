@@ -25,7 +25,8 @@ export async function loadCalibration(session: SessionContext): Promise<Calibrat
   const ids = [...new Set((finals ?? []).map((f) => f.contract_id))];
   if (!ids.length) return { ...empty, canApply: can(session, "catalogue.manage") };
   const contractsP = rows(supabase.from("contracts").select("id, number, quote_id, quote_version").in("id", ids));
-  const movesP = rows(supabase.from("inventory_movements").select("contract_id, item_id, quantity, unit_cost, purchase_lines(plan_product_id)").in("contract_id", ids).limit(20000));
+  // the movements' cost is costs.view only — read through the function (the page needs costs.view)
+  const movesP = rows(supabase.rpc("inventory_move_costs", { p_org: orgId }).in("contract_id", ids).limit(20000));
   const [contracts, moves, items, { versions, costs }] = await Promise.all([
     contractsP,
     movesP,
@@ -46,10 +47,7 @@ export async function loadCalibration(session: SessionContext): Promise<Calibrat
   const input = (contracts ?? []).map((c) => {
     const actual: Record<string, number> = {};
     // a substitute bought for a quoted product (another brand / pack): that product's use can't be compared on this project
-    const plan = (m: { purchase_lines?: unknown }) => {
-      const pl = m.purchase_lines as { plan_product_id: string | null } | { plan_product_id: string | null }[] | null | undefined;
-      return (Array.isArray(pl) ? pl[0] : pl)?.plan_product_id ?? null;
-    };
+    const plan = (m: { plan_product_id?: string | null }) => m.plan_product_id ?? null;
     const mine = (moves ?? []).filter((x) => x.contract_id === c.id);
     const substituted = new Set(mine.map(plan).filter((x): x is string => !!x));
     for (const m of mine) {

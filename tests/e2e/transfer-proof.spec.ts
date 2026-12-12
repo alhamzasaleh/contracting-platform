@@ -14,7 +14,7 @@ test("the client uploads a receipt: the reading fills the form, he sends it, and
   const form = bank.getByTestId("transfer-form");
   await form.getByTestId("transfer-input").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n") });
   await expect(form.getByText(/قرأنا الإيصال/)).toBeVisible();
-  await expect(form.getByLabel("المبلغ المحوّل")).toHaveValue("2877.49");
+  await expect(form.getByLabel("المبلغ المحوّل")).toHaveValue("3517.74");
   await expect(form.getByLabel("رقم العملية")).toHaveValue("FT26333K7Q");
   await form.getByTestId("transfer-send").click();
   await expect(bank.getByText(/وصلنا الإيصال/)).toBeVisible();

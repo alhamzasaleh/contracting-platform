@@ -965,9 +965,13 @@ export function InventoryView({
   return (
     <div className="grid gap-4 [&>*]:min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[14px]">
-          {t("stockValue")}: <span className="font-latin font-bold tabular-nums">{fmt.money(stockValue)}</span>
-        </p>
+        {data.showValue ? (
+          <p className="text-[14px]" data-testid="stock-value">
+            {t("stockValue")}: <span className="font-latin font-bold tabular-nums">{fmt.money(stockValue)}</span>
+          </p>
+        ) : (
+          <span />
+        )}
         {data.canManage && (
           <Button variant="secondary" size="sm" onClick={() => setNewItem(true)}>
             <Plus /> {t("newItemButton")}
@@ -997,7 +1001,7 @@ export function InventoryView({
                     <span className="font-latin font-bold tabular-nums">
                       {fmt.number(stock.quantity, stock.quantity % 1 ? 2 : 0)} {unitText(it.unit)}
                     </span>{" "}
-                    <span className="font-latin text-muted-foreground tabular-nums">({fmt.money(stock.value)})</span>
+                    {data.showValue && <span className="font-latin text-muted-foreground tabular-nums">({fmt.money(stock.value)})</span>}
                   </p>
                 )}
               </div>

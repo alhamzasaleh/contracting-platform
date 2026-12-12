@@ -12,5 +12,7 @@ test("contract page → each addendum's document, printable", async ({ page }) =
 
 test("client page → the addendum's document under the same link", async ({ page }) => {
   await page.goto("/dev/preview/portal/work");
-  await expect(page.getByRole("link", { name: "مستند الملحق" })).toHaveAttribute("href", "/p/C-2026-004/preview/addendum/AD-2026-003");
+  const docs = page.getByRole("link", { name: "مستند الملحق" });
+  await expect(docs).toHaveCount(2); // the accepted one and the one waiting for him
+  await expect(page.locator('a[href="/p/C-2026-004/preview/addendum/AD-2026-003"]')).toBeVisible();
 });

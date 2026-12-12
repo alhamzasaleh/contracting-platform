@@ -134,6 +134,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   warranty: null,
   invoiceDocs: [
     { id: "iv1", number: "INV-2026-001", kind: "simple", issue_date: "2026-11-19", due_date: "2026-11-19", description: "الدفعة الأولى", payment: { seq: 1, count: P.length, label: P[0].label, due_event: "signing", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: P[0].amount, vat_percent: 0, vat: 0, total: P[0].amount, paid: P[0].amount, official: "p1", has_official: false },
+    { id: "iva", number: "INV-2026-003", kind: "simple", issue_date: "2026-12-03", due_date: "2026-12-03", description: "AD-2026-002 · دهان باب المدخل الخارجي", payment: null, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 650, vat_percent: 0, vat: 0, total: 650, paid: 650, official: "AD-2026-002", has_official: false },
     { id: "iv2", number: "INV-2026-002", kind: "simple", issue_date: "2026-12-03", due_date: "2026-12-03", description: P[1].label, payment: { seq: 2, count: P.length, label: P[1].label, due_event: "material_supply", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: P[1].amount, vat_percent: 0, vat: 0, total: P[1].amount, paid: 2000, official: "p2", has_official: false },
   ],
   receipts: [
@@ -172,6 +173,8 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
 const SIGNED_SHEET: PortalMeasurement = { ...WALLS_SHEET, status: "approved", client_decided_at: "2026-12-09T17:00:00Z", client_name: "أبو محمد" };
 export const SAMPLE_PORTAL_HANDED: PortalData = {
   ...SAMPLE_PORTAL_WORK,
+  // handed over: the page stays open to the warranty's end (+ 1 day, Riyadh midnight)
+  expires_at: "2027-06-10T21:00:00Z",
   execution: {
     stages: PAINT_STAGES.map((st) => ({ ...st, status: "confirmed" as const, progress: 100, report: st.report ?? "اكتملت المرحلة.", sent_at: st.sent_at ?? "2026-12-09T10:00:00Z", confirmed_at: st.confirmed_at ?? (st.is_final ? "2026-12-10T15:00:00Z" : "2026-12-09T16:00:00Z"), confirmed_name: "أبو محمد" })),
     notes: SAMPLE_PORTAL_WORK.execution!.notes,
@@ -189,6 +192,22 @@ export const SAMPLE_PORTAL_HANDED: PortalData = {
   bankDue: [],
   transferProofs: [],
   addenda: SAMPLE_PORTAL_WORK.addenda!.filter((a) => a.status === "accepted"),
+  // every payment invoiced and received, the settlement too
+  invoiceDocs: [
+    ...SAMPLE_PORTAL_WORK.invoiceDocs!.map((i) => (i.number === "INV-2026-002" ? { ...i, paid: i.total } : i)),
+    ...[{ ...P[2], n: 4, kind: "schedule" as const }, { ...P[3], n: 5, kind: "schedule" as const }, { seq: P.length + 1, label: "تسوية الأمتار", amount: 228, due_event: "handover", n: 6, kind: "measurement" as const }].map((p) => ({
+      id: `ih${p.n}`, number: `INV-2026-00${p.n}`, kind: "simple" as const, issue_date: "2026-12-10", due_date: "2026-12-10", description: p.label,
+      payment: { seq: p.seq, count: P.length, label: p.label, due_event: p.due_event, kind: p.kind },
+      seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: p.amount, vat_percent: 0, vat: 0, total: p.amount, paid: p.amount, official: `p${p.seq}`, has_official: false,
+    })),
+  ],
+  receipts: [
+    ...SAMPLE_PORTAL_WORK.receipts!,
+    { number: "RV-2026-011", label: "الدفعة 2 · بعد توريد المواد", amount: r2(P[1].amount - 2000), paid_on: "2026-12-08", method: "transfer", reference: "FT2633420", created_at: "2026-12-08T12:00:00Z" },
+    { number: "RV-2026-012", label: "الدفعة 3 · الوجه النهائي", amount: P[2].amount, paid_on: "2026-12-09", method: "transfer", reference: "FT2633511", created_at: "2026-12-09T12:00:00Z" },
+    { number: "RV-2026-013", label: "الدفعة 4 · عند التسليم النهائي", amount: P[3].amount, paid_on: "2026-12-10", method: "transfer", reference: "FT2633640", created_at: "2026-12-10T16:00:00Z" },
+    { number: "RV-2026-014", label: "تسوية الأمتار", amount: 228, paid_on: "2026-12-10", method: "transfer", reference: "FT2633640", created_at: "2026-12-10T16:01:00Z" },
+  ],
 };
 
 // fully paid, then fewer m² measured: 517.50 owed back to the client (credit note on the last invoice)

@@ -99,7 +99,7 @@ export async function previewReadInvoice(_fd?: FormData) {
 /** Design preview only: reading a transfer receipt answers with fixed values (no AI, nothing stored). */
 export async function previewReadTransfer(_fd?: FormData): Promise<ActionResult<{ amount: number | null; date: string | null; reference: string | null }>> {
   void _fd;
-  return { ok: true, data: { amount: 2877.49, date: "2026-11-29", reference: "FT26333K7Q" } };
+  return { ok: true, data: { amount: 3517.74, date: "2026-12-11", reference: "FT26333K7Q" } }; // what is left on payment 2 of the client-page sample
 }
 
 

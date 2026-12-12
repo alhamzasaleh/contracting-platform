@@ -348,6 +348,8 @@ export type InventoryData = {
   items: ItemRef[];
   projects: ProjectRef[];
   balances: { item_id: string; contract_id: string | null; quantity: number; value: number }[];
+  /** costs.view: stock value is shown (Saleh, Dec 2026: the field supervisor sees quantities only) */
+  showValue: boolean;
   canManage: boolean;
   /** catalogue products a stock item can be linked to (calibration) */
   products?: { id: string; label: string }[];
@@ -356,16 +358,20 @@ export type InventoryData = {
 export async function loadInventory(session: SessionContext): Promise<InventoryData> {
   const supabase = await createClient();
   const orgId = session.organization.id;
+  const seeValue = can(session, "costs.view");
   const [{ data: items }, { data: moves }, projects, products] = await Promise.all([
     supabase.from("inventory_items").select("id, name, unit, is_general, product_id").eq("organization_id", orgId).order("name"),
-    supabase.from("inventory_movements").select("item_id, contract_id, quantity, unit_cost").eq("organization_id", orgId).limit(20000),
+    seeValue
+      ? supabase.rpc("inventory_move_costs", { p_org: orgId }).select("item_id, contract_id, quantity, unit_cost").limit(20000)
+      : supabase.from("inventory_movements").select("item_id, contract_id, quantity").eq("organization_id", orgId).limit(20000),
     projectsMap(supabase, orgId, can(session, "quotes.view") || can(session, "projects.view")),
     can(session, "purchases.manage") ? loadProductOptions(session) : Promise.resolve([]),
   ]);
   return {
     items: items ?? [],
     projects: [...projects.values()],
-    balances: stockBalances((moves ?? []).map((m) => ({ ...m, quantity: n(m.quantity), unit_cost: n(m.unit_cost) }))),
+    balances: stockBalances((moves ?? []).map((m) => ({ ...m, quantity: n(m.quantity), unit_cost: seeValue ? n((m as { unit_cost?: unknown }).unit_cost) : 0 }))),
+    showValue: seeValue,
     canManage: can(session, "purchases.manage"),
     products,
   };
@@ -402,7 +408,8 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
   const seeCosts = can(session, "costs.view");
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
   let contractsQ = supabase.from("contracts").select("id, number, client_id, status, quote_id, quote_version, total, title").eq("organization_id", orgId).neq("status", "cancelled");
-  let movesQ = supabase.from("inventory_movements").select("contract_id, quantity, unit_cost").eq("organization_id", orgId).not("contract_id", "is", null);
+  // stock cost is costs.view only (Saleh, Dec 2026): read through the function
+  let movesQ = supabase.rpc("inventory_move_costs", { p_org: orgId }).select("contract_id, quantity, unit_cost").not("contract_id", "is", null);
   let purchasesQ = supabase.from("purchases").select("id, number, contract_id, status, total, subtotal, vat, supplier_vat, invoice_date, recorded_at, vat_in_cost").eq("organization_id", orgId).not("contract_id", "is", null);
   let agreementsQ = supabase.from("subcontractor_agreements").select("id, contract_id").eq("organization_id", orgId);
   let pettyQ = supabase.from("petty_cash_entries").select("contract_id, amount").eq("organization_id", orgId).eq("kind", "expense").not("contract_id", "is", null);
