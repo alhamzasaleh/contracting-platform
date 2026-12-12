@@ -1,3 +1,4 @@
+import { FinanceTabs } from "@/components/finance/finance-tabs";
 import { getTranslations } from "next-intl/server";
 import { MarketersView } from "@/components/marketers/marketers-view";
 import { PageHeader } from "@/components/shell/app-shell";
@@ -10,6 +11,7 @@ export default async function P() {
   return (
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
+      <FinanceTabs permissions={["finance.view"]} basePath="/dev/preview" />
       <MarketersView data={SAMPLE_MARKETERS_FINANCE} base="/dev/preview" actions={{ save: previewNoop as never, issueLink: previewNoop as never, revokeLinks: previewNoop, pay: previewNoop as never, remove: previewNoop }} />
     </div>
   );

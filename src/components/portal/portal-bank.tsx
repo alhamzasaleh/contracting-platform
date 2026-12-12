@@ -45,7 +45,7 @@ export function PortalBank({ org, due, proofs = [], number, token, transfer }: {
   const iban = org.bank_iban;
   const label = (d: BankDue) => (d.kind === "measurement" ? tm("settlementLabel") : d.label);
   return (
-    <section className="grid gap-4 rounded-3xl border border-primary/30 bg-surface p-5 print:hidden" data-testid="portal-bank">
+    <section id="bank" className="grid scroll-mt-4 gap-4 rounded-3xl border border-primary/30 bg-surface p-5 print:hidden" data-testid="portal-bank">
       <div className="flex items-center gap-2">
         <Landmark className="size-5 text-primary" aria-hidden />
         <h2 className="text-[17px] font-bold">{t("bankTitle")}</h2>

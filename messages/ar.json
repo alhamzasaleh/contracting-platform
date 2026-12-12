@@ -37,7 +37,7 @@
     "contracts": "العقود",
     "projects": "المشاريع",
     "schedule": "الجدول",
-    "finance": "المالية",
+    "finance": "المشتريات والمالية",
     "purchases": "المشتريات",
     "invoices": "الفواتير",
     "reports": "المالية",
@@ -57,7 +57,8 @@
     "maintenance": "الصيانة",
     "assistant": "المساعد",
     "marketers": "شركاء النجاح",
-    "inbox": "الرسائل"
+    "inbox": "الرسائل",
+    "inboxUnread": "الرسائل، {count, plural, one {محادثة وحدة غير مقروءة} two {محادثتين غير مقروءة} few {# محادثات غير مقروءة} other {# محادثة غير مقروءة}}"
   },
   "user": {
     "profile": "الملف الشخصي",
@@ -79,7 +80,7 @@
     "phonePlaceholder": "05X XXX XXXX",
     "phoneInvalid": "أدخل رقم جوال سعودي صحيح يبدأ بـ 05",
     "sendCode": "أرسل رمز التحقق",
-    "codeSentTo": "أرسلنا رمزاً من 6 أرقام إلى",
+    "codeSentTo": "أرسلنا رمزاً من 6 أرقام على الواتساب إلى",
     "code": "رمز التحقق",
     "codeInvalid": "الرمز غير صحيح أو انتهت صلاحيته",
     "verify": "تحقق ودخول",
@@ -833,7 +834,11 @@
     "itemsEdit": "تعديل البند",
     "itemsNoCosts": "البنود وتكاليفها تظهر لمن يملك صلاحية رؤية التكاليف.",
     "itemsEmpty": "ما فيه بنود بعد، أضفها هنا أو تنحفظ من أول عرض سعر.",
-    "itemsCostHint": "قبل الضريبة"
+    "itemsCostHint": "قبل الضريبة",
+    "tabGroupServices": "الخدمات والتسعير",
+    "tabGroupMaterials": "المواد والموردون",
+    "tabGroupLabour": "العمالة والأرقام",
+    "tabGroupSettings": "الإعدادات"
   },
   "units": {
     "m2": "م²",
@@ -1959,7 +1964,7 @@
     "discountHint": "أي خصم يحتاج موافقتك",
     "sar": "ر.س",
     "method": "طريقة المحاسبة",
-    "method_unit": "بالمتر الفعلي",
+    "method_unit": "بسعر المتر",
     "method_lump": "مقطوعية",
     "notes": "ملاحظات في العرض",
     "notesHint": "تظهر للعميل في الشروط",
@@ -2070,7 +2075,9 @@
     "featureHatch": "فتحة صيانة {size} × {n}",
     "terms": "الشروط",
     "termUnit": "المحاسبة على الأمتار المتفق عليها، وما زاد عليها بعد القياس المعتمد يُحاسَب بنفس سعر المتر ويُضاف إلى الدفعة الأخيرة.",
+    "termUnitActual": "المحاسبة على الأمتار الفعلية المعتمدة بعد التنفيذ.",
     "termEstimated": "المساحات تقديرية، وما زاد عليها بعد القياس المعتمد يُحاسَب بنفس سعر المتر.",
+    "termEstimatedActual": "المساحات تقديرية وتُسوّى على القياس الفعلي.",
     "termWarranty": "ضمان {n, plural, zero {# شهر} one {شهر واحد} two {شهرين} few {# أشهر} many {# شهراً} other {# شهر}} من تاريخ التسليم.",
     "termValidity": "العرض صالح حتى {date}.",
     "discountPct": "الخصم ({n}%)",
@@ -2420,7 +2427,6 @@
     "extraDaysAdded": "+ {n, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يوماً} other {# يوم}} للأعمال الإضافية",
     "days": "{n} يوم",
     "jumpToAnswer": "انزل للرد على العرض",
-    "jumpToAccept": "انزل للموافقة والتوقيع",
     "chosenOption": "الخيار المختار: {label}",
     "acceptTitle": "الموافقة على العرض والعقد",
     "acceptHint": "راجع العرض والبنود بالأعلى، ثم اكتب اسمك ووافق. يُحفظ وقت موافقتك وجهازك كإثبات.",
@@ -2572,7 +2578,27 @@
     "orderPdf": "تحميل العقد PDF",
     "totalOrder": "قيمة العقد",
     "stageConfirmFirst": "أكّد استلام «{stage}» أولاً، وبعدها تقدر تأكد هذي المرحلة.",
-    "errStageEarlierFirst": "فيه مرحلة قبلها ما أكّدت استلامها، أكّدها أولاً."
+    "errStageEarlierFirst": "فيه مرحلة قبلها ما أكّدت استلامها، أكّدها أولاً.",
+    "now_sign": "العقد جاهز: اقرأه ووقّع في آخره",
+    "now_go_sign": "اقرأ ووقّع",
+    "now_measure": "فيه كشف قياس ينتظر ردك",
+    "now_go_measure": "افتح الكشف",
+    "now_addendum": "فيه أعمال إضافية تنتظر موافقتك",
+    "now_go_addendum": "افتح الأعمال الإضافية",
+    "now_confirm": "انتهينا من مرحلة «{stage}»، أكّد استلامها",
+    "now_go_confirm": "أكّد الاستلام",
+    "now_pay": "عليك دفعة بمبلغ {amount}، حوّلها على حساب الشركة وارفع الإيصال",
+    "now_go_pay": "بيانات التحويل",
+    "now_maintenance": "خلص طلب الصيانة، أكّد إغلاقه",
+    "now_go_maintenance": "افتح الطلب",
+    "now_working": "العمل جارٍ في مرحلة «{stage}»",
+    "now_starts": "يبدأ العمل في {date}",
+    "now_handed": "سُلّم المشروع في {date}",
+    "now_waitingSign": "العقد بانتظار توقيع العميل",
+    "now_thanks": "شكراً لثقتك، فريقنا يتابع مشروعك",
+    "now_proofWaiting": "وصلنا إيصال تحويلك، وبنأكده لك أول ما يوصل المبلغ",
+    "now_preparing": "فريقنا يجهّز لبدء العمل",
+    "now_withClient": "مرحلة «{stage}» عند العميل للاستلام"
   },
   "schedule": {
     "view": "العرض",
@@ -3477,6 +3503,7 @@
     "k_measurement_credit": "مبلغ مستحق للعميل من تسوية الأمتار",
     "agreement_review_measure": "اعتُمد كشف القياس {addendum} على {number}، راجع كمية اتفاقيات مقاولي الباطن بالمتر ({count})",
     "agreement_overpaid": "بعد كشف القياس {addendum} على {number}، المصروف لمقاول الباطن {name} أكثر من مستحقه بـ {amount}",
+    "agreement_adjusted": "اعتُمد كشف القياس {addendum} على {number}، وتعدّلت كمية اتفاقيات مقاولي الباطن بالمتر على الأمتار الفعلية ({count})",
     "commission_overpaid": "انصرف لشريك النجاح {name} أكثر من مكافأته بعد تسوية الأمتار بـ {amount} ({number})",
     "k_commission_overpaid": "مكافأة انصرفت أكثر من المستحق",
     "price_rise": "{supplier} رفع سعر {material} ({size}) من {from} إلى {to}، {percent}%",
@@ -4313,7 +4340,6 @@
     "portalObjected": "أرسلت ملاحظتك في {date}، بنراجعها ونرد عليك",
     "portalSignHint": "وقّع في المربع ثم اضغط موافقة",
     "portalPending": "فيه كشف قياس ينتظر ردك، رد عليه قبل توقيع الاستلام النهائي",
-    "jumpToMeasure": "انزل لكشف القياس",
     "owedClient": "مستحق لك {amount}، بنتواصل معك لصرفه",
     "refundedClient": "صرفنا لك {amount} في {date}",
     "finalSheetOpen": "فيه كشف قياس عند العميل، لازم يرد عليه قبل ما يوقّع الاستلام النهائي.",
@@ -4894,5 +4920,10 @@
     "paySumOk": "المجموع {n}%",
     "payZero": "نسبة هذي الدفعة صفر",
     "problem_paymentOrder": "رتّب الدفعات حسب موعدها: عند الموافقة، ثم التوريد، ثم التسليم"
+  },
+  "financeTabs": {
+    "tabOverview": "التحصيل والأرباح",
+    "tabInvoices": "الفواتير",
+    "tabPartners": "شركاء النجاح"
   }
 }

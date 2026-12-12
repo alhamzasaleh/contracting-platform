@@ -1,5 +1,5 @@
 "use client";
-import { Languages, LogOut, Menu, Monitor, Moon, Search, Settings2, Sun } from "lucide-react";
+import { Languages, LogOut, Menu, MessageCircle, Monitor, Moon, Search, Settings2, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -123,6 +123,23 @@ export function Topbar({ data }: { data: ShellData }) {
         </button>
 
         <div className="flex items-center gap-1 sm:ms-auto">
+          {data.inbox && (
+            <Tooltip content={t("nav.inbox")}>
+              <Link
+                href={`${base}/inbox`}
+                aria-label={data.inbox.unread > 0 ? t("nav.inboxUnread", { count: data.inbox.unread }) : t("nav.inbox")}
+                className="relative flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground pointer-coarse:size-11"
+                data-testid="topbar-inbox"
+              >
+                <MessageCircle className="size-5" />
+                {data.inbox.unread > 0 && (
+                  <span className="absolute -top-0.5 -end-0.5 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-5 text-primary-foreground">
+                    {fmt.number(Math.min(data.inbox.unread, 99))}
+                  </span>
+                )}
+              </Link>
+            </Tooltip>
+          )}
           {data.notifications && <NotificationBell data={data.notifications} base={base} preview={preview} />}
           <Tooltip content={t("nav.switchLanguage")}>
             <Button variant="ghost" size="icon" onClick={switchLocale} loading={pending} aria-label={t("nav.switchLanguage")}>

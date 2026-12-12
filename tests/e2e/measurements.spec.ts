@@ -26,7 +26,7 @@ test("project page: the sheets, the client's comment, edit with a live differenc
 
 test("client page: the sheet is read first, then signed — or a comment is sent", async ({ page }) => {
   await page.goto("/dev/preview/portal/work");
-  await page.getByRole("link", { name: "انزل لكشف القياس" }).click();
+  await page.getByTestId("portal-now-go").click();
   const box = page.locator("#measurements");
   await expect(box).toBeInViewport();
   await expect(box.getByRole("button", { name: "أوافق وأوقّع" })).toBeDisabled(); // no signature yet

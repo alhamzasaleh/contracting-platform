@@ -8,6 +8,7 @@ import type { ClientView } from "@/lib/quotes";
 import { isItemsView, type ItemsClientView } from "@/lib/items";
 import { ItemsBody, ItemsTerms, useItemsServiceName } from "@/components/items/items-document";
 import { useListSep, useUnitText } from "@/components/forms/form-kit";
+import { valueUnitKey } from "@/lib/contracts";
 
 export type DocOrg = {
   name: string;
@@ -32,6 +33,8 @@ type QuoteDocProps = {
   warrantyMonths: number;
   /** the project's name (its survey's title, owner Dec 2026) */
   project?: string | null;
+  /** when the client accepted the contract made from it: signed before the billing change → the old terms */
+  agreedAt?: string | null;
 };
 
 /**
@@ -67,6 +70,7 @@ function AreaQuoteDocument({
   notes,
   warrantyMonths,
   project,
+  agreedAt,
 }: {
   org: DocOrg;
   number: string;
@@ -78,9 +82,11 @@ function AreaQuoteDocument({
   view: ClientView;
   notes: string | null;
   warrantyMonths: number;
+  agreedAt?: string | null;
   /** the project's name (its survey's title, owner Dec 2026) */
   project?: string | null;
 }) {
+  const signedBefore = valueUnitKey(agreedAt) === "s_valueUnitActual";
   const unitText = useUnitText();
   const t = useTranslations("doc");
   const tp = useTranslations("pricing");
@@ -184,8 +190,8 @@ function AreaQuoteDocument({
         {view.options.projectType === "supply" && (
           <p>• {t("termSupplyOnly")}</p>
         )}
-        {view.method === "unit" && <p>• {t("termUnit")}</p>}
-        {view.estimated && <p>• {t("termEstimated")}</p>}
+        {view.method === "unit" && <p>• {t(signedBefore ? "termUnitActual" : "termUnit")}</p>}
+        {view.estimated && <p>• {t(signedBefore ? "termEstimatedActual" : "termEstimated")}</p>}
         {warrantyMonths > 0 && <p>• {t("termWarranty", { n: warrantyMonths })}</p>}
         {validUntil && (
           <p>• {t("termValidity", { date: fmt.date(validUntil) })}</p>

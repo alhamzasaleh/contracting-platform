@@ -1,3 +1,5 @@
+import { SAMPLE_SHELL } from "@/app/dev/preview/sample";
+import { FinanceTabs } from "@/components/finance/finance-tabs";
 import { getTranslations } from "next-intl/server";
 import { MarketersView } from "@/components/marketers/marketers-view";
 import { PageHeader } from "@/components/shell/app-shell";
@@ -9,6 +11,7 @@ export default async function P() {
   return (
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
+      <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" />
       <MarketersView data={SAMPLE_MARKETERS} base="/dev/preview" highlight="k1" actions={{ save: previewNoop as never, issueLink: previewNoop as never, revokeLinks: previewNoop, pay: previewNoop as never, remove: previewNoop }} />
     </div>
   );

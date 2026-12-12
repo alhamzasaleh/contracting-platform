@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
-import { NAV, isActive, navVisible, type NavItem } from "./nav";
+import { NAV, isActive, sidebarItems } from "./nav";
 import { BrandLogo } from "@/components/brand-logo";
 import type { ShellData } from "./types";
 
@@ -14,12 +14,12 @@ export function SidebarNav({ data, onNavigate }: { data: ShellData; onNavigate?:
   const base = data.basePath ?? "";
   const rel = base && pathname.startsWith(base) ? pathname.slice(base.length) || "/" : pathname;
 
-  const visible = (item: NavItem) => navVisible(item, data.permissions);
+  const shown = sidebarItems(data.permissions);
 
   return (
     <nav className="flex flex-col gap-6" aria-label={t("nav.menu")}>
       {NAV.map((group, gi) => {
-        const items = group.items.filter(visible);
+        const items = shown.filter((i) => group.items.some((g) => g.key === i.key));
         if (items.length === 0) return null;
         return (
           <div key={group.key ?? gi} className="flex flex-col gap-0.5">

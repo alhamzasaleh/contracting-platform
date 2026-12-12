@@ -45,6 +45,7 @@ export default async function PortalContractPage({ params }: { params: Promise<{
             view={data.quote.client_view}
             notes={data.quote.notes}
             warrantyMonths={c.warranty_months}
+            agreedAt={c.accepted_at}
             project={data.project}
           />
         </div>}

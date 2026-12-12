@@ -290,7 +290,7 @@ function Answer({
               <p className="text-[13px] font-bold">{t("chosenOption", { label: picked.label })}</p>
             ) : (
               // the options are above the quote (they change it): a link back up to them
-              <a href="#options-title" className="text-[13px] font-bold text-primary underline">
+              <a href="#options-title" className="inline-flex min-h-11 items-center text-[14px] font-bold text-primary underline">
                 {t("chooseOption")}
               </a>
             ))}
@@ -334,7 +334,7 @@ function Answer({
           <Field id="qa-note" label={t("quoteChangesNote")}>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={4} />
           </Field>
-          <Button loading={pending} disabled={note.trim().length < 1} onClick={() => send(onRequestChanges, { note: note.trim() })}>
+          <Button variant="secondary" loading={pending} disabled={note.trim().length < 1} onClick={() => send(onRequestChanges, { note: note.trim() })}>
             <MessageSquare /> {t("quoteChangesSend")}
           </Button>
         </div>

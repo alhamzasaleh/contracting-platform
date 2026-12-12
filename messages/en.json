@@ -37,7 +37,7 @@
     "contracts": "Contracts",
     "projects": "Projects",
     "schedule": "Schedule",
-    "finance": "Finance",
+    "finance": "Purchases & finance",
     "purchases": "Purchases",
     "invoices": "Invoices",
     "reports": "Finance",
@@ -57,7 +57,8 @@
     "maintenance": "Maintenance",
     "assistant": "Assistant",
     "marketers": "Success partners",
-    "inbox": "Messages"
+    "inbox": "Messages",
+    "inboxUnread": "Messages, {count, plural, one {# unread conversation} other {# unread conversations}}"
   },
   "user": {
     "profile": "Profile",
@@ -79,7 +80,7 @@
     "phonePlaceholder": "05X XXX XXXX",
     "phoneInvalid": "Enter a valid Saudi mobile number starting with 05",
     "sendCode": "Send code",
-    "codeSentTo": "We sent a 6-digit code to",
+    "codeSentTo": "We sent a 6-digit code by WhatsApp to",
     "code": "Verification code",
     "codeInvalid": "The code is incorrect or has expired",
     "verify": "Verify and sign in",
@@ -833,7 +834,11 @@
     "itemsEdit": "Edit item",
     "itemsNoCosts": "Items and their costs show with the costs permission.",
     "itemsEmpty": "No items yet — add them here or save them from the first quote.",
-    "itemsCostHint": "Before VAT"
+    "itemsCostHint": "Before VAT",
+    "tabGroupServices": "Services & pricing",
+    "tabGroupMaterials": "Materials & suppliers",
+    "tabGroupLabour": "Labour & numbers",
+    "tabGroupSettings": "Settings"
   },
   "units": {
     "m2": "m²",
@@ -2070,7 +2075,9 @@
     "featureHatch": "Maintenance hatch {size} × {n}",
     "terms": "Terms",
     "termUnit": "Billed on the agreed areas; any area above them after the approved measurement is billed at the same price per m² and added to the final payment.",
+    "termUnitActual": "Billed on the actual approved measured areas after execution.",
     "termEstimated": "Areas are estimated; any area above them after the approved measurement is billed at the same price per m².",
+    "termEstimatedActual": "Areas are estimated and settled on actual measurement.",
     "termWarranty": "{n}-month warranty from handover.",
     "termValidity": "This quote is valid until {date}.",
     "discountPct": "Discount ({n}%)",
@@ -2420,7 +2427,6 @@
     "extraDaysAdded": "+ {n, plural, one {# day} other {# days}} for additional works",
     "days": "{n} days",
     "jumpToAnswer": "Go to your answer",
-    "jumpToAccept": "Go to accept and sign",
     "chosenOption": "Chosen option: {label}",
     "acceptTitle": "Accept the quote and contract",
     "acceptHint": "Review the quote and terms above, then enter your name and accept. The time of acceptance and your device are recorded as proof.",
@@ -2572,7 +2578,27 @@
     "orderPdf": "Download the contract (PDF)",
     "totalOrder": "Contract value",
     "stageConfirmFirst": "Confirm receiving “{stage}” first, then you can confirm this stage.",
-    "errStageEarlierFirst": "An earlier stage isn't confirmed yet. Confirm it first."
+    "errStageEarlierFirst": "An earlier stage isn't confirmed yet. Confirm it first.",
+    "now_sign": "The contract is ready: read it and sign at the end",
+    "now_go_sign": "Read and sign",
+    "now_measure": "A measurement sheet is waiting for your answer",
+    "now_go_measure": "Open the sheet",
+    "now_addendum": "Additional works are waiting for your approval",
+    "now_go_addendum": "Open the additional works",
+    "now_confirm": "We finished the «{stage}» stage, please confirm you received it",
+    "now_go_confirm": "Confirm receipt",
+    "now_pay": "A payment of {amount} is due: transfer it to the company account and upload the receipt",
+    "now_go_pay": "Transfer details",
+    "now_maintenance": "Your maintenance request is done, please confirm to close it",
+    "now_go_maintenance": "Open the request",
+    "now_working": "Work is under way on the «{stage}» stage",
+    "now_starts": "Work starts on {date}",
+    "now_handed": "The project was handed over on {date}",
+    "now_waitingSign": "The contract is waiting for the client's signature",
+    "now_thanks": "Thank you for your trust, our team is following your project",
+    "now_proofWaiting": "We received your transfer receipt and will confirm it once the amount arrives",
+    "now_preparing": "Our team is getting ready to start",
+    "now_withClient": "The «{stage}» stage is with the client for receipt"
   },
   "schedule": {
     "view": "View",
@@ -3477,6 +3503,7 @@
     "k_measurement_credit": "Amount owed to a client from a quantity settlement",
     "agreement_review_measure": "Measurement sheet {addendum} on {number} was approved — review the quantity of per-m² subcontractor agreements ({count})",
     "agreement_overpaid": "After measurement sheet {addendum} on {number}, subcontractor {name} has been paid {amount} more than he earned",
+    "agreement_adjusted": "Measurement sheet {addendum} on {number} was approved; per-m² subcontractor agreements now follow the measured area ({count})",
     "commission_overpaid": "Success partner {name} was paid {amount} above the reward after the quantity settlement ({number})",
     "k_commission_overpaid": "Reward paid above what is due",
     "price_rise": "{supplier} raised {material} ({size}) from {from} to {to} — {percent}%",
@@ -4313,7 +4340,6 @@
     "portalObjected": "You sent your comment on {date} — we'll review it and get back to you",
     "portalSignHint": "Sign in the box, then press agree",
     "portalPending": "A measurement sheet is waiting for your answer — answer it before signing the final handover",
-    "jumpToMeasure": "Go to the measurement sheet",
     "owedClient": "{amount} is owed to you — we'll contact you to pay it",
     "refundedClient": "We paid you {amount} on {date}",
     "finalSheetOpen": "A measurement sheet is with the client — he must answer it before signing the final handover.",
@@ -4894,5 +4920,10 @@
     "paySumOk": "Total {n}%",
     "payZero": "This payment is 0 %",
     "problem_paymentOrder": "Put the payments in the order they fall due: approval, supply, then handover"
+  },
+  "financeTabs": {
+    "tabOverview": "Collections & profit",
+    "tabInvoices": "Invoices",
+    "tabPartners": "Success partners"
   }
 }

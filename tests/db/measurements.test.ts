@@ -426,6 +426,48 @@ describe("review fixes", () => {
     expect(a.rows[0].auto).toBe(true);
   });
 
+  it("measurement review fixes: more and fewer m² that cancel out still flag a partial agreement; an advance isn't «paid ahead because of the sheet»; a trimmed line keeps its own price", async () => {
+    const c = await makeContract();
+    const mk = (qty: number, schedule = "weekly") => as({ userId: owner }, async (q) => {
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب','per_m2',20,$4,$5,false) returning id", [org, sub, c.id, qty, schedule])).rows[0].id;
+    });
+    const whole = await mk(140);
+    const part = await mk(40);
+    await as({ userId: owner }, async (q) => {
+      await q("insert into public.subcontractor_work (organization_id, agreement_id, quantity_m2) values ($1,$2,50)", [org, whole]);
+      await q("insert into public.subcontractor_payments (organization_id, agreement_id, amount, method) values ($1,$2,2000,'transfer')", [org, whole]);
+    });
+    // ceilings +5, partitions −5: the whole-project area stays 140, the partial one is flagged
+    const m1 = await draft(c.id, [{ work_type: "ceilings", measured_area: 105 }, { work_type: "partitions", measured_area: 35 }]);
+    await send(m1.id);
+    await answer(c, m1.id, true);
+    const row = async (id: string) => (await asAdmin((q) => q<{ qty: string; r: string | null }>("select quantity_m2 as qty, review_measurement_id as r from public.subcontractor_agreements where id = $1", [id]))).rows[0];
+    expect(Number((await row(whole)).qty)).toBe(140);
+    expect((await row(part)).r).toBe(m1.id);
+    // a paid advance (2000 for 50 m² = 1000 earned) isn't blamed on a sheet that trimmed nothing
+    const overpaid = await asAdmin((q) => q<{ n: string }>("select count(*) as n from public.notifications where organization_id = $1 and kind = 'agreement_review' and params ? 'overpaid' and params->>'addendum' = $2", [org, m1.number]));
+    expect(Number(overpaid.rows[0].n)).toBe(0);
+
+    // a line recorded at 20/m² keeps 20/m² when trimmed, even after the rate was changed
+    const c2 = await makeContract();
+    const g = await as({ userId: owner }, async (q) => {
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      const g = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب','per_m2',20,140,'weekly',false) returning id", [org, sub, c2.id])).rows[0].id;
+      await q("insert into public.subcontractor_work (organization_id, agreement_id, quantity_m2) values ($1,$2,140)", [org, g]);
+      await q("update public.subcontractor_agreements set rate = 25 where id = $1", [g]);
+      return g;
+    });
+    const m2 = await draft(c2.id, [{ work_type: "ceilings", measured_area: 90 }]);
+    await send(m2.id);
+    const w = await asAdmin((q) => q<{ qty: string; amount: string; note: string | null }>("select quantity_m2 as qty, amount, note from public.subcontractor_work where agreement_id = $1", [g]));
+    expect([Number(w.rows[0].qty), Number(w.rows[0].amount)]).toEqual([130, 2600]);
+    expect(w.rows[0].note).toContain(m2.number);
+    // purchasing is told the area changed by itself
+    const told = await asAdmin((q) => q<{ n: string }>("select count(*) as n from public.notifications where organization_id = $1 and kind = 'agreement_review' and params ? 'adjusted' and params->>'addendum' = $2 and user_id = $3", [org, m2.number, owner]));
+    expect(Number(told.rows[0].n)).toBe(1);
+  });
+
   it("(signed before Dec 2026) credit notes go to Qoyod; the allocation to an unpaid invoice waits for Approved", async () => {
     // Qoyod switched on for this test only (sending stays Draft)
     await asAdmin((q) => q("insert into public.qoyod_settings (organization_id, enabled) values ($1, true)", [org]));

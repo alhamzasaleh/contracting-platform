@@ -1,7 +1,9 @@
+import { FinanceTabs } from "@/components/finance/finance-tabs";
 import { getTranslations } from "next-intl/server";
 import { ReportsView } from "@/components/finance/reports-view";
 import { PageHeader } from "@/components/shell/app-shell";
-import { requirePermission } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
+import { can, getSession } from "@/lib/auth/session";
 import { loadOwnerFinance } from "@/lib/data/finance";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import { loadInputVat } from "@/lib/data/input-vat";
@@ -10,7 +12,8 @@ import { closeInputVat, confirmTransferProof, recordPayment, recordPaymentProof,
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const session = await requirePermission("finance.view");
+  const session = await getSession();
+  if (!can(session, "finance.view")) redirect(can(session, "marketers.manage") ? "/partners" : "/?denied=1");
   const t = await getTranslations("finance");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
   // transfer receipts the clients sent from their pages, waiting for finance (RLS: finance.view + projects)
@@ -18,6 +21,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="min-w-0">
       <PageHeader title={t("reportsTitle")} description={t("reportsSubtitle")} />
+      <FinanceTabs permissions={session.permissions} />
       <ReportsView
         f={finance}
         proofs={proofs}

@@ -31,7 +31,8 @@ import { clientConfirmsAfter, deemedAt, portalStep, stagePeriod } from "@/lib/ex
 import { PortalMeasurements } from "@/components/portal/measurements";
 import { portalHeadline } from "@/lib/contracts";
 import type { PortalData, PortalNote, PortalOption, PortalStage } from "@/lib/portal";
-import { cn } from "@/lib/utils";
+import { cn, iso } from "@/lib/utils";
+import { portalNow, type PortalNow } from "@/lib/portal-now";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
@@ -187,6 +188,13 @@ export function PortalView({
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} items={c.service === "items"} warranty={hasWarranty(c.warranty_months)} />
         {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
+        <PortalNowLine
+          now={portalNow({
+            status: c.status, accepted, readOnly, start_date: c.start_date, today: riyadhToday(),
+            stages: ex?.stages ?? [], measurements: data.measurements ?? [], addenda: data.addenda ?? [],
+            bankDue: accepted ? (data.bankDue ?? []) : [], proofTargets: (data.transferProofs ?? []).filter((p) => p.status === "pending").map((p) => p.target), maintenance: data.warranty?.requests ?? [],
+          })}
+        />
 
 
         <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3" data-testid="portal-headline">
@@ -223,12 +231,6 @@ export function PortalView({
             }}
           />
         )}
-        {/* a measurement sheet waiting for the client: say so at the top, the sheet sits after the work */}
-        {!readOnly && (data.measurements ?? []).some((m) => m.status === "sent") && (
-          <a href="#measurements" className="justify-self-center rounded-full border border-primary/40 bg-surface px-4 py-2 text-[14px] font-semibold text-primary hover:bg-primary/5 print:hidden">
-            {tms("jumpToMeasure")}
-          </a>
-        )}
         {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} />}
         {ex && ex.stages.length > 0 && <WorkProgress warranty={hasWarranty(c.warranty_months)} stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
         <PortalMeasurements list={data.measurements ?? []} payments={data.payments} clientName={data.client.name} number={number} token={token} onAnswer={onAnswerMeasurement} />
@@ -245,10 +247,6 @@ export function PortalView({
             <>
             {/* the option first: the contract text, payments and annex below follow it */}
             {options.length > 0 && <OptionsPicker options={options} chosen={chosen} onChoose={(v) => { setChosen(v); setError(null); }} />}
-            {/* read first, sign after: the acceptance sits under the contract; this jumps there */}
-            <a href="#accept" className="justify-self-center rounded-full border border-primary/40 bg-surface px-4 py-2 text-[14px] font-semibold text-primary hover:bg-primary/5 print:hidden">
-              {t("jumpToAccept")}
-            </a>
             </>
           )
         )}
@@ -270,7 +268,7 @@ export function PortalView({
                   <span className="flex items-center gap-3">
                     <span className="font-bold">{fmt.money(i.total)}</span>
                     {i.has_official && (
-                      <a href={`/p/${encodeURIComponent(number)}/${token}/invoice/${encodeURIComponent(i.official)}`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-primary hover:underline">
+                      <a href={`/p/${encodeURIComponent(number)}/${token}/invoice/${encodeURIComponent(i.official)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[14px] font-semibold text-primary hover:underline">
                         {t("invoiceOfficial")}
                       </a>
                     )}
@@ -315,6 +313,7 @@ export function PortalView({
           view={quoteView}
           notes={shown ? shown.notes : data.quote.notes}
           warrantyMonths={c.warranty_months}
+            agreedAt={c.accepted_at}
           project={data.project}
         />}
         {awaitingAccept && !readOnly && (
@@ -330,7 +329,7 @@ export function PortalView({
                   <p className="text-[13px] font-bold">{t("chosenOption", { label: picked.label })}</p>
                 ) : (
                   // the options are above the contract (they change it): a link back up to them
-                  <a href="#options-title" className="text-[13px] font-bold text-primary underline">
+                  <a href="#options-title" className="inline-flex min-h-11 items-center text-[14px] font-bold text-primary underline">
                     {t("chooseOption")}
                   </a>
                 ))}
@@ -446,7 +445,7 @@ function WorkProgress({ warranty = true, stages, notes = [], acceptedAt, clientN
   const tc = useTranslations("contract");
   const { fmt } = useFormatter();
   return (
-    <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
+    <section id="work" className="grid scroll-mt-4 gap-3 rounded-3xl border border-border bg-surface p-5">
       <p className="text-[17px] font-bold">{t("workTitle")}</p>
       <ol className="grid gap-3">
         {stages.map((s) => (
@@ -642,7 +641,7 @@ function Addenda({ list, clientName, number, token, onAccept }: { list: NonNulla
   const t = useTranslations("portal");
   const { fmt } = useFormatter();
   return (
-    <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
+    <section id="addenda" className="grid scroll-mt-4 gap-3 rounded-3xl border border-border bg-surface p-5">
       <p className="text-[17px] font-bold">{t("addendaTitle")}</p>
       {list.map((a) => (
         <article key={a.id} className={cn("grid gap-2 rounded-2xl p-4", a.status === "sent" ? "border-2 border-primary/50" : "bg-surface-sunken/50")}>
@@ -656,7 +655,7 @@ function Addenda({ list, clientName, number, token, onAccept }: { list: NonNulla
           <p className="text-[13px] text-muted-foreground">
             {a.vat > 0 ? t("addendumVat", { amount: fmt.money(a.amount), vat: fmt.money(a.vat) }) : t("addendumNoVat")} · {t("addendumDays", { n: a.extra_days })}
           </p>
-          <Link href={`/p/${encodeURIComponent(number)}/${token}/addendum/${a.number}`} target="_blank" className="justify-self-start text-[13px] font-bold text-primary hover:underline print:hidden">
+          <Link href={`/p/${encodeURIComponent(number)}/${token}/addendum/${a.number}`} target="_blank" className="inline-flex min-h-11 items-center justify-self-start text-[14px] font-bold text-primary hover:underline print:hidden">
             {t("addendumDocument")}
           </Link>
           {a.status === "accepted" ? (
@@ -770,6 +769,36 @@ export function OptionsPicker({ options, chosen, onChoose }: { options: PortalOp
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/** today in Riyadh (YYYY-MM-DD) */
+const riyadhToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+
+/** One line under the timeline: what the client has to do now, or where the project is (owner, Dec 2026). */
+export function PortalNowLine({ now }: { now: PortalNow }) {
+  const t = useTranslations("portal");
+  const { fmt } = useFormatter();
+  const text =
+    now.key === "confirm" || now.key === "working" || now.key === "withClient" ? t(`now_${now.key}`, { stage: iso(now.stage) })
+    : now.key === "pay" ? t("now_pay", { amount: fmt.money(now.amount) })
+    : now.key === "starts" ? t("now_starts", { date: fmt.date(now.date) })
+    : now.key === "handed" ? t("now_handed", { date: fmt.date(now.date) })
+    : t(`now_${now.key}`);
+  const action = "href" in now;
+  return (
+    <section
+      className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-3xl p-5 print:hidden", action ? "border-2 border-primary/50 bg-surface" : "border border-border bg-surface")}
+      data-testid="portal-now"
+      data-now={now.key}
+    >
+      <p className="min-w-0 flex-1 text-[16px] font-bold leading-7">{text}</p>
+      {action && (
+        <a href={now.href} className="inline-flex min-h-11 items-center rounded-full border border-primary/50 px-5 text-[15px] font-bold text-primary hover:bg-primary/5" data-testid="portal-now-go">
+          {t(`now_go_${now.key}`)}
+        </a>
+      )}
     </section>
   );
 }

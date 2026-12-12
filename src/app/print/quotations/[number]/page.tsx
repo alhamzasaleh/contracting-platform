@@ -32,6 +32,7 @@ export default async function PrintQuotePage({ params }: { params: Promise<{ num
         client={detail.client}
         view={detail.current.clientView}
         notes={detail.current.notes}
+        agreedAt={detail.contract?.accepted_at}
         warrantyMonths={detail.contract?.warranty_months ?? Number(settings?.default_warranty_months ?? 6)}
         project={detail.quote.title}
       />

@@ -20,7 +20,9 @@ test("contract stage: the signature and acceptance come after the contract and i
   const pdf = page.getByRole("link", { name: /تحميل العقد PDF/ });
   const accept = page.getByText("الموافقة على العرض والعقد", { exact: true });
   expect(await top(accept)).toBeGreaterThan(await top(pdf));
-  await page.getByRole("link", { name: "انزل للموافقة والتوقيع" }).click();
+  // the status line at the top says what to do and jumps there (owner, Dec 2026)
+  await expect(page.getByTestId("portal-now")).toContainText("العقد جاهز");
+  await page.getByTestId("portal-now-go").click();
   await expect(accept).toBeInViewport();
 });
 
@@ -43,6 +45,6 @@ test("contract with options: at the signature, the missing choice is said with a
 test("no jump link once answered or under way", async ({ page }) => {
   for (const p of ["/dev/preview/portal/quote-accepted", "/dev/preview/portal/quote-rejected", "/dev/preview/portal/work"]) {
     await page.goto(p);
-    await expect(page.getByRole("link", { name: /انزل للرد على العرض|انزل للموافقة والتوقيع/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /انزل للرد على العرض|اقرأ ووقّع/ })).toHaveCount(0);
   }
 });

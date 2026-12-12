@@ -1,3 +1,4 @@
+import { FinanceTabs } from "@/components/finance/finance-tabs";
 import { getTranslations } from "next-intl/server";
 import { InvoicesView } from "@/components/finance/invoices-view";
 import { PageHeader } from "@/components/shell/app-shell";
@@ -11,6 +12,7 @@ export default async function InvoicesPage() {
   return (
     <div>
       <PageHeader title={t("listTitle")} description={t("listSubtitle")} />
+      <FinanceTabs permissions={session.permissions} />
       <InvoicesView data={await loadInvoices(session)} today={today} />
     </div>
   );

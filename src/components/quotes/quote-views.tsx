@@ -436,6 +436,7 @@ export function QuoteView({
               view={current.clientView}
               notes={current.notes}
               warrantyMonths={warrantyMonths}
+              agreedAt={detail.contract?.accepted_at}
               project={quote.title}
             />
           ) : (

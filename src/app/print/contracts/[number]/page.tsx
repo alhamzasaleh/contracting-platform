@@ -46,6 +46,7 @@ export default async function PrintContractPage({ params }: { params: Promise<{ 
               view={detail.quote.view}
               notes={detail.quote.notes}
               warrantyMonths={c.warranty_months}
+            agreedAt={c.accepted_at}
               project={detail.quote.title}
             />
           </div>

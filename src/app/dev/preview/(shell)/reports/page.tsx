@@ -1,3 +1,5 @@
+import { FinanceTabs } from "@/components/finance/finance-tabs";
+import { SAMPLE_SHELL } from "@/app/dev/preview/sample";
 import { ReportsView } from "@/components/finance/reports-view";
 import type { TransferProofItem } from "@/lib/transfers";
 import { previewNoop } from "../../preview-actions";
@@ -15,6 +17,8 @@ const PROOFS: TransferProofItem[] = [
 
 export default function P() {
   return (
+    <>
+    <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" />
     <ReportsView
       f={SAMPLE_FINANCE}
       base="/dev/preview"
@@ -23,5 +27,6 @@ export default function P() {
       inputVat={SAMPLE_INPUT_VAT}
       actions={{ record: previewNoop, recordProof: previewNoop, expected: previewNoop, request: previewNoop, transfer: { confirm: previewNoop, reject: previewNoop }, vat: { close: previewNoop, reopen: previewNoop } }}
     />
+    </>
   );
 }

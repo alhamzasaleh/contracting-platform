@@ -84,3 +84,10 @@ export async function loadClientThread(session: SessionContext, clientId: string
   const { data } = await supabase.from("wa_threads").select("id, unread").eq("organization_id", session.organization.id).eq("client_id", clientId).order("last_message_at", { ascending: false }).limit(1).maybeSingle();
   return data ? { id: data.id, unread: data.unread } : null;
 }
+
+/** The top bar's messages icon: how many conversations have unread messages (inbox.manage, RLS). */
+export async function loadInboxUnread(session: SessionContext): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase.from("wa_threads").select("id", { count: "exact", head: true }).eq("organization_id", session.organization.id).gt("unread", 0);
+  return count ?? 0;
+}

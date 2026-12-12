@@ -3,7 +3,8 @@
 -- project (its area = the contract's agreed m² + earlier approved sheets' real differences) takes the
 -- sheet's real difference — up or down; recorded work above the new area is trimmed, newest first, and
 -- when he was already paid more than he now earned, finance is told (nothing is taken back). An
--- agreement for part of the project is only flagged for review, as before.
+-- agreement for part of the project is only flagged for review, as before. A trimmed line keeps its own
+-- price per m² and says which sheet changed it; purchasing is told the area changed by itself.
 
 -- the system's own trim never turns an agreement's automatic progress off
 
@@ -40,13 +41,12 @@ declare
   v_paid numeric;
   v_earned numeric;
   v_flagged int := 0;
+  v_adjusted int := 0;
+  v_trimmed boolean;
   v_number text;
 begin
   select * into m from public.contract_measurements where id = p_id;
   select coalesce(sum((l ->> 'diff_area')::numeric), 0) into v_delta from jsonb_array_elements(m.lines) l;
-  if v_delta = 0 then
-    return 0;
-  end if;
   select coalesce(sum((w2 ->> 'area')::numeric), 0) into v_total
   from jsonb_array_elements(coalesce(private.contract_measure_basis(m.contract_id) -> 'work_types', '[]'::jsonb)) w2;
   select coalesce(sum((l ->> 'diff_area')::numeric), 0) into v_prior
@@ -60,9 +60,12 @@ begin
            where a.contract_id = m.contract_id and a.status = 'active' and a.basis = 'per_m2'
            order by a.created_at for update of a loop
     if v_total > 0 and abs(coalesce(g.quantity_m2, 0) - (v_total + v_prior)) <= 0.01 then
+      continue when v_delta = 0;
+      v_adjusted := v_adjusted + 1;
       v_new := greatest(round(coalesce(g.quantity_m2, 0) + v_delta, 2), 0);
       -- work recorded above the new area, newest first
       select coalesce(sum(quantity_m2), 0) - v_new into v_cut from public.subcontractor_work where agreement_id = g.id;
+      v_trimmed := v_cut > 0.005;
       for w in select id, quantity_m2 from public.subcontractor_work where agreement_id = g.id
                order by work_date desc, created_at desc loop
         exit when v_cut <= 0.005;
@@ -70,28 +73,83 @@ begin
           delete from public.subcontractor_work where id = w.id;
           v_cut := v_cut - w.quantity_m2;
         else
-          update public.subcontractor_work set quantity_m2 = round(w.quantity_m2 - v_cut, 2) where id = w.id;
+          update public.subcontractor_work set quantity_m2 = round(w.quantity_m2 - v_cut, 2),
+            note = left(concat_ws(' · ', note, 'عُدّل حسب كشف القياس ' || m.number), 500)
+          where id = w.id;
           v_cut := 0;
         end if;
       end loop;
       update public.subcontractor_agreements set quantity_m2 = v_new where id = g.id;
       select coalesce(sum(amount), 0) into v_paid from public.subcontractor_payments where agreement_id = g.id;
       select coalesce(sum(amount), 0) into v_earned from public.subcontractor_work where agreement_id = g.id;
-      if v_paid > v_earned + 0.005 then
+      if v_trimmed and v_paid > v_earned + 0.005 then
         perform private.notify(m.organization_id, 'finance.manage', 'agreement_review',
           jsonb_build_object('number', v_number, 'addendum', m.number, 'name', g.sub_name, 'overpaid', round(v_paid - v_earned, 2)),
           '/purchases/subcontractors?s=' || g.sub_number, 'sub_overpaid:' || g.id || ':' || m.id, m.contract_id);
       end if;
-    else
+    elsif exists (select 1 from jsonb_array_elements(m.lines) l where (l ->> 'diff_area')::numeric <> 0) then
       update public.subcontractor_agreements set review_measurement_id = m.id where id = g.id;
       v_flagged := v_flagged + 1;
     end if;
   end loop;
   perform set_config('app.measure_sub', '', true);
+  if v_adjusted > 0 then
+    perform private.notify(m.organization_id, 'purchases.manage', 'agreement_review',
+      jsonb_build_object('number', v_number, 'addendum', m.number, 'adjusted', v_adjusted, 'area', v_delta),
+      '/purchases/subcontractors', 'sub_adjusted:' || m.id, m.contract_id);
+  end if;
   return v_flagged;
 end;
 $$;
 revoke all on function private.measure_subcontractors(uuid) from public;
+
+-- a line trimmed by a sheet keeps the price per m² it was recorded at
+
+create or replace function private.price_subcontractor_work()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  g public.subcontractor_agreements;
+  v_others numeric;
+begin
+  select * into g from public.subcontractor_agreements where id = new.agreement_id for update;
+  if g.status = 'closed' then
+    raise exception 'the agreement is closed' using errcode = '22023';
+  end if;
+  if g.basis = 'per_m2' then
+    if new.quantity_m2 is null then
+      raise exception 'enter the executed area' using errcode = '22023';
+    end if;
+    select coalesce(sum(w.quantity_m2), 0) into v_others from public.subcontractor_work w
+    where w.agreement_id = g.id and w.id <> new.id;
+    if v_others + new.quantity_m2 > coalesce(g.quantity_m2, 0) + 0.01 then
+      raise exception 'more than the agreement (area)' using errcode = '22023';
+    end if;
+    new.percent := null;
+    if tg_op = 'UPDATE' and coalesce(current_setting('app.measure_sub', true), '') = 'on' and coalesce(old.quantity_m2, 0) > 0 then
+      new.amount := round(old.amount * new.quantity_m2 / old.quantity_m2, 2);
+    else
+      new.amount := round(new.quantity_m2 * g.rate, 2);
+    end if;
+  else
+    if new.percent is null then
+      raise exception 'enter the share of the job done' using errcode = '22023';
+    end if;
+    select coalesce(sum(w.percent), 0) into v_others from public.subcontractor_work w
+    where w.agreement_id = g.id and w.id <> new.id;
+    if v_others + new.percent > 100.01 then
+      raise exception 'more than the agreement (share)' using errcode = '22023';
+    end if;
+    new.quantity_m2 := null;
+    new.amount := round(g.rate * new.percent / 100, 2);
+  end if;
+  return new;
+end;
+$$;
+
 
 -- the settlement hands the subcontractors to the rule above
 

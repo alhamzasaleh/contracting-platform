@@ -69,7 +69,7 @@ export function WarrantySection({ w, number, token, onAdd, onConfirm }: {
     });
 
   return (
-    <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5 sm:p-6" aria-labelledby="warranty-title">
+    <section id="warranty" className="grid scroll-mt-4 gap-4 rounded-3xl border border-border bg-surface p-5 sm:p-6" aria-labelledby="warranty-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="warranty-title" className="flex items-center gap-2 text-[18px] font-bold">
           <ShieldCheck className="size-5 text-primary" /> {t("title")}

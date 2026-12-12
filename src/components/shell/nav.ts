@@ -29,6 +29,8 @@ export type NavItem = {
   /** shown with ANY of these (instead of one permission) */
   anyPermission?: Permission[];
   phase?: number; // not built yet → shown as "soon"
+  /** false = reached from the quick search and its section, not listed in the side menu */
+  sidebar?: false;
 };
 
 export type NavGroup = { key: string | null; items: NavItem[] };
@@ -39,7 +41,8 @@ export const NAV: NavGroup[] = [
     key: "work",
     items: [
       { key: "clients", href: "/clients", icon: Users, permission: "clients.view" },
-      { key: "inbox", href: "/inbox", icon: MessageCircle, permission: "inbox.manage" },
+      // an icon with its unread count in the top bar (owner, Dec 2026)
+      { key: "inbox", href: "/inbox", icon: MessageCircle, permission: "inbox.manage", sidebar: false },
       { key: "quotations", href: "/quotations", icon: FileText, permission: "quotes.view" },
       { key: "projects", href: "/projects", icon: HardHat, anyPermission: ["projects.view", "quotes.view"] },
       { key: "schedule", href: "/schedule", icon: CalendarDays, permission: "schedule.view" },
@@ -49,10 +52,12 @@ export const NAV: NavGroup[] = [
     key: "finance",
     items: [
       { key: "purchases", href: "/purchases", icon: ShoppingCart, permission: "purchases.view" },
-      { key: "invoices", href: "/invoices", icon: Receipt, permission: "finance.view" },
-      { key: "marketers", href: "/partners", icon: Handshake, anyPermission: ["marketers.manage", "finance.view"] },
-      { key: "reports", href: "/reports", icon: BarChart3, permission: "finance.view" },
-      { key: "assistant", href: "/assistant", icon: Sparkles, permission: "finance.view" },
+      // «المالية»: collections, profit and purchase VAT, with invoices and success partners as its tabs
+      { key: "reports", href: "/reports", icon: BarChart3, anyPermission: ["finance.view", "marketers.manage"] },
+      { key: "invoices", href: "/invoices", icon: Receipt, permission: "finance.view", sidebar: false },
+      { key: "marketers", href: "/partners", icon: Handshake, anyPermission: ["marketers.manage", "finance.view"], sidebar: false },
+      // the floating button on every page
+      { key: "assistant", href: "/assistant", icon: Sparkles, permission: "finance.view", sidebar: false },
     ],
   },
   {
@@ -84,7 +89,19 @@ export function navVisible(item: NavItem, permissions: readonly string[]): boole
 }
 
 /** pages that sit under another item (maintenance is a tab of the projects since Dec 2026) */
-const UNDER: Record<string, string[]> = { "/projects": ["/maintenance", "/contracts"] };
+const UNDER: Record<string, string[]> = { "/projects": ["/maintenance", "/contracts"], "/reports": ["/invoices", "/partners", "/marketers"] };
+
+/** The side menu: its sections, «المالية» opening the partners' page for a partners-only member. */
+export function sidebarItems(permissions: readonly string[]): NavItem[] {
+  return NAV.flatMap((g) => g.items)
+    .filter((i) => i.sidebar !== false && !i.phase && navVisible(i, permissions))
+    .map((i) => (i.key === "reports" && !permissions.includes("finance.view") ? { ...i, href: "/partners" } : i));
+}
+
+/** The quick search: every page the member may open. */
+export function commandItems(permissions: readonly string[]): NavItem[] {
+  return NAV.flatMap((g) => g.items).filter((i) => !i.phase && navVisible(i, permissions) && !(i.key === "reports" && !permissions.includes("finance.view")));
+}
 
 export function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";

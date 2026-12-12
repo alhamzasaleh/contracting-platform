@@ -24,11 +24,21 @@ describe("the unit-price billing clause", () => {
     expect(html).toContain("الدفعة الأخيرة");
     expect(html).not.toContain("الكميات الفعلية المنفذة");
   });
-  it("a contract dated before the change keeps its own clause", () => {
-    const html = render(<ContractTerms data={{ ...base, date: "2026-12-01" }} org={org} client={client} />);
+  it("a contract the client accepted before the change keeps the clause he signed", () => {
+    const html = render(<ContractTerms data={{ ...base, date: "2026-11-01", accepted: { at: "2026-12-01T10:00:00Z", name: "عبدالله" } }} org={org} client={client} />);
     expect(html).toContain("الكميات الفعلية المنفذة");
-    expect(valueUnitKey("2026-12-01")).toBe("s_valueUnitActual");
-    expect(valueUnitKey(VALUE_CLAUSE_CUTOFF)).toBe("s_valueUnit");
+    expect(valueUnitKey("2026-12-01T10:00:00Z")).toBe("s_valueUnitActual");
+    expect(valueUnitKey("2026-12-11T21:30:00Z")).toBe("s_valueUnit"); // 00:30 on 12 Dec in Riyadh
+    expect(valueUnitKey(null)).toBe("s_valueUnit");
+  });
+  it("a contract made before the change but not accepted yet takes the new clause", () => {
+    const html = render(<ContractTerms data={{ ...base, date: "2026-11-01" }} org={org} client={client} />);
+    expect(html).toContain("الكميات المتفق عليها");
+    expect(VALUE_CLAUSE_CUTOFF).toContain("2026-12-12");
+  });
+  it("the quote annex of an older signed contract keeps its terms", () => {
+    expect(ar.doc.termUnitActual).toContain("الفعلية");
+    expect(ar.doc.termEstimatedActual).toContain("القياس الفعلي");
   });
   it("the quote's terms no longer promise settling both ways", () => {
     expect(ar.doc.termUnit).not.toContain("الفعلية");

@@ -297,12 +297,12 @@ export function addendumPaymentRows(addenda: readonly { id: string; number: stri
 }
 
 /**
- * From this day the unit-price clause bills the agreed quantities and adds only what was measured
- * above them (owner, Dec 2026: measured m² below the contract are never refunded). Contracts dated
- * before keep the clause they were made with.
+ * From this moment (Riyadh midnight) the unit-price clause bills the agreed quantities and adds only
+ * what was measured above them (owner, Dec 2026: measured m² below the contract are never refunded).
+ * A contract the client accepted before keeps the clause he signed; one not accepted yet takes the new.
  */
-export const VALUE_CLAUSE_CUTOFF = "2026-12-12";
+export const VALUE_CLAUSE_CUTOFF = "2026-12-12T00:00:00+03:00";
 
-export function valueUnitKey(contractDate: string): "s_valueUnit" | "s_valueUnitActual" {
-  return contractDate.slice(0, 10) < VALUE_CLAUSE_CUTOFF ? "s_valueUnitActual" : "s_valueUnit";
+export function valueUnitKey(acceptedAt: string | null | undefined): "s_valueUnit" | "s_valueUnitActual" {
+  return acceptedAt && Date.parse(acceptedAt) < Date.parse(VALUE_CLAUSE_CUTOFF) ? "s_valueUnitActual" : "s_valueUnit";
 }

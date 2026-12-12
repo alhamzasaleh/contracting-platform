@@ -689,6 +689,7 @@ export function ContractView({
           view={detail.quote.view}
           notes={detail.quote.notes}
           warrantyMonths={c.warranty_months}
+            agreedAt={c.accepted_at}
           project={detail.quote.title}
         />
       )}

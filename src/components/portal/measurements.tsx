@@ -57,7 +57,7 @@ export function PortalMeasurements({
           <p className="flex flex-wrap items-center justify-between gap-2 font-bold">
             <DocNo>{m.number}</DocNo>
             {m.status !== "sent" && (
-              <a href={`/p/${encodeURIComponent(number)}/${token}/pdf/${encodeURIComponent(m.number)}`} className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline print:hidden">
+              <a href={`/p/${encodeURIComponent(number)}/${token}/pdf/${encodeURIComponent(m.number)}`} className="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-primary hover:underline print:hidden">
                 <Download className="size-4" /> {t("pdf")}
               </a>
             )}
@@ -158,7 +158,7 @@ function Answer({ id, clientName, number, token, onAnswer }: { id: string; clien
           </Field>
           {error && <p className="text-[13px] text-danger">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button loading={pending} disabled={name.trim().length < 2 || note.trim().length < 3} onClick={() => send(false)}>
+            <Button variant="secondary" loading={pending} disabled={name.trim().length < 2 || note.trim().length < 3} onClick={() => send(false)}>
               <MessageSquare /> {t("portalSendNote")}
             </Button>
             <Button variant="secondary" onClick={() => setMode("sign")}>
