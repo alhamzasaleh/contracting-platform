@@ -159,6 +159,29 @@ describe("field supervisor role", () => {
     expect(["recorded", "pending_approval"]).toContain(status);
   });
 
+  it("reads every purchase of his project with its prices — not only his own (Saleh, Dec 2026) — and still no contract price", async () => {
+    // a purchase the owner recorded on the same project
+    const pid = await as({ userId: owner }, async (q) => {
+      const p = (await q<{ id: string }>("insert into public.purchases (organization_id, contract_id, supplier_name, subtotal, vat, total) values ($1,$2,'مورد المالك',480,0,480) returning id", [org, contract.id])).rows[0];
+      await q("insert into public.purchase_lines (organization_id, purchase_id, seq, kind, description, quantity, unit_price, amount) values ($1,$2,1,'expense','دهان',4,120,480)", [org, p.id]);
+      return p.id;
+    });
+    await as({ userId: field }, async (q) => {
+      const p = (await q<{ total: string; created_by: string }>("select total, created_by from public.purchases where id = $1", [pid])).rows;
+      expect(p).toHaveLength(1);
+      expect(Number(p[0].total)).toBe(480);
+      expect(p[0].created_by).toBe(owner);
+      const l = (await q<{ unit_price: string }>("select unit_price from public.purchase_lines where purchase_id = $1", [pid])).rows;
+      expect(Number(l[0].unit_price)).toBe(120);
+      // the contract's and the client's prices stay out of his reach
+      for (const t of ["contracts", "quote_versions", "quote_version_costs", "contract_payments", "invoices"]) {
+        expect((await q(`select 1 from public.${t}`)).rowCount, t).toBe(0);
+      }
+      const rows = (await q<Record<string, unknown>>("select * from public.project_contracts($1)", [org])).rows;
+      expect(JSON.stringify(rows)).not.toMatch(/"(total|subtotal|amount|price)/);
+    });
+  });
+
   it("can't issue a subcontractor's page link", async () => {
     const sub = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.subcontractors limit 1")).rows[0].id);
     await expectDenied(as({ userId: field }, (q) => q("select public.issue_subcontractor_link($1, $2)", [sub, hash("x")])), /not allowed/);
