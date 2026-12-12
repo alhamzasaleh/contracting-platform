@@ -1,7 +1,7 @@
 "use client";
 import { Paper } from "@/components/documents/paper";
 import { iso, ltr } from "@/lib/utils";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { formatIban } from "@/lib/validation/iban";
 import { IbanQr } from "@/components/documents/iban-qr";
 import { useFormatter } from "@/components/formatter-provider";
@@ -10,7 +10,7 @@ import { ItemsBody, ItemsTerms, useItemsServiceName } from "@/components/items/i
 import { isItemsView, type ItemsClientView } from "@/lib/items";
 import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
-import { hasWarranty, paymentDue, valueUnitKey } from "@/lib/contracts";
+import { hasWarranty, isArabicOrdinal, paymentDue, valueUnitKey } from "@/lib/contracts";
 import { stagePeriod } from "@/lib/execution";
 import { fillPlaceholders, usesWarranty, type ClauseKey, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { useListSep, useUnitText } from "@/components/forms/form-kit";
@@ -67,13 +67,16 @@ const localPhone = (p: string | null) => (p ? (p.startsWith("966") ? `0${p.slice
 export function usePaymentDue(service?: string | null) {
   const t = useTranslations("contract");
   const ti = useTranslations("items");
+  const english = useLocale() === "en";
   // an items order has no contract: its first payment falls due on accepting the quote
   return (p: { label: string; due_event?: string | null; service?: string | null; seq?: number | null }) => {
     const items = (p.service ?? service) === "items";
     const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"), (stage) => t("due_stage", { stage: iso(stage) }));
     const dueText = d.event ? (items ? ti(`on_${d.event}` as "on_signing") : t(`due_${d.event}`)) : d.text;
     // one line for lists and messages: «الأولى · عند …»; a stage payment (no name of its own) reads «الدفعة n · عند استلام مرحلة …»
-    const named = d.name ?? (p.due_event === "stage" && p.seq ? t("paymentN", { n: p.seq }) : null);
+    // an Arabic ordinal name on an English page reads «Payment n» (it only repeated the number)
+    const own = english && isArabicOrdinal(d.name) ? (p.seq ? t("paymentN", { n: p.seq }) : null) : d.name;
+    const named = own ?? (p.due_event === "stage" && p.seq ? t("paymentN", { n: p.seq }) : null);
     return { ...d, dueText, line: (named && dueText ? `${named} · ${dueText}` : (dueText ?? p.label)) as string };
   };
 }

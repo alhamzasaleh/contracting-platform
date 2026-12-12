@@ -668,7 +668,7 @@ export function ProductLinesView({
                               disabled={!canManage}
                               onClick={() => setOptionFor({ line: l, brand: b })}
                               className={cn(
-                                "rounded-full px-2 py-0.5 text-[12px] font-medium",
+                                "pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full px-2 py-0.5 text-[12px] font-medium",
                                 hasOption(b) ? "bg-primary-soft text-primary" : "border border-dashed border-border text-muted-foreground hover:text-foreground",
                               )}
                               aria-label={t("optionTitle", { brand: brandName(b), product: l.name })}
@@ -682,7 +682,7 @@ export function ProductLinesView({
                               type="button"
                               disabled={!canManage}
                               onClick={() => setTradeFor({ line: l, brand: b })}
-                              className="rounded-full bg-surface-sunken px-2 py-0.5 font-latin text-[12px] font-medium"
+                              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full bg-surface-sunken px-2 py-0.5 font-latin text-[12px] font-medium"
                               aria-label={t("tradeNameTitle", { brand: brandName(b), product: l.name })}
                               data-testid="brand-trade-name"
                             >
@@ -693,7 +693,7 @@ export function ProductLinesView({
                               <button
                                 type="button"
                                 onClick={() => setTradeFor({ line: l, brand: b })}
-                                className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
                               >
                                 {t("tradeNameAdd")}
                               </button>
@@ -704,7 +704,7 @@ export function ProductLinesView({
                               type="button"
                               disabled={!canManage}
                               onClick={() => setCoverageFor({ line: l, brand: b })}
-                              className="rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info"
+                              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info"
                             >
                               {t("ownCoverage", { area: qn(b.coverage_per_unit), unit: unitLabel(l.unit) })}
                             </button>
@@ -742,7 +742,7 @@ export function ProductLinesView({
                                 disabled={!canManage}
                                 onClick={() => setPriceFor({ line: l, brand: b, pack: k })}
                                 className={cn(
-                                  "rounded-full px-2 py-0.5 font-latin tabular-nums",
+                                  "pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full px-2 py-0.5 font-latin tabular-nums",
                                   k.best == null ? "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,var(--foreground))]" : "bg-primary-soft font-bold text-foreground",
                                   canManage && "hover:ring-2 hover:ring-primary/30",
                                 )}
@@ -752,7 +752,7 @@ export function ProductLinesView({
                               </button>
                             )}
                             {canDelete && b.packs.length > 1 && (
-                              <button type="button" aria-label={t("deletePack")} className="rounded-full p-1 text-subtle-foreground hover:text-danger" onClick={() => run(actions && (() => actions.deletePack({ id: k.id })))}>
+                              <button type="button" aria-label={t("deletePack")} className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full p-1 text-subtle-foreground hover:text-danger" onClick={() => run(actions && (() => actions.deletePack({ id: k.id })))}>
                                 <Trash2 className="size-3.5" />
                               </button>
                             )}
@@ -762,14 +762,14 @@ export function ProductLinesView({
                           <button
                             type="button"
                             onClick={() => setBrandFor({ line: l, brand: b })}
-                            className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1 text-[13px] text-muted-foreground hover:text-foreground"
+                            className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1 text-[13px] text-muted-foreground hover:text-foreground"
                             data-testid="add-option"
                           >
                             <Plus className="size-3.5" /> {t("addOption")}
                           </button>
                         )}
                         {canManage && kind === "coverage" && (
-                          <button type="button" onClick={() => setPackFor({ line: l, brand: b })} className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1 text-[13px] text-muted-foreground hover:text-foreground">
+                          <button type="button" onClick={() => setPackFor({ line: l, brand: b })} className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1 text-[13px] text-muted-foreground hover:text-foreground">
                             <Plus className="size-3.5" /> {t("addPack")}
                           </button>
                         )}
@@ -790,7 +790,7 @@ export function ProductLinesView({
                         key={b.id}
                         type="button"
                         onClick={() => run(actions && (() => actions.updateBrand({ id: b.id, is_active: true })))}
-                        className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-0.5 hover:text-foreground"
+                        className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-0.5 hover:text-foreground"
                       >
                         <Eye className="size-3.5" /> {t("showBrand", { brand: [brandName(b), ...specText(b)].join(" · ") })}
                       </button>

@@ -151,7 +151,7 @@ function MarketerCard({ m, data, actions, onEdit, onPay, base, highlight }: { m:
                   <p className="min-w-0 font-bold">
                     {k.client} ·{" "}
                     {href ? (
-                      <Link href={href} className="hover:underline">
+                      <Link href={href} className="inline-flex items-center hover:underline pointer-coarse:min-h-11">
                         <DocNo>{k.contract}</DocNo>
                       </Link>
                     ) : (

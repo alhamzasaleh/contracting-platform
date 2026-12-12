@@ -55,7 +55,7 @@ export type PortalData = {
   /** credit notes (a signed measurement reduced what was invoiced) */
   creditNotes?: CreditNoteDoc[];
   /** what is left to pay on each payment / additional work asked for (public.portal_bank) */
-  bankDue?: { label: string; amount: number; kind?: "schedule" | "measurement" | "addendum"; target?: string }[];
+  bankDue?: { label: string; amount: number; kind?: "schedule" | "measurement" | "addendum"; target?: string; seq?: number | null; due_event?: string | null; name?: string | null }[];
   /** where to transfer today (the company's current account — the documents keep their own, in org / docBanks) */
   transferBank?: { bank_name: string | null; bank_account_name: string | null; bank_iban: string | null };
   /** the account each addendum / invoice was issued with, by its number */
@@ -250,7 +250,7 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
         )
       : Promise.resolve([] as CreditNoteDoc[]),
     // the company's account for transfers (contract links only; never on the quote stage)
-    call<{ bank_name: string | null; account_name: string | null; iban: string | null; due?: { label: string; amount: number | string; kind?: "schedule" | "measurement" | "addendum"; target?: string }[]; proofs?: (Omit<PortalTransferProof, "amount"> & { amount: number | string })[] }>("portal_bank"),
+    call<{ bank_name: string | null; account_name: string | null; iban: string | null; due?: { label: string; amount: number | string; kind?: "schedule" | "measurement" | "addendum"; target?: string; seq?: number | null; due_event?: string | null; name?: string | null }[]; proofs?: (Omit<PortalTransferProof, "amount"> & { amount: number | string })[] }>("portal_bank"),
     // the account each document was issued with (contract, addenda, invoices)
     // a failed read is the error page (try again) — never a contract / invoice / PDF without its account
     admin.rpc("portal_doc_banks", { p_number: number, p_token: token }).then(({ data: x, error }) => {
@@ -267,7 +267,7 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
   const org = { ...d.org, ...snapshotBank(docBanks?.contract) };
   const transferBank = { bank_name: bank?.bank_name ?? null, bank_account_name: bank?.account_name ?? null, bank_iban: bank?.iban ?? null };
   const keptBanks = (m: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [k, snapshotBank(v)]));
-  const bankDue = (bank?.due ?? []).map((x) => ({ label: x.label, amount: Number(x.amount), kind: x.kind, target: x.target }));
+  const bankDue = (bank?.due ?? []).map((x) => ({ label: x.label, amount: Number(x.amount), kind: x.kind, target: x.target, seq: x.seq ?? null, due_event: x.due_event ?? null, name: x.name ?? null }));
   const transferProofs = (bank?.proofs ?? []).map((x) => ({ ...x, amount: Number(x.amount) }));
   return { data: { ...d, org, transferBank, docBanks: { addenda: keptBanks(docBanks?.addenda), invoices: keptBanks(docBanks?.invoices) }, bankDue, transferProofs, options, execution, addenda, measurements, creditNotes, invoices, receipts, warranty, invoiceDocs: invoiceDocs.map((i) => ({ ...i, credited: creditedOn.get(i.number) ?? 0 })), terms, contract: { ...d.contract, total: Number(d.contract.total) }, payments: d.payments.map((p) => ({ ...p, percent: Number(p.percent), amount: Number(p.amount), adjust: Number(p.adjust ?? 0) })) }, logoUrl, limited: false };
 }

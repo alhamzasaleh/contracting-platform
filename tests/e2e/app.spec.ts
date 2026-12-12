@@ -357,7 +357,7 @@ test.describe("warranty & maintenance (design preview)", () => {
   });
 
   test("client page shows the warranty, the request form and confirm button", async ({ page }) => {
-    await page.goto("/dev/preview/portal/work");
+    await page.goto("/dev/preview/portal/warranty");
     await expect(page.getByRole("heading", { name: "الضمان والصيانة" })).toBeVisible();
     await expect(page.getByRole("button", { name: "إرسال طلب صيانة" })).toBeDisabled();
     await page.getByPlaceholder("اكتب الملاحظة (المكان والمشكلة)").fill("تسريب بسيط");

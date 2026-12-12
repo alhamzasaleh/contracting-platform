@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
+import { usePaymentDue } from "@/components/contracts/contract-terms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -19,7 +20,25 @@ import { toNumber } from "@/lib/validation/numbers";
 
 type Bank = { bank_name?: string | null; bank_account_name?: string | null; bank_iban?: string | null };
 /** what is left to pay on each payment / additional work asked for — computed by the database (public.portal_bank) */
-export type BankDue = { label: string; amount: number; kind?: "schedule" | "measurement" | "addendum"; target?: string };
+export type BankDue = {
+  label: string; amount: number; kind?: "schedule" | "measurement" | "addendum"; target?: string;
+  /** the payment's parts (Dec 2026): the line is written in the page's language from them; `label` is the database's Arabic */
+  seq?: number | null; due_event?: string | null; name?: string | null;
+};
+
+/** A payment's line in the page's language: «Payment 2 · On receipt of stage …»; additional works keep their title. */
+function usePaymentName() {
+  const tm = useTranslations("measure");
+  const tc = useTranslations("contract");
+  const due = usePaymentDue();
+  return (d: { label?: string | null; kind?: string | null; seq?: number | null; due_event?: string | null; name?: string | null }) => {
+    if (d.kind === "measurement") return tm("settlementLabel");
+    if (d.kind === "addendum" || d.seq == null || !d.due_event) return d.label ?? "";
+    const x = due({ label: d.name ?? "", due_event: d.due_event, seq: d.seq });
+    const named = x.name && x.name !== tc("paymentN", { n: d.seq }) ? x.name : null;
+    return [tc("paymentN", { n: d.seq }), named, x.dueText ?? x.text].filter(Boolean).join(" · ");
+  };
+}
 
 export type TransferActions = {
   /** reads the receipt (AI) to fill the form */
@@ -36,14 +55,14 @@ export type TransferActions = {
 export function PortalBank({ org, due, proofs = [], number, token, transfer }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
-  const tm = useTranslations("measure");
+  const name = usePaymentName();
   const { fmt } = useFormatter();
   const [copied, setCopied] = React.useState(false);
   // paying and the client's own transfer receipts are his business, not a viewer's
   if (readOnly) return null;
   if (!org.bank_name || !org.bank_account_name || !org.bank_iban || (!due.length && !proofs.length)) return null;
   const iban = org.bank_iban;
-  const label = (d: BankDue) => (d.kind === "measurement" ? tm("settlementLabel") : d.label);
+  const label = (d: BankDue) => name(d);
   return (
     <section id="bank" className="grid scroll-mt-4 gap-4 rounded-3xl border border-primary/30 bg-surface p-5 print:hidden" data-testid="portal-bank">
       <div className="flex items-center gap-2">
@@ -264,7 +283,7 @@ function ProofList({ proofs, due, label }: { proofs: PortalTransferProof[]; due:
         {proofs.map((p, i) => {
           const d = due.find((x) => x.target === p.target);
           // named by the database (also once paid); a settlement payment in the page's language
-          const name = p.kind === "measurement" ? label({ label: "", amount: 0, kind: "measurement" }) : (p.label ?? (d ? label(d) : null));
+          const name = label({ label: p.label ?? d?.label ?? "", amount: 0, kind: p.kind ?? d?.kind ?? undefined, seq: p.seq ?? d?.seq, due_event: p.due_event ?? d?.due_event, name: p.name ?? d?.name }) || null;
           return (
             <li key={`${p.created_at}-${i}`} className="grid gap-1 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">
               <div className="flex flex-wrap items-center justify-between gap-2">

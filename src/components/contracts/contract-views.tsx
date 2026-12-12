@@ -217,7 +217,7 @@ export function ContractEditor({
                   label={t("payment")}
                   className="col-span-2 @2xl:col-span-1"
                   action={
-                    <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("removePayment")} onClick={() => setRows((x) => x.filter((_, j) => j !== i))} disabled={rows.length === 1}>
+                    <Button variant="ghost" size="icon-sm" aria-label={t("removePayment")} onClick={() => setRows((x) => x.filter((_, j) => j !== i))} disabled={rows.length === 1}>
                       <Trash2 />
                     </Button>
                   }

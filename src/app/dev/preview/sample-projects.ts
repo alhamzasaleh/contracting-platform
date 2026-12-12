@@ -1,5 +1,5 @@
 import type { ProjectDetail, ProjectListItem } from "@/lib/data/projects";
-import type { PortalData, PortalMeasurement } from "@/lib/portal";
+import type { PortalData, PortalMeasurement, PortalStage } from "@/lib/portal";
 import type { Measurement } from "@/lib/measurements";
 import type { CreditNoteDoc } from "@/lib/credit-notes";
 import { deliveryDate } from "@/lib/contracts";
@@ -100,43 +100,95 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   canSchedule: true,
 };
 
+/**
+ * The client page while the work runs (Dec 2026, one story — عبدالعزيز / Sara): C-2026-004 «فيلا النرجس»,
+ * interior paint, signed 19 Nov, started 1 Dec; its own paint stages, amounts from its own schedule,
+ * no warranty before the handover (that is SAMPLE_PORTAL_HANDED).
+ */
+const P = SAMPLE_PORTAL.payments;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const paintStage = (seq: number, name: string, status: PortalStage["status"], progress: number, x: Partial<PortalStage> = {}): PortalStage => ({
+  id: `w${seq}`, seq, name, status, progress, is_final: seq === 7, report: null, sent_at: null, deemed_at: null, confirmed_at: null, confirmed_name: null, photos: [], ...x,
+});
+const done = (seq: number, name: string, day: string, report: string) => paintStage(seq, name, "confirmed", 100, { report, sent_at: `${day}T10:00:00Z`, confirmed_at: `${day}T16:00:00Z`, confirmed_name: "أبو محمد" });
+const PAINT_STAGES: PortalStage[] = [
+  done(1, "حماية الأرضيات والتلزيق", "2026-12-02", "تمت حماية الأرضيات والنوافذ والأبواب في جميع الغرف."),
+  done(2, "معالجة الأسطح والتشققات", "2026-12-04", "تمت معالجة التشققات وتسوية الأسطح في الصالة والمجلس والغرف."),
+  done(3, "المعجون", "2026-12-07", "تم تطبيق وجهي المعجون وصنفرته في جميع الجدران."),
+  paintStage(4, "الأساس (البرايمر)", "awaiting_client", 100, { report: "اكتمل وجه الأساس على جميع الجدران والأسقف.", sent_at: "2026-12-10T10:00:00Z", deemed_at: "2026-12-13T10:00:00Z", photos: [ph("#e7e1d6")] }),
+  paintStage(5, "الوجه الأول", "in_progress", 40, { report: "تم دهان الوجه الأول في الصالة والمجلس، وسيستكمل الفريق باقي الغرف وفق الجدول الزمني المعتمد.", photos: [ph("#d9cbb5"), ph("#c9bfae")] }),
+  paintStage(6, "الوجه النهائي", "pending", 0),
+  paintStage(7, "إزالة الحماية والتنظيف", "pending", 0),
+];
+// walls measured 6 m² above the contract: the client sees this one sheet (only an increase reaches him)
+const WALLS_SHEET: PortalMeasurement = {
+  id: "mw2", number: "MS-2026-002", status: "sent", lines: [line("walls", 378.64, 384.64, 38)], notes: "قياس فعلي بعد المعجون، زادت جدران الدرج.",
+  photos: [ph("#e7e1d6")], diff_subtotal: 228, diff_vat: 0, diff_total: 228, sent_at: "2026-12-08T09:00:00Z",
+  client_decided_at: null, client_name: null, client_note: null, credit_amount: 0, refunded_at: null,
+};
+const leftOn2 = r2(P[1].amount - 2000);
+
 export const SAMPLE_PORTAL_WORK: PortalData = {
   ...SAMPLE_PORTAL,
   contract: { ...SAMPLE_PORTAL.contract, status: "accepted", accepted_at: "2026-11-19T10:00:00Z", accepted_name: "أبو محمد" },
-  warranty: {
-    handover_at: "2026-11-20T10:00:00Z", warranty_end: "2027-05-20", active: true,
-    requests: [{ id: "mr1", number: "MR-2026-001", body: "شق بسيط فوق باب المجلس.", photos: [], status: "resolved", reply: "تمت المعالجة وإعادة الدهان.", created_at: "2026-11-21T09:00:00Z", resolved_at: "2026-11-22T15:00:00Z", client_confirmed_at: null },
-      { id: "mr0", number: "MR-2026-003", body: "صوت طقطقة في السقف المعلّق.", photos: [], status: "closed", reply: "تمت المعاينة: تمدد حراري طبيعي، لا يحتاج إصلاح.", created_at: "2026-11-20T12:00:00Z", resolved_at: null, client_confirmed_at: null, closed_at: "2026-11-21T08:00:00Z", closed_by_staff: true },
-      { id: "mr-1", number: "MR-2026-002", body: "خدش في دهان الصالة بعد نقل الأثاث.", photos: [], status: "rejected", reply: "الخدش من نقل الأثاث وليس عيباً في التنفيذ.", created_at: "2026-11-22T12:00:00Z", resolved_at: null, client_confirmed_at: null, closed_at: "2026-11-22T16:00:00Z", closed_by_staff: true }],
-  },
-  invoiceDocs: [{ id: "iv1", number: "INV-2026-001", kind: "simple", issue_date: "2026-11-20", due_date: "2026-11-20", description: "عند توقيع العقد", payment: { seq: 1, count: 4, label: "الأولى", due_event: "signing", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 18400, vat_percent: 0, vat: 0, total: 18400, paid: 18400, official: "p1", has_official: false }],
-  receipts: [{ number: "RV-2026-007", label: "عند توقيع العقد", amount: 18400, paid_on: "2026-11-20", method: "transfer", reference: null, created_at: "2026-11-20T09:00:00Z" }],
+  warranty: null,
+  invoiceDocs: [
+    { id: "iv1", number: "INV-2026-001", kind: "simple", issue_date: "2026-11-19", due_date: "2026-11-19", description: "الدفعة الأولى", payment: { seq: 1, count: P.length, label: P[0].label, due_event: "signing", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: P[0].amount, vat_percent: 0, vat: 0, total: P[0].amount, paid: P[0].amount, official: "p1", has_official: false },
+    { id: "iv2", number: "INV-2026-002", kind: "simple", issue_date: "2026-12-03", due_date: "2026-12-03", description: P[1].label, payment: { seq: 2, count: P.length, label: P[1].label, due_event: "material_supply", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: P[1].amount, vat_percent: 0, vat: 0, total: P[1].amount, paid: 2000, official: "p2", has_official: false },
+  ],
+  receipts: [
+    { number: "RV-2026-007", label: "الدفعة 1 · عند توقيع العقد", amount: P[0].amount, paid_on: "2026-11-19", method: "transfer", reference: "FT2632400", created_at: "2026-11-19T12:00:00Z" },
+    { number: "RV-2026-008", label: "ملحق الأعمال الإضافية «دهان باب المدخل الخارجي»", amount: 650, paid_on: "2026-12-03", method: "cash", reference: null, created_at: "2026-12-03T13:00:00Z" },
+    { number: "RV-2026-009", label: "الدفعة 2 · بعد توريد المواد", amount: 2000, paid_on: "2026-12-05", method: "cash", reference: null, created_at: "2026-12-05T12:00:00Z" },
+  ],
   execution: {
-    stages: SAMPLE_PROJECT.stages.map((s) => ({
-      id: s.id, seq: s.seq, name: s.name, status: s.status, progress: s.progress, is_final: s.is_final,
-      report: s.status === "awaiting_client" || s.status === "confirmed" || s.report_sent_at ? s.report : null, sent_at: s.sent_at, deemed_at: s.deemed_at, confirmed_at: s.confirmed_at, confirmed_name: s.confirmed_name,
-      photos: s.updates.flatMap((u) => u.photos.map((p) => p.url!)),
-    })),
-    notes: [{ id: "n1", body: "نبي فتحة التكييف في المجلس أكبر شوي لو سمحتوا.", photos: [], status: "resolved", reply: "أكيد، تم توسيعها اليوم.", stage_id: "s3", created_at: "2026-11-22T16:00:00Z" }],
+    stages: PAINT_STAGES,
+    notes: [{ id: "n1", body: "نبي لون غرفة الأطفال أفتح درجة لو سمحتوا.", photos: [], status: "resolved", reply: "أكيد، تم تعديل اللون قبل الوجه الأول.", stage_id: "w3", created_at: "2026-12-06T16:00:00Z" }],
   },
-  // the client sees sheets with an increase only (owner, Dec 2026); the credit note below is from a sheet signed before
-  measurements: SAMPLE_MEASUREMENTS.map((m): PortalMeasurement => ({ ...m, photos: m.photos.map((p) => p.url!) })),
-  // the ceilings sheet added a settlement payment, requested with the final handover
-  // the materials payment is asked for; 2,000 of it already received (the bank card shows what is left)
-  payments: [...SAMPLE_PORTAL.payments.map((p) => (p.seq === 2 ? { ...p, status: "requested" } : p)), { seq: SAMPLE_PORTAL.payments.length + 1, label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", kind: "measurement", adjust: 0 }],
+  measurements: [WALLS_SHEET],
+  // paid in full, then the materials payment asked for; 2,000 of it already received
+  payments: P.map((p) => (p.seq === 1 ? { ...p, status: "paid" } : p.seq === 2 ? { ...p, status: "requested" } : p)),
   // the company changed its bank after the contract was sent: the contract text keeps the account it was
   // sent with, the transfer card says where to transfer today
   transferBank: { bank_name: "البنك الأهلي السعودي", bank_account_name: "مؤسسة لاست كوت", bank_iban: "SA9210000001400039096906" },
-  bankDue: [{ label: "بعد توريد المواد", amount: 2877.49, target: "p2" }],
+  bankDue: [{ label: "الدفعة 2 · بعد توريد المواد", amount: leftOn2, kind: "schedule", target: "p2", seq: 2, due_event: "material_supply", name: P[1].label }],
   // a receipt finance couldn't find in the bank (the client sees why), and the signing one confirmed
   transferProofs: [
-    { target: "p2", amount: 2877.49, date: "2026-11-27", reference: "FT2633100", status: "rejected", reason: "المبلغ ما وصل الحساب لحد الآن، تأكد من رقم الآيبان وأرسل الإيصال مرة ثانية", created_at: "2026-11-27T09:00:00Z" },
-    { target: "p1", amount: 18400, date: "2026-11-20", reference: "FT2632400", status: "confirmed", reason: null, created_at: "2026-11-20T08:00:00Z" },
+    { target: "p2", amount: leftOn2, date: "2026-12-06", reference: "FT2633100", status: "rejected", reason: "المبلغ ما وصل الحساب لحد الآن، تأكد من رقم الآيبان وأرسل الإيصال مرة ثانية", created_at: "2026-12-06T09:00:00Z", kind: "schedule", seq: 2, due_event: "material_supply", name: P[1].label },
+    { target: "p1", amount: P[0].amount, date: "2026-11-19", reference: "FT2632400", status: "confirmed", reason: null, created_at: "2026-11-19T08:00:00Z", kind: "schedule", seq: 1, due_event: "signing", name: P[0].label },
   ],
-  creditNotes: [{ ...{ number: "CN-2026-001", kind: "simple" as const, issue_date: "2026-11-24", description: "MS-2026-000 — تسوية الأمتار", seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 109.25, vat_percent: 0, vat: 0, total: 109.25, invoice: "INV-2026-001", contract: "C-2026-004" } }],
+  creditNotes: [],
   addenda: [
+    { id: "ad2", number: "AD-2026-002", title: "دهان باب المدخل الخارجي", description: "صنفرة وأساس ودهان وجهين لباب المدخل الحديد.", amount: 650, vat_percent: 0, vat: 0, total: 650, extra_days: 1, status: "accepted", payment_status: "paid", accepted_at: "2026-12-03T11:00:00Z", accepted_name: "أبو محمد" },
     { id: "ad3", number: "AD-2026-003", title: "دهان سقف الملحق", description: "معجون وجهين ودهان وجهين لسقف الملحق الخارجي 35 م²، بنفس مواصفات العقد.", amount: 1400, vat_percent: 0, vat: 0, total: 1400, extra_days: 2, status: "sent", payment_status: "pending", accepted_at: null, accepted_name: null },
   ],
+};
+
+/**
+ * The same project handed over (10 Dec): every stage received, the final one signed; the warranty runs 6
+ * months from the handover and the client's repairs show; the walls sheet (+6 m²) was signed on 9 Dec, so its
+ * settlement was asked with the final payment and paid.
+ */
+const SIGNED_SHEET: PortalMeasurement = { ...WALLS_SHEET, status: "approved", client_decided_at: "2026-12-09T17:00:00Z", client_name: "أبو محمد" };
+export const SAMPLE_PORTAL_HANDED: PortalData = {
+  ...SAMPLE_PORTAL_WORK,
+  execution: {
+    stages: PAINT_STAGES.map((st) => ({ ...st, status: "confirmed" as const, progress: 100, report: st.report ?? "اكتملت المرحلة.", sent_at: st.sent_at ?? "2026-12-09T10:00:00Z", confirmed_at: st.confirmed_at ?? (st.is_final ? "2026-12-10T15:00:00Z" : "2026-12-09T16:00:00Z"), confirmed_name: "أبو محمد" })),
+    notes: SAMPLE_PORTAL_WORK.execution!.notes,
+  },
+  warranty: {
+    handover_at: "2026-12-10T15:00:00Z", warranty_end: "2027-06-10", active: true,
+    requests: [
+      { id: "mr1", number: "MR-2026-001", body: "شق بسيط فوق باب المجلس.", photos: [], status: "resolved", reply: "تمت المعالجة وإعادة الدهان.", created_at: "2026-12-11T09:00:00Z", resolved_at: "2026-12-11T15:00:00Z", client_confirmed_at: null },
+      { id: "mr0", number: "MR-2026-003", body: "تقشر بسيط في زاوية الحمام.", photos: [], status: "closed", reply: "تمت المعاينة: رطوبة من تسريب سباكة خارج نطاق أعمالنا.", created_at: "2026-12-11T12:00:00Z", resolved_at: null, client_confirmed_at: null, closed_at: "2026-12-12T08:00:00Z", closed_by_staff: true },
+      { id: "mr-1", number: "MR-2026-002", body: "خدش في دهان الصالة بعد نقل الأثاث.", photos: [], status: "rejected", reply: "الخدش من نقل الأثاث وليس عيباً في التنفيذ.", created_at: "2026-12-11T10:00:00Z", resolved_at: null, client_confirmed_at: null, closed_at: "2026-12-11T16:00:00Z", closed_by_staff: true },
+    ],
+  },
+  measurements: [SIGNED_SHEET],
+  payments: [...P.map((p) => ({ ...p, status: "paid" })), { seq: P.length + 1, label: "تسوية الأمتار", percent: 0, amount: 228, due_event: "handover", status: "paid", kind: "measurement" as const }],
+  bankDue: [],
+  transferProofs: [],
+  addenda: SAMPLE_PORTAL_WORK.addenda!.filter((a) => a.status === "accepted"),
 };
 
 // fully paid, then fewer m² measured: 517.50 owed back to the client (credit note on the last invoice)

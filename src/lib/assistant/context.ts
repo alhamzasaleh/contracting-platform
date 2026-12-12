@@ -87,14 +87,16 @@ export function buildFacts(
 
 /** Links the assistant may suggest (anything else is dropped). */
 export const SAFE_LINK =
-  /^\/(?:reports|schedule|team\/payroll|purchases\/costs|partners|(?:purchases|projects|contracts|invoices|clients|quotations)(?:\/[A-Z]{1,3}-\d{4}-\d{3,6})?|maintenance(?:\?r=MR-\d{4}-\d{3,6})?)$/;
+  /^\/(?:reports(?:\?tab=(?:profit|vat))?|schedule|team\/payroll|purchases\/costs|partners|(?:purchases|projects|contracts|invoices|clients|quotations)(?:\/[A-Z]{1,3}-\d{4}-\d{3,6})?|maintenance(?:\?r=MR-\d{4}-\d{3,6})?)$/;
 
 /**
  * The permissions each page the assistant can link to needs (the same as the page's own guards): all of them,
  * or any one when the entry says "any" (the project file opens with projects.view or quotes.view).
  */
 const LINK_PERMISSION: [RegExp, string[], ("any" | "all")?][] = [
-  [/^\/reports$/, ["finance.view"]],
+  // the finance page's tabs: profit with finance.view, purchase VAT also with purchases.view (its tab's rule)
+  [/^\/reports\?tab=vat$/, ["finance.view", "purchases.view"]],
+  [/^\/reports(?:\?tab=profit)?$/, ["finance.view"]],
   [/^\/partners$/, ["finance.view"]],
   [/^\/invoices(?:\/|$)/, ["finance.view"]],
   [/^\/schedule$/, ["schedule.view"]],

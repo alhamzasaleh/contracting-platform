@@ -38,7 +38,7 @@ test("an internal update offers no sending", async ({ page }) => {
 
 test("the client's page shows the progress report of a stage still under way", async ({ page }) => {
   await page.goto("/dev/preview/portal/work");
-  await expect(page.getByText(/تم تقفيل ألواح الصالة والمجلس، وبلغت نسبة إنجاز المرحلة 60%/)).toBeVisible();
+  await expect(page.getByText(/تم دهان الوجه الأول في الصالة والمجلس/)).toBeVisible();
 });
 
 test("in the project file: open the stage, write the report, send it (no handover)", async ({ page }) => {

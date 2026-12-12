@@ -14,7 +14,7 @@ export default function P() {
     ...SAMPLE_PORTAL_WORK,
     execution: {
       ...ex,
-      stages: ex.stages.map((s) => (s.seq === 3 ? { ...s, status: "awaiting_client" as const, progress: 100, sent_at: "2026-11-24T12:00:00Z", deemed_at: "2026-11-26T12:00:00Z" } : s)),
+      stages: ex.stages.map((s) => (s.seq === 3 ? { ...s, status: "awaiting_client" as const, progress: 100, sent_at: "2026-12-07T12:00:00Z", deemed_at: "2026-12-09T12:00:00Z", confirmed_at: null, confirmed_name: null } : s)),
     },
   };
   return (

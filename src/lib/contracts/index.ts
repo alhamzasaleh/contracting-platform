@@ -51,6 +51,14 @@ export function paymentDue(
   return { name: null, event: null, text: label || null };
 }
 
+/**
+ * An Arabic ordinal typed as a payment's name («الأولى», «الدفعة الثانية», «النهائية»): on an English page
+ * it only repeats «Payment n», so it is left out there (Dec 2026); any other name the owner typed stays.
+ */
+export function isArabicOrdinal(name: string | null | undefined): boolean {
+  return /^(?:الدفعة\s+)?(?:ال[أا]ولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|السابعة|الثامنة|التاسعة|العاشرة|النهائية|ال[أا]خيرة|المقد[ّ]?مة)$/.test((name ?? "").trim());
+}
+
 /** A short neutral name for lists that can't translate: a stage payment (named by its stage) gets its number. */
 export function scheduleLabel(p: { seq: number; label: string; due_event?: string | null; kind?: string | null }): string {
   return p.due_event === "stage" && (p.kind ?? "schedule") === "schedule" && p.seq < 1000 ? `${p.seq}. ${p.label}` : p.label;

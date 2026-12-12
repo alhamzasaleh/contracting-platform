@@ -17,7 +17,7 @@ test("contract editor: each stage payment named by its stage; signing once; the 
 
 test("client page: the later stage waits for the earlier one", async ({ page }) => {
   await page.goto("/dev/preview/portal/work-order");
-  await expect(page.getByTestId("confirm-first")).toContainText("تركيب الهيكل المعدني");
+  await expect(page.getByTestId("confirm-first")).toContainText("المعجون");
 });
 
 test("collections: «تُسجَّل بعد الدفعة 2» finds payment 2 on the screen", async ({ page }) => {

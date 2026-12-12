@@ -130,6 +130,8 @@ export type TransferProofItem = {
 export type PortalTransferProof = {
   target: string; amount: number; date: string; reference: string | null; status: "pending" | "confirmed" | "rejected"; reason: string | null; created_at: string;
   label?: string | null; kind?: "schedule" | "measurement" | "addendum" | null;
+  /** the payment's parts, to name it in the page's language (Dec 2026) */
+  seq?: number | null; due_event?: string | null; name?: string | null;
   /** confirmed without recording: the money had been recorded already */
   recorded?: boolean | null;
 };

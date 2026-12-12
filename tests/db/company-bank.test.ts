@@ -90,9 +90,10 @@ describe("what the client page asks him to transfer", () => {
     const due1 = (await bank(c.number, tok("d")))!.due;
     const pay = await asAdmin((q) => q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and seq = 1", [c.id])).then((r) => r.rows[0].id);
     // each line names what it pays (the payment's id), so the client's receipt is filed against it
-    expect(due1).toEqual([{ label: "عند التوقيع", amount: 10000, kind: "schedule", target: pay }]);
+    // + the payment's parts, so the page writes the line in its own language (Dec 2026)
+    expect(due1).toEqual([{ label: "عند التوقيع", amount: 10000, kind: "schedule", target: pay, seq: 1, due_event: "signing", name: "عند التوقيع" }]);
     await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 4000, 'transfer', null)", [pay]));
-    expect((await bank(c.number, tok("d")))!.due).toEqual([{ label: "عند التوقيع", amount: 6000, kind: "schedule", target: pay }]);
+    expect((await bank(c.number, tok("d")))!.due).toEqual([{ label: "عند التوقيع", amount: 6000, kind: "schedule", target: pay, seq: 1, due_event: "signing", name: "عند التوقيع" }]);
     await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, 6000, 'transfer', null)", [pay]));
     expect((await bank(c.number, tok("d")))!.due).toEqual([]);
   });

@@ -4,14 +4,14 @@ import { BrandStyle } from "@/components/brand-style";
 import { PortalView } from "@/components/portal/portal-view";
 import { isDesignPreviewEnabled } from "@/env";
 import type { PortalData } from "@/lib/portal";
-import { SAMPLE_PORTAL_WORK } from "../../sample-projects";
+import { SAMPLE_PORTAL_HANDED } from "../../sample-projects";
 import { previewNoop, previewReadTransfer } from "../../preview-actions";
 
-/** A project whose contract has no warranty (0 months): nothing about a warranty or maintenance is shown. */
+/** The handed-over project with no warranty (0 months): nothing about a warranty or maintenance is shown. */
 const DATA: PortalData = {
-  ...SAMPLE_PORTAL_WORK,
-  contract: { ...SAMPLE_PORTAL_WORK.contract, warranty_months: 0 },
-  warranty: { handover_at: SAMPLE_PORTAL_WORK.warranty?.handover_at ?? null, warranty_end: null, active: false, requests: [] },
+  ...SAMPLE_PORTAL_HANDED,
+  contract: { ...SAMPLE_PORTAL_HANDED.contract, warranty_months: 0 },
+  warranty: { handover_at: SAMPLE_PORTAL_HANDED.warranty?.handover_at ?? null, warranty_end: null, active: false, requests: [] },
 };
 
 export default function P() {

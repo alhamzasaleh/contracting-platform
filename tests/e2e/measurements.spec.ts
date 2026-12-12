@@ -29,8 +29,10 @@ test("client page: the sheet is read first, then signed — or a comment is sent
   // a stage to confirm comes first (taken as received after two working days); the line counts the rest
   await expect(page.getByTestId("portal-now")).toHaveAttribute("data-now", "confirm");
   await expect(page.getByTestId("portal-now-more")).toBeVisible();
+  const target = (await page.getByTestId("portal-now-go").getAttribute("href"))!;
+  expect(target).toBe("#stage-w4"); // the primer stage, waiting for him
   await page.getByTestId("portal-now-go").click();
-  await expect(page.locator("[id^='stage-']").filter({ hasText: "أكّد" }).first()).toBeInViewport();
+  await expect(page.locator(target)).toBeInViewport();
   const box = page.locator("#measurements");
   await box.scrollIntoViewIfNeeded();
   await expect(box.getByRole("button", { name: "أوافق وأوقّع" })).toBeDisabled(); // no signature yet
@@ -65,9 +67,8 @@ test("lump-sum contract: no measurement sheet", async ({ page }) => {
   await expect(page.getByRole("button", { name: "كشف قياس جديد" })).toHaveCount(0);
 });
 
-test("client page: credit notes and the payments after the settlement", async ({ page }) => {
-  await page.goto("/dev/preview/portal/work");
-  await expect(page.getByRole("heading", { name: "الإشعارات الدائنة" })).toBeVisible();
+test("client page: the payments after the settlement (handed over, sheet signed)", async ({ page }) => {
+  await page.goto("/dev/preview/portal/warranty");
   await expect(page.getByText("الدفعات بعد تسوية الأمتار").first()).toBeVisible();
 });
 

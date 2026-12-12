@@ -3,6 +3,7 @@ import { Paper } from "@/components/documents/paper";
 import { formatIban } from "@/lib/validation/iban";
 import { IbanQr } from "@/components/documents/iban-qr";
 import { useLocale, useTranslations } from "next-intl";
+import { isArabicOrdinal } from "@/lib/contracts";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
 import { invoiceLine, invoiceRemaining, type InvoiceDoc, type InvoicePayment } from "@/lib/invoices";
@@ -152,12 +153,13 @@ export function InvoiceDocument({
 
 /** The invoice's line in the user's language: { title, sub, line } — the payment as the contract's schedule says it, else the description. */
 export function useInvoiceLine(service?: string | null) {
+  const english = useLocale() === "en";
   const t = useTranslations("invoice");
   const tc = useTranslations("contract");
   const ti = useTranslations("items");
   return (doc: { description: string; payment?: InvoicePayment | null }) =>
     doc.payment
-      ? invoiceLine({ ...doc.payment, service: doc.payment.service ?? service }, {
+      ? invoiceLine({ ...doc.payment, service: doc.payment.service ?? service, label: english && isArabicOrdinal(doc.payment.label) ? "" : doc.payment.label }, {
           payment: (n, count) => (count ? t("itemPayment", { n, count }) : t("itemPaymentNo", { n })),
           measurement: t("itemMeasurement"),
           eventName: (e) => tc(`event_${e}` as "event_signing"),
