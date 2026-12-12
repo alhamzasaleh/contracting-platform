@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultStageSchedule, orderStageRows, paymentDue } from "@/lib/contracts";
+import { defaultStageSchedule, orderStageRows, paymentDue, scheduleLabel } from "@/lib/contracts";
 import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
 import { waPaymentLine } from "@/lib/whatsapp/client-messages";
 import ar from "../../messages/ar.json";
@@ -12,6 +12,10 @@ describe("a payment linked to a stage", () => {
     const inv = invoiceLine({ seq: 2, count: 3, label: "تركيب الألواح", due_event: "stage", kind: "schedule" }, arabicInvoiceTexts(ar as never));
     expect(inv.line).toContain("عند استلام مرحلة تركيب الألواح");
     expect(waPaymentLine({ label: "تركيب الألواح", due_event: "stage" })).toBe("عند استلام مرحلة تركيب الألواح");
+    // with its number (the database sends it) it reads as the contract's schedule does
+    expect(scheduleLabel({ seq: 3, label: "تركيب الألواح", due_event: "stage" })).toBe("3. تركيب الألواح");
+    expect(scheduleLabel({ seq: 1, label: "الأولى", due_event: "signing" })).toBe("الأولى");
+    expect(waPaymentLine({ label: "تركيب الألواح", due_event: "stage", seq: 3 })).toBe("الدفعة 3 · عند استلام مرحلة تركيب الألواح");
   });
 
   it("the default schedule: signing, the stages that carried a payment, and the last one", () => {

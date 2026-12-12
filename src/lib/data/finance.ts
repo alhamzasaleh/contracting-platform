@@ -1,3 +1,4 @@
+import { scheduleLabel } from "@/lib/contracts";
 import "server-only";
 import { projectLabel } from "@/lib/project-label";
 import { autoConfirmStages } from "@/lib/background";
@@ -287,7 +288,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   // money owed back to clients after a signed measurement (not paid back yet) — paid now
   const refunds = measureRows.filter((m) => !m.refunded_at).reduce((s, m) => s + n(m.credit_amount), 0);
   if (refunds > 0.005) outflows.push({ date: today, amount: r2(refunds), label: "refund", kind: "refund" });
-  const inflows: Flow[] = rows.filter((r) => r.outstanding > 0).map((r) => ({ date: r.expected, amount: r.outstanding, label: `${withProject(r.client, r.project)} · ${r.label}`, kind: "client" }));
+  const inflows: Flow[] = rows.filter((r) => r.outstanding > 0).map((r) => ({ date: r.expected, amount: r.outstanding, label: `${withProject(r.client, r.project)} · ${scheduleLabel(r)}`, kind: "client" }));
   // bank and box today: the typed balances + every amount recorded after their own days
   const position = cashPosition(
     {

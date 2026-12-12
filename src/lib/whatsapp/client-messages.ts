@@ -88,7 +88,9 @@ export function waPaymentLine(p: Record<string, unknown>): string {
   // a supply-and-install contract (items) says «عند الموافقة على العرض», never «توقيع العقد» / «توريد المواد»
   const items = p.project_service === "items" || p.service === "items";
   const due = d.event ? (items ? (ar.items as Record<string, string>)[`on_${d.event}`] : undefined) ?? c[`due_${d.event}`] : d.text;
-  return d.name && due ? `${d.name} · ${due}` : due ?? s(p.label);
+  // a stage payment has no name of its own: «الدفعة n» as the contract's schedule says
+  const named = d.name ?? (p.due_event === "stage" && Number(p.seq) > 0 ? c.paymentN.replace("{n}", s(p.seq)) : null);
+  return named && due ? `${named} · ${due}` : due ?? s(p.label);
 }
 
 export function clientTemplate(kind: string, p: Record<string, unknown>): { name: WaTemplateName; values: string[] } | null {

@@ -537,7 +537,7 @@ export function ProjectView({
                     <p className="flex flex-wrap items-center justify-between gap-2">
                       <span>
                         {p.seq < 1000 && `${p.seq}. `}
-                        {p.kind === "measurement" ? p.label : dueOf(p).line}
+                        {p.kind === "measurement" ? p.label : dueOf({ ...p, seq: null }).line}
                         {!!p.adjust && <span className="ms-1 text-[12px] text-muted-foreground">({tms("adjusted", { amount: fmt.money(p.adjust) })})</span>}
                       </span>
                       <span className="flex items-center gap-2">

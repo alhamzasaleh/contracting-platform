@@ -51,6 +51,11 @@ export function paymentDue(
   return { name: null, event: null, text: label || null };
 }
 
+/** A short neutral name for lists that can't translate: a stage payment (named by its stage) gets its number. */
+export function scheduleLabel(p: { seq: number; label: string; due_event?: string | null; kind?: string | null }): string {
+  return p.due_event === "stage" && (p.kind ?? "schedule") === "schedule" && p.seq < 1000 ? `${p.seq}. ${p.label}` : p.label;
+}
+
 /**
  * The new contract's default schedule (owner, Dec 2026 — «التوقيع + مراحل الخدمة»): on signing, then
  * each stage of the service that used to carry a payment (boards / primer) and the last stage

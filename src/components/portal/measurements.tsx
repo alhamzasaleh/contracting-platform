@@ -98,7 +98,7 @@ export function PortalMeasurements({
           {changed.map((p) => (
             <p key={p.seq} className="flex flex-wrap justify-between gap-2">
               <span>
-                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : dueOf(p).line}
+                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : dueOf({ ...p, seq: null }).line}
                 {!!p.adjust && <span className="ms-1 text-muted-foreground">({t("adjusted", { amount: fmt.money(p.adjust) })})</span>}
               </span>
               <span className="flex items-center gap-2">

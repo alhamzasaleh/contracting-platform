@@ -1,3 +1,4 @@
+import { scheduleLabel } from "@/lib/contracts";
 import type { OwnerFinance } from "@/lib/data/finance";
 import type { QuoteMonthStats } from "@/lib/portal-flow";
 import { projectLabel } from "@/lib/project-label";
@@ -55,7 +56,7 @@ export function buildFacts(
   extra: { company: string; vatRegistered: boolean; collected: MonthTotals; purchases: MonthTotals; maintenance: MonthTotals; quotes?: QuoteMonthStats },
 ): AssistantFacts {
   const open = f.payments.filter((p) => p.outstanding > 0.005 && p.status !== "pending");
-  const pick = (p: OwnerFinance["payments"][number]) => ({ contract: p.contract, client: projectLabel(p.client, p.project), label: p.label, outstanding: r2(p.outstanding), expected: p.expected });
+  const pick = (p: OwnerFinance["payments"][number]) => ({ contract: p.contract, client: projectLabel(p.client, p.project), label: scheduleLabel(p), outstanding: r2(p.outstanding), expected: p.expected });
   return {
     today: f.today,
     company: extra.company,

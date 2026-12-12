@@ -68,12 +68,13 @@ export function usePaymentDue(service?: string | null) {
   const t = useTranslations("contract");
   const ti = useTranslations("items");
   // an items order has no contract: its first payment falls due on accepting the quote
-  return (p: { label: string; due_event?: string | null; service?: string | null }) => {
+  return (p: { label: string; due_event?: string | null; service?: string | null; seq?: number | null }) => {
     const items = (p.service ?? service) === "items";
     const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"), (stage) => t("due_stage", { stage: iso(stage) }));
     const dueText = d.event ? (items ? ti(`on_${d.event}` as "on_signing") : t(`due_${d.event}`)) : d.text;
-    // one line for lists and messages: «الأولى — عند استلام مرحلة …», or just when it's due
-    return { ...d, dueText, line: (d.name && dueText ? `${d.name} · ${dueText}` : (dueText ?? p.label)) as string };
+    // one line for lists and messages: «الأولى · عند …»; a stage payment (no name of its own) reads «الدفعة n · عند استلام مرحلة …»
+    const named = d.name ?? (p.due_event === "stage" && p.seq ? t("paymentN", { n: p.seq }) : null);
+    return { ...d, dueText, line: (named && dueText ? `${named} · ${dueText}` : (dueText ?? p.label)) as string };
   };
 }
 

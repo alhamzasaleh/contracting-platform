@@ -731,7 +731,7 @@ function MeasurementSummary({ detail, base, refund, inFile = false }: {
           {changed.map((p) => (
             <p key={p.seq} className="flex flex-wrap justify-between gap-2">
               <span>
-                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : dueOfM(p).line}
+                {p.seq}. {p.kind === "measurement" ? t("settlementLabel") : dueOfM({ ...p, seq: null }).line}
                 {!!p.adjust && <span className="ms-1 text-muted-foreground">({t("adjusted", { amount: fmt.money(p.adjust) })})</span>}
               </span>
               <span className="flex items-center gap-2">
@@ -769,7 +769,7 @@ function ContractPayments({ summary = true, onReviewOpen, detail, request, recor
   const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
   const dueOf = usePaymentDue(detail.contract.service);
   // each payment says when it falls due, as in the contract (settlement / additional-work rows keep their own name)
-  const lineOf = (p: { label: string; kind?: string; due_event?: string | null }) => (p.kind === "measurement" ? p.label : dueOf(p).line);
+  const lineOf = (p: { label: string; kind?: string; due_event?: string | null; seq?: number | null }) => (p.kind === "measurement" ? p.label : dueOf(p).line);
   const c = detail.contract;
   // the contract's own payments, then each accepted additional work's (the same totals as the receipt vouchers)
   const { rows, totals } = contractPaymentRows([...detail.payments, ...addendumPaymentRows(detail.addenda)], { accepted: c.status === "accepted" });
