@@ -4868,6 +4868,7 @@
     "costTitle": "Items: cost and price",
     "lineProfit": "Margin",
     "warrantyZeroHint": "0 = no warranty — it isn't mentioned in the quote or on the client page.",
-    "paySumOk": "Total {n}%"
+    "paySumOk": "Total {n}%",
+    "payZero": "This payment is 0 %"
   }
 }

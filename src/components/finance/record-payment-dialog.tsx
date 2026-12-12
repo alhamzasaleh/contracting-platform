@@ -9,6 +9,7 @@ import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
 import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import { toNumber } from "@/lib/validation/numbers";
+import { paymentPrefill, partialPayment } from "@/lib/finance/record";
 
 /** Money received (full or partial): amount, date, method and reference. Shared by collections and addenda. */
 export function RecordPaymentDialog({
@@ -38,7 +39,7 @@ export function RecordPaymentDialog({
   const t = useTranslations("finance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
-  const [amount, setAmount] = React.useState(String(initial?.amount ?? outstanding));
+  const [amount, setAmount] = React.useState(() => paymentPrefill(outstanding, initial));
   const [date, setDate] = React.useState(initial?.date && initial.date <= today ? initial.date : today);
   const [method, setMethod] = React.useState<"transfer" | "cash" | "cheque" | "card">("transfer");
   const [ref, setRef] = React.useState(initial?.reference ?? "");
@@ -71,7 +72,7 @@ export function RecordPaymentDialog({
         <Field
           id="rp-a"
           label={t("amount")}
-          hint={num(amount) < outstanding ? t("partialHint") : undefined}
+          hint={partialPayment(num(amount), outstanding) ? t("partialHint") : undefined}
           error={num(amount) > outstanding + 0.005 ? t("overOutstanding") : undefined}
         >
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} />

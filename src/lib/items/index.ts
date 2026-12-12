@@ -101,6 +101,11 @@ export function ceilStep(x: number, step: number): number {
   return r2(Math.ceil(x / step - 1e-9) * step);
 }
 
+/** a new payment's moment: the first not already used (Sara, batch 9: it repeated «الدفعة الأخيرة»), else «أخرى» */
+export function nextPaymentEvent(used: readonly string[]): OrderEvent {
+  return ORDER_EVENTS.find((e) => e !== "custom" && !used.includes(e)) ?? "custom";
+}
+
 export function paymentsOk(p: OrderPayment[]): boolean {
   if (p.length < 1 || p.length > 12) return false;
   if (p.some((x) => !(x.percent > 0) || x.percent > 100 || !x.label.trim() || !ORDER_EVENTS.includes(x.event))) return false;

@@ -23,7 +23,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import type { MarketerChoice } from "@/lib/data/marketers";
-import { ITEM_UNITS, ORDER_EVENTS, priceItems, type ItemLine, type ItemsSelection, type OrderEvent } from "@/lib/items";
+import { ITEM_UNITS, ORDER_EVENTS, nextPaymentEvent, priceItems, type ItemLine, type ItemsSelection, type OrderEvent } from "@/lib/items";
 import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn } from "@/lib/utils";
@@ -245,8 +245,18 @@ export function ItemsEditorView({
                 <Field id={`${p.key}-l`} label={t("payLabel")} className="col-span-2 sm:col-span-1">
                   <Input id={`${p.key}-l`} value={p.label} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, label: e.target.value } : x)))} />
                 </Field>
-                <Field id={`${p.key}-p`} label={t("payPercent")}>
-                  <NumberInput id={`${p.key}-p`} defaultValue={p.percent} suffix="%" onChange={(e) => num(e.target.value, (x) => setPayments((ps) => ps.map((y) => (y.key === p.key ? { ...y, percent: x } : y))), 0, 100)} />
+                <Field id={`${p.key}-p`} label={t("payPercent")} error={p.percent > 0 ? undefined : t("payZero")}>
+                  <NumberInput
+                    id={`${p.key}-p`}
+                    defaultValue={p.percent}
+                    suffix="%"
+                    onChange={(e) => {
+                      // the field shows what is counted: over 100 is cut to 100 while typing (Sara, batch 9)
+                      const v = toNumber(e.target.value);
+                      if (typeof v === "number" && v > 100) e.target.value = "100";
+                      num(e.target.value, (x) => setPayments((ps) => ps.map((y) => (y.key === p.key ? { ...y, percent: x } : y))), 0, 100);
+                    }}
+                  />
                 </Field>
                 <Field id={`${p.key}-e`} label={t("payWhen")}
                   action={payments.length > 1 ? <IconButton label={t("removePayment")} onClick={() => setPayments((ps) => ps.filter((x) => x.key !== p.key))} className="size-9 text-danger"><Trash2 /></IconButton> : undefined}>
@@ -263,11 +273,22 @@ export function ItemsEditorView({
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {payments.length < 12 && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => setPayments((ps) => [...ps, { key: key(), label: t("pay_handover"), percent: Math.max(0, 100 - paySum), event: "handover" }])} data-testid="items-add-payment">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                // nothing left to share once the total is 100 · the new one takes what is left and a moment not used yet (Sara, batch 9)
+                disabled={paySum >= 100 - 0.005}
+                onClick={() => {
+                  const ev = nextPaymentEvent(payments.map((x) => x.event));
+                  setPayments((ps) => [...ps, { key: key(), label: t(`pay_${ev}`), percent: Math.round(Math.max(0, 100 - paySum) * 100) / 100, event: ev }]);
+                }}
+                data-testid="items-add-payment"
+              >
                 <Plus className="size-4" /> {t("addPayment")}
               </Button>
             )}
-            <span className={cn("text-[12px]", Math.abs(paySum - 100) < 0.01 ? "text-muted-foreground" : "text-danger")}>{t(Math.abs(paySum - 100) < 0.01 ? "paySumOk" : "paySum", { n: fmt.number(paySum, Math.abs(paySum - 100) < 0.01 ? 0 : 2) })}</span>
+            <span className={cn("text-[12px]", Math.abs(paySum - 100) < 0.01 ? "text-muted-foreground" : "text-danger")}>{t(Math.abs(paySum - 100) < 0.01 ? "paySumOk" : "paySum", { n: fmt.number(paySum, Number.isInteger(Math.round(paySum * 100) / 100) ? 0 : 2) })}</span>
           </div>
         </section>
       </div>

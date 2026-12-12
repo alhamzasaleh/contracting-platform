@@ -39,3 +39,19 @@ describe("batch 9 review: a total that isn't 100 % shows its real figure", () =>
     expect(html).toContain("لازم 100");
   });
 });
+
+describe("batch 9 (Sara): the payment that blocks saving is named on its own line", () => {
+  it("a 0 % payment says so next to it; nothing is left to add once the total is 100", () => {
+    const init = SAMPLE_ITEMS_EDITOR.initial;
+    const withZero = { ...init, order: { ...init.order, payments: [...init.order.payments, { label: "الدفعة الأخيرة", percent: 0, event: "handover" as const }] } };
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} initial={withZero} />);
+    expect(html).toContain("نسبة هذي الدفعة صفر");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="items-add-payment"|<button[^>]*data-testid="items-add-payment"[^>]*disabled=""/);
+  });
+  it("a new payment takes a moment not already used", async () => {
+    const { nextPaymentEvent } = await import("@/lib/items");
+    expect(nextPaymentEvent(["signing", "handover"])).toBe("material_supply");
+    expect(nextPaymentEvent(["signing", "material_supply", "handover"])).toBe("custom");
+    expect(nextPaymentEvent(["signing", "material_supply", "handover", "custom"])).toBe("custom");
+  });
+});
