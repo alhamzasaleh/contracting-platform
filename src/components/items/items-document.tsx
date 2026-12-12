@@ -109,10 +109,10 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
       <p>• {ti("termDays", { n: o.days })}</p>
       <div>
         <p>• {ti("termPayments")}</p>
-        <ul className="ms-4 grid gap-0.5">
+        <ul className="ms-5 grid list-disc gap-0.5">
           {o.payments.map((p, i) => (
             <li key={i}>
-              – {p.label} ({fmt.number(p.percent, Number.isInteger(p.percent) ? 0 : 2)}%) <span className="font-latin tabular-nums">{fmt.money(amounts[i])}</span> — {due(p.event)}
+              {p.label} ({fmt.number(p.percent, Number.isInteger(p.percent) ? 0 : 2)}%) <span className="font-latin tabular-nums">{fmt.money(amounts[i])}</span> · {due(p.event)}
             </li>
           ))}
         </ul>

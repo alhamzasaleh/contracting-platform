@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileNeeds, fileTabs, lateRows, openTab, showsQuantities, type FileState } from "@/lib/project-file";
+import { deliveryLate, headerDates } from "@/lib/project-file";
 
 const OWNER = { execution: true, manageProject: true, contract: true, manageContract: true, money: true, finance: true, costs: true };
 const FIELD = { execution: true, manageProject: true, contract: false, manageContract: false, money: false, finance: false, costs: false };
@@ -32,9 +33,9 @@ describe("project file tabs", () => {
 });
 
 describe("«يحتاج إجراء»", () => {
-  it("orders site duty, then our side, then money, then the client", () => {
+  it("orders site duty, then money late or arrived, then our side, then the client (Sara, Dec 2026)", () => {
     const items = fileNeeds(state({ stageUnderWay: true, newNotes: 2, latePayments: { count: 1, days: 9 }, stageWithClient: true }));
-    expect(items.map((i) => i.key)).toEqual(["checkIn", "notes", "late", "awaitStage"]);
+    expect(items.map((i) => i.key)).toEqual(["checkIn", "late", "notes", "awaitStage"]);
   });
   it("no check-in item once checked in today, nor after handover", () => {
     expect(fileNeeds(state({ stageUnderWay: true, checkedInToday: true })).map((i) => i.key)).not.toContain("checkIn");
@@ -139,5 +140,20 @@ describe("«يحتاج إجراء», batch 8 integration review", () => {
     expect(fileNeeds(state({ status: "sent" })).map((n) => n.key)).toContain("awaitContract");
     const viewer = fileNeeds(state({ status: "sent", can: { ...state().can, manageContract: false } }));
     expect(viewer.map((n) => n.key)).not.toContain("awaitContract");
+  });
+});
+
+describe("batch 9: header dates follow the contract", () => {
+  it("is late only while running past its delivery day", () => {
+    expect(deliveryLate({ delivery: "2026-12-08", today: "2026-12-11", handedOver: false, status: "accepted" })).toBe(3);
+    expect(deliveryLate({ delivery: "2026-12-11", today: "2026-12-11", handedOver: false, status: "accepted" })).toBe(0);
+    expect(deliveryLate({ delivery: "2026-12-08", today: "2026-12-11", handedOver: true, status: "accepted" })).toBe(0);
+    expect(deliveryLate({ delivery: "2026-12-08", today: "2026-12-11", handedOver: false, status: "sent" })).toBe(0);
+  });
+  it("handed over: the warranty end only when the contract has one", () => {
+    expect(headerDates({ handedOver: true, warranty: true })).toEqual(["handed", "warrantyEnd"]);
+    expect(headerDates({ handedOver: true, warranty: false })).toEqual(["handed"]);
+    expect(headerDates({ handedOver: false, warranty: false })).toEqual(["start", "delivery"]);
+    expect(headerDates({ handedOver: false, warranty: true })).toEqual(["start", "delivery"]);
   });
 });

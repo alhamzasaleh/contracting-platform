@@ -2378,7 +2378,7 @@
     "periodClause_work2": "2 working days",
     "periodClause_days3": "3 days",
     "work_items": "Supply & install",
-    "acceptedTitleItems": "The client accepted the quote — it is now a simplified contract"
+    "acceptedTitleItems": "The client accepted the quote; it is now a supply and install contract"
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2745,7 +2745,7 @@
     "edit": "Edit",
     "cancel": "Cancel",
     "pendingTitle": "Above the approval limit ({limit})",
-    "pendingBody": "Waiting for the owner. Once approved, the materials are recorded automatically.",
+    "pendingBody": "Waiting for the owner's approval. Once approved, the materials go into stock.",
     "approve": "Approve",
     "reject": "Reject",
     "amount": "Amount",
@@ -2862,7 +2862,7 @@
     "certificate": "Handover certificate",
     "overall": "Overall progress",
     "checkIn": "Check in at site",
-    "checkInHint": "Your GPS position and the server time are saved as proof of visit.",
+    "checkInHint": "Your location and arrival time are recorded as proof of the visit.",
     "gpsUnavailable": "This device can't share its location — the visit was saved without it.",
     "gpsDenied": "Location wasn't allowed — the visit was saved without it. Allow location in the browser settings next time.",
     "stages": "Stages",
@@ -2979,7 +2979,7 @@
     "doneList": "Accepted and cancelled",
     "none": "No addenda.",
     "st_draft": "Draft",
-    "st_pending_approval": "Awaiting owner approval",
+    "st_pending_approval": "Waiting for the owner's approval",
     "st_approved": "Approved — ready to send",
     "st_sent": "Awaiting client",
     "st_accepted": "Accepted by client",
@@ -3512,7 +3512,7 @@
     "step2": "Generate an API key and save the settings there.",
     "step3": "Paste the key and press «Connect and check»; we set up the rest and start sending as drafts.",
     "apiKey": "Qoyod API key",
-    "apiKeyHint": "Stored on the server only",
+    "apiKeyHint": "Hidden once saved.",
     "connect": "Connect & test",
     "setupTitle": "Sending settings",
     "setupHint": "Prepared automatically from your Qoyod account. You can change any choice, but usually you won't need to.",
@@ -3723,7 +3723,7 @@
     "send": "Send",
     "thinking": "Checking your numbers…",
     "disclaimer": "Answers are estimates from your recorded data — check the details before deciding.",
-    "notReady": "The assistant needs the AI key (ANTHROPIC_API_KEY) in Vercel settings.",
+    "notReady": "The assistant is not set up.",
     "e_aiFailed": "I couldn't answer right now, please try again.",
     "e_aiNotConfigured": "The assistant isn't enabled yet.",
     "e_aiRefused": "I can't answer that question.",
@@ -3820,7 +3820,7 @@
   },
   "clauses": {
     "insertValue": "Insert a value",
-    "hint": "Hide a clause or change its text, or add your own after any clause. To insert a value, tap inside a text. Tables stay automatic from the quote.",
+    "hint": "Tables stay automatic from the quote.",
     "ph_client": "Client name",
     "ph_contract": "Contract number",
     "ph_quote": "Quote number",
@@ -3842,7 +3842,7 @@
     "tag_city": "company city",
     "tag_period": "acceptance period",
     "valuesBar": "Tap a value to insert it at the cursor",
-    "warrantyNote": "In a contract without a warranty, an added clause using {warranty} is left out, and a standard clause whose changed text uses {warranty} goes back to its own text.",
+    "warrantyNote": "Without a warranty, an added clause using [warranty months] is left out, and a standard clause goes back to its standard text.",
     "edited": "Edited",
     "show": "Show",
     "hide": "Hide",
@@ -3856,7 +3856,7 @@
     "after": "Insert after",
     "add": "Add clause",
     "pageTitle": "Contract clauses",
-    "pageHint": "This template is copied into every new contract. You can still edit any contract's clauses before the client accepts.",
+    "pageHint": "Copied into every new contract; each contract can still be edited before the client accepts.",
     "save": "Save",
     "saved": "Saved",
     "contractTitle": "Edit this contract's clauses",
@@ -4766,7 +4766,7 @@
     "whatsapp": "WhatsApp",
     "map": "Location",
     "flow_title": "Workflow",
-    "flow_done": "Last stage finished",
+    "flow_done": "Last stage received by the client",
     "flow_now": "Now",
     "flow_next": "Next",
     "flow_none": "None yet",
@@ -4780,7 +4780,8 @@
     "hideProofs": "Hide",
     "moreForPayment": "Payment options",
     "flow_handed": "Handed over on {date}",
-    "scheduleView": "Schedule"
+    "scheduleView": "Schedule",
+    "lateBy": "{n, plural, one {# day late} other {# days late}}"
   },
   "items": {
     "qty": "Qty",
@@ -4868,6 +4869,7 @@
     "problem_terms": "Duration must be 1 to 365 days",
     "costTitle": "Items: cost and price",
     "lineProfit": "Margin",
-    "warrantyZeroHint": "0 = no warranty — it isn't mentioned in the quote or on the client page."
+    "warrantyZeroHint": "0 = no warranty — it isn't mentioned in the quote or on the client page.",
+    "paySumOk": "Total {n}%"
   }
 }

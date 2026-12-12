@@ -200,7 +200,8 @@ export function ItemsEditorView({
                         <Input id={`${r.key}-b`} value={r.brand ?? ""} onChange={(e) => patch(r.key, { brand: e.target.value || null })} />
                       </Field>
                     </div>
-                    <div className="field-row grid grid-cols-3 gap-2">
+                    {/* phones: unit + quantity side by side, the cost on its own row (Sara, Dec 2026: «قطء» at 360) */}
+                    <div className="field-row grid grid-cols-2 gap-2 min-[520px]:grid-cols-3">
                       <Field id={`${r.key}-u`} label={t("unit")}>
                         <NativeSelect id={`${r.key}-u`} value={r.unit} onChange={(e) => { const unit = e.target.value as Row["unit"]; patch(r.key, unit === "lump" ? { unit, qty: 1 } : { unit }); }}>
                           {ITEM_UNITS.map((u) => <option key={u} value={u}>{unitText(u)}</option>)}
@@ -209,7 +210,7 @@ export function ItemsEditorView({
                       <Field id={`${r.key}-q`} label={t("qty")}>
                         <NumberInput key={r.unit === "lump" ? "lump" : "qty"} id={`${r.key}-q`} defaultValue={r.qty} disabled={r.unit === "lump"} onChange={(e) => num(e.target.value, (x) => patch(r.key, { qty: x }), 0, 100000)} />
                       </Field>
-                      <Field id={`${r.key}-c`} label={t("cost")}
+                      <Field id={`${r.key}-c`} label={t("cost")} className="col-span-2 min-[520px]:col-span-1"
                         action={<IconButton label={t("removeLine")} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="size-9 text-danger"><Trash2 /></IconButton>}>
                         <NumberInput id={`${r.key}-c`} defaultValue={r.cost} onChange={(e) => num(e.target.value, (x) => patch(r.key, { cost: x }))} />
                       </Field>
@@ -240,7 +241,7 @@ export function ItemsEditorView({
           <p className="text-[13px] font-bold">{t("paymentsTitle")}</p>
           <ul className="grid gap-2">
             {payments.map((p) => (
-              <li key={p.key} className="field-row grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_2fr]" data-testid="items-payment">
+              <li key={p.key} className="field-row grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 sm:grid-cols-[2fr_1fr_2fr]" data-testid="items-payment">
                 <Field id={`${p.key}-l`} label={t("payLabel")} className="col-span-2 sm:col-span-1">
                   <Input id={`${p.key}-l`} value={p.label} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, label: e.target.value } : x)))} />
                 </Field>
@@ -250,7 +251,8 @@ export function ItemsEditorView({
                 <Field id={`${p.key}-e`} label={t("payWhen")}
                   action={payments.length > 1 ? <IconButton label={t("removePayment")} onClick={() => setPayments((ps) => ps.filter((x) => x.key !== p.key))} className="size-9 text-danger"><Trash2 /></IconButton> : undefined}>
                   <NativeSelect id={`${p.key}-e`} value={p.event} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, event: e.target.value as OrderEvent } : x)))}>
-                    {ORDER_EVENTS.map((ev) => <option key={ev} value={ev}>{t(`due_${ev}`)}</option>)}
+                    {/* the field says «تستحق»: its choices start with «عند …» (Sara, Dec 2026) */}
+                    {ORDER_EVENTS.map((ev) => <option key={ev} value={ev}>{t(`on_${ev}`)}</option>)}
                   </NativeSelect>
                 </Field>
               </li>
@@ -265,7 +267,7 @@ export function ItemsEditorView({
                 <Plus className="size-4" /> {t("addPayment")}
               </Button>
             )}
-            <span className={cn("text-[12px]", Math.abs(paySum - 100) < 0.01 ? "text-muted-foreground" : "text-danger")}>{t("paySum", { n: fmt.number(paySum, 2) })}</span>
+            <span className={cn("text-[12px]", Math.abs(paySum - 100) < 0.01 ? "text-muted-foreground" : "text-danger")}>{t(Math.abs(paySum - 100) < 0.01 ? "paySumOk" : "paySum", { n: fmt.number(paySum, Math.abs(paySum - 100) < 0.01 ? 0 : 2) })}</span>
           </div>
         </section>
       </div>

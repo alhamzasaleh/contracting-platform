@@ -21,7 +21,7 @@ import { waHref } from "@/lib/whatsapp-link";
 import { ltr } from "@/lib/utils";
 import { stageFlow, workingStage, overallProgress } from "@/lib/execution";
 import { hasWarranty, moneySummary } from "@/lib/contracts";
-import { fileNeeds, fileTabs, lateRows, openTab, showsQuantities, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
+import { deliveryLate, fileNeeds, fileTabs, headerDates, lateRows, openTab, showsQuantities, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
 import { waProjectName } from "@/lib/project-label";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +83,8 @@ export function ProjectFile({
   const cur = workingStage(stages);
   const progress = overallProgress(stages);
 
+  const dates = headerDates({ handedOver, warranty: warrantyOn });
+  const lateBy = p?.dates ? deliveryLate({ delivery: p.dates.delivery, today, handedOver, status }) : 0;
   const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? [], status === "accepted");
   const state: FileState = {
     status, handedOver,
@@ -211,6 +213,7 @@ export function ProjectFile({
             <p className="flex flex-wrap items-center gap-2">
               <DocNo className="text-[18px] font-bold">{number}</DocNo>
               <Badge tone={STATUS_TONE[status]}>{handedOver ? t("handedOver") : status === "accepted" ? t("running") : tk(`status_${status}`)}</Badge>
+              {lateBy > 0 && <Badge tone="danger" data-testid="file-late">{t("lateBy", { n: lateBy })}</Badge>}
               <Badge>{tp(`kind_${service}`)}</Badge>
             </p>
             {title && <p className="text-[17px] font-extrabold" data-testid="detail-project">{title}</p>}
@@ -277,7 +280,8 @@ export function ProjectFile({
           </div>
         </div>
 
-        {status === "accepted" && p && (
+        {status === "accepted" && p && !handedOver && (
+          // handed over: «سُلّم في» says it — no 100 % bar repeating it (Sara, Dec 2026)
           <div className="grid gap-1.5">
             <div className="flex justify-between text-[14px]">
               <span className="font-bold">{cur ? t("stageNow", { name: cur.name }) : tpr("overall")}</span>
@@ -287,35 +291,36 @@ export function ProjectFile({
           </div>
         )}
         {p?.dates && (
-          // the dates that matter now: start + delivery while under way; handed over + warranty end after
-          // under 400 px only the date that decides (delivery / warranty end): the header stays half a screen (Sara, Dec 2026)
-          <dl className="grid grid-cols-2 gap-3 text-[13px] max-[399px]:grid-cols-1" data-testid="file-dates">
-            {final?.confirmed_at ? (
-              <>
-                {/* without a warranty the handover date is the one that decides: it stays on small phones */}
-                <div className={warrantyOn ? "max-[399px]:hidden" : undefined} data-testid="file-handed-date">
-                  <dt className="text-muted-foreground">{t("handedOverOn")}</dt>
-                  <dd className="font-bold">{fmt.date(final.confirmed_at)}</dd>
-                </div>
-                <div className={warrantyOn ? undefined : "max-[399px]:hidden"} data-testid="file-warranty-date">
-                  <dt className="text-muted-foreground">{tpr(warrantyOn ? "warrantyEnd" : "warrantyLabel")}</dt>
-                  <dd className="font-bold">{!warrantyOn ? tpr("noWarranty") : p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : "—"}</dd>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="max-[399px]:hidden">
-                  <dt className="text-muted-foreground">{tpr("startDate")}</dt>
-                  <dd className="font-bold">{fmt.date(p.dates.start)}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">{tpr("deliveryDate")}</dt>
-                  <dd className="font-bold">
-                    {fmt.date(p.dates.delivery)}
-                    {p.dates.extraDays > 0 && <span className="block text-[12px] font-normal text-muted-foreground" data-testid="file-extra-days">{tpr("plusAddenda", { n: p.dates.extraDays })}</span>}
-                  </dd>
-                </div>
-              </>
+          // the dates that matter now, by the contract (owner, Dec 2026): start + delivery while under way;
+          // handed over → its day, and the warranty's end only when the contract has a warranty.
+          // Under 400 px only the date that decides (Sara, Dec 2026).
+          <dl className={cn("grid gap-3 text-[13px]", dates.length > 1 && "grid-cols-2 max-[399px]:grid-cols-1")} data-testid="file-dates">
+            {dates.includes("handed") && final?.confirmed_at && (
+              <div className={dates.includes("warrantyEnd") ? "max-[399px]:hidden" : undefined} data-testid="file-handed-date">
+                <dt className="text-muted-foreground">{t("handedOverOn")}</dt>
+                <dd className="font-bold">{fmt.date(final.confirmed_at)}</dd>
+              </div>
+            )}
+            {dates.includes("warrantyEnd") && (
+              <div data-testid="file-warranty-date">
+                <dt className="text-muted-foreground">{tpr("warrantyEnd")}</dt>
+                <dd className="font-bold">{p.dates.warrantyEnd ? fmt.date(p.dates.warrantyEnd) : "—"}</dd>
+              </div>
+            )}
+            {dates.includes("start") && (
+              <div className="max-[399px]:hidden">
+                <dt className="text-muted-foreground">{tpr("startDate")}</dt>
+                <dd className="font-bold">{fmt.date(p.dates.start)}</dd>
+              </div>
+            )}
+            {dates.includes("delivery") && (
+              <div>
+                <dt className="text-muted-foreground">{tpr("deliveryDate")}</dt>
+                <dd className="font-bold">
+                  {fmt.date(p.dates.delivery)}
+                  {p.dates.extraDays > 0 && <span className="block text-[12px] font-normal text-muted-foreground" data-testid="file-extra-days">{tpr("plusAddenda", { n: p.dates.extraDays })}</span>}
+                </dd>
+              </div>
             )}
           </dl>
         )}

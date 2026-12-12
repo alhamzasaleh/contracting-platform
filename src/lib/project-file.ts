@@ -97,16 +97,17 @@ export function fileNeeds(s: FileState): NeedItem[] {
   else if (onSiteDuty && s.onSite === true && s.checkedInToday && !s.updatedToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
   // 1 — waiting on us
   if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
+  // money arrived or late comes before ordinary remarks (Sara, Dec 2026)
+  if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
+  if (s.can.money && s.latePayments && s.latePayments.count > 0) items.push({ key: "late", group: 1, tab: "payments", anchor: "client-messages", count: s.latePayments.count, days: s.latePayments.days });
   if (accepted && s.can.manageProject && (s.newNotes ?? 0) > 0) items.push({ key: "notes", group: 1, tab: "execution", anchor: "client-notes", count: s.newNotes });
   if (accepted && s.can.manageProject && s.can.contract && s.sheetObjected) items.push({ key: "sheetObjected", group: 1, tab: "execution", anchor: "measurements" });
   // their buttons inside the tabs are outline (one clay button per screen): so they must be here (review, Dec 2026)
   if (accepted && s.can.contract && s.can.decide && (s.addendumToDecide ?? 0) > 0) items.push({ key: "addendumDecide", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToDecide });
   if (accepted && s.can.contract && s.can.manageContract && (s.addendumToSend ?? 0) > 0) items.push({ key: "addendumSend", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToSend });
   if (accepted && s.can.manageProject && s.can.contract && (s.sheetDraft ?? 0) > 0) items.push({ key: "sheetDraft", group: 1, tab: "execution", anchor: "measurements", count: s.sheetDraft });
-  if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
   if (accepted && s.warranty !== false && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });
-  // 2 — money due (latePayments leaves out a payment whose receipt waits: that one is the transfer item)
-  if (s.can.money && s.latePayments && s.latePayments.count > 0) items.push({ key: "late", group: 2, tab: "payments", anchor: "client-messages", count: s.latePayments.count, days: s.latePayments.days });
+  // 2 — money to ask for (late payments sit in group 1 above; a payment whose receipt waits is the transfer item)
   if (s.can.contract && (s.requestable ?? 0) > 0) items.push({ key: "request", group: 2, tab: "payments", anchor: "payments", count: s.requestable });
   // 3 — waiting on the client
   // the reminder is the client-page card's WhatsApp: only who can send the link (integration review, Dec 2026)
@@ -165,3 +166,19 @@ export function todayProjects<T extends TodayInput>(list: T[], today: string): (
 
 /** The bill of quantities / framing plan exist only for measured work: a supply-and-install contract (items) has none. */
 export const showsQuantities = (service: string, canSee: boolean) => canSee && service !== "items";
+
+/** Days a running project is past its delivery day (0 when not late, handed over or not yet accepted). */
+export function deliveryLate(p: { delivery: string; today: string; handedOver: boolean; status: string }): number {
+  if (p.status !== "accepted" || p.handedOver || p.delivery >= p.today) return 0;
+  return Math.round((Date.parse(`${p.today}T00:00:00Z`) - Date.parse(`${p.delivery}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * The header's dates (owner, Dec 2026: «the warranty line follows the contract»): under way → start +
+ * delivery; handed over → the handover day, and the warranty's end only when the contract has a warranty —
+ * without one the warranty is never mentioned.
+ */
+export function headerDates(p: { handedOver: boolean; warranty: boolean }): ("start" | "delivery" | "handed" | "warrantyEnd")[] {
+  if (!p.handedOver) return ["start", "delivery"];
+  return p.warranty ? ["handed", "warrantyEnd"] : ["handed"];
+}

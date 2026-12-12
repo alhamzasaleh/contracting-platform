@@ -2,6 +2,7 @@ import type { ProjectFile } from "@/components/projects/project-file";
 import type { ContractDetail } from "@/lib/data/contracts";
 import type { ProjectDetail } from "@/lib/data/projects";
 import { previewNoop, previewShare, previewStageReport } from "./preview-actions";
+import { projectRevenue } from "@/lib/finance";
 import { SAMPLE_ORG } from "./sample-quotes";
 
 type Props = React.ComponentProps<typeof ProjectFile>;
@@ -76,4 +77,21 @@ export function notSigned(c: ContractDetail, status: "draft" | "sent"): Contract
     reward: c.reward && { ...c.reward, status: "expected", voucher: null },
     link: status === "draft" ? { ...c.link, active: false, first_seen_at: null, open_count: 0, last_opened_at: null } : c.link,
   };
+}
+
+/**
+ * The project's money as its contract says (Sara, Dec 2026: the costs tab read «18,400» against an agreed
+ * 18,392.46): the value before VAT = contract total − VAT + accepted additional works + signed sheets, by the
+ * app's own rule, and the partner's reward on the contract's value.
+ */
+export function sameMoney(p: ProjectDetail, c: ContractDetail): ProjectDetail {
+  if (!p.cost) return p;
+  const vat = c.quote.view.vat ?? 0;
+  const revenue = projectRevenue({
+    total: c.contract.total, vat,
+    addenda: (c.addenda ?? []).filter((a) => a.status === "accepted").reduce((s, a) => s + a.total, 0),
+    measured: (c.measurements?.sheets ?? []).filter((m) => m.status === "approved").reduce((s, m) => s + m.diff_subtotal, 0),
+  });
+  const reward = p.cost.reward && { ...p.cost.reward, amount: Math.round((c.contract.total - vat) * p.cost.reward.percent) / 100 };
+  return { ...p, cost: { ...p.cost, revenue, reward } };
 }

@@ -45,8 +45,9 @@ export function DialogContent({
           </div>
         )}
         <D.Close
-          // 44 px: a finger's size on a phone / iPad (Sara, Dec 2026)
-          className="absolute end-2 top-2 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+          // 44 px: a finger's size on a phone / iPad (Sara, Dec 2026). It stays while the box scrolls, so it has its
+          // own solid ground: never a loose «×» floating over the cards below (Sara, Dec 2026)
+          className="absolute end-2 top-2 z-10 flex size-11 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground shadow-sm transition-colors hover:bg-surface-2 hover:text-foreground"
           aria-label={closeLabel ?? t("close")}
         >
           <X className="size-4" />

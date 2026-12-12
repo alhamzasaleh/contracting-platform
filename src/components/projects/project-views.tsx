@@ -397,10 +397,13 @@ export function ProjectView({
                 {data.dates.extraDays > 0 && <span className="ms-1 font-normal text-muted-foreground">({t("plusAddenda", { n: data.dates.extraDays })})</span>}
               </dd>
             </div>
-            <div>
-              <dt className="text-muted-foreground">{t(data.contract.warranty_months > 0 ? "warrantyEnd" : "warrantyLabel")}</dt>
-              <dd className="font-bold">{data.dates.warrantyEnd ? fmt.date(data.dates.warrantyEnd) : data.contract.warranty_months > 0 ? t("warrantyAfterHandover", { n: data.contract.warranty_months }) : t("noWarranty")}</dd>
-            </div>
+            {/* without a warranty the warranty is never mentioned (owner, Dec 2026) */}
+            {data.contract.warranty_months > 0 && (
+              <div>
+                <dt className="text-muted-foreground">{t("warrantyEnd")}</dt>
+                <dd className="font-bold">{data.dates.warrantyEnd ? fmt.date(data.dates.warrantyEnd) : t("warrantyAfterHandover", { n: data.contract.warranty_months })}</dd>
+              </div>
+            )}
           </dl>
         )}
         {data.canManage && <CheckIn data={data} actions={actions} hint />}

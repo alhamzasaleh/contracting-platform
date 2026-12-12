@@ -20,3 +20,22 @@ describe("items editor", () => {
     expect(html).toContain("data-editor");
   });
 });
+
+describe("batch 9 (Sara): the items editor on a phone", () => {
+  it("payment choices start with «عند …», the total says «لازم 100%» only when it isn't", async () => {
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} />);
+    expect(html).toContain(">عند الموافقة على العرض</option>");
+    expect(html).not.toContain(">تستحق عند");
+    expect(html).not.toContain("لازم 100");
+  });
+});
+
+describe("batch 9 review: a total that isn't 100 % shows its real figure", () => {
+  it("three times 33.33 % reads 99.99 %, never a rounded «100%»", () => {
+    const init = SAMPLE_ITEMS_EDITOR.initial;
+    const thirds = { ...init, order: { ...init.order, payments: [1, 2, 3].map(() => ({ label: "", percent: 33.33, event: "handover" as const })) } };
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} initial={thirds} />);
+    expect(html).toContain("99.99");
+    expect(html).toContain("لازم 100");
+  });
+});

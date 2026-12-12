@@ -2,6 +2,7 @@ import type { ProjectDetail, ProjectListItem } from "@/lib/data/projects";
 import type { PortalData, PortalMeasurement } from "@/lib/portal";
 import type { Measurement } from "@/lib/measurements";
 import type { CreditNoteDoc } from "@/lib/credit-notes";
+import { deliveryDate } from "@/lib/contracts";
 import { SAMPLE_PORTAL } from "./sample-contracts";
 
 // Sample photos are tiny inline SVGs (no network, no database).
@@ -82,13 +83,14 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   measure: {
     basis: { method: "unit", discountPercent: 0, vatPercent: 15, workTypes: [{ workType: "ceilings", area: 180, pricePerM2: 75 }, { workType: "partitions", area: 40, pricePerM2: 95 }] },
     // the partitions sheet came back with the client's comment (edit and send again)
-    sheets: SAMPLE_MEASUREMENTS.map((m) => (m.status === "sent" ? { ...m, status: "objected" as const, client_decided_at: "2026-11-25T17:00:00Z", client_name: "م. خالد", client_note: "القواطع 39 م² مو 38 — راجعوا الجدار عند الدرج." } : m)),
+    sheets: SAMPLE_MEASUREMENTS.map((m) => (m.status === "sent" ? { ...m, status: "objected" as const, client_decided_at: "2026-11-25T17:00:00Z", client_name: "م. خالد", client_note: "القواطع 39 م² مو 38، راجعوا الجدار عند الدرج." } : m)),
     owed: 0,
   },
   canRefund: true,
   subcontractors: [{ number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", scope: "تركيب أسقف الدور الأرضي", agreed: 6000, earned: 4200, paid: 1800 }],
   addenda: [{ number: "AD-2026-001", title: "بيت إنارة إضافي في المجلس", total: 1800, payment_status: "requested", extra_days: 3 }],
-  dates: { start: "2026-11-21", delivery: "2026-12-07", extraDays: 3, warrantyEnd: null },
+  // the delivery is computed as the app computes it (Sara, Dec 2026: a typed 7 Dec against 8 Dec elsewhere)
+  dates: { start: "2026-11-21", delivery: deliveryDate("2026-11-21", 14, 3), extraDays: 3, warrantyEnd: null },
   // one story: subcontractor earned 4,200 (his card), reward 5 % of the 18,400 value before VAT = 920, still
   // expected while the contract isn't fully paid (Sara, Dec 2026)
   cost: { estimated: 8100, materials: 5200, actual: 9720, revenue: 18400, parts: { purchases: 5000, petty: 200, subcontractors: 4200, labour: 320, maintenance: 0, commission: 0 }, reward: { id: "k1", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 920, status: "expected", voucher: null, canOpenPartners: true, canOpenVoucher: true } },

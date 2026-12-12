@@ -513,7 +513,7 @@ export function ContractView({
       )}
 
       {show("contract") && detail.canManage && c.status !== "cancelled" && (
-        <section className="grid gap-3 rounded-3xl border-2 border-primary/30 bg-surface p-5" id="client-page">
+        <section className={cn("grid gap-3 rounded-3xl bg-surface p-5", part === "all" ? "border-2 border-primary/30" : "border border-border")} id="client-page">
           <p className="flex items-center gap-2 text-[15px] font-bold">
             <Link2 className="size-5" /> {t("clientPage")}
           </p>
@@ -539,7 +539,7 @@ export function ContractView({
                 >
                   {copied ? <Check /> : <Copy />}
                 </Button>
-                <WhatsAppButton phone={phone} text={message} label={t("sendWhatsapp")} variant="primary" />
+                <WhatsAppButton phone={phone} text={message} label={t("sendWhatsapp")} variant={part === "all" ? "primary" : "secondary"} />
               </div>
             </div>
           )}
@@ -547,7 +547,7 @@ export function ContractView({
           <div className="flex flex-wrap gap-2">
             {/* the client already has the link (from the quote): the contract simply goes to that page */}
             {link.active && c.status === "draft" && linkState.canIssue && (
-              <Button size="sm" loading={pending} onClick={() => run(actions && (() => actions.send({ id: c.id })))}>
+              <Button size="sm" variant={part === "all" ? "primary" : "secondary"} loading={pending} onClick={() => run(actions && (() => actions.send({ id: c.id })))}>
                 <Send /> {t("sendContract")}
               </Button>
             )}
@@ -561,7 +561,8 @@ export function ContractView({
             {linkState.canIssue && (
               <Button
                 size="sm"
-                variant={link.active ? "secondary" : "primary"}
+                // in the project file its next step is the clay button: the card's own stay outline (Sara, Dec 2026)
+                variant={link.active || part !== "all" ? "secondary" : "primary"}
                 loading={pending}
                 onClick={() =>
                   run(actions && (() => actions.send({ id: c.id, renew: link.active })), {

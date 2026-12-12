@@ -171,7 +171,8 @@ export function ClausesEditor({ value, onChange, warranty }: {
         </Field>
         <Field id="new-after" label={tc("after")}>
           <NativeSelect value={draft.after} onChange={(e) => setDraft({ ...draft, after: e.target.value as ClauseKey })}>
-            {EDITABLE.map((k) => (
+            {/* a contract without a warranty has no warranty clause to add after (Sara, Dec 2026) */}
+            {EDITABLE.filter((k) => !(warranty === 0 && k === "warranty")).map((k) => (
               <option key={k} value={k}>{overrides[k]?.title || t(`s_${k}`)}</option>
             ))}
           </NativeSelect>

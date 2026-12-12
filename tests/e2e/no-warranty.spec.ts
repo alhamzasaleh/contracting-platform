@@ -15,13 +15,16 @@ test("staff pages of a contract without a warranty: no warranty clause, no maint
   await expect(page.locator("main")).toContainText("C-2026");
   await expect(page.getByText("فترة الضمان")).toHaveCount(0);
   await page.goto("/dev/preview/projects/detail-no-warranty");
-  await expect(page.locator("main")).toContainText("بدون ضمان");
+  // owner, Dec 2026: without a warranty the warranty is never mentioned
+  await expect(page.locator("main")).toContainText("C-2026");
+  await expect(page.locator("main")).not.toContainText("بدون ضمان");
   await expect(page.locator('main a[href*="maintenance?contract"]')).toHaveCount(0);
 });
 
-test("the project file of a handed-over project without a warranty: no warranty tab, no maintenance, «الضمان: بدون ضمان»", async ({ page }) => {
+test("the project file of a handed-over project without a warranty: no warranty tab, no maintenance, no warranty line", async ({ page }) => {
   await page.goto("/dev/preview/projects/file-handed?warranty=0");
-  await expect(page.getByTestId("file-header")).toContainText("بدون ضمان");
+  await expect(page.getByTestId("file-handed-date")).toBeVisible();
+  await expect(page.getByTestId("file-header")).not.toContainText("الضمان");
   await expect(page.getByTestId("tab-warranty")).toHaveCount(0);
   await page.getByTestId("file-more").click();
   await expect(page.getByRole("menu")).toBeVisible();

@@ -352,13 +352,13 @@ describe("project file, batch 7 review", () => {
 });
 
 describe("merge with supply-and-install and no-warranty contracts", () => {
-  it("handed over without a warranty: no warranty tab, the header says «بدون ضمان», no maintenance link", async () => {
+  it("handed over without a warranty: no warranty tab, no warranty line, no maintenance link", async () => {
     const { default: Handed } = await import("@/app/dev/preview/(shell)/projects/file-handed/page");
     const withW = render(await Handed({ searchParams: Promise.resolve({}) }));
     expect(withW).toContain('data-testid="tab-warranty"');
     const html = render(await Handed({ searchParams: Promise.resolve({ warranty: "0" }) }));
     expect(html).not.toContain('data-testid="tab-warranty"');
-    expect(html).toContain("بدون ضمان");
+    expect(html).not.toContain("بدون ضمان");
     expect(html).not.toContain("/maintenance?contract=");
   });
 });
@@ -382,16 +382,27 @@ describe("merge review: a supply-and-install order in the project file", () => {
   });
 });
 
-describe("merge review: the header of a handed-over project without a warranty", () => {
-  it("names the cell «الضمان: بدون ضمان» and keeps the handover date on small phones", async () => {
+describe("batch 9: the header's warranty line follows the contract (owner, Dec 2026)", () => {
+  it("without a warranty: the handover day alone, on every screen, and no 100 % bar", async () => {
     const { default: Handed } = await import("@/app/dev/preview/(shell)/projects/file-handed/page");
     const html = render(await Handed({ searchParams: Promise.resolve({ warranty: "0" }) }));
-    expect(html).not.toContain("نهاية الضمان");
-    expect(html).toMatch(/data-testid="file-warranty-date"[^>]*>[\s\S]*?<dt[^>]*>الضمان<\/dt>/);
+    expect(html).not.toContain('data-testid="file-warranty-date"');
+    expect(html).not.toContain("الضمان");
     expect(html).toMatch(/data-testid="file-handed-date"(?![^>]*max-\[399px\]:hidden)/);
-    // with a warranty the date that decides is its end: the handover date gives way on small phones
+    expect(html).not.toContain('role="progressbar"');
+  });
+  it("with a warranty: its end, the handover day giving way on small phones", async () => {
+    const { default: Handed } = await import("@/app/dev/preview/(shell)/projects/file-handed/page");
     const withW = render(await Handed({ searchParams: Promise.resolve({}) }));
+    expect(withW).toContain('data-testid="file-warranty-date"');
+    expect(withW).toContain("نهاية الضمان");
     expect(withW).toMatch(/class="[^"]*max-\[399px\]:hidden[^"]*" data-testid="file-handed-date"/);
+  });
+  it("a running project past its delivery day says how late it is", () => {
+    const html = render(<ProjectFile today="2026-12-11" project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).toContain('data-testid="file-late"');
+    const onTime = render(<ProjectFile today="2026-11-30" project={projectSide(SAMPLE_PROJECT)} />);
+    expect(onTime).not.toContain('data-testid="file-late"');
   });
 });
 
@@ -410,5 +421,27 @@ describe("project file, batch 8 (Sara)", () => {
     const html = render(<ProjectFile today="2026-11-30" onSite={false} contract={contractSide(latePay(SAMPLE_CONTRACT_ACCEPTED))} />);
     expect(html).toContain('data-testid="need-late"');
     expect(html).toContain("تذكير بالدفعة");
+  });
+});
+
+describe("batch 9 (Sara): one clay button in a draft's contract tab", () => {
+  it("«إنشاء رابط للعميل» and the card's other buttons stay outline next to «إرسال العقد»", async () => {
+    const { notSigned } = await import("@/app/dev/preview/project-file-props");
+    for (const active of [false, true]) {
+      const draft = notSigned(SAMPLE_CONTRACT, "draft");
+      const html = render(<ProjectFile today="2026-11-30" tab="contract" contract={contractSide({ ...draft, link: { ...draft.link, active } })} />);
+      const clay = [...html.matchAll(/<(?:button|a)[^>]*class="[^"]*bg-primary [^"]*"[^>]*>/g)].map((m) => m[0].match(/data-testid="([^"]+)"/)?.[1]);
+      expect(new Set(clay).size, `active ${active}: ${clay.join(", ")}`).toBeLessThanOrEqual(1);
+      expect(html).not.toContain("border-primary/30");
+    }
+  });
+});
+
+describe("batch 9 review: the link box's WhatsApp is outline inside the file", () => {
+  it("once a link is made the card still adds no clay button next to the header's", async () => {
+    const src = (await import("node:fs")).readFileSync("src/components/contracts/contract-views.tsx", "utf8");
+    const line = src.split("\n").find((l) => l.includes("<WhatsAppButton phone={phone} text={message}"));
+    expect(line).toBeDefined();
+    expect(line).toMatch(/variant=\{part === "all" \? "primary" : "secondary"\}/);
   });
 });

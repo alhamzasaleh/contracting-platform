@@ -1,11 +1,13 @@
 import { ProjectFile } from "@/components/projects/project-file";
-import { contractSide, projectSide, sameProject } from "../../../project-file-props";
+import { contractSide, projectSide, sameMoney, sameProject } from "../../../project-file-props";
 import { SAMPLE_CONTRACT_ACCEPTED } from "../../../sample-contracts";
 import { SAMPLE_PROJECT as BASE } from "../../../sample-projects";
 
 // one project on both sides: its own number, service, name and client (sameProject)
-const SAMPLE_PROJECT = BASE;
-const ACCEPTED = sameProject(SAMPLE_CONTRACT_ACCEPTED, BASE);
+const ACC = sameProject(SAMPLE_CONTRACT_ACCEPTED, BASE);
+// its money as its contract says (sameMoney)
+const SAMPLE_PROJECT = sameMoney(BASE, ACC);
+const ACCEPTED = ACC;
 
 /** Handed over, in warranty: the warranty tab and one open maintenance request. `?warranty=0`: a contract without a warranty. */
 export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string; warranty?: string }> }) {
