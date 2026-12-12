@@ -175,8 +175,9 @@ export const SAMPLE_CONTRACT_ACCEPTED: ContractDetail = {
   // quantity settlement: one sheet signed by the client (+517.50), one still with him
   measurements: {
     sheets: [
-      { number: "MS-2026-001", status: "approved", diff_subtotal: 450, diff_total: 517.5, credit_amount: 0, refunded_at: null },
-      { number: "MS-2026-002", status: "sent", diff_subtotal: -190, diff_total: -218.5, credit_amount: 0, refunded_at: null },
+      { number: "MS-2026-001", status: "approved", diff_subtotal: 450, diff_total: 517.5, credit_amount: 0, refunded_at: null, client_decided_at: "2026-11-20T09:30:00Z" },
+      // fewer m² than the contract: nothing charged, never sent to the client (approved internally)
+      { number: "MS-2026-002", status: "approved", diff_subtotal: 0, diff_total: 0, credit_amount: 0, refunded_at: null, client_decided_at: null },
     ],
     net: 450,
     total: 517.5,

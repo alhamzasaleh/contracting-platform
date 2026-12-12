@@ -1,4 +1,5 @@
 "use client";
+import { measureStatusKey } from "@/lib/measurements";
 import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
@@ -709,7 +710,7 @@ function MeasurementSummary({ detail, base, refund, inFile = false }: {
           <li key={x.number} className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2">
               <DocNo>{x.number}</DocNo>
-              <Badge tone={MEASURE_TONE[x.status]}>{t(`st_${x.status}`)}</Badge>
+              <Badge tone={MEASURE_TONE[x.status]}>{t(measureStatusKey(x))}</Badge>
             </span>
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-latin tabular-nums">{fmt.signedMoney(x.diff_total)}</span>
@@ -926,7 +927,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                   {money && p.paid > 0 && p.left > 0 && <span>{t("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</span>}
                   {/* asked for, but an earlier payment is still unpaid: recorded after it (owner, Dec 2026) */}
                   {finance && p.waitsFor && p.status === "requested" ? <span data-testid="pay-waits">{tf("waitsForPayment", { n: p.waitsFor })}</span> : null}
-                  {p.stage_missing ? <span className="text-warning" data-testid="pay-stage-missing">{t("payStageMissing")}</span> : null}
+                  {p.stage_missing && (detail.canManage || finance) ? <span className="text-warning" data-testid="pay-stage-missing">{t("payStageMissing")}</span> : null}
                 </span>
               </span>
               <span className="flex items-center gap-1.5">

@@ -9,15 +9,19 @@ test("project page: the sheets, the client's comment, edit with a live differenc
   const card = page.locator("#measurements");
   await expect(card.getByText("كشوف القياس", { exact: true })).toBeVisible();
   await expect(card.getByText("وقّعه العميل")).toBeVisible();
-  await expect(card.getByText(/القواطع 39 م²/)).toBeVisible();
+  await expect(card.getByText(/القواطع 41 م²/)).toBeVisible();
   // the settlement payment is listed with the project's payments
   await expect(page.getByText("4. تسوية الأمتار")).toBeVisible();
   await card.getByRole("button", { name: "تعديل", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/قواطع/).fill("39");
-  // −1 m² × 95 = −95 · VAT 15 % → 109.25 off for the client
-  await expect(dialog.getByText("المبلغ المخصوم للعميل")).toBeVisible();
-  await expect(dialog.getByText(/109\.25/)).toBeVisible();
+  // owner, Dec 2026: fewer m² than the contract are never deducted (the client keeps the contract's m²)
+  await expect(dialog.getByTestId("less-not-charged")).toBeVisible();
+  await expect(dialog.getByText("المبلغ المخصوم للعميل")).toHaveCount(0);
+  // +2 m² × 95 = 190 · VAT 15 % → 218.50 added to the final payment
+  await dialog.getByLabel(/قواطع/).fill("42");
+  await expect(dialog.getByText("المبلغ الإضافي على العميل")).toBeVisible();
+  await expect(dialog.getByText(/218\.50/)).toBeVisible();
 });
 
 test("client page: the sheet is read first, then signed — or a comment is sent", async ({ page }) => {

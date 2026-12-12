@@ -8,7 +8,7 @@ import { loadProjectCosts } from "@/lib/data/purchases";
 import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
-import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, stageShares, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
+import { addendumPaid, paymentLate, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, stageShares, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
 import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
@@ -124,7 +124,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   });
   const [
     { data: contracts }, { data: clients }, { data: settings }, { data: addenda }, { data: approvals }, { data: stages },
-    payments, versions, requestableRows, waitingRows,
+    payments, versions, requestableRows, waitingRows, lateFromRows,
     hr, spend, costs, estimatedTotals, { data: tc }, { data: monthReceipts }, rewardRows, measureRows, cashMoves,
   ] = await Promise.all([
     contractsP,
@@ -141,6 +141,8 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     contractsP.then(({ data: list }) => (list?.length ? rowsOf(supabase.rpc("requestable_payments", { p_org: orgId })) : [])),
     // payments are recorded in order: what each waits for (stage payments follow the project's stages)
     contractsP.then(({ data: list }) => (list?.length ? rowsOf(supabase.rpc("payments_waiting", { p_org: orgId })) : [])),
+    // late from the day it became payable: asked for, and every payment before it paid (= the reminders)
+    contractsP.then(({ data: list }) => (list?.length ? rowsOf(supabase.rpc("payments_late_from", { p_org: orgId })) : [])),
     seeHr
       ? Promise.all([
           supabase.from("employees").select("is_saudi, basic_salary, housing_allowance, transport_allowance, other_allowances, status").eq("organization_id", orgId).neq("status", "final_exit"),
@@ -192,6 +194,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   for (const m of measureRows) measured.set(m.contract_id, (measured.get(m.contract_id) ?? 0) + n(m.diff_subtotal));
   const requestable = new Set((requestableRows ?? []).map((r) => r.payment_id));
   const waits = new Map((waitingRows ?? []).map((w) => [w.payment_id, w.waits_for]));
+  const lateFrom = new Map(((lateFromRows ?? []) as { payment_id: string; late_from: string | null }[]).map((w) => [w.payment_id, w.late_from]));
   const clientName = new Map((clients ?? []).map((c) => [c.id, c.name]));
   const clientPhone = new Map((clients ?? []).map((c) => [c.id, (c as { phone?: string | null }).phone ?? null]));
   const extraDays = new Map<string, number>();
@@ -205,11 +208,12 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     const c = contractOf.get(p.contract_id)!;
     const amount = n(p.amount);
     const paid = n(p.paid_amount);
-    const expected = expectedPaymentDate({ ...p, stageShare: stageShare.get(p.id) }, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }, today);
+    // a payment asked for but waiting for an earlier one isn't money due today: expected as if not yet asked
+    const expected = expectedPaymentDate({ ...p, status: waits.has(p.id) ? "pending" : p.status, stageShare: stageShare.get(p.id) }, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }, today);
     return {
       id: p.id, contract_id: p.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", project: c.title ?? null, seq: p.seq, label: p.kind === "measurement" ? settlementLabel : p.label, amount, paid,
       outstanding: remainingAmount(amount, paid), status: p.status, requested_at: p.requested_at, expected, paid_at: p.paid_at,
-      late: p.status === "requested" && !!p.requested_at && p.requested_at.slice(0, 10) <= addDays(today, -7),
+      late: paymentLate(p, waits.has(p.id), lateFrom.get(p.id), today),
       client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule", service: c.service ?? null,
       requestable: requestable.has(p.id),
       waitsFor: waits.get(p.id) ?? null,

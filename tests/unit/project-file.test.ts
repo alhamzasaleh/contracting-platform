@@ -173,3 +173,11 @@ describe("batch 9 review: a late payment keeps its «مستحق» group, shown b
   });
 });
 
+
+describe("lateRows: a payment waiting for an earlier one (batch 10 second review)", () => {
+  it("is never late money", () => {
+    const pays = [{ id: "a", seq: 3, amount: 1000, status: "requested", paid_amount: 0, late_days: 20, waits_for: 2 }];
+    expect(lateRows(pays, [], [], true)).toHaveLength(0);
+    expect(lateRows([{ ...pays[0], waits_for: null }], [], [], true)).toHaveLength(1);
+  });
+});

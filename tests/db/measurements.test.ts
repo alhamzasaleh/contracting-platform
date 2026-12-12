@@ -313,6 +313,21 @@ describe("owner, Dec 2026: only m² above the contract are charged; fewer m² ar
     expect(Number((await measurement(m.id)).credit_amount)).toBe(0);
   });
 
+  it("a draft saved before the rule is counted by the rule when sent (never by its old figures)", async () => {
+    const c = await makeContract();
+    const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 110 }, { work_type: "partitions", measured_area: 30 }]);
+    // its figures as the old rule saved them: +500 − 700 → −180 net, −207 with VAT
+    await asAdmin(async (q) => {
+      await q("set local session_replication_role = replica");
+      await q("update public.contract_measurements set diff_subtotal = -180, diff_vat = -27, diff_total = -207 where id = $1", [m.id]);
+    });
+    await send(m.id);
+    const r = await measurement(m.id);
+    expect([r.status, Number(r.diff_total)]).toEqual(["sent", 517.5]);
+    const [s] = await portal(c);
+    expect(Number(s.diff_total)).toBe(517.5);
+  });
+
   it("an objected sheet corrected to nothing above the contract is approved internally and leaves the client's page", async () => {
     const c = await makeContract();
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 104 }]);

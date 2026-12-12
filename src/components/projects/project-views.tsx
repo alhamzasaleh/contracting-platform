@@ -1041,7 +1041,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
           </p>
         )}
         {s.status === "awaiting_client" && !s.is_final && stageRemarked(s, data.notes) && <p className="text-[12px] text-warning-foreground">{t("autoStopped")}</p>}
-        {deemedAt(s, data.notes) && <p className="text-[12px] text-muted-foreground">{t("autoAt", { date: fmt.dateTime(deemedAt(s, data.notes)!) })}</p>}
+        {deemedAt(s, data.notes, data.stages) && <p className="text-[12px] text-muted-foreground">{t("autoAt", { date: fmt.dateTime(deemedAt(s, data.notes, data.stages)!) })}</p>}
       </button>
       {folded && !open && !locked && (
         <div className="px-5 pb-5">

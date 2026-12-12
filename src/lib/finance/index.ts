@@ -65,6 +65,17 @@ export function lateDays(requestedAt: string | null | undefined, today: string):
   return days >= 7 ? days : null;
 }
 
+/**
+ * A requested payment is late 7 days after it became payable: asked for and every payment before it paid
+ * (`public.payments_late_from`, = the reminders); one still waiting for an earlier payment is never late.
+ */
+export function paymentLate(
+  p: { status: string; requested_at: string | null }, waiting: boolean, lateFrom: string | null | undefined, today: string,
+): boolean {
+  if (p.status !== "requested" || waiting) return false;
+  return lateDays(lateFrom ?? p.requested_at, today) !== null;
+}
+
 /** What is left to collect on an amount (never negative, cents). */
 export function remainingAmount(amount: number, paid: number | null | undefined): number {
   return Math.max(0, r2(amount - (paid ?? 0)));

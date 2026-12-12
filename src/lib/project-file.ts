@@ -119,7 +119,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   return items.sort((a, b) => rank(a) - rank(b));
 }
 
-type LateIn = { id?: string | null; seq?: number; label?: string; kind?: string; amount: number; status: string; paid_amount?: number; late_days?: number | null };
+type LateIn = { id?: string | null; seq?: number; label?: string; kind?: string; amount: number; status: string; paid_amount?: number; late_days?: number | null; waits_for?: number | null };
 type LateAddendum = { id: string; number: string; title: string; total: number; status: string; payment_status: string; paid_amount?: number; late_days?: number | null };
 
 /**
@@ -136,7 +136,8 @@ export function lateRows(
   const waiting = new Set(proofs.filter((x) => x.status === "pending").map((x) => x.target));
   return [...payments, ...addendumPaymentRows(addenda)]
     .map((x) => ({ ...x, left: x.status === "paid" ? 0 : Math.max(0, Math.round((x.amount - (x.paid_amount ?? 0)) * 100) / 100) }))
-    .filter((x) => x.status === "requested" && (x.late_days ?? 0) > 0 && x.left > 0 && !(x.id && waiting.has(x.id)));
+    // a payment waiting for an earlier one isn't late (it can't be paid yet)
+    .filter((x) => x.status === "requested" && (x.late_days ?? 0) > 0 && x.left > 0 && !(x.id && waiting.has(x.id)) && !("waits_for" in x && x.waits_for));
 }
 
 /** ?tab= / #anchor → the tab to open (a tab the viewer doesn't have falls back to «now»). */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coordsFromMapLink, currentStage, distanceMeters, overallProgress, portalStep, type StageLite } from "@/lib/execution";
+import { deemedAt } from "@/lib/execution";
 
 const st = (seq: number, status: StageLite["status"], progress: number, is_final = false): StageLite => ({ seq, status, progress, is_final });
 
@@ -51,5 +52,16 @@ describe("the client receives stages in order (batch 10 review)", () => {
     const st = [S(1, "confirmed"), S(2, "awaiting_client"), S(3, "awaiting_client")];
     expect(clientConfirmsAfter(st, st[1])).toBeNull();
     expect(clientConfirmsAfter(st, st[2])?.name).toBe("مرحلة 2");
+  });
+});
+
+describe("deemedAt: a stage held back by an earlier one (batch 10 second review)", () => {
+  const later = { id: "b", seq: 2, status: "awaiting_client", is_final: false, sent_at: "2026-12-01T08:00:00Z", deemed_at: "2026-12-03T08:00:00Z" };
+  it("has no date while the earlier stage isn't received", () => {
+    expect(deemedAt(later, [], [{ seq: 1, status: "awaiting_client" }, later])).toBeNull();
+  });
+  it("shows its date once the earlier one is received", () => {
+    expect(deemedAt(later, [], [{ seq: 1, status: "confirmed" }, later])).toBe("2026-12-03T08:00:00Z");
+    expect(deemedAt(later, [])).toBe("2026-12-03T08:00:00Z");
   });
 });

@@ -78,6 +78,9 @@ export function MeasurementDocument({ data }: { data: MeasurementDoc }) {
               <img src={m.signature} alt={t("clientSign")} className="h-20 w-auto self-start" />
             )}
           </>
+        ) : m.status === "approved" ? (
+          // nothing above the contract: approved by us, never sent to the client (owner, Dec 2026)
+          <p className="text-[13px] text-doc-muted" data-testid="doc-internal">{t("approvedInternal")}</p>
         ) : (
           <p className="text-[13px] text-doc-muted">{t("notSigned")}</p>
         )}

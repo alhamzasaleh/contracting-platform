@@ -158,7 +158,7 @@ export type ContractDetail = {
   /** measurement sheets: the value change the client signed (net before VAT / total) and what is owed back to him */
   /** credit notes issued on this contract's invoices (finance.view) */
   creditNotes?: { number: string; label: string; amount: number; paid_on: string }[];
-  measurements?: { sheets: { id?: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null }[]; net: number; total: number; owed: number };
+  measurements?: { sheets: { id?: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null; client_decided_at: string | null }[]; net: number; total: number; owed: number };
   link: { active: boolean; expires_at: string | null; last_opened_at: string | null; open_count: number; first_seen_at?: string | null };
   /** the live view-only link given to someone else */
   shareLink?: ShareLinkState;
@@ -272,7 +272,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     { data: client }, { data: q }, { data: ver }, { data: payments }, { data: links },
     { data: addenda }, settings, { data: receipts }, { data: tpl }, { data: requestableRows },
     bookTeam, warrantyDates, { data: invoices }, { count: openMaintenance },
-    adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs, { data: waitingRows },
+    adCosts, approvals, { data: optRows }, materialCostValue, reward, { data: sheets }, { data: creditNotes }, transferProofs, waitingRes, lateFromRes,
   ] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city, district, id_number").eq("id", c.client_id).maybeSingle(),
     supabase.from("quotes").select("number, valid_until, client_decision, client_decided_at, client_name, survey_id, title").eq("id", c.quote_id).maybeSingle(),
@@ -312,8 +312,8 @@ export async function loadContract(session: SessionContext, number: string): Pro
     loadContractCommission(session, c.id),
     // measurement sheets (quantity settlement): number, status and money only
     c.status === "accepted"
-      ? supabase.from("contract_measurements").select("id, number, status, diff_subtotal, diff_total, credit_amount, refunded_at").eq("contract_id", c.id).order("created_at")
-      : Promise.resolve({ data: [] as { id: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null }[] }),
+      ? supabase.from("contract_measurements").select("id, number, status, diff_subtotal, diff_total, credit_amount, refunded_at, client_decided_at").eq("contract_id", c.id).order("created_at")
+      : Promise.resolve({ data: [] as { id: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null; client_decided_at: string | null }[] }),
     // credit notes (finance.view, RLS)
     can(session, "finance.view") && c.status === "accepted"
       ? supabase.from("credit_notes").select("number, description, total, issue_date").eq("contract_id", c.id).order("created_at")
@@ -323,9 +323,17 @@ export async function loadContract(session: SessionContext, number: string): Pro
     // payments recorded only in order: what each waits for (stage payments follow the project's stages)
     c.status === "accepted" && (can(session, "finance.view") || can(session, "quotes.view"))
       ? supabase.rpc("payments_waiting", { p_org: orgId, p_contract: c.id })
-      : Promise.resolve({ data: null as { payment_id: string; waits_for: number }[] | null }),
+      : Promise.resolve({ data: null as { payment_id: string; waits_for: number }[] | null, error: null }),
+    // late from the day each became payable (asked for and every payment before it paid — = the reminders)
+    c.status === "accepted" && (can(session, "finance.view") || can(session, "quotes.view"))
+      ? supabase.rpc("payments_late_from", { p_org: orgId, p_contract: c.id })
+      : Promise.resolve({ data: null as { payment_id: string; late_from: string | null }[] | null, error: null }),
   ]);
+  // a failed read would order payments by their number instead of the stages' order: never silently
+  if (waitingRes.error) throw new Error(waitingRes.error.message);
+  const waitingRows = waitingRes.data;
   const waits = waitingRows ? new Map(waitingRows.map((w) => [w.payment_id, w.waits_for])) : null;
+  const lateFrom = new Map((lateFromRes.data ?? []).map((w) => [w.payment_id, w.late_from]));
   // stage payments whose stage left the project (a service changed before acceptance): said on their line
   const stagePays = (payments ?? []).filter((p) => (p.due_event as string) === "stage" && p.status === "pending");
   const projectStages = c.status === "accepted" && stagePays.length
@@ -334,7 +342,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   // the survey the quote was priced from (clients.view: the survey page's guard)
   const survey = q?.survey_id && client && can(session, "clients.view") ? (await supabase.from("surveys").select("number").eq("id", q.survey_id).maybeSingle()).data : null;
   const surveyHref = survey && client ? `/clients/${client.number}/surveys/${survey.number}` : null;
-  const measureSheets = (sheets ?? []).map((m) => ({ id: m.id, number: m.number, status: m.status, diff_subtotal: n(m.diff_subtotal), diff_total: n(m.diff_total), credit_amount: n(m.credit_amount), refunded_at: m.refunded_at }));
+  const measureSheets = (sheets ?? []).map((m) => ({ id: m.id, number: m.number, status: m.status, diff_subtotal: n(m.diff_subtotal), diff_total: n(m.diff_total), credit_amount: n(m.credit_amount), refunded_at: m.refunded_at, client_decided_at: m.client_decided_at }));
   const settlementLabel = (await getTranslations("measure"))("settlementLabel");
   const active = (links ?? []).find((l) => !l.revoked_at && new Date(l.expires_at) > new Date());
   const requestable = new Set((requestableRows ?? []).map((r) => r.payment_id));
@@ -359,7 +367,8 @@ export async function loadContract(session: SessionContext, number: string): Pro
       requestable: requestable.has(p.id),
       ...(waits ? { waits_for: waits.get(p.id) ?? null } : {}),
       ...(projectStages && (p.due_event as string) === "stage" && p.status === "pending" && !projectStages.has(p.label) ? { stage_missing: true } : {}),
-      late_days: p.status === "requested" ? lateDays(p.requested_at, today) : null,
+      // waiting for an earlier payment → not late; else counted from the day it became payable
+      late_days: p.status === "requested" && !waits?.has(p.id) ? lateDays(lateFrom.get(p.id) ?? p.requested_at, today) : null,
     })),
     shareLink: await shareP,
     link: { active: !!active, expires_at: active?.expires_at ?? null, last_opened_at: active?.last_opened_at ?? null, open_count: active?.open_count ?? 0, first_seen_at: active?.first_seen_at ?? null },

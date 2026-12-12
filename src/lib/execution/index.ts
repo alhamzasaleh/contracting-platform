@@ -72,20 +72,26 @@ export function stageRemarked(stage: { id: string; sent_at?: string | null; deem
   });
 }
 /** When an awaiting stage is taken as received: the database's deadline, unless the client wrote remarks (null also for the final handover — that one needs a signature). */
-export function deemedAt(stage: { id: string; status: string; is_final: boolean; sent_at?: string | null; deemed_at?: string | null }, notes: readonly NoteLite[] = []): string | null {
+export function deemedAt(
+  stage: { id: string; seq?: number; status: string; is_final: boolean; sent_at?: string | null; deemed_at?: string | null },
+  notes: readonly NoteLite[] = [],
+  /** the contract's stages: one held back by an earlier stage has no date yet (its period starts when that one is received) */
+  stages?: readonly { seq: number; status: string }[],
+): string | null {
   if (stage.status !== "awaiting_client" || stage.is_final || !stage.deemed_at || stageRemarked(stage, notes)) return null;
+  if (stages && stage.seq !== undefined && clientConfirmsAfter(stages, { seq: stage.seq })) return null;
   return stage.deemed_at;
+}
+
+/** The client confirms stages in order: the earlier stage he has to confirm first (null = he can confirm this one). */
+export function clientConfirmsAfter<S extends { seq: number; status: string }>(stages: readonly S[], stage: { seq: number }): S | null {
+  return [...stages].sort((a, b) => a.seq - b.seq).find((x) => x.seq < stage.seq && x.status !== "confirmed") ?? null;
 }
 
 /**
  * Stages go to the client in order (owner, Dec 2026 — the database refuses it too: `earlier stage open`):
  * the first earlier stage not yet sent to him nor received, or null when this one may be handed over.
  */
-/** The client confirms stages in order: the earlier stage he has to confirm first (null = he can confirm this one). */
-export function clientConfirmsAfter<S extends { seq: number; status: string }>(stages: readonly S[], stage: { seq: number }): S | null {
-  return [...stages].sort((a, b) => a.seq - b.seq).find((x) => x.seq < stage.seq && x.status !== "confirmed") ?? null;
-}
-
 export function stageWaitsFor<S extends { seq: number; status: string }>(stages: readonly S[], stage: { seq: number }): S | null {
   return [...stages].sort((a, b) => a.seq - b.seq).find((x) => x.seq < stage.seq && x.status !== "awaiting_client" && x.status !== "confirmed") ?? null;
 }

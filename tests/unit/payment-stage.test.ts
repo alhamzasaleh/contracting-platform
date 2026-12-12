@@ -1,3 +1,4 @@
+import { paymentLate } from "@/lib/finance";
 import { describe, expect, it } from "vitest";
 import { defaultStageSchedule, orderStageRows, paymentDue, scheduleLabel } from "@/lib/contracts";
 import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
@@ -94,5 +95,19 @@ describe("the editor keeps the database's order", () => {
       { label: "أ", due_event: "stage" },
     ];
     expect(orderStageRows(rows, stages).map((r) => r.label)).toEqual(["التوقيع", "أ", "ج"]);
+  });
+});
+
+describe("paymentLate (batch 10 second review)", () => {
+  it("a payment waiting for an earlier one is never late", () => {
+    expect(paymentLate({ status: "requested", requested_at: "2026-11-01" }, true, "2026-11-01T08:00:00Z", "2026-12-12")).toBe(false);
+  });
+  it("counts from the day it became payable, not the day it was asked for", () => {
+    expect(paymentLate({ status: "requested", requested_at: "2026-11-01T08:00:00Z" }, false, "2026-12-10T08:00:00Z", "2026-12-12")).toBe(false);
+    expect(paymentLate({ status: "requested", requested_at: "2026-11-01T08:00:00Z" }, false, "2026-12-01T08:00:00Z", "2026-12-12")).toBe(true);
+  });
+  it("falls back to the request day when the release day is unknown", () => {
+    expect(paymentLate({ status: "requested", requested_at: "2026-11-01T08:00:00Z" }, false, undefined, "2026-12-12")).toBe(true);
+    expect(paymentLate({ status: "paid", requested_at: "2026-11-01T08:00:00Z" }, false, undefined, "2026-12-12")).toBe(false);
   });
 });

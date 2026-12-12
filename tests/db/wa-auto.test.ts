@@ -80,6 +80,8 @@ describe("automatic client messages", () => {
   });
 
   it("a late payment: reminded from 7 days, once per step (7 / 14 / 30), never while a transfer receipt waits, never for payments asked before the switch", async () => {
+    // the signing payment was paid long ago (a later payment is late only from the day the one before it was paid)
+    await asAdmin((q) => q("update public.contract_payments set paid_at = now() - interval '90 days' where contract_id = $1 and seq = 1", [contract]));
     // asked for before the switch went on: no reminder
     await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '8 days' where contract_id = $1 and due_event = 'material_supply'", [contract]));
     await as("service_role", (q) => q("select public.run_client_reminders()"));

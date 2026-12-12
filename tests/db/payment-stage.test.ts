@@ -216,3 +216,47 @@ describe("batch 10 review: one order, stages received in order, WhatsApp only fo
     expect(n[0].params.label).toBe(`الدفعة 2 · عند استلام مرحلة ${names[1]}`);
   });
 });
+
+describe("batch 10 second review", () => {
+  it("a stage held back by an earlier one gets its two working days from the earlier one's receipt (his remark in between counts)", async () => {
+    const c = await fresh([names[1]]);
+    await asAdmin(async (q) => {
+      await q("set local session_replication_role = replica");
+      await q("update public.project_stages set status = 'awaiting_client', progress = 100, sent_at = now() - interval '10 days', deemed_at = now() - interval '6 days' where contract_id = $1 and seq <= 2", [c.id]);
+    });
+    await confirmStage(c, c.stages[0].id);
+    const d = (await asAdmin((q) => q<{ future: boolean }>("select deemed_at > now() as future from public.project_stages where id = $1", [c.stages[1].id]))).rows[0];
+    expect(d.future).toBe(true);
+    // his remark written within the new period (after the old deadline) stops it
+    await asAdmin((q) => q("insert into public.client_notes (organization_id, contract_id, stage_id, body, created_at) values ($1,$2,$3,'فيه ملاحظة', now() - interval '2 minutes')", [org, c.id, c.stages[1].id]));
+    await asAdmin((q) => q("update public.project_stages set deemed_at = now() - interval '1 minute' where id = $1", [c.stages[1].id]));
+    await as("service_role", (q) => q("select public.auto_confirm_stages()"));
+    expect((await asAdmin((q) => q<{ status: string }>("select status from public.project_stages where id = $1", [c.stages[1].id]))).rows[0].status).toBe("awaiting_client");
+  });
+
+  it("a payment held back is late only from the day the earlier one was paid", async () => {
+    await asAdmin((q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org]));
+    await asAdmin((q) => q("update public.organizations set whatsapp_auto_since = now() - interval '90 days' where id = $1", [org]));
+    try {
+      const c = await fresh([names[1]]);
+      await asAdmin((q) => q("update public.contract_payments set status = 'requested' where id = $1", [c.pays[1].id]));
+      await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '20 days' where id = $1", [c.pays[1].id]));
+      await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, $2, 'cash', '')", [c.pays[0].id, Number(c.pays[0].amount)]));
+      await as("service_role", (q) => q("select public.run_client_reminders()"));
+      const late = await asAdmin((q) => q("select 1 from public.client_messages where contract_id = $1 and kind = 'payment_late'", [c.id]));
+      expect(late.rowCount).toBe(0);
+      // control: asked for 20 days ago and never held back → reminded
+      const c2 = await fresh([names[1]]);
+      await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date - 30, $2, 'cash', '')", [c2.pays[0].id, Number(c2.pays[0].amount)]));
+      await asAdmin((q) => q("update public.contract_payments set paid_at = now() - interval '30 days' where id = $1", [c2.pays[0].id]));
+      await asAdmin((q) => q("update public.contract_payments set status = 'requested' where id = $1", [c2.pays[1].id]));
+      await asAdmin((q) => q("update public.contract_payments set requested_at = now() - interval '20 days' where id = $1", [c2.pays[1].id]));
+      await as("service_role", (q) => q("select public.run_client_reminders()"));
+      const late2 = await asAdmin((q) => q("select 1 from public.client_messages where contract_id = $1 and kind = 'payment_late'", [c2.id]));
+      expect(late2.rowCount).toBe(1);
+    } finally {
+      await asAdmin((q) => q("update public.organizations set whatsapp_auto = false where id = $1", [org]));
+    }
+  });
+});
+

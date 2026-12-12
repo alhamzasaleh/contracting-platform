@@ -476,7 +476,7 @@ function WorkProgress({ warranty = true, stages, notes = [], acceptedAt, clientN
                 {s.confirmed_name ? t("stageConfirmed", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("stageDeemed", { date: fmt.dateTime(s.confirmed_at), period: tc(`period_${stagePeriod(acceptedAt)}`) })}
               </p>
             )}
-            {deemedAt(s, notes) && <p className="text-[12px] text-muted-foreground">{t(readOnly ? "stageDeemedAtView" : "stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes)!) })}</p>}
+            {deemedAt(s, notes, stages) && <p className="text-[12px] text-muted-foreground">{t(readOnly ? "stageDeemedAtView" : "stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes, stages)!) })}</p>}
             {s.status === "awaiting_client" && !readOnly && (clientConfirmsAfter(stages, s)
               ? <p className="text-[13px] text-muted-foreground" data-testid="confirm-first">{t("stageConfirmFirst", { stage: clientConfirmsAfter(stages, s)!.name })}</p>
               : <ConfirmStage warranty={warranty} stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />)}

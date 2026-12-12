@@ -20,7 +20,8 @@ const stage = (seq: number, name: string, status: ProjectDetail["stages"][number
   confirmed_at: null, confirmed_name: null, signed: false, updates: [], ...extra,
 });
 
-// measurement sheets (quantity settlement): ceilings signed (+6 m²), partitions with the client (−2 m²)
+// measurement sheets (quantity settlement): ceilings signed (+6 m²), partitions with the client (+2 m²) —
+// fewer m² than the contract are never charged back, so a sheet reaches the client only with an increase
 const line = (work_type: string, agreed: number, measured: number, price: number) => ({
   work_type, agreed_area: agreed, measured_area: measured, price_per_m2: price, diff_area: Math.round((measured - agreed) * 100) / 100, diff_amount: Math.round((measured - agreed) * price * 100) / 100,
 });
@@ -31,8 +32,8 @@ export const SAMPLE_MEASUREMENTS: Measurement[] = [
     client_decided_at: "2026-11-24T18:00:00Z", client_name: "م. خالد", client_note: null, credit_amount: 0, refunded_at: null,
   },
   {
-    id: "ms2", number: "MS-2026-002", status: "sent", lines: [line("partitions", 40, 38, 95)], notes: null,
-    photos: [], diff_subtotal: -190, diff_vat: -28.5, diff_total: -218.5, sent_at: "2026-11-25T09:00:00Z",
+    id: "ms2", number: "MS-2026-002", status: "sent", lines: [line("partitions", 40, 42, 95)], notes: null,
+    photos: [], diff_subtotal: 190, diff_vat: 28.5, diff_total: 218.5, sent_at: "2026-11-25T09:00:00Z",
     client_decided_at: null, client_name: null, client_note: null, credit_amount: 0, refunded_at: null,
   },
 ];
@@ -83,7 +84,7 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   measure: {
     basis: { method: "unit", discountPercent: 0, vatPercent: 15, workTypes: [{ workType: "ceilings", area: 180, pricePerM2: 75 }, { workType: "partitions", area: 40, pricePerM2: 95 }] },
     // the partitions sheet came back with the client's comment (edit and send again)
-    sheets: SAMPLE_MEASUREMENTS.map((m) => (m.status === "sent" ? { ...m, status: "objected" as const, client_decided_at: "2026-11-25T17:00:00Z", client_name: "م. خالد", client_note: "القواطع 39 م² مو 38، راجعوا الجدار عند الدرج." } : m)),
+    sheets: SAMPLE_MEASUREMENTS.map((m) => (m.status === "sent" ? { ...m, status: "objected" as const, client_decided_at: "2026-11-25T17:00:00Z", client_name: "م. خالد", client_note: "القواطع 41 م² مو 42، راجعوا الجدار عند الدرج." } : m)),
     owed: 0,
   },
   canRefund: true,
