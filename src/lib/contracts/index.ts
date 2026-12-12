@@ -185,7 +185,7 @@ export function portalLinkState(status: string, warrantyEnd: string | null, toda
  * a locked contract, the 100 % rule, an unissued quote, or any other invalid schedule.
  * null = not a schedule problem (the caller's generic handling decides).
  */
-export function scheduleSaveError(error: { code?: string; message?: string } | null | undefined): "contractLocked" | "paymentsSum" | "quoteNotIssued" | "needsApproval" | "scheduleInvalid" | "scheduleStage" | null {
+export function scheduleSaveError(error: { code?: string; message?: string } | null | undefined): "contractLocked" | "paymentsSum" | "quoteNotIssued" | "needsApproval" | "scheduleInvalid" | "scheduleStage" | "scheduleSigningFirst" | null {
   if (!error) return null;
   const m = error.message ?? "";
   if (/contract is locked/.test(m)) return "contractLocked";
@@ -193,7 +193,8 @@ export function scheduleSaveError(error: { code?: string; message?: string } | n
   // the quote itself (create_contract, check_contract_quote)
   if (/quote not issued|needs an issued quote/.test(m)) return "quoteNotIssued";
   if (/waiting for the owner/.test(m)) return "needsApproval";
-  if (/unknown stage|stages out of order|signing first/.test(m)) return "scheduleStage";
+  if (/signing first/.test(m)) return "scheduleSigningFirst";
+  if (/unknown stage|stages out of order/.test(m)) return "scheduleStage";
   if (error.code === "22023") return "scheduleInvalid";
   return null;
 }
@@ -214,6 +215,8 @@ export type PaymentRowIn = {
   adjust?: number;
   /** public.payments_waiting: the earlier payment it waits for (null = none) — the database's order */
   waits_for?: number | null;
+  /** a stage payment whose stage left the project: asked for by hand */
+  stage_missing?: boolean;
 };
 
 /**

@@ -8,7 +8,7 @@ import { loadProjectCosts } from "@/lib/data/purchases";
 import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
-import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
+import { addendumPaid, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, stageShares, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
 import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
@@ -132,7 +132,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     settingsP,
     addendaP,
     supabase.from("approvals").select("id, kind, entity, entity_id, details, created_at").eq("organization_id", orgId).eq("status", "pending").order("created_at"),
-    supabase.from("project_stages").select("contract_id, status, progress, is_final").eq("organization_id", orgId),
+    supabase.from("project_stages").select("contract_id, seq, name, status, progress, is_final").eq("organization_id", orgId),
     contractsP.then(({ data: list }) =>
       list?.length ? rowsOf(supabase.from("contract_payments").select("id, contract_id, seq, label, amount, due_event, status, requested_at, expected_date, paid_amount, paid_at, kind").in("contract_id", list.map((c) => c.id)).order("seq")) : [],
     ),
@@ -199,16 +199,8 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const contractOf = new Map((contracts ?? []).map((c) => [c.id, c]));
 
   // --- payments (collections) -------------------------------------------------------
-  // a payment on a stage is expected as far into the project as its place among the contract's stage payments (the last = handover)
-  const stageShare = new Map<string, number>();
-  {
-    const byContract = new Map<string, { id: string; seq: number }[]>();
-    for (const p of (payments ?? []) as { id: string; contract_id: string; seq: number; due_event: string; kind?: string }[]) {
-      if (p.due_event !== "stage" || (p.kind ?? "schedule") !== "schedule") continue;
-      byContract.set(p.contract_id, [...(byContract.get(p.contract_id) ?? []), { id: p.id, seq: p.seq }]);
-    }
-    for (const list of byContract.values()) list.sort((a, b) => a.seq - b.seq).forEach((p, i) => stageShare.set(p.id, (i + 1) / list.length));
-  }
+  // a payment on a stage is expected as far into the project as its stage is (the last stage = delivery)
+  const stageShare = stageShares((payments ?? []) as { id: string; contract_id: string; label: string; due_event: string; kind?: string }[], (stages ?? []) as { contract_id: string; seq: number; name: string }[]);
   const rows: PaymentRow[] = ((payments ?? []) as { id: string; contract_id: string; seq: number; label: string; amount: number; due_event: DueEvent; status: "pending" | "requested" | "paid"; requested_at: string | null; expected_date: string | null; paid_amount: number | null; paid_at: string | null; kind?: "schedule" | "measurement" }[]).map((p) => {
     const c = contractOf.get(p.contract_id)!;
     const amount = n(p.amount);

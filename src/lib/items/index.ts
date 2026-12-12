@@ -49,7 +49,7 @@ export type ItemsSelection = {
 
 export type PricedItem = ItemLine & { unitCost: number; price: number; total: number; costTotal: number };
 
-export type ItemsProblem = "noLines" | "badLine" | "noCost" | "lumpQty" | "margin" | "payments" | "terms";
+export type ItemsProblem = "noLines" | "badLine" | "noCost" | "lumpQty" | "margin" | "payments" | "paymentOrder" | "terms";
 
 export type ItemsOutcome = {
   lines: PricedItem[];
@@ -112,6 +112,12 @@ export function paymentsOk(p: OrderPayment[]): boolean {
   return Math.abs(p.reduce((s, x) => s + x.percent, 0) - 100) < 0.01;
 }
 
+/** Payments in the order they fall due: on approval, then supply, then handover («أخرى» may sit anywhere) — paid in that order. */
+export function paymentOrderOk(p: OrderPayment[]): boolean {
+  const rank = p.filter((x) => x.event !== "custom").map((x) => ORDER_EVENTS.indexOf(x.event));
+  return rank.every((r, i) => i === 0 || r >= rank[i - 1]);
+}
+
 export function termsOk(o: OrderTerms): boolean {
   return Number.isInteger(o.days) && o.days >= 1 && o.days <= 365 && Number.isInteger(o.warrantyMonths) && o.warrantyMonths >= 0 && o.warrantyMonths <= 120;
 }
@@ -139,6 +145,7 @@ export function priceItems(
   });
   if (!lines.length) problems.add("noLines");
   if (!paymentsOk(sel.order.payments)) problems.add("payments");
+  else if (!paymentOrderOk(sel.order.payments)) problems.add("paymentOrder");
   if (!termsOk(sel.order)) problems.add("terms");
 
   const cost = r2(lines.reduce((s, l) => s + l.costTotal, 0));

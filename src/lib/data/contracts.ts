@@ -150,6 +150,8 @@ export type ContractDetail = {
     kind?: "schedule" | "measurement";
     /** the earlier payment it must wait for (public.payments_waiting) */
     waits_for?: number | null;
+    /** a stage payment whose stage is no longer on the project: nobody's receipt requests it — asked for by hand */
+    stage_missing?: boolean;
     /** what measurement sheets took off this payment (≤ 0) */
     adjust?: number;
   }[];
@@ -324,6 +326,11 @@ export async function loadContract(session: SessionContext, number: string): Pro
       : Promise.resolve({ data: null as { payment_id: string; waits_for: number }[] | null }),
   ]);
   const waits = waitingRows ? new Map(waitingRows.map((w) => [w.payment_id, w.waits_for])) : null;
+  // stage payments whose stage left the project (a service changed before acceptance): said on their line
+  const stagePays = (payments ?? []).filter((p) => (p.due_event as string) === "stage" && p.status === "pending");
+  const projectStages = c.status === "accepted" && stagePays.length
+    ? new Set(((await supabase.from("project_stages").select("name").eq("contract_id", c.id)).data ?? []).map((s) => s.name))
+    : null;
   // the survey the quote was priced from (clients.view: the survey page's guard)
   const survey = q?.survey_id && client && can(session, "clients.view") ? (await supabase.from("surveys").select("number").eq("id", q.survey_id).maybeSingle()).data : null;
   const surveyHref = survey && client ? `/clients/${client.number}/surveys/${survey.number}` : null;
@@ -351,6 +358,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
       ...p, label: p.kind === "measurement" ? settlementLabel : p.label, percent: n(p.percent), amount: n(p.amount), paid_amount: n(p.paid_amount), adjust: n(p.measure_adjust),
       requestable: requestable.has(p.id),
       ...(waits ? { waits_for: waits.get(p.id) ?? null } : {}),
+      ...(projectStages && (p.due_event as string) === "stage" && p.status === "pending" && !projectStages.has(p.label) ? { stage_missing: true } : {}),
       late_days: p.status === "requested" ? lateDays(p.requested_at, today) : null,
     })),
     shareLink: await shareP,

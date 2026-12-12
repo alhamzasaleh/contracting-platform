@@ -18,6 +18,8 @@ describe("#3 saving a contract: the database refusal decides the message", () =>
   it("locked → contractLocked, only the 100 % rule → paymentsSum, other 22023 → generic invalid schedule", () => {
     expect(scheduleSaveError({ code: "42501", message: "the contract is locked (accepted or cancelled)" })).toBe("contractLocked");
     expect(scheduleSaveError({ code: "22023", message: "invalid payment schedule: percentages must total 100 (99.98)" })).toBe("paymentsSum");
+    expect(scheduleSaveError({ code: "22023", message: "invalid payment schedule: signing first" })).toBe("scheduleSigningFirst");
+    expect(scheduleSaveError({ code: "22023", message: "invalid payment schedule: stages out of order" })).toBe("scheduleStage");
     expect(scheduleSaveError({ code: "22023", message: "invalid payment schedule" })).toBe("scheduleInvalid");
     expect(scheduleSaveError({ code: "22023", message: "quote not issued" })).toBe("quoteNotIssued");
     expect(scheduleSaveError({ code: "22023", message: "a contract needs an issued quote" })).toBe("quoteNotIssued");

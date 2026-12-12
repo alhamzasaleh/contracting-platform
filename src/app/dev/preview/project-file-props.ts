@@ -56,6 +56,10 @@ export function sameProject(c: ContractDetail, p: ProjectDetail): ContractDetail
       ? { ...c.measurements, sheets: c.measurements.sheets.map((s) => ({ ...s, status: p.measure!.sheets.find((m) => m.number === s.number)?.status ?? s.status })).filter((s) => p.measure!.sheets.some((m) => m.number === s.number)) }
       : c.measurements,
     creditNotes: (c.creditNotes ?? []).filter((n) => (p.measure?.sheets ?? []).some((m) => n.label.includes(m.number))),
+    // a stage payment names a stage of THIS project (the contract sample is a paint job; the file's project is gypsum)
+    payments: c.payments.map((x) => ((x.due_event as string) === "stage" && !p.stages.some((s) => s.name === x.label)
+      ? { ...x, label: (p.stages.find((s) => s.payment_event === "board_closing") ?? p.stages[Math.floor(p.stages.length / 2)])?.name ?? x.label }
+      : x)),
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ceilStep, itemsApprovals, itemsClientView, isItemsView, paymentsOk, priceItems, type ItemsSelection } from "@/lib/items";
+import { ceilStep, itemsApprovals, itemsClientView, isItemsView, paymentOrderOk, paymentsOk, priceItems, type ItemsSelection } from "@/lib/items";
 
 /** The subcontractor's quote the owner sent (Lens Vision, Dec 2026): 5 lines, 5,550 before VAT. */
 const LINES: ItemsSelection["lines"] = [
@@ -78,6 +78,9 @@ describe("pricing items", () => {
     expect(paymentsOk([{ label: "كامل", percent: 100, event: "signing" }])).toBe(true);
     expect(paymentsOk([{ label: "", percent: 100, event: "signing" }])).toBe(false);
     expect(paymentsOk([])).toBe(false);
+    // in order (batch 10 review): approval → supply → handover; «أخرى» anywhere
+    expect(paymentOrderOk([{ label: "أ", percent: 50, event: "handover" }, { label: "ب", percent: 50, event: "signing" }])).toBe(false);
+    expect(paymentOrderOk([{ label: "أ", percent: 30, event: "signing" }, { label: "ب", percent: 20, event: "custom" }, { label: "ج", percent: 50, event: "handover" }])).toBe(true);
   });
 });
 

@@ -51,6 +51,9 @@ describe("automatic client messages", () => {
 
   it("a payment asked for → one message with what is left to pay", async () => {
     const id = (await asAdmin((q) => q<{ id: string }>("select id from public.contract_payments where contract_id = $1 and due_event = 'material_supply'", [contract]))).rows[0].id;
+    // payments are paid in order: the signing payment first (a later one isn't asked of the client before it)
+    const first = (await asAdmin((q) => q<{ id: string; amount: string }>("select id, amount from public.contract_payments where contract_id = $1 and seq = 1", [contract]))).rows[0];
+    await as({ userId: owner }, (q) => q("select public.record_client_payment($1, current_date, $2, 'cash', '')", [first.id, Number(first.amount)]));
     await as({ userId: owner }, (q) => q("select public.request_contract_payment($1)", [id]));
     const m = (await msgs()).filter((x) => x.kind === "payment_request");
     expect(m).toHaveLength(1);

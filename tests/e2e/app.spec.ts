@@ -268,6 +268,12 @@ test.describe("owner finance (design preview)", () => {
     await page.getByRole("button", { name: "تسجيل استلام" }).first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
+    // payments are recorded in order: one held back by an earlier payment says so, no button, no reminder (batch 10 review)
+    const waits = page.getByTestId("pay-waits");
+    await expect(waits).toHaveText("تُسجَّل بعد الدفعة 2");
+    const row = page.locator("li").filter({ has: waits });
+    await expect(row.getByRole("button", { name: "تسجيل استلام" })).toHaveCount(0);
+    await expect(row.getByRole("link", { name: "تذكير بالواتساب" })).toHaveCount(0);
     await page.getByRole("radio", { name: "الأرباح" }).click();
     await expect(page.getByText("التكلفة الفعلية").first()).toBeVisible();
   });

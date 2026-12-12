@@ -58,6 +58,19 @@ describe("stage payments: expected date and the database's order", () => {
     expect(expectedPaymentDate({ ...p, stageShare: 1 }, c, "2025-12-01")).toBe("2026-02-10");
   });
 
+  it("its place = its stage's place among the project's stages (not among the stage payments)", async () => {
+    const { stageShares } = await import("@/lib/finance");
+    const stages = ["تجهيز", "هيكل", "ألواح", "معجون", "تسليم"].map((name, i) => ({ contract_id: "c", seq: i + 1, name }));
+    const pays = [
+      { id: "a", contract_id: "c", label: "ألواح", due_event: "stage", kind: "schedule" },
+      { id: "b", contract_id: "c", label: "تسليم", due_event: "stage", kind: "schedule" },
+      { id: "x", contract_id: "c", label: "مرحلة اختفت", due_event: "stage", kind: "schedule" },
+      { id: "s", contract_id: "c", label: "الأولى", due_event: "signing", kind: "schedule" },
+    ];
+    const m = stageShares(pays, stages);
+    expect([m.get("a"), m.get("b"), m.has("x"), m.has("s")]).toEqual([0.6, 1, false, false]);
+  });
+
   it("the database's waits_for wins over the schedule's seq order", async () => {
     const { contractPaymentRows } = await import("@/lib/contracts");
     const { rows } = contractPaymentRows(

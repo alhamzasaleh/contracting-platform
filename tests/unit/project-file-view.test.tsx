@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ProjectFile } from "@/components/projects/project-file";
-import { contractSide, projectSide } from "@/app/dev/preview/project-file-props";
+import { contractSide, projectSide, sameProject } from "@/app/dev/preview/project-file-props";
 import { SAMPLE_CONTRACT, SAMPLE_CONTRACT_ACCEPTED } from "@/app/dev/preview/sample-contracts";
 import { SAMPLE_PROJECT } from "@/app/dev/preview/sample-projects";
 import { render } from "./helpers/render";
@@ -248,12 +248,12 @@ describe("project file, batch 6 contract", () => {
 
 describe("project file, batch 6 payment names", () => {
   it("every schedule payment reads «الدفعة n · when it's due»; «⋯» keeps the row's last column", () => {
-    const html = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
+    const html = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(sameProject(SAMPLE_CONTRACT_ACCEPTED, SAMPLE_PROJECT))} project={projectSide(SAMPLE_PROJECT)} />);
     const rowText = (seq: number) => { const i = html.indexOf(`data-testid="pay-row-${seq}"`); return html.slice(i, html.indexOf("</li>", i)).replace(/<[^>]+>/g, ""); };
     for (const seq of [1, 2, 3, 4]) expect(rowText(seq)).toContain(`الدفعة ${seq} · `);
     expect(rowText(1)).not.toContain("الدفعة الأولى");
     expect(rowText(3)).toContain("عند استلام مرحلة");
-    expect(rowText(3)).toContain("الوجه النهائي");
+    expect(rowText(3)).toContain("تركيب الألواح"); // a stage of the gypsum project the file shows
   });
 });
 
@@ -473,3 +473,13 @@ describe("batch 10 (Sara): a late additional work is named on «يحتاج إج�
     expect(note).not.toContain("الدفعة 9");
   });
 });
+
+describe("batch 10 review: a stage payment whose stage left the project", () => {
+  it("says so on its line and is asked for by hand", () => {
+    const pays = SAMPLE_CONTRACT_ACCEPTED.payments.map((p, i) => (i === 2 ? { ...p, due_event: "stage" as const, label: "مرحلة حُذفت", status: "pending", stage_missing: true, requestable: true } : p));
+    const html = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide({ ...SAMPLE_CONTRACT_ACCEPTED, payments: pays })} project={projectSide(SAMPLE_PROJECT)} />);
+    expect(html).toContain('data-testid="pay-stage-missing"');
+    expect(html).toContain("ما عادت في المشروع");
+  });
+});
+

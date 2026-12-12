@@ -91,6 +91,7 @@ export async function confirmStagePortal(input: unknown): Promise<ActionResult> 
   if (error) {
     console.error("[portal] confirm failed", { code: error.code });
     if (error.message?.includes("measurement pending")) return { ok: false, error: "measurePending" };
+    if (error.message?.includes("earlier stage open")) return { ok: false, error: "stageEarlierFirst" };
     return { ok: false, error: error.message?.includes("signature") ? "signatureRequired" : "error" };
   }
   if (data) after(runBackground);

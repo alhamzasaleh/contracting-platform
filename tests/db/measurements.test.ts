@@ -55,6 +55,11 @@ const payments = (contract: string) =>
   asAdmin(async (q) => (await q<{ seq: number; amount: string; status: string; kind: string; due_event: string; measure_adjust: string; paid_amount: string | null }>("select seq, amount, status, kind, due_event, measure_adjust, paid_amount from public.contract_payments where contract_id = $1 order by seq", [contract])).rows
     .map((p) => ({ seq: p.seq, amount: Number(p.amount), status: p.status, kind: p.kind, due: p.due_event, adjust: Number(p.measure_adjust), paid: p.paid_amount == null ? null : Number(p.paid_amount) })));
 const handOver = async (c: Made) => {
+  // stages are received in order: the work stage first
+  await asAdmin(async (q) => {
+    await q("set local session_replication_role = replica");
+    await q("update public.project_stages set status = 'confirmed', progress = 100, confirmed_at = now() where contract_id = $1 and not is_final", [c.id]);
+  });
   await asAdmin((q) => q("update public.project_stages set status = 'awaiting_client' where id = $1", [c.final]));
   return as("service_role", (q) => q("select public.portal_confirm_stage($1,$2,$3,'محمد',$4,'1.1.1.1','x')", [c.number, c.token, c.final, SIG]));
 };

@@ -132,7 +132,8 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-center">
-                  {p.status === "requested" && p.outstanding > 0 && (
+                  {/* never ask the client for a payment held back by an earlier one (it is asked for once that is paid) */}
+                  {p.status === "requested" && p.outstanding > 0 && !p.waitsFor && (
                     <WhatsAppButton
                       phone={p.client_phone}
                       label={tw("btnRemind")}
@@ -148,8 +149,9 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                       <Send /> {t("requestPayment")}
                     </Button>
                   )}
+                  {/* recorded in order: one held back by an earlier payment has no button; «تُسجَّل بعد …» once asked for (as on the project file) */}
                   {f.canManage && p.outstanding > 0 && (p.waitsFor ? (
-                    <span className="text-[12px] text-muted-foreground" data-testid="pay-waits">{t("waitsForPayment", { n: p.waitsFor })}</span>
+                    p.status === "requested" ? <span className="text-[12px] text-muted-foreground" data-testid="pay-waits">{t("waitsForPayment", { n: p.waitsFor })}</span> : null
                   ) : (
                     <Button size="sm" onClick={() => setPaying(p)}>
                       <Banknote /> {t("recordPayment")}

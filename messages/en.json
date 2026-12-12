@@ -1052,7 +1052,8 @@
     "paymentEarlierUnpaid": "Record the earlier payments first; payments are recorded in order",
     "paymentEarlierNotRequested": "Request the earlier payments first; payments are requested in order",
     "stageEarlierOpen": "Hand over the earlier stages first; stages are handed over in order",
-    "scheduleStage": "Link each payment to one of the service's stages, in the stages' order"
+    "scheduleStage": "Link each payment to one of the service's stages, in the stages' order",
+    "scheduleSigningFirst": "The signing payment comes first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2387,7 +2388,7 @@
     "event_stage": "Stage received",
     "whenStage": "On receiving «{stage}»",
     "stageGone": "A stage no longer in the service",
-    "unknownStage": "Pick one of the service's stages"
+    "payStageMissing": "Its stage is no longer on the project: ask for it by hand"
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2565,7 +2566,9 @@
     "quoteAcceptHintItems": "Your acceptance signs a supply-and-install contract on the same items; we then start preparing.",
     "introOrder": "Quote and contract for {service}",
     "orderPdf": "Download the contract (PDF)",
-    "totalOrder": "Contract value"
+    "totalOrder": "Contract value",
+    "stageConfirmFirst": "Confirm receiving “{stage}” first, then you can confirm this stage.",
+    "errStageEarlierFirst": "An earlier stage isn't confirmed yet. Confirm it first."
   },
   "schedule": {
     "view": "View",
@@ -4884,6 +4887,7 @@
     "lineProfit": "Margin",
     "warrantyZeroHint": "0 = no warranty — it isn't mentioned in the quote or on the client page.",
     "paySumOk": "Total {n}%",
-    "payZero": "This payment is 0 %"
+    "payZero": "This payment is 0 %",
+    "problem_paymentOrder": "Put the payments in the order they fall due: approval, supply, then handover"
   }
 }

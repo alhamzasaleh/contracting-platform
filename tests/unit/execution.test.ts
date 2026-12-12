@@ -33,7 +33,7 @@ describe("execution helpers", () => {
   });
 });
 
-import { stageWaitsFor } from "@/lib/execution";
+import { clientConfirmsAfter, stageWaitsFor } from "@/lib/execution";
 describe("stages are handed over in order (owner, Dec 2026)", () => {
   const S = (seq: number, status: string) => ({ id: `s${seq}`, seq, name: `مرحلة ${seq}`, status, progress: status === "pending" ? 0 : 100 });
   it("names the first earlier stage still with us; none when every earlier one was sent or received", () => {
@@ -42,5 +42,14 @@ describe("stages are handed over in order (owner, Dec 2026)", () => {
     expect(stageWaitsFor(st, st[1])).toBeNull();
     const sent = [S(1, "awaiting_client"), S(2, "confirmed"), S(3, "in_progress")];
     expect(stageWaitsFor(sent, sent[2])).toBeNull();
+  });
+});
+
+describe("the client receives stages in order (batch 10 review)", () => {
+  const S = (seq: number, status: string) => ({ id: `s${seq}`, seq, name: `مرحلة ${seq}`, status });
+  it("he confirms a stage once every earlier one is received; else the page names the one to confirm first", () => {
+    const st = [S(1, "confirmed"), S(2, "awaiting_client"), S(3, "awaiting_client")];
+    expect(clientConfirmsAfter(st, st[1])).toBeNull();
+    expect(clientConfirmsAfter(st, st[2])?.name).toBe("مرحلة 2");
   });
 });

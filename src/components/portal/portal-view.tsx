@@ -27,7 +27,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { shrinkImage } from "@/lib/client/image";
 import { hasWarranty, lastValidDay } from "@/lib/contracts";
-import { deemedAt, portalStep, stagePeriod } from "@/lib/execution";
+import { clientConfirmsAfter, deemedAt, portalStep, stagePeriod } from "@/lib/execution";
 import { PortalMeasurements } from "@/components/portal/measurements";
 import { portalHeadline } from "@/lib/contracts";
 import type { PortalData, PortalNote, PortalOption, PortalStage } from "@/lib/portal";
@@ -477,7 +477,9 @@ function WorkProgress({ warranty = true, stages, notes = [], acceptedAt, clientN
               </p>
             )}
             {deemedAt(s, notes) && <p className="text-[12px] text-muted-foreground">{t(readOnly ? "stageDeemedAtView" : "stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes)!) })}</p>}
-            {s.status === "awaiting_client" && !readOnly && <ConfirmStage warranty={warranty} stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />}
+            {s.status === "awaiting_client" && !readOnly && (clientConfirmsAfter(stages, s)
+              ? <p className="text-[13px] text-muted-foreground" data-testid="confirm-first">{t("stageConfirmFirst", { stage: clientConfirmsAfter(stages, s)!.name })}</p>
+              : <ConfirmStage warranty={warranty} stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />)}
           </li>
         ))}
       </ol>
@@ -516,7 +518,7 @@ function ConfirmStage({ warranty = true, stage, clientName, number, token, onCon
             else if (r.error === "stageAlready") {
               setError(t("stageAlready"));
               router.refresh();
-            } else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "measurePending" ? tms("portalPending") : t("errGeneric")));
+            } else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "measurePending" ? tms("portalPending") : r.error === "stageEarlierFirst" ? t("errStageEarlierFirst") : t("errGeneric")));
           })
         }
       >

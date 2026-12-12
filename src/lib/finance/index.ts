@@ -197,3 +197,23 @@ export function projectHref(number: string, links: { contracts: boolean; project
 export function supplierOwed(rows: readonly { number: string; total: number; status: string; recorded_at?: string | null }[]): { label: string; amount: number }[] {
   return rows.filter((p) => p.status === "recorded").map((p) => ({ label: p.number, amount: Math.round(Number(p.total) * 100) / 100 }));
 }
+
+/**
+ * A stage payment is expected as far into the project as its stage: its place among the project's stages
+ * (the last stage = the delivery day). A payment whose stage isn't on the project has no place (middle).
+ */
+export function stageShares(
+  payments: readonly { id: string; contract_id: string; label: string; due_event: string | null; kind?: string | null }[],
+  stages: readonly { contract_id: string; seq: number; name: string }[],
+): Map<string, number> {
+  const byContract = new Map<string, string[]>();
+  for (const s of [...stages].sort((a, b) => a.seq - b.seq)) byContract.set(s.contract_id, [...(byContract.get(s.contract_id) ?? []), s.name]);
+  const out = new Map<string, number>();
+  for (const p of payments) {
+    if (p.due_event !== "stage" || (p.kind ?? "schedule") !== "schedule") continue;
+    const list = byContract.get(p.contract_id) ?? [];
+    const i = list.indexOf(p.label);
+    if (i >= 0) out.set(p.id, (i + 1) / list.length);
+  }
+  return out;
+}

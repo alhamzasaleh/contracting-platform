@@ -101,9 +101,10 @@ export function ContractEditor({
   const [warranty, setWarranty] = React.useState(draft.contract?.warranty_months ?? draft.defaultWarranty);
   const [notes, setNotes] = React.useState(draft.contract?.notes ?? "");
   // each payment falls due on signing or on one of the service's stages (owner, Dec 2026)
+  // a saved schedule opens in the order the database keeps (signing first, stages in their order)
   const [rows, setRowsRaw] = React.useState<Row[]>(() =>
     draft.payments.length
-      ? draft.payments
+      ? orderStageRows(draft.payments, draft.stages)
       : defaultStageSchedule(draft.stages).map((r) => ({ ...r, percent: null, label: r.due_event === "signing" ? t("event_signing") : r.label })),
   );
   // stage payments stay in the stages' order (the database refuses another)
@@ -925,6 +926,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
                   {money && p.paid > 0 && p.left > 0 && <span>{t("paymentPartial", { paid: fmt.money(p.paid), left: fmt.money(p.left) })}</span>}
                   {/* asked for, but an earlier payment is still unpaid: recorded after it (owner, Dec 2026) */}
                   {finance && p.waitsFor && p.status === "requested" ? <span data-testid="pay-waits">{tf("waitsForPayment", { n: p.waitsFor })}</span> : null}
+                  {p.stage_missing ? <span className="text-warning" data-testid="pay-stage-missing">{t("payStageMissing")}</span> : null}
                 </span>
               </span>
               <span className="flex items-center gap-1.5">
@@ -999,7 +1001,8 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
     // only what was asked for, and only what is left of it
     ...detail.payments
       .map((p) => ({ p, left: remainingAmount(p.amount, p.paid_amount) }))
-      .filter(({ p, left }) => p.status === "requested" && left > 0)
+      // a payment held back by an earlier one isn't asked of the client yet (batch 10 review)
+      .filter(({ p, left }) => p.status === "requested" && left > 0 && !p.waits_for)
       .map(({ p, left }) => {
         // the payment with when it falls due, as the contract says it
         const label = p.kind === "measurement" ? p.label : dueOf(p).line;
