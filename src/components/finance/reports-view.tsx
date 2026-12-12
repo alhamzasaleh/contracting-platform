@@ -73,7 +73,10 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
   const tw = useTranslations("wa");
   const dueOf = usePaymentDue();
   // the payment with when it falls due, as in the contract (settlement / additional-work rows keep their name)
-  const lineOf = (p: PaymentRow) => (p.kind === "measurement" ? p.label : dueOf(p).line);
+  // every schedule payment carries «الدفعة n», so «تُسجَّل بعد الدفعة n» finds its number on the screen (Sara, Dec 2026)
+  const tc = useTranslations("contract");
+  const lineOf = (p: PaymentRow) =>
+    p.kind === "measurement" ? p.label : p.due_event === "stage" || !p.seq || p.id.startsWith("ad:") || !p.due_event ? dueOf(p).line : `${tc("paymentN", { n: p.seq })} · ${dueOf(p).line}`;
   const { fmt } = useFormatter();
   const [paying, setPaying] = React.useState<PaymentRow | null>(null);
   const { run, pending } = useActionRunner();
@@ -153,7 +156,8 @@ function Collections({ f, actions, proofs, hasBank, base }: { f: OwnerFinance; a
                   {f.canManage && p.outstanding > 0 && (p.waitsFor ? (
                     p.status === "requested" ? <span className="text-[12px] text-muted-foreground" data-testid="pay-waits">{t("waitsForPayment", { n: p.waitsFor })}</span> : null
                   ) : (
-                    <Button size="sm" onClick={() => setPaying(p)}>
+                    // clay only for money asked for; an early payment stays quiet (Sara, Dec 2026)
+                    <Button size="sm" variant={p.status === "requested" ? "primary" : "secondary"} onClick={() => setPaying(p)}>
                       <Banknote /> {t("recordPayment")}
                     </Button>
                   ))}

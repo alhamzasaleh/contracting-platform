@@ -119,7 +119,8 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
     })),
     notes: [{ id: "n1", body: "نبي فتحة التكييف في المجلس أكبر شوي لو سمحتوا.", photos: [], status: "resolved", reply: "أكيد، تم توسيعها اليوم.", stage_id: "s3", created_at: "2026-11-22T16:00:00Z" }],
   },
-  measurements: [...SAMPLE_MEASUREMENTS, { ...SAMPLE_MEASUREMENTS[0], id: "ms0", number: "MS-2026-000", lines: [line("partitions", 40, 39, 95)], diff_subtotal: -95, diff_vat: -14.25, diff_total: -109.25, credit_amount: 109.25 }].map((m): PortalMeasurement => ({ ...m, photos: m.photos.map((p) => p.url!) })),
+  // the client sees sheets with an increase only (owner, Dec 2026); the credit note below is from a sheet signed before
+  measurements: SAMPLE_MEASUREMENTS.map((m): PortalMeasurement => ({ ...m, photos: m.photos.map((p) => p.url!) })),
   // the ceilings sheet added a settlement payment, requested with the final handover
   // the materials payment is asked for; 2,000 of it already received (the bank card shows what is left)
   payments: [...SAMPLE_PORTAL.payments.map((p) => (p.seq === 2 ? { ...p, status: "requested" } : p)), { seq: SAMPLE_PORTAL.payments.length + 1, label: "تسوية الأمتار", percent: 0, amount: 517.5, due_event: "handover", status: "pending", kind: "measurement", adjust: 0 }],

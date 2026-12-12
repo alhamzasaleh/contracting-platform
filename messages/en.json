@@ -2230,7 +2230,7 @@
     "payment": "Payment",
     "percent": "Percent",
     "amount": "Amount",
-    "when": "Due",
+    "when": "When",
     "sum": "Total {n}%",
     "sumMust100": "Percentages must add up to 100%",
     "remaining": "Remaining {n}%",
@@ -2388,7 +2388,10 @@
     "event_stage": "Stage received",
     "whenStage": "On receiving «{stage}»",
     "stageGone": "A stage no longer in the service",
-    "payStageMissing": "Its stage is no longer on the project: ask for it by hand"
+    "payStageMissing": "Its stage is no longer on the project: ask for it by hand",
+    "payStageName": "Payment {n} · {stage}",
+    "payOrderNote": "Payments follow the order of the stages.",
+    "lastStageNoPayment": "No payment is on the last stage «{stage}» — the final handover has no payment."
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -3330,7 +3333,7 @@
     "vatAmountInvalid": "Enter the amount recovered (0 if nothing came back).",
     "vatZeroConfirm": "The amount is 0: the quarter closes with nothing recovered. Press again to confirm.",
     "move_vat_refund": "Purchase VAT recovered",
-    "waitsForPayment": "Recorded after payment {n}"
+    "waitsForPayment": "Can be recorded after payment {n}"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",

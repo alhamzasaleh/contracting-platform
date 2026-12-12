@@ -1182,7 +1182,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                   />
                 )}
               </div>
-              <p className="text-[12px] text-muted-foreground">
+              {/* held back by an earlier stage: «تُسلَّم بعد …» says it, no handover hint (Sara, Dec 2026) */}
+              {!(visible && progress === 100 && waitsFor) && <p className="text-[12px] text-muted-foreground">
                 {!visible
                   ? t("internalHint")
                   : progress < 100 && !sentToClient
@@ -1190,7 +1191,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                     : s.is_final
                       ? t(data.contract.warranty_months > 0 ? "finalHint" : "finalHintNoWarranty")
                       : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}
-              </p>
+              </p>}
               {s.is_final && progress === 100 && <FinalMeasureWarning data={data} />}
             </div>
           )}

@@ -152,7 +152,8 @@ export function ContractEditor({
   };
 
   return (
-    <div className="grid gap-6 min-[1150px]:grid-cols-[minmax(0,1fr)_340px]">
+    // data-editor: the floating assistant steps aside on phones / iPad (Sara, Dec 2026)
+    <div className="grid gap-6 min-[1150px]:grid-cols-[minmax(0,1fr)_340px]" data-editor>
       <div className="grid content-start gap-5">
         <section className="@container grid gap-4 rounded-3xl border border-border bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -209,27 +210,28 @@ export function ContractEditor({
           <ul className="grid gap-2">
             {rows.map((r, i) => (
               // narrow card: the payment's name (delete at the end of its label), then "when" + %; wide card: all in one row
-              <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,6.5rem)] items-end gap-2 rounded-2xl bg-surface-sunken/50 p-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_6.5rem]">
+              <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,6.5rem)] items-end gap-2 rounded-2xl bg-surface-sunken/50 p-3 @2xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_6.5rem]">
                 {/* a stage payment is named by its stage; signing (and an older contract's own events) keep a name */}
                 <Field
                   id={`pl-${i}`}
                   label={t("payment")}
                   className="col-span-2 @2xl:col-span-1"
                   action={
-                    <Button variant="ghost" size="icon-sm" aria-label={t("removePayment")} onClick={() => setRows((x) => x.filter((_, j) => j !== i))} disabled={rows.length === 1}>
+                    <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("removePayment")} onClick={() => setRows((x) => x.filter((_, j) => j !== i))} disabled={rows.length === 1}>
                       <Trash2 />
                     </Button>
                   }
                 >
                   {r.due_event === "stage" ? (
-                    <p className="flex min-h-10 items-center text-[14px] font-medium" data-testid="pay-stage-name">{tinv("itemPaymentNo", { n: i + 1 })}</p>
+                    <p className="flex min-h-10 items-center text-[14px] font-medium" data-testid="pay-stage-name">{t("payStageName", { n: i + 1, stage: iso(r.label) })}</p>
                   ) : (
                     <Input value={r.label} onChange={(e) => setRow(i, { label: e.target.value })} />
                   )}
                 </Field>
                 <Field id={`pe-${i}`} label={t("when")} className="col-span-2 @2xl:col-span-1">
                   <NativeSelect value={whenOf(r)} onChange={(e) => setWhen(i, e.target.value)} data-testid="pay-when">
-                    <option value="signing">{t("due_signing")}</option>
+                    {/* one payment on signing (Sara, Dec 2026) */}
+                    <option value="signing" disabled={rows.some((x, j) => j !== i && x.due_event === "signing")}>{t("due_signing")}</option>
                     {draft.stages.map((s) => (
                       <option key={s.name} value={`stage:${s.name}`} disabled={rows.some((x, j) => j !== i && x.due_event === "stage" && x.label === s.name)}>
                         {t("whenStage", { stage: iso(s.name) })}
@@ -261,7 +263,16 @@ export function ContractEditor({
               </>
             )}
           </div>
-          {warn?.warn && (
+          {draft.stages.length > 1 && <p className="text-[12px] text-muted-foreground">{t("payOrderNote")}</p>}
+          {/* warn, don't block: the final handover with no payment on it */}
+          {draft.stages.length > 0 && !rows.some((x) => x.due_event === "stage" && x.label === draft.stages[draft.stages.length - 1].name) && (
+            <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]" data-testid="last-stage-no-payment">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              {t("lastStageNoPayment", { stage: iso(draft.stages[draft.stages.length - 1].name) })}
+            </p>
+          )}
+          {/* only once the first payment has a percentage (Sara, Dec 2026) */}
+          {warn?.warn && rows[0]?.percent != null && (
             <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               {t("warn75", { coverage: fmt.number(warn.coverage, 0), materials: fmt.money(draft.materialCost ?? 0) })}

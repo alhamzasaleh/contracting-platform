@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { Fold } from "@/components/ui/fold";
 import { Camera, Check, FileText, Pencil, Ruler, Send, Wallet, X } from "lucide-react";
 import Link from "next/link";
@@ -47,16 +48,17 @@ export function MeasurementTable({ m }: { m: Pick<Measurement, "lines" | "diff_s
   const signed = (v: number, money = false) => (money ? fmt.signedMoney(v) : fmt.signedNumber(v, 2));
   return (
     <div className="grid gap-2">
-      {/* scrolls sideways on a phone; on paper it sits inside the page (no negative margin) */}
-      <div className="-mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
-        <table className="w-full min-w-[480px] text-[13px] print:min-w-0">
+      {/* a narrow box (phone dialog) keeps four columns: the item, agreed, actual and the value (Sara, Dec 2026);
+          on paper it sits inside the page (no negative margin) */}
+      <div className="@container -mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
+        <table className="w-full text-[13px] @[30rem]:min-w-[480px] print:min-w-0">
           <thead className="text-muted-foreground">
             <tr className="border-b border-border text-start">
               <th className="py-1.5 text-start font-normal">{t("workType")}</th>
               <th className="py-1.5 text-end font-normal">{t("agreed")}</th>
               <th className="py-1.5 text-end font-normal">{t("measured")}</th>
-              <th className="py-1.5 text-end font-normal">{t("diffArea")}</th>
-              <th className="py-1.5 text-end font-normal">{t("pricePerM2")}</th>
+              <th className="hidden py-1.5 text-end font-normal @[30rem]:table-cell print:table-cell">{t("diffArea")}</th>
+              <th className="hidden py-1.5 text-end font-normal @[30rem]:table-cell print:table-cell">{t("pricePerM2")}</th>
               <th className="py-1.5 text-end font-normal">{t("diffAmount")}</th>
             </tr>
           </thead>
@@ -66,8 +68,9 @@ export function MeasurementTable({ m }: { m: Pick<Measurement, "lines" | "diff_s
                 <td className="py-1.5 font-sans font-bold">{name(l.work_type)}</td>
                 <td className="py-1.5 text-end">{fmt.number(l.agreed_area, 2)}</td>
                 <td className="py-1.5 text-end font-bold">{fmt.number(l.measured_area, 2)}</td>
-                <td className={l.diff_area < 0 ? "py-1.5 text-end text-danger" : "py-1.5 text-end"}>{signed(l.diff_area)}</td>
-                <td className="py-1.5 text-end">{fmt.money(l.price_per_m2)}</td>
+                {/* red only when it costs the client less (sheets signed before Dec 2026); fewer m² now cost nothing */}
+                <td className={cn("hidden py-1.5 text-end @[30rem]:table-cell print:table-cell", l.diff_amount < 0 && "text-danger")}>{signed(l.diff_area)}</td>
+                <td className="hidden py-1.5 text-end @[30rem]:table-cell print:table-cell">{fmt.money(l.price_per_m2)}</td>
                 <td className="py-1.5 text-end">{signed(l.diff_amount, true)}</td>
               </tr>
             ))}
