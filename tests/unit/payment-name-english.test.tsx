@@ -8,6 +8,7 @@ import { PortalBank } from "@/components/portal/portal-bank";
 import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { isArabicOrdinal } from "@/lib/contracts";
 import { usePaymentDue } from "@/components/contracts/contract-terms";
+import { usePaymentName } from "@/components/portal/portal-bank";
 
 /** Payment names on an English page (Dec 2026): no Arabic the page itself composed. */
 const page = (locale: "ar" | "en", node: React.ReactNode) =>
@@ -61,5 +62,18 @@ describe("payment names in the page's language", () => {
     const html = page("en", <Due />);
     expect(html).not.toContain("Payment");
     expect(html).not.toContain("الثانية");
+  });
+  it("says the account changed when today's differs from the signed contract's (Sara, Dec 2026)", () => {
+    const due = [{ label: "x", amount: 100, kind: "schedule" as const, target: "p2", seq: 2, due_event: "material_supply", name: "الثانية" }];
+    expect(page("ar", <PortalBank org={BANK} due={due} contractIban="SA03 8000 0000 6080 1016 7519" />)).not.toContain(ar.portal.bankChanged);
+    expect(page("ar", <PortalBank org={BANK} due={due} contractIban="SA9210000001400039096906" />)).toContain(ar.portal.bankChanged);
+  });
+  it("receipts are named from their payment's parts in the page's language", () => {
+    function R({ r }: { r: Parameters<ReturnType<typeof usePaymentName>>[0] }) {
+      return <p>{usePaymentName()(r)}</p>;
+    }
+    expect(page("en", <R r={{ kind: "schedule", seq: 2, due_event: "material_supply", name: "الثانية", label: "الدفعة 2 · عند توريد المواد" }} />)).toBe("<p>Payment 2 · On delivery of materials to the site</p>");
+    expect(page("en", <R r={{ kind: "measurement", seq: 5, due_event: "handover", name: "تسوية الأمتار", label: "تسوية الأمتار" }} />)).toBe(`<p>${en.measure.settlementLabel}</p>`);
+    expect(page("en", <R r={{ kind: "addendum", title: "دهان باب المدخل", label: "ملحق" }} />)).toBe("<p>Additional works · دهان باب المدخل</p>");
   });
 });

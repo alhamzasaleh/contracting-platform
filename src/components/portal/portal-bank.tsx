@@ -28,13 +28,16 @@ export type BankDue = {
 };
 
 /** A payment's line in the page's language: «Payment 2 · On receipt of stage …»; additional works keep their title. */
-function usePaymentName(service?: string | null) {
+/** «الدفعة n · when» / «Payment n · …» in the page's language, from a payment's parts (transfer card, receipts). */
+export function usePaymentName(service?: string | null) {
   const tm = useTranslations("measure");
   const tc = useTranslations("contract");
+  const tp = useTranslations("portal");
   const due = usePaymentDue(service);
-  return (d: { label?: string | null; kind?: string | null; seq?: number | null; due_event?: string | null; name?: string | null }) => {
+  return (d: { label?: string | null; kind?: string | null; seq?: number | null; due_event?: string | null; name?: string | null; title?: string | null }) => {
     if (d.kind === "measurement") return tm("settlementLabel");
-    if (d.kind === "addendum" || d.seq == null || !d.due_event) return d.label ?? "";
+    if (d.kind === "addendum") return d.title ? tp("receiptAddendum", { title: d.title }) : (d.label ?? "");
+    if (d.seq == null || !d.due_event) return d.label ?? "";
     const x = due({ label: d.name ?? "", due_event: d.due_event, seq: d.seq });
     const named = x.name && !isArabicOrdinal(x.name) && x.name !== tc("paymentN", { n: d.seq }) ? x.name : null;
     return [tc("paymentN", { n: d.seq }), named, x.dueText ?? x.text].filter(Boolean).join(" · ");
@@ -53,7 +56,7 @@ export type TransferActions = {
  * copy button and a line against fraud (only this account counts). Below it the client uploads the
  * bank's receipt once he transferred — finance checks the bank, then records it (never automatic).
  */
-export function PortalBank({ org, due, proofs = [], number, token, transfer, service }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions; /** «items» = an order: its own payment moments */ service?: string | null }) {
+export function PortalBank({ org, due, proofs = [], number, token, transfer, service, contractIban }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions; /** «items» = an order: its own payment moments */ service?: string | null; /** the account in the signed contract: said when today's differs */ contractIban?: string | null }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const name = usePaymentName(service);
@@ -115,6 +118,10 @@ export function PortalBank({ org, due, proofs = [], number, token, transfer, ser
           </dd>
         </div>
       </dl>
+      {/* the signed contract keeps the account it was sent with: say plainly which one counts now (Sara, Dec 2026) */}
+      {contractIban && org.bank_iban && contractIban.replace(/\s/g, "") !== org.bank_iban.replace(/\s/g, "") && (
+        <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px] font-semibold" data-testid="bank-changed">{t("bankChanged")}</p>
+      )}
       <p className="text-[13px] text-muted-foreground">{t("bankWarning")}</p>
       {due.some((d) => d.target) && number && token && <TransferUpload key={due.map((d) => `${d.target}:${d.amount}`).join("|")} due={due.filter((d) => d.target)} label={label} number={number} token={token} actions={transfer} />}
       {proofs.length > 0 && <ProofList proofs={proofs} due={due} label={label} />}

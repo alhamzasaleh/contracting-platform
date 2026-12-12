@@ -2614,7 +2614,10 @@
     "now_withClient": "The «{stage}» stage is with the client for receipt",
     "now_choose": "The contract offers options: choose yours, then sign",
     "now_go_choose": "Choose an option",
-    "now_more": "{count, plural, one {and one more thing waits for your reply} other {and # more things wait for your reply}}"
+    "now_more": "{count, plural, one {and one more thing waits for your reply} other {and # more things wait for your reply}}",
+    "bankChanged": "Our bank account changed after the contract was signed. This is the account to transfer to now.",
+    "receiptAddendum": "Additional works · {title}",
+    "handedOn": "Handed over"
   },
   "schedule": {
     "view": "View",

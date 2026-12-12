@@ -12,3 +12,8 @@ export type CreditNoteDoc = {
 };
 
 export const CREDIT_NOTE_RE = /^CN-\d{4}-\d{3,6}$/;
+
+/** A credit note's description in the page's language: the database writes «MS-… — تسوية الأمتار». */
+export function creditNoteLabel(description: string, settlement: string): string {
+  return description.replace(/\s*(?:—|·)\s*تسوية الأمتار$/, ` · ${settlement}`).replaceAll(" — ", " · ");
+}

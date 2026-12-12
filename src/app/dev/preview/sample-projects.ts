@@ -130,17 +130,18 @@ const leftOn2 = r2(P[1].amount - 2000);
 
 export const SAMPLE_PORTAL_WORK: PortalData = {
   ...SAMPLE_PORTAL,
-  contract: { ...SAMPLE_PORTAL.contract, status: "accepted", accepted_at: "2026-11-19T10:00:00Z", accepted_name: "أبو محمد" },
+  contract: { ...SAMPLE_PORTAL.contract, status: "accepted", accepted_at: "2026-11-23T10:00:00Z", accepted_name: "أبو محمد" },
   warranty: null,
   invoiceDocs: [
-    { id: "iv1", number: "INV-2026-001", kind: "simple", issue_date: "2026-11-19", due_date: "2026-11-19", description: "الدفعة الأولى", payment: { seq: 1, count: P.length, label: P[0].label, due_event: "signing", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: P[0].amount, vat_percent: 0, vat: 0, total: P[0].amount, paid: P[0].amount, official: "p1", has_official: false },
+    { id: "iv1", number: "INV-2026-001", kind: "simple", issue_date: "2026-11-23", due_date: "2026-11-23", description: "الدفعة الأولى", payment: { seq: 1, count: P.length, label: P[0].label, due_event: "signing", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: P[0].amount, vat_percent: 0, vat: 0, total: P[0].amount, paid: P[0].amount, official: "p1", has_official: false },
     { id: "iva", number: "INV-2026-003", kind: "simple", issue_date: "2026-12-03", due_date: "2026-12-03", description: "AD-2026-002 · دهان باب المدخل الخارجي", payment: null, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: 650, vat_percent: 0, vat: 0, total: 650, paid: 650, official: "AD-2026-002", has_official: false },
     { id: "iv2", number: "INV-2026-002", kind: "simple", issue_date: "2026-12-03", due_date: "2026-12-03", description: P[1].label, payment: { seq: 2, count: P.length, label: P[1].label, due_event: "material_supply", kind: "schedule" }, seller: { name: "مؤسسة لاست كوت" }, buyer: { name: "أبو محمد" }, subtotal: P[1].amount, vat_percent: 0, vat: 0, total: P[1].amount, paid: 2000, official: "p2", has_official: false },
   ],
   receipts: [
-    { number: "RV-2026-007", label: "الدفعة 1 · عند توقيع العقد", amount: P[0].amount, paid_on: "2026-11-19", method: "transfer", reference: "FT2632400", created_at: "2026-11-19T12:00:00Z" },
-    { number: "RV-2026-008", label: "ملحق الأعمال الإضافية «دهان باب المدخل الخارجي»", amount: 650, paid_on: "2026-12-03", method: "cash", reference: null, created_at: "2026-12-03T13:00:00Z" },
-    { number: "RV-2026-009", label: "الدفعة 2 · بعد توريد المواد", amount: 2000, paid_on: "2026-12-05", method: "cash", reference: null, created_at: "2026-12-05T12:00:00Z" },
+    // labels as the database writes them (private.payment_label); the page names them from their parts
+    { number: "RV-2026-007", label: "الدفعة 1 · عند توقيع العقد", amount: P[0].amount, paid_on: "2026-11-23", method: "transfer", reference: "FT2632400", created_at: "2026-11-23T12:00:00Z", kind: "schedule", seq: 1, due_event: "signing", name: P[0].label },
+    { number: "RV-2026-008", label: "ملحق الأعمال الإضافية «دهان باب المدخل الخارجي»", amount: 650, paid_on: "2026-12-03", method: "cash", reference: null, created_at: "2026-12-03T13:00:00Z", kind: "addendum", title: "دهان باب المدخل الخارجي" },
+    { number: "RV-2026-009", label: "الدفعة 2 · عند توريد المواد إلى الموقع", amount: 2000, paid_on: "2026-12-05", method: "cash", reference: null, created_at: "2026-12-05T12:00:00Z", kind: "schedule", seq: 2, due_event: "material_supply", name: P[1].label },
   ],
   execution: {
     stages: PAINT_STAGES,
@@ -156,7 +157,7 @@ export const SAMPLE_PORTAL_WORK: PortalData = {
   // a receipt finance couldn't find in the bank (the client sees why), and the signing one confirmed
   transferProofs: [
     { target: "p2", amount: leftOn2, date: "2026-12-06", reference: "FT2633100", status: "rejected", reason: "المبلغ ما وصل الحساب لحد الآن، تأكد من رقم الآيبان وأرسل الإيصال مرة ثانية", created_at: "2026-12-06T09:00:00Z", kind: "schedule", seq: 2, due_event: "material_supply", name: P[1].label },
-    { target: "p1", amount: P[0].amount, date: "2026-11-19", reference: "FT2632400", status: "confirmed", reason: null, created_at: "2026-11-19T08:00:00Z", kind: "schedule", seq: 1, due_event: "signing", name: P[0].label },
+    { target: "p1", amount: P[0].amount, date: "2026-11-23", reference: "FT2632400", status: "confirmed", reason: null, created_at: "2026-11-23T08:00:00Z", kind: "schedule", seq: 1, due_event: "signing", name: P[0].label },
   ],
   creditNotes: [],
   addenda: [
@@ -176,7 +177,7 @@ export const SAMPLE_PORTAL_HANDED: PortalData = {
   // handed over: the page stays open to the warranty's end (+ 1 day, Riyadh midnight)
   expires_at: "2027-06-10T21:00:00Z",
   execution: {
-    stages: PAINT_STAGES.map((st) => ({ ...st, status: "confirmed" as const, progress: 100, report: st.report ?? "اكتملت المرحلة.", sent_at: st.sent_at ?? "2026-12-09T10:00:00Z", confirmed_at: st.confirmed_at ?? (st.is_final ? "2026-12-10T15:00:00Z" : "2026-12-09T16:00:00Z"), confirmed_name: "أبو محمد" })),
+    stages: PAINT_STAGES.map((st) => ({ ...st, status: "confirmed" as const, progress: 100, report: st.seq === 5 ? "اكتمل الوجه الأول في جميع الغرف." : (st.report ?? "اكتملت المرحلة."), sent_at: st.sent_at ?? "2026-12-09T10:00:00Z", confirmed_at: st.confirmed_at ?? (st.is_final ? "2026-12-10T15:00:00Z" : "2026-12-09T16:00:00Z"), confirmed_name: "أبو محمد" })),
     notes: SAMPLE_PORTAL_WORK.execution!.notes,
   },
   warranty: {
@@ -203,10 +204,10 @@ export const SAMPLE_PORTAL_HANDED: PortalData = {
   ],
   receipts: [
     ...SAMPLE_PORTAL_WORK.receipts!,
-    { number: "RV-2026-011", label: "الدفعة 2 · بعد توريد المواد", amount: r2(P[1].amount - 2000), paid_on: "2026-12-08", method: "transfer", reference: "FT2633420", created_at: "2026-12-08T12:00:00Z" },
-    { number: "RV-2026-012", label: "الدفعة 3 · الوجه النهائي", amount: P[2].amount, paid_on: "2026-12-09", method: "transfer", reference: "FT2633511", created_at: "2026-12-09T12:00:00Z" },
-    { number: "RV-2026-013", label: "الدفعة 4 · عند التسليم النهائي", amount: P[3].amount, paid_on: "2026-12-10", method: "transfer", reference: "FT2633640", created_at: "2026-12-10T16:00:00Z" },
-    { number: "RV-2026-014", label: "تسوية الأمتار", amount: 228, paid_on: "2026-12-10", method: "transfer", reference: "FT2633640", created_at: "2026-12-10T16:01:00Z" },
+    { number: "RV-2026-011", label: "الدفعة 2 · عند توريد المواد إلى الموقع", amount: r2(P[1].amount - 2000), paid_on: "2026-12-08", method: "transfer", reference: "FT2633420", created_at: "2026-12-08T12:00:00Z", kind: "schedule", seq: 2, due_event: "material_supply", name: P[1].label },
+    { number: "RV-2026-012", label: "الدفعة 3 · عند استلام مرحلة الوجه النهائي", amount: P[2].amount, paid_on: "2026-12-09", method: "transfer", reference: "FT2633511", created_at: "2026-12-09T12:00:00Z", kind: "schedule", seq: 3, due_event: "stage", name: P[2].label },
+    { number: "RV-2026-013", label: "الدفعة 4 · عند التسليم النهائي", amount: P[3].amount, paid_on: "2026-12-10", method: "transfer", reference: "FT2633640", created_at: "2026-12-10T16:00:00Z", kind: "schedule", seq: 4, due_event: "handover", name: P[3].label },
+    { number: "RV-2026-014", label: "تسوية الأمتار", amount: 228, paid_on: "2026-12-10", method: "transfer", reference: "FT2633640", created_at: "2026-12-10T16:01:00Z", kind: "measurement", seq: 5, due_event: "handover", name: "تسوية الأمتار" },
   ],
 };
 

@@ -121,7 +121,7 @@ export function WarrantySection({ w, number, token, onAdd, onConfirm }: {
                 </span>
                 <span className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-semibold", TONE[r.status])}>{t(`st_${r.status}`)}</span>
               </div>
-              <p className="whitespace-pre-line">{r.body}</p>
+              <p className="whitespace-pre-line" dir="auto">{r.body}</p>
               {r.photos.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {r.photos.map((u) => (

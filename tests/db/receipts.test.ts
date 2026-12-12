@@ -53,6 +53,8 @@ describe("receipt vouchers", () => {
   it("the client sees their vouchers with the page token only", async () => {
     const ok = await as("service_role", (q) => q<{ r: { number: string }[] }>("select public.portal_receipts($1,$2) as r", [`C-${year}-001`, TOKEN]));
     expect(ok.rows[0].r.map((x) => x.number)).toEqual([`RV-${year}-001`, `RV-${year}-002`]);
+    // the payment's parts, so the page writes it in its own language (Dec 2026)
+    expect(ok.rows[0].r[0]).toMatchObject({ kind: "schedule", seq: 1, due_event: "signing", name: "عند التوقيع", title: null });
     const bad = await as("service_role", (q) => q<{ r: unknown }>("select public.portal_receipts($1,$2) as r", [`C-${year}-001`, "tok_" + "z".repeat(40)]));
     expect(bad.rows[0].r).toBeNull();
     await expectDenied(as("anon", (q) => q("select public.portal_receipts($1,$2)", [`C-${year}-001`, TOKEN])));

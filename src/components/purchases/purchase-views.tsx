@@ -964,14 +964,12 @@ export function InventoryView({
 
   return (
     <div className="grid gap-4 [&>*]:min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
         {data.showValue ? (
           <p className="text-[14px]" data-testid="stock-value">
             {t("stockValue")}: <span className="font-latin font-bold tabular-nums">{fmt.money(stockValue)}</span>
           </p>
-        ) : (
-          <span />
-        )}
+        ) : null}
         {data.canManage && (
           <Button variant="secondary" size="sm" onClick={() => setNewItem(true)}>
             <Plus /> {t("newItemButton")}
@@ -1017,7 +1015,7 @@ export function InventoryView({
                     type="button"
                     disabled={!data.canManage}
                     onClick={() => setMoving({ item: it, from: b.contract_id })}
-                    className="rounded-full bg-surface-sunken px-3 py-1.5 text-[12px] ring-1 ring-border hover:ring-primary disabled:cursor-default"
+                    className="rounded-full bg-surface-sunken px-3 py-1.5 text-[12px] ring-1 ring-border hover:ring-primary disabled:cursor-default pointer-coarse:min-h-11"
                   >
                     {project.get(b.contract_id!)?.client ?? "—"} · <DocNo>{project.get(b.contract_id!)?.number}</DocNo> ·{" "}
                     <span className="font-latin font-bold tabular-nums">

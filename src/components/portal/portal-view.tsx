@@ -8,7 +8,8 @@ import { useInvoiceLine } from "@/components/finance/invoice-document";
 import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
 import { WarrantySection } from "./warranty-section";
-import { PortalBank, type TransferActions } from "./portal-bank";
+import { PortalBank, usePaymentName, type TransferActions } from "./portal-bank";
+import { creditNoteLabel } from "@/lib/credit-notes";
 import Link from "next/link";
 import { Camera, Check, CheckCircle2, Download, Eraser, MessageSquare, PenLine, Send, ShieldCheck, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -133,6 +134,7 @@ export function PortalView({
   transfer?: TransferActions;
 }) {
   const invoiceLineOf = useInvoiceLine(data.contract.service);
+  const paymentName = usePaymentName(data.contract.service);
   const t = useTranslations("portal");
   const tms = useTranslations("measure");
   const failure = useFailureText({ clientPage: true });
@@ -200,7 +202,11 @@ export function PortalView({
         <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3" data-testid="portal-headline">
           <Kpi label={head.changed ? t("totalNow") : c.service === "items" ? t("totalOrder") : t("total")} value={fmt.money(head.value)} strong />
           <Kpi label={t("start")} value={fmt.date(c.start_date)} />
-          <Kpi label={t("delivery")} value={fmt.date(head.delivery)} />
+          {data.warranty?.handover_at ? (
+            <Kpi label={t("handedOn")} value={fmt.date(data.warranty.handover_at)} />
+          ) : (
+            <Kpi label={t("delivery")} value={fmt.date(head.delivery)} />
+          )}
           {(head.changed || head.extraDays > 0) && (
             <p className="text-[12px] text-muted-foreground sm:col-span-3">
               {[
@@ -215,7 +221,7 @@ export function PortalView({
         </section>
 
         {/* a payment asked for: where to transfer, right under the headline */}
-        {accepted && <PortalBank org={data.transferBank ?? org} due={data.bankDue ?? []} proofs={data.transferProofs ?? []} number={number} token={token} transfer={transfer} service={c.service} />}
+        {accepted && <PortalBank org={data.transferBank ?? org} due={data.bankDue ?? []} proofs={data.transferProofs ?? []} number={number} token={token} transfer={transfer} service={c.service} contractIban={org.bank_iban} />}
         {finalStage && (
           <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/handover`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
             <Download className="size-4" /> {t("handoverPdf")}
@@ -253,14 +259,14 @@ export function PortalView({
 
         {data.warranty && hasWarranty(c.warranty_months) && !readOnly && <WarrantySection w={data.warranty} number={number} token={token} onAdd={onAddMaintenance} onConfirm={onConfirmMaintenance} />}
 
-        <ReceiptsList items={data.receipts ?? []} hrefFor={(rv) => `/p/${encodeURIComponent(number)}/${token}/receipt/${encodeURIComponent(rv)}`} newTab />
+        <ReceiptsList items={data.receipts ?? []} hrefFor={(rv) => `/p/${encodeURIComponent(number)}/${token}/receipt/${encodeURIComponent(rv)}`} newTab labelOf={(r) => (r.kind ? paymentName(r) : r.label.replaceAll(" — ", " · "))} />
 
         {!!data.invoiceDocs?.length && (
           <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6" aria-labelledby="invoices-title">
             <h2 id="invoices-title" className="text-[18px] font-bold">{t("invoicesTitle")}</h2>
             <p className="mt-1 text-[13px] text-muted-foreground">{t("invoicesHint")}</p>
             <ul className="mt-4 grid gap-2">
-              {data.invoiceDocs.map((i) => (
+              {[...data.invoiceDocs].sort((a, b) => a.number.localeCompare(b.number)).map((i) => (
                 <li key={i.number} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-border px-4 py-3 text-[14px]">
                   <a href={`/p/${encodeURIComponent(number)}/${token}/bill/${encodeURIComponent(i.number)}`} target="_blank" rel="noopener noreferrer" className="min-w-0 hover:underline">
                     <DocNo>{i.number}</DocNo> <span className="text-muted-foreground">· {invoiceLineOf(i).line}</span>
@@ -280,7 +286,7 @@ export function PortalView({
         )}
 
         <ReceiptsList
-          items={(data.creditNotes ?? []).map((x) => ({ number: x.number, label: x.description, amount: x.total, paid_on: x.issue_date }))}
+          items={(data.creditNotes ?? []).map((x) => ({ number: x.number, label: creditNoteLabel(x.description, tms("settlementLabel")), amount: x.total, paid_on: x.issue_date }))}
           hrefFor={(cn) => `/p/${encodeURIComponent(number)}/${token}/credit/${encodeURIComponent(cn)}`}
           newTab
           title={tms("creditNotesTitle")}
@@ -618,7 +624,7 @@ function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number:
           {ex.notes.map((n) => (
             <li key={n.id} className="grid gap-1.5 rounded-2xl bg-surface-sunken/50 p-3 text-[13px]">
               <p className="text-[12px] text-muted-foreground">{fmt.dateTime(n.created_at)}</p>
-              <p className="whitespace-pre-line">{n.body}</p>
+              <p className="whitespace-pre-line" dir="auto">{n.body}</p>
               {n.photos.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {n.photos.map((u) => (
