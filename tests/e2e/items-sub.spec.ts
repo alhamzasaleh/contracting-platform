@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+/* An items quote names its supply & install subcontractor and his payments by stage (owner, Dec 2026). */
+test("items editor: his payments follow the client's until edited, then by stage, totalling 100 %", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-editor");
+  const card = page.getByTestId("items-sub");
+  await expect(card.getByLabel("المقاول")).toHaveValue("sub1");
+  await expect(card.getByTestId("items-sub-terms-default")).toContainText("عند موافقة العميل");
+  await card.getByTestId("items-sub-terms-edit").click();
+  await expect(card.getByTestId("items-sub-term")).toHaveCount(2);
+  // the advance down to 50 %: the total says so and saving waits
+  await card.getByTestId("items-sub-term").first().getByRole("textbox").fill("50");
+  await expect(card.getByText("المجموع 90%")).toBeVisible();
+  await expect(page.getByTestId("items-save")).toBeDisabled();
+  await card.getByTestId("items-sub-term-add").click();
+  await expect(card.getByTestId("items-sub-term")).toHaveCount(3);
+  await expect(card.getByText("المجموع 100%")).toBeVisible();
+  // the new one takes the first stage not used, in its place: the advance, the supply, then handover
+  await expect(card.getByTestId("items-sub-term").nth(1).getByRole("combobox")).toHaveValue("s:توريد الأجهزة");
+  await expect(card.getByTestId("items-sub-term").nth(1).getByRole("textbox")).toHaveValue("10");
+  await expect(card.getByTestId("items-sub-term").nth(2).getByRole("textbox")).toHaveValue("40");
+  await expect(card.getByTestId("items-sub-terms-problem")).toHaveCount(0);
+  await expect(page.getByTestId("items-save")).toBeEnabled();
+  // none picked: said plainly
+  await card.getByLabel("المقاول").selectOption("");
+  await expect(card.getByTestId("items-sub-missing")).toBeVisible();
+});
+
+test("his own page lists his payments by stage", async ({ page }) => {
+  await page.goto("/dev/preview/sub-page/stages");
+  await expect(page.getByTestId("sub-due")).toHaveCount(3);
+  await expect(page.getByTestId("sub-due").first()).toContainText("عند موافقة العميل");
+  await expect(page.getByTestId("sub-due").nth(1)).toContainText("ما استحقت بعد");
+});

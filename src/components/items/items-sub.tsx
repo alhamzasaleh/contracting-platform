@@ -127,6 +127,8 @@ export function ItemsSubCard({
                   <li key={i} className="field-row grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2" data-testid="items-sub-term">
                     <Field id={`st-${i}-p`} label={t("payPercent")}>
                       <NumberInput
+                        // rows reorder when one is added: the field follows its row's stage
+                        key={whenValue(x)}
                         id={`st-${i}-p`}
                         defaultValue={x.percent}
                         suffix="%"
@@ -162,7 +164,10 @@ export function ItemsSubCard({
                         const used = new Set(terms.map(whenValue));
                         const next = stages.find((s) => !used.has(`s:${s.name}`));
                         const left = Math.round(Math.max(0, 100 - sum) * 100) / 100;
-                        onTerms([...terms, next ? { percent: left, event: "stage", stage: next.name } : { percent: left, event: "signing" }]);
+                        // placed in the stages' order (the advance first), never at the end out of order
+                        const rank = (x: SubTerm) => (x.event === "signing" ? 0 : stages.findIndex((s) => s.name === x.stage) + 1);
+                        const added: SubTerm = next ? { percent: left, event: "stage", stage: next.name } : { percent: left, event: "signing" };
+                        onTerms([...terms, added].sort((a, b) => rank(a) - rank(b)));
                       }}
                       data-testid="items-sub-term-add"
                     >
