@@ -75,7 +75,9 @@ describe("supplier quote holding service items", () => {
     expect(serviceItemsVerdict([false, false])).toBe("none");
     expect(serviceItemsVerdict([true, false, false])).toBe("mixed");
     expect(serviceItemsVerdict([true, false])).toBe("mixed");
-    expect(serviceItemsVerdict([true, true, false])).toBe("items");
+    // a few material lines keep the review: «items» only when every line is one
+    expect(serviceItemsVerdict([true, true, false])).toBe("mixed");
+    expect(serviceItemsVerdict([true, true])).toBe("items");
     expect(serviceItemsVerdict([])).toBe("none");
   });
 
@@ -109,5 +111,26 @@ describe("withoutServiceItems", () => {
     });
     expect(d.lines.map((x) => x.description)).toEqual(["Gypsum board", "Screws"]);
     expect(d.unclear_fields).toEqual(["lines[1].price", "valid_until"]);
+  });
+});
+
+describe("another maker's item of the same name (review)", () => {
+  const hik: CatalogueItem = { id: "A", name: "كاميرا 4MP", model: "DS-2CD1043", brand: "Hikvision", unit: "pcs", cost: 200, active: true };
+  it("a line with another model is a new item, never the saved one by name", () => {
+    const [p] = planItemsRead([line({ name: "كاميرا 4MP", model: "IPC-HFW1430", cost: 150 })], [hik]);
+    expect(p.item).toBeNull();
+    expect(p.action).toBe("new");
+  });
+  it("saving again after the first of two such lines was saved adds the second", () => {
+    const lines = [line({ name: "كاميرا 4MP", model: "DS-2CD1043", cost: 200 }), line({ name: "كاميرا 4MP", model: "IPC-HFW1430", cost: 150 })];
+    const p = planItemsRead(lines, [hik]);
+    expect(p.map((x) => [x.item?.id ?? null, x.action, x.flags])).toEqual([["A", "same", []], [null, "new", []]]);
+  });
+  it("a line without a model still matches by name", () => {
+    expect(planItemsRead([line({ name: "كاميرا 4MP", cost: 210 })], [hik])[0].item?.id).toBe("A");
+  });
+  it("the quote editor's matching follows the same rule", async () => {
+    const { matchItems } = await import("@/lib/items/read");
+    expect(matchItems([{ name: "كاميرا 4MP", model: "IPC-HFW1430" }], [hik])).toEqual([null]);
   });
 });

@@ -15,6 +15,7 @@ import { effectiveVatPercent } from "@/lib/costing";
 import { itemsApprovals, itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
 import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema } from "@/lib/items/schema";
+import { planItemsRead } from "@/lib/items/catalogue-read";
 import { partnerCheck } from "@/lib/marketers";
 import { rateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -117,8 +118,9 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
 
   // new lines join the service's items (the owner's catalogue), never changing a saved one
   if (v.remember && can(session, "catalogue.manage")) {
-    const have = new Set(items.map((i) => `${itemKey(i.model)}|${itemKey(i.name)}`));
-    const fresh = sel.lines.filter((l) => !l.itemId && !have.has(`${itemKey(l.model)}|${itemKey(l.name)}`));
+    // the same rule as the service page's reader: a line that is a saved item (by model, else by name) is never added again
+    const plan = planItemsRead(sel.lines.map((l) => ({ ...l, unclear: false })), items);
+    const fresh = sel.lines.filter((l, i) => !l.itemId && plan[i].item == null && !plan[i].flags.includes("ambiguous"));
     const seen = new Set<string>();
     const rows = fresh
       .filter((l) => { const k = `${itemKey(l.model)}|${itemKey(l.name)}`; if (seen.has(k)) return false; seen.add(k); return true; })

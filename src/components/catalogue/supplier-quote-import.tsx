@@ -516,7 +516,12 @@ function ServiceItemsNotice({ verdict, services, base }: { verdict: "mixed" | "i
         <div className="flex flex-wrap gap-2 ps-6">
           {services.map((s) => (
             <Button key={s.code} size="sm" variant="secondary" asChild>
-              <Link href={`${base}/catalogue/services/${encodeURIComponent(s.code)}?read=1`} data-testid="quote-service-link">
+              <Link
+                href={`${base}/catalogue/services/${encodeURIComponent(s.code)}?read=1`}
+                data-testid="quote-service-link"
+                // a mixed quote keeps its materials' review open here
+                {...(verdict === "mixed" ? { target: "_blank", rel: "noopener" } : {})}
+              >
                 {t("sqServiceItemsOpen", { name: s.name })}
                 {!s.active && <Badge tone="warning">{t("inactive")}</Badge>}
               </Link>

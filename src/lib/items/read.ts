@@ -36,8 +36,10 @@ export type ReadItem = ItemLine & { unclear: boolean };
 export type ItemsQuoteDraft = {
   supplierName: string | null;
   date: string | null;
-  /** the printed prices included VAT (taken out at the company's VAT %) */
+  /** the printed prices included VAT */
   vatIncluded: boolean;
+  /** …and it was taken out (only when something adds it back — `stripVat`) */
+  vatRemoved: boolean;
   /** Σ lines ≠ the printed subtotal (± 1 SAR) */
   totalsDiffer: boolean;
   printedSubtotal: number | null;
@@ -95,6 +97,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = t
     supplierName: w.supplier_name.trim().slice(0, 160) || null,
     date,
     vatIncluded,
+    vatRemoved: vatIncluded && stripVat,
     totalsDiffer: printed != null && !vatIncluded && Math.abs(printed - sum) > 1,
     printedSubtotal: printed,
     lines,
@@ -126,7 +129,8 @@ export function matchItems<T extends { name: string; model: string | null }>(lin
       const byModel = live.filter((i) => itemKey(i.model) === m);
       if (byModel.length) return one(byModel);
     }
+    // by name only an item without another model (another maker's item of that name is not this one)
     const n = itemKey(l.name);
-    return n ? one(live.filter((i) => itemKey(i.name) === n)) : null;
+    return n ? one(live.filter((i) => itemKey(i.name) === n && !(m.length >= 3 && itemKey(i.model).length >= 3))) : null;
   });
 }

@@ -45,7 +45,7 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
   if (!serviceId.success) return { ok: false, error: "invalid" };
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "fileMissing" };
-  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "fileTooLarge" };
+  if (file.size > 4 * 1024 * 1024) return { ok: false, error: "fileTooLarge" };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = fileType(bytes);
   if (!type) return { ok: false, error: "fileType" };
@@ -102,7 +102,9 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
   if (plan.some((p) => p.flags.includes("twice"))) return { ok: false, error: "itemsTwice" };
   if (plan.some((p) => p.flags.includes("ambiguous"))) return { ok: false, error: "itemsAmbiguous" };
   if (plan.some((p) => p.flags.includes("unitDiffers"))) return { ok: false, error: "itemsUnitDiffers" };
-  let order = (await supabase.from("service_items").select("sort_order").eq("service_id", service.id).order("sort_order", { ascending: false }).limit(1).maybeSingle()).data?.sort_order ?? 0;
+  const last = await supabase.from("service_items").select("sort_order").eq("service_id", service.id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  if (last.error) return fail(last.error);
+  let order = last.data?.sort_order ?? 0;
   let added = 0;
   let updated = 0;
   for (const p of plan) {

@@ -95,3 +95,14 @@ test("a camera quote in the suppliers' reader sends the owner to the service, no
   await expect(links.first()).toHaveAttribute("href", "/dev/preview/catalogue/services/cctv-k3x1?read=1");
   await expect(links.nth(1)).toContainText("موقوفة");
 });
+
+test("a materials quote with a few device lines keeps its review; the service opens in a new tab", async ({ page }) => {
+  await page.goto("/dev/preview/catalogue/suppliers/items-quote?mixed=1");
+  await page.getByRole("button", { name: /قراءة عرض سعر/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=file]").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  const notice = dialog.getByTestId("quote-service-items");
+  await expect(notice).toHaveAttribute("data-verdict", "mixed");
+  await expect(notice.getByTestId("quote-service-link").first()).toHaveAttribute("target", "_blank");
+  await expect(dialog.getByTestId("quote-lines")).toBeVisible();
+});

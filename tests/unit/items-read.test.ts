@@ -75,3 +75,13 @@ describe("matching to the service's saved items", () => {
     expect(itemKey("كابينة جدارية 9U")).toBe(itemKey("كابينه  جداريه-9u"));
   });
 });
+
+describe("VAT said as it was done (review)", () => {
+  it("vatRemoved only when the VAT was taken out", async () => {
+    const { cleanItemsQuote } = await import("@/lib/items/read");
+    const w = { is_quote: true, supplier_name: "", quote_date: "", prices_include_vat: "yes" as const, subtotal: -1, vat_amount: -1, total: -1,
+      lines: [{ name: "كاميرا", model: "", brand: "", unit: "pcs" as const, qty: 1, unit_price: 115, amount: 115, unclear: false }] };
+    expect(cleanItemsQuote(w, 15, true)).toMatchObject({ vatIncluded: true, vatRemoved: true, lines: [{ cost: 100 }] });
+    expect(cleanItemsQuote(w, 15, false)).toMatchObject({ vatIncluded: true, vatRemoved: false, lines: [{ cost: 115 }] });
+  });
+});

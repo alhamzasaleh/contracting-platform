@@ -16,6 +16,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Input } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
+import { shrinkImage } from "@/lib/client/image";
 import { useFailureText } from "@/lib/client/failure-text";
 import { tickable, twinKey, type PlannedItem } from "@/lib/items/catalogue-read";
 import type { ItemsQuoteDraft } from "@/lib/items/read";
@@ -46,13 +47,15 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
   const [rows, setRows] = React.useState<Row[]>([]);
   const reset = () => (setDoc(null), setRows([]));
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
+  async function pick(picked: File | undefined) {
+    if (!picked) return;
     if (!actions) {
       toast(t("previewRead"));
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    // photos are shrunk on the device, like the other readers; a PDF must fit as it is
+    const file = picked.type.startsWith("image/") ? await shrinkImage(picked) : picked;
+    if (file.size > 4 * 1024 * 1024) {
       toast.error(errorText("fileTooLarge"));
       return;
     }
@@ -84,7 +87,7 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
           return canTick(next) ? next : { ...next, tick: false };
         }
         // one of the lines that are the same item
-        return patch.tick && twinKey(r) === twinKey(me) ? { ...r, tick: false } : r;
+        return patch.tick && twinKey(r, r.name) === twinKey(me, me.name) ? { ...r, tick: false } : r;
       });
     });
   const chosen = rows.filter((r) => r.tick && canTick(r));
@@ -132,8 +135,8 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
             ) : (
               <>
                 <div className="grid gap-2 text-[13px]" data-testid="svc-read-notes">
-                  <p>{t("readDone", { n: rows.length, supplier: doc.draft.supplierName ?? "—" })}</p>
-                  {doc.draft.vatIncluded && <p className="text-muted-foreground">{t("readVatOut")}</p>}
+                  <p>{doc.draft.supplierName ? t("readDone", { n: rows.length, supplier: doc.draft.supplierName }) : t("readDoneNoName", { n: rows.length })}</p>
+                  {doc.draft.vatIncluded && <p className="text-muted-foreground">{t(doc.draft.vatRemoved ? "readVatOut" : "readVatKept")}</p>}
                   {doc.draft.totalsDiffer && <Note>{t("readTotalsDiffer")}</Note>}
                   {doc.otherIssuer && subcontractor && <Note>{t("svcOtherIssuer", { name: subcontractor })}</Note>}
                   {doc.noSubcontractor && <Note>{t("svcNoSub")}</Note>}
@@ -163,7 +166,7 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                             <Badge tone={r.action === "new" ? "info" : r.action === "update" ? "warning" : "neutral"}>{t(`svcAction_${r.action}`)}</Badge>
                             {r.item && r.action !== "new" && (
                               <span className="text-muted-foreground" data-testid="svc-before-after">
-                                {money(r.item.cost)} ← {money(costOf(r))}
+                                {t.rich("svcFromTo", { from: () => money(r.item!.cost), to: () => money(costOf(r)) })}
                                 {r.changePercent != null && ` (${fmt.signedNumber(r.changePercent, 1)}%)`}
                               </span>
                             )}

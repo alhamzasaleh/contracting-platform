@@ -4951,7 +4951,7 @@
     "svcReading": "Reading the quote…",
     "svcOther": "Another file",
     "svcApply": "{n, plural, =0 {Save items} one {Save one item} other {Save # items}}",
-    "svcReadSaved": "Items saved: {added} new, {updated} with a new cost.",
+    "svcReadSaved": "Items saved: {added, plural, =0 {none new} one {one new} other {# new}}, {updated, plural, =0 {no cost changed} one {one new cost} other {# new costs}}.",
     "svcPaused": "Paused",
     "svcAction_new": "New item",
     "svcAction_update": "New cost",
@@ -4963,7 +4963,10 @@
     "svcFlag_ambiguous": "Two saved items share this name or model, edit it by hand.",
     "svcFlag_unitDiffers": "Its unit differs from the saved item ({unit}), edit it by hand.",
     "svcOtherIssuer": "This quote isn't from {name}, this service's subcontractor.",
-    "svcNoSub": "The service has no subcontractor, so his VAT doesn't count as your cost."
+    "svcNoSub": "The service has no subcontractor, so his VAT doesn't count as your cost.",
+    "readVatKept": "The prices include VAT and it stays in the cost, as you don't claim it back.",
+    "readDoneNoName": "We read {n} items from the quote; review them before saving.",
+    "svcFromTo": "from <from></from> to <to></to>"
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

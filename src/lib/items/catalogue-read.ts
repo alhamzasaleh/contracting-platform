@@ -42,8 +42,9 @@ function candidates(l: { name: string; model: string | null }, items: CatalogueI
     const byModel = items.filter((i) => itemKey(i.model) === m);
     if (byModel.length) return byModel;
   }
+  // by name only an item without another model: a Dahua line is never the saved Hikvision item of that name
   const n = itemKey(l.name);
-  return n ? items.filter((i) => itemKey(i.name) === n) : [];
+  return n ? items.filter((i) => itemKey(i.name) === n && !(m.length >= MODEL_MIN && itemKey(i.model).length >= MODEL_MIN)) : [];
 }
 
 /** one key per read line: its model when it has one, else its name */
@@ -92,12 +93,13 @@ export function tickable(p: Pick<PlannedItem, "flags" | "action">, cost: number)
 
 /**
  * A supplier quote's lines that are service items (cameras, recorders, network, installation)
- * rather than building materials: «items» when more than half are, «mixed» when some are.
+ * rather than building materials: «items» when all are, «mixed» when some are.
  */
 export function serviceItemsVerdict(flags: boolean[]): "none" | "mixed" | "items" {
   const n = flags.filter(Boolean).length;
   if (n === 0) return "none";
-  return n * 2 > flags.length ? "items" : "mixed";
+  // «items» only when every line is one: a few material lines are still reviewed here
+  return n === flags.length ? "items" : "mixed";
 }
 
 export type ItemsServiceChoice = { code: string; name: string; active: boolean; subcontractor: string | null };
@@ -120,6 +122,6 @@ export function otherIssuer(issuer: string | null, subcontractor: string | null)
 export type ItemsSaveLine = { itemId: string | null; name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number };
 
 /** lines that are the same item share this key (only one of them may be saved) */
-export function twinKey(p: Pick<PlannedItem, "item" | "line">): string {
-  return p.item ? `id:${p.item.id}` : lineKey(p.line);
+export function twinKey(p: Pick<PlannedItem, "item" | "line">, name?: string): string {
+  return p.item ? `id:${p.item.id}` : lineKey(name == null ? p.line : { ...p.line, name });
 }

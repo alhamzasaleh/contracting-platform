@@ -125,8 +125,8 @@ export function ItemsEditorView({
       ...rs.filter((x) => x.name.trim()),
       ...d.lines.map((l, i) => ({ key: key(), itemId: d.matches[i], name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, cost: l.cost, unclear: l.unclear })),
     ]);
-    const parts = [t("readDone", { n: d.lines.length, supplier: d.supplierName ?? "—" })];
-    if (d.vatIncluded) parts.push(t("readVatOut"));
+    const parts = [d.supplierName ? t("readDone", { n: d.lines.length, supplier: d.supplierName }) : t("readDoneNoName", { n: d.lines.length })];
+    if (d.vatIncluded) parts.push(t(d.vatRemoved ? "readVatOut" : "readVatKept"));
     if (d.totalsDiffer) parts.push(t("readTotalsDiffer"));
     setReadNote(parts.join(" "));
   }
