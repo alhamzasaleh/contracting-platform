@@ -93,6 +93,20 @@ describe("quote version inputs need costs.view", () => {
       where schemaname = 'public' and permissive = 'PERMISSIVE' and cmd in ('SELECT', 'ALL')
         and qual like '%costs.view%' and qual not like '%finance.view%' and qual not like '%holder_id%'`)).rows.map((r) => r.t));
     const policy = await asAdmin(async (q) => (await q<{ qual: string }>("select qual from pg_policies where tablename = 'audit_log' and policyname = 'audit_log_costs'")).rows[0].qual);
-    for (const t of [...tables, "quote_versions", "pricing_templates"]) expect(policy, t).toContain(`'${t}'`);
+    // and every table with a column signed-in users can't select (the audit row holds it whole)
+    const hidden = await asAdmin(async (q) => (await q<{ t: string }>(`
+      select distinct c.table_name as t from information_schema.columns c
+      where c.table_schema = 'public'
+        and exists (select 1 from information_schema.column_privileges p where p.table_schema = 'public' and p.table_name = c.table_name and p.grantee = 'authenticated' and p.privilege_type = 'SELECT')
+        and not exists (select 1 from information_schema.column_privileges p where p.table_schema = 'public' and p.table_name = c.table_name and p.column_name = c.column_name and p.grantee = 'authenticated' and p.privilege_type = 'SELECT')`)).rows.map((r) => r.t));
+    expect(hidden).toEqual(expect.arrayContaining(["quote_versions", "maintenance_requests", "inventory_movements"]));
+    for (const t of [...tables, ...hidden, "pricing_templates"]) expect(policy, t).toContain(`'${t}'`);
+  });
+
+  it("a repair's cost never reaches the audit log of a member without costs.view", async () => {
+    await asAdmin((q) => q("insert into public.audit_log (organization_id, action, table_name, record_id, after) values ($1,'insert','maintenance_requests','x','{\"cost\":300}')", [org]));
+    const n = (u: string) => as({ userId: u }, async (q) => Number((await q<{ n: string }>("select count(*) as n from public.audit_log where organization_id = $1 and table_name = 'maintenance_requests'", [org])).rows[0].n));
+    expect(await n(owner)).toBe(1);
+    expect(await n(viewer)).toBe(0);
   });
 });

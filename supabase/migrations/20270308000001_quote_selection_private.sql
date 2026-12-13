@@ -149,7 +149,9 @@ create policy audit_log_costs on public.audit_log as restrictive for select to a
                'quote_versions', 'quote_version_costs', 'pricing_templates', 'pricing_settings', 'service_items',
                'labour_rates', 'consumption_rates', 'extra_cost_items', 'material_prices', 'product_prices',
                'pack_preferred_suppliers', 'supplier_aliases', 'addendum_costs', 'subcontractor_agreements',
-               'subcontractor_work'))
+               'subcontractor_work',
+               -- columns signed-in users can't select (repair cost, stock value): the audit row holds them
+               'maintenance_requests', 'inventory_movements'))
          or (table_name = 'approvals'
              and coalesce(after ->> 'entity', before ->> 'entity') is distinct from 'quote'
              or table_name = 'approvals' and (select private.has_permission(organization_id, 'approvals.decide'))));
@@ -178,3 +180,10 @@ end;
 $$;
 revoke all on function public.pricing_template_choices(uuid) from public, anon;
 grant execute on function public.pricing_template_choices(uuid) to authenticated, service_role;
+
+-- Only a member with costs.view writes a template (it carries the margin); the app checks it too.
+create policy pricing_templates_costs_insert on public.pricing_templates as restrictive for insert to authenticated
+  with check ((select private.has_permission(organization_id, 'costs.view')));
+create policy pricing_templates_costs_update on public.pricing_templates as restrictive for update to authenticated
+  using ((select private.has_permission(organization_id, 'costs.view')))
+  with check ((select private.has_permission(organization_id, 'costs.view')));
