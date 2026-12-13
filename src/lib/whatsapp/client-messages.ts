@@ -67,6 +67,25 @@ export function waVisit(date: unknown, time: unknown): string {
  * `public.client_message_project`), else the work («دهانات داخلية»), and only as a last resort our
  * number (a failed read must still send a message).
  */
+/**
+ * A survey visit that is no longer ahead (Riyadh): before today, today without a time,
+ * or today at a time already past. Mirrors `private.wa_survey_visit` — checked again when
+ * a queued message is sent (it may have waited for the sending hours).
+ */
+export function visitPassed(p: { date?: unknown; time?: unknown }, now: Date = new Date()): boolean {
+  if (typeof p.date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(p.date)) return true;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+      .formatToParts(now).map((x) => [x.type, x.value]),
+  );
+  const today = `${parts.year}-${parts.month}-${parts.day}`;
+  const day = p.date.slice(0, 10);
+  if (day !== today) return day < today;
+  if (typeof p.time !== "string" || !/^\d{2}:\d{2}/.test(p.time)) return true;
+  const time = p.time.length === 5 ? `${p.time}:00` : p.time.slice(0, 8);
+  return time <= `${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
 export function waProject(p: Record<string, unknown>): string {
   return s(p.project_title).trim() || c[`work_${s(p.project_service)}`] || s(p.contract || p.project || p.number) || "—";
 }

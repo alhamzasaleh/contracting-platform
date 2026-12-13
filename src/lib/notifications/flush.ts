@@ -1,6 +1,6 @@
 import "server-only";
 import { whatsappText } from "@/lib/notifications";
-import { clientTemplate } from "@/lib/whatsapp/client-messages";
+import { clientTemplate, visitPassed } from "@/lib/whatsapp/client-messages";
 import { sendTemplate, sendWhatsApp, whatsappConfigured } from "@/lib/notifications/whatsapp";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { drainQueue, RetryLater } from "@/lib/notifications/drain";
@@ -55,6 +55,10 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         await admin.from("client_messages").update({ claimed_until: null }).in("id", ids);
       },
       handle: async (m) => {
+        // a visit time that passed while the message waited (sending hours) is never sent
+        if (m.kind === "survey_booked" && visitPassed((m.params ?? {}) as Record<string, unknown>)) {
+          return save("client_messages", m.id, false, 4, "visit_passed");
+        }
         const t = clientTemplate(m.kind, await clientMessageWithProject(admin, m.id, (m.params ?? {}) as Record<string, unknown>));
         if (!t) return save("client_messages", m.id, false, 4, "unknown_kind");
         const r = await sendTemplate(m.phone, t.name, t.values);
