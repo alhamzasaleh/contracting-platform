@@ -29,6 +29,8 @@ test("staff: a contract sent before the registration offers no send, link or Wha
   await expect(card.getByRole("button", { name: "رابط جديد (يلغي القديم)" })).toHaveCount(1);
   await page.goto("/dev/preview/contracts/sent-before-vat");
   await expect(page.locator("main")).toContainText("C-2026");
+  // the card itself is there (stopping the link stays possible)
+  await expect(card.getByRole("button", { name: "إلغاء الرابط" })).toHaveCount(1);
   await expect(card.getByRole("button", { name: /^(رابط جديد \(يلغي القديم\)|إرسال العقد للعميل)$/ })).toHaveCount(0);
   await expect(card.getByRole("link", { name: /إرسال بالواتساب|أرسل من واتسابي/ })).toHaveCount(0);
 });
