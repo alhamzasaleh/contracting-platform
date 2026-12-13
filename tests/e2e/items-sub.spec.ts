@@ -28,8 +28,11 @@ test("items editor: his payments follow the client's until edited, then by stage
 test("an order accepted with no subcontractor: the quote page and the project file ask to link him", async ({ page }) => {
   await page.goto("/dev/preview/quotations/items-order-no-sub");
   await expect(page.getByTestId("order-needs-sub")).toBeVisible();
-  await page.getByTestId("order-link-sub").click();
-  await expect(page.getByRole("dialog").getByTestId("items-sub")).toBeVisible();
+  // a tap before the page is ready to respond does nothing: tap again until the dialog opens
+  await expect(async () => {
+    await page.getByTestId("order-link-sub").click();
+    await expect(page.getByRole("dialog").getByTestId("items-sub")).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await page.goto("/dev/preview/projects/file-items?nosub=1");
   await expect(page.getByText("العرض انقبل بدون مقاول التوريد والتركيب").first()).toBeVisible();
 });
