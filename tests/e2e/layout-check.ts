@@ -485,7 +485,16 @@ export function largeFontIssues(): string[] {
       // a leaf with its own text or a control
       const own = el.matches("a, button, input, select, textarea") || [...el.childNodes].some((c) => c.nodeType === 3 && (c.nodeValue ?? "").trim());
       if (!own) continue;
-      if (overlap(el.getBoundingClientRect(), fr, 2)) {
+      if (el.closest("details:not([open])")) continue;
+      const er = el.getBoundingClientRect();
+      if (!overlap(er, fr, 2)) continue;
+      // really drawn there (not clipped by a scrolling box or hidden under something else): hit-test the overlap
+      const x = (Math.max(er.left, fr.left) + Math.min(er.right, fr.right)) / 2;
+      const y = (Math.max(er.top, fr.top) + Math.min(er.bottom, fr.bottom)) / 2;
+      (fab as HTMLElement).style.visibility = "hidden";
+      const under = document.elementsFromPoint(x, y);
+      (fab as HTMLElement).style.visibility = "";
+      if (under.some((u) => u === el || el.contains(u))) {
         out.push(`the floating assistant covers «${name(el)}» at the end of the page`);
         break;
       }

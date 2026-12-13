@@ -56,8 +56,8 @@ export function PayrollView({ data, today, actions, base = "" }: { data: Payroll
 
       <section className="grid gap-4 rounded-3xl border border-border bg-surface p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <Field id="pr-month" label={t("month")}>
-            <Input type="month" value={data.month} onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && router.push(`${base}/team/payroll?month=${e.target.value}`)} className="w-56 max-w-full" />
+          <Field id="pr-month" label={t("month")} className="w-56 min-w-0 max-w-full">
+            <Input type="month" value={data.month} onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && router.push(`${base}/team/payroll?month=${e.target.value}`)} className="w-full min-w-0" />
           </Field>
           {data.run && (
             <div className="flex flex-wrap items-center gap-2">
