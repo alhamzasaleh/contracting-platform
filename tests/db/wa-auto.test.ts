@@ -130,6 +130,19 @@ describe("automatic client messages", () => {
     expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(2);
   });
 
+  it("a visit already due (owner, Dec 2026): today without a time or a time already past sends nothing; later today does", async () => {
+    const before = (await msgs()).filter((x) => x.kind === "survey_booked").length;
+    const riyadh = "(now() at time zone 'Asia/Riyadh')";
+    // a time an hour ago, today (Riyadh) — the visit is recorded after the fact
+    const past = (await asAdmin((q) => q<{ id: string }>(`insert into public.surveys (organization_id, client_id, mode, visit_date, visit_time) values ($1,$2,'rooms', (${riyadh} - interval '1 hour')::date, (${riyadh} - interval '1 hour')::time) returning id`, [org, client]))).rows[0].id;
+    // today without a time
+    await asAdmin((q) => q(`insert into public.surveys (organization_id, client_id, mode, visit_date) values ($1,$2,'rooms', ${riyadh}::date)`, [org, client]));
+    expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(before);
+    // moved to two hours ahead → the client is told
+    await asAdmin((q) => q(`update public.surveys set visit_date = (${riyadh} + interval '2 hours')::date, visit_time = (${riyadh} + interval '2 hours')::time where id = $1`, [past]));
+    expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(before + 1);
+  });
+
   it("employees: salary paid and iqama expiring reach their own phone", async () => {
     const emp = (await asAdmin((q) => q<{ id: string }>("insert into public.employees (organization_id, full_name, phone, basic_salary, id_expiry) values ($1,'أحمد','966500006666',4000, current_date + 20) returning id", [org]))).rows[0].id;
     await as("service_role", (q) => q("select public.run_client_reminders()"));
