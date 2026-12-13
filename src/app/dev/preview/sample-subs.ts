@@ -75,5 +75,5 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
     work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, note: null })),
     payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof })),
   }],
-  statement: subStatement(subAgreements, subWork, subPays),
+  statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), subPays),
 };
