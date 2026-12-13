@@ -109,4 +109,14 @@ describe("quote version inputs need costs.view", () => {
     expect(await n(owner)).toBe(1);
     expect(await n(viewer)).toBe(0);
   });
+
+  it("only a member with costs.view writes a pricing template (it carries the margin)", async () => {
+    await asAdmin((q) => q(`update public.memberships set permission_overrides = '{"grant":["catalogue.view","catalogue.manage"]}' where organization_id = $1 and user_id = $2`, [org, viewer]));
+    await as({ userId: viewer }, (q) => expectDenied(q("insert into public.pricing_templates (organization_id, service, data) values ($1,'interior','{\"marginPercent\":5}')", [org])));
+    const upd = await as({ userId: viewer }, (q) => q("update public.pricing_templates set data = '{\"marginPercent\":5}' where organization_id = $1", [org]));
+    expect(upd.rowCount).toBe(0);
+    const margin = await as({ userId: owner }, async (q) => (await q<{ m: string }>("select data ->> 'marginPercent' as m from public.pricing_templates where organization_id = $1 and service = 'gypsum'", [org])).rows[0].m);
+    expect(margin).toBe("31");
+    await as({ userId: owner }, (q) => q("insert into public.pricing_templates (organization_id, service, data) values ($1,'interior','{\"marginPercent\":28}')", [org]));
+  });
 });
