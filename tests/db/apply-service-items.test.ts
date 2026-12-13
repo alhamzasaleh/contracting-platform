@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, closePool, createUser, expectDenied, resetDatabase } from "./db";
+import { as, asAdmin, closePool, createUser, expectDenied, resetDatabase } from "./db";
 
 /**
  * Saving a subcontractor's quote into a service's items (owner, Dec 2026): one locked
@@ -49,7 +49,13 @@ describe("apply_service_items", () => {
     expect((await as({ userId: owner }, (q) => q("select count(*)::int as n from public.service_items where name = 'راوتر'"))).rows[0]).toEqual({ n: 1 });
   });
 
-  it("the user's own RLS applies: a viewer can't write", async () => {
-    await expectDenied(apply(viewer, 0, [{ name: "كيبل", unit: "m", cost: 3 }]), /not allowed|row-level security|items changed/);
+  it("the user's own RLS applies: a member without costs.view can't write, nor another organization", async () => {
+    await expectDenied(apply(viewer, 0, [{ name: "كيبل", unit: "m", cost: 3 }]), /not allowed|row-level security/);
+    const outsider = await createUser("966500009403");
+    await asAdmin((q) => q("update private.platform_settings set allow_self_signup = true"));
+    await as({ userId: outsider }, (q) => q("select public.create_organization('Org B')"));
+    await asAdmin((q) => q("update private.platform_settings set allow_self_signup = false"));
+    await expectDenied(apply(outsider, 0, [{ name: "كيبل", unit: "m", cost: 3 }]), /not allowed/);
+    expect((await as({ userId: owner }, (q) => q("select count(*)::int as n from public.service_items where name = 'كيبل'"))).rows[0]).toEqual({ n: 0 });
   });
 });
