@@ -2407,7 +2407,7 @@
     "acceptedTitleItems": "The client accepted the quote; it is now a supply and install contract",
     "due_stage": "On receiving the {stage} stage",
     "event_stage": "Stage received",
-    "whenStage": "On receiving the {stage} stage",
+    "whenStage": "{stage} · on receipt",
     "stageGone": "A stage no longer in the service",
     "payStageMissing": "Its stage is no longer on the project: ask for it by hand",
     "payStageName": "Payment {n} · {stage}",

@@ -201,3 +201,15 @@ test("a project past its delivery says how late in the header (batch 9)", async 
   await page.goto("/dev/preview/projects/file");
   await expect(page.getByTestId("file-late")).toHaveCount(0);
 });
+
+/* Sara, Dec 2026: the project file names each receipt like its printed voucher (Arabic and English). */
+test("project file: receipts are named like the voucher, in the page's language", async ({ page, context }) => {
+  await page.goto("/dev/preview/projects/file?tab=payments");
+  await page.getByTestId("fold-documents").locator("summary").click().catch(() => {});
+  await expect(page.getByText(/RV-2026-007/).first()).toBeVisible();
+  await expect(page.getByText(/الدفعة 1 · عند توقيع العقد/).first()).toBeAttached();
+  await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: page.url() }]);
+  await page.reload();
+  await page.getByTestId("fold-documents").locator("summary").click().catch(() => {});
+  await expect(page.getByText(/Payment 1 · On signing the contract/).first()).toBeAttached();
+});

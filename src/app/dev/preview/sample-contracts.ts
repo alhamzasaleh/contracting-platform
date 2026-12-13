@@ -37,9 +37,9 @@ export const SAMPLE_CONTRACT: ContractDetail = {
   canCosts: true,
   vatPercent: 0,
   options: null,
-  receipts: [{ number: "RV-2026-007", label: "عند توقيع العقد", amount: amounts[0], paid_on: "2026-11-23" }],
+  receipts: [{ number: "RV-2026-007", label: "الدفعة 1 — عند توقيع العقد", amount: amounts[0], paid_on: "2026-11-23", kind: "schedule", seq: 1, due_event: "signing", name: "الأولى" }],
   invoices: [
-    { number: "INV-2026-004", label: "عند توقيع العقد", amount: amounts[0], paid_on: "2026-11-19" },
+    { number: "INV-2026-004", label: "عند توقيع العقد", amount: amounts[0], paid_on: "2026-11-19", payment: { seq: 1, count: null, label: "الأولى", due_event: "signing", kind: "schedule" } },
     { number: "INV-2026-006", label: "AD-2026-001 — بيت إنارة إضافي في المجلس", amount: 1800, paid_on: "2026-11-22" },
   ],
   openMaintenance: 0,

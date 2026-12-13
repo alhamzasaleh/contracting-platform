@@ -13,7 +13,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { NotificationItem } from "@/lib/notifications";
-import { cn, ltr } from "@/lib/utils";
+import { cn, iso, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
@@ -131,8 +131,10 @@ export function useNotificationText() {
   return (n: NotificationItem): string => {
     const p = n.params;
     const s = (k: string) => (p[k] == null ? "" : String(p[k]));
-    const withProject = (no: string) => (typeof p.project === "string" && p.project.trim() ? `${ltr(no)} · \u2068${p.project.trim()}\u2069` : ltr(no));
-    const number = n.kind === "maintenance_request" ? ltr(s("number")) : withProject(s("number"));
+    // a document number never breaks over two lines (non-breaking hyphens)
+    const doc = (no: string) => ltr(no.replaceAll("-", "\u2011"));
+    const withProject = (no: string) => (typeof p.project === "string" && p.project.trim() ? `${doc(no)} · \u2068${p.project.trim()}\u2069` : doc(no));
+    const number = n.kind === "maintenance_request" ? doc(s("number")) : withProject(s("number"));
     switch (n.kind) {
       case "approval":
       case "approval_reminder":
@@ -140,7 +142,7 @@ export function useNotificationText() {
       case "client_note":
         return t("client_note", { number, body: s("body") });
       case "stage_confirmed":
-        return p.final ? t("stage_final", { number }) : p.auto ? t(p.payment ? "stage_auto_paid" : "stage_auto", { number, stage: s("stage") }) : t("stage_confirmed", { number, stage: s("stage") });
+        return p.final ? t("stage_final", { number }) : p.auto ? t(p.payment ? "stage_auto_paid" : "stage_auto", { number, stage: iso(s("stage")) }) : t("stage_confirmed", { number, stage: iso(s("stage")) });
       case "contract_accepted":
         return t("contract_accepted", { number, name: s("name") });
       case "addendum_accepted":
@@ -150,7 +152,7 @@ export function useNotificationText() {
       case "payment_late":
         return t("payment_late", { days: fmt.number(Number(p.days ?? 0)), amount: fmt.money(Number(p.amount ?? 0)), label: s("label"), number });
       case "maintenance_request":
-        return t("maintenance_request", { number: ltr(s("number")), contract: withProject(s("contract")), body: s("body") });
+        return t("maintenance_request", { number: doc(s("number")), contract: withProject(s("contract")), body: s("body") });
       case "project_delay":
         return t("project_delay", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
       case "project_over_budget":
@@ -160,9 +162,9 @@ export function useNotificationText() {
       case "missed_visit":
         return t("missed_visit", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
       case "agreement_review":
-        if (p.adjusted != null) return t("agreement_adjusted", { number, addendum: ltr(s("addendum")), count: fmt.number(Number(p.adjusted)) });
-        if (p.overpaid != null) return t("agreement_overpaid", { number, addendum: ltr(s("addendum")), name: s("name"), amount: fmt.money(Number(p.overpaid)) });
-        return t(s("addendum").startsWith("MS-") ? "agreement_review_measure" : "agreement_review", { number, addendum: ltr(s("addendum")), count: fmt.number(Number(p.count ?? 0)) });
+        if (p.adjusted != null) return t("agreement_adjusted", { number, addendum: doc(s("addendum")), count: fmt.number(Number(p.adjusted)) });
+        if (p.overpaid != null) return t("agreement_overpaid", { number, addendum: doc(s("addendum")), name: s("name"), amount: fmt.money(Number(p.overpaid)) });
+        return t(s("addendum").startsWith("MS-") ? "agreement_review_measure" : "agreement_review", { number, addendum: doc(s("addendum")), count: fmt.number(Number(p.count ?? 0)) });
       case "quote_accepted":
         return t("quote_accepted", { number, name: s("name") });
       case "quote_opened":
@@ -175,9 +177,9 @@ export function useNotificationText() {
       case "commission_due":
         return t("commission_due", { number, name: s("marketer"), amount: fmt.money(Number(p.amount ?? 0)) });
       case "measurement_approved":
-        return t("measurement_approved", { number, measurement: ltr(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
+        return t("measurement_approved", { number, measurement: doc(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
       case "measurement_objected":
-        return t("measurement_objected", { number, measurement: ltr(s("measurement")) });
+        return t("measurement_objected", { number, measurement: doc(s("measurement")) });
       case "commission_overpaid":
         return t("commission_overpaid", { number, name: s("marketer"), amount: fmt.money(Number(p.amount ?? 0)) });
       case "price_rise":
@@ -197,9 +199,9 @@ export function useNotificationText() {
       case "wa_message":
         return s("body") ? t("wa_message", { name: s("name"), body: s("body") }) : t("wa_message_kind", { name: s("name"), kind: t(`wa_kind_${kindLabel(s("kind"))}`) });
       case "measurement_waiting":
-        return t("measurement_waiting", { number, measurement: ltr(s("measurement")), days: fmt.number(Number(p.days ?? 0)) });
+        return t("measurement_waiting", { number, measurement: doc(s("measurement")), days: fmt.number(Number(p.days ?? 0)) });
       case "measurement_credit":
-        return t("measurement_credit", { number, measurement: ltr(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
+        return t("measurement_credit", { number, measurement: doc(s("measurement")), amount: fmt.money(Number(p.amount ?? 0)) });
       case "doc_expiry":
         return Number(p.days) <= 0
           ? t("doc_expired", { doc: t(`doc_${s("doc")}`), name: s("name") })

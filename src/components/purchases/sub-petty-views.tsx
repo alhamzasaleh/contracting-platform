@@ -289,7 +289,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                   <span className="ms-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{t("autoEntry")}</span>
                                 )}
                                 {e.type === "work" && e.note && (!e.auto || /MS-\d/.test(e.note)) && (
-                                  <span dir="auto" className="block text-muted-foreground" data-testid="work-note">{e.note}</span>
+                                  <span className="block text-muted-foreground" data-testid="work-note"><bdi>{e.note}</bdi></span>
                                 )}
                               </span>
                               <span className="flex flex-wrap items-center gap-1">

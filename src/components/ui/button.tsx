@@ -26,7 +26,7 @@ export const buttonVariants = cva(
         lg: "min-h-12 px-6 py-2 text-[15px]",
         xl: "min-h-14 px-7 py-2 text-base",
         icon: "size-10 pointer-coarse:size-11",
-        "icon-sm": "size-8 pointer-coarse:size-11",
+        "icon-sm": "size-8 shrink-0 pointer-coarse:size-11",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },
