@@ -239,7 +239,7 @@ export function PortalView({
             }}
           />
         )}
-        {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} />}
+        {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} registered={!!data.org.vat_number} />}
         {ex && ex.stages.length > 0 && <WorkProgress warranty={hasWarranty(c.warranty_months)} stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
         <PortalMeasurements list={data.measurements ?? []} payments={data.payments} clientName={data.client.name} number={number} token={token} onAnswer={onAnswerMeasurement} />
         {ex && !readOnly && <ClientNotes data={data} number={number} token={token} onAdd={onAddNote} />}
@@ -645,7 +645,7 @@ function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number:
 }
 
 /** §3.8 additional works: each addendum is accepted separately (with its own payment and extra days). */
-function Addenda({ list, clientName, number, token, onAccept }: { list: NonNullable<PortalData["addenda"]>; clientName: string; number: string; token: string; onAccept?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function Addenda({ list, clientName, number, token, onAccept, registered }: { list: NonNullable<PortalData["addenda"]>; clientName: string; number: string; token: string; onAccept?: (i: Record<string, unknown>) => Promise<ActionResult>; /** the company has its VAT number: an addendum priced without VAT is being updated (Dec 2026) */ registered?: boolean }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const { fmt } = useFormatter();
@@ -669,7 +669,9 @@ function Addenda({ list, clientName, number, token, onAccept }: { list: NonNulla
           </Link>
           {a.status === "accepted" ? (
             <p className="text-[12px] text-success">{t("addendumAccepted", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at!) })}</p>
-          ) : readOnly ? null : (
+          ) : readOnly ? null : registered && a.vat === 0 && a.amount > 0 ? (
+            <p className="text-[14px] font-semibold" data-testid="addendum-before-vat">{t("beforeVatTitle")}</p>
+          ) : (
             <AcceptAddendum id={a.id} clientName={clientName} number={number} token={token} onAccept={onAccept} />
           )}
         </article>

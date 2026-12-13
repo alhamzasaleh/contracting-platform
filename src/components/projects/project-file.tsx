@@ -89,6 +89,7 @@ export function ProjectFile({
   const tinv = useTranslations("invoice");
   const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? [], status === "accepted");
   const state: FileState = {
+    beforeVat: !!d?.beforeVat,
     status, handedOver,
     can: {
       execution: !!p, manageProject: !!p?.canManage, contract: !!d, manageContract: !!d?.canManage,

@@ -76,7 +76,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.status = 'issued' and old.status is distinct from 'issued' and private.quote_before_vat(new.id) then
+  if new.status = 'issued' and (old.status is distinct from 'issued' or new.valid_until is distinct from old.valid_until)
+     and private.quote_before_vat(new.id) then
     raise exception 'quote priced before VAT' using errcode = '22023';
   end if;
   if new.client_decision = 'accepted' and old.client_decision is distinct from 'accepted'
@@ -88,7 +89,7 @@ end;
 $$;
 revoke all on function private.guard_quote_before_vat() from public, anon, authenticated;
 drop trigger if exists quotes_before_vat on public.quotes;
-create trigger quotes_before_vat before update of status, client_decision on public.quotes
+create trigger quotes_before_vat before update of status, client_decision, valid_until on public.quotes
   for each row execute function private.guard_quote_before_vat();
 
 -- a contract made from it, and signing one made before
@@ -147,18 +148,28 @@ begin
      where c.organization_id = new.id and c.status in ('draft', 'sent') and private.version_before_vat(c.quote_id, c.quote_version)
   loop
     perform private.notify(new.id, 'quotes.manage', 'quote_needs_vat', jsonb_build_object('number', r.number, 'name', r.client),
-      '/projects/' || r.number, 'quote_needs_vat:' || r.id, r.id);
+      '/projects/' || r.number || '?tab=contract', 'quote_needs_vat:' || r.id, r.id);
   end loop;
   -- open offers without such a contract
   for r in
     select q.id, q.number, cl.name as client from public.quotes q join public.clients cl on cl.id = q.client_id
      where q.organization_id = new.id
        and q.status in ('draft', 'pending_approval', 'issued')
+       and (q.valid_until is null or q.valid_until >= (now() at time zone 'Asia/Riyadh')::date)
        and private.quote_before_vat(q.id)
        and not exists (select 1 from public.contracts c where c.quote_id = q.id and c.status <> 'cancelled')
   loop
     perform private.notify(new.id, 'quotes.manage', 'quote_needs_vat', jsonb_build_object('number', r.number, 'name', r.client),
       '/quotations/' || r.number, 'quote_needs_vat:' || r.id);
+  end loop;
+  -- additional works priced without VAT and not accepted yet: cancel and make a new one
+  for r in
+    select a.id, a.number, c.number as contract, c.id as contract_id, cl.name as client
+      from public.addenda a join public.contracts c on c.id = a.contract_id join public.clients cl on cl.id = c.client_id
+     where a.organization_id = new.id and a.status in ('approved', 'sent', 'pending_approval') and coalesce(a.vat_percent, 0) = 0 and coalesce(a.amount, 0) > 0
+  loop
+    perform private.notify(new.id, 'quotes.manage', 'quote_needs_vat', jsonb_build_object('number', r.number, 'name', r.client),
+      '/projects/' || r.contract || '?tab=payments#addenda', 'quote_needs_vat:' || r.id, r.contract_id);
   end loop;
   return null;
 end;
@@ -178,6 +189,16 @@ as $$
 declare
   v_cleared boolean := false;
 begin
+  -- (VAT registration) a new version on a quote whose options were priced without VAT before the
+  -- registration: those options can never be offered again, so the quote becomes a single quote
+  if tg_op = 'UPDATE' and new.current_version is distinct from old.current_version and new.options is not null
+     and new.options is not distinct from old.options
+     and exists (select 1 from jsonb_array_elements(new.options) e
+                  join public.quote_versions qv on qv.quote_id = new.id and qv.version = (e ->> 'version')::int
+                  join public.organizations o on o.id = qv.organization_id
+                 where o.vat_since is not null and qv.created_at < o.vat_since and coalesce(qv.vat_percent, 0) = 0) then
+    new.options := null;
+  end if;
   -- what the client accepted stays: no new version (saving one moves current_version), whoever saves it
   if tg_op = 'UPDATE' and old.status = 'accepted' and new.current_version is distinct from old.current_version then
     raise exception 'an accepted quote can''t change' using errcode = '42501';
@@ -302,8 +323,12 @@ begin
     return false;
   end if;
   select * into q from public.quotes where id = l.quote_id;
-  if q.id is null or q.status not in ('issued', 'pending_approval', 'draft') or q.client_decision in ('accepted', 'rejected') then
+  if q.id is null or q.status not in ('issued', 'pending_approval', 'draft') or q.client_decision = 'rejected' then
     return false;
+  end if;
+  if q.client_decision = 'accepted' then
+    -- he accepted a version priced before; no contract came of it (l.contract_id is null)
+    return private.version_before_vat(q.id, coalesce(q.client_version, q.current_version));
   end if;
   return private.quote_before_vat(q.id);
 end;
@@ -341,7 +366,14 @@ as $$
 declare
   c public.contracts;
 begin
-  if new.contract_id is null then return new; end if;
+  -- a view-only link answers nothing
+  if new.single then return new; end if;
+  if new.contract_id is null then
+    if new.quote_id is not null and private.quote_before_vat(new.quote_id) then
+      raise exception 'quote priced before VAT' using errcode = '22023';
+    end if;
+    return new;
+  end if;
   select * into c from public.contracts where id = new.contract_id;
   if c.status in ('draft', 'sent') and private.version_before_vat(c.quote_id, c.quote_version) then
     raise exception 'quote priced before VAT' using errcode = '22023';
@@ -353,3 +385,113 @@ revoke all on function private.guard_link_before_vat() from public, anon, authen
 drop trigger if exists client_portal_links_before_vat on public.client_portal_links;
 create trigger client_portal_links_before_vat before insert on public.client_portal_links
   for each row execute function private.guard_link_before_vat();
+
+-- WhatsApp reminders never ask the client to answer an offer / contract he can't answer (Dec 2026)
+create or replace function public.run_client_reminders()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v_today date := (now() at time zone 'Asia/Riyadh')::date;
+  v_days int;
+  v_step int;
+  n int := 0;
+begin
+  update public.client_messages set status = 'failed', last_error = 'expired'
+  where status = 'queued' and created_at < now() - interval '3 days';
+
+  for r in
+    select p.id, p.contract_id, p.label, p.due_event, p.kind, p.seq, p.amount - coalesce(p.paid_amount, 0) as left_amount,
+           (private.payment_late_from(p) at time zone 'Asia/Riyadh')::date as asked_on, null::text as addendum, null::text as title
+    from public.contract_payments p
+    join public.contracts c on c.id = p.contract_id
+    join public.organizations o on o.id = c.organization_id
+    where p.status = 'requested' and p.requested_at is not null and o.whatsapp_auto and c.status = 'accepted'
+      and p.requested_at >= o.whatsapp_auto_since
+      and p.amount - coalesce(p.paid_amount, 0) > 0.005
+      and not exists (select 1 from public.transfer_proofs tp where tp.payment_id = p.id and tp.status = 'pending')
+      and private.payment_waits_for(p) is null
+    union all
+    select a.id, a.contract_id, null, null, null, null, a.total - coalesce(a.paid_amount, 0),
+           (a.accepted_at at time zone 'Asia/Riyadh')::date, a.number, a.title
+    from public.addenda a
+    join public.contracts c on c.id = a.contract_id
+    join public.organizations o on o.id = c.organization_id
+    where a.status = 'accepted' and a.payment_status = 'requested' and a.accepted_at is not null and o.whatsapp_auto
+      and a.accepted_at >= o.whatsapp_auto_since
+      and a.total - coalesce(a.paid_amount, 0) > 0.005
+      and not exists (select 1 from public.transfer_proofs tp where tp.addendum_id = a.id and tp.status = 'pending')
+  loop
+    v_days := v_today - r.asked_on;
+    v_step := case when v_days >= 30 then 30 when v_days >= 14 then 14 when v_days >= 7 then 7 end;
+    continue when v_step is null;
+    perform private.message_client(r.contract_id, 'payment_late',
+      jsonb_strip_nulls(jsonb_build_object('label', r.label, 'due_event', r.due_event, 'pay_kind', r.kind, 'seq', r.seq, 'addendum', r.addendum,
+        'title', r.title, 'amount', r.left_amount, 'days', v_days)),
+      'late:' || r.id || ':' || v_step);
+    n := n + 1;
+  end loop;
+
+  -- a quote waiting 3 days for his answer (its link went out from the company's number, still valid)
+  for r in
+    select q.id, q.organization_id, q.number, l.id as link, cl.phone, cl.name
+    from public.quotes q
+    join public.client_portal_links l on l.quote_id = q.id and l.contract_id is null and l.revoked_at is null and l.expires_at > now()
+    join public.clients cl on cl.id = q.client_id
+    join public.organizations o on o.id = q.organization_id
+    where q.status = 'issued' and q.client_decision is null and o.whatsapp_auto
+      and l.wa_sent_at is not null and l.wa_sent_at <= now() - interval '3 days'
+      and (q.valid_until is null or q.valid_until >= v_today)
+      and not exists (select 1 from public.contracts c where c.quote_id = q.id and c.status <> 'cancelled')
+      -- priced before the VAT registration: nothing for him to answer until the new version (Dec 2026)
+      and not private.quote_before_vat(q.id)
+  loop
+    perform private.message_to(r.organization_id, null, r.phone, r.name, 'quote_pending', jsonb_build_object('number', r.number), 'qpend:' || r.link);
+    n := n + 1;
+  end loop;
+
+  -- a contract sent for signature 3 days ago, not signed (its link went out from the company's number)
+  for r in
+    select c.id, l.id as link
+    from public.contracts c
+    join public.client_portal_links l on l.contract_id = c.id and l.revoked_at is null and l.expires_at > now()
+    join public.organizations o on o.id = c.organization_id
+    where c.status = 'sent' and o.whatsapp_auto and l.wa_sent_at is not null and l.wa_sent_at <= now() - interval '3 days'
+      and not private.version_before_vat(c.quote_id, c.quote_version)
+  loop
+    perform private.message_client(r.id, 'contract_pending', '{}'::jsonb, 'cpend:' || r.link);
+    n := n + 1;
+  end loop;
+
+  -- the warranty ending within 30 days (once per project)
+  for r in
+    select c.id, private.warranty_end(c.id) as ends
+    from public.contracts c
+    join public.organizations o on o.id = c.organization_id
+    where c.status = 'accepted' and o.whatsapp_auto
+  loop
+    continue when r.ends is null or r.ends < v_today or r.ends > v_today + 30;
+    perform private.message_client(r.id, 'warranty_ending', jsonb_build_object('warranty_end', r.ends), 'warranty:' || r.id);
+    n := n + 1;
+  end loop;
+
+  -- employees: iqama / passport expiring in 30 and in 7 days (their own phone)
+  for r in
+    select e.id, e.organization_id, e.phone, e.full_name, x.doc, x.expires
+    from public.employees e
+    join public.organizations o on o.id = e.organization_id
+    cross join lateral (values ('id', e.id_expiry), ('passport', e.passport_expiry)) as x(doc, expires)
+    where e.status <> 'final_exit' and o.whatsapp_auto and x.expires is not null
+      and x.expires between v_today and v_today + 30
+  loop
+    v_step := case when r.expires - v_today <= 7 then 7 else 30 end;
+    perform private.message_to(r.organization_id, null, r.phone, r.full_name, 'document_expiry',
+      jsonb_build_object('doc', r.doc, 'expires', r.expires), 'doc:' || r.id || ':' || r.doc || ':' || r.expires || ':' || v_step);
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;

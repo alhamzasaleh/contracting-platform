@@ -34,6 +34,7 @@ const org$ = () => asAdmin((q) => q<{ vat_since: Date | null }>("select vat_sinc
 
 // before registration: an offer issued and linked, one accepted by the client, a contract sent
 let open: { id: string; number: string }, accepted: { id: string; number: string }, sentQ: { id: string; number: string };
+let optQ: { id: string; number: string };
 let sentC: { id: string; number: string }, draftQ: { id: string; number: string }, signed: { id: string; number: string };
 
 beforeAll(async () => {
@@ -50,6 +51,10 @@ beforeAll(async () => {
     sentQ = await newQuote(q);
     await issue(q, sentQ.id);
     draftQ = await newQuote(q);
+    optQ = await newQuote(q);
+    await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,2,'{}','{}','{\"workTypes\":[]}',9000,0,0,9000)", [org, optQ.id]);
+    await asServer(q, "update public.quotes set current_version = 2, options = '[{\"version\":1,\"label\":\"جوتن\"},{\"version\":2,\"label\":\"الجزيرة\"}]' where id = $1", [optQ.id]);
+    await issue(q, optQ.id);
     const s = await newQuote(q);
     await issue(q, s.id);
     signed = s;
@@ -89,9 +94,9 @@ describe("registering for VAT", () => {
     const links = n.rows.map((r) => r.link);
     expect(links).toContain(`/quotations/${open.number}`);
     expect(links).toContain(`/quotations/${accepted.number}`);
-    expect(links).toContain(`/projects/${sentC.number}`);
+    expect(links).toContain(`/projects/${sentC.number}?tab=contract`);
     // a signed contract and a draft offer of a quote never issued are not listed twice / at all
-    expect(links).not.toContain(`/projects/${signed.number}`);
+    expect(links.filter((l) => l.startsWith(`/projects/${signed.number}`))).toHaveLength(0);
     expect(links.filter((l) => l === `/quotations/${open.number}`)).toHaveLength(1);
     expect(links).not.toContain(`/quotations/${sentQ.number}`);
   });
@@ -103,6 +108,14 @@ describe("registering for VAT", () => {
     await expectDenied(accept(open.number, tok("a"), 1), /priced before VAT/);
     const q = await asAdmin((x) => x<{ client_decision: string | null }>("select client_decision from public.quotes where id = $1", [open.id]));
     expect(q.rows[0].client_decision).toBeNull();
+  });
+
+  it("re-issuing it, a new client link for it and its old answer: refused / being updated; a view-only link is fine", async () => {
+    await expectDenied(as({ userId: owner }, (q) => q("select public.issue_quote($1, current_date + 20)", [open.id])), /priced before VAT/);
+    await expectDenied(link(open.id, tok("x")), /priced before VAT/);
+    await as({ userId: owner }, (q) => q("select public.issue_share_link($1, null, $2)", [open.id, hash(tok("y"))]));
+    // accepted before the registration (no contract): the page says it is being updated
+    expect(await view(accepted.number, tok("b"))).toMatchObject({ before_vat: true });
   });
 
   it("a new version with VAT goes on with the same link", async () => {
@@ -138,6 +151,29 @@ describe("registering for VAT", () => {
     });
     const c = await contract(sentQ.id);
     expect(c.number).not.toBe(sentC.number);
+  });
+
+  it("options priced before: a new version makes it a single quote that can be issued", async () => {
+    await expectDenied(as({ userId: owner }, async (q) => {
+      await asServer(q, "update public.quotes set status = 'draft' where id = $1", [optQ.id]);
+      await issue(q, optQ.id);
+    }), /priced before VAT/);
+    await as({ userId: owner }, async (q) => {
+      await newVersion(q, optQ.id, 3);
+      await issue(q, optQ.id);
+    });
+    const r = await asAdmin((q) => q<{ options: unknown; status: string }>("select options, status from public.quotes where id = $1", [optQ.id]));
+    expect(r.rows[0]).toMatchObject({ options: null, status: "issued" });
+  });
+
+  it("additional works priced without VAT before: not sent nor accepted after; with VAT they are", async () => {
+    const ids = await asAdmin(async (q) => {
+      const a = await q<{ id: string }>("insert into public.addenda (organization_id, contract_id, title, description, amount, vat_percent, vat, total, extra_days, status) values ($1,$2,'رف','رف',1000,0,0,1000,1,'approved') returning id", [org, signed.id]);
+      const b = await q<{ id: string }>("insert into public.addenda (organization_id, contract_id, title, description, amount, vat_percent, vat, total, extra_days, status) values ($1,$2,'رف','رف',1000,15,150,1150,1,'approved') returning id", [org, signed.id]);
+      return [a.rows[0].id, b.rows[0].id];
+    });
+    await expectDenied(as({ userId: owner }, (q) => q("update public.addenda set status = 'sent' where id = $1", [ids[0]])), /priced before VAT/);
+    await as({ userId: owner }, (q) => q("update public.addenda set status = 'sent' where id = $1", [ids[1]]));
   });
 
   it("a contract signed before keeps issuing invoices without VAT", async () => {

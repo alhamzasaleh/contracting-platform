@@ -303,7 +303,7 @@ export function QuoteView({
       {detail.beforeVat && (
         <section className="grid gap-1 rounded-3xl border border-warning/50 bg-warning-soft/60 p-5" data-testid="quote-before-vat">
           <p className="text-[16px] font-bold">{t("beforeVatTitle")}</p>
-          <p className="text-[14px]">{detail.contract ? t("beforeVatContract") : t("beforeVatBody")}</p>
+          <p className="text-[14px]">{detail.contract ? t("beforeVatContract") : items ? t("beforeVatBodyItems") : t("beforeVatBody")}</p>
         </section>
       )}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
@@ -369,7 +369,7 @@ export function QuoteView({
               </Link>
             </Button>
           )}
-          {detail.canManage && (quote.status === "draft" || quote.status === "issued" || quote.status === "rejected") && current && (
+          {detail.canManage && !detail.beforeVat && (quote.status === "draft" || quote.status === "issued" || quote.status === "rejected") && current && (
             // an issued quote: «إرسال للعميل» below is the next step, reissuing stays outline (Sara, Dec 2026)
             <Button size="sm" variant={quote.status === "issued" ? "secondary" : "primary"} loading={pending} onClick={() => run(actions && (() => actions.issue({ id: quote.id })))} data-testid="issue-quote">
               <Send /> {quote.status === "issued" || quote.status === "rejected" ? t("reissue") : t("issue")}

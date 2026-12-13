@@ -12,6 +12,8 @@ import { addendumPaymentRows } from "@/lib/contracts";
 export type FileTab = "now" | "execution" | "payments" | "contract" | "costs" | "warranty";
 
 export type FileState = {
+  /** made from a version priced without VAT before the company registered: can't be sent / signed */
+  beforeVat?: boolean;
   /** the agreed start has come (no check-in asked for before it) */
   started?: boolean;
   status: "draft" | "sent" | "accepted" | "cancelled";
@@ -96,7 +98,8 @@ export function fileNeeds(s: FileState): NeedItem[] {
   // on site, once checked in: the day's work is updating the stage (Sara, Dec 2026) · from the office it's no item
   else if (onSiteDuty && s.onSite === true && s.checkedInToday && !s.updatedToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
   // 1 — waiting on us
-  if (s.status === "draft" && s.can.manageContract) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
+  // priced without VAT before the registration: nothing to send or remind of — cancel and make a new one (Dec 2026)
+  if (s.status === "draft" && s.can.manageContract && !s.beforeVat) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
   // money arrived or late comes before ordinary remarks (Sara, Dec 2026): late keeps its «مستحق» group, sorted first
   if (s.can.finance && (s.transferWaiting ?? 0) > 0) items.push({ key: "transfer", group: 1, tab: "payments", anchor: "payments", count: s.transferWaiting });
   if (s.can.money && s.latePayments && s.latePayments.count > 0) items.push({ key: "late", group: 2, tab: "payments", anchor: "client-messages", count: s.latePayments.count, days: s.latePayments.days });
@@ -111,7 +114,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (s.can.contract && (s.requestable ?? 0) > 0) items.push({ key: "request", group: 2, tab: "payments", anchor: "payments", count: s.requestable });
   // 3 — waiting on the client
   // the reminder is the client-page card's WhatsApp: only who can send the link (integration review, Dec 2026)
-  if (s.status === "sent" && s.can.contract && s.can.manageContract) items.push({ key: "awaitContract", group: 3, tab: "contract", anchor: "client-page" });
+  if (s.status === "sent" && s.can.contract && s.can.manageContract && !s.beforeVat) items.push({ key: "awaitContract", group: 3, tab: "contract", anchor: "client-page" });
   if (accepted && s.stageWithClient && s.can.execution) items.push({ key: "awaitStage", group: 3, tab: "execution" });
   if (accepted && s.sheetWithClient && s.can.execution) items.push({ key: "awaitSheet", group: 3, tab: "execution", anchor: "measurements" });
   if (accepted && s.addendumWithClient && s.can.contract) items.push({ key: "awaitAddendum", group: 3, tab: "payments", anchor: "addenda" });

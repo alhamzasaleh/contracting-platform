@@ -299,19 +299,22 @@ export async function loadQuotesWaiting(session: SessionContext): Promise<QuoteW
   const orgId = session.organization.id;
   const { data: qs } = await supabase
     .from("quotes")
-    .select("id, number, status, client_id, client_decision, client_decided_at, title")
+    .select("id, number, status, client_id, client_decision, client_decided_at, title, client_version, current_version")
     .eq("organization_id", orgId)
     .in("client_decision", ["accepted", "changes_requested"])
     .order("client_decided_at")
     .limit(50);
   if (!qs?.length) return [];
-  const [clients, contracts] = await Promise.all([
+  const vatSince = session.organization.vat_since ?? null;
+  const [clients, contracts, vers] = await Promise.all([
     rows(supabase.from("clients").select("id, name").in("id", [...new Set(qs.map((q) => q.client_id))])),
     rows(supabase.from("contracts").select("quote_id").in("quote_id", qs.map((q) => q.id)).neq("status", "cancelled")),
+    vatSince ? rows(supabase.from("quote_versions").select("quote_id, version, created_at, vat_percent").in("quote_id", qs.map((q) => q.id))) : Promise.resolve([] as { quote_id: string; version: number; created_at: string; vat_percent: number }[]),
   ]);
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const withContract = new Set(contracts.map((c) => c.quote_id));
   return quotesWaiting(qs.map((q) => ({
     number: q.number, client: projectLabel(name.get(q.client_id) ?? "—", q.title), decision: q.client_decision ?? null, decided_at: q.client_decided_at ?? null, status: q.status, hasContract: withContract.has(q.id),
+    beforeVat: q.client_decision === "accepted" && pricedBeforeVat(vatSince, vers.find((v) => v.quote_id === q.id && v.version === (q.client_version ?? q.current_version))),
   })));
 }

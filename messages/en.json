@@ -1069,7 +1069,9 @@
     "itemsTwice": "The same item is there twice, pick one line.",
     "itemsAmbiguous": "Two saved items share this name or model.",
     "itemsUnitDiffers": "The item's unit differs from the saved one.",
-    "quoteBeforeVat": "This quote was priced before the company registered for VAT. Price a new version with VAT first"
+    "quoteBeforeVat": "This quote was priced before the company registered for VAT. Price a new version with VAT first",
+    "addendumBeforeVat": "This addendum was priced without VAT before the registration. Cancel it and make a new one with VAT",
+    "contractBeforeVat": "This contract was made from a version priced without VAT before the registration. Cancel it, price a new version of the quote and make a new contract from it"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2074,7 +2076,8 @@
     "sendToClientHintItems": "One link for the client: he accepts the quote and follows installation, payments and warranty.",
     "beforeVatTitle": "Priced before the VAT registration",
     "beforeVatBody": "This version has no VAT. Price a new version and VAT is added; then you can issue it and make its contract. The client sees «the offer is being updated» until you issue it.",
-    "beforeVatContract": "This contract was made from a version priced without VAT before the registration and the client can't sign it. Cancel it, price a new version of the quote and make a new contract from it."
+    "beforeVatContract": "This contract was made from a version priced without VAT before the registration and the client can't sign it. Cancel it, price a new version of the quote and make a new contract from it.",
+    "beforeVatBodyItems": "This version has no VAT. Price a new version and VAT is added, then issue it. The client sees «the offer is being updated» until you issue it."
   },
   "doc": {
     "title": "Quotation",

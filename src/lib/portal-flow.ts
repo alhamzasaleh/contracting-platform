@@ -96,11 +96,13 @@ export type QuoteWaiting = { number: string; client: string; kind: "contract" | 
  * client asked for changes on an issued quote → revise it. Oldest answer first.
  */
 export function quotesWaiting(
-  rows: { number: string; client: string; decision: QuoteDecision | null; decided_at: string | null; status: QuoteStatus; hasContract: boolean }[],
+  rows: { number: string; client: string; decision: QuoteDecision | null; decided_at: string | null; status: QuoteStatus; hasContract: boolean; beforeVat?: boolean }[],
 ): QuoteWaiting[] {
   return rows
     .flatMap((r): QuoteWaiting[] => {
       if (!r.decided_at || r.hasContract) return [];
+      // accepted a version priced before the VAT registration: price it again first (Dec 2026)
+      if (r.decision === "accepted" && r.beforeVat) return [{ number: r.number, client: r.client, kind: "changes", since: r.decided_at, href: `/quotations/${r.number}` }];
       if (r.decision === "accepted" && r.status === "issued") return [{ number: r.number, client: r.client, kind: "contract", since: r.decided_at, href: `/contracts/new?quote=${r.number}` }];
       if (r.decision === "changes_requested") return [{ number: r.number, client: r.client, kind: "changes", since: r.decided_at, href: `/quotations/${r.number}` }];
       return [];
