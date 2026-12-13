@@ -26,17 +26,19 @@ export const itemsQuoteWire = z.object({
         unit_price: z.number().describe("price per unit as printed; -1 if unreadable"),
         amount: z.number().describe("line amount as printed; -1 if unreadable"),
         unclear: z.boolean().describe("true when any value of this line was hard to read or uncertain"),
+        material: z.boolean().describe("true when the line is a building / finishing material (gypsum board, paint, screws, tiles…) rather than a device, cable or installation work"),
       }),
     )
     .describe("every priced line, in order; never a total or a note"),
 });
 export type ItemsQuoteWire = z.infer<typeof itemsQuoteWire>;
 
-export type ReadItem = ItemLine & { unclear: boolean };
+/** `material`: a building material in a devices quote (gypsum, paint…) — never ticked by itself as a service item */
+export type ReadItem = ItemLine & { unclear: boolean; material?: boolean };
 export type ItemsQuoteDraft = {
   supplierName: string | null;
   date: string | null;
-  /** the printed prices included VAT (taken out at the company's VAT %) */
+  /** the printed prices included VAT */
   vatIncluded: boolean;
   /** the subcontractor charges VAT on these prices (included, or added below them) */
   chargesVat: boolean;
@@ -60,7 +62,7 @@ const pos = (x: number) => (Number.isFinite(x) && x >= 0 ? x : null);
  */
 export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteDraft | null {
   if (!w.is_quote) return null;
-  const raw: { name: string; model: string; brand: string; unit: string; qty: number; price: number; unclear: boolean }[] = [];
+  const raw: { name: string; model: string; brand: string; unit: string; qty: number; price: number; unclear: boolean; material: boolean }[] = [];
   for (const l of w.lines) {
     const name = l.name.trim().slice(0, 200);
     if (name.length < 2) continue;
@@ -80,7 +82,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     }
     // the printed amount disagrees with quantity × price
     if (amount != null && Math.abs(amount - qty * price) > 0.5) unclear = true;
-    raw.push({ name, model: l.model, brand: l.brand, unit: l.unit, qty, price, unclear });
+    raw.push({ name, model: l.model, brand: l.brand, unit: l.unit, qty, price, unclear, material: !!l.material });
   }
   const rawSum = r2(raw.reduce((s, l) => s + l.qty * l.price, 0));
   const printed = w.subtotal >= 0 ? w.subtotal : w.total >= 0 && w.vat_amount >= 0 ? r2(w.total - w.vat_amount) : null;
@@ -99,6 +101,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     cost: vatIncluded ? r4(l.price / (1 + vatPercent / 100)) : r2(l.price),
     subVat: chargesVat,
     unclear: l.unclear,
+    ...(l.material ? { material: true } : {}),
   }));
   const netSum = r2(lines.reduce((s, l) => s + l.qty * l.cost, 0));
   const date = /^\d{4}-\d{2}-\d{2}$/.test(w.quote_date) ? w.quote_date : null;
@@ -111,22 +114,6 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     printedSubtotal: printed,
     lines,
   };
-}
-
-/**
- * The quote's typed / read lines that join the service's items («احفظ البنود»): not from the
- * catalogue, not already saved (same model + name), once each — with whether he adds VAT on it.
- */
-export function newCatalogueItems(lines: ItemLine[], saved: Pick<CatalogueItem, "name" | "model">[]) {
-  const k = (x: { name: string; model: string | null }) => `${itemKey(x.model)}|${itemKey(x.name)}`;
-  const have = new Set(saved.map(k));
-  const out: { name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; sub_vat: boolean }[] = [];
-  for (const l of lines) {
-    if (l.itemId || have.has(k(l))) continue;
-    have.add(k(l));
-    out.push({ name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sub_vat: !!l.subVat });
-  }
-  return out;
 }
 
 /** letters / digits only, lower case, Arabic forms folded — for matching names and models */
@@ -154,8 +141,9 @@ export function matchItems<T extends { name: string; model: string | null }>(lin
       const byModel = live.filter((i) => itemKey(i.model) === m);
       if (byModel.length) return one(byModel);
     }
+    // by name only an item without another model (another maker's item of that name is not this one)
     const n = itemKey(l.name);
-    return n ? one(live.filter((i) => itemKey(i.name) === n)) : null;
+    return n ? one(live.filter((i) => itemKey(i.name) === n && !(m.length >= 3 && itemKey(i.model).length >= 3))) : null;
   });
 }
 

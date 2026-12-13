@@ -152,7 +152,7 @@ export function SupplierDetailView({
             />
           )}
           {data.canManage && s.is_active && data.packs.length > 0 && (data.aiEnabled || quoteSample) && (
-            <SupplierQuoteImport supplierId={s.id} supplierName={s.name} supplierVat={s.vat_number} packs={data.packs} read={actions?.readQuote} apply={actions?.applyQuote} sample={quoteSample} />
+            <SupplierQuoteImport supplierId={s.id} supplierName={s.name} supplierVat={s.vat_number} packs={data.packs} read={actions?.readQuote} apply={actions?.applyQuote} sample={quoteSample} base={base} />
           )}
         </div>
         <p className="flex flex-wrap gap-x-3 text-[14px] text-muted-foreground">

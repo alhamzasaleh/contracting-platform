@@ -18,13 +18,26 @@ import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
 import { ITEM_UNITS } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
+import { ServiceItemsRead, type ServiceItemsReadActions } from "./service-items-read";
 
 export type ServiceItemActions = {
   save: (i: Record<string, unknown>) => Promise<ActionResult>;
   remove: (i: { id: string }) => Promise<ActionResult>;
 };
 
-export function ServiceItemsCard({ serviceId, items, canManage, actions }: { serviceId: string; items: CatalogueItem[] | null; canManage: boolean; actions?: ServiceItemActions }) {
+export function ServiceItemsCard({
+  serviceId, items, canManage, actions, read, subcontractor = null, openRead = false,
+}: {
+  serviceId: string;
+  items: CatalogueItem[] | null;
+  canManage: boolean;
+  actions?: ServiceItemActions;
+  /** «قراءة عرض المقاول» (catalogue.manage + costs.view; undefined in previews) */
+  read?: ServiceItemsReadActions;
+  subcontractor?: string | null;
+  /** opened from a supplier quote that held service items (`?read=1`) */
+  openRead?: boolean;
+}) {
   const t = useTranslations("items");
   const tc = useTranslations("catalogue");
   const tcom = useTranslations("common");
@@ -42,9 +55,12 @@ export function ServiceItemsCard({ serviceId, items, canManage, actions }: { ser
           <CardDescription>{tc("itemsHint")}</CardDescription>
         </div>
         {canManage && items && (
-          <Button size="sm" variant="soft" onClick={() => setDialog("new")}>
-            <Plus /> {tc("itemsAdd")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ServiceItemsRead serviceId={serviceId} subcontractor={subcontractor} actions={read} autoOpen={openRead} />
+            <Button size="sm" variant="soft" onClick={() => setDialog("new")}>
+              <Plus /> {tc("itemsAdd")}
+            </Button>
+          </div>
         )}
       </CardHeader>
       <CardContent>

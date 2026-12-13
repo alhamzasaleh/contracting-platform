@@ -289,3 +289,22 @@ export const SAMPLE_NEW_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-
     { packId: "k-xp-z", how: "ai", choices: ["k-xp-z"], confidence: "high", unitMismatch: true },
   ],
 };
+
+/** A camera subcontractor's quote uploaded in the suppliers' reader (owner, Dec 2026): service items, not materials. */
+export const SAMPLE_ITEMS_SUPPLIER_QUOTE: import("@/components/catalogue/supplier-quote-import").QuoteRead = {
+  path: "",
+  supplier: null,
+  draft: {
+    supplier_name: "مؤسسة عدسة رؤيا الأمنية", supplier_vat: "312663544700003", quote_date: "2026-12-10", valid_until: null, prices_include_vat: true,
+    lines: [],
+    unclear_fields: [],
+  },
+  matches: [],
+  serviceItems: {
+    verdict: "items",
+    services: [
+      { code: "cctv-k3x1", name: "كاميرات وأنظمة أمنية", active: true, subcontractor: "عدسة رؤيا الأمنية" },
+      { code: "net-a7q2", name: "شبكات وإنترنت", active: false, subcontractor: null },
+    ],
+  },
+};

@@ -127,7 +127,7 @@ export function ItemsEditorView({
       ...rs.filter((x) => x.name.trim()),
       ...d.lines.map((l, i) => ({ key: key(), itemId: d.matches[i], name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, cost: l.cost, subVat: l.subVat, unclear: l.unclear })),
     ]);
-    const parts = [t("readDone", { n: d.lines.length, supplier: d.supplierName ?? "—" })];
+    const parts = [d.supplierName ? t("readDone", { n: d.lines.length, supplier: d.supplierName }) : t("readDoneNoName", { n: d.lines.length })];
     // each read line carries whether HIS quote added VAT — lines already on the screen keep theirs
     if (d.chargesVat && askLines) parts.push(t(subVatPercent > 0 ? "readVatIn" : "readVatAgreement", { n: vatRate }));
     else if (d.vatIncluded) parts.push(t("readVatOut"));

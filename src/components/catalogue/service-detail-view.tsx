@@ -17,6 +17,7 @@ import { materialCostPerUnit, recipeQtyPerUnit, suggestedDurationDays } from "@/
 import { cn } from "@/lib/utils";
 import { GENERIC_DEFAULT_BRAND } from "@/lib/engine/defaults";
 import type { ServiceKind, TemplateMaterial } from "@/lib/pricing";
+import type { ServiceItemsReadActions } from "@/components/items/service-items-read";
 import { ServiceItemsCard } from "@/components/items/service-items-card";
 import type { CatalogueItem } from "@/lib/items/read";
 import { ServiceDialog, SwitchField, type ServiceInput, type ServiceSummary } from "./services-view";
@@ -56,6 +57,8 @@ export type ServiceDetailActions = {
   deleteRecipeLine: (i: { id: string }) => Promise<ActionResult>;
   saveServiceItem?: (i: Record<string, unknown>) => Promise<ActionResult>;
   deleteServiceItem?: (i: { id: string }) => Promise<ActionResult>;
+  readServiceItems?: ServiceItemsReadActions["read"];
+  applyServiceItems?: ServiceItemsReadActions["apply"];
 };
 
 export function ServiceDetailView({
@@ -72,6 +75,7 @@ export function ServiceDetailView({
   canSeeCosts,
   actions,
   basePath = "",
+  openRead = false,
 }: {
   service: ServiceSummary;
   stages: Stage[];
@@ -88,6 +92,8 @@ export function ServiceDetailView({
   canSeeCosts: boolean;
   actions?: ServiceDetailActions;
   basePath?: string;
+  /** `?read=1`: open «قراءة عرض المقاول» (sent here from a supplier quote holding service items) */
+  openRead?: boolean;
 }) {
   const t = useTranslations();
   const { fmt } = useFormatter();
@@ -193,6 +199,9 @@ export function ServiceDetailView({
               items={items}
               canManage={canManage && canSeeCosts}
               actions={actions?.saveServiceItem && actions.deleteServiceItem ? { save: actions.saveServiceItem, remove: actions.deleteServiceItem } : undefined}
+              read={actions?.readServiceItems && actions.applyServiceItems ? { read: actions.readServiceItems, apply: actions.applyServiceItems } : undefined}
+              subcontractor={subcontractors.find((x) => x.id === service.subcontractor_id)?.name ?? null}
+              openRead={openRead}
             />
           )}
 

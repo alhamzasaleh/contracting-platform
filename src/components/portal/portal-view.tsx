@@ -176,10 +176,11 @@ export function PortalView({
       if (r.ok) {
         setDone(true);
         router.refresh();
-      } else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "chooseOption" ? t("errChooseOption") : r.error === "idRequired" ? t("errIdRequired") : r.error === "invalid" ? t("errInvalid") : t("errGeneric")));
+      } else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "chooseOption" ? t("errChooseOption") : r.error === "idRequired" ? t("errIdRequired") : r.error === "quoteBeforeVat" ? t("errBeforeVat") : r.error === "invalid" ? t("errInvalid") : t("errGeneric")));
     });
 
   const itemsName = useItemsServiceName();
+  const updating = !!data.before_vat;
   const readOnly = !!data.shared;
   const tr = useTranslations("portal");
   return (
@@ -190,9 +191,10 @@ export function PortalView({
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} items={c.service === "items"} warranty={hasWarranty(c.warranty_months)} />
         {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
+        {updating && !accepted && <BeforeVatCard />}
         <PortalNowLine
           now={portalNow({
-            status: c.status, accepted, readOnly, start_date: c.start_date, today: riyadhToday(),
+            status: c.status, accepted, readOnly: readOnly || (updating && !accepted), start_date: c.start_date, today: riyadhToday(),
             stages: ex?.stages ?? [], measurements: data.measurements ?? [], addenda: data.addenda ?? [], optionsOpen: options.length > 0 && !picked,
             bankDue: accepted ? (data.bankDue ?? []) : [], proofTargets: (data.transferProofs ?? []).filter((p) => p.status === "pending").map((p) => p.target), maintenance: data.warranty?.requests ?? [],
           })}
@@ -237,7 +239,7 @@ export function PortalView({
             }}
           />
         )}
-        {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} />}
+        {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} registered={!!data.org.vat_number} />}
         {ex && ex.stages.length > 0 && <WorkProgress warranty={hasWarranty(c.warranty_months)} stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
         <PortalMeasurements list={data.measurements ?? []} payments={data.payments} clientName={data.client.name} number={number} token={token} onAnswer={onAnswerMeasurement} />
         {ex && !readOnly && <ClientNotes data={data} number={number} token={token} onAdd={onAddNote} />}
@@ -249,7 +251,7 @@ export function PortalView({
             <p className="text-[14px] text-muted-foreground">{t("thanksBody", { org: org.name })}</p>
           </section>
         ) : (
-          c.status === "sent" && !readOnly && (
+          c.status === "sent" && !readOnly && !updating && (
             <>
             {/* the option first: the contract text, payments and annex below follow it */}
             {options.length > 0 && <OptionsPicker options={options} chosen={chosen} onChoose={(v) => { setChosen(v); setError(null); }} />}
@@ -294,6 +296,8 @@ export function PortalView({
           id="credit-notes-title"
         />
 
+        {/* priced without VAT before the registration: the old text and figures aren't offered (Dec 2026) */}
+        {!(updating && !accepted) && (<>
         <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/contract`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
           <Download className="size-4" /> {c.service === "items" ? t("orderPdf") : t("contractPdf")}
         </a>
@@ -322,7 +326,8 @@ export function PortalView({
             agreedAt={c.accepted_at}
           project={data.project}
         />}
-        {awaitingAccept && !readOnly && (
+        </>)}
+        {awaitingAccept && !readOnly && !updating && (
           <div id="accept" className="grid scroll-mt-4 gap-6">
 
             <section className="grid gap-4 rounded-3xl border-2 border-primary/40 bg-surface p-5">
@@ -643,7 +648,7 @@ function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number:
 }
 
 /** §3.8 additional works: each addendum is accepted separately (with its own payment and extra days). */
-function Addenda({ list, clientName, number, token, onAccept }: { list: NonNullable<PortalData["addenda"]>; clientName: string; number: string; token: string; onAccept?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function Addenda({ list, clientName, number, token, onAccept, registered }: { list: NonNullable<PortalData["addenda"]>; clientName: string; number: string; token: string; onAccept?: (i: Record<string, unknown>) => Promise<ActionResult>; /** the company has its VAT number: an addendum priced without VAT is being updated (Dec 2026) */ registered?: boolean }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const { fmt } = useFormatter();
@@ -667,7 +672,9 @@ function Addenda({ list, clientName, number, token, onAccept }: { list: NonNulla
           </Link>
           {a.status === "accepted" ? (
             <p className="text-[12px] text-success">{t("addendumAccepted", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at!) })}</p>
-          ) : readOnly ? null : (
+          ) : readOnly ? null : registered && a.vat === 0 && a.amount > 0 ? (
+            <p className="text-[14px] font-semibold" data-testid="addendum-before-vat">{t("addendumBeforeVat")}</p>
+          ) : (
             <AcceptAddendum id={a.id} clientName={clientName} number={number} token={token} onAccept={onAccept} />
           )}
         </article>
@@ -706,7 +713,7 @@ function AcceptAddendum({ id, clientName, number, token, onAccept }: { id: strin
             if (!onAccept) return;
             const r = await settle(() => onAccept({ number, token, addendum_id: id, name: name.trim(), agree, signature }));
             if (r.ok) router.refresh();
-            else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : t("errGeneric")));
+            else setError(failure(r.error) ?? (r.error === "rateLimited" ? t("errRate") : r.error === "quoteBeforeVat" ? t("errBeforeVat") : t("errGeneric")));
           })
         }
       >
@@ -809,6 +816,17 @@ export function PortalNowLine({ now }: { now: PortalNow }) {
           {t(`now_go_${now.key}`)}
         </a>
       )}
+    </section>
+  );
+}
+
+/** Priced without VAT before the company registered (owner, Dec 2026): no answer until the new version. */
+export function BeforeVatCard() {
+  const t = useTranslations("portal");
+  return (
+    <section className="grid gap-1 rounded-3xl border border-border bg-surface-sunken p-5 text-center" data-testid="portal-before-vat">
+      <p className="text-[17px] font-bold">{t("beforeVatTitle")}</p>
+      <p className="text-[14px] text-muted-foreground">{t("beforeVatBody")}</p>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 "use server";
+import { pricedBeforeVat } from "@/lib/quotes/before-vat";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 import { waProject } from "@/lib/whatsapp/client-messages";
 
@@ -23,7 +24,9 @@ import { publicEnv } from "@/env";
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-function fail(error: { code?: string } | null, what: string): ActionResult<never> {
+function fail(error: { code?: string; message?: string } | null, what: string): ActionResult<never> {
+  // priced without VAT before the company registered (owner, Dec 2026): a new version first
+  if (error?.code === "22023" && /priced before VAT/.test(error.message ?? "")) return { ok: false, error: "contractBeforeVat" };
   console.error(`[contracts] ${what} failed`, { code: error?.code });
   return { ok: false, error: error?.code === "42501" ? "noAccess" : error?.code === "23505" ? "contractExists" : "error" };
 }
@@ -114,8 +117,13 @@ export async function sendContract(input: unknown): Promise<ActionResult<{ url: 
   const parsed = z.object({ id, renew: z.boolean().optional() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { data: c } = await supabase.from("contracts").select("id, number, title, service, status, start_date, duration_days, warranty_months, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  const { data: c } = await supabase.from("contracts").select("id, number, title, service, status, start_date, duration_days, warranty_months, quote_id, quote_version, clients(name, phone)").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!c || c.status === "cancelled") return { ok: false, error: "invalid" };
+  // priced without VAT before the company registered: never sent nor reminded (owner, Dec 2026)
+  if ((c.status === "draft" || c.status === "sent") && session.organization.vat_since) {
+    const { data: ver } = await supabase.from("quote_versions").select("created_at, vat_percent").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle();
+    if (pricedBeforeVat(session.organization.vat_since, ver)) return { ok: false, error: "contractBeforeVat" };
+  }
   const cl = (c as unknown as { clients: { name: string; phone: string | null } | null }).clients;
   // the client page closes when the warranty ends: no new link after that (the database enforces it too)
   if (c.status === "accepted") {
@@ -252,6 +260,7 @@ export async function sendAddendum(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
   const { error } = await supabase.from("addenda").update({ status: "sent" }).eq("id", parsed.data.id).eq("organization_id", session.organization.id).eq("status", "approved");
+  if (error?.code === "22023" && /priced before VAT/.test(error.message ?? "")) return { ok: false, error: "addendumBeforeVat" };
   return error ? fail(error, "send addendum") : done();
 }
 

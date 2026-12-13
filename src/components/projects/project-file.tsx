@@ -58,6 +58,7 @@ export function ProjectFile({
   const tp = useTranslations("pricing");
   const tpr = useTranslations("projects");
   const tm = useTranslations("maintenance");
+  const tq = useTranslations("quotes");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const d = contract?.detail;
@@ -88,6 +89,7 @@ export function ProjectFile({
   const tinv = useTranslations("invoice");
   const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? [], status === "accepted");
   const state: FileState = {
+    beforeVat: !!d?.beforeVat,
     status, handedOver,
     can: {
       execution: !!p, manageProject: !!p?.canManage, contract: !!d, manageContract: !!d?.canManage,
@@ -333,6 +335,13 @@ export function ProjectFile({
           </dl>
         )}
       </section>
+
+      {d?.beforeVat && (
+        <section className="grid gap-1 rounded-3xl border border-border bg-surface-sunken p-5" data-testid="file-before-vat">
+          <p className="text-[16px] font-bold">{tq("beforeVatTitle")}</p>
+          <p className="text-[14px]">{tq("beforeVatContract")}</p>
+        </section>
+      )}
 
       {/* tabs */}
       {tabs.length > 1 && (

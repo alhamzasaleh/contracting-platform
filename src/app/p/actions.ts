@@ -58,6 +58,7 @@ export async function acceptPortal(input: unknown): Promise<ActionResult> {
   if (error) {
     if (error.code === "22023" && /choose an option/.test(error.message)) return { ok: false, error: "chooseOption" };
     if (error.code === "22023" && /id required/.test(error.message)) return { ok: false, error: "idRequired" };
+    if (error.code === "22023" && /priced before VAT/.test(error.message)) return { ok: false, error: "quoteBeforeVat" };
     console.error("[portal] accept failed", { code: error.code });
     return { ok: false, error: "error" };
   }
@@ -178,6 +179,7 @@ export async function acceptAddendumPortal(input: unknown): Promise<ActionResult
     p_number: v.number, p_token: v.token, p_addendum: v.addendum_id, p_name: v.name, p_signature: v.signature, p_ip: ip, p_user_agent: ua,
   });
   if (error) {
+    if (error.code === "22023" && /priced before VAT/.test(error.message)) return { ok: false, error: "quoteBeforeVat" };
     console.error("[portal] addendum accept failed", { code: error.code });
     return { ok: false, error: "error" };
   }

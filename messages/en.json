@@ -838,7 +838,13 @@
     "tabGroupServices": "Services & pricing",
     "tabGroupMaterials": "Materials & suppliers",
     "tabGroupLabour": "Labour & rates",
-    "tabGroupSettings": "Pricing rules"
+    "tabGroupSettings": "Pricing rules",
+    "sqServiceItems": "This quote is devices and installation (cameras and the like), not building materials. They belong under «Service items» on the service's page; nothing was saved here.",
+    "sqServiceItemsMixed": "Some lines are devices or installation and aren't shown here. Upload the file under the service's «Service items» for them.",
+    "sqServiceItemsNone": "You have no service priced by items yet. Add one from",
+    "sqServiceItemsServices": "Services",
+    "sqServiceItemsOpen": "Upload it in «{name}»",
+    "sqServiceItemsLines": "Device lines: {lines}"
   },
   "units": {
     "m2": "m²",
@@ -1058,7 +1064,14 @@
     "paymentEarlierNotRequested": "Request the earlier payments first; payments are requested in order",
     "stageEarlierOpen": "Hand over the earlier stages first; stages are handed over in order",
     "scheduleStage": "Link each payment to one of the service's stages, in the stages' order",
-    "scheduleSigningFirst": "The signing payment comes first"
+    "scheduleSigningFirst": "The signing payment comes first",
+    "itemsNoCost": "Type a cost above zero.",
+    "itemsTwice": "The same item is there twice, pick one line.",
+    "itemsAmbiguous": "Two saved items share this name or model.",
+    "itemsUnitDiffers": "The item's unit differs from the saved one.",
+    "quoteBeforeVat": "This quote was priced before the company registered for VAT. Price a new version with VAT first",
+    "addendumBeforeVat": "This addendum was priced without VAT before the registration. Cancel it and make a new one with VAT",
+    "contractBeforeVat": "This contract was made from a version priced without VAT before the registration. Cancel it, price a new version of the quote and make a new contract from it"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2060,7 +2073,13 @@
     "partnerRewardLine": "Success partner reward — {name} {percent}%",
     "service_items": "Supply & install",
     "openOrder": "Contract {number}",
-    "sendToClientHintItems": "One link for the client: he accepts the quote and follows installation, payments and warranty."
+    "sendToClientHintItems": "One link for the client: he accepts the quote and follows installation, payments and warranty.",
+    "beforeVatTitle": "This quote has no VAT",
+    "beforeVatBody": "It was priced before the company registered for VAT. Price a new version with VAT and issue it; until then the client sees that the offer is being updated.",
+    "beforeVatContract": "This contract was made from a version priced without VAT before the registration, and the client can't sign it. Cancel it, price a new version of the quote and make a new contract from it.",
+    "beforeVatBodyItems": "It was priced before the company registered for VAT. Price a new version with VAT and issue it; until then the client sees that the offer is being updated.",
+    "beforeVatReprice": "Price a version with VAT",
+    "beforeVatBadge": "No VAT"
   },
   "doc": {
     "title": "Quotation",
@@ -2617,7 +2636,11 @@
     "now_more": "{count, plural, one {and one more thing waits for your reply} other {and # more things wait for your reply}}",
     "bankChanged": "Our bank account changed after the contract was signed. This is the account to transfer to now.",
     "receiptAddendum": "Additional works · {title}",
-    "handedOn": "Handed over"
+    "handedOn": "Handed over",
+    "errBeforeVat": "The offer is being updated. It will open on this same link as soon as it is ready",
+    "beforeVatTitle": "The offer is being updated",
+    "beforeVatBody": "We have registered for VAT and are updating your offer to include it. It will open on this same link as soon as it is ready.",
+    "addendumBeforeVat": "This addendum is being updated"
   },
   "schedule": {
     "view": "View",
@@ -3555,7 +3578,10 @@
     "wa_kind_location": "their location",
     "wa_kind_contacts": "a contact",
     "wa_kind_reaction": "a reaction",
-    "wa_kind_unsupported": "a message"
+    "wa_kind_unsupported": "a message",
+    "k_quote_needs_vat": "Quotes needing a version with VAT",
+    "quote_needs_vat": "{number} for {name} was priced without VAT before the registration; open it to review",
+    "quote_needs_vat_opened": "{name} opened {number} and sees «being updated»: it was priced without VAT before the registration"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -4903,7 +4929,7 @@
     "paymentsTitle": "Payments",
     "previewRead": "Files aren't read in the preview.",
     "priceToClient": "Client unit price",
-    "readDone": "Read {n} lines from {supplier}'s quote — review them before saving.",
+    "readDone": "We read {n, plural, one {one item} other {# items}} from {supplier}'s quote; review them before saving.",
     "readSub": "Read the subcontractor's quote",
     "readTotalsDiffer": "The lines don't add up to the quote's subtotal — check quantities and prices.",
     "readVatOut": "Prices included VAT — taken out.",
@@ -4942,7 +4968,35 @@
     "warrantyZeroHint": "0 = no warranty — it isn't mentioned in the quote or on the client page.",
     "paySumOk": "Total {n}%",
     "payZero": "This payment is 0 %",
-    "problem_paymentOrder": "Put the payments in the order they fall due: approval, supply, then handover"
+    "problem_paymentOrder": "Put the payments in the order they fall due: approval, supply, then handover",
+    "svcReadTitle": "Read the subcontractor's quote",
+    "svcReadHint": "Upload his quote and review the items before saving. A known item gets its new cost; a new one is added.",
+    "svcPick": "Choose the file (PDF or photo)",
+    "svcReading": "Reading the quote…",
+    "svcOther": "Another file",
+    "svcApply": "{n, plural, =0 {Save items} one {Save one item} other {Save # items}}",
+    "svcReadSaved": "Items saved: {added, plural, =0 {none new} one {one new} other {# new}}, {updated, plural, =0 {no cost changed} one {one new cost} other {# new costs}}.",
+    "svcPaused": "Paused",
+    "svcAction_new": "New item",
+    "svcAction_update": "New cost",
+    "svcAction_same": "Same cost",
+    "svcFlag_noCost": "No price read, type the cost.",
+    "svcFlag_lumpQty": "A lump sum with a quantity other than 1. Add it by hand at its full value.",
+    "svcFlag_unclear": "Not read clearly, check it.",
+    "svcFlag_twice": "The same item appears twice, pick one line.",
+    "svcFlag_ambiguous": "Two saved items share this name or model, edit it by hand.",
+    "svcFlag_unitDiffers": "Its unit differs from the saved item ({unit}), edit it by hand.",
+    "svcOtherIssuer": "This quote isn't from {name}, this service's subcontractor.",
+    "svcNoSub": "The service has no subcontractor, so his VAT doesn't count as your cost.",
+    "svcReadVat": "The subcontractor adds VAT to his prices: the items are saved before VAT and marked as his VAT added.",
+    "readDoneNoName": "We read {n, plural, one {one item} other {# items}} from the quote; review them before saving.",
+    "svcFromTo": "from <from></from> to <to></to>",
+    "svcFlag_brandDiffers": "Same name but another brand than the saved item ({brand}); make sure it is the same item.",
+    "svcFlag_material": "This is a building material, not an item of this service. Don't save it here unless it is one.",
+    "svcInQuote": "In the quote: {text}",
+    "svcCostPer": "Our cost (SAR) per {unit}",
+    "svcFlag_lumpQtyRead": "A lump sum read as {qty} × {price} = {total}.",
+    "svcLumpTake": "Take {total} as the lump sum"
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

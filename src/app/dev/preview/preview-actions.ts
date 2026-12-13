@@ -114,3 +114,38 @@ export async function previewStageReport(_input?: unknown): Promise<ActionResult
   void _input;
   return { ok: true, data: { text: "تم توريد مواد المرحلة إلى الموقع، وبلغت نسبة إنجاز المرحلة 50%. وسيستكمل الفريق أعمال المرحلة وفق الجدول الزمني المعتمد." } };
 }
+
+/**
+ * Design preview only: «قراءة عرض المقاول» on a service's items answers with a fixed reading of the
+ * sample Hikvision quote against the sample items (no AI, no data): a new cost, a same cost, a new
+ * item, a lump sum read with qty 2, and a line with no price.
+ */
+export async function previewReadServiceItems(_fd?: FormData) {
+  void _fd;
+  const { planItemsRead } = await import("@/lib/items/catalogue-read");
+  const { SAMPLE_SERVICE_ITEMS } = await import("./sample-items");
+  const line = (name: string, model: string | null, brand: string | null, unit: "pcs" | "lump" | "m", qty: number, cost: number, unclear = false) =>
+    ({ itemId: null, name, model, brand, unit, qty, cost, unclear });
+  const lines = [
+    line("NVR 8 Channel 4K", "DS-7608NXI-K1", "Hikvision", "pcs", 1, 690),
+    line("Camera 8MP ColorVu", "DS-2CD2087G2-LU", "Hikvision", "pcs", 6, 575),
+    line("سويتش 8 منافذ PoE", "DS-3E0510P-E", "Hikvision", "pcs", 1, 320),
+    line("كيبل شبكة CAT6", null, null, "m", 120, 0, true),
+    line("تركيب وبرمجة وتشغيل", null, null, "lump", 2, 450),
+  ];
+  return {
+    ok: true as const,
+    data: {
+      draft: { supplierName: "مؤسسة عدسة رؤيا الأمنية", date: "2026-12-10", vatIncluded: true, chargesVat: true, totalsDiffer: false, printedSubtotal: null },
+      rows: planItemsRead(lines, SAMPLE_SERVICE_ITEMS),
+      otherIssuer: false,
+      noSubcontractor: false,
+    },
+  };
+}
+
+/** Design preview only: saving the read items answers with fixed counts. */
+export async function previewApplyServiceItems(_input?: unknown): Promise<ActionResult<{ added: number; updated: number }>> {
+  void _input;
+  return { ok: true, data: { added: 1, updated: 1 } };
+}

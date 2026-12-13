@@ -1,5 +1,6 @@
 "use server";
 import { loadQuoteFacts, loadQuoteSelections } from "@/lib/data/quote-facts";
+import { acceptedBeforeVat } from "@/lib/quotes/before-vat";
 import { roomFromRow } from "@/lib/survey/shape";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 import { waProject } from "@/lib/whatsapp/client-messages";
@@ -30,6 +31,7 @@ const n = (v: unknown) => Number(v ?? 0);
 function fail(error: { code?: string; message?: string } | null, what: string): ActionResult<never> {
   console.error(`[quotes] ${what} failed`, { code: error?.code });
   if (error?.code === "42501") return { ok: false, error: /accepted quote/.test(error.message ?? "") ? "quoteLocked" : "noAccess" };
+  if (error?.code === "22023" && /priced before VAT/.test(error.message ?? "")) return { ok: false, error: "quoteBeforeVat" };
   if (error?.code === "22023" && /sent to the client/.test(error.message ?? "")) return { ok: false, error: "quoteContractSent" };
   if (error?.code === "22023" && /client accepted this quote/.test(error.message ?? "")) return { ok: false, error: "quoteClientAccepted" };
   if (error?.code === "22023" && /commission changed/.test(error.message ?? "")) return { ok: false, error: "rewardChanged" };
@@ -111,11 +113,12 @@ export async function saveQuoteVersion(input: unknown): Promise<ActionResult<{ n
   let quoteId = v.quote_id;
   let number: string;
   if (quoteId) {
-    const { data: existing } = await supabase.from("quotes").select("id, number, service, survey_id, status, client_decision").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
+    const { data: existing } = await supabase.from("quotes").select("id, number, service, survey_id, status, client_decision, client_version, current_version").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
     if (!existing || existing.service !== sel.kind || existing.survey_id !== v.survey_id) return { ok: false, error: "invalid" };
     if (existing.status === "accepted") return { ok: false, error: "quoteLocked" };
     // what the client accepted on his page stays (the database refuses too)
-    if (existing.client_decision === "accepted") return { ok: false, error: "quoteClientAccepted" };
+    // …unless it was priced without VAT before the company registered (owner, Dec 2026)
+    if (existing.client_decision === "accepted" && !(await acceptedBeforeVat(supabase, session.organization.vat_since, existing))) return { ok: false, error: "quoteClientAccepted" };
     if (await contractSent(supabase, existing.id)) return { ok: false, error: "quoteContractSent" };
     number = existing.number;
   } else {
@@ -202,6 +205,7 @@ export async function issueQuote(input: unknown): Promise<ActionResult> {
   // the database re-checks the approvals (open ones, and approved ones for a low margin / discount)
   const { error } = await supabase.rpc("issue_quote", { p_quote: quote.id, p_valid_until: validUntil });
   if (error) {
+    if (/priced before VAT/.test(error.message ?? "")) return { ok: false, error: "quoteBeforeVat" };
     if (/approval/.test(error.message ?? "")) return { ok: false, error: "needsApproval" };
     if (/unpriced/.test(error.message ?? "")) return { ok: false, error: "notReady" };
     return fail(error, "issue");

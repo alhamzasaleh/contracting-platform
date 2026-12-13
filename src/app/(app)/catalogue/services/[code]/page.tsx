@@ -13,9 +13,11 @@ import {
   saveSpec,
   saveStage,
 } from "../../actions";
+import { applyServiceItems, readServiceItemsAi } from "../../items-read-actions";
 
-export default async function ServicePage({ params }: { params: Promise<{ code: string }> }) {
+export default async function ServicePage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ read?: string }> }) {
   const { code } = await params;
+  const { read } = await searchParams;
   const session = await getSession();
   const d = await loadServiceDetail(session, decodeURIComponent(code));
   return (
@@ -23,7 +25,8 @@ export default async function ServicePage({ params }: { params: Promise<{ code: 
       {...d}
       canManage={can(session, "catalogue.manage")}
       canSeeCosts={can(session, "costs.view")}
-      actions={{ saveService, saveStage, moveStage, deleteStage, saveSpec, deleteSpec, saveRecipeLine, deleteRecipeLine, saveServiceItem, deleteServiceItem }}
+      actions={{ saveService, saveStage, moveStage, deleteStage, saveSpec, deleteSpec, saveRecipeLine, deleteRecipeLine, saveServiceItem, deleteServiceItem, readServiceItems: readServiceItemsAi, applyServiceItems }}
+      openRead={read === "1"}
     />
   );
 }

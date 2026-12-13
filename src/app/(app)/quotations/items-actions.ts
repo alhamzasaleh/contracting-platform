@@ -4,6 +4,7 @@
  * (never the browser's numbers), freezes it as a version through save_quote_version and raises
  * the margin / discount approvals, like the area quotes.
  */
+import { acceptedBeforeVat } from "@/lib/quotes/before-vat";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
@@ -13,8 +14,9 @@ import { loadItemsService, loadServiceItems, serviceVatRates } from "@/lib/data/
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
 import { itemsApprovals, itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
-import { cleanItemsQuote, matchItems, newCatalogueItems, type ItemsQuoteDraft } from "@/lib/items/read";
+import { cleanItemsQuote, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema } from "@/lib/items/schema";
+import { newCatalogueItems } from "@/lib/items/catalogue-read";
 import { partnerCheck } from "@/lib/marketers";
 import { rateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -69,10 +71,10 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   let quoteId = v.quote_id;
   let number: string;
   if (quoteId) {
-    const { data: existing } = await supabase.from("quotes").select("id, number, service, service_id, survey_id, status, client_decision").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
+    const { data: existing } = await supabase.from("quotes").select("id, number, service, service_id, survey_id, status, client_decision, client_version, current_version").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
     if (!existing || existing.service !== "items" || existing.service_id !== service.id || existing.survey_id !== v.survey_id) return { ok: false, error: "invalid" };
     if (existing.status === "accepted") return { ok: false, error: "quoteLocked" };
-    if (existing.client_decision === "accepted") return { ok: false, error: "quoteClientAccepted" };
+    if (existing.client_decision === "accepted" && !(await acceptedBeforeVat(supabase, session.organization.vat_since, existing))) return { ok: false, error: "quoteClientAccepted" };
     number = existing.number;
   } else {
     const { data: created, error } = await supabase

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { itemsVatRates, priceItems, type ItemsSelection } from "@/lib/items";
 import { readFileSync } from "node:fs";
-import { cleanItemsQuote, itemKey, matchItems, newCatalogueItems, type ItemsQuoteWire } from "@/lib/items/read";
+import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteWire } from "@/lib/items/read";
+import { newCatalogueItems } from "@/lib/items/catalogue-read";
 
 /** As the AI reads the Lens Vision quote the owner sent (Dec 2026): VAT added below the total. */
 const READ: ItemsQuoteWire = {
@@ -13,11 +14,11 @@ const READ: ItemsQuoteWire = {
   vat_amount: 832.5,
   total: 6382.5,
   lines: [
-    { name: "جهاز تسجيل شبكي 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", qty: 1, unit_price: 650, amount: 650, unclear: false },
-    { name: "كاميرا شبكية 8 ميجا ملونة", model: "DS-2CD2087G2", brand: "Hikvision", unit: "pcs", qty: 6, unit_price: 575, amount: 3450, unclear: false },
-    { name: "هارد ديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD", unit: "pcs", qty: 1, unit_price: 450, amount: 450, unclear: false },
-    { name: "كابينة جدارية 9U", model: "", brand: "", unit: "pcs", qty: 1, unit_price: 550, amount: 550, unclear: false },
-    { name: "أعمال التركيب والبرمجة", model: "", brand: "", unit: "lump", qty: 1, unit_price: 450, amount: 450, unclear: false },
+    { name: "جهاز تسجيل شبكي 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", qty: 1, unit_price: 650, amount: 650, unclear: false, material: false },
+    { name: "كاميرا شبكية 8 ميجا ملونة", model: "DS-2CD2087G2", brand: "Hikvision", unit: "pcs", qty: 6, unit_price: 575, amount: 3450, unclear: false, material: false },
+    { name: "هارد ديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD", unit: "pcs", qty: 1, unit_price: 450, amount: 450, unclear: false, material: false },
+    { name: "كابينة جدارية 9U", model: "", brand: "", unit: "pcs", qty: 1, unit_price: 550, amount: 550, unclear: false, material: false },
+    { name: "أعمال التركيب والبرمجة", model: "", brand: "", unit: "lump", qty: 1, unit_price: 450, amount: 450, unclear: false, material: false },
   ],
 };
 
@@ -151,7 +152,7 @@ describe("his VAT as our cost, per line (owner, Dec 2026; munira's review)", () 
 describe("the catalogue keeps whether he adds VAT (munira, Dec 2026)", () => {
   it("«احفظ البنود» saves the line's mark", () => {
     const lines = cleanItemsQuote(READ)!.lines;
-    const rows = newCatalogueItems(lines, [{ name: lines[0].name, model: lines[0].model }]);
+    const rows = newCatalogueItems(lines, [{ id: "i1", name: lines[0].name, model: lines[0].model, brand: null, unit: lines[0].unit, cost: 1 }]);
     expect(rows).toHaveLength(4);
     expect(rows.every((r) => r.sub_vat)).toBe(true);
     expect(newCatalogueItems([{ ...lines[1], subVat: undefined }], [])[0].sub_vat).toBe(false);

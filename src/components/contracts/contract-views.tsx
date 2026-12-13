@@ -588,19 +588,19 @@ export function ContractView({
           {link.active && c.status === "draft" && <p className="text-[13px] text-muted-foreground">{t("sendContractHint")}</p>}
           <div className="flex flex-wrap gap-2">
             {/* the client already has the link (from the quote): the contract simply goes to that page */}
-            {link.active && c.status === "draft" && linkState.canIssue && (
+            {link.active && c.status === "draft" && linkState.canIssue && !detail.beforeVat && (
               <Button size="sm" variant={part === "all" ? "primary" : "secondary"} loading={pending} onClick={() => run(actions && (() => actions.send({ id: c.id })))}>
                 <Send /> {t("sendContract")}
               </Button>
             )}
-            {link.active && !url && c.status !== "draft" && <WhatsAppButton phone={phone} text={sameLinkText} label={t("sendWhatsapp")} />}
+            {link.active && !url && c.status !== "draft" && !detail.beforeVat && <WhatsAppButton phone={phone} text={sameLinkText} label={t("sendWhatsapp")} />}
             {/* reissue any time (also after acceptance, e.g. a lost or expired link) · the database keeps it valid until the warranty ends; not once it has ended */}
             {linkState.warrantyEnded && (detail.pageEnd ?? detail.warrantyEnd) && (
               <p className="text-[13px] text-muted-foreground" data-testid="link-warranty-ended">
                 {t(hasWarranty(c.warranty_months) ? "linkWarrantyEnded" : "linkPageEnded", { date: fmt.date((detail.pageEnd ?? detail.warrantyEnd)!) })}
               </p>
             )}
-            {linkState.canIssue && (
+            {linkState.canIssue && !(detail.beforeVat && c.status !== "accepted") && (
               <Button
                 size="sm"
                 // in the project file its next step is the clay button: the card's own stay outline (Sara, Dec 2026)

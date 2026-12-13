@@ -9,7 +9,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -65,6 +65,9 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return `فتح العميل ${s("name")} عرض السعر ${s("number")}`;
     case "contract_opened":
       return `فتح العميل ${s("name")} العقد ${s("number")}`;
+    case "quote_needs_vat":
+      if (p.opened) return `فتح العميل ${s("name")} ${s("number")} ويشوف «العرض قيد التحديث»، لأنه انسعّر بدون ضريبة قبل التسجيل`;
+      return `${s("number")} للعميل ${s("name")} انسعّر بدون ضريبة قبل تسجيل الشركة، افتحه وراجعه`;
     case "quote_changes_requested":
       return `العميل طلب تعديل على عرض السعر ${s("number")}: ${s("note")}`;
     case "quote_rejected":

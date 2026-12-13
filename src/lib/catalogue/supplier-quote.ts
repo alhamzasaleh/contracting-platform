@@ -64,6 +64,7 @@ export const supplierQuoteSchema = z.object({
         width_mm: z.number().nullable().optional().describe("Studs and runners / tracks only: the profile's web width in mm («STUD 75», «7.5 سم» = 75, «ستاد صغير 48»); null when none is named"),
         thickness_mm: z.number().nullable().optional().describe("Gypsum boards only: the board thickness in mm («12.5mm», «15 مم»); null when none is named"),
         board_type: z.enum(["normal", "moisture", "fire"]).nullable().optional().describe("Gypsum boards only: moisture-resistant (MR, رطوبة, green), fire-resistant (FR, حريق, pink) or normal (عادي, standard); null when not a board"),
+        service_item: z.boolean().optional().describe("true when the line is a device or installed service item (camera, recorder, hard disk, router, access point, intercom, cable, installation / programming work), not a building material"),
       }),
     )
     .describe("Every priced item line, in order"),
@@ -109,6 +110,7 @@ export const supplierQuoteWire = z.object({
         width_mm: wireSize("Studs and runners / tracks only: the profile's web width in mm («STUD 75», «7.5 سم» = 75, «ستاد صغير 48»)"),
         thickness_mm: wireSize("Gypsum boards only: the board thickness in mm («12.5mm», «15 مم»)"),
         board_type: wireChoice(["normal", "moisture", "fire"] as const, "Gypsum boards only: moisture-resistant (MR, رطوبة, green), fire-resistant (FR, حريق, pink) or normal (عادي, standard)"),
+        service_item: z.boolean().describe("true when the line is a device or installed service item (security camera, video recorder / NVR / DVR, hard disk, router, switch, access point, intercom, alarm, network / camera cable, installation, programming), not a building / finishing material; false otherwise"),
       }),
     )
     .describe("Every priced item line, in order"),
@@ -148,6 +150,7 @@ export function quoteFromWire(w: z.infer<typeof supplierQuoteWire>): SupplierQuo
       width_mm: sizeOrNull(l.width_mm),
       thickness_mm: sizeOrNull(l.thickness_mm),
       board_type: choiceOrNull(l.board_type),
+      service_item: l.service_item,
     })),
     unclear_fields: w.unclear_fields,
   };
@@ -702,10 +705,16 @@ export function cleanQuoteDraft(d: SupplierQuoteDraft): SupplierQuoteDraft {
   const quote = day(d.quote_date);
   let valid = day(d.valid_until);
   if (valid && quote && valid < quote) valid = null;
-  // keep plausible lines, and renumber «lines[i]…» marks to the kept lines (a dropped line's go)
+  // keep plausible lines (a dropped line's «lines[i]» marks go)
+  const kept = keepLines(d, (l, _i, n) => n < 200 && !!l.description.trim() && Number.isFinite(l.price) && l.price > 0 && l.price < 1_000_000);
+  return { ...kept, quote_date: quote, valid_until: valid };
+}
+
+/** the lines `keep` says yes to, with the «lines[i]…» marks renumbered to them */
+function keepLines(d: SupplierQuoteDraft, keep: (l: SupplierQuoteDraft["lines"][number], i: number, kept: number) => boolean): SupplierQuoteDraft {
   const kept: number[] = [];
   d.lines.forEach((l, i) => {
-    if (kept.length < 200 && l.description.trim() && Number.isFinite(l.price) && l.price > 0 && l.price < 1_000_000) kept.push(i);
+    if (keep(l, i, kept.length)) kept.push(i);
   });
   const unclear = d.unclear_fields.slice(0, 50).flatMap((f) => {
     const m = /^lines\[(\d+)\](.*)$/.exec(f);
@@ -713,7 +722,12 @@ export function cleanQuoteDraft(d: SupplierQuoteDraft): SupplierQuoteDraft {
     const at = kept.indexOf(Number(m[1]));
     return at < 0 ? [] : [`lines[${at}]${m[2]}`];
   });
-  return { ...d, quote_date: quote, valid_until: valid, lines: kept.map((i) => d.lines[i]), unclear_fields: unclear };
+  return { ...d, lines: kept.map((i) => d.lines[i]), unclear_fields: unclear };
+}
+
+/** a quote holding service items too (cameras…): only its building materials are reviewed here */
+export function withoutServiceItems(d: SupplierQuoteDraft): SupplierQuoteDraft {
+  return keepLines(d, (l) => !l.service_item);
 }
 
 /** a spec line's choice as the review sends it: the material, the option it starts from, the specs read */

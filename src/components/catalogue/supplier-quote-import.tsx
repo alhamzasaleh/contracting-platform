@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { useFormatter } from "@/components/formatter-provider";
-import { NumberInput, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { NumberInput, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,10 +20,19 @@ import { shrinkImage } from "@/lib/client/image";
 import { cleanSupplierDetails } from "@/lib/catalogue/supplier-details";
 import { autoTicked, cleanTradeName, linePrice, specDefaults, vatDigits, type NewPack, type QuoteMatch, type SpecOffer, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
 import { useSpecText } from "./material-detail-view";
+import type { ItemsServiceChoice } from "@/lib/items/catalogue-read";
+import Link from "next/link";
 import { nameKey } from "@/lib/purchases";
 
 /** `supplier` = the one on file (null: a new supplier is made from the document on approval) */
-export type QuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier?: { id: string; name: string; number: string | null; vat?: string | null; active?: boolean } | null };
+export type QuoteRead = {
+  path: string;
+  draft: SupplierQuoteDraft;
+  matches: QuoteMatch[];
+  supplier?: { id: string; name: string; number: string | null; vat?: string | null; active?: boolean } | null;
+  /** the document holds service items (cameras, recorders, installation): they belong to a service's items */
+  serviceItems?: { verdict: "mixed" | "items"; services: ItemsServiceChoice[]; lines?: string[] };
+};
 export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null; option?: { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null } | null };
 /** the pick-list value of a line's «add this pack size» offer */
 const NEW = "new";
@@ -159,6 +168,8 @@ export function SupplierQuoteImport({
     setRows(built.map((x, i) => ({ ...x, include: tick[i] })));
   };
   const reset = () => (setDoc(null), setRows([]), setErrors({}));
+  // a document of service items only: no review here, the owner is sent to the service
+  const itemsOnly = doc?.serviceItems?.verdict === "items";
 
   const pick = async (f: File | undefined) => {
     if (!f) return;
@@ -268,8 +279,11 @@ export function SupplierQuoteImport({
                   <input type="file" accept="application/pdf,image/*" className="sr-only" disabled={busy} onChange={(e) => pick(e.target.files?.[0])} />
                 </label>
               </Button>
+            ) : itemsOnly ? (
+              <ServiceItemsNotice verdict="items" services={doc.serviceItems!.services} base={base} />
             ) : (
               <>
+                {doc.serviceItems && <ServiceItemsNotice verdict="mixed" services={doc.serviceItems.services} lines={doc.serviceItems.lines} base={base} />}
                 <div className="field-row grid gap-4 sm:grid-cols-3">
                   <Field id="sq-date" label={t("sqDate")} hint={unclearField("quote_date") ? t("sqCheckThis") : undefined} error={errors.quote_date ? t("futureDate") : undefined}>
                     <Input type="date" value={quoteDate} max={today} onChange={(e) => setQuoteDate(e.target.value)} dir="ltr" />
@@ -469,13 +483,54 @@ export function SupplierQuoteImport({
               <Button variant="ghost" onClick={reset}>
                 {t("sqOther")}
               </Button>
-              <Button loading={pending} disabled={!chosen.length || twice || !quoteDate || !newSupplierOk} onClick={submit}>
-                <Check /> {t("sqApply", { n: fmt.number(chosen.length) })}
-              </Button>
+              {!itemsOnly && (
+                <Button loading={pending} disabled={!chosen.length || twice || !quoteDate || !newSupplierOk} onClick={submit}>
+                  <Check /> {t("sqApply", { n: fmt.number(chosen.length) })}
+                </Button>
+              )}
             </DialogFooter>
           )}
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * A supplier quote that holds devices / installation (cameras, recorders…): those lines are a
+ * service's items, not materials — say so and open the service with its reader ready.
+ */
+function ServiceItemsNotice({ verdict, services, lines = [], base }: { verdict: "mixed" | "items"; services: ItemsServiceChoice[]; lines?: string[]; base: string }) {
+  const t = useTranslations("catalogue");
+  const listSep = useListSep();
+  return (
+    <div className="grid gap-3 rounded-xl bg-warning-soft px-3 py-3 text-[13px]" data-testid="quote-service-items" data-verdict={verdict}>
+      <p className="flex gap-2">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(verdict === "items" ? "sqServiceItems" : "sqServiceItemsMixed")}
+      </p>
+      {lines.length > 0 && <p className="ps-6" data-testid="quote-service-lines">{t("sqServiceItemsLines", { lines: lines.join(listSep) })}</p>}
+      {services.length === 0 ? (
+        <p className="ps-6">
+          {t("sqServiceItemsNone")}{" "}
+          <Link href={`${base}/catalogue/services`} className="font-semibold text-primary underline-offset-2 hover:underline">{t("sqServiceItemsServices")}</Link>
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2 ps-6">
+          {services.map((s) => (
+            <Button key={s.code} size="sm" variant="secondary" asChild>
+              <Link
+                href={`${base}/catalogue/services/${encodeURIComponent(s.code)}?read=1`}
+                data-testid="quote-service-link"
+                // a mixed quote keeps its materials' review open here
+                {...(verdict === "mixed" ? { target: "_blank", rel: "noopener" } : {})}
+              >
+                {t("sqServiceItemsOpen", { name: s.name })}
+                {!s.active && <Badge tone="warning">{t("inactive")}</Badge>}
+              </Link>
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
