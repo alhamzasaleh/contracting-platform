@@ -84,12 +84,17 @@ begin
      and private.version_before_vat(new.id, coalesce(new.client_version, new.current_version)) then
     raise exception 'quote priced before VAT' using errcode = '22023';
   end if;
+  -- options can't be made of versions priced before
+  if new.options is not null and new.options is distinct from old.options
+     and exists (select 1 from jsonb_array_elements(new.options) e where private.version_before_vat(new.id, (e ->> 'version')::int)) then
+    raise exception 'quote priced before VAT' using errcode = '22023';
+  end if;
   return new;
 end;
 $$;
 revoke all on function private.guard_quote_before_vat() from public, anon, authenticated;
 drop trigger if exists quotes_before_vat on public.quotes;
-create trigger quotes_before_vat before update of status, client_decision, valid_until on public.quotes
+create trigger quotes_before_vat before update of status, client_decision, valid_until, options on public.quotes
   for each row execute function private.guard_quote_before_vat();
 
 -- a contract made from it, and signing one made before

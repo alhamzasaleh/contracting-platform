@@ -337,7 +337,7 @@ export function ProjectFile({
       </section>
 
       {d?.beforeVat && (
-        <section className="grid gap-1 rounded-3xl border border-warning/50 bg-warning-soft/60 p-5" data-testid="file-before-vat">
+        <section className="grid gap-1 rounded-3xl border border-border bg-surface-sunken p-5" data-testid="file-before-vat">
           <p className="text-[16px] font-bold">{tq("beforeVatTitle")}</p>
           <p className="text-[14px]">{tq("beforeVatContract")}</p>
         </section>

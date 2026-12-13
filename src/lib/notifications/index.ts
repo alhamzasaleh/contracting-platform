@@ -66,7 +66,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     case "contract_opened":
       return `فتح العميل ${s("name")} العقد ${s("number")}`;
     case "quote_needs_vat":
-      return `${s("number")} للعميل ${s("name")} انسعّر بدون ضريبة قبل تسجيل الشركة، سعّر نسخة جديدة بالضريبة`;
+      return `${s("number")} للعميل ${s("name")} انسعّر بدون ضريبة قبل تسجيل الشركة، افتحه وراجعه`;
     case "quote_changes_requested":
       return `العميل طلب تعديل على عرض السعر ${s("number")}: ${s("note")}`;
     case "quote_rejected":

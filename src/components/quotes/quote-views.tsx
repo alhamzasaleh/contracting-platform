@@ -301,9 +301,18 @@ export function QuoteView({
   return (
     <div className="grid gap-6">
       {detail.beforeVat && (
-        <section className="grid gap-1 rounded-3xl border border-warning/50 bg-warning-soft/60 p-5" data-testid="quote-before-vat">
-          <p className="text-[16px] font-bold">{t("beforeVatTitle")}</p>
-          <p className="text-[14px]">{detail.contract ? t("beforeVatContract") : items ? t("beforeVatBodyItems") : t("beforeVatBody")}</p>
+        <section className="grid gap-3 rounded-3xl border border-border bg-surface-sunken p-5" data-testid="quote-before-vat">
+          <div className="grid gap-1">
+            <p className="text-[16px] font-bold">{t("beforeVatTitle")}</p>
+            <p className="text-[14px]">{detail.contract ? t("beforeVatContract") : items ? t("beforeVatBodyItems") : t("beforeVatBody")}</p>
+          </div>
+          {detail.canManage && !detail.contract && quote.status !== "accepted" && (
+            <Button asChild size="sm" className="justify-self-start">
+              <Link href={`${base}/quotations/${quote.number}/edit`} data-testid="before-vat-reprice">
+                <Pencil /> {t("beforeVatReprice")}
+              </Link>
+            </Button>
+          )}
         </section>
       )}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
@@ -311,6 +320,7 @@ export function QuoteView({
           <p className="flex flex-wrap items-center gap-2">
             <DocNo className="text-[18px] font-bold">{quote.number}</DocNo>
             <Badge tone={STATUS_TONE[quote.status]}>{t(`status_${quote.status}`)}</Badge>
+            {detail.beforeVat && <Badge tone="warning">{t("beforeVatBadge")}</Badge>}
             <Badge>{t(`service_${quote.service}`)}</Badge>
           </p>
           {quote.title && <p className="text-[15px] font-bold" data-testid="detail-project">{quote.title}</p>}
@@ -341,7 +351,7 @@ export function QuoteView({
               </Button>
             )
           )}
-          {detail.canManage && quote.status !== "accepted" && !detail.contract && (detail.clientDecision?.decision !== "accepted" || detail.beforeVat) && (
+          {detail.canManage && quote.status !== "accepted" && !detail.contract && !detail.beforeVat && detail.clientDecision?.decision !== "accepted" && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/quotations/${quote.number}/edit`}>
                 <Pencil /> {t("editNewVersion")}
@@ -389,7 +399,7 @@ export function QuoteView({
       </section>
 
       <ClientDecisionCard detail={detail} />
-      {detail.canManage && !items && quote.status === "issued" && !detail.contract && detail.link?.active && detail.clientDecision?.decision !== "accepted" && (
+      {detail.canManage && !items && !detail.beforeVat && quote.status === "issued" && !detail.contract && detail.link?.active && detail.clientDecision?.decision !== "accepted" && (
         <p className="flex items-start gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]" data-testid="contract-without-acceptance">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" /> {t("contractWithoutAcceptance")}
         </p>
@@ -399,7 +409,7 @@ export function QuoteView({
           <Link2 className="size-4 shrink-0" /> {t("linkOnContract", { number: ltr(detail.contract.number) })}
         </p>
       )}
-      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} revokeShare={actions?.revokeShare} />}
+      {detail.canManage && !detail.contract && !detail.beforeVat && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} revokeShare={actions?.revokeShare} />}
 
       {(open.length > 0 || rejected.length > 0) && (
         <section className="grid gap-3 rounded-3xl border border-warning/40 bg-warning-soft/40 p-5">
@@ -506,7 +516,7 @@ export function QuoteView({
             </section>
           )}
           {internal?.suppliers && <SupplierComparisonCard data={internal.suppliers} compact supplierLinks={internal.supplierLinks} base={base} />}
-          {!items && <QuoteOptionsPanel detail={detail} save={actions?.options} preview={!actions} />}
+          {!items && !detail.beforeVat && <QuoteOptionsPanel detail={detail} save={actions?.options} preview={!actions} />}
           <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4">
             <p className="text-[14px] font-bold">{t("versions")}</p>
             <ul className="grid gap-1 text-[13px]">

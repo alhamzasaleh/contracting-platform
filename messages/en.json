@@ -2074,10 +2074,12 @@
     "service_items": "Supply & install",
     "openOrder": "Contract {number}",
     "sendToClientHintItems": "One link for the client: he accepts the quote and follows installation, payments and warranty.",
-    "beforeVatTitle": "Priced before the VAT registration",
-    "beforeVatBody": "This version has no VAT. Price a new version and VAT is added; then you can issue it and make its contract. The client sees «the offer is being updated» until you issue it.",
-    "beforeVatContract": "This contract was made from a version priced without VAT before the registration and the client can't sign it. Cancel it, price a new version of the quote and make a new contract from it.",
-    "beforeVatBodyItems": "This version has no VAT. Price a new version and VAT is added, then issue it. The client sees «the offer is being updated» until you issue it."
+    "beforeVatTitle": "This quote has no VAT",
+    "beforeVatBody": "It was priced before the company registered for VAT. Price a new version with VAT and issue it; until then the client sees that the offer is being updated.",
+    "beforeVatContract": "This contract was made from a version priced without VAT before the registration, and the client can't sign it. Cancel it, price a new version of the quote and make a new contract from it.",
+    "beforeVatBodyItems": "It was priced before the company registered for VAT. Price a new version with VAT and issue it; until then the client sees that the offer is being updated.",
+    "beforeVatReprice": "Price a version with VAT",
+    "beforeVatBadge": "No VAT"
   },
   "doc": {
     "title": "Quotation",
@@ -2635,9 +2637,9 @@
     "bankChanged": "Our bank account changed after the contract was signed. This is the account to transfer to now.",
     "receiptAddendum": "Additional works · {title}",
     "handedOn": "Handed over",
-    "errBeforeVat": "The offer is being updated; you will get it on this same link",
+    "errBeforeVat": "The offer is being updated. It will open on this same link as soon as it is ready",
     "beforeVatTitle": "The offer is being updated",
-    "beforeVatBody": "We are updating this offer after the company registered for VAT. You will get it on this same link."
+    "beforeVatBody": "We have registered for VAT and are updating your offer to include it. It will open on this same link as soon as it is ready."
   },
   "schedule": {
     "view": "View",
@@ -3577,7 +3579,7 @@
     "wa_kind_reaction": "a reaction",
     "wa_kind_unsupported": "a message",
     "k_quote_needs_vat": "Quotes needing a version with VAT",
-    "quote_needs_vat": "{number} for {name} was priced without VAT before the registration; price a new version with VAT"
+    "quote_needs_vat": "{number} for {name} was priced without VAT before the registration; open it to review"
   },
   "qoyod": {
     "title": "Qoyod accounting",

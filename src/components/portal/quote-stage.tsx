@@ -79,7 +79,7 @@ export function QuoteStageView({
         {updating && <BeforeVatCard />}
 
 
-        {view && (
+        {view && !updating && (
           <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 sm:grid-cols-3">
             <Kpi label={t("quoteTotal")} value={total == null ? "—" : fmt.money(total)} strong />
             <Kpi label={t("quoteValidUntil")} value={q.valid_until ? fmt.date(q.valid_until) : "—"} />
@@ -101,7 +101,7 @@ export function QuoteStageView({
         )}
 
 
-        {view && (shown?.version ?? q.version) != null && (
+        {view && !updating && (shown?.version ?? q.version) != null && (
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[14px] font-semibold text-primary print:hidden">
             <a href={`/p/${encodeURIComponent(number)}/${token}/pdf/quote-${shown?.version ?? q.version}`} className="flex items-center gap-2 hover:underline">
               <Download className="size-4" /> {t("quotePdf")}
@@ -111,7 +111,7 @@ export function QuoteStageView({
             </a>
           </div>
         )}
-        {view && (
+        {view && !updating && (
           <QuoteDocument
             org={{ name: org.name, legal_name: org.legal_name, cr_number: org.cr_number, vat_number: org.vat_number, phone: org.phone, city: org.city, logoUrl }}
             number={q.number}
