@@ -838,7 +838,12 @@
     "tabGroupServices": "Services & pricing",
     "tabGroupMaterials": "Materials & suppliers",
     "tabGroupLabour": "Labour & rates",
-    "tabGroupSettings": "Pricing rules"
+    "tabGroupSettings": "Pricing rules",
+    "sqServiceItems": "This quote is devices and installation (cameras and the like), not building materials. They belong under «Service items» on the service's page; nothing was saved here.",
+    "sqServiceItemsMixed": "Some lines are devices or installation and aren't shown here. Upload the file under the service's «Service items» for them.",
+    "sqServiceItemsNone": "You have no service priced by items yet. Add one from",
+    "sqServiceItemsServices": "Services",
+    "sqServiceItemsOpen": "Read it in «{name}»"
   },
   "units": {
     "m2": "m²",
@@ -1058,7 +1063,11 @@
     "paymentEarlierNotRequested": "Request the earlier payments first; payments are requested in order",
     "stageEarlierOpen": "Hand over the earlier stages first; stages are handed over in order",
     "scheduleStage": "Link each payment to one of the service's stages, in the stages' order",
-    "scheduleSigningFirst": "The signing payment comes first"
+    "scheduleSigningFirst": "The signing payment comes first",
+    "itemsNoCost": "Type a cost above zero.",
+    "itemsTwice": "The same item is there twice, pick one line.",
+    "itemsAmbiguous": "Two saved items share this name or model.",
+    "itemsUnitDiffers": "The item's unit differs from the saved one."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -4935,7 +4944,26 @@
     "warrantyZeroHint": "0 = no warranty — it isn't mentioned in the quote or on the client page.",
     "paySumOk": "Total {n}%",
     "payZero": "This payment is 0 %",
-    "problem_paymentOrder": "Put the payments in the order they fall due: approval, supply, then handover"
+    "problem_paymentOrder": "Put the payments in the order they fall due: approval, supply, then handover",
+    "svcReadTitle": "Read the subcontractor's quote",
+    "svcReadHint": "Upload his quote and review the items before saving. A known item gets its new cost; a new one is added.",
+    "svcPick": "Choose the file (PDF or photo)",
+    "svcReading": "Reading the quote…",
+    "svcOther": "Another file",
+    "svcApply": "{n, plural, =0 {Save items} one {Save one item} other {Save # items}}",
+    "svcReadSaved": "Items saved: {added} new, {updated} with a new cost.",
+    "svcPaused": "Paused",
+    "svcAction_new": "New item",
+    "svcAction_update": "New cost",
+    "svcAction_same": "Same cost",
+    "svcFlag_noCost": "No price read, type the cost.",
+    "svcFlag_lumpQty": "A lump sum with a quantity other than 1, check it.",
+    "svcFlag_unclear": "Not read clearly, check it.",
+    "svcFlag_twice": "The same item appears twice, pick one line.",
+    "svcFlag_ambiguous": "Two saved items share this name or model, edit it by hand.",
+    "svcFlag_unitDiffers": "Its unit differs from the saved item ({unit}), edit it by hand.",
+    "svcOtherIssuer": "This quote isn't from {name}, this service's subcontractor.",
+    "svcNoSub": "The service has no subcontractor, so his VAT doesn't count as your cost."
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

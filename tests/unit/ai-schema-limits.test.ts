@@ -94,7 +94,7 @@ describe("the AI's «none» values come back as null", () => {
     const line = {
       description: "STUD 75 0.5", unit: "", price: 14, quantity: 40, discount: null, net_total: 560, vat_amount: null, total: null,
       product_name: "", line_brand: "  ", pack_size: 0, pack_unit: "", pack_label: "", catalogue_ref: -1, catalogue_confidence: "none" as const,
-      line_ref: 3, gauge_mm: 0.5, width_mm: 75, thickness_mm: 0, board_type: "none" as const,
+      line_ref: 3, gauge_mm: 0.5, width_mm: 75, thickness_mm: 0, board_type: "none" as const, service_item: false,
     };
     const d = quoteFromWire({
       supplier_name: "مؤسسة الأرتال", supplier_vat: "", supplier_cr: "", supplier_address: "", supplier_city: "الرياض",

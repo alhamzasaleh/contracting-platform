@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import type { Permission } from "@/lib/auth/permissions";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { familyOf, PRODUCT_CATEGORIES, PURCHASE_UNITS, type EquivalenceGroupRow, type ProductCategory, type ProductRow } from "@/lib/supabase/database.types";
 import { withoutBuyer } from "@/lib/catalogue/supplier-details";
@@ -15,7 +16,8 @@ import { readDatasheet } from "@/lib/ai/datasheet";
 import { cleanDatasheet } from "@/lib/catalogue/datasheet";
 import { rateLimit } from "@/lib/rate-limit";
 import { readSupplierQuote } from "@/lib/ai/supplier-quote";
-import { aliasKey, brandWords, catalogueForAi, cleanBrandName, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, optionGroupKey, optionOf, planSpecLines, type OptionSpecs, type ReadSpecs, type SpecPlan, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft } from "@/lib/catalogue/supplier-quote";
+import { aliasKey, brandWords, catalogueForAi, cleanBrandName, cleanQuoteDraft, cleanTradeName, existingSupplier, matchQuoteLines, optionGroupKey, optionOf, planSpecLines, type OptionSpecs, type ReadSpecs, type SpecPlan, vatDigits, type PackRef, type QuoteMatch, type SupplierQuoteDraft, withoutServiceItems } from "@/lib/catalogue/supplier-quote";
+import { orderItemsServices, serviceItemsVerdict, type ItemsServiceChoice } from "@/lib/items/catalogue-read";
 import { nameKey } from "@/lib/purchases";
 import { optionKey } from "@/lib/catalogue/product-lines";
 
@@ -662,7 +664,14 @@ export async function deleteBrandRow(input: unknown): Promise<ActionResult> {
 // --- Supplier quotes read by AI, and the supplier's saved names (batch 3) --------------------
 
 /** `supplier`: the one on file (his page, or found by the VAT number / name on the document), else null = a new supplier made on approval */
-export type SupplierQuoteRead = { path: string; draft: SupplierQuoteDraft; matches: QuoteMatch[]; supplier: { id: string; name: string; number: string | null; vat: string | null; active: boolean } | null };
+export type SupplierQuoteRead = {
+  path: string;
+  draft: SupplierQuoteDraft;
+  matches: QuoteMatch[];
+  supplier: { id: string; name: string; number: string | null; vat: string | null; active: boolean } | null;
+  /** the document holds service items (cameras, recorders, installation…) — their place is a service's items */
+  serviceItems?: { verdict: "mixed" | "items"; services: ItemsServiceChoice[] };
+};
 
 /**
  * A supplier's price quote (PDF / photo, ≤ 4 MB): kept in the private supplier-docs folder and
@@ -708,7 +717,15 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     await ctx.supabase.storage.from("supplier-docs").remove([path]);
     return { ok: false, error: r.error };
   }
-  const draft = cleanQuoteDraft(r.draft);
+  const read = cleanQuoteDraft(r.draft);
+  const verdict = serviceItemsVerdict(read.lines.map((l) => !!l.service_item));
+  const serviceItems = verdict === "none" ? undefined : { verdict, services: orderItemsServices(await loadItemsServices(ctx.orgId), read.supplier_name) };
+  if (serviceItems?.verdict === "items") {
+    // nothing here to save: no supplier, no prices — the file isn't kept
+    await ctx.supabase.storage.from("supplier-docs").remove([path]);
+    return { ok: true, data: { path: "", draft: { ...read, lines: [] }, matches: [], supplier: null, serviceItems } };
+  }
+  const draft = serviceItems ? withoutServiceItems(read) : read;
   const supplier = await findQuoteSupplier(ctx.supabase, ctx.orgId, supplierId.data, draft);
   const { data: aliases } = supplier ? await ctx.supabase.from("supplier_aliases").select("alias_key, pack_id").eq("supplier_id", supplier.id) : { data: [] };
   const lines = draft.lines.map((l) => ({
@@ -716,7 +733,17 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
     ai: { ref: l.catalogue_ref ?? null, confidence: l.catalogue_confidence ?? null, lineRef: l.line_ref ?? null, size: l.pack_size ?? null, sizeUnit: l.pack_unit ?? null, brand: l.line_brand ?? null, label: l.pack_label ?? null, specs: { gauge_mm: l.gauge_mm ?? null, width_mm: l.width_mm ?? null, thickness_mm: l.thickness_mm ?? null, board_type: l.board_type ?? null } },
   }));
   const matches = matchQuoteLines(lines, { aliases: aliases ?? [], packs, brands: brands ?? [], documentBrand: draft.document_brand ?? null, supplierName: supplier?.name ?? draft.supplier_name ?? null });
-  return { ok: true, data: { path, draft, matches, supplier } };
+  return { ok: true, data: { path, draft, matches, supplier, serviceItems } };
+}
+
+/** the services priced by items, with their subcontractor's name (read by the server: subcontractors' RLS is purchases.view) */
+async function loadItemsServices(orgId: string): Promise<ItemsServiceChoice[]> {
+  const admin = createAdminClient();
+  const { data } = await admin.from("services").select("code, name_ar, is_active, subcontractor_id").eq("organization_id", orgId).eq("pricing", "items");
+  const ids = (data ?? []).flatMap((x) => (x.subcontractor_id ? [x.subcontractor_id] : []));
+  const { data: subs } = ids.length ? await admin.from("subcontractors").select("id, name").eq("organization_id", orgId).in("id", ids) : { data: [] };
+  const name = new Map((subs ?? []).map((x) => [x.id, x.name]));
+  return (data ?? []).map((x) => ({ code: x.code, name: x.name_ar, active: x.is_active, subcontractor: x.subcontractor_id ? (name.get(x.subcontractor_id) ?? null) : null }));
 }
 
 /** the supplier a quote is from: the one asked for, else the one with the VAT number on the document, else the same name */

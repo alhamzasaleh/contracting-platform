@@ -18,12 +18,12 @@ export type ItemsService = {
 };
 
 /** an items service of the org (active), with its subcontractor */
-export async function loadItemsService(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, by: { code?: string; id?: string }): Promise<ItemsService | null> {
+export async function loadItemsService(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, by: { code?: string; id?: string }, opts: { paused?: boolean } = {}): Promise<ItemsService | null> {
   let q = supabase.from("services").select("id, code, name_ar, name_en, pricing, order_days, warranty_months, subcontractor_id, is_active").eq("organization_id", orgId);
   q = by.id ? q.eq("id", by.id) : q.eq("code", by.code!);
   const { data: s } = await q.maybeSingle();
-  // a paused service takes no new quotes (the database refuses them too)
-  if (!s || s.pricing !== "items" || !s.is_active) return null;
+  // a paused service takes no new quotes (the database refuses them too); its items may still be kept up to date
+  if (!s || s.pricing !== "items" || (!s.is_active && !opts.paused)) return null;
   // the service's own subcontractor, read by the server: whether his VAT is our cost must not
   // depend on the pricer holding purchases.view (subcontractors' RLS) — the same price for everyone
   const { data: sub } = s.subcontractor_id

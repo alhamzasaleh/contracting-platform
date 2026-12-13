@@ -3,9 +3,11 @@ import { SERVICE_KIND_OF, templateMaterials } from "@/lib/pricing";
 import { SAMPLE_MATERIALS, SAMPLE_RECIPE, SAMPLE_SERVICES, SAMPLE_SPECS, SAMPLE_STAGES } from "../../../../sample-catalogue";
 import { SAMPLE_ITEMS_SERVICE, SAMPLE_SERVICE_ITEMS } from "../../../../sample-items";
 import { SAMPLE_ENGINE_DATA } from "../../../../sample-engine";
+import { previewApplyServiceItems, previewNoop, previewReadServiceItems } from "../../../../preview-actions";
 
-export default async function P({ params }: { params: Promise<{ code: string }> }) {
+export default async function P({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ read?: string }> }) {
   const { code } = await params;
+  const { read } = await searchParams;
   // a service priced by items (cameras): its items instead of materials
   const items = decodeURIComponent(code) === SAMPLE_ITEMS_SERVICE.code;
   const service = items
@@ -30,6 +32,8 @@ export default async function P({ params }: { params: Promise<{ code: string }> 
       canManage
       canSeeCosts
       basePath="/dev/preview"
+      openRead={read === "1"}
+      actions={items ? { saveService: previewNoop, saveStage: previewNoop, moveStage: previewNoop, deleteStage: previewNoop, saveSpec: previewNoop, deleteSpec: previewNoop, saveRecipeLine: previewNoop, deleteRecipeLine: previewNoop, saveServiceItem: previewNoop, deleteServiceItem: previewNoop, readServiceItems: previewReadServiceItems, applyServiceItems: previewApplyServiceItems } : undefined}
     />
   );
 }

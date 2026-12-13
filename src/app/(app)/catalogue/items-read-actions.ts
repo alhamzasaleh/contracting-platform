@@ -1,0 +1,132 @@
+"use server";
+/**
+ * A subcontractor's quote read into a service's saved items (owner, Dec 2026): read the file
+ * (nothing stored), review, then save the ticked lines — a known item gets its new cost, a new
+ * one is added. The server matches the lines again itself; saving twice never doubles an item.
+ */
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { ActionResult } from "@/lib/actions";
+import { can, getSession } from "@/lib/auth/session";
+import { readItemsQuote, type ItemsQuoteMedia } from "@/lib/ai/items-quote";
+import { costVatFor, loadItemsService, loadServiceItems } from "@/lib/data/items";
+import { ITEM_UNITS } from "@/lib/items";
+import { itemUpdate, otherIssuer, planItemsRead, type PlannedItem } from "@/lib/items/catalogue-read";
+import { cleanItemsQuote, type ItemsQuoteDraft } from "@/lib/items/read";
+import { rateLimit } from "@/lib/rate-limit";
+import { createClient } from "@/lib/supabase/server";
+import { optionalText } from "@/lib/validation/numbers";
+
+const n = (v: unknown) => Number(v ?? 0);
+
+export type ServiceItemsRead = {
+  draft: Omit<ItemsQuoteDraft, "lines">;
+  rows: PlannedItem[];
+  /** the document's issuer isn't the service's subcontractor */
+  otherIssuer: boolean;
+  /** the service has no subcontractor: his VAT can't count as our cost */
+  noSubcontractor: boolean;
+};
+
+function fileType(bytes: Uint8Array): ItemsQuoteMedia | null {
+  const at = (sig: number[], o = 0) => sig.every((x, i) => bytes[o + i] === x);
+  return at([0x25, 0x50, 0x44, 0x46]) ? "application/pdf"
+    : at([0xff, 0xd8, 0xff]) ? "image/jpeg"
+    : at([0x89, 0x50, 0x4e, 0x47]) ? "image/png"
+    : at([0x52, 0x49, 0x46, 0x46]) && at([0x57, 0x45, 0x42, 0x50], 8) ? "image/webp"
+    : null;
+}
+
+/** Read the subcontractor's quote for a service's items — a draft to review, nothing saved. */
+export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<ServiceItemsRead>> {
+  const session = await getSession();
+  if (!can(session, "catalogue.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  const serviceId = z.uuid().safeParse(fd.get("service_id"));
+  if (!serviceId.success) return { ok: false, error: "invalid" };
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "fileMissing" };
+  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "fileTooLarge" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = fileType(bytes);
+  if (!type) return { ok: false, error: "fileType" };
+  const supabase = await createClient();
+  const orgId = session.organization.id;
+  const service = await loadItemsService(supabase, orgId, { id: serviceId.data }, { paused: true });
+  if (!service) return { ok: false, error: "invalid" };
+  const limit = await rateLimit(`ai:items-quote:${session.userId}`, 30, 3600);
+  if (limit !== "ok") return { ok: false, error: limit === "limited" ? "rateLimited" : "aiFailed" };
+  const r = await readItemsQuote(bytes, type);
+  if (!r.ok) return { ok: false, error: r.error };
+  const { data: settings } = await supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId).maybeSingle();
+  const vat = n(settings?.vat_percent ?? 15);
+  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVatFor(session, service, vat) > 0);
+  if (!draft) return { ok: false, error: "notAQuote" };
+  const items = await loadServiceItems(supabase, service.id);
+  const { lines, ...rest } = draft;
+  return {
+    ok: true,
+    data: {
+      draft: rest,
+      rows: planItemsRead(lines, items),
+      otherIssuer: otherIssuer(draft.supplierName, service.subcontractor?.name ?? null),
+      noSubcontractor: !service.subcontractor,
+    },
+  };
+}
+
+const lineSchema = z
+  .object({
+    name: z.string().trim().min(2).max(200),
+    model: optionalText(80),
+    brand: optionalText(80),
+    unit: z.enum(ITEM_UNITS),
+    cost: z.number().finite().gt(0).max(10_000_000),
+  })
+  .strict();
+const applySchema = z.object({ service_id: z.uuid(), lines: z.array(lineSchema).min(1).max(200) }).strict();
+
+/** Save the ticked lines: a known item (paused too) gets the new cost, a new one is added. */
+export async function applyServiceItems(input: unknown): Promise<ActionResult<{ added: number; updated: number }>> {
+  const session = await getSession();
+  if (!can(session, "catalogue.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  const parsed = applySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues.some((i) => i.path.includes("cost")) ? "itemsNoCost" : "invalid" };
+  const supabase = await createClient();
+  const orgId = session.organization.id;
+  const service = await loadItemsService(supabase, orgId, { id: parsed.data.service_id }, { paused: true });
+  if (!service) return { ok: false, error: "invalid" };
+  const items = await loadServiceItems(supabase, service.id);
+  const lines = parsed.data.lines.map((l) => ({ itemId: null, name: l.name, model: l.model ?? null, brand: l.brand ?? null, unit: l.unit, qty: 1, cost: Math.round(l.cost * 100) / 100, unclear: false }));
+  // matched again here: the browser's choice of item is never trusted
+  const plan = planItemsRead(lines, items);
+  if (plan.some((p) => p.flags.includes("twice"))) return { ok: false, error: "itemsTwice" };
+  if (plan.some((p) => p.flags.includes("ambiguous"))) return { ok: false, error: "itemsAmbiguous" };
+  if (plan.some((p) => p.flags.includes("unitDiffers"))) return { ok: false, error: "itemsUnitDiffers" };
+  let order = (await supabase.from("service_items").select("sort_order").eq("service_id", service.id).order("sort_order", { ascending: false }).limit(1).maybeSingle()).data?.sort_order ?? 0;
+  let added = 0;
+  let updated = 0;
+  for (const p of plan) {
+    if (p.action === "same") continue;
+    if (p.item) {
+      const { error } = await supabase.from("service_items").update(itemUpdate(p.item, p.line)).eq("id", p.item.id).eq("organization_id", orgId).eq("service_id", service.id);
+      if (error) return fail(error);
+      updated++;
+    } else {
+      order += 1;
+      const { error } = await supabase.from("service_items").insert({
+        organization_id: orgId, service_id: service.id, name: p.line.name, model: p.line.model, brand: p.line.brand,
+        unit: p.line.unit, cost: p.line.cost, is_active: true, sort_order: order,
+      });
+      if (error) return fail(error);
+      added++;
+    }
+  }
+  revalidatePath("/catalogue", "layout");
+  return { ok: true, data: { added, updated } };
+}
+
+function fail(error: { code?: string; message: string }): ActionResult<never> {
+  if (error.code === "42501") return { ok: false, error: "noAccess" };
+  console.error("[service-items] save failed", { code: error.code });
+  return { ok: false, error: "error" };
+}
