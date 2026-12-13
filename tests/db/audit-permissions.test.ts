@@ -65,7 +65,49 @@ describe("audit rows follow their table's own permission", () => {
       const ruled = new Set((r.rule ?? []).flatMap((alt) => alt.split("+")).filter(Boolean));
       expect([...ruled].sort(), r.t).toEqual([...named].sort());
     }
-    // a table nobody mapped is hidden, never shown
-    expect(await asAdmin(async (q) => (await q<{ ok: boolean }>("select private.audit_row_ok($1, 'no_such_table', null) as ok", [org])).rows[0].ok)).toBe(false);
+    // a table nobody mapped is hidden, never shown — even to the owner
+    await asAdmin((q) => q("insert into public.audit_log (organization_id, action, table_name, record_id, after) values ($1,'insert','no_such_table','x','{}')", [org]));
+    expect(await count(owner, "no_such_table")).toBe(0);
+  });
+
+  it("a member limited to some projects reads no audit row of another project's money", async () => {
+    // a contract row written straight into the log stands for any project the member can't open
+    const contractId = "00000000-0000-0000-0000-00000000c0de";
+    await asAdmin((q) => q(`insert into public.audit_log (organization_id, actor_id, action, table_name, record_id, after)
+      values ($1, null, 'insert', 'contract_payments', 'p1', jsonb_build_object('contract_id', $2::text, 'amount', 5000)),
+             ($1, null, 'insert', 'contracts', $2, jsonb_build_object('id', $2::text, 'total', 90000)),
+             ($1, null, 'insert', 'invoices', 'i1', jsonb_build_object('contract_id', null, 'total', 10))`, [org, contractId]));
+    await grant(["finance.view", "quotes.view"]);
+    expect(await count(auditor, "contract_payments")).toBe(1);
+    expect(await count(auditor, "contracts")).toBe(1);
+    await asAdmin((q) => q("update public.memberships set project_scope = 'assigned' where organization_id = $1 and user_id = $2", [org, auditor]));
+    expect(await count(auditor, "contract_payments")).toBe(0);
+    expect(await count(auditor, "contracts")).toBe(0);
+    // a row of no project (general stock, the company's own) stays
+    expect(await count(auditor, "invoices")).toBe(1);
+    expect(await count(owner, "contract_payments")).toBe(1);
+    await asAdmin((q) => q("update public.memberships set project_scope = 'all' where organization_id = $1 and user_id = $2", [org, auditor]));
+    await grant([]);
+  });
+
+  it("every table limited by project is limited in the audit log by the row's project", async () => {
+    const scoped = await asAdmin(async (q) => (await q<{ t: string; has: boolean }>(`
+      select p.tablename as t,
+             exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = p.tablename and c.column_name = 'contract_id') as has
+      from pg_policies p where p.schemaname = 'public' and p.permissive = 'RESTRICTIVE' and p.policyname like '%project_scope%'`)).rows);
+    const src = await asAdmin(async (q) => (await q<{ s: string }>("select prosrc as s from pg_proc where proname = 'audit_row_contract'")).rows[0]?.s ?? "");
+    expect(scoped.length).toBeGreaterThan(20);
+    for (const r of scoped) if (!r.has) expect(src, r.t).toContain(`'${r.t}'`);
+  });
+
+  it("the page stays fast for a member who sees few tables (worked out once per query, not per row)", async () => {
+    await asAdmin((q) => q(`insert into public.audit_log (organization_id, action, table_name, record_id, after)
+      select $1, 'update', 'employees', g::text, jsonb_build_object('basic_salary', 3000 + g) from generate_series(1, 20000) g`, [org]));
+    const started = Date.now();
+    const rows = await as({ userId: auditor }, async (q) => (await q("select id, table_name from public.audit_log where organization_id = $1 order by id desc limit 100", [org])).rows);
+    const took = Date.now() - started;
+    expect(rows.every((r) => (r as { table_name: string }).table_name !== "employees")).toBe(true);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(took).toBeLessThan(2000);
   });
 });

@@ -247,6 +247,7 @@
     "fullName": "Full name",
     "auditTitle": "Audit log",
     "auditHint": "Every create, update and approval: who, what and when.",
+    "auditHintLimited": "Every create, update and approval: who, what and when. You see what your permissions allow.",
     "auditEmpty": "No events yet",
     "auditWhen": "When",
     "auditWho": "User",

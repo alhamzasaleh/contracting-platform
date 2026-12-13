@@ -18,12 +18,14 @@ function diff(before: Record<string, unknown> | null, after: Record<string, unkn
 export async function loadAudit(session: SessionContext): Promise<AuditItem[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: rows } = await supabase
+  const { data: rows, error } = await supabase
     .from("audit_log")
     .select("id, created_at, actor_id, action, table_name, before, after")
     .eq("organization_id", orgId)
     .order("id", { ascending: false })
     .limit(100);
+  // a failed read is an error page, never «no events yet»
+  if (error) throw new Error(`audit log read failed: ${error.code}`);
   const names = await loadStaffNames(supabase, orgId, (rows ?? []).map((r) => r.actor_id));
   return (rows ?? []).map((r) => ({
     id: r.id,

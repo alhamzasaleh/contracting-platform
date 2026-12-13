@@ -92,7 +92,7 @@ describe("quote version inputs need costs.view", () => {
       select distinct tablename as t from pg_policies
       where schemaname = 'public' and permissive = 'PERMISSIVE' and cmd in ('SELECT', 'ALL')
         and qual like '%costs.view%' and qual not like '%finance.view%' and qual not like '%holder_id%'`)).rows.map((r) => r.t));
-    const policy = await asAdmin(async (q) => (await q<{ qual: string }>("select qual from pg_policies where tablename = 'audit_log' and policyname = 'audit_log_costs'")).rows[0].qual);
+    const policy = await asAdmin(async (q) => "'" + (await q<{ t: string[] }>("select private.audit_cost_tables() as t")).rows[0].t.join("','") + "'");
     // and every table with a column signed-in users can't select (the audit row holds it whole)
     const hidden = await asAdmin(async (q) => (await q<{ t: string }>(`
       select distinct c.table_name as t from information_schema.columns c

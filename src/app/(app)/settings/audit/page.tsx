@@ -4,5 +4,5 @@ import { loadAudit } from "@/lib/data/audit";
 
 export default async function AuditPage() {
   const session = await requirePermission("audit.view");
-  return <AuditView items={await loadAudit(session)} />;
+  return <AuditView items={await loadAudit(session)} limited={session.role !== "owner"} />;
 }

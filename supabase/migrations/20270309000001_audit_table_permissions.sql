@@ -1,131 +1,225 @@
 -- The audit log keeps every row whole (owner, Dec 2026). A member given the audit log reads an audited
--- table's rows only with the permission that table itself is read with: salaries need hr.view, invoices,
--- receipts and the bank balance finance.view… — never more through the log than on the page.
--- Non-destructive: one rule function and one restrictive policy; audit_log_costs stays as it is.
+-- table's rows only with the permission that table itself is read with (salaries hr.view, invoices,
+-- receipts and the bank balance finance.view…), and a project's rows only when he sees that project
+-- («المشاريع اللي يشوفها») — never more through the log than on the page.
+-- What a user may see is worked out ONCE per query (`private.audit_visible()`, an uncorrelated set the
+-- policies look up), never by calling permission checks for every row scanned: the page reads the
+-- latest 100 rows and a member who sees few tables would otherwise scan the whole log (review: 39 s).
+-- Non-destructive: replaces audit_log's read policies (audit_log_costs' rule moves in here).
 
--- The ways a table is read: each element is one way, its permissions joined by '+' ('' = any member).
--- Null = a table nobody described here: its audit rows are hidden (tests/db/audit-permissions.test.ts
+-- The ways each audited table is read, as its own select policies say: each way's permissions joined
+-- by '+' ('' = any member). A table not listed has its rows hidden (tests/db/audit-permissions.test.ts
 -- fails until it is added, and checks every rule names exactly its table's own read permissions).
+create or replace function private.audit_rules()
+returns table (tbl text, ways text[])
+language sql
+immutable
+set search_path = ''
+as $$
+  values
+    ('booking_settings', array['']),
+    ('memberships', array['']),
+    ('organizations', array['']),
+    ('project_members', array['']),
+    ('permission_delegations', array['members.manage']),
+    ('member_invitations', array['members.manage']),
+    ('employees', array['hr.view']),
+    ('employee_advances', array['hr.view']),
+    ('employee_cost_items', array['hr.view']),
+    ('payroll_lines', array['hr.view']),
+    ('payroll_runs', array['hr.view']),
+    ('client_receipts', array['finance.view']),
+    ('credit_notes', array['finance.view']),
+    ('finance_settings', array['finance.view']),
+    ('invoices', array['finance.view']),
+    ('transfer_proofs', array['finance.view']),
+    ('contracts', array['finance.view', 'quotes.view']),
+    ('contract_payments', array['finance.view', 'quotes.view']),
+    ('addenda', array['quotes.view', 'finance.view']),
+    ('contract_measurements', array['quotes.view', 'finance.view']),
+    ('input_vat_periods', array['finance.view', 'costs.view']),
+    ('qoyod_settings', array['settings.manage', 'finance.view']),
+    ('commission_payments', array['finance.view', 'costs.view', 'marketers.manage']),
+    ('marketer_commissions', array['finance.view', 'costs.view', 'marketers.manage']),
+    ('marketers', array['marketers.manage', 'finance.view']),
+    ('marketer_portal_links', array['marketers.manage']),
+    ('petty_cash_accounts', array['finance.view', 'purchases.view+costs.view']),
+    ('petty_cash_entries', array['finance.view', 'purchases.view+costs.view']),
+    ('subcontractor_payments', array['purchases.view+costs.view', 'finance.view']),
+    ('subcontractor_agreements', array['purchases.view+costs.view']),
+    ('subcontractor_work', array['purchases.view+costs.view']),
+    ('subcontractor_portal_links', array['purchases.manage']),
+    ('subcontractors', array['purchases.view']),
+    ('addendum_costs', array['costs.view']),
+    ('consumption_rates', array['costs.view']),
+    ('extra_cost_items', array['costs.view']),
+    ('labour_rates', array['costs.view']),
+    ('material_prices', array['costs.view']),
+    ('pack_preferred_suppliers', array['costs.view']),
+    ('pricing_settings', array['costs.view']),
+    ('product_prices', array['costs.view']),
+    ('service_items', array['costs.view']),
+    ('supplier_aliases', array['costs.view']),
+    ('quote_version_costs', array['quotes.view+costs.view']),
+    ('quotes', array['quotes.view']),
+    ('quote_versions', array['quotes.view']),
+    ('client_portal_links', array['quotes.view']),
+    ('contract_templates', array['quotes.view']),
+    ('approvals', array['quotes.view', 'approvals.decide', 'purchases.view']),
+    ('clients', array['clients.view']),
+    ('surveys', array['clients.view']),
+    ('survey_rooms', array['clients.view']),
+    ('service_requests', array['clients.view']),
+    ('client_notes', array['projects.view']),
+    ('maintenance_requests', array['projects.view']),
+    ('progress_updates', array['projects.view']),
+    ('project_sites', array['projects.view', 'projects.manage']),
+    ('project_stages', array['projects.view']),
+    ('site_visits', array['projects.view']),
+    ('schedule_entries', array['schedule.view']),
+    ('teams', array['schedule.view']),
+    ('team_members', array['schedule.view']),
+    ('purchases', array['purchases.view']),
+    ('purchase_lines', array['purchases.view']),
+    ('inventory_items', array['purchases.view']),
+    ('inventory_movements', array['purchases.view']),
+    ('suppliers', array['catalogue.view', 'purchases.view']),
+    ('brands', array['catalogue.view']),
+    ('equivalence_groups', array['catalogue.view']),
+    ('materials', array['catalogue.view']),
+    ('pricing_templates', array['catalogue.view']),
+    ('product_packs', array['catalogue.view']),
+    ('products', array['catalogue.view']),
+    ('service_material_recipes', array['catalogue.view']),
+    ('service_stages', array['catalogue.view']),
+    ('services', array['catalogue.view']),
+    ('spec_templates', array['catalogue.view']),
+    ('system_components', array['catalogue.view']),
+    ('system_variants', array['catalogue.view']),
+    ('systems', array['catalogue.view']),
+    ('wa_messages', array['inbox.manage']),
+    ('wa_threads', array['inbox.manage'])
+$$;
+
 create or replace function private.audit_table_rule(p_table text)
 returns text[]
 language sql
 immutable
 set search_path = ''
+as $$ select r.ways from private.audit_rules() r where r.tbl = p_table $$;
+
+-- Tables whose rows carry costs, margins or values read only with costs.view (a select policy on
+-- costs.view, or a column signed-in users can't select: the audit row holds it whole).
+-- tests/db/quote-selection-private.test.ts keeps this list complete.
+create or replace function private.audit_cost_tables()
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array['quote_versions', 'quote_version_costs', 'pricing_templates', 'pricing_settings', 'service_items',
+               'labour_rates', 'consumption_rates', 'extra_cost_items', 'material_prices', 'product_prices',
+               'pack_preferred_suppliers', 'supplier_aliases', 'addendum_costs', 'subcontractor_agreements',
+               'subcontractor_work', 'maintenance_requests', 'inventory_movements']
+$$;
+
+-- What the signed-in user may read in the audit log, per organization: the tables (approvals by kind:
+-- approvals~quote / ~purchase / ~other) and '*' when he sees every project. Only organizations whose
+-- audit log he may open.
+create or replace function private.audit_visible()
+returns table (org uuid, k text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with orgs as (
+    select m.organization_id as org, m.role, m.project_scope
+    from public.memberships m
+    where m.user_id = auth.uid() and m.status = 'active' and private.has_permission(m.organization_id, 'audit.view')
+  ), held as (
+    select o.org, p.perm from orgs o
+    cross join unnest(array(select distinct unnest(r.ways) from private.audit_rules() r)
+                      || array['costs.view', 'approvals.decide', 'quotes.view', 'purchases.view']) as w(way)
+    cross join unnest(string_to_array(nullif(w.way, ''), '+')) as p(perm)
+    where private.has_permission(o.org, p.perm)
+    group by o.org, p.perm
+  ), can as (
+    select o.org, r.tbl
+    from orgs o cross join private.audit_rules() r
+    where r.tbl <> 'approvals'
+      and exists (select 1 from unnest(r.ways) w(way)
+                  where not exists (select 1 from unnest(string_to_array(nullif(w.way, ''), '+')) p(perm)
+                                    where not exists (select 1 from held h where h.org = o.org and h.perm = p.perm)))
+      and (r.tbl <> all (private.audit_cost_tables())
+           or exists (select 1 from held h where h.org = o.org and h.perm = 'costs.view'))
+  ), has as (
+    select o.org,
+           exists (select 1 from held h where h.org = o.org and h.perm in ('quotes.view', 'approvals.decide')) as general,
+           exists (select 1 from held h where h.org = o.org and h.perm = 'purchases.view') as purchases,
+           exists (select 1 from held h where h.org = o.org and h.perm in ('costs.view', 'approvals.decide')) as costs
+    from orgs o
+  )
+  select org, tbl from can
+  union all select org, 'approvals~other' from has where general
+  union all select org, 'approvals~purchase' from has where general or purchases
+  union all select org, 'approvals~quote' from has where general and costs
+  union all select org, '*' from orgs where role = 'owner' or project_scope = 'all'
+$$;
+
+-- The project an audit row belongs to, as the table's own restrictive `<table>_project_scope` policy
+-- finds it: the row's contract_id, a contract's own id, or through its parent (a purchase line's
+-- purchase, a subcontractor's work / payment's agreement). Null = no project (general stock…).
+create or replace function private.audit_row_contract(p_table text, p_row jsonb)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
 as $$
   select case p_table
-    when 'booking_settings' then array['']
-    when 'memberships' then array['']
-    when 'organizations' then array['']
-    when 'project_members' then array['']
-    when 'permission_delegations' then array['members.manage']
-    when 'member_invitations' then array['members.manage']
-    -- salaries and staff
-    when 'employees' then array['hr.view']
-    when 'employee_advances' then array['hr.view']
-    when 'employee_cost_items' then array['hr.view']
-    when 'payroll_lines' then array['hr.view']
-    when 'payroll_runs' then array['hr.view']
-    -- money
-    when 'client_receipts' then array['finance.view']
-    when 'credit_notes' then array['finance.view']
-    when 'finance_settings' then array['finance.view']
-    when 'invoices' then array['finance.view']
-    when 'transfer_proofs' then array['finance.view']
-    when 'contracts' then array['finance.view', 'quotes.view']
-    when 'contract_payments' then array['finance.view', 'quotes.view']
-    when 'addenda' then array['quotes.view', 'finance.view']
-    when 'contract_measurements' then array['quotes.view', 'finance.view']
-    when 'input_vat_periods' then array['finance.view', 'costs.view']
-    when 'qoyod_settings' then array['settings.manage', 'finance.view']
-    when 'commission_payments' then array['finance.view', 'costs.view', 'marketers.manage']
-    when 'marketer_commissions' then array['finance.view', 'costs.view', 'marketers.manage']
-    when 'marketers' then array['marketers.manage', 'finance.view']
-    when 'marketer_portal_links' then array['marketers.manage']
-    when 'petty_cash_accounts' then array['finance.view', 'purchases.view+costs.view']
-    when 'petty_cash_entries' then array['finance.view', 'purchases.view+costs.view']
-    when 'subcontractor_payments' then array['purchases.view+costs.view', 'finance.view']
-    when 'subcontractor_agreements' then array['purchases.view+costs.view']
-    when 'subcontractor_work' then array['purchases.view+costs.view']
-    when 'subcontractor_portal_links' then array['purchases.manage']
-    when 'subcontractors' then array['purchases.view']
-    -- costs and prices
-    when 'addendum_costs' then array['costs.view']
-    when 'consumption_rates' then array['costs.view']
-    when 'extra_cost_items' then array['costs.view']
-    when 'labour_rates' then array['costs.view']
-    when 'material_prices' then array['costs.view']
-    when 'pack_preferred_suppliers' then array['costs.view']
-    when 'pricing_settings' then array['costs.view']
-    when 'product_prices' then array['costs.view']
-    when 'service_items' then array['costs.view']
-    when 'supplier_aliases' then array['costs.view']
-    when 'quote_version_costs' then array['quotes.view+costs.view']
-    -- sales
-    when 'quotes' then array['quotes.view']
-    when 'quote_versions' then array['quotes.view']
-    when 'client_portal_links' then array['quotes.view']
-    when 'contract_templates' then array['quotes.view']
-    when 'approvals' then array['quotes.view', 'approvals.decide', 'purchases.view']
-    when 'clients' then array['clients.view']
-    when 'surveys' then array['clients.view']
-    when 'survey_rooms' then array['clients.view']
-    when 'service_requests' then array['clients.view']
-    -- projects
-    when 'client_notes' then array['projects.view']
-    when 'maintenance_requests' then array['projects.view']
-    when 'progress_updates' then array['projects.view']
-    when 'project_sites' then array['projects.view', 'projects.manage']
-    when 'project_stages' then array['projects.view']
-    when 'site_visits' then array['projects.view']
-    when 'schedule_entries' then array['schedule.view']
-    when 'teams' then array['schedule.view']
-    when 'team_members' then array['schedule.view']
-    -- purchases and stock
-    when 'purchases' then array['purchases.view']
-    when 'purchase_lines' then array['purchases.view']
-    when 'inventory_items' then array['purchases.view']
-    when 'inventory_movements' then array['purchases.view']
-    when 'suppliers' then array['catalogue.view', 'purchases.view']
-    -- catalogue
-    when 'brands' then array['catalogue.view']
-    when 'equivalence_groups' then array['catalogue.view']
-    when 'materials' then array['catalogue.view']
-    when 'pricing_templates' then array['catalogue.view']
-    when 'product_packs' then array['catalogue.view']
-    when 'products' then array['catalogue.view']
-    when 'service_material_recipes' then array['catalogue.view']
-    when 'service_stages' then array['catalogue.view']
-    when 'services' then array['catalogue.view']
-    when 'spec_templates' then array['catalogue.view']
-    when 'system_components' then array['catalogue.view']
-    when 'system_variants' then array['catalogue.view']
-    when 'systems' then array['catalogue.view']
-    when 'wa_messages' then array['inbox.manage']
-    when 'wa_threads' then array['inbox.manage']
+    when 'contracts' then (p_row ->> 'id')::uuid
+    when 'purchase_lines' then private.purchase_contract((p_row ->> 'purchase_id')::uuid)
+    when 'subcontractor_payments' then private.agreement_contract((p_row ->> 'agreement_id')::uuid)
+    when 'subcontractor_work' then private.agreement_contract((p_row ->> 'agreement_id')::uuid)
+    else nullif(p_row ->> 'contract_id', '')::uuid
   end
 $$;
 
--- Does the signed-in user read this audit row's table? An approval's purchases.view way holds only for
--- a purchase's approval, as on the approvals table itself.
-create or replace function private.audit_row_ok(p_org uuid, p_table text, p_row jsonb)
+-- For a member limited to some projects: both sides of the change belong to projects he sees (a row
+-- moved from one project to another shows only to who sees both). Called only for such members.
+create or replace function private.audit_row_project_ok(p_org uuid, p_table text, p_before jsonb, p_after jsonb)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(bool_or(
-           (way <> 'purchases.view' or p_table <> 'approvals' or p_row ->> 'entity' = 'purchase')
-           and not exists (
-             select 1 from unnest(string_to_array(nullif(way, ''), '+')) as perm
-             where not private.has_permission(p_org, perm))
-           and private.is_member(p_org)), false)
-  from unnest(private.audit_table_rule(p_table)) as way
+  select coalesce(bool_and(c is null or private.can_access_contract(p_org, c)), true)
+  from (select private.audit_row_contract(p_table, x) as c from unnest(array[p_before, p_after]) x where x is not null) s
 $$;
 
+revoke all on function private.audit_rules() from public;
 revoke all on function private.audit_table_rule(text) from public;
-revoke all on function private.audit_row_ok(uuid, text, jsonb) from public;
-grant execute on function private.audit_row_ok(uuid, text, jsonb) to authenticated;
+revoke all on function private.audit_cost_tables() from public;
+revoke all on function private.audit_row_contract(text, jsonb) from public;
+revoke all on function private.audit_visible() from public;
+revoke all on function private.audit_row_project_ok(uuid, text, jsonb, jsonb) from public;
+grant execute on function private.audit_visible() to authenticated;
+grant execute on function private.audit_row_project_ok(uuid, text, jsonb, jsonb) to authenticated;
 
+drop policy audit_log_select on public.audit_log;
+drop policy audit_log_costs on public.audit_log;
+create policy audit_log_select on public.audit_log for select to authenticated
+  using (organization_id in (select v.org from private.audit_visible() v));
 create policy audit_log_table_permission on public.audit_log as restrictive for select to authenticated
-  using ((select private.audit_row_ok(organization_id, table_name, coalesce(after, before))));
+  using ((organization_id,
+          case when table_name = 'approvals'
+               then 'approvals~' || case coalesce(after, before) ->> 'entity' when 'quote' then 'quote' when 'purchase' then 'purchase' else 'other' end
+               else table_name end) in (select v.org, v.k from private.audit_visible() v)
+         and ((organization_id, '*') in (select v.org, v.k from private.audit_visible() v)
+              or private.audit_row_project_ok(organization_id, table_name, before, after)));
+
+-- Anyone could write an audit row of any table and content through log_event (review: a forged
+-- «organizations» change shown to every reader). Nothing in the app calls it.
+revoke execute on function public.log_event(uuid, text, text, text, jsonb) from authenticated;

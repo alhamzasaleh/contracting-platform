@@ -30,7 +30,8 @@ function show(v: unknown): string {
   return String(v);
 }
 
-export function AuditView({ items }: { items: AuditItem[] }) {
+/** `limited`: the reader isn't the owner — the log shows only what his own permissions show */
+export function AuditView({ items, limited = false }: { items: AuditItem[]; limited?: boolean }) {
   const t = useTranslations();
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState<number | null>(null);
@@ -46,7 +47,7 @@ export function AuditView({ items }: { items: AuditItem[] }) {
     <Card>
       <CardHeader>
         <CardTitle>{t("settings.auditTitle")}</CardTitle>
-        <CardDescription>{t("settings.auditHint")}</CardDescription>
+        <CardDescription>{t(limited ? "settings.auditHintLimited" : "settings.auditHint")}</CardDescription>
       </CardHeader>
       <CardContent className="px-0 sm:px-0">
         {items.length === 0 ? (
