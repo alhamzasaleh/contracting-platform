@@ -4924,7 +4924,8 @@
     "lateBy": "{n, plural, one {# day late} other {# days late}}",
     "need_addendumBeforeVat": "{count, plural, one {An additional work without VAT needs editing or cancelling} other {# additional works without VAT need editing or cancelling}}",
     "need_linkSub": "The quote was accepted with no supply & install subcontractor",
-    "do_linkSub": "Link the subcontractor"
+    "do_linkSub": "Link the subcontractor",
+    "do_addendumBeforeVat": "Fix the addendum"
   },
   "items": {
     "qty": "Qty",
