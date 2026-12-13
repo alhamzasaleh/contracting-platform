@@ -17,6 +17,8 @@ export default async function PortalQuotePage({ params, searchParams }: { params
   const { quoteStage, data, logoUrl } = await loadPortal(n, token);
   const org = quoteStage?.org ?? data?.org;
   if (!org) notFound();
+  // priced without VAT before the company registered: «العرض قيد التحديث» — no old document by a saved link (review, Dec 2026)
+  if (quoteStage?.before_vat || (data?.before_vat && !data.contract.accepted_at)) notFound();
   // the quote stage: its options or current version; the contract stage: the version in the contract
   const want = Number(v);
   const doc = quoteStage

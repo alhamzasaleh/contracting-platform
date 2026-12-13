@@ -64,12 +64,14 @@ export type FileState = {
   /** additional works waiting for the owner's approval / approved, not sent yet */
   addendumToDecide?: number;
   addendumToSend?: number;
+  /** additional works priced without VAT before the registration: save again (draft) or cancel */
+  addendumBeforeVat?: number;
   /** measurement sheets drafted, not sent yet */
   sheetDraft?: number;
 };
 
 export type NeedItem = {
-  key: "checkIn" | "updateStage" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
+  key: "checkIn" | "updateStage" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "addendumBeforeVat" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
   group: 0 | 1 | 2 | 3;
   tab: FileTab;
   /** where on the tab (an element id) */
@@ -107,6 +109,8 @@ export function fileNeeds(s: FileState): NeedItem[] {
   if (accepted && s.can.manageProject && s.can.contract && s.sheetObjected) items.push({ key: "sheetObjected", group: 1, tab: "execution", anchor: "measurements" });
   // their buttons inside the tabs are outline (one clay button per screen): so they must be here (review, Dec 2026)
   if (accepted && s.can.contract && s.can.decide && (s.addendumToDecide ?? 0) > 0) items.push({ key: "addendumDecide", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToDecide });
+  // priced without VAT before the registration (approved from the home card, a draft…): fix or cancel it (review, Dec 2026)
+  if (accepted && s.can.contract && s.can.manageContract && (s.addendumBeforeVat ?? 0) > 0) items.push({ key: "addendumBeforeVat", group: 1, tab: "payments", anchor: "addenda", count: s.addendumBeforeVat });
   if (accepted && s.can.contract && s.can.manageContract && (s.addendumToSend ?? 0) > 0) items.push({ key: "addendumSend", group: 1, tab: "payments", anchor: "addenda", count: s.addendumToSend });
   if (accepted && s.can.manageProject && s.can.contract && (s.sheetDraft ?? 0) > 0) items.push({ key: "sheetDraft", group: 1, tab: "execution", anchor: "measurements", count: s.sheetDraft });
   if (accepted && s.warranty !== false && s.can.manageProject && (s.openMaintenance ?? 0) > 0) items.push({ key: "maintenance", group: 1, tab: s.handedOver ? "warranty" : "execution", count: s.openMaintenance });

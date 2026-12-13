@@ -15,6 +15,8 @@ export type ClientPageProject = {
   date?: string | null;
   handover_at: string | null;
   warranty_end: string | null;
+  /** priced without VAT before the company registered: «قيد التحديث» as on its own page (Dec 2026) */
+  before_vat?: boolean;
 };
 /** A project on his list opens on the same link — a link always opens its own project. */
 export const projectOnLink = (number: string, token: string) => `/p/${encodeURIComponent(number)}/${token}`;
@@ -28,10 +30,11 @@ export function opensProjectList(page: { shared?: boolean | null; projects?: rea
   return !!page && !page.shared && (page.projects?.length ?? 0) > 1 && all === "1";
 }
 
-export type ProjectStep = "quote" | "quoteRevising" | "quoteChanges" | "quoteExpired" | "quoteAccepted" | "quoteDeclined" | "contract" | "work" | "warranty" | "done";
+export type ProjectStep = "quote" | "beforeVat" | "quoteRevising" | "quoteChanges" | "quoteExpired" | "quoteAccepted" | "quoteDeclined" | "contract" | "work" | "warranty" | "done";
 
 /** Where a project stands, in one word for the client (pure; the page translates it) — the same as its own page says. */
-export function projectStep(p: Pick<ClientPageProject, "kind" | "status" | "decision" | "handover_at" | "warranty_end"> & { valid_until?: string | null }, today = new Date()): ProjectStep {
+export function projectStep(p: Pick<ClientPageProject, "kind" | "status" | "decision" | "handover_at" | "warranty_end" | "before_vat"> & { valid_until?: string | null }, today = new Date()): ProjectStep {
+  if (p.before_vat) return "beforeVat";
   if (p.kind === "quote") {
     if (p.decision === "accepted") return "quoteAccepted";
     if (p.decision === "rejected" || p.status === "rejected") return "quoteDeclined";

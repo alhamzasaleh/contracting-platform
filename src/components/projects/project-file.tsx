@@ -109,9 +109,11 @@ export function ProjectFile({
     stageWithClient: stages.some((s) => s.status === "awaiting_client"),
     sheetWithClient: (p?.measure?.sheets ?? []).some((m) => m.status === "sent"),
     sheetObjected: (p?.measure?.sheets ?? []).some((m) => m.status === "objected"),
-    addendumWithClient: (d?.addenda ?? []).some((a) => a.status === "sent"),
-    addendumToDecide: (d?.addenda ?? []).filter((a) => a.status === "pending_approval" && a.approval_id).length,
-    addendumToSend: (d?.addenda ?? []).filter((a) => a.status === "approved").length,
+    // additional works priced without VAT before the registration ask for nothing but cancelling (Dec 2026)
+    addendumWithClient: (d?.addenda ?? []).some((a) => a.status === "sent" && !a.before_vat),
+    addendumToDecide: (d?.addenda ?? []).filter((a) => a.status === "pending_approval" && a.approval_id && !a.before_vat).length,
+    addendumToSend: (d?.addenda ?? []).filter((a) => a.status === "approved" && !a.before_vat).length,
+    addendumBeforeVat: (d?.addenda ?? []).filter((a) => a.before_vat).length,
     sheetDraft: (p?.measure?.sheets ?? []).filter((m) => m.status === "draft").length,
   };
   const tabs = fileTabs(state);
@@ -179,7 +181,7 @@ export function ProjectFile({
       case "request": return money ? t("ctx_amount", { amount: fmt.money(leftOf((d?.payments ?? []).filter((x) => x.requestable))) }) : null;
       case "transfer": return money ? t("ctx_amount", { amount: fmt.money((d?.transferProofs ?? []).filter((x) => x.status === "pending").reduce((s, x) => s + x.amount, 0)) }) : null;
       case "awaitAddendum": {
-        const a = (d?.addenda ?? []).filter((x) => x.status === "sent");
+        const a = (d?.addenda ?? []).filter((x) => x.status === "sent" && !x.before_vat);
         return a.length ? [a.map((x) => ltr(x.number)).join(sep), money ? fmt.money(a.reduce((s, x) => s + x.total, 0)) : null].filter(Boolean).join(" · ") : null;
       }
       case "awaitSheet": return (p?.measure?.sheets ?? []).filter((m) => m.status === "sent").map((m) => ltr(m.number)).join(sep) || null;
@@ -340,6 +342,12 @@ export function ProjectFile({
         <section className="grid gap-1 rounded-3xl border border-border bg-surface-sunken p-5" data-testid="file-before-vat">
           <p className="text-[16px] font-bold">{tq("beforeVatTitle")}</p>
           <p className="text-[14px]">{tq("beforeVatContract")}</p>
+          {/* the notice says «ألغِ العقد»: the way to do it sits under it (review, Dec 2026) */}
+          {editable && contract?.actions && (
+            <Button size="sm" variant="secondary" className="mt-2 justify-self-start text-danger" onClick={() => setCancelOpen(true)} data-testid="before-vat-cancel">
+              <XCircle /> {tk("cancel")}
+            </Button>
+          )}
         </section>
       )}
 

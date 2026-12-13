@@ -195,7 +195,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
                     <span className="font-bold">{q.client}</span> · <DocNo>{q.number}</DocNo>
                   </span>
                   <span className={cn("text-[13px] font-semibold", q.kind === "contract" ? "text-success" : "text-warning")}>
-                    {q.kind === "contract" ? t("quoteWaitingContract") : t("quoteWaitingChanges")} · {fmt.date(q.since)}
+                    {q.kind === "contract" ? t("quoteWaitingContract") : q.kind === "beforeVat" ? t("quoteWaitingBeforeVat") : t("quoteWaitingChanges")} · {fmt.date(q.since)}
                   </span>
                 </Link>
               </li>

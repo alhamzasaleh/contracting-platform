@@ -309,7 +309,7 @@ export function QuoteView({
           {detail.canManage && !detail.contract && quote.status !== "accepted" && (
             <Button asChild size="sm" className="justify-self-start">
               <Link href={`${base}/quotations/${quote.number}/edit`} data-testid="before-vat-reprice">
-                <Pencil /> {t("beforeVatReprice")}
+                <Pencil /> {t(items ? "beforeVatRepriceItems" : "beforeVatReprice")}
               </Link>
             </Button>
           )}
@@ -409,7 +409,7 @@ export function QuoteView({
           <Link2 className="size-4 shrink-0" /> {t("linkOnContract", { number: ltr(detail.contract.number) })}
         </p>
       )}
-      {detail.canManage && !detail.contract && !detail.beforeVat && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} revokeShare={actions?.revokeShare} />}
+      {detail.canManage && !detail.contract && <QuoteClientPage detail={detail} orgName={org.name} send={actions?.send} revoke={actions?.revokeLink} share={actions?.share} revokeShare={actions?.revokeShare} />}
 
       {(open.length > 0 || rejected.length > 0) && (
         <section className="grid gap-3 rounded-3xl border border-warning/40 bg-warning-soft/40 p-5">
@@ -566,7 +566,7 @@ function ClientDecisionCard({ detail }: { detail: QuoteDetail }) {
       </p>
       {label && <p>{t("decisionAcceptedOption", { label })}</p>}
       {d.note && <p className="whitespace-pre-line">{d.decision === "rejected" ? t("decisionReason", { reason: d.note }) : d.note}</p>}
-      {d.decision === "accepted" && !detail.contract && <p className="text-[13px] text-muted-foreground">{t("decisionAcceptedNext")}</p>}
+      {d.decision === "accepted" && !detail.contract && !detail.beforeVat && <p className="text-[13px] text-muted-foreground">{t("decisionAcceptedNext")}</p>}
       {d.decision === "changes_requested" && <p className="text-[13px] text-muted-foreground">{t("decisionChangesNext")}</p>}
       {d.ip && <p className="text-[12px] text-subtle-foreground">{t("decisionEvidence", { ip: d.ip })}</p>}
     </section>
@@ -609,10 +609,10 @@ function QuoteClientPage({
       <p className="flex items-center gap-2 text-[15px] font-bold">
         <Link2 className="size-5" /> {t("clientPageTitle")}
       </p>
-      <p className="text-[13px] text-muted-foreground">{detail.quote.service === "items" ? t("sendToClientHintItems") : t("sendToClientHint")}</p>
+      {!detail.beforeVat && <p className="text-[13px] text-muted-foreground">{detail.quote.service === "items" ? t("sendToClientHintItems") : t("sendToClientHint")}</p>}
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
       {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
-      {!issued && !answered && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}
+      {!issued && !answered && !detail.beforeVat && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}
       {url && (
         <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">
           <p className="text-[12px] text-warning">{t("linkOnce")}</p>
@@ -634,7 +634,8 @@ function QuoteClientPage({
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {issued && (
+        {/* priced before the VAT registration: no new link nor reminder — stopping the link stays (review, Dec 2026) */}
+        {issued && !detail.beforeVat && (
           <Button
             size="sm"
             loading={pending}
@@ -655,7 +656,7 @@ function QuoteClientPage({
             <Send /> {link.active ? t("newLink") : t("sendToClient")}
           </Button>
         )}
-        {link.active && !url && issued && !answered && <WhatsAppButton phone={client.phone} text={text} label={t("remindWhatsapp")} />}
+        {link.active && !url && issued && !answered && !detail.beforeVat && <WhatsAppButton phone={client.phone} text={text} label={t("remindWhatsapp")} />}
         {link.active && (
           <Button size="sm" variant="ghost" loading={pending} onClick={() => run(revoke && (() => revoke({ id: quote.id })), { onSuccess: () => setUrl(null) })}>
             <XCircle /> {t("revokeLink")}

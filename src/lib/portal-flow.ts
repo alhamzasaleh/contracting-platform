@@ -89,7 +89,7 @@ export function acceptInput(p: { name: string; shown: { version: number } | null
   return { name: p.name.trim(), agree: true, version: p.shown?.version ?? p.quoteVersion };
 }
 
-export type QuoteWaiting = { number: string; client: string; kind: "contract" | "changes"; since: string; href: string };
+export type QuoteWaiting = { number: string; client: string; kind: "contract" | "changes" | "beforeVat"; since: string; href: string };
 
 /**
  * Home «عروض تنتظرك»: the client accepted on his page and no contract yet → create it; the
@@ -102,7 +102,7 @@ export function quotesWaiting(
     .flatMap((r): QuoteWaiting[] => {
       if (!r.decided_at || r.hasContract) return [];
       // accepted a version priced before the VAT registration: price it again first (Dec 2026)
-      if (r.decision === "accepted" && r.beforeVat) return [{ number: r.number, client: r.client, kind: "changes", since: r.decided_at, href: `/quotations/${r.number}` }];
+      if (r.decision === "accepted" && r.beforeVat) return [{ number: r.number, client: r.client, kind: "beforeVat", since: r.decided_at, href: `/quotations/${r.number}` }];
       if (r.decision === "accepted" && r.status === "issued") return [{ number: r.number, client: r.client, kind: "contract", since: r.decided_at, href: `/contracts/new?quote=${r.number}` }];
       if (r.decision === "changes_requested") return [{ number: r.number, client: r.client, kind: "changes", since: r.decided_at, href: `/quotations/${r.number}` }];
       return [];

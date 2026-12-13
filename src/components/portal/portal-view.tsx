@@ -1,4 +1,5 @@
 "use client";
+import { addendumBeforeVat } from "@/lib/quotes/before-vat";
 import { useItemsServiceName } from "@/components/items/items-document";
 import { isItemsView } from "@/lib/items";
 import { PortalReadOnly, usePortalReadOnly } from "@/components/portal/read-only";
@@ -195,7 +196,7 @@ export function PortalView({
         <PortalNowLine
           now={portalNow({
             status: c.status, accepted, readOnly: readOnly || (updating && !accepted), start_date: c.start_date, today: riyadhToday(),
-            stages: ex?.stages ?? [], measurements: data.measurements ?? [], addenda: data.addenda ?? [], optionsOpen: options.length > 0 && !picked,
+            stages: ex?.stages ?? [], measurements: data.measurements ?? [], addenda: data.addenda ?? [], registered: !!data.org.vat_number, optionsOpen: options.length > 0 && !picked,
             bankDue: accepted ? (data.bankDue ?? []) : [], proofTargets: (data.transferProofs ?? []).filter((p) => p.status === "pending").map((p) => p.target), maintenance: data.warranty?.requests ?? [],
           })}
         />
@@ -667,12 +668,15 @@ function Addenda({ list, clientName, number, token, onAccept, registered }: { li
           <p className="text-[13px] text-muted-foreground">
             {a.vat > 0 ? t("addendumVat", { amount: fmt.money(a.amount), vat: fmt.money(a.vat) }) : t("addendumNoVat")} · {t("addendumDays", { n: a.extra_days })}
           </p>
+{/* priced without VAT before the registration: its old document isn't offered (review, Dec 2026) */}
+          {!addendumBeforeVat(!!registered, a) && (
           <Link href={`/p/${encodeURIComponent(number)}/${token}/addendum/${a.number}`} target="_blank" className="inline-flex min-h-11 items-center justify-self-start text-[14px] font-bold text-primary hover:underline print:hidden">
             {t("addendumDocument")}
           </Link>
+          )}
           {a.status === "accepted" ? (
             <p className="text-[12px] text-success">{t("addendumAccepted", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at!) })}</p>
-          ) : readOnly ? null : registered && a.vat === 0 && a.amount > 0 ? (
+          ) : readOnly ? null : addendumBeforeVat(!!registered, a) ? (
             <p className="text-[14px] font-semibold" data-testid="addendum-before-vat">{t("addendumBeforeVat")}</p>
           ) : (
             <AcceptAddendum id={a.id} clientName={clientName} number={number} token={token} onAccept={onAccept} />
