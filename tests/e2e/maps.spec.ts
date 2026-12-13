@@ -104,3 +104,19 @@ test("picking a site on the new map: a tap puts the pin (client dialog)", async 
   await expect(map.locator(".leaflet-marker-icon")).toHaveCount(1);
   await expect(page.getByText("تم تحديد الموقع.")).toBeVisible();
 });
+
+test("a narrow map: the layer switch never covers the map's credit line (CI, Dec 2026)", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "phone only");
+  await page.route("https://tiles.openfreemap.org/styles/**", (r) => r.fulfill({ json: STYLE }));
+  await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/dev/preview/clients/detail");
+  const credit = page.locator(".leaflet-control-attribution").first();
+  await expect(credit).toContainText("OpenFreeMap", { timeout: 15_000 });
+  const box = await credit.boundingBox();
+  const switches = page.getByRole("button", { name: "ستلايت" }).first().locator("..");
+  const sw = await switches.boundingBox();
+  expect(box && sw).toBeTruthy();
+  // the switch ends above the credit line's top edge
+  expect(sw!.y + sw!.height).toBeLessThanOrEqual(box!.y + 0.5);
+});
