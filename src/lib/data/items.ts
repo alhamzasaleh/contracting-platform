@@ -1,4 +1,5 @@
 /** Loaders for services priced by items (cameras, security, network…). */
+import { loadQuoteSelections } from "@/lib/data/quote-facts";
 import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { effectiveVatPercent } from "@/lib/costing";
@@ -74,7 +75,12 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
     (quote ? surveyQ.eq("id", quote.survey_id) : surveyQ.eq("number", args.surveyNumber ?? "")).maybeSingle(),
     loadItemsService(supabase, orgId, quote ? { id: quote.service_id } : { code: args.serviceCode }),
     supabase.from("pricing_settings").select("min_margin_percent, default_margin_percent, vat_percent, default_warranty_months").eq("organization_id", orgId).maybeSingle(),
-    quote ? supabase.from("quote_versions").select("selection, client_view, notes").eq("quote_id", quote.id).eq("version", quote.current_version).maybeSingle().then((r) => r.data) : Promise.resolve(null),
+    quote
+      ? Promise.all([
+          supabase.from("quote_versions").select("client_view, notes").eq("quote_id", quote.id).eq("version", quote.current_version).maybeSingle().then((r) => r.data),
+          loadQuoteSelections(supabase, quote.id, [quote.current_version]),
+        ]).then(([row, sel]) => (row ? { ...row, selection: sel.get(quote!.current_version) ?? null } : null))
+      : Promise.resolve(null),
   ]);
   if (!survey || !service) notFound();
   const [{ data: client }, items, partners, { data: stages }] = await Promise.all([

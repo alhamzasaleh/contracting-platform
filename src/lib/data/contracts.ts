@@ -1,4 +1,5 @@
 import { autoConfirmStages } from "@/lib/background";
+import { loadQuoteFacts } from "@/lib/data/quote-facts";
 import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import type { TransferProofItem } from "@/lib/transfers";
@@ -99,16 +100,19 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
   const accepted = q.client_decision === "accepted" && q.client_version != null && q.client_decided_at ? q : null;
   // editing: the contract's own version (its option); new: the accepted one, else the current one
   const version = contractVersion ?? (accepted ? accepted.client_version! : q.current_version);
-  const verP = Promise.resolve(supabase.from("quote_versions").select("total, selection, client_view").eq("quote_id", q.id).eq("version", version).maybeSingle());
+  const verP = Promise.resolve(supabase.from("quote_versions").select("total, client_view").eq("quote_id", q.id).eq("version", version).maybeSingle());
+  // project type + labour choice only (the margin and costs need costs.view)
+  const factsP = loadQuoteFacts(supabase, q.id, [version]).then((f) => f[0] ?? null);
   const [{ data: ver }, { data: client }, settings, { data: rate }, materialCostValue, bookTeam, { data: stageChoices }] = await Promise.all([
     verP,
     supabase.from("clients").select("name").eq("id", q.client_id).maybeSingle(),
     settingsP,
     supabase.from("consumption_rates").select("value").eq("organization_id", orgId).eq("key", `${q.service}.productivity`).maybeSingle(),
     can(session, "costs.view") ? materialCost(supabase, q.id, version) : Promise.resolve(null),
-    verP.then(({ data }) => loadBookingTeam(session, data?.selection)),
+    factsP.then((f) => loadBookingTeam(session, f)),
     supabase.rpc("service_stage_names", { p_org: orgId, p_service: q.service }),
   ]);
+  const facts = await factsP;
   const view = ver?.client_view as unknown as ClientView | undefined;
   const area = (view?.workTypes ?? []).reduce((s, w) => s + w.area, 0);
   // each payment falls due on signing or on one of these stages (owner, Dec 2026)
@@ -116,7 +120,7 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
   return {
     quote: {
       id: q.id, number: q.number, service: q.service, version, total: n(ver?.total),
-      projectType: ((ver?.selection as { options?: { projectType?: "full" | "labour" | "supply" } } | null)?.options?.projectType ?? "full"),
+      projectType: facts?.projectType ?? "full",
     },
     client: { name: client?.name ?? "—" },
     contract,
@@ -272,7 +276,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   // everything below depends only on the contract row: one parallel round (chained where one query needs another's answer)
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
-  const verP = Promise.resolve(supabase.from("quote_versions").select("version, created_at, client_view, notes, selection").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle());
+  const verP = Promise.resolve(supabase.from("quote_versions").select("version, created_at, client_view, notes").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle());
   const addendaP = Promise.resolve(supabase.from("addenda").select("id, number, title, description, amount, vat, total, extra_days, status, payment_status, accepted_at, accepted_name, created_at, paid_amount").eq("contract_id", c.id).order("created_at"));
   const [
     { data: client }, { data: q }, { data: ver }, { data: payments }, { data: links },
@@ -291,7 +295,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     supabase.from("contract_templates").select("terms").eq("organization_id", orgId).maybeSingle(),
     // exactly what request_contract_payment accepts for this user (stages may be hidden from him)
     c.status === "accepted" ? supabase.rpc("requestable_payments", { p_org: orgId, p_contract: c.id }) : Promise.resolve({ data: [] as { payment_id: string }[] }),
-    verP.then(({ data }) => loadBookingTeam(session, data?.selection)),
+    c.quote_id && c.quote_version && can(session, "quotes.view") ? loadQuoteFacts(supabase, c.quote_id, [c.quote_version]).then((f) => loadBookingTeam(session, f[0] ?? null)) : Promise.resolve(null),
     c.status === "accepted" ? loadWarrantyDates(session, c.id) : Promise.resolve({ warrantyEnd: null, pageEnd: null }),
     can(session, "finance.view")
       ? supabase.from("invoices").select("number, description, total, issue_date, payment:contract_payments(seq, label, due_event, kind)").eq("contract_id", c.id).order("issue_date").order("number")

@@ -1,4 +1,5 @@
 import { roomFromRow } from "@/lib/survey/shape";
+import { loadQuoteSelections } from "@/lib/data/quote-facts";
 import "server-only";
 import { projectLabel } from "@/lib/project-label";
 import { loadShareLink, type ShareLinkState } from "./share-link";
@@ -97,7 +98,13 @@ export async function loadQuoteEditor(session: SessionContext, args: { surveyNum
   }
   const kind = (quote?.service ?? args.service)!;
   const [v, src, [{ ctx, templates, canSeeCrewCost }, history]] = await Promise.all([
-    quote ? supabase.from("quote_versions").select("selection, discount, client_view, pricing_method, notes").eq("quote_id", quote.id).eq("version", quote.current_version).maybeSingle().then((r) => r.data) : Promise.resolve(null),
+    quote
+      ? Promise.all([
+          supabase.from("quote_versions").select("discount, client_view, pricing_method, notes").eq("quote_id", quote.id).eq("version", quote.current_version).maybeSingle().then((r) => r.data),
+          // the pricing inputs (margin, costs) need costs.view: read through their own function
+          loadQuoteSelections(supabase, quote.id, [quote.current_version]),
+        ]).then(([row, sel]) => (row ? { ...row, selection: sel.get(quote!.current_version) ?? null } : null))
+      : Promise.resolve(null),
     surveySource(supabase, orgId, quote ? { id: quote.survey_id! } : { number: args.surveyNumber }, kind),
     Promise.all([contextP, loadPastStats(session, kind, quote?.id ?? null)]),
   ]);
