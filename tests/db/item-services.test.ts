@@ -188,7 +188,7 @@ describe("the client accepts → the order", () => {
     expect(stages.rows.map((s) => s.name)).toEqual(["توريد الأجهزة", "التمديد والتركيب", "البرمجة والتشغيل", "التسليم"]);
     expect(stages.rows[3]).toMatchObject({ payment_event: "handover", is_final: true });
     const ag = await asAdmin((q) => q("select subcontractor_id, basis, rate, schedule from public.subcontractor_agreements where contract_id = $1", [k.id]));
-    expect(ag.rows).toEqual([{ subcontractor_id: sub, basis: "lump", rate: "5550.00", schedule: "progress" }]);
+    expect(ag.rows).toEqual([{ subcontractor_id: sub, basis: "lump", rate: "5550.00", schedule: "stages" }]);
     const quote = await asAdmin((q) => q("select status, client_decision from public.quotes where id = $1", [qt.id]));
     expect(quote.rows[0]).toEqual({ status: "accepted", client_decision: "accepted" });
     // the same link now opens the order (contract stage)
