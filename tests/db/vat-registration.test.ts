@@ -144,6 +144,11 @@ describe("registering for VAT", () => {
     expect(q.rows[0].client_decision).toBeNull();
   });
 
+  it("his projects list knows it is being updated (review, Dec 2026)", async () => {
+    const r = await svc<{ v: { projects: { number: string; before_vat: boolean }[] } }>("select public.portal_view($1,$2) as v", [open.number, tok("a")]);
+    expect(r.rows[0].v.projects.find((p) => p.number === open.number)).toMatchObject({ before_vat: true });
+  });
+
   it("the client opening it tells whoever prices it, once; a view-only link tells nobody", async () => {
     await svc("select public.portal_seen($1,$2)", [open.number, tok("a")]);
     await svc("select public.portal_seen($1,$2)", [open.number, tok("a")]);

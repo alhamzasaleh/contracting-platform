@@ -18,3 +18,13 @@ export async function acceptedBeforeVat(supabase: unknown, vatSince: string | nu
   const { data } = await (supabase as Db).from("quote_versions").select("created_at, vat_percent").eq("quote_id", quote.id).eq("version", version).maybeSingle();
   return pricedBeforeVat(vatSince, data);
 }
+
+/**
+ * Additional works priced without VAT once the company is registered (Dec 2026, the database's addenda_before_vat):
+ * not sent nor accepted any more — nothing to approve, send or remind of; cancel and make a new one with VAT.
+ */
+export function addendumBeforeVat(registered: boolean, a: { status: string; vat: number | string | null; amount: number | string | null }): boolean {
+  if (!registered) return false;
+  if (a.status === "accepted" || a.status === "cancelled" || a.status === "rejected") return false;
+  return Number(a.vat ?? 0) === 0 && Number(a.amount ?? 0) > 0;
+}

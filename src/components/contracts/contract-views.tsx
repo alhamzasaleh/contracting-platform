@@ -1029,7 +1029,7 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
         };
       }),
     ...detail.addenda
-      .filter((a) => a.status === "sent")
+      .filter((a) => a.status === "sent" && !a.before_vat)
       .map((a) => ({ key: a.id, title: `${ltr(a.number)} · ${a.title}`, text: t("addendum", { ...base, title: a.title, amount: fmt.money(a.total) }), label: t("btnSend") })),
     ...detail.addenda
       .map((a) => ({ a, left: remainingAmount(a.total, a.paid_amount) }))

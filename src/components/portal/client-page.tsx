@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { projectOnLink, projectStep, type ClientPageProject } from "@/lib/client-page-shared";
 import type { PortalData } from "@/lib/portal";
 
-const STEP_TONE = { quote: "warning", quoteRevising: "neutral", quoteChanges: "neutral", quoteExpired: "neutral", quoteAccepted: "success", quoteDeclined: "neutral", contract: "warning", work: "primary", warranty: "success", done: "neutral" } as const;
+const STEP_TONE = { quote: "warning", beforeVat: "neutral", quoteRevising: "neutral", quoteChanges: "neutral", quoteExpired: "neutral", quoteAccepted: "success", quoteDeclined: "neutral", contract: "warning", work: "primary", warranty: "success", done: "neutral" } as const;
 
 /**
  * His projects, once he has two or more (owner, Dec 2026): «كل مشاريعك» (?all=1) on any of his links

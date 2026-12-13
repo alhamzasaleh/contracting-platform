@@ -118,7 +118,10 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
                     <Pencil />
                   </IconButton>
                 )}
-                {a.status === "pending_approval" && detail.canDecide && a.approval_id && actions && (
+                {a.before_vat && (
+                  <p className="basis-full text-[13px] text-warning" data-testid="addendum-before-vat">{t("beforeVat")}</p>
+                )}
+                {a.status === "pending_approval" && detail.canDecide && a.approval_id && !a.before_vat && actions && (
                   <>
                     <Button size="sm" variant={lead} loading={pending} onClick={() => run(() => actions.decide({ approval_id: a.approval_id, decision: "approved" }))}>
                       <Check /> {t("approve")}
@@ -128,7 +131,7 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
                     </Button>
                   </>
                 )}
-                {a.status === "approved" && detail.canManage && actions && (
+                {a.status === "approved" && detail.canManage && !a.before_vat && actions && (
                   <Button size="sm" variant={lead} loading={pending} onClick={() => run(() => actions.send({ id: a.id }))}>
                     <Send /> {t("send")}
                   </Button>

@@ -15,6 +15,8 @@ export default async function PortalContractPage({ params }: { params: Promise<{
   const { data, logoUrl } = await loadPortal(n, token);
   if (!data) notFound();
   const { contract: c, org } = data;
+  // priced without VAT before the company registered: the old text is no document any more (review, Dec 2026)
+  if (data.before_vat && !c.accepted_at) notFound();
   return (
     <main className="min-h-dvh bg-background py-6 print:bg-white print:py-0">
       <BrandStyle primary={org.brand.primary} accent={org.brand.accent} />

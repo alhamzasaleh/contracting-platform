@@ -1,6 +1,6 @@
 import { autoConfirmStages } from "@/lib/background";
 import { loadQuoteFacts } from "@/lib/data/quote-facts";
-import { pricedBeforeVat } from "@/lib/quotes/before-vat";
+import { pricedBeforeVat, addendumBeforeVat } from "@/lib/quotes/before-vat";
 import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import type { TransferProofItem } from "@/lib/transfers";
@@ -261,6 +261,8 @@ export type AddendumView = {
   late_days?: number | null;
   /** estimated cost (costs.view, addendum_costs) */
   cost?: { material: number; other: number } | null;
+  /** priced without VAT and the company is now registered: can't be sent / accepted — cancel it (Dec 2026) */
+  before_vat?: boolean;
 };
 
 const parseTerms = (v: unknown): ContractTermsConfig => {
@@ -393,6 +395,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     canViewProject: can(session, "projects.view"),
     addenda: (addenda ?? []).map((a) => ({
       ...a, amount: n(a.amount), vat: n(a.vat), total: n(a.total), paid_amount: n(a.paid_amount), approval_id: (approvals ?? []).find((x) => x.entity_id === a.id)?.id ?? null,
+      before_vat: addendumBeforeVat(!!session.organization.vat_number, a),
       late_days: a.status === "accepted" && a.payment_status === "requested" ? lateDays(a.accepted_at, today) : null,
       cost: (() => {
         const k = (adCosts ?? []).find((x) => x.addendum_id === a.id);

@@ -162,7 +162,8 @@
     "quoteWaitingChanges": "Changes requested — revise the quotation",
     "upcomingSurveysTitle": "Upcoming surveys",
     "upcomingSurveysHint": "Visits booked for the next two weeks — open the survey or its site in Maps.",
-    "upcomingDirections": "Directions"
+    "upcomingDirections": "Directions",
+    "quoteWaitingBeforeVat": "Accepted before VAT registration, price it again"
   },
   "settings": {
     "title": "Settings",
@@ -2078,7 +2079,7 @@
     "beforeVatTitle": "This quote has no VAT",
     "beforeVatBody": "It was priced before the company registered for VAT. Price a new version with VAT and issue it; until then the client sees that the offer is being updated.",
     "beforeVatContract": "This contract was made from a version priced without VAT before the registration, and the client can't sign it. Cancel it, price a new version of the quote and make a new contract from it.",
-    "beforeVatBodyItems": "It was priced before the company registered for VAT. Price a new version with VAT and issue it; until then the client sees that the offer is being updated.",
+    "beforeVatBodyItems": "It was priced before the company registered for VAT. Open the items and save them again so VAT is added, then issue the quote. Until then the client sees that the offer is being updated.",
     "beforeVatReprice": "Price a version with VAT",
     "beforeVatBadge": "No VAT"
   },
@@ -3091,7 +3092,8 @@
     "extraDaysLabel": "Extra days to delivery",
     "daysUnit": "days",
     "submitHint": "As the owner it's approved straight away; otherwise it goes to the owner.",
-    "receivedSoFar": "received so far {amount}"
+    "receivedSoFar": "received so far {amount}",
+    "beforeVat": "Priced without VAT before the company registered, so it can't go to the client. Cancel it and make a new one with VAT."
   },
   "subs": {
     "reviewAddendum": "Addendum {number} accepted — review quantity and rate",
@@ -4751,6 +4753,7 @@
     "step_warranty": "Under warranty",
     "step_done": "Finished",
     "warrantyUntil": "Warranty until {date}",
+    "step_beforeVat": "The offer is being updated",
     "step_quoteRevising": "A new version is being prepared",
     "step_quoteChanges": "You asked for changes — we are on it",
     "step_quoteExpired": "The offer has expired"

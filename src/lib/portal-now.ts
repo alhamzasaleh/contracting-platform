@@ -1,3 +1,4 @@
+import { addendumBeforeVat } from "@/lib/quotes/before-vat";
 import { clientConfirmsAfter, workingStage } from "@/lib/execution";
 
 type Stage = { id: string; seq: number; name: string; status: "pending" | "in_progress" | "awaiting_client" | "confirmed"; progress: number; is_final: boolean; confirmed_at?: string | null };
@@ -14,7 +15,9 @@ export type PortalNowInput = {
   measurements: readonly { status: string; number?: string }[];
   /** the contract offers options and the client hasn't picked one yet */
   optionsOpen?: boolean;
-  addenda: readonly { status: string }[];
+  addenda: readonly { status: string; vat?: number; amount?: number }[];
+  /** the company has its VAT number: an addendum priced without VAT is being updated, nothing to answer (Dec 2026) */
+  registered?: boolean;
   bankDue: readonly { amount: number; target?: string }[];
   /** payments the client already sent a transfer receipt for (waiting for finance) */
   proofTargets?: readonly string[];
@@ -53,7 +56,7 @@ export function portalNow(d: PortalNowInput): PortalNow {
     if (sheetFirst) todo.push(...sheets);
     if (confirm) todo.push({ key: "confirm", href: `#stage-${confirm.id}`, stage: confirm.name });
     if (!sheetFirst) todo.push(...sheets);
-    d.addenda.filter((a) => a.status === "sent").forEach(() => todo.push({ key: "addendum", href: "#addenda" }));
+    d.addenda.filter((a) => a.status === "sent" && !addendumBeforeVat(!!d.registered, { status: a.status, vat: a.vat ?? null, amount: a.amount ?? null })).forEach(() => todo.push({ key: "addendum", href: "#addenda" }));
     const sent = new Set(d.proofTargets ?? []);
     const due = d.bankDue.filter((x) => !x.target || !sent.has(x.target)).reduce((s, x) => s + x.amount, 0);
     if (due > 0) todo.push({ key: "pay", href: "#bank", amount: Math.round(due * 100) / 100 });
