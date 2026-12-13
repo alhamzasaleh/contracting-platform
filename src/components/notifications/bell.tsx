@@ -62,9 +62,9 @@ export function NotificationBell({ data, base, preview }: { data: Data; base: st
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={unread ? t("titleUnread", { n: unread }) : t("title")} className="relative">
-          <Bell />
+          <Bell className="!size-[20px]" />
           {unread > 0 && (
-            <span className="absolute -top-0.5 end-0.5 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 font-latin text-[11px] font-bold leading-5 text-primary-foreground">
+            <span className="absolute -top-0.5 end-0.5 flex min-w-[20px] items-center justify-center rounded-full bg-primary px-1 font-latin text-[11px] font-bold leading-[20px] text-primary-foreground">
               {unread > 99 ? "99+" : unread}
             </span>
           )}

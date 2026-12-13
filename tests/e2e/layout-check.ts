@@ -421,3 +421,75 @@ export function printIssues(): string[] {
   if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push(`wider than the page (${document.documentElement.scrollWidth} > ${window.innerWidth})`);
   return out;
 }
+
+/**
+ * With a large phone font (owner, Dec 2026: Android at 130 %), run with `page.evaluate(largeFontIssues)`
+ * after scrolling to the end of the page:
+ *  - something drawn over the company logo in the top bar;
+ *  - an amount (… ر.س. / SAR …) split across two lines;
+ *  - the floating assistant button covering text or a control at the end of the page.
+ */
+export function largeFontIssues(): string[] {
+  const out: string[] = [];
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) > 0.05;
+  };
+  const overlap = (a: DOMRect, b: DOMRect, tol = 1) =>
+    a.left < b.right - tol && b.left < a.right - tol && a.top < b.bottom - tol && b.top < a.bottom - tol;
+  const name = (el: Element) => (el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.tagName).replace(/\s+/g, " ").trim().slice(0, 40);
+
+  // 1. the logo in the top bar: nothing on it
+  const header = document.querySelector("header");
+  const logo = header?.querySelector("[role=img]");
+  if (header && logo && visible(logo)) {
+    const lr = logo.getBoundingClientRect();
+    for (const el of header.querySelectorAll("a, button, input, [role=button]")) {
+      if (el.contains(logo) || logo.contains(el) || !visible(el)) continue;
+      if (overlap(el.getBoundingClientRect(), lr)) out.push(`«${name(el)}» drawn over the logo`);
+    }
+  }
+
+  // 2. amounts on one line
+  const MONEY = /(?:[+\-−⁦⁠]*[\d٠-٩][\d٠-٩.,٫٬⁠]*[\s ]*[⁠]*ر[⁠]*\.[⁠]*س[⁠]*\.?)|(?:SAR[\s ]*[\d][\d.,]*)/g;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = new Set<string>();
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.nodeValue ?? "";
+    const host = n.parentElement;
+    if (!host || !visible(host) || host.closest("svg, canvas, [aria-hidden=true], script, style")) continue;
+    for (const m of text.matchAll(MONEY)) {
+      const range = document.createRange();
+      range.setStart(n, m.index!);
+      range.setEnd(n, m.index! + m[0].length);
+      // two pieces are on different lines only when they don't overlap vertically (Arabic and Latin glyphs on one
+      // line have boxes of different heights)
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0.5);
+      const split = rects.some((a) => rects.some((b) => a.top >= b.bottom - 1));
+      const key = m[0].replace(/[⁠⁦⁩‎‏]/g, "");
+      if (split && !seen.has(key)) {
+        seen.add(key);
+        out.push(`amount «${key}» split across lines`);
+      }
+    }
+  }
+
+  // 3. the floating assistant at the end of the page covers nothing
+  const fab = document.querySelector("[data-assistant-launcher]");
+  if (fab && visible(fab)) {
+    const fr = fab.getBoundingClientRect();
+    const main = document.querySelector("main") ?? document.body;
+    for (const el of main.querySelectorAll("a, button, input, select, textarea, p, h1, h2, h3, li, td, th, span")) {
+      if (!visible(el) || el.closest("[data-assistant-launcher]")) continue;
+      // a leaf with its own text or a control
+      const own = el.matches("a, button, input, select, textarea") || [...el.childNodes].some((c) => c.nodeType === 3 && (c.nodeValue ?? "").trim());
+      if (!own) continue;
+      if (overlap(el.getBoundingClientRect(), fr, 2)) {
+        out.push(`the floating assistant covers «${name(el)}» at the end of the page`);
+        break;
+      }
+    }
+  }
+  return out;
+}

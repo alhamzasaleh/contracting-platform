@@ -5,6 +5,26 @@ function isolateFigure(s: string, sign = ""): string {
   return s.replace(/\u200e?([-+\u2212]?)([0-9\u0660-\u0669][0-9\u0660-\u0669.,\u066b\u066c]*)/, (_, own: string, digits: string) => `\u2066${sign || own}${digits}\u2069`);
 }
 
+/**
+ * An amount is one unbreakable piece (owner, Dec 2026: with a large font on his phone «ر.س.» split after «ر.»
+ * and «+» stayed at a line's end without its figure): spaces become no-break, a dot that isn't a decimal point
+ * and a sign are glued with a word joiner (U+2060) — invisible, no shaping change. A box too narrow for it
+ * shrinks its font (`whitespace-nowrap` + a size in `cqi`), never breaks the amount.
+ */
+export function glue(s: string): string {
+  return s
+    .replace(/[ \u2009\u200a\u202f]/g, "\u00a0")
+    .replace(/\./g, (dot, i: number) => (/\d/.test(s[i - 1] ?? "") && /\d/.test(s[i + 1] ?? "") ? dot : "\u2060.\u2060"))
+    .replace(/([+\-\u2212])(?!\u2060)/g, "$1\u2060");
+}
+
+/** Free text (the assistant's answer): an amount with its currency — «14,900 ر.س», «SAR 1,200» — is kept on one line. */
+export function glueAmounts(text: string): string {
+  return text
+    .replace(/([+\-\u2212]?[\d\u0660-\u0669][\d\u0660-\u0669.,\u066b\u066c]*)[ \u00a0]+(ر\.س\.?|ريال|SAR)/g, (_, n: string, c: string) => glue(`${n} ${c}`))
+    .replace(/(SAR)[ \u00a0]+([\d][\d.,]*)/g, (_, c: string, n: string) => glue(`${c} ${n}`));
+}
+
 /** Formatting helpers that honour the user's numerals choice (٠١٢ or 012). */
 export function createFormatter(locale: Locale, numerals: Numerals) {
   const tag = intlLocale(locale, numerals);
@@ -24,7 +44,7 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
     // showed as «190.00 - ر.س.»); English is untouched
     money: (n: number) => {
       const s = nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
-      return n < 0 && locale === "ar" ? isolateFigure(s) : s;
+      return glue(n < 0 && locale === "ar" ? isolateFigure(s) : s);
     },
     /** a quantity that is a difference (m²): «+12.50» / «-4.00» the same way as signedMoney (Sara, Dec 2026) */
     signedNumber: (n: number, digits = 0) => {
@@ -36,10 +56,10 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
     signedMoney: (n: number) => {
       const s = nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n));
       const sign = n > 0.004 ? "+" : n < -0.004 ? "-" : "";
-      return locale === "ar" ? isolateFigure(s, sign) : `${sign}${s}`;
+      return glue(locale === "ar" ? isolateFigure(s, sign) : `${sign}${s}`);
     },
     compactMoney: (n: number) =>
-      nf("csar", { style: "currency", currency: "SAR", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(n),
+      glue(nf("csar", { style: "currency", currency: "SAR", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(n)),
     percent: (ratio: number, digits = 1) =>
       nf(`p${digits}`, { style: "percent", minimumFractionDigits: 0, maximumFractionDigits: digits }).format(ratio),
     date: (d: Date | string) => df("d", { day: "numeric", month: "short", year: "numeric" }).format(new Date(d)),

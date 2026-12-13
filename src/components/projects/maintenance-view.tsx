@@ -59,7 +59,7 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
         {data.canSeeCost && (
           <div className="@container rounded-3xl border border-border bg-surface p-4">
             <p className="text-[13px] text-muted-foreground">{t("kCost", { year })}</p>
-            <p className="mt-1 text-[clamp(0.8rem,10cqi,1.375rem)] font-extrabold break-words tabular-nums">{fmt.money(cost)}</p>
+            <p className="mt-1 text-[min(10cqi,1.375rem)] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(cost)}</p>
           </div>
         )}
       </div>
@@ -98,14 +98,14 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
             <ul className="divide-y divide-border">
               {warranties.map((w) => (
                 <li key={w.number} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                  <span>
+                  <span className="min-w-0">
                     {/* the project page (projects.view, like this page) · the contract page needs quotes.view */}
                     <Link href={`${base}/projects/${w.number}`} className="hover:underline">
                       <bdi dir="ltr" className="font-latin">{w.number}</bdi>
                     </Link>{" "}
                     · {w.client}
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="text-muted-foreground">{t("handover", { date: fmt.date(w.handover_at) })}</span>
                     <Badge tone={w.active ? "success" : "neutral"}>{w.active ? t("until", { date: fmt.date(w.warranty_end) }) : t("ended")}</Badge>
                   </span>

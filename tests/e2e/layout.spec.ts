@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { layoutIssues, printIssues } from "./layout-check";
+import { largeFontIssues, layoutIssues, printIssues } from "./layout-check";
 
 /**
  * Layout guard: every design-preview page, at every phone / iPad / desktop
@@ -27,6 +27,8 @@ const SIZES: [number, number][] = [
 const CLICK_SIZES = new Set([320, 390, 820, 1180, 1440]);
 /** English (left-to-right) is checked at these sizes, page only */
 const ENGLISH_SIZES = new Set([390, 1180]);
+/** a large phone font (130 %) is checked at these widths, page only */
+const LARGE_FONT_SIZES = [360, 390];
 /** English: the dialogs are opened at this size */
 const ENGLISH_CLICK_SIZE = 390;
 
@@ -171,6 +173,21 @@ test.describe("layout on every screen size", () => {
           if (w === ENGLISH_CLICK_SIZE) await pressAll(page, context, route, `${w}px [English]`, add, true);
         }
       }
+      // a large phone font (owner, Dec 2026: Android text at 130 %) on the phone widths: the default font grows from
+      // 16 to 21 px, as the phone's own setting does — the page and its end (the floating button) checked
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Page.enable");
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: 21, fixed: 17 } });
+      for (const w of LARGE_FONT_SIZES) {
+        await context.clearCookies();
+        await page.setViewportSize({ width: w, height: 800 });
+        await open(page, route);
+        add(`${w}px [font 130%]`, await page.evaluate(layoutIssues));
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await settle(page);
+        add(`${w}px [font 130%]`, await page.evaluate(largeFontIssues));
+      }
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16, fixed: 13 } });
       expect([...new Set(issues)], `layout problems on ${route}`).toEqual([]);
     });
   }

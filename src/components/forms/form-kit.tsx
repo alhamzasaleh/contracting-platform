@@ -150,13 +150,14 @@ export const NumberInput = React.forwardRef<HTMLInputElement, React.InputHTMLAtt
         inputMode="decimal"
         dir="ltr"
         autoComplete="off"
-        className={cn("px-3 font-latin rtl:text-right", className)}
+        className={cn("px-[12px] font-latin rtl:text-right", className)}
         {...props}
-        // room for the unit, sized to it, so a short field still shows its whole number
-        style={suffix ? { paddingRight: `calc(1rem + ${Math.max(1, [...suffix].length)}ch)`, ...props.style } : props.style}
+        // room for the unit, sized to it, so a short field still shows its whole number (in px like the text: a large
+        // phone font must not eat a narrow field's room — owner, Dec 2026)
+        style={suffix ? { paddingRight: `calc(16px + ${Math.max(1, [...suffix].length)}ch)`, ...props.style } : props.style}
       />
       {suffix && (
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-subtle-foreground">
+        <span className="pointer-events-none absolute inset-y-0 right-[12px] flex items-center text-[14px] text-subtle-foreground">
           {suffix}
         </span>
       )}

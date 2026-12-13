@@ -174,12 +174,12 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
                   inputMode="tel"
                   autoComplete="tel-national"
                   placeholder={t("auth.phonePlaceholder")}
-                  className="h-14 pl-[6.25rem] font-latin text-lg tracking-wide"
+                  className="h-14 pl-[100px] font-latin text-[min(1.125rem,4.6vw)] tracking-wide"
                   autoFocus
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? "phone-error" : undefined}
                 />
-                <span className="pointer-events-none absolute inset-y-0 left-0 my-3 flex items-center gap-2 border-r border-border pr-3 pl-4 font-latin text-[15px] text-muted-foreground">
+                <span className="pointer-events-none absolute inset-y-0 left-0 my-3 flex items-center gap-[8px] border-r border-border pr-[12px] pl-[16px] font-latin text-[15px] text-muted-foreground">
                   <span aria-hidden>🇸🇦</span>+966
                 </span>
               </div>

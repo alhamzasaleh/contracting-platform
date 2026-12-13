@@ -25,6 +25,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { NotificationBell } from "@/components/notifications/bell";
 import { CommandMenu } from "./command-menu";
 import { BrandLogo } from "@/components/brand-logo";
+import { cn } from "@/lib/utils";
 import { currentPushSubscription } from "@/lib/client/device";
 import { SidebarBrand, SidebarNav } from "./sidebar";
 import type { ShellData } from "./types";
@@ -98,11 +99,17 @@ export function Topbar({ data }: { data: ShellData }) {
           onClick={() => setMenuOpen(true)}
           aria-label={t("nav.openMenu")}
         >
-          <Menu className="!size-5" />
+          <Menu className="!size-[20px]" />
         </Button>
-        <div className="flex min-w-0 items-center gap-2.5 text-foreground lg:hidden">
+        {/* the logo gives way when space is short (a large phone font, owner Dec 2026): it shrinks, nothing sits on it */}
+        <div className="flex min-w-0 shrink items-center gap-2.5 text-foreground lg:hidden">
           {data.org.logoUrl ? (
-            <BrandLogo src={data.org.compactLogoUrl ?? data.org.logoUrl} label={data.org.name} fit={data.org.compactLogoUrl ? "h-auto w-[min(72px,22vw)] max-h-9" : "h-auto w-[min(120px,28vw)] max-h-9"} />
+            <BrandLogo
+              src={data.org.compactLogoUrl ?? data.org.logoUrl}
+              label={data.org.name}
+              className={cn("min-w-[36px] shrink", data.org.compactLogoUrl ? "w-[min(72px,22vw)]" : "w-[min(120px,28vw)]")}
+              fit="h-auto w-full max-h-[36px]"
+            />
           ) : (
             <span className="truncate text-[15px] font-semibold">{data.org.name}</span>
           )}
@@ -112,28 +119,28 @@ export function Topbar({ data }: { data: ShellData }) {
         <button
           type="button"
           onClick={() => setCmdOpen(true)}
-          className="ms-auto flex size-10 max-sm:pointer-coarse:size-11 items-center justify-center gap-2.5 rounded-lg text-sm text-subtle-foreground transition-colors hover:text-foreground sm:ms-0 sm:h-11 sm:w-full sm:max-w-sm sm:justify-start sm:rounded-full sm:border sm:border-border sm:bg-surface sm:px-4 sm:hover:border-border-strong lg:max-w-md"
+          className="ms-auto flex size-[40px] shrink-0 max-sm:pointer-coarse:size-[44px] items-center justify-center gap-2.5 rounded-lg text-sm text-subtle-foreground transition-colors hover:text-foreground sm:ms-0 sm:h-11 sm:w-full sm:max-w-sm sm:justify-start sm:rounded-full sm:border sm:border-border sm:bg-surface sm:px-4 sm:hover:border-border-strong lg:max-w-md"
           aria-label={t("nav.commandHint")}
         >
-          <Search className="size-4 shrink-0" />
+          <Search className="size-[16px] shrink-0" />
           <span className="hidden flex-1 text-start sm:inline">{t("nav.commandPlaceholder")}</span>
           <kbd className="hidden rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-latin text-[11px] text-muted-foreground sm:inline ltr-inline">
             ⌘K
           </kbd>
         </button>
 
-        <div className="flex items-center gap-1 sm:ms-auto">
+        <div className="flex shrink-0 items-center gap-1 sm:ms-auto">
           {data.inbox && (
             <Tooltip content={t("nav.inbox")}>
               <Link
                 href={`${base}/inbox`}
                 aria-label={data.inbox.unread > 0 ? t("nav.inboxUnread", { count: data.inbox.unread }) : t("nav.inbox")}
-                className="relative flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground pointer-coarse:size-11"
+                className="relative flex size-[40px] items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground pointer-coarse:size-[44px]"
                 data-testid="topbar-inbox"
               >
-                <MessageCircle className="size-5" />
+                <MessageCircle className="size-[20px]" />
                 {data.inbox.unread > 0 && (
-                  <span className="absolute -top-0.5 -end-0.5 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-5 text-primary-foreground">
+                  <span className="absolute -top-0.5 -end-0.5 flex min-w-[20px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-[20px] text-primary-foreground">
                     {fmt.number(Math.min(data.inbox.unread, 99))}
                   </span>
                 )}
@@ -141,8 +148,9 @@ export function Topbar({ data }: { data: ShellData }) {
             </Tooltip>
           )}
           {data.notifications && <NotificationBell data={data.notifications} base={base} preview={preview} />}
+          {/* on a phone the language moves into the account menu (room for the logo) */}
           <Tooltip content={t("nav.switchLanguage")}>
-            <Button variant="ghost" size="icon" onClick={switchLocale} loading={pending} aria-label={t("nav.switchLanguage")}>
+            <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={switchLocale} loading={pending} aria-label={t("nav.switchLanguage")}>
               {!pending && <Languages />}
             </Button>
           </Tooltip>
@@ -154,7 +162,7 @@ export function Topbar({ data }: { data: ShellData }) {
                 className="ms-1 flex items-center gap-2.5 rounded-full p-0.5 pointer-coarse:p-1 transition-shadow hover:ring-4 hover:ring-primary-soft focus-visible:outline-2"
                 aria-label={t("user.profile")}
               >
-                <Avatar name={data.user.name} />
+                <Avatar name={data.user.name} className="size-[36px] text-[13px]" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
@@ -181,6 +189,9 @@ export function Topbar({ data }: { data: ShellData }) {
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
+              <DropdownMenuItem className="sm:hidden" onSelect={switchLocale}>
+                <Languages /> {t("nav.switchLanguage")}
+              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href={`${base}/settings/preferences`}>
                   <Settings2 /> {t("user.preferences")}

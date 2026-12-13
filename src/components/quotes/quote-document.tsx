@@ -155,7 +155,7 @@ function AreaQuoteDocument({
                 : t("discount")}
             </dt>
             <dd className="font-latin tabular-nums">
-              − {fmt.money(view.discount)}
+              − {fmt.money(view.discount)}
             </dd>
           </div>
         )}

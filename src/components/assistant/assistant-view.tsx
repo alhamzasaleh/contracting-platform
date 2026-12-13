@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import type { AssistantAnswer } from "@/lib/ai/assistant";
 import { cn } from "@/lib/utils";
+import { glueAmounts } from "@/lib/format";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
@@ -114,13 +115,13 @@ export function AssistantView({ ready, ask, base = "", sample, compact, onNaviga
             </p>
           ) : (
             <div key={i} className={cn("grid max-w-[95%] gap-3 justify-self-start rounded-3xl rounded-es-md px-4 py-3", m.error ? "bg-danger-soft text-danger" : "bg-surface-2")}>
-              <p className="whitespace-pre-line text-[15px] leading-7">{m.text}</p>
+              <p className="whitespace-pre-line text-[15px] leading-7">{glueAmounts(m.text)}</p>
               {m.answer && m.answer.figures.length > 0 && (
                 <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {m.answer.figures.map((f) => (
                     <div key={f.label} className="rounded-2xl bg-surface px-3 py-2">
                       <dt className="text-[12px] text-muted-foreground">{f.label}</dt>
-                      <dd className="font-bold" dir="auto">{f.value}</dd>
+                      <dd className="font-bold" dir="auto">{glueAmounts(f.value)}</dd>
                     </div>
                   ))}
                 </dl>

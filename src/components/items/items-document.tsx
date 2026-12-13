@@ -69,7 +69,7 @@ export function ItemsBody({ view }: { view: ItemsClientView }) {
         {view.discount > 0 && (
           <div className="flex justify-between text-primary">
             <dt>{view.discountPercent ? t("discountPct", { n: view.discountPercent }) : t("discount")}</dt>
-            <dd className="font-latin tabular-nums">− {fmt.money(view.discount)}</dd>
+            <dd className="font-latin tabular-nums">− {fmt.money(view.discount)}</dd>
           </div>
         )}
         {view.vatPercent > 0 && (

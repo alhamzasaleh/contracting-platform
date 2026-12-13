@@ -25,8 +25,10 @@ export const buttonVariants = cva(
         md: "min-h-11 px-5 py-2",
         lg: "min-h-12 px-6 py-2 text-[15px]",
         xl: "min-h-14 px-7 py-2 text-base",
-        icon: "size-10 pointer-coarse:size-11",
-        "icon-sm": "size-8 shrink-0 pointer-coarse:size-11",
+        // an icon-only button keeps its size in pixels: a larger phone font (owner, Dec 2026) grows the text, never the
+        // icon buttons — else a row of them overflows onto its neighbour (the logo in the top bar)
+        icon: "size-[40px] [&_svg]:size-[16px] pointer-coarse:size-[44px]",
+        "icon-sm": "size-[32px] shrink-0 [&_svg]:size-[16px] pointer-coarse:size-[44px]",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

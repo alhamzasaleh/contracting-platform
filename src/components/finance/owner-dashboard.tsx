@@ -35,28 +35,38 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
     { key: "collectedMonth", value: f.kpis.collectedMonth, href: `${base}/reports`, tone: "" },
   ] as const;
   // the four KPI cards: same height (the row's), padding and number position
-  const kpiCard = "flex h-full min-h-28 flex-col rounded-2xl p-4 sm:p-5";
-  const kpiNumber = "num mt-auto pt-2 text-[clamp(1rem,5vw,1.5rem)] leading-tight font-extrabold tabular-nums break-words sm:text-[28px]";
+  // (the size container sits around the number: containment on the card would stop it sharing the row's tracks)
+  // the amount stays on one line (owner, Dec 2026: with a large phone font it broke and the four numbers stood at
+  // different heights): its size follows the card's width (cqi), never the font setting, capped at 28px
+  const kpiCard = "row-span-3 grid grid-rows-subgrid gap-y-0 rounded-2xl p-4 sm:p-5";
+  const kpiNumber = "num whitespace-nowrap text-[min(12cqi,28px)] leading-tight font-extrabold tabular-nums";
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-0 sm:gap-x-4 xl:grid-cols-4 [&>*]:mb-3 sm:[&>*]:mb-4">
         {kpis.map((k) => (
-          <motion.div key={k.key} variants={item} className="h-full">
+          <motion.div key={k.key} variants={item} className="row-span-3 grid grid-rows-subgrid gap-y-0">
             <Link href={k.href} className={cn(kpiCard, "border border-border bg-surface transition-colors hover:border-primary/40")}>
               <p className="text-[13px] text-muted-foreground">{t(k.key)}</p>
-              <p className={cn(kpiNumber, k.tone === "warn" && "text-primary")}>{fmt.money(k.value)}</p>
+              <div className="@container self-end pt-3">
+                <p className={cn(kpiNumber, k.tone === "warn" && "text-primary")}>{fmt.money(k.value)}</p>
+              </div>
+              <span />
             </Link>
           </motion.div>
         ))}
-        <motion.div variants={item} className="h-full">
+        <motion.div variants={item} className="row-span-3 grid grid-rows-subgrid gap-y-0">
           {/* opens the projects page only for projects.view */}
           {(() => {
             const body = (
               <>
                 <p className="text-[13px] opacity-80">{t("activeProjects")}</p>
-                <p className={cn(kpiNumber, "text-gypsum")}>{fmt.number(f.kpis.activeProjects)}</p>
-                {(f.delayed.length > 0 || f.overBudget.length > 0) && (
+                <div className="@container self-end pt-3">
+                  <p className={cn(kpiNumber, "text-gypsum")}>{fmt.number(f.kpis.activeProjects)}</p>
+                </div>
+                {f.delayed.length > 0 || f.overBudget.length > 0 ? (
                   <p className="mt-1 text-[12px] leading-snug text-ink-muted">{t("attention", { delayed: f.delayed.length, over: f.overBudget.length })}</p>
+                ) : (
+                  <span />
                 )}
               </>
             );
@@ -222,8 +232,9 @@ function CashTile({ title, side, base }: { title: string; side: OwnerFinance["ca
         {count > 0 && (
           <>
             {" · "}
-            <span className="text-success">+ {fmt.money(side.inflow)}</span>
-            {" · "}− {fmt.money(side.outflow)}
+            <span className="whitespace-nowrap text-success">+ {fmt.money(side.inflow)}</span>
+            {" · "}
+            <span className="whitespace-nowrap">− {fmt.money(side.outflow)}</span>
           </>
         )}
       </p>

@@ -203,7 +203,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
   return (
     <div className="@container min-w-0">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn("font-latin tabular-nums break-words", strong ? "text-[clamp(0.7rem,11cqi,15px)] font-extrabold" : "text-[clamp(0.7rem,11cqi,14px)] font-bold")}>{value}</p>
+      <p className={cn("font-latin tabular-nums whitespace-nowrap", strong ? "text-[min(11cqi,15px)] font-extrabold" : "text-[min(11cqi,14px)] font-bold")}>{value}</p>
     </div>
   );
 }

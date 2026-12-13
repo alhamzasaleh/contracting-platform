@@ -3240,7 +3240,7 @@
     "collectedMonth": "Collected this month",
     "activeProjects": "Active projects",
     "attention": "{delayed} delayed · {over} over budget",
-    "cashflow": "Cash-flow forecast (12 weeks)",
+    "cashflow": "Cash-flow forecast for 12 weeks",
     "openingNow": "The forecast starts from today's balance: {amount} (bank + box)",
     "bankNow": "Bank now",
     "boxNow": "Box now",
