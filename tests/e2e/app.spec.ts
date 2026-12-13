@@ -339,6 +339,8 @@ test.describe("receipt voucher (design preview)", () => {
     await expect(page.getByText("سند قبض", { exact: true })).toBeVisible();
     await expect(page.getByText("فقط ثمانية عشر ألف وأربعمائة ريال سعودي لا غير")).toBeVisible();
     await expect(page.getByText("المتبقي")).toBeVisible();
+    // the payment is named from its parts, never the stored text (Dec 2026)
+    await expect(page.getByText(/الدفعة 2 · عند توريد المواد/)).toBeVisible();
     await page.goto("/dev/preview/portal/work");
     await expect(page.getByRole("heading", { name: "سندات القبض" })).toBeVisible();
   });

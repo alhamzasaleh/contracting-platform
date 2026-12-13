@@ -3,6 +3,8 @@ import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import type { TransferProofItem } from "@/lib/transfers";
 import "server-only";
+import { receiptParts } from "@/lib/data/receipts";
+import type { ReceiptItem } from "@/lib/receipts";
 import { loadShareLink, type ShareLinkState } from "./share-link";
 import { getTranslations } from "next-intl/server";
 import { measurementTotals } from "@/lib/measurements";
@@ -187,7 +189,7 @@ export type ContractDetail = {
   terms?: ContractTermsConfig;
   templateTerms?: ContractTermsConfig | null;
   /** Receipt vouchers issued for this contract (newest last) — finance.view (RLS). */
-  receipts?: { number: string; label: string; amount: number; paid_on: string }[];
+  receipts?: ({ number: string; label: string; amount: number; paid_on: string } & Pick<ReceiptItem, "kind" | "seq" | "due_event" | "name" | "title">)[];
   /** Invoices issued for this contract — finance.view (RLS). */
   /** payment: the contract payment it bills (the line is said as the schedule says it — useInvoiceLine) */
   invoices?: { number: string; label: string; amount: number; paid_on: string; payment?: import("@/lib/invoices").InvoicePayment | null }[];
@@ -285,7 +287,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     supabase.from("client_portal_links").select("expires_at, revoked_at, last_opened_at, open_count, first_seen_at").eq("contract_id", c.id).eq("single", false).order("created_at", { ascending: false }),
     addendaP,
     loadPricingSettings(session),
-    can(session, "finance.view") ? supabase.from("client_receipts").select("number, label, amount, paid_on").eq("contract_id", c.id).order("created_at") : Promise.resolve({ data: [] as { number: string; label: string; amount: number; paid_on: string }[] }),
+    can(session, "finance.view") ? supabase.from("client_receipts").select("number, label, amount, paid_on, payment_id, addendum_id").eq("contract_id", c.id).order("created_at") : Promise.resolve({ data: [] as { number: string; label: string; amount: number; paid_on: string; payment_id: string | null; addendum_id: string | null }[] }),
     supabase.from("contract_templates").select("terms").eq("organization_id", orgId).maybeSingle(),
     // exactly what request_contract_payment accepts for this user (stages may be hidden from him)
     c.status === "accepted" ? supabase.rpc("requestable_payments", { p_org: orgId, p_contract: c.id }) : Promise.resolve({ data: [] as { payment_id: string }[] }),
@@ -400,7 +402,8 @@ export async function loadContract(session: SessionContext, number: string): Pro
     canSeeMoney: can(session, "finance.view"),
     terms: parseTerms(c.terms),
     templateTerms: tpl ? parseTerms(tpl.terms) : null,
-    receipts: (receipts ?? []).map((r) => ({ number: r.number, label: r.label, amount: Number(r.amount), paid_on: r.paid_on })),
+    // named by the page in its language, as the printed voucher and the client page do (Dec 2026)
+    receipts: (receipts ?? []).map((r) => ({ number: r.number, label: r.label, amount: Number(r.amount), paid_on: r.paid_on, ...receiptParts(r.payment_id, r.addendum_id, payments ?? [], addenda ?? []) })),
     invoices: (invoices ?? []).map((i) => ({ number: i.number, label: i.description, amount: Number(i.total), paid_on: i.issue_date, payment: billedPayment(i.payment) })),
     openMaintenance: openMaintenance ?? 0,
     measurements: { sheets: measureSheets, ...measurementTotals(measureSheets) },

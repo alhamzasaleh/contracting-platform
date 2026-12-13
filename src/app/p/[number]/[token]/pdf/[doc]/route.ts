@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { LOCALE_COOKIE, NUMERALS_COOKIE } from "@/i18n/config";
 import { pdfFileName, renderPdf } from "@/lib/pdf";
 import { NUMBER_RE, TOKEN_RE } from "@/lib/portal";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -31,7 +33,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ number: 
   if (!path) return new NextResponse("Not found", { status: 404 });
   if ((await rateLimit(`portal:pdf:${await clientIp()}`, 10, 600)) !== "ok") return new NextResponse("Too many requests", { status: 429 });
   try {
-    const pdf = await renderPdf(new URL(req.url).origin, path);
+    // the visitor's language and digits only (no session on a client page), so the PDF reads like his page
+    const prefs = (await cookies()).getAll().filter((c) => c.name === LOCALE_COOKIE || c.name === NUMERALS_COOKIE);
+    const pdf = await renderPdf(new URL(req.url).origin, path, prefs);
     return new NextResponse(Buffer.from(pdf), {
       headers: {
         "Content-Type": "application/pdf",
