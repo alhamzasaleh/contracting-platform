@@ -298,7 +298,8 @@ function Status({ m }: { m: InboxMessage }) {
       </span>
     );
   const Icon = m.status === "sent" ? Check : CheckCheck;
-  return <Icon className={cn("size-3.5", m.status === "read" && "text-primary")} aria-label={label} role="img" />;
+  // read = blue (owner, Dec 2026: clay on the clay-tinted bubble didn't show); sent / delivered stay grey
+  return <Icon className={cn("size-3.5", m.status === "read" && "text-info")} strokeWidth={m.status === "read" ? 2.75 : 2} aria-label={label} role="img" data-testid={`wa-status-${m.status}`} />;
 }
 
 function Media({ m }: { m: InboxMessage }) {
