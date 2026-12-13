@@ -294,6 +294,19 @@ export function QuoteView({
   const { quote, client, current, internal, approvals } = detail;
   const open = approvals.filter((a) => a.status === "pending" && (a.details.version as number) === quote.version);
   const rejected = approvals.filter((a) => a.status === "rejected" && (a.details.version as number) === quote.version);
+  // approved by the database when the owner saved the version himself (owner, Dec 2026)
+  const auto = approvals.filter((a) => a.status === "approved" && a.details.auto === true && (a.details.version as number) === quote.version);
+  const approvalText = (a: (typeof approvals)[number]) =>
+    a.kind === "quote_margin"
+      ? [
+          // the quote's own margin only when it is the one under the minimum
+          ...(approvalManualLines(a.details).length && Number(a.details.margin ?? 0) >= Number(a.details.minMargin ?? 0)
+            ? []
+            : [t("approvalMargin", { margin: fmt.number(Number(a.details.margin ?? 0), 1), min: fmt.number(Number(a.details.minMargin ?? 0), 0) })]),
+          // a price typed for one line (items quotes, owner Dec 2026)
+          ...approvalManualLines(a.details).map((l) => t("approvalManualLine", { name: l.name, price: fmt.money(l.price), computed: fmt.money(l.computed), margin: fmt.number(l.margin, 1), min: fmt.number(Number(a.details.minMargin ?? 20), 0) })),
+        ].join(" · ")
+      : t("approvalDiscount", { percent: fmt.number(Number(a.details.discountPercent ?? 0), 1), amount: fmt.money(Number(a.details.discount ?? 0)) });
   const buyText = useBuyText();
   // a service priced by items (cameras, network…): no contract, no materials list, its own cost lines
   const items = quote.service === "items";
@@ -420,16 +433,7 @@ export function QuoteView({
           {[...open, ...rejected].map((a) => (
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3">
               <p className="text-[14px]">
-                {a.kind === "quote_margin"
-                  ? [
-                      // the quote's own margin only when it is the one under the minimum
-                      ...(approvalManualLines(a.details).length && Number(a.details.margin ?? 0) >= Number(a.details.minMargin ?? 0)
-                        ? []
-                        : [t("approvalMargin", { margin: fmt.number(Number(a.details.margin ?? 0), 1), min: fmt.number(Number(a.details.minMargin ?? 0), 0) })]),
-                      // a price typed for one line (items quotes, owner Dec 2026)
-                      ...approvalManualLines(a.details).map((l) => t("approvalManualLine", { name: l.name, price: fmt.money(l.price), computed: fmt.money(l.computed), margin: fmt.number(l.margin, 1), min: fmt.number(Number(a.details.minMargin ?? 20), 0) })),
-                    ].join(" · ")
-                  : t("approvalDiscount", { percent: fmt.number(Number(a.details.discountPercent ?? 0), 1), amount: fmt.money(Number(a.details.discount ?? 0)) })}
+                {approvalText(a)}
                 {a.status === "rejected" && <Badge tone="danger" className="ms-2">{t("rejected")}</Badge>}
               </p>
               {a.status === "pending" && detail.canDecide && (
@@ -446,6 +450,11 @@ export function QuoteView({
           ))}
           {rejected.length > 0 && <p className="text-[12px] text-muted-foreground">{t("rejectedHint")}</p>}
         </section>
+      )}
+      {auto.length > 0 && (
+        <p className="flex items-start gap-2 rounded-2xl bg-surface-sunken px-4 py-3 text-[13px]" data-testid="approvals-auto">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /> {t("approvalAuto", { what: auto.map(approvalText).join(" · ") })}
+        </p>
       )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">

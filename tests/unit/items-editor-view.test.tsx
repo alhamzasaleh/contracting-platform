@@ -119,3 +119,30 @@ describe("Sara's notes on the owner's own price", () => {
     expect(html).toContain('data-testid="items-cost-cards"');
   });
 });
+
+describe("a quote the owner saves himself (owner, Dec 2026)", () => {
+  it("the editor tells the owner it is approved in his name when saved, never that it needs approval", () => {
+    const init = SAMPLE_ITEMS_EDITOR.initial;
+    const typed = { ...init, lines: init.lines.map((l, i) => (i === 0 ? { ...l, price: 1 } : l)) };
+    const owner = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} initial={typed} discount={5} ownerSaves />);
+    expect(owner).toContain('data-testid="items-manual-approval"');
+    expect(owner).toContain("يُعتمد باسمك مع الحفظ");
+    expect(owner).not.toContain("يحتاج موافقة");
+    const other = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} initial={typed} discount={5} ownerSaves={false} />);
+    expect(other).toContain("يحتاج موافقة");
+    expect(other).not.toContain("باسمك");
+  });
+
+  it("the quote page lists what was approved when the owner saved it", async () => {
+    const { SAMPLE_ITEMS_QUOTE_MANUAL } = await import("@/app/dev/preview/sample-items");
+    const { SAMPLE_ORG } = await import("@/app/dev/preview/sample-quotes");
+    const detail = {
+      ...SAMPLE_ITEMS_QUOTE_MANUAL,
+      approvals: SAMPLE_ITEMS_QUOTE_MANUAL.approvals.map((a) => ({ ...a, status: "approved", details: { ...a.details, auto: true } })),
+    };
+    const html = render(<QuoteView detail={detail} org={SAMPLE_ORG} warrantyMonths={12} base="/dev/preview" />);
+    expect(html).toContain('data-testid="approvals-auto"');
+    expect(html).toContain("اعتمدها المالك عند حفظ العرض");
+    expect(html).not.toContain("يحتاج موافقتك قبل الإصدار");
+  });
+});

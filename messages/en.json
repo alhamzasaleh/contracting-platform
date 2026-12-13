@@ -2086,7 +2086,8 @@
     "beforeVatReprice": "Price a version with VAT",
     "beforeVatBadge": "No VAT",
     "beforeVatRepriceItems": "Open the items",
-    "approvalManualLine": "“{name}” at {price} instead of {computed}, margin {margin}% (minimum {min}%)"
+    "approvalManualLine": "“{name}” at {price} instead of {computed}, margin {margin}% (minimum {min}%)",
+    "approvalAuto": "Approved by the owner when he saved the quote: {what}"
   },
   "doc": {
     "title": "Quotation",
@@ -5020,7 +5021,12 @@
     "lumpPriceToClient": "Your price for the line",
     "priceAuto": "automatic",
     "priceBad": "Type a price above zero or clear it",
-    "manualNeedsApproval": "{n, plural, one {One line priced by hand is under the minimum; needs approval} other {# lines priced by hand are under the minimum; need approval}}"
+    "manualNeedsApproval": "{n, plural, one {One line priced by hand is under the minimum; needs approval} other {# lines priced by hand are under the minimum; need approval}}",
+    "belowMinOwner": "Margin below the minimum; approved in your name when you save.",
+    "manualOwner": "{n, plural, one {One line priced by hand is under the minimum; approved in your name when you save} other {# lines priced by hand are under the minimum; approved in your name when you save}}",
+    "discountOwner": "The discount is approved in your name when you save.",
+    "lineBelowMinOwner": "This line's margin {margin}% is below the minimum {min}%",
+    "lineBelowCostOwner": "This price is below cost, a {loss}% loss"
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

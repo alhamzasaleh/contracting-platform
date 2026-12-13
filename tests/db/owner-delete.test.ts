@@ -93,10 +93,11 @@ describe("deleting a quote", () => {
       const x = await newQuote(q, c.id);
       await issue(q, x.id);
       await asServer(q, "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines, purchase_list) select id, organization_id, 500, 525, 20, '[]', '[]' from public.quote_versions where quote_id = $1", [x.id]);
-      await q("insert into public.approvals (organization_id, kind, entity, entity_id, details) values ($1,'quote_discount','quote',$2,'{\"version\":1}')", [org, x.id]);
       await q("select public.issue_quote_link($1,$2)", [x.id, hash("tok_delete_quote_1")]);
       return x;
     });
+    // raised by the supervisor: the owner's own approvals are stored approved, with no notification
+    await as({ userId: sup }, (q) => q("insert into public.approvals (organization_id, kind, entity, entity_id, details) values ($1,'quote_discount','quote',$2,'{\"version\":1}')", [org, qt.id]));
     expect(await view(qt.number, "tok_delete_quote_1")).not.toBeNull();
     const notes = await asAdmin((q) => q("select count(*)::int as n from public.notifications n join public.approvals a on n.params ->> 'approval_id' = a.id::text where a.entity_id = $1", [qt.id]));
     expect(notes.rows[0].n).toBeGreaterThan(0);

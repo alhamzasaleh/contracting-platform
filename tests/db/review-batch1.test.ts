@@ -521,9 +521,10 @@ describe("review findings on batch 1", () => {
       const purchase = (await q<{ id: string }>("insert into public.purchases (organization_id, supplier_name, contract_id, subtotal, vat, total) values ($1,'مورد',$2,0,0,0) returning id", [org, c.id])).rows[0].id;
       const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول خاص') returning id", [org])).rows[0].id;
       const agreement = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule) values ($1,$2,$3,'نطاق','lump',100,'weekly') returning id", [org, sub, c.id])).rows[0].id;
-      await q("insert into public.approvals (organization_id, kind, entity, entity_id, details) values ($1,'quote_margin','quote',$2,'{\"version\":1}')", [org, c.quote]);
       return { purchase, agreement };
     });
+    // raised by the supervisor (the owner's own are stored approved)
+    await as({ userId: sup }, (q) => q("insert into public.approvals (organization_id, kind, entity, entity_id, details) values ($1,'quote_margin','quote',$2,'{\"version\":1}')", [org, c.quote]));
     const sql = "select private.quote_status($1) as status, private.quote_version_total($1, 1) as total, private.quote_has_open_approvals($1, array[1]) as open, private.purchase_contract($2) as pc, private.agreement_contract($3) as ac, cardinality(private.member_permissions($4, $5)) as perms";
     const mine = await as({ userId: sup }, (q) => q<{ status: string | null; total: string | null; open: boolean; pc: string | null; ac: string | null; perms: number }>(sql, [c.quote, purchase, agreement, org, owner]));
     expect(mine.rows[0]).toMatchObject({ status: "accepted", open: true, pc: c.id, ac: c.id });

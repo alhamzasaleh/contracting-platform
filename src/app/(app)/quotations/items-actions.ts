@@ -110,14 +110,17 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
     version = row;
   }
 
+  // the owner's own are stored approved by the database (owner, Dec 2026)
+  let waiting = false;
   for (const kind of approvals) {
-    const { error } = await supabase.from("approvals").insert({
+    const { data: a, error } = await supabase.from("approvals").insert({
       organization_id: orgId, kind, entity: "quote", entity_id: quoteId,
       details: { version: version.version, number, margin: outcome.marginPercent, minMargin: n(settings?.min_margin_percent ?? 20), discount: view.discount, discountPercent: view.discountPercent, ...(kind === "quote_margin" ? { lines: manualBelowMin(outcome, n(settings?.min_margin_percent ?? 20)) } : {}) } as Json,
-    });
+    }).select("status").single();
     if (error) return fail(error, "approval");
+    if (a.status === "pending") waiting = true;
   }
-  await supabase.from("quotes").update({ status: approvals.length ? "pending_approval" : "draft" }).eq("id", quoteId);
+  await supabase.from("quotes").update({ status: waiting ? "pending_approval" : "draft" }).eq("id", quoteId);
 
   // new lines join the service's items (the owner's catalogue), never changing a saved one
   if (v.remember && can(session, "catalogue.manage")) {
@@ -129,7 +132,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   }
   revalidatePath("/quotations", "layout");
   revalidatePath("/clients", "layout");
-  return { ok: true, data: { number, status: approvals.length ? "pending_approval" : "draft" } };
+  return { ok: true, data: { number, status: waiting ? "pending_approval" : "draft" } };
 }
 
 export type ItemsQuoteRead = ItemsQuoteDraft & { matches: (string | null)[] };

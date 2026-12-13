@@ -159,15 +159,18 @@ export async function saveQuoteVersion(input: unknown): Promise<ActionResult<{ n
     version = row;
   }
 
-  // Approvals for this version (older pending ones are superseded by the database when the version is saved)
+  // Approvals for this version (older pending ones are superseded by the database when the version is saved);
+  // the owner's own are stored approved by the database (owner, Dec 2026)
+  let waiting = false;
   for (const kind of check.approvals) {
-    const { error } = await supabase.from("approvals").insert({
+    const { data: a, error } = await supabase.from("approvals").insert({
       organization_id: orgId, kind, entity: "quote", entity_id: quoteId,
       details: { version: version.version, number, margin: snap.marginPercent, minMargin: n(settings?.min_margin_percent ?? 20), discount: cv.discount, discountPercent: cv.discountPercent } as Json,
-    });
+    }).select("status").single();
     if (error) return fail(error, "approval");
+    if (a.status === "pending") waiting = true;
   }
-  const status = check.approvals.length ? "pending_approval" : "draft";
+  const status = waiting ? "pending_approval" : "draft";
   await supabase.from("quotes").update({ status }).eq("id", quoteId);
   revalidatePath("/quotations", "layout");
   revalidatePath("/clients", "layout");

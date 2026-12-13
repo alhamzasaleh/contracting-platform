@@ -36,7 +36,7 @@ export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft &
 
 export function ItemsEditorView({
   quote, survey, client, service, items, initial, discount: initialDiscount, notes: initialNotes,
-  minMargin, vatPercent, vatRates, canRemember, supplyStage = true, partners = [], partnerId = null, onSave, onRead, base = "",
+  minMargin, vatPercent, vatRates, canRemember, supplyStage = true, partners = [], partnerId = null, ownerSaves = false, onSave, onRead, base = "",
 }: {
   quote: { id: string; number: string } | null;
   survey: { id: string; number: string; title: string | null };
@@ -54,6 +54,8 @@ export function ItemsEditorView({
   canRemember: boolean;
   partners?: MarketerChoice[];
   partnerId?: string | null;
+  /** the owner saves it himself: its approvals are stored approved in his name (owner, Dec 2026) */
+  ownerSaves?: boolean;
   onSave?: ItemsSave;
   onRead?: ItemsRead;
   base?: string;
@@ -255,8 +257,8 @@ export function ItemsEditorView({
                     {p?.manual && p.marginPercent < minMargin && (
                       <p className={cn("text-[12px]", p.marginPercent < 0 ? "text-danger" : "text-warning")} data-testid="items-line-low">
                         {p.marginPercent < 0
-                          ? t("lineBelowCost", { loss: fmt.number(Math.abs(p.marginPercent), 1) })
-                          : t("lineBelowMin", { margin: fmt.number(p.marginPercent, 1), min: fmt.number(minMargin, 0) })}
+                          ? t(ownerSaves ? "lineBelowCostOwner" : "lineBelowCost", { loss: fmt.number(Math.abs(p.marginPercent), 1) })
+                          : t(ownerSaves ? "lineBelowMinOwner" : "lineBelowMin", { margin: fmt.number(p.marginPercent, 1), min: fmt.number(minMargin, 0) })}
                       </p>
                     )}
                     {r.unclear && <p className="text-[12px] text-warning">{t("unclear")}</p>}
@@ -372,12 +374,12 @@ export function ItemsEditorView({
           {o.commission.amount > 0 && chosen && <div className="flex justify-between text-[12px]"><dt className="text-muted-foreground">{t("sumReward", { name: chosen.name })}</dt><dd>{money(o.commission.amount)}</dd></div>}
           <div className="flex justify-between text-[12px]"><dt className="text-muted-foreground">{t("sumProfit")}</dt><dd>{money(o.net - o.costWithContingency - o.commission.amount)} <span className={cn(o.marginPercent < minMargin && "text-warning")}>({fmt.number(o.marginPercent, 1)}%)</span></dd></div>
         </dl>
-        {o.marginPercent < minMargin && o.lines.length > 0 && <p className="text-[12px] text-warning">{t("belowMin")}</p>}
+        {o.marginPercent < minMargin && o.lines.length > 0 && <p className="text-[12px] text-warning">{t(ownerSaves ? "belowMinOwner" : "belowMin")}</p>}
         {/* lines priced by hand under the minimum: said next to «save» too (Sara, Dec 2026) */}
         {manualBelowMin(o, minMargin).length > 0 && (
-          <p className="text-[12px] text-warning" data-testid="items-manual-approval">{t("manualNeedsApproval", { n: manualBelowMin(o, minMargin).length })}</p>
+          <p className="text-[12px] text-warning" data-testid="items-manual-approval">{t(ownerSaves ? "manualOwner" : "manualNeedsApproval", { n: manualBelowMin(o, minMargin).length })}</p>
         )}
-        {o.discount > 0 && <p className="text-[12px] text-warning">{t("discountApproval")}</p>}
+        {o.discount > 0 && <p className="text-[12px] text-warning">{t(ownerSaves ? "discountOwner" : "discountApproval")}</p>}
         <Field id="i-notes" label={tq("notes")} hint={tq("notesHint")}>
           <Textarea id="i-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </Field>

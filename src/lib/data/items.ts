@@ -108,6 +108,8 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
     discount: n((v?.client_view as { discountPercent?: number } | null)?.discountPercent ?? 0),
     notes: v?.notes ?? null,
     minMargin: n(settings?.min_margin_percent ?? 20),
+    // the owner's own approvals are stored approved by the database (owner, Dec 2026)
+    ownerSaves: session.role === "owner",
     vatPercent,
     vatRates: serviceVatRates(session, service, settings),
     canRemember: can(session, "catalogue.manage"),

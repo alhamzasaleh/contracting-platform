@@ -41,7 +41,7 @@ export const SAMPLE_ITEMS_EDITOR: ItemsEditorData = {
   service: SAMPLE_ITEMS_SERVICE,
   items: SAMPLE_SERVICE_ITEMS,
   initial: SAMPLE_ITEMS_SELECTION,
-  discount: 0, notes: null, minMargin: 20, vatPercent: 0, vatRates: { costVatPercent: 0, subVatPercent: 15, askLines: true, vatRate: 15 }, canRemember: true, supplyStage: true,
+  discount: 0, notes: null, minMargin: 20, ownerSaves: true, vatPercent: 0, vatRates: { costVatPercent: 0, subVatPercent: 15, askLines: true, vatRate: 15 }, canRemember: true, supplyStage: true,
   partners: [], partnerId: null,
 };
 
