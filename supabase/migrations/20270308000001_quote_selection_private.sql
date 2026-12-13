@@ -126,3 +126,15 @@ end;
 $$;
 revoke all on function public.create_contract(uuid, date, int, int, text, jsonb) from public, anon;
 grant execute on function public.create_contract(uuid, date, int, int, text, jsonb) to authenticated;
+
+-- The same figures by other roads: a quote's approvals carry the achieved margin (details.margin /
+-- minMargin), and the audit log keeps every quote version and its costs whole. Both now need
+-- costs.view as well (or, for approvals, the right to decide them).
+create policy approvals_quote_costs on public.approvals as restrictive for select to authenticated
+  using (entity <> 'quote'
+         or (select private.has_permission(organization_id, 'costs.view'))
+         or (select private.has_permission(organization_id, 'approvals.decide')));
+
+create policy audit_log_quote_costs on public.audit_log as restrictive for select to authenticated
+  using (table_name not in ('quote_versions', 'quote_version_costs')
+         or (select private.has_permission(organization_id, 'costs.view')));

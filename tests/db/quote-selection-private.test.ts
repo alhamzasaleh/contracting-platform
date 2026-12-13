@@ -53,4 +53,16 @@ describe("quote version inputs need costs.view", () => {
     expect(JSON.stringify(rows)).not.toMatch(/marginPercent|cost/);
     await as({ userId: outsider }, (q) => expectDenied(q("select * from public.quote_version_facts($1, array[1])", [quote]), /not allowed/));
   });
+
+  it("a quote's approvals (achieved margin) and its versions' audit rows need costs.view too", async () => {
+    await as({ userId: owner }, (q) => q("insert into public.approvals (organization_id, kind, entity, entity_id, details) values ($1,'quote_margin','quote',$2,'{\"version\":1,\"margin\":17.5,\"minMargin\":20}')", [org, quote]));
+    const count = (u: string, sql: string) => as({ userId: u }, async (q) => Number((await q<{ n: string }>(sql, [org])).rows[0].n));
+    expect(await count(owner, "select count(*) as n from public.approvals where organization_id = $1 and entity = 'quote'")).toBe(1);
+    expect(await count(viewer, "select count(*) as n from public.approvals where organization_id = $1 and entity = 'quote'")).toBe(0);
+    // a member given the audit log but not costs reads the rest of the log, not the quote versions' rows
+    await asAdmin((q) => q(`update public.memberships set permission_overrides = '{"grant":["audit.view"]}' where organization_id = $1 and user_id = $2`, [org, viewer]));
+    expect(await count(owner, "select count(*) as n from public.audit_log where organization_id = $1 and table_name = 'quote_versions'")).toBeGreaterThan(0);
+    expect(await count(viewer, "select count(*) as n from public.audit_log where organization_id = $1 and table_name in ('quote_versions', 'quote_version_costs')")).toBe(0);
+    expect(await count(viewer, "select count(*) as n from public.audit_log where organization_id = $1 and table_name = 'clients'")).toBeGreaterThan(0);
+  });
 });
