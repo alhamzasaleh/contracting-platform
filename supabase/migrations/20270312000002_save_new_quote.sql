@@ -20,7 +20,8 @@ begin
     raise exception 'not allowed' using errcode = '42501';
   end if;
   select * into s from public.surveys x where x.id = nullif(p_new ->> 'survey_id', '')::uuid;
-  if s.id is null then
+  -- the survey must be of the organization the user is working in (never another membership's)
+  if s.id is null or s.organization_id is distinct from nullif(p_new ->> 'organization_id', '')::uuid then
     raise exception 'not allowed' using errcode = '42501';
   end if;
   perform set_config('request.jwt.claim.sub', p_user::text, true);

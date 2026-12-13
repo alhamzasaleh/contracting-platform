@@ -80,7 +80,7 @@ describe("a new quote and its first version are one step (owner, Dec 2026: a fai
       const before = await quoteSeq(q);
       const quotes = (await q<{ n: number }>("select count(*)::int as n from public.quotes where survey_id = $1", [survey])).rows[0].n;
       await q("savepoint s");
-      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [owner, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload([])])).rejects.toThrow(/quantities_check/);
+      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [owner, JSON.stringify({ organization_id: org, survey_id: survey, service: "items", service_id: service }), payload([])])).rejects.toThrow(/quantities_check/);
       await q("rollback to savepoint s");
       expect((await q<{ n: number }>("select count(*)::int as n from public.quotes where survey_id = $1", [survey])).rows[0].n).toBe(quotes);
       expect(await quoteSeq(q)).toBe(before);
@@ -90,17 +90,20 @@ describe("a new quote and its first version are one step (owner, Dec 2026: a fai
   it("a saved version opens its quote numbered, for the survey's client; another organization's survey or no permission is refused", async () => {
     await as({ userId: owner }, async (q) => {
       const survey = (await q<{ id: string }>("insert into public.surveys (organization_id, client_id, title) values ($1,$2,'مجلس السهلي') returning id", [org, client])).rows[0].id;
-      const r = await asServer<{ quote_id: string; quote_number: string; version: number }>(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [owner, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload({})]);
+      const r = await asServer<{ quote_id: string; quote_number: string; version: number }>(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [owner, JSON.stringify({ organization_id: org, survey_id: survey, service: "items", service_id: service }), payload({})]);
       expect(r.rows[0].quote_number).toMatch(/^Q-\d{4}-\d{3}$/);
       expect(r.rows[0].version).toBe(1);
       const qr = await asServer<{ client_id: string; created_by: string; title: string }>(q, "select client_id, created_by, title from public.quotes where id = $1", [r.rows[0].quote_id]);
       expect(qr.rows[0]).toEqual({ client_id: client, created_by: owner, title: "مجلس السهلي" });
       await q("savepoint s2");
-      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [viewer, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload({})])).rejects.toThrow(/not allowed/);
+      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [viewer, JSON.stringify({ organization_id: org, survey_id: survey, service: "items", service_id: service }), payload({})])).rejects.toThrow(/not allowed/);
       await q("rollback to savepoint s2");
       await q("savepoint s3");
-      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [other, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload({})])).rejects.toThrow(/not allowed/);
+      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [other, JSON.stringify({ organization_id: org, survey_id: survey, service: "items", service_id: service }), payload({})])).rejects.toThrow(/not allowed/);
       await q("rollback to savepoint s3");
+      await q("savepoint s4");
+      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [owner, JSON.stringify({ organization_id: orgB, survey_id: survey, service: "items", service_id: service }), payload({})])).rejects.toThrow(/not allowed/);
+      await q("rollback to savepoint s4");
     });
     await expectDenied(as({ userId: owner }, (q) => q("select * from public.save_new_quote($1,'{}'::jsonb,'{}'::jsonb)", [owner])), /permission denied/);
   });

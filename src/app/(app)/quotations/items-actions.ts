@@ -102,7 +102,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
     version = saved?.[0];
     if (e1 || !version) return fail(e1, "version");
   } else {
-    const { data: saved, error: e1 } = await createAdminClient().rpc("save_new_quote", { p_user: session.userId, p_new: { survey_id: v.survey_id, service: "items", service_id: service.id }, p_payload: payload });
+    const { data: saved, error: e1 } = await createAdminClient().rpc("save_new_quote", { p_user: session.userId, p_new: { organization_id: orgId, survey_id: v.survey_id, service: "items", service_id: service.id }, p_payload: payload });
     const row = saved?.[0];
     if (e1 || !row) return fail(e1, "version");
     quoteId = row.quote_id;
