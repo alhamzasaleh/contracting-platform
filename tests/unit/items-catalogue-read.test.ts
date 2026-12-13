@@ -65,8 +65,8 @@ describe("planItemsRead", () => {
 
 describe("itemUpdate", () => {
   it("cost always; model / brand only where empty; never the name", () => {
-    expect(itemUpdate(saved[1], { model: "DS-7608", brand: "Hikvision", cost: 700 })).toEqual({ cost: 700, model: "DS-7608", brand: "Hikvision" });
-    expect(itemUpdate(saved[0], { model: "OTHER", brand: "Dahua", cost: 1 })).toEqual({ cost: 1 });
+    expect(itemUpdate(saved[1], { model: "DS-7608", brand: "Hikvision", cost: 700 })).toEqual({ cost: 700, sub_vat: false, model: "DS-7608", brand: "Hikvision" });
+    expect(itemUpdate(saved[0], { model: "OTHER", brand: "Dahua", cost: 1 })).toEqual({ cost: 1, sub_vat: false });
   });
 });
 

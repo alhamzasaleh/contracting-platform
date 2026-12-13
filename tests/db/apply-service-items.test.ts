@@ -28,18 +28,19 @@ describe("apply_service_items", () => {
   it("updates the cost (model / brand only where empty, never the name) and adds new items after the last", async () => {
     const { rows: [nvr] } = await as({ userId: owner }, (q) => q<{ id: string }>("select id from public.service_items where service_id = $1", [service]));
     const r = await apply(owner, 1, [
-      { id: nvr.id, cost: 690, model: "DS-7608NXI-K1", brand: "Hikvision" },
+      { id: nvr.id, cost: 690, sub_vat: true, model: "DS-7608NXI-K1", brand: "Hikvision" },
       { name: "سويتش 8 منافذ", model: "DS-3E0510P", brand: null, unit: "pcs", cost: 320 },
     ]);
     expect(r.rows[0].r).toEqual({ added: 1, updated: 1 });
-    const items = await as({ userId: owner }, (q) => q("select name, model, brand, cost, sort_order from public.service_items where service_id = $1 order by sort_order", [service]));
+    const items = await as({ userId: owner }, (q) => q("select name, model, brand, cost, sub_vat, sort_order from public.service_items where service_id = $1 order by sort_order", [service]));
     expect(items.rows).toEqual([
-      { name: "جهاز تسجيل 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", cost: "690.00", sort_order: 4 },
-      { name: "سويتش 8 منافذ", model: "DS-3E0510P", brand: null, cost: "320.00", sort_order: 5 },
+      { name: "جهاز تسجيل 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", cost: "690.0000", sub_vat: true, sort_order: 4 },
+      { name: "سويتش 8 منافذ", model: "DS-3E0510P", brand: null, cost: "320.0000", sub_vat: false, sort_order: 5 },
     ]);
     // a later update never overwrites the model already there
+    // (an op without sub_vat keeps the item's)
     await apply(owner, 2, [{ id: nvr.id, cost: 700, model: "OTHER" }]);
-    expect((await as({ userId: owner }, (q) => q("select model, cost from public.service_items where id = $1", [nvr.id]))).rows[0]).toEqual({ model: "DS-7608NXI-K1", cost: "700.00" });
+    expect((await as({ userId: owner }, (q) => q("select model, cost, sub_vat from public.service_items where id = $1", [nvr.id]))).rows[0]).toEqual({ model: "DS-7608NXI-K1", cost: "700.0000", sub_vat: true });
   });
 
   it("a plan made before another save is refused (no item added twice)", async () => {
