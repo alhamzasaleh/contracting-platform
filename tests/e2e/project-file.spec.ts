@@ -165,6 +165,9 @@ test("on a phone the tab strip fades on the side that holds more tabs", async ({
   test.skip(info.project.name !== "phone", "phone only");
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/dev/preview/projects/file");
+  // whether five tabs fit 320 px depends on the machine's font (they fit on CI's): wider tabs make
+  // the strip scroll on every machine, so the fade itself is what is tested
+  await page.addStyleTag({ content: '[role="tablist"] > * { min-width: 120px; flex-shrink: 0; }' });
   const strip = page.getByRole("tablist");
   await expect(strip).toHaveAttribute("data-more", /end/);
   await page.getByTestId("tab-costs").click();
