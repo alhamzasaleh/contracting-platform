@@ -77,7 +77,8 @@ export function planItemsRead(lines: ReadItem[], items: CatalogueItem[]): Planne
     if (item && item.unit !== line.unit) flags.push("unitDiffers");
     if (item && itemKey(line.brand) && itemKey(item.brand) && !sameMaker(line.brand, item.brand)) flags.push("brandDiffers");
     if (line.material) flags.push("material");
-    const action: PlannedItem["action"] = !item ? "new" : Math.abs(item.cost - line.cost) < 0.005 ? "same" : "update";
+    // «he adds VAT» changing is a change too (pricing adds his VAT to our cost from it)
+    const action: PlannedItem["action"] = !item ? "new" : Math.abs(item.cost - line.cost) < 0.005 && !!item.subVat === !!line.subVat ? "same" : "update";
     const changePercent = item && action === "update" && item.cost > 0 ? Math.round(((line.cost - item.cost) / item.cost) * 1000) / 10 : null;
     return { line, item, action, flags, auto: flags.length === 0 && action !== "same", changePercent };
   });
@@ -90,9 +91,9 @@ function sameMaker(a: string | null, b: string | null): boolean {
   return x === y || x.includes(y) || y.includes(x);
 }
 
-/** what saving a ticked line writes: the cost always; model / brand only where the saved item has none; the name stays the owner's */
-export function itemUpdate(item: CatalogueItem, line: { model: string | null; brand: string | null; cost: number }): { cost: number; model?: string; brand?: string } {
-  const out: { cost: number; model?: string; brand?: string } = { cost: line.cost };
+/** what saving a ticked line writes: the cost and «he adds VAT» always; model / brand only where the saved item has none; the name stays the owner's */
+export function itemUpdate(item: CatalogueItem, line: { model: string | null; brand: string | null; cost: number; subVat?: boolean }): { cost: number; sub_vat: boolean; model?: string; brand?: string } {
+  const out: { cost: number; sub_vat: boolean; model?: string; brand?: string } = { cost: line.cost, sub_vat: !!line.subVat };
   if (!item.model && line.model) out.model = line.model;
   if (!item.brand && line.brand) out.brand = line.brand;
   return out;

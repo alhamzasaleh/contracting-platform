@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { readItemsQuote, type ItemsQuoteMedia } from "@/lib/ai/items-quote";
-import { costVatFor, loadItemsService, loadServiceItems } from "@/lib/data/items";
+import { loadItemsService, loadServiceItems } from "@/lib/data/items";
 import { ITEM_UNITS } from "@/lib/items";
 import { itemUpdate, otherIssuer, planItemsRead, type PlannedItem } from "@/lib/items/catalogue-read";
 import { cleanItemsQuote, type ItemsQuoteDraft } from "@/lib/items/read";
@@ -25,10 +25,12 @@ export type ServiceItemsRead = {
   rows: PlannedItem[];
   /** the document's issuer isn't the service's subcontractor */
   otherIssuer: boolean;
-  /** the service has no subcontractor: his VAT can't count as our cost */
+  /** the service has no subcontractor */
   noSubcontractor: boolean;
-  /** his quote adds VAT, but nothing counts it as our cost (company not registered, no VAT number on his record): the costs would be 15 % short */
-  vatNotCounted: boolean;
+  /** what his VAT does to our cost: counted in pricing (company not registered) | added to his agreement (registered) */
+  vatNote: "counted" | "agreement" | null;
+  /** the configured VAT rate (for the note) */
+  vatRate: number;
 };
 
 function fileType(bytes: Uint8Array): ItemsQuoteMedia | null {
@@ -62,8 +64,8 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
   if (!r.ok) return { ok: false, error: r.error };
   const { data: settings } = await supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId).maybeSingle();
   const vat = n(settings?.vat_percent ?? 15);
-  const costVat = costVatFor(session, service, vat);
-  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVat > 0);
+  // costs are kept before VAT; whether he adds it is kept per item (`sub_vat`), as the quote editor does
+  const draft = cleanItemsQuote(r.read, vat);
   if (!draft) return { ok: false, error: "notAQuote" };
   const items = await loadServiceItems(supabase, service.id);
   const { lines, ...rest } = draft;
@@ -74,7 +76,8 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
       rows: planItemsRead(lines, items),
       otherIssuer: otherIssuer(draft.supplierName, service.subcontractor?.name ?? null),
       noSubcontractor: !service.subcontractor,
-      vatNotCounted: draft.vatAdded && !session.organization.vat_number && costVat === 0,
+      vatNote: draft.chargesVat ? (session.organization.vat_number ? "agreement" : "counted") : null,
+      vatRate: vat,
     },
   };
 }
@@ -86,6 +89,7 @@ const lineSchema = z
     brand: optionalText(80),
     unit: z.enum(ITEM_UNITS),
     cost: z.number().finite().gt(0).max(10_000_000),
+    sub_vat: z.boolean().optional(),
   })
   .strict();
 const applySchema = z.object({ service_id: z.uuid(), lines: z.array(lineSchema).min(1).max(200) }).strict();
@@ -100,7 +104,7 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
   const orgId = session.organization.id;
   const service = await loadItemsService(supabase, orgId, { id: parsed.data.service_id }, { paused: true });
   if (!service) return { ok: false, error: "invalid" };
-  const lines = parsed.data.lines.map((l) => ({ itemId: null, name: l.name, model: l.model ?? null, brand: l.brand ?? null, unit: l.unit, qty: 1, cost: Math.round(l.cost * 100) / 100, unclear: false }));
+  const lines = parsed.data.lines.map((l) => ({ itemId: null, name: l.name, model: l.model ?? null, brand: l.brand ?? null, unit: l.unit, qty: 1, cost: Math.round(l.cost * 10000) / 10000, subVat: !!l.sub_vat, unclear: false }));
   // planned here (the browser's choice of item is never trusted), written in one locked transaction;
   // if the items changed meanwhile (another save at the same moment) it plans once more
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -112,7 +116,7 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
     const ops = plan.flatMap((p): Record<string, unknown>[] =>
       p.action === "same" ? [] : p.item
         ? [{ id: p.item.id, ...itemUpdate(p.item, p.line) }]
-        : [{ name: p.line.name, model: p.line.model, brand: p.line.brand, unit: p.line.unit, cost: p.line.cost }],
+        : [{ name: p.line.name, model: p.line.model, brand: p.line.brand, unit: p.line.unit, cost: p.line.cost, sub_vat: !!p.line.subVat }],
     );
     const { data, error } = await supabase.rpc("apply_service_items", { p_service: service.id, p_seen: items.length, p_ops: ops as unknown as Json });
     if (error?.code === "40001" && attempt === 0) continue;

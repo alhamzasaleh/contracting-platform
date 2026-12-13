@@ -130,6 +130,34 @@ describe("automatic client messages", () => {
     expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(2);
   });
 
+  it("a visit already due (owner, Dec 2026): today without a time or a time already past sends nothing; later today does", async () => {
+    const before = (await msgs()).filter((x) => x.kind === "survey_booked").length;
+    const riyadh = "(now() at time zone 'Asia/Riyadh')";
+    // a time an hour ago, today (Riyadh) — the visit is recorded after the fact
+    const past = (await asAdmin((q) => q<{ id: string }>(`insert into public.surveys (organization_id, client_id, mode, visit_date, visit_time) values ($1,$2,'rooms', (${riyadh} - interval '1 hour')::date, (${riyadh} - interval '1 hour')::time) returning id`, [org, client]))).rows[0].id;
+    // today without a time
+    await asAdmin((q) => q(`insert into public.surveys (organization_id, client_id, mode, visit_date) values ($1,$2,'rooms', ${riyadh}::date)`, [org, client]));
+    expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(before);
+    // moved to two hours ahead → the client is told
+    await asAdmin((q) => q(`update public.surveys set visit_date = (${riyadh} + interval '2 hours')::date, visit_time = (${riyadh} + interval '2 hours')::time where id = $1`, [past]));
+    expect((await msgs()).filter((x) => x.kind === "survey_booked")).toHaveLength(before + 1);
+  });
+
+  it("a visit moved before its message went out: the old time is never sent", async () => {
+    const id = (await asAdmin((q) => q<{ id: string }>("insert into public.surveys (organization_id, client_id, mode, visit_date, visit_time) values ($1,$2,'rooms', current_date + 3, '10:00') returning id", [org, client]))).rows[0].id;
+    await asAdmin((q) => q("update public.surveys set visit_time = '14:00' where id = $1", [id]));
+    const rows = (await asAdmin((q) => q<{ dedupe_key: string; status: string; last_error: string | null }>("select dedupe_key, status, last_error from public.client_messages where dedupe_key like $1 order by created_at", [`survey:${id}:%`]))).rows;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ status: "failed", last_error: "visit_moved" });
+    expect(rows[1].status).toBe("queued");
+    expect(rows[1].dedupe_key).toContain(":14:00:00:");
+    // moved back to 10:00 (munira, Dec 2026): 14:00 is cancelled and 10:00 is queued again
+    await asAdmin((q) => q("update public.surveys set visit_time = '10:00' where id = $1", [id]));
+    const after = (await asAdmin((q) => q<{ dedupe_key: string; status: string; params: { time: string } }>("select dedupe_key, status, params from public.client_messages where dedupe_key like $1 order by created_at", [`survey:${id}:%`]))).rows;
+    expect(after).toHaveLength(3);
+    expect(after.filter((r) => r.status === "queued").map((r) => r.params.time)).toEqual(["10:00:00"]);
+  });
+
   it("employees: salary paid and iqama expiring reach their own phone", async () => {
     const emp = (await asAdmin((q) => q<{ id: string }>("insert into public.employees (organization_id, full_name, phone, basic_salary, id_expiry) values ($1,'أحمد','966500006666',4000, current_date + 20) returning id", [org]))).rows[0].id;
     await as("service_role", (q) => q("select public.run_client_reminders()"));

@@ -28,6 +28,8 @@ export type ItemLine = {
   unit: ItemUnit;
   qty: number;
   cost: number;
+  /** the subcontractor adds VAT on this line (read from his quote, kept on the catalogue item, or ticked) */
+  subVat?: boolean;
 };
 
 export type OrderPayment = { label: string; percent: number; event: OrderEvent };
@@ -46,6 +48,19 @@ export type ItemsSelection = {
   showModels: boolean;
   order: OrderTerms;
 };
+
+/**
+ * His VAT and our cost (owner, Dec 2026). VAT on the subcontractor's price is OUR cost while the
+ * company has no VAT number (a registered one claims it back) — same rule as purchases. He
+ * charges it on every line when his VAT number is on file (`costVatPercent`), else on the lines
+ * marked `subVat` (`subVatPercent`). `vatRate` = the configured rate (pricing_settings.vat_percent),
+ * never the company's effective one — that is 0 without a VAT number and kept his VAT out (Dec 2026).
+ * `askLines`: the editor offers «he adds VAT» per line (nothing on file says it).
+ */
+export function itemsVatRates(companyVatNumber: string | null | undefined, subOnFile: boolean, vatRate: number) {
+  const ours = companyVatNumber ? 0 : vatRate;
+  return { costVatPercent: subOnFile ? ours : 0, subVatPercent: subOnFile ? 0 : ours, askLines: !subOnFile, vatRate };
+}
 
 export type PricedItem = ItemLine & { unitCost: number; price: number; total: number; costTotal: number };
 
@@ -95,6 +110,7 @@ export type ItemsClientView = {
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 /** round up to the step (a hair of float noise never adds a step) */
 export function ceilStep(x: number, step: number): number {
   if (!(step > 0)) return r2(x);
@@ -124,7 +140,7 @@ export function termsOk(o: OrderTerms): boolean {
 
 export function priceItems(
   sel: ItemsSelection,
-  opts: { discountPercent: number; vatPercent: number; commissionPercent?: number; costVatPercent?: number },
+  opts: { discountPercent: number; vatPercent: number; commissionPercent?: number; costVatPercent?: number; subVatPercent?: number },
 ): ItemsOutcome {
   const problems = new Set<ItemsProblem>();
   const reward = Math.max(0, opts.commissionPercent ?? 0);
@@ -132,16 +148,20 @@ export function priceItems(
   const denom = 1 - margin / 100 - reward / 100;
   if (margin + reward >= MAX_MARGIN_AND_REWARD || margin < 0) problems.add("margin");
   const costVat = Math.max(0, opts.costVatPercent ?? 0);
+  const lineVat = Math.max(0, opts.subVatPercent ?? 0);
   const contingency = Math.max(0, sel.contingencyPercent);
   const lines: PricedItem[] = sel.lines.map((l) => {
     if (!(l.qty > 0) || !(l.cost >= 0) || !l.name.trim()) problems.add("badLine");
     // an item is never sold for 0 (a price the reading missed), and a lump sum is one
     else if (!(l.cost > 0)) problems.add("noCost");
     if (l.unit === "lump" && l.qty !== 1) problems.add("lumpQty");
-    const unitCost = r2(l.cost * (1 + costVat / 100));
-    const raw = denom > 0.05 ? (unitCost * (1 + contingency / 100)) / denom : unitCost;
+    const v = costVat > 0 ? costVat : l.subVat ? lineVat : 0;
+    // his VAT on the line's total, as his invoice does (1,000 m × 1.11 + 15 % = 1,276.50)
+    const exact = l.cost * (1 + v / 100);
+    const unitCost = r4(exact);
+    const raw = denom > 0.05 ? (exact * (1 + contingency / 100)) / denom : exact;
     const price = ceilStep(raw, sel.roundingStep);
-    return { ...l, unitCost, price, total: r2(price * l.qty), costTotal: r2(unitCost * l.qty) };
+    return { ...l, unitCost, price, total: r2(price * l.qty), costTotal: r2(l.qty * l.cost * (1 + v / 100)) };
   });
   if (!lines.length) problems.add("noLines");
   if (!paymentsOk(sel.order.payments)) problems.add("payments");

@@ -10,11 +10,11 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { readItemsQuote } from "@/lib/ai/items-quote";
-import { loadItemsService, loadServiceItems, costVatFor } from "@/lib/data/items";
+import { loadItemsService, loadServiceItems, serviceVatRates } from "@/lib/data/items";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
 import { itemsApprovals, itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
-import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
+import { cleanItemsQuote, matchItems, newCatalogueItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema } from "@/lib/items/schema";
 import { planItemsRead } from "@/lib/items/catalogue-read";
 import { partnerCheck } from "@/lib/marketers";
@@ -63,7 +63,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   const sel: ItemsSelection = { ...v.selection, lines: v.selection.lines.map((l) => ({ ...l, itemId: l.itemId && known.has(l.itemId) ? l.itemId : null })) };
 
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
-  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, costVatPercent: costVatFor(session, service, vatPercent) });
+  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, ...serviceVatRates(session, service, settings) });
   if (outcome.problems.length) return { ok: false, error: "invalid" };
   const view = itemsClientView(sel, outcome, { name: service.name, nameEn: service.nameEn });
   const approvals = itemsApprovals(outcome, n(settings?.min_margin_percent ?? 20));
@@ -99,7 +99,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
       costs: {
         cost: outcome.cost, cost_with_contingency: outcome.costWithContingency, margin_percent: outcome.marginPercent,
         // `cost` + `group` as every quote's cost lines (expected profit, losing-money alerts read them)
-        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
+        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, costNet: l.cost, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
         purchase_list: [] as Json,
         marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
       },
@@ -121,11 +121,8 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   if (v.remember && can(session, "catalogue.manage")) {
     // the same rule as the service page's reader: a line that is a saved item (by model, else by name) is never added again
     const plan = planItemsRead(sel.lines.map((l) => ({ ...l, unclear: false })), items);
-    const fresh = sel.lines.filter((l, i) => !l.itemId && plan[i].item == null && !plan[i].flags.includes("ambiguous"));
-    const seen = new Set<string>();
-    const rows = fresh
-      .filter((l) => { const k = `${itemKey(l.model)}|${itemKey(l.name)}`; if (seen.has(k)) return false; seen.add(k); return true; })
-      .map((l, i) => ({ organization_id: orgId, service_id: service.id, name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sort_order: items.length + i }));
+    const fresh = sel.lines.filter((l, i) => plan[i].item == null && !plan[i].flags.includes("ambiguous"));
+    const rows = newCatalogueItems(fresh, items).map((r, i) => ({ ...r, organization_id: orgId, service_id: service.id, sort_order: items.length + i }));
     if (rows.length) {
       const { error } = await supabase.from("service_items").insert(rows);
       if (error) console.error("[items-quote] remember items failed", { code: error.code });
@@ -165,8 +162,8 @@ export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<Items
   if (!r.ok) return { ok: false, error: r.error };
   const { data: settings } = await supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId).maybeSingle();
   const vat = n(settings?.vat_percent ?? 15);
-  // VAT comes out of his prices only when something adds it back (we claim it, or pricing adds it as our cost)
-  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVatFor(session, service, vat) > 0);
+  // costs before VAT; `chargesVat` lets the editor add his VAT back as our cost when we can't claim it
+  const draft = cleanItemsQuote(r.read, vat);
   if (!draft) return { ok: false, error: "notAQuote" };
   const items = await loadServiceItems(supabase, service.id);
   return { ok: true, data: { ...draft, matches: matchItems(draft.lines, items) } };

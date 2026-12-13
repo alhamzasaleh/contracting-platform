@@ -19,7 +19,8 @@ const templateMaterialsOf = cache(async (orgId: string, session: SessionContext)
   const supabase = await createClient();
   const [catalogue, { data: rows, error }] = await Promise.all([
     loadEngineData(session),
-    supabase.from("pricing_templates").select("service, data").eq("organization_id", orgId),
+    // the choices without the margin / risk reserve (those need costs.view)
+    supabase.rpc("pricing_template_choices", { p_org: orgId }),
   ]);
   if (error) throw error;
   const saved = new Map((rows ?? []).map((r) => [r.service as ServiceKind, r.data as Partial<Selection>]));

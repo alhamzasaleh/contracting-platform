@@ -29,11 +29,12 @@ export type ServiceItemsReadResult = {
   rows: PlannedItem[];
   otherIssuer: boolean;
   noSubcontractor: boolean;
-  vatNotCounted: boolean;
+  vatNote: "counted" | "agreement" | null;
+  vatRate: number;
 };
 export type ServiceItemsReadActions = {
   read: (fd: FormData) => Promise<ActionResult<ServiceItemsReadResult>>;
-  apply: (i: { service_id: string; lines: { name: string; model: string | null; brand: string | null; unit: string; cost: number }[] }) => Promise<ActionResult<{ added: number; updated: number }>>;
+  apply: (i: { service_id: string; lines: { name: string; model: string | null; brand: string | null; unit: string; cost: number; sub_vat?: boolean }[] }) => Promise<ActionResult<{ added: number; updated: number }>>;
 };
 
 /** `lumpFixed`: a lump sum read as qty × price, taken at its full value by the owner */
@@ -110,7 +111,7 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
         (() =>
           actions.apply({
             service_id: serviceId,
-            lines: chosen.map((r) => ({ name: r.name.trim(), model: r.line.model, brand: r.line.brand, unit: r.line.unit, cost: costOf(r) })),
+            lines: chosen.map((r) => ({ name: r.name.trim(), model: r.line.model, brand: r.line.brand, unit: r.line.unit, cost: costOf(r), sub_vat: !!r.line.subVat })),
           })),
       {
         silent: true,
@@ -148,11 +149,11 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
               <>
                 <div className="grid gap-2 text-[13px]" data-testid="svc-read-notes">
                   <p>{doc.draft.supplierName ? t("readDone", { n: rows.length, supplier: iso(doc.draft.supplierName) }) : t("readDoneNoName", { n: rows.length })}</p>
-                  {doc.draft.vatIncluded && <p className="text-muted-foreground">{t(doc.draft.vatRemoved ? "readVatOut" : "readVatKept")}</p>}
+                  {doc.vatNote ? <p className="text-muted-foreground">{t(doc.vatNote === "counted" ? "readVatIn" : "readVatAgreement", { n: doc.vatRate })}</p>
+                    : doc.draft.vatIncluded && <p className="text-muted-foreground">{t("readVatOut")}</p>}
                   {doc.draft.totalsDiffer && <Note>{t("readTotalsDiffer")}</Note>}
                   {doc.otherIssuer && subcontractor && <Note>{t("svcOtherIssuer", { name: subcontractor })}</Note>}
                   {doc.noSubcontractor && <Note>{t("svcNoSub")}</Note>}
-                  {doc.vatNotCounted && <Note>{t(doc.noSubcontractor ? "svcVatNoSub" : "svcVatNoNumber")}</Note>}
                 </div>
                 <ul className="grid gap-2" data-testid="svc-read-rows">
                   {rows.map((r) => (

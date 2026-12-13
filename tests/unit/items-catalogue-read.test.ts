@@ -152,12 +152,19 @@ describe("Munira's cases", () => {
   });
 });
 
-describe("VAT added below his prices", () => {
-  it("vatAdded when the document adds VAT and the prices are before it", async () => {
+describe("his VAT kept per item (merged with the per-line VAT model, Dec 2026)", () => {
+  it("costs before VAT and every line marked «he adds VAT» when the document adds it", async () => {
     const { cleanItemsQuote } = await import("@/lib/items/read");
     const w = { is_quote: true, supplier_name: "", quote_date: "", prices_include_vat: "no" as const, subtotal: 100, vat_amount: 15, total: 115,
       lines: [{ name: "كاميرا", model: "", brand: "", unit: "pcs" as const, qty: 1, unit_price: 100, amount: 100, unclear: false, material: false }] };
-    expect(cleanItemsQuote(w, 15, false)).toMatchObject({ vatAdded: true, vatRemoved: false });
-    expect(cleanItemsQuote({ ...w, vat_amount: -1 }, 15, false)).toMatchObject({ vatAdded: false });
+    expect(cleanItemsQuote(w, 15)).toMatchObject({ chargesVat: true, lines: [{ cost: 100, subVat: true }] });
+    expect(cleanItemsQuote({ ...w, vat_amount: -1, total: 100 }, 15)).toMatchObject({ chargesVat: false, lines: [{ cost: 100, subVat: false }] });
+  });
+  it("the same cost with «he adds VAT» changed is an update that writes it", () => {
+    const [p] = planItemsRead([line({ name: "كاميرا داخلية 4MP", cost: saved[0].cost, subVat: true })], saved.map((i) => ({ ...i, subVat: false })));
+    expect(p.action).toBe("update");
+    expect(itemUpdate(p.item!, p.line)).toMatchObject({ cost: saved[0].cost, sub_vat: true });
+    const [q] = planItemsRead([line({ name: "كاميرا داخلية 4MP", cost: saved[0].cost, subVat: true })], saved.map((i) => ({ ...i, subVat: true })));
+    expect(q.action).toBe("same");
   });
 });

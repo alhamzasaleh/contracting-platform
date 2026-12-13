@@ -147,6 +147,7 @@ export type ServiceItemRow = OrgRow & Upd & {
   brand: string | null;
   unit: "pcs" | "m" | "m2" | "set" | "lump";
   cost: number;
+  sub_vat: boolean;
   notes: string | null;
   is_active: boolean;
   sort_order: number;
@@ -1142,6 +1143,12 @@ export type Database = {
       my_permissions: { Args: { p_org: string }; Returns: string[] };
       session_context: { Args: Record<string, never>; Returns: Json | null };
       quote_version_quantities: { Args: { p_version: string }; Returns: Json };
+      /** a version's pricing inputs (margin, costs): quotes.view + costs.view */
+      /** a service's pricing template without the margin / risk reserve (catalogue.view) */
+      pricing_template_choices: { Args: { p_org: string }; Returns: { service: string; data: Json }[] };
+      quote_selections: { Args: { p_quote: string; p_versions: number[] }; Returns: { version: number; selection: Json }[] };
+      /** what quotes.view may know of a version's inputs: project type + labour choice */
+      quote_version_facts: { Args: { p_quote: string; p_versions: number[] }; Returns: { version: number; project_type: string; labour: { source: string | null; teamId: string | null; externalId: string | null } | null }[] };
       reset_project_site: { Args: { p_contract: string }; Returns: undefined };
       project_stage_sync: { Args: { p_contract: string }; Returns: { template: string[]; differs: boolean; started: boolean; lost_payments: { seq: number; label: string; due_event: string }[] } | null };
       resync_project_stages: { Args: { p_contract: string }; Returns: number };

@@ -1,4 +1,5 @@
 import "server-only";
+import { loadQuoteFacts } from "@/lib/data/quote-facts";
 import { autoConfirmStages } from "@/lib/background";
 import { projectLate, siteOf, type LatLng } from "@/lib/geo";
 import { loadContractCommission, type ContractCommission } from "@/lib/data/marketers";
@@ -239,8 +240,9 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // the database's own warranty end (handover + warranty months)
     loadWarrantyEnd(session, c.id),
     // G1: the team priced on the quote, pre-selected when booking
-    c.quote_id
-      ? supabase.from("quote_versions").select("selection").eq("quote_id", c.quote_id).eq("version", c.quote_version ?? 0).maybeSingle().then(({ data }) => loadBookingTeam(session, data?.selection))
+    // (quotes.view: a member without it never reads the quote)
+    c.quote_id && c.quote_version && can(session, "quotes.view")
+      ? loadQuoteFacts(supabase, c.quote_id, [c.quote_version]).then((f) => loadBookingTeam(session, f[0] ?? null))
       : Promise.resolve(null),
     // short-lived signed URLs for every photo on the page (private bucket)
     Promise.all([updatesP, notesP, measuresP]).then(async ([u, nt, ms]): Promise<{ path: string | null; signedUrl: string | null }[]> => {

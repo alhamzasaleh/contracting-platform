@@ -474,6 +474,7 @@ const serviceItemSchema = z
     cost: num({ min: 0, max: 10000000 }),
     notes: optionalText(500),
     is_active: z.boolean(),
+    sub_vat: z.boolean().optional(),
   })
   .strict();
 

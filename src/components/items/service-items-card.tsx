@@ -79,6 +79,7 @@ export function ServiceItemsCard({
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="font-latin tabular-nums">{fmt.money(i.cost)}</span>
                   <span className="text-muted-foreground">/ {unitText(i.unit)}</span>
+                  {i.subVat && <Badge tone="neutral">{t("plusVat")}</Badge>}
                   {canManage && (
                     <button type="button" onClick={() => setDialog(i)} aria-label={tc("itemsEdit")} className="text-muted-foreground hover:text-foreground">
                       <Pencil className="size-4" />
@@ -111,6 +112,7 @@ export function ServiceItemsCard({
                     cost: str(fd, "cost"),
                     notes: null,
                     is_active: bool(fd, "is_active"),
+                    sub_vat: bool(fd, "sub_vat"),
                   })),
               { onFieldErrors: setErrors, onSuccess: () => setDialog(null) },
             )
@@ -137,6 +139,10 @@ export function ServiceItemsCard({
               <NumberInput name="cost" defaultValue={it?.cost ?? ""} />
             </Field>
           </div>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
+            <span className="text-[14px]">{t("subVatItem")}</span>
+            <SwitchField name="sub_vat" defaultChecked={!!it?.subVat} />
+          </label>
           <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
             <span className="text-[14px]">{tc("isActive")}</span>
             <SwitchField name="is_active" defaultChecked={it ? it.active !== false : true} />

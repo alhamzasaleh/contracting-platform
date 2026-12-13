@@ -35,7 +35,7 @@ export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft &
 
 export function ItemsEditorView({
   quote, survey, client, service, items, initial, discount: initialDiscount, notes: initialNotes,
-  minMargin, vatPercent, costVatPercent, canRemember, supplyStage = true, partners = [], partnerId = null, onSave, onRead, base = "",
+  minMargin, vatPercent, vatRates, canRemember, supplyStage = true, partners = [], partnerId = null, onSave, onRead, base = "",
 }: {
   quote: { id: string; number: string } | null;
   survey: { id: string; number: string; title: string | null };
@@ -48,7 +48,8 @@ export function ItemsEditorView({
   notes: string | null;
   minMargin: number;
   vatPercent: number;
-  costVatPercent: number;
+  /** his VAT (`itemsVatRates`): on every line (his number on file) or on the lines marked `subVat` */
+  vatRates: { costVatPercent: number; subVatPercent: number; askLines: boolean; vatRate: number };
   canRemember: boolean;
   partners?: MarketerChoice[];
   partnerId?: string | null;
@@ -83,16 +84,17 @@ export function ItemsEditorView({
   const [remember, setRemember] = React.useState(canRemember);
   const [reading, setReading] = React.useState(false);
   const [readNote, setReadNote] = React.useState<string | null>(null);
+  const { costVatPercent, subVatPercent, askLines, vatRate } = vatRates;
   const fileRef = React.useRef<HTMLInputElement>(null);
   const chosen = partners.find((m) => m.id === partner) ?? null;
 
   const sel: ItemsSelection = {
     kind: "items", serviceId: service.id,
-    lines: rows.map((r) => ({ itemId: r.itemId, name: r.name, model: r.model, brand: r.brand, unit: r.unit, qty: r.qty, cost: r.cost })),
+    lines: rows.map((r) => ({ itemId: r.itemId, name: r.name, model: r.model, brand: r.brand, unit: r.unit, qty: r.qty, cost: r.cost, ...(askLines && r.subVat ? { subVat: true } : {}) })),
     marginPercent: margin, contingencyPercent: contingency, roundingStep: rounding, showModels,
     order: { days, warrantyMonths: warranty, payments: payments.map((p) => ({ label: p.label, percent: p.percent, event: p.event })) },
   };
-  const o = priceItems(sel, { discountPercent: discount, vatPercent, commissionPercent: chosen?.commission_percent ?? 0, costVatPercent });
+  const o = priceItems(sel, { discountPercent: discount, vatPercent, commissionPercent: chosen?.commission_percent ?? 0, costVatPercent, subVatPercent });
   const paySum = payments.reduce((s, p) => s + (p.percent || 0), 0);
   const active = items.filter((i) => i.active !== false);
 
@@ -100,7 +102,7 @@ export function ItemsEditorView({
   const addItem = (id: string) => {
     const it = active.find((i) => i.id === id);
     if (!it) return;
-    setRows((rs) => [...rs, { key: key(), itemId: it.id, name: it.name, model: it.model, brand: it.brand, unit: it.unit, qty: 1, cost: it.cost }]);
+    setRows((rs) => [...rs, { key: key(), itemId: it.id, name: it.name, model: it.model, brand: it.brand, unit: it.unit, qty: 1, cost: it.cost, subVat: !!it.subVat }]);
   };
   const addBlank = () => setRows((rs) => [...rs, { key: key(), itemId: null, name: "", model: null, brand: null, unit: "pcs", qty: 1, cost: 0 }]);
 
@@ -123,10 +125,12 @@ export function ItemsEditorView({
     const d = r.data!;
     setRows((rs) => [
       ...rs.filter((x) => x.name.trim()),
-      ...d.lines.map((l, i) => ({ key: key(), itemId: d.matches[i], name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, cost: l.cost, unclear: l.unclear })),
+      ...d.lines.map((l, i) => ({ key: key(), itemId: d.matches[i], name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, cost: l.cost, subVat: l.subVat, unclear: l.unclear })),
     ]);
     const parts = [d.supplierName ? t("readDone", { n: d.lines.length, supplier: d.supplierName }) : t("readDoneNoName", { n: d.lines.length })];
-    if (d.vatIncluded) parts.push(t(d.vatRemoved ? "readVatOut" : "readVatKept"));
+    // each read line carries whether HIS quote added VAT — lines already on the screen keep theirs
+    if (d.chargesVat && askLines) parts.push(t(subVatPercent > 0 ? "readVatIn" : "readVatAgreement", { n: vatRate }));
+    else if (d.vatIncluded) parts.push(t("readVatOut"));
     if (d.totalsDiffer) parts.push(t("readTotalsDiffer"));
     setReadNote(parts.join(" "));
   }
@@ -216,6 +220,13 @@ export function ItemsEditorView({
                         <NumberInput id={`${r.key}-c`} defaultValue={r.cost} onChange={(e) => num(e.target.value, (x) => patch(r.key, { cost: x }))} />
                       </Field>
                     </div>
+                    {askLines && (
+                      <label className="flex min-h-11 items-center gap-2 text-[13px]">
+                        <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={!!r.subVat} onChange={(e) => patch(r.key, { subVat: e.target.checked })} data-testid="items-sub-vat" />
+                        {t("subVat", { n: vatRate })}
+                        {r.subVat && subVatPercent > 0 && p && <span className="text-subtle-foreground">· {t("lineCostWithVat")} {money(p.costTotal)}</span>}
+                      </label>
+                    )}
                     <p className="flex flex-wrap gap-x-3 text-[12px]" data-testid="items-line-price">
                       <span className="text-muted-foreground">{t("priceToClient")}</span>
                       <span className="font-bold">{p ? money(p.price) : "—"}</span>

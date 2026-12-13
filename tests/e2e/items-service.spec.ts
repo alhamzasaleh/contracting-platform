@@ -18,6 +18,30 @@ test("the items editor prices each line from its cost and the margin", async ({ 
   await expect(page.getByTestId("items-save")).toBeDisabled();
 });
 
+test("«he adds VAT» per line puts his 15% into the cost while the company has no VAT number (owner, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-editor");
+  const summary = page.getByTestId("items-summary");
+  await expect(summary).toContainText("5,550.00");
+  // per line: his VAT on the lines his quote charged it on
+  const boxes = page.getByTestId("items-sub-vat");
+  for (const b of await boxes.all()) await b.check();
+  await expect(summary).toContainText("6,382.50");
+  await boxes.first().uncheck();
+  await expect(summary).not.toContainText("6,382.50");
+  for (const b of await boxes.all()) await b.uncheck();
+  await expect(summary).toContainText("5,550.00");
+});
+
+test("a saved item marked «he adds VAT» brings his VAT into a new quote (munira, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-editor");
+  const summary = page.getByTestId("items-summary");
+  await expect(summary).toContainText("5,550.00");
+  await page.getByTestId("items-add-saved").selectOption("i6");
+  // 300 + his 15 %
+  await expect(summary).toContainText("5,895.00");
+  await expect(page.getByTestId("items-sub-vat").last()).toBeChecked();
+});
+
 test("the items quote shows every item with its price and no contract button", async ({ page }) => {
   await page.goto("/dev/preview/quotations/items");
   await expect(page.getByTestId("items-table").first()).toContainText("DS-2CD2087G2-LU");

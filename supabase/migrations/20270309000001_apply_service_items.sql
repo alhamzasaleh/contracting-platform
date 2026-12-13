@@ -34,6 +34,7 @@ begin
     if v_op ? 'id' then
       update public.service_items i
          set cost = (v_op->>'cost')::numeric,
+             sub_vat = coalesce((v_op->>'sub_vat')::boolean, i.sub_vat),
              model = coalesce(i.model, nullif(v_op->>'model', '')),
              brand = coalesce(i.brand, nullif(v_op->>'brand', ''))
        where i.id = (v_op->>'id')::uuid and i.service_id = p_service;
@@ -43,8 +44,8 @@ begin
       v_updated := v_updated + 1;
     else
       v_order := v_order + 1;
-      insert into public.service_items (organization_id, service_id, name, model, brand, unit, cost, is_active, sort_order)
-      values (v_org, p_service, v_op->>'name', nullif(v_op->>'model', ''), nullif(v_op->>'brand', ''), v_op->>'unit', (v_op->>'cost')::numeric, true, v_order);
+      insert into public.service_items (organization_id, service_id, name, model, brand, unit, cost, sub_vat, is_active, sort_order)
+      values (v_org, p_service, v_op->>'name', nullif(v_op->>'model', ''), nullif(v_op->>'brand', ''), v_op->>'unit', (v_op->>'cost')::numeric, coalesce((v_op->>'sub_vat')::boolean, false), true, v_order);
       v_added := v_added + 1;
     end if;
   end loop;

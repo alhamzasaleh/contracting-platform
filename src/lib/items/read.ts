@@ -38,12 +38,10 @@ export type ReadItem = ItemLine & { unclear: boolean; material?: boolean };
 export type ItemsQuoteDraft = {
   supplierName: string | null;
   date: string | null;
-  /** the printed prices included VAT */
+  /** the printed prices included VAT (taken out at the company's VAT %) */
   vatIncluded: boolean;
-  /** …and it was taken out (only when something adds it back — `stripVat`) */
-  vatRemoved: boolean;
-  /** the prices are before VAT and the document adds VAT below them */
-  vatAdded: boolean;
+  /** the subcontractor charges VAT on these prices (included, or added below them) */
+  chargesVat: boolean;
   /** Σ lines ≠ the printed subtotal (± 1 SAR) */
   totalsDiffer: boolean;
   printedSubtotal: number | null;
@@ -51,18 +49,20 @@ export type ItemsQuoteDraft = {
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 const pos = (x: number) => (Number.isFinite(x) && x >= 0 ? x : null);
 
-/** the reading → lines with a cost before VAT; implausible numbers dropped or flagged */
 /**
- * `stripVat`: take VAT out of prices that include it only when it is added back elsewhere —
- * the company claims it (VAT number) or pricing adds it as our cost (`costVatFor`); otherwise
- * the VAT we pay him IS our cost and stays in it.
+ * The reading → lines with a cost BEFORE VAT (always — `service_items.cost` and `priceItems`
+ * count on it); implausible numbers dropped or flagged. `chargesVat` says the subcontractor adds
+ * VAT: prices said to include it, or a VAT amount (or total above the subtotal) with the lines
+ * adding up to the subtotal. «Unknown» lines adding up to the TOTAL are read as including it —
+ * never VAT added on a price that already holds it (owner, Dec 2026: 5,550 + 832.50 was read
+ * as a 5,550 cost with no word of his VAT).
  */
-export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = true): ItemsQuoteDraft | null {
+export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteDraft | null {
   if (!w.is_quote) return null;
-  const vatIncluded = w.prices_include_vat === "yes";
-  const lines: ReadItem[] = [];
+  const raw: { name: string; model: string; brand: string; unit: string; qty: number; price: number; unclear: boolean; material: boolean }[] = [];
   for (const l of w.lines) {
     const name = l.name.trim().slice(0, 200);
     if (name.length < 2) continue;
@@ -82,32 +82,54 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = t
     }
     // the printed amount disagrees with quantity × price
     if (amount != null && Math.abs(amount - qty * price) > 0.5) unclear = true;
-    const cost = vatIncluded && stripVat ? r2(price / (1 + vatPercent / 100)) : r2(price);
-    lines.push({
-      itemId: null,
-      name,
-      model: l.model.trim().slice(0, 80) || null,
-      brand: l.brand.trim().slice(0, 80) || null,
-      unit: (ITEM_UNITS as readonly string[]).includes(l.unit) ? (l.unit as ItemUnit) : "pcs",
-      qty,
-      cost,
-      unclear,
-      ...(l.material ? { material: true } : {}),
-    });
+    raw.push({ name, model: l.model, brand: l.brand, unit: l.unit, qty, price, unclear, material: l.material });
   }
-  const sum = r2(lines.reduce((s, l) => s + l.qty * l.cost, 0));
+  const rawSum = r2(raw.reduce((s, l) => s + l.qty * l.price, 0));
   const printed = w.subtotal >= 0 ? w.subtotal : w.total >= 0 && w.vat_amount >= 0 ? r2(w.total - w.vat_amount) : null;
+  const vatShown = w.vat_amount > 0 || (w.subtotal > 0 && w.total > w.subtotal + 0.5);
+  const near = (x: number | null) => x != null && x >= 0 && Math.abs(rawSum - x) <= 1;
+  const vatIncluded = w.prices_include_vat === "yes" || (w.prices_include_vat === "unknown" && vatShown && near(w.total) && !near(printed));
+  const chargesVat = vatIncluded || (vatShown && w.prices_include_vat !== "yes" && near(printed));
+  const lines: ReadItem[] = raw.map((l) => ({
+    itemId: null,
+    name: l.name,
+    model: l.model.trim().slice(0, 80) || null,
+    brand: l.brand.trim().slice(0, 80) || null,
+    unit: (ITEM_UNITS as readonly string[]).includes(l.unit) ? (l.unit as ItemUnit) : "pcs",
+    qty: l.qty,
+    // 4 places: his VAT added back (`itemsVatRates`) gives his printed price again, to the halala
+    cost: vatIncluded ? r4(l.price / (1 + vatPercent / 100)) : r2(l.price),
+    subVat: chargesVat,
+    unclear: l.unclear,
+    ...(l.material ? { material: true } : {}),
+  }));
+  const netSum = r2(lines.reduce((s, l) => s + l.qty * l.cost, 0));
   const date = /^\d{4}-\d{2}-\d{2}$/.test(w.quote_date) ? w.quote_date : null;
   return {
     supplierName: w.supplier_name.trim().slice(0, 160) || null,
     date,
     vatIncluded,
-    vatRemoved: vatIncluded && stripVat,
-    vatAdded: !vatIncluded && w.vat_amount > 0,
-    totalsDiffer: printed != null && !vatIncluded && Math.abs(printed - sum) > 1,
+    chargesVat,
+    totalsDiffer: printed != null && Math.abs(printed - netSum) > 1,
     printedSubtotal: printed,
     lines,
   };
+}
+
+/**
+ * The quote's typed / read lines that join the service's items («احفظ البنود»): not from the
+ * catalogue, not already saved (same model + name), once each — with whether he adds VAT on it.
+ */
+export function newCatalogueItems(lines: ItemLine[], saved: Pick<CatalogueItem, "name" | "model">[]) {
+  const k = (x: { name: string; model: string | null }) => `${itemKey(x.model)}|${itemKey(x.name)}`;
+  const have = new Set(saved.map(k));
+  const out: { name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; sub_vat: boolean }[] = [];
+  for (const l of lines) {
+    if (l.itemId || have.has(k(l))) continue;
+    have.add(k(l));
+    out.push({ name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sub_vat: !!l.subVat });
+  }
+  return out;
 }
 
 /** letters / digits only, lower case, Arabic forms folded — for matching names and models */
@@ -120,7 +142,7 @@ export function itemKey(s: string | null | undefined): string {
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-export type CatalogueItem = { id: string; name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; active?: boolean };
+export type CatalogueItem = { id: string; name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; subVat?: boolean; active?: boolean };
 
 /**
  * Which saved item each read line is: the same model, else the same name; one candidate only
@@ -140,3 +162,4 @@ export function matchItems<T extends { name: string; model: string | null }>(lin
     return n ? one(live.filter((i) => itemKey(i.name) === n && !(m.length >= 3 && itemKey(i.model).length >= 3))) : null;
   });
 }
+

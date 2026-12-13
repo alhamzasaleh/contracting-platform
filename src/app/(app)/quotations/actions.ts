@@ -1,5 +1,6 @@
 "use server";
 import { acceptedBeforeVat } from "@/lib/quotes/before-vat";
+import { loadQuoteFacts, loadQuoteSelections } from "@/lib/data/quote-facts";
 import { roomFromRow } from "@/lib/survey/shape";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 import { waProject } from "@/lib/whatsapp/client-messages";
@@ -10,7 +11,7 @@ import { publicEnv } from "@/env";
 import { hashPortalToken, newPortalToken } from "@/lib/portal-token";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
-import { can, getSession } from "@/lib/auth/session";
+import { can, getSession, type SessionContext } from "@/lib/auth/session";
 import { loadPricingSettings } from "@/lib/data/catalogue";
 import { loadPricingContext } from "@/lib/data/pricing";
 import { freezeFraming, priceSelection, type Selection } from "@/lib/pricing";
@@ -186,12 +187,16 @@ export async function issueQuote(input: unknown): Promise<ActionResult> {
   const { data: open } = await supabase.from("approvals").select("status, details").eq("entity", "quote").eq("entity_id", quote.id).in("status", ["pending", "rejected"]);
   if ((open ?? []).some((a) => versions.includes(Number((a.details as { version?: number } | null)?.version)))) return { ok: false, error: "needsApproval" };
   // Re-check readiness on every frozen version offered
-  const { data: rows } = await supabase.from("quote_versions").select("version, selection, quantities").eq("quote_id", quote.id).in("version", versions);
+  const { data: rows } = await supabase.from("quote_versions").select("version, quantities").eq("quote_id", quote.id).in("version", versions);
   if ((rows ?? []).length !== versions.length) return { ok: false, error: "invalid" };
-  const { ctx, canSeeCrewCost } = await loadPricingContext(session);
+  const [{ ctx, canSeeCrewCost }, selections] = await Promise.all([
+    loadPricingContext(session),
+    quote.service === "items" ? Promise.resolve(new Map<number, unknown>()) : issueSelections(session, supabase, quote.id, versions),
+  ]);
   // an items quote was priced from its own lines when saved (frozen problems = 0; the database refuses otherwise)
   for (const version of quote.service === "items" ? [] : rows ?? []) {
-    const sel = version.selection as unknown as Selection;
+    const sel = selections.get(version.version) as Selection | undefined;
+    if (!sel) return { ok: false, error: "invalid" };
     const outcome = priceSelection(sel, version.quantities as never, ctx);
     if (issueBlockers(outcome.problems, sel, canSeeCrewCost).length) return { ok: false, error: "notReady" };
   }
@@ -268,9 +273,12 @@ export async function setQuoteOptions(input: unknown): Promise<ActionResult> {
 
   const approvals: { kind: "quote_margin" | "quote_discount"; version: number; details: Record<string, unknown> }[] = [];
   if (options) {
-    const { data: rows } = await supabase.from("quote_versions").select("id, version, selection, client_view").eq("quote_id", q.id).in("version", options.map((o) => o.version));
+    const [{ data: rows }, facts] = await Promise.all([
+      supabase.from("quote_versions").select("id, version, client_view").eq("quote_id", q.id).in("version", options.map((o) => o.version)),
+      loadQuoteFacts(supabase, q.id, options.map((o) => o.version)),
+    ]);
     if ((rows ?? []).length !== options.length) return { ok: false, error: "invalid" };
-    const types = new Set((rows ?? []).map((r) => (r.selection as { options?: { projectType?: string } } | null)?.options?.projectType ?? "full"));
+    const types = new Set(facts.map((f) => f.projectType));
     if (types.size > 1) return { ok: false, error: "optionsMixedType" };
     const settings = await loadPricingSettings(session);
     const minMargin = n(settings?.min_margin_percent ?? 20);
@@ -425,4 +433,16 @@ export async function deleteQuote(input: unknown): Promise<ActionResult> {
   // no revalidatePath: it would re-render the deleted quote (404) in this response — the page
   // replaces itself with the client's page, which loads fresh (dynamic pages aren't cached)
   return { ok: true };
+}
+
+/**
+ * The pricing inputs of the versions being issued, to check them again with today's catalogue. They
+ * carry the margin and costs (costs.view): an issuer without costs.view gets them read by the server
+ * (the quote itself was found under his own access), never sent to his browser.
+ */
+async function issueSelections(session: SessionContext, supabase: Awaited<ReturnType<typeof createClient>>, quoteId: string, versions: number[]): Promise<Map<number, unknown>> {
+  if (can(session, "costs.view")) return loadQuoteSelections(supabase, quoteId, versions);
+  const { data, error } = await createAdminClient().from("quote_versions").select("version, selection").eq("organization_id", session.organization.id).eq("quote_id", quoteId).in("version", versions);
+  if (error) throw error;
+  return new Map((data ?? []).map((r) => [r.version, r.selection as unknown]));
 }
