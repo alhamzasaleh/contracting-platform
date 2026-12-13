@@ -50,6 +50,22 @@ beforeAll(async () => {
 });
 afterAll(closePool);
 
+describe("saving an items quote through save_quote_version (owner, Dec 2026: «لا يقبل يوجد خطا»)", () => {
+  it("takes the app's payload, where an items quote has no quantities (null)", async () => {
+    const r = await as({ userId: owner }, async (q) => {
+      const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service, service_id) values ($1,$2,'items',$3) returning id", [org, client, service])).rows[0].id;
+      const payload = {
+        version: { selection: { lines: [] }, quantities: null, client_view: JSON.parse(view()), pricing_method: "lump", estimated: false,
+                   discount: 0, subtotal: 7933, vat_percent: 15, vat: 1189.95, total: 9122.95, notes: null, problems: 0 },
+        costs: { cost: 5550, cost_with_contingency: 5550, margin_percent: 30, lines: [], purchase_list: [], marketer_id: null, commission_percent: 0 },
+      };
+      await asServer(q, "select * from public.save_quote_version($1,$2,$3::jsonb)", [owner, quote, JSON.stringify(payload)]);
+      return asServer<{ t: string }>(q, "select jsonb_typeof(quantities) as t from public.quote_versions where quote_id = $1", [quote]);
+    });
+    expect(r.rows).toEqual([{ t: "object" }]);
+  });
+});
+
 describe("the items of a service", () => {
   it("costs.view reads, catalogue.manage + costs.view write; never another organization's", async () => {
     await as({ userId: owner }, (q) => q("insert into public.service_items (organization_id, service_id, name, model, brand, unit, cost) values ($1,$2,'كاميرا 8 ميجا ملونة','DS-2CD2087G2','Hikvision','pcs',575)", [org, service]));

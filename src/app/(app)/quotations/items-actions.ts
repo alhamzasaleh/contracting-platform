@@ -92,7 +92,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
     p_quote: quoteId,
     p_payload: {
       version: {
-        selection: sel as unknown as Json, quantities: null, client_view: view as unknown as Json,
+        selection: sel as unknown as Json, quantities: {}, client_view: view as unknown as Json,
         pricing_method: "lump", estimated: false, discount: view.discount, subtotal: view.subtotal,
         vat_percent: view.vatPercent, vat: view.vat, total: view.total, notes: v.notes, problems: 0,
       },
