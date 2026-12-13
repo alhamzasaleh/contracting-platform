@@ -30,6 +30,7 @@ The owner must not be the one who finds bugs or disconnected pages. Before telli
    - **سارة** (agent `sara`): judges as a real user (a supervisor one-handed in the sun, a client opening the contract link from WhatsApp, an accountant); the identity file is the only reference for colours and fonts; no template look, no machine phrasing; contractors' own terms (المصنعية، المعاينة، الدفعة، المستخلص) in sound, consistent Arabic; realistic data; every note with a screenshot, a reason and a severity.
    - **منيرة** (agent `munira`, quality): permissions (the supervisor never sees prices, the client sees only his project) and the hard cases (cancellation, zero amounts, no warranty, VAT rounding, Arabic / English); her verdict is approve or reject with the reason; she never fixes — fixes go back to محمد.
    - **عبدالله**: reserve, no role yet.
+   - **Scope of reviews and one coding session (owner, 13 Dec 2026)**: the full سارة + منيرة round only for new screens and big features; a small fix needs its failing test and a check of the changed pages only. No side branches and no merges from other sessions: development requests arrive bundled through the Last Coat channel, and this one session is the only one that edits the code. Start every new session from `HANDOVER.md`.
 
 ---
 
