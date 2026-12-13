@@ -2085,7 +2085,8 @@
     "beforeVatBodyItems": "انسعّر قبل تسجيل الشركة في الضريبة. افتح البنود واحفظها من جديد عشان تنضاف الضريبة، ثم أصدر العرض. ولين ذاك يشوف العميل أن العرض قيد التحديث.",
     "beforeVatReprice": "سعّر نسخة بالضريبة",
     "beforeVatBadge": "بدون ضريبة",
-    "beforeVatRepriceItems": "افتح البنود"
+    "beforeVatRepriceItems": "افتح البنود",
+    "approvalManualLine": "سعر «{name}» {price} بدل {computed} وربحه {margin}% (الحد {min}%)"
   },
   "doc": {
     "title": "عرض سعر",
@@ -3407,7 +3408,9 @@
     "vatAmountInvalid": "اكتب المبلغ اللي انسترد (صفر إذا ما رجع شي).",
     "vatZeroConfirm": "المبلغ صفر: الربع ينقفل بدون أي استرداد. اضغط مرة ثانية للتأكيد.",
     "move_vat_refund": "ضريبة مشتريات مستردة",
-    "waitsForPayment": "تُسجَّل بعد الدفعة {n}"
+    "waitsForPayment": "تُسجَّل بعد الدفعة {n}",
+    "manualLineIs": "«{name}» {price} بدل {computed} وربحه {n}% (الحد {min}%)",
+    "ap_quote_margin_line": "سعر بند تحت الحد الأدنى"
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
@@ -5005,7 +5008,19 @@
     "svcInQuote": "في العرض: {text}",
     "svcCostPer": "التكلفة علينا (ر.س) لكل {unit}",
     "svcFlag_lumpQtyRead": "بند مقطوع انقرأ {qty} × {price} = {total}.",
-    "svcLumpTake": "اعتمد {total} مقطوع"
+    "svcLumpTake": "اعتمد {total} مقطوع",
+    "unitPriceToClient": "سعرك للوحدة",
+    "computedNow": "المحسوب {price}",
+    "backToComputed": "رجوع للسعر المحسوب",
+    "lineBelowMin": "ربح هذا البند {margin}% أقل من الحد الأدنى {min}%، يحتاج موافقة",
+    "lineBelowCost": "هذا السعر أقل من التكلفة، خسارة {loss}%، يحتاج موافقة",
+    "beforeVat": "قبل الضريبة",
+    "manualWas": "يدوي · المحسوب {price}",
+    "manualTag": "يدوي",
+    "lumpPriceToClient": "سعرك للبند",
+    "priceAuto": "تلقائي",
+    "priceBad": "اكتب سعراً أكبر من صفر أو امسحه",
+    "manualNeedsApproval": "{n, plural, one {بند بسعرك تحت الحد الأدنى، يحتاج موافقة} two {بندان بسعرك تحت الحد الأدنى، يحتاجان موافقة} few {# بنود بسعرك تحت الحد الأدنى، تحتاج موافقة} other {# بنداً بسعرك تحت الحد الأدنى، تحتاج موافقة}}"
   },
   "financeTabs": {
     "tabOverview": "التحصيل والأرباح",

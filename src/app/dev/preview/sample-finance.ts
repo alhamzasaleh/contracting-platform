@@ -60,6 +60,7 @@ export const SAMPLE_FINANCE: OwnerFinance = {
   approvals: [
     { id: "ap1", kind: "purchase_limit", entity: "purchase", entity_id: "x", details: { number: "PO-2026-003", total: 7245, pay_now_on: "2026-11-22", pay_now_from: "cash" }, created_at: "2026-11-22T10:00:00Z", link: "/purchases/detail" },
     { id: "ap2", kind: "quote_discount", entity: "quote", entity_id: "y", details: { number: "Q-2026-009", discountPercent: 7 }, created_at: "2026-11-22T12:00:00Z", link: null },
+    { id: "ap4", kind: "quote_margin", entity: "quote", entity_id: "w", details: { number: "Q-2026-011", margin: 25.4, minMargin: 20, lines: [{ name: "تركيب وبرمجة وتشغيل", price: 480, computed: 625, margin: 6.25 }] }, created_at: "2026-11-22T12:30:00Z", link: null },
     { id: "ap3", kind: "addendum", entity: "addendum", entity_id: "z", details: { number: "AD-2026-002", title: "دهان سقف الملحق", total: 1400 }, created_at: "2026-11-22T13:00:00Z", link: null },
   ],
   teamCost: { monthly: 28500, allocated: 16200, toDate: 21900, unabsorbed: 5700 },

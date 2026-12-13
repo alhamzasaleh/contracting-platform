@@ -1,4 +1,5 @@
 "use client";
+import { approvalManualLines } from "@/lib/items";
 import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import type { MarketerChoice } from "@/lib/data/marketers";
@@ -420,7 +421,14 @@ export function QuoteView({
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3">
               <p className="text-[14px]">
                 {a.kind === "quote_margin"
-                  ? t("approvalMargin", { margin: fmt.number(Number(a.details.margin ?? 0), 1), min: fmt.number(Number(a.details.minMargin ?? 0), 0) })
+                  ? [
+                      // the quote's own margin only when it is the one under the minimum
+                      ...(approvalManualLines(a.details).length && Number(a.details.margin ?? 0) >= Number(a.details.minMargin ?? 0)
+                        ? []
+                        : [t("approvalMargin", { margin: fmt.number(Number(a.details.margin ?? 0), 1), min: fmt.number(Number(a.details.minMargin ?? 0), 0) })]),
+                      // a price typed for one line (items quotes, owner Dec 2026)
+                      ...approvalManualLines(a.details).map((l) => t("approvalManualLine", { name: l.name, price: fmt.money(l.price), computed: fmt.money(l.computed), margin: fmt.number(l.margin, 1), min: fmt.number(Number(a.details.minMargin ?? 20), 0) })),
+                    ].join(" · ")
                   : t("approvalDiscount", { percent: fmt.number(Number(a.details.discountPercent ?? 0), 1), amount: fmt.money(Number(a.details.discount ?? 0)) })}
                 {a.status === "rejected" && <Badge tone="danger" className="ms-2">{t("rejected")}</Badge>}
               </p>

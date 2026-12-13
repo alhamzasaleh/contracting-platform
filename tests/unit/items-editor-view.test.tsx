@@ -70,3 +70,52 @@ describe("batch 10 (Sara): an issued quote's «إعادة إصدار» is outlin
     expect(draft.match(/<button[^>]*data-testid="issue-quote"[^>]*>/)?.[0] ?? "").toContain("bg-primary ");
   });
 });
+
+describe("a price typed for one line (owner, Dec 2026)", () => {
+  it("every line has «سعر الوحدة للعميل»; a typed one shows the computed price, a way back and its margin warning", () => {
+    const plain = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} />);
+    expect(plain).toContain('data-testid="items-line-manual"');
+    expect(plain).not.toContain('data-testid="items-line-reset"');
+    const init = SAMPLE_ITEMS_EDITOR.initial;
+    // far under cost → red warning, «رجوع للسعر المحسوب»
+    const typed = { ...init, lines: init.lines.map((l, i) => (i === 0 ? { ...l, price: 1 } : l)) };
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} initial={typed} />);
+    expect(html).toContain('data-testid="items-line-reset"');
+    expect(html).toContain("رجوع للسعر المحسوب");
+    expect(html).toContain("أقل من التكلفة");
+    expect(html).toContain("المحسوب");
+  });
+});
+
+describe("the owner's own price after saving (integration review)", () => {
+  it("the quote page names the typed line in its approval and the cost table marks it", async () => {
+    const { SAMPLE_ITEMS_QUOTE_MANUAL } = await import("@/app/dev/preview/sample-items");
+    const { SAMPLE_ORG } = await import("@/app/dev/preview/sample-quotes");
+    const html = render(<QuoteView detail={SAMPLE_ITEMS_QUOTE_MANUAL} org={SAMPLE_ORG} warrantyMonths={12} base="/dev/preview" />);
+    expect(html).toContain("تركيب وبرمجة وتشغيل»");
+    expect(html).toMatch(/سعر «تركيب وبرمجة وتشغيل»/);
+    // the quote's own margin is above the minimum: not said as the reason
+    expect(html).not.toContain("أقل من الحد الأدنى 20");
+    expect(html).toContain('data-testid="items-cost-manual"');
+  });
+});
+
+describe("Sara's notes on the owner's own price", () => {
+  it("a price under cost says «خسارة n%» without a minus sign, and the summary says it needs approval", () => {
+    const init = SAMPLE_ITEMS_EDITOR.initial;
+    const typed = { ...init, lines: init.lines.map((l, i) => (i === 0 ? { ...l, price: 1 } : l)) };
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} initial={typed} />);
+    expect(html).toMatch(/خسارة [\d.,]+%/);
+    expect(html).not.toMatch(/ربحه -|%-/);
+    expect(html).toContain('data-testid="items-manual-approval"');
+    expect(html).toContain('placeholder="تلقائي"');
+  });
+  it("the approval never says «بسعرك» to whoever decides it", async () => {
+    const { SAMPLE_ITEMS_QUOTE_MANUAL } = await import("@/app/dev/preview/sample-items");
+    const { SAMPLE_ORG } = await import("@/app/dev/preview/sample-quotes");
+    const html = render(<QuoteView detail={SAMPLE_ITEMS_QUOTE_MANUAL} org={SAMPLE_ORG} warrantyMonths={12} base="/dev/preview" />);
+    expect(html).not.toContain("بسعرك");
+    expect(html).toContain("(الحد 20%)");
+    expect(html).toContain('data-testid="items-cost-cards"');
+  });
+});

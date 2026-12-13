@@ -140,3 +140,20 @@ test("a materials quote with a few device lines keeps its review; the service op
   await expect(notice.getByTestId("quote-service-lines")).toContainText("DS-7608NXI-K1");
   await expect(dialog.getByTestId("quote-lines")).toBeVisible();
 });
+
+test("the owner types his own client price for one line, and goes back to the computed one (owner, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-editor");
+  const summary = page.getByTestId("items-summary");
+  const before = await summary.innerText();
+  const first = page.getByTestId("items-line-price").first();
+  await page.getByTestId("items-line-manual").first().fill("1");
+  await expect(first).toContainText("المحسوب");
+  await expect(page.getByTestId("items-line-low").first()).toContainText("أقل من التكلفة");
+  await expect.poll(() => summary.innerText()).not.toBe(before);
+  // the other lines keep their price
+  await expect(page.getByTestId("items-line-reset")).toHaveCount(1);
+  await page.getByTestId("items-line-reset").click();
+  await expect(page.getByTestId("items-line-manual").first()).toHaveValue("");
+  await expect(page.getByTestId("items-line-low")).toHaveCount(0);
+  await expect.poll(() => summary.innerText()).toBe(before);
+});

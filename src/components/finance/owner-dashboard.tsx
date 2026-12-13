@@ -1,4 +1,5 @@
 "use client";
+import { approvalManualLines } from "@/lib/items";
 import { AlertTriangle, ArrowUpLeft, Check, CheckCircle2, Clock, Pencil, TrendingDown, X } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
@@ -391,15 +392,21 @@ export function ApprovalsCard({ approvals, canDecide, decide, base }: { approval
       ) : (
         <ul className="grid gap-2">
           {f.approvals.map((a) => {
-            const d = a.details as { number?: string; total?: number; title?: string; margin?: number; discountPercent?: number; pay_now_from?: "bank" | "cash" };
+            const d = a.details as { number?: string; total?: number; title?: string; margin?: number; discountPercent?: number; pay_now_from?: "bank" | "cash"; minMargin?: number };
             return (
               <li key={a.id} className="grid gap-2 rounded-2xl bg-ink-2 p-3">
-                <p className="text-[14px] font-bold text-gypsum">{t(`ap_${a.kind}` as "ap_purchase_limit")}</p>
+                <p className="text-[14px] font-bold text-gypsum">
+                  {a.kind === "quote_margin" && approvalManualLines(d).length && typeof d.margin === "number" && typeof d.minMargin === "number" && d.margin >= d.minMargin
+                    ? t("ap_quote_margin_line")
+                    : t(`ap_${a.kind}` as "ap_purchase_limit")}
+                </p>
                 <p className="text-[12px] text-ink-muted">
                   {d.number && <DocNo>{d.number}</DocNo>}
                   {d.title && ` · ${d.title}`}
                   {typeof d.total === "number" && ` · ${fmt.money(d.total)}`}
-                  {a.kind === "quote_margin" && typeof d.margin === "number" && ` · ${t("marginIs", { n: fmt.number(d.margin, 1) })}`}
+                  {/* the quote's own margin unless it is above the minimum and a typed line is the reason (owner, Dec 2026) */}
+                  {a.kind === "quote_margin" && typeof d.margin === "number" && !(approvalManualLines(d).length && typeof d.minMargin === "number" && d.margin >= d.minMargin) && ` · ${t("marginIs", { n: fmt.number(d.margin, 1) })}`}
+                  {a.kind === "quote_margin" && approvalManualLines(d).map((l) => ` · ${t("manualLineIs", { name: l.name, price: fmt.money(l.price), computed: fmt.money(l.computed), n: fmt.number(l.margin, 1), min: fmt.number(Number(d.minMargin ?? 20), 0) })}`).join("")}
                   {a.kind === "quote_discount" && typeof d.discountPercent === "number" && ` · ${t("discountIs", { n: fmt.number(d.discountPercent, 1) })}`}
                   {a.kind === "purchase_limit" && d.pay_now_from && ` · ${t(d.pay_now_from === "cash" ? "paidOnApprovalCash" : "paidOnApprovalBank")}`}
                 </p>
