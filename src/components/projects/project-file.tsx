@@ -113,6 +113,7 @@ export function ProjectFile({
     addendumWithClient: (d?.addenda ?? []).some((a) => a.status === "sent" && !a.before_vat),
     addendumToDecide: (d?.addenda ?? []).filter((a) => a.status === "pending_approval" && a.approval_id && !a.before_vat).length,
     addendumToSend: (d?.addenda ?? []).filter((a) => a.status === "approved" && !a.before_vat).length,
+    addendumBeforeVat: (d?.addenda ?? []).filter((a) => a.before_vat).length,
     sheetDraft: (p?.measure?.sheets ?? []).filter((m) => m.status === "draft").length,
   };
   const tabs = fileTabs(state);
@@ -180,7 +181,7 @@ export function ProjectFile({
       case "request": return money ? t("ctx_amount", { amount: fmt.money(leftOf((d?.payments ?? []).filter((x) => x.requestable))) }) : null;
       case "transfer": return money ? t("ctx_amount", { amount: fmt.money((d?.transferProofs ?? []).filter((x) => x.status === "pending").reduce((s, x) => s + x.amount, 0)) }) : null;
       case "awaitAddendum": {
-        const a = (d?.addenda ?? []).filter((x) => x.status === "sent");
+        const a = (d?.addenda ?? []).filter((x) => x.status === "sent" && !x.before_vat);
         return a.length ? [a.map((x) => ltr(x.number)).join(sep), money ? fmt.money(a.reduce((s, x) => s + x.total, 0)) : null].filter(Boolean).join(" · ") : null;
       }
       case "awaitSheet": return (p?.measure?.sheets ?? []).filter((m) => m.status === "sent").map((m) => ltr(m.number)).join(sep) || null;

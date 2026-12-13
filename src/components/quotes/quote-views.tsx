@@ -309,7 +309,7 @@ export function QuoteView({
           {detail.canManage && !detail.contract && quote.status !== "accepted" && (
             <Button asChild size="sm" className="justify-self-start">
               <Link href={`${base}/quotations/${quote.number}/edit`} data-testid="before-vat-reprice">
-                <Pencil /> {t("beforeVatReprice")}
+                <Pencil /> {t(items ? "beforeVatRepriceItems" : "beforeVatReprice")}
               </Link>
             </Button>
           )}
@@ -609,7 +609,7 @@ function QuoteClientPage({
       <p className="flex items-center gap-2 text-[15px] font-bold">
         <Link2 className="size-5" /> {t("clientPageTitle")}
       </p>
-      <p className="text-[13px] text-muted-foreground">{detail.quote.service === "items" ? t("sendToClientHintItems") : t("sendToClientHint")}</p>
+      {!detail.beforeVat && <p className="text-[13px] text-muted-foreground">{detail.quote.service === "items" ? t("sendToClientHintItems") : t("sendToClientHint")}</p>}
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
       {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
       {!issued && !answered && !detail.beforeVat && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}

@@ -20,11 +20,12 @@ export async function acceptedBeforeVat(supabase: unknown, vatSince: string | nu
 }
 
 /**
- * Additional works priced without VAT once the company is registered (Dec 2026, the database's addenda_before_vat):
- * not sent nor accepted any more — nothing to approve, send or remind of; cancel and make a new one with VAT.
+ * Additional works priced without VAT once the company is registered — the database's addenda_before_vat
+ * (vat_percent 0, an amount): never sent nor accepted any more. A draft is fixed by saving it again
+ * (the server prices it at today's VAT); otherwise cancel it and make a new one (Dec 2026).
  */
-export function addendumBeforeVat(registered: boolean, a: { status: string; vat: number | string | null; amount: number | string | null }): boolean {
+export function addendumBeforeVat(registered: boolean, a: { status: string; vat_percent?: number | string | null; amount: number | string | null }): boolean {
   if (!registered) return false;
   if (a.status === "accepted" || a.status === "cancelled" || a.status === "rejected") return false;
-  return Number(a.vat ?? 0) === 0 && Number(a.amount ?? 0) > 0;
+  return Number(a.vat_percent ?? 0) === 0 && Number(a.amount ?? 0) > 0;
 }

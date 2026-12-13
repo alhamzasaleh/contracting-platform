@@ -119,7 +119,7 @@ export function AddendaSection({ detail, actions, recordProof, base = "", payInL
                   </IconButton>
                 )}
                 {a.before_vat && (
-                  <p className="basis-full text-[13px] text-warning" data-testid="addendum-before-vat">{t("beforeVat")}</p>
+                  <p className="basis-full text-[13px] text-warning" data-testid="addendum-before-vat">{t(a.status === "draft" ? "beforeVatDraft" : "beforeVat")}</p>
                 )}
                 {a.status === "pending_approval" && detail.canDecide && a.approval_id && !a.before_vat && actions && (
                   <>

@@ -147,6 +147,8 @@ describe("registering for VAT", () => {
   it("his projects list knows it is being updated (review, Dec 2026)", async () => {
     const r = await svc<{ v: { projects: { number: string; before_vat: boolean }[] } }>("select public.portal_view($1,$2) as v", [open.number, tok("a")]);
     expect(r.rows[0].v.projects.find((p) => p.number === open.number)).toMatchObject({ before_vat: true });
+    // every row says it: anything else on his list reads false, never missing
+    for (const p of r.rows[0].v.projects) expect(typeof p.before_vat).toBe("boolean");
   });
 
   it("the client opening it tells whoever prices it, once; a view-only link tells nobody", async () => {

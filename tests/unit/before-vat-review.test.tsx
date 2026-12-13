@@ -17,12 +17,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() 
 /** Integration review of «registering for VAT» (Dec 2026): what a 0 % offer / addendum still asked for. */
 describe("before VAT — review fixes", () => {
   it("#1 an addendum priced without VAT once registered (the database's addenda_before_vat)", () => {
-    expect(addendumBeforeVat(true, { status: "approved", vat: 0, amount: 1400 })).toBe(true);
-    expect(addendumBeforeVat(true, { status: "sent", vat: "0.00", amount: "900" })).toBe(true);
-    expect(addendumBeforeVat(false, { status: "sent", vat: 0, amount: 900 })).toBe(false);
-    expect(addendumBeforeVat(true, { status: "sent", vat: 135, amount: 900 })).toBe(false);
-    expect(addendumBeforeVat(true, { status: "accepted", vat: 0, amount: 900 })).toBe(false);
-    expect(addendumBeforeVat(true, { status: "cancelled", vat: 0, amount: 900 })).toBe(false);
+    expect(addendumBeforeVat(true, { status: "approved", vat_percent: 0, amount: 1400 })).toBe(true);
+    expect(addendumBeforeVat(true, { status: "sent", vat_percent: "0.00", amount: "900" })).toBe(true);
+    expect(addendumBeforeVat(false, { status: "sent", vat_percent: 0, amount: 900 })).toBe(false);
+    expect(addendumBeforeVat(true, { status: "sent", vat_percent: 15, amount: 900 })).toBe(false);
+    expect(addendumBeforeVat(true, { status: "accepted", vat_percent: 0, amount: 900 })).toBe(false);
+    expect(addendumBeforeVat(true, { status: "cancelled", vat_percent: 0, amount: 900 })).toBe(false);
+    // the database's rule is the rate, not the rounded amount: 0.03 at 15 % is with VAT
+    expect(addendumBeforeVat(true, { status: "approved", vat_percent: 15, amount: 0.03 })).toBe(false);
   });
 
   it("#1 the project file asks for nothing on it but offers cancelling", () => {
@@ -34,19 +36,24 @@ describe("before VAT — review fixes", () => {
     const d = { ...SAMPLE_CONTRACT_ACCEPTED, addenda };
     const now = render(<ProjectFile today="2026-11-30" contract={contractSide(d)} />);
     for (const k of ["addendumDecide", "addendumSend", "awaitAddendum"]) expect(now).not.toContain(`data-testid="need-${k}"`);
+    // one item points to them instead (approved from the home card, they'd be stuck otherwise)
+    expect(now).toContain('data-testid="need-addendumBeforeVat"');
     const pay = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide(d)} />);
     expect(pay).toContain('data-testid="addendum-before-vat"');
     expect(pay).not.toContain(`>${ar.addenda.approve}<`);
     expect(pay).not.toContain(ar.addenda.send);
     // the ready WhatsApp «additional works waiting for you» isn't offered for it
     expect(pay).not.toContain("AD-2026-004 · ");
+    // a draft is fixed by saving it again
+    const draft = render(<ProjectFile today="2026-11-30" tab="payments" contract={contractSide({ ...SAMPLE_CONTRACT_ACCEPTED, addenda: [{ ...addenda[0], status: "draft" as const, approval_id: null }] })} />);
+    expect(draft).toContain(ar.addenda.beforeVatDraft);
   });
 
   it("#1 the client page's line doesn't ask him to answer it", () => {
     const base = { status: "accepted", accepted: true, readOnly: false, start_date: "2026-11-01", today: "2026-11-30", stages: [], measurements: [], bankDue: [], maintenance: [] };
-    expect(portalNow({ ...base, addenda: [{ status: "sent", vat: 0, amount: 900 }] }).key).toBe("addendum");
-    expect(portalNow({ ...base, registered: true, addenda: [{ status: "sent", vat: 0, amount: 900 }] }).key).not.toBe("addendum");
-    expect(portalNow({ ...base, registered: true, addenda: [{ status: "sent", vat: 135, amount: 900 }] }).key).toBe("addendum");
+    expect(portalNow({ ...base, addenda: [{ status: "sent", vat_percent: 0, amount: 900 }] }).key).toBe("addendum");
+    expect(portalNow({ ...base, registered: true, addenda: [{ status: "sent", vat_percent: 0, amount: 900 }] }).key).not.toBe("addendum");
+    expect(portalNow({ ...base, registered: true, addenda: [{ status: "sent", vat_percent: 15, amount: 900 }] }).key).toBe("addendum");
   });
 
   it("#2 #5 the quote page: no «create the contract» step, but the link can still be stopped", () => {

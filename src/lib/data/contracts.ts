@@ -255,6 +255,7 @@ export type AddendumView = {
   id: string; number: string; title: string; description: string; amount: number; vat: number; total: number; extra_days: number;
   status: AddendumStatus; payment_status: "pending" | "requested" | "paid"; accepted_at: string | null; accepted_name: string | null;
   approval_id: string | null; created_at: string;
+  vat_percent?: number;
   /** received so far (recorded only through record_addendum_payment) */
   paid_amount?: number;
   /** payment requested on acceptance 7+ days ago: days since then */
@@ -282,7 +283,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   // everything below depends only on the contract row: one parallel round (chained where one query needs another's answer)
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
   const verP = Promise.resolve(supabase.from("quote_versions").select("version, created_at, client_view, notes, vat_percent").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle());
-  const addendaP = Promise.resolve(supabase.from("addenda").select("id, number, title, description, amount, vat, total, extra_days, status, payment_status, accepted_at, accepted_name, created_at, paid_amount").eq("contract_id", c.id).order("created_at"));
+  const addendaP = Promise.resolve(supabase.from("addenda").select("id, number, title, description, amount, vat_percent, vat, total, extra_days, status, payment_status, accepted_at, accepted_name, created_at, paid_amount").eq("contract_id", c.id).order("created_at"));
   const [
     { data: client }, { data: q }, { data: ver }, { data: payments }, { data: links },
     { data: addenda }, settings, { data: receipts }, { data: tpl }, { data: requestableRows },
@@ -394,7 +395,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     canSeePurchases: can(session, "purchases.view"),
     canViewProject: can(session, "projects.view"),
     addenda: (addenda ?? []).map((a) => ({
-      ...a, amount: n(a.amount), vat: n(a.vat), total: n(a.total), paid_amount: n(a.paid_amount), approval_id: (approvals ?? []).find((x) => x.entity_id === a.id)?.id ?? null,
+      ...a, amount: n(a.amount), vat_percent: n(a.vat_percent), vat: n(a.vat), total: n(a.total), paid_amount: n(a.paid_amount), approval_id: (approvals ?? []).find((x) => x.entity_id === a.id)?.id ?? null,
       before_vat: addendumBeforeVat(!!session.organization.vat_number, a),
       late_days: a.status === "accepted" && a.payment_status === "requested" ? lateDays(a.accepted_at, today) : null,
       cost: (() => {

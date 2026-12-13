@@ -2081,7 +2081,8 @@
     "beforeVatContract": "This contract was made from a version priced without VAT before the registration, and the client can't sign it. Cancel it, price a new version of the quote and make a new contract from it.",
     "beforeVatBodyItems": "It was priced before the company registered for VAT. Open the items and save them again so VAT is added, then issue the quote. Until then the client sees that the offer is being updated.",
     "beforeVatReprice": "Price a version with VAT",
-    "beforeVatBadge": "No VAT"
+    "beforeVatBadge": "No VAT",
+    "beforeVatRepriceItems": "Open the items"
   },
   "doc": {
     "title": "Quotation",
@@ -3093,7 +3094,8 @@
     "daysUnit": "days",
     "submitHint": "As the owner it's approved straight away; otherwise it goes to the owner.",
     "receivedSoFar": "received so far {amount}",
-    "beforeVat": "Priced without VAT before the company registered, so it can't go to the client. Cancel it and make a new one with VAT."
+    "beforeVat": "Priced without VAT before the company registered, so it can't go to the client. Cancel it and make a new one with VAT.",
+    "beforeVatDraft": "Priced without VAT before the company registered. Edit and save it so VAT is added."
   },
   "subs": {
     "reviewAddendum": "Addendum {number} accepted — review quantity and rate",
@@ -4874,7 +4876,8 @@
     "moreForPayment": "Payment options",
     "flow_handed": "Handed over on {date}",
     "scheduleView": "Schedule",
-    "lateBy": "{n, plural, one {# day late} other {# days late}}"
+    "lateBy": "{n, plural, one {# day late} other {# days late}}",
+    "need_addendumBeforeVat": "{count, plural, one {An additional work without VAT needs editing or cancelling} other {# additional works without VAT need editing or cancelling}}"
   },
   "items": {
     "qty": "Qty",

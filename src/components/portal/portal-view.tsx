@@ -668,9 +668,12 @@ function Addenda({ list, clientName, number, token, onAccept, registered }: { li
           <p className="text-[13px] text-muted-foreground">
             {a.vat > 0 ? t("addendumVat", { amount: fmt.money(a.amount), vat: fmt.money(a.vat) }) : t("addendumNoVat")} · {t("addendumDays", { n: a.extra_days })}
           </p>
+{/* priced without VAT before the registration: its old document isn't offered (review, Dec 2026) */}
+          {!addendumBeforeVat(!!registered, a) && (
           <Link href={`/p/${encodeURIComponent(number)}/${token}/addendum/${a.number}`} target="_blank" className="inline-flex min-h-11 items-center justify-self-start text-[14px] font-bold text-primary hover:underline print:hidden">
             {t("addendumDocument")}
           </Link>
+          )}
           {a.status === "accepted" ? (
             <p className="text-[12px] text-success">{t("addendumAccepted", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at!) })}</p>
           ) : readOnly ? null : addendumBeforeVat(!!registered, a) ? (

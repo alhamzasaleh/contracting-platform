@@ -4,6 +4,7 @@ import { BrandStyle } from "@/components/brand-style";
 import { AddendumDocument, type AddendumDoc } from "@/components/contracts/addendum-document";
 import { PrintButton } from "@/components/quotes/print-button";
 import { loadPortal } from "@/lib/portal";
+import { addendumBeforeVat } from "@/lib/quotes/before-vat";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -16,6 +17,9 @@ export default async function PortalAddendumPage({ params }: { params: Promise<{
   if (!/^AD-\d{4}-\d{3,6}$/.test(adNumber)) notFound();
   const { data, logoUrl } = await loadPortal(n, token);
   if (!data) notFound();
+  // priced without VAT before the company registered: the old document isn't one any more (review, Dec 2026)
+  const listed = (data.addenda ?? []).find((x) => x.number === adNumber);
+  if (listed && addendumBeforeVat(!!data.org.vat_number, listed)) notFound();
   const { data: raw, error } = await createAdminClient().rpc("portal_addendum_doc", { p_number: n, p_token: token, p_addendum: adNumber });
   // a failed read is the error page (try again), never «not found»; the code only — never the token
   if (error) throw new Error(`portal_addendum_doc failed: ${error.code}`);
