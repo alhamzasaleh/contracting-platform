@@ -23,7 +23,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
     <main className="min-h-dvh bg-background pb-10">
       <PortalHero org={org} logoUrl={logoUrl} clientName={data.subcontractor.name} intro={t("intro")} number={data.subcontractor.number} />
       <div className="relative z-10 mx-auto -mt-6 grid max-w-[880px] gap-4 px-4 [&>*]:min-w-0">
-        <section className="grid grid-cols-2 gap-3 rounded-3xl border border-border bg-surface p-5 shadow-sm sm:grid-cols-4">
+        <section className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 rounded-3xl border border-border bg-surface p-5 shadow-sm">
           <Stat label={t("projects")} value={fmt.number(data.agreements.length)} />
           <Stat label={ts("earned")} value={fmt.money(tot.earned)} />
           <Stat label={ts("paid")} value={fmt.money(tot.paid)} />
@@ -116,7 +116,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
     // the amount stays on one line and shrinks with its box (a large phone font, owner Dec 2026)
     <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5">
       <span className="text-[12px] text-muted-foreground">{label}</span>
-      <span className={cn("font-latin whitespace-nowrap tabular-nums", strong ? "text-[max(12px,min(16px,12cqi))] font-extrabold" : "text-[max(12px,min(15px,11cqi))] font-bold")}>{value}</span>
+      <span className={cn("font-latin whitespace-nowrap tabular-nums", strong ? "text-[max(1rem,min(16px,12cqi))] font-extrabold" : "text-[max(1rem,min(15px,11cqi))] font-bold")}>{value}</span>
     </div>
   );
 }

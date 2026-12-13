@@ -451,6 +451,26 @@ export function largeFontIssues(): string[] {
     }
   }
 
+  // 1b. table cells side by side: their text never touches (Sara, Dec 2026: «أسقف180.00186.00» read as one number)
+  for (const row of document.querySelectorAll("tr")) {
+    if (!visible(row) || row.closest("details:not([open]), [aria-hidden=true]")) continue;
+    const texts = [...row.children]
+      .filter((c) => visible(c) && (c as HTMLElement).innerText.trim())
+      .map((c) => {
+        const range = document.createRange();
+        range.selectNodeContents(c);
+        const rs = [...range.getClientRects()].filter((r) => r.width > 0.5);
+        return rs.length ? { c, left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)), top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)) } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x)
+      .sort((x, y) => x.left - y.left);
+    for (let i = 1; i < texts.length; i++) {
+      const a = texts[i - 1], b = texts[i];
+      const sameLine = a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      if (sameLine && b.left - a.right < 4) out.push(`table cells touch: «${name(a.c)}» | «${name(b.c)}»`);
+    }
+  }
+
   // 2. amounts on one line
   // an amount as the formatter writes it: sign, isolates (U+2066 / U+2069), marks (U+200E / U+200F), joiners (U+2060)
   const MONEY =

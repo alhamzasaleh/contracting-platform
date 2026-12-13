@@ -228,7 +228,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
     // the amount stays on one line and shrinks with its box (a large phone font, owner Dec 2026)
     <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={strong ? "font-latin text-[max(13px,min(16px,12cqi))] font-extrabold whitespace-nowrap tabular-nums text-primary" : "font-latin text-[max(13px,min(15px,11cqi))] font-bold whitespace-nowrap tabular-nums"}>{value}</p>
+      <p className={strong ? "font-latin text-[max(1rem,min(16px,12cqi))] font-extrabold whitespace-nowrap tabular-nums text-primary" : "font-latin text-[max(1rem,min(15px,11cqi))] font-bold whitespace-nowrap tabular-nums"}>{value}</p>
     </div>
   );
 }

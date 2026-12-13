@@ -53,9 +53,9 @@ export function Segmented<T extends string>({
                 transition={{ type: "spring", bounce: 0.18, duration: 0.45 }}
               />
             )}
-            <span className="relative flex items-center gap-2">
+            <span className="relative flex min-w-0 items-center gap-2">
               {o.icon}
-              {o.label}
+              <span className="min-w-0">{o.label}</span>
             </span>
           </button>
         );

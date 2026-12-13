@@ -502,7 +502,7 @@ export function ClientDetailView({
                 {(["billed", "received", "outstanding"] as const).map((k) => (
                   <div key={k} className="@container rounded-2xl border border-border bg-surface p-3">
                     <p className="text-[12px] text-muted-foreground">{t(`bal_${k}`)}</p>
-                    <p className={`mt-1 font-latin text-[max(13px,min(11cqi,1rem))] font-extrabold tabular-nums whitespace-nowrap ${k === "outstanding" && detail.balance!.outstanding > 0 ? "text-warning-foreground" : ""}`}>{fmt.money(detail.balance![k])}</p>
+                    <p className={`mt-1 font-latin text-[max(1rem,min(11cqi,1rem))] font-extrabold tabular-nums whitespace-nowrap ${k === "outstanding" && detail.balance!.outstanding > 0 ? "text-warning-foreground" : ""}`}>{fmt.money(detail.balance![k])}</p>
                   </div>
                 ))}
               </div>

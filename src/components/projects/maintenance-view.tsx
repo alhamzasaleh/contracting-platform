@@ -60,7 +60,7 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
         {data.canSeeCost && (
           <div className="@container col-span-2 flex flex-col rounded-3xl border border-border bg-surface p-4 lg:col-span-1">
             <p className="text-[13px] text-muted-foreground">{t("kCost", { year })}</p>
-            <p className="mt-auto pt-1 text-[max(13px,min(10cqi,1.375rem))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(cost)}</p>
+            <p className="mt-auto pt-1 text-[max(1rem,min(10cqi,1.375rem))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(cost)}</p>
           </div>
         )}
       </div>

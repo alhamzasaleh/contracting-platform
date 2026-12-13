@@ -48,17 +48,42 @@ export function MeasurementTable({ m }: { m: Pick<Measurement, "lines" | "diff_s
   const signed = (v: number, money = false) => (money ? fmt.signedMoney(v) : fmt.signedNumber(v, 2));
   return (
     <div className="grid gap-2">
-      {/* a narrow box (phone dialog) keeps four columns: the item, agreed, actual and the value (Sara, Dec 2026);
-          on paper it sits inside the page (no negative margin) */}
-      <div className="@container -mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
-        <table className="w-full text-[13px] @[30rem]:min-w-[480px] print:min-w-0">
+      {/* a narrow box (phone, large font): one block per item, agreed / actual / value stacked, never a table that
+          scrolls sideways (Sara, Dec 2026: the agreed and the actual figures read as one number) */}
+      <div className="@container">
+        <ul className="grid gap-2 @[24rem]:hidden print:hidden" data-testid="measure-stacked">
+          {m.lines.map((l) => (
+            <li key={l.work_type} className="grid gap-1 rounded-xl border border-border/70 px-3 py-2 text-[13px]">
+              <p className="font-bold">{name(l.work_type)}</p>
+              <dl className="grid gap-0.5">
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <dt className="text-muted-foreground">{t("agreed")}</dt>
+                  <dd className="font-latin tabular-nums">{fmt.number(l.agreed_area, 2)}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <dt className="text-muted-foreground">{t("measured")}</dt>
+                  <dd className="font-latin font-bold tabular-nums">{fmt.number(l.measured_area, 2)}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <dt className="text-muted-foreground">{t("diffArea")}</dt>
+                  <dd className={cn("font-latin tabular-nums", l.diff_amount < 0 && "text-danger")}>{signed(l.diff_area)}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <dt className="text-muted-foreground">{t("diffAmount")}</dt>
+                  <dd className="font-latin tabular-nums">{signed(l.diff_amount, true)}</dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full text-[13px] @[24rem]:table print:table [&_td]:px-2 [&_td:first-child]:ps-0 [&_td:last-child]:pe-0 [&_th]:px-2 [&_th:first-child]:ps-0 [&_th:last-child]:pe-0">
           <thead className="text-muted-foreground">
             <tr className="border-b border-border text-start">
               <th className="py-1.5 text-start font-normal">{t("workType")}</th>
               <th className="py-1.5 text-end font-normal">{t("agreed")}</th>
               <th className="py-1.5 text-end font-normal">{t("measured")}</th>
-              <th className="hidden py-1.5 text-end font-normal @[30rem]:table-cell print:table-cell">{t("diffArea")}</th>
-              <th className="hidden py-1.5 text-end font-normal @[30rem]:table-cell print:table-cell">{t("pricePerM2")}</th>
+              <th className="hidden py-1.5 text-end font-normal @[34rem]:table-cell print:table-cell">{t("diffArea")}</th>
+              <th className="hidden py-1.5 text-end font-normal @[34rem]:table-cell print:table-cell">{t("pricePerM2")}</th>
               <th className="py-1.5 text-end font-normal">{t("diffAmount")}</th>
             </tr>
           </thead>
@@ -69,9 +94,9 @@ export function MeasurementTable({ m }: { m: Pick<Measurement, "lines" | "diff_s
                 <td className="py-1.5 text-end">{fmt.number(l.agreed_area, 2)}</td>
                 <td className="py-1.5 text-end font-bold">{fmt.number(l.measured_area, 2)}</td>
                 {/* red only when it costs the client less (sheets signed before Dec 2026); fewer m² now cost nothing */}
-                <td className={cn("hidden py-1.5 text-end @[30rem]:table-cell print:table-cell", l.diff_amount < 0 && "text-danger")}>{signed(l.diff_area)}</td>
-                <td className="hidden py-1.5 text-end @[30rem]:table-cell print:table-cell">{fmt.money(l.price_per_m2)}</td>
-                <td className="py-1.5 text-end">{signed(l.diff_amount, true)}</td>
+                <td className={cn("hidden py-1.5 text-end @[34rem]:table-cell print:table-cell", l.diff_amount < 0 && "text-danger")}>{signed(l.diff_area)}</td>
+                <td className="hidden py-1.5 text-end @[34rem]:table-cell print:table-cell">{fmt.money(l.price_per_m2)}</td>
+                <td className="py-1.5 text-end whitespace-nowrap">{signed(l.diff_amount, true)}</td>
               </tr>
             ))}
           </tbody>

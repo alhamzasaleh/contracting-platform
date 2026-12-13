@@ -69,7 +69,7 @@ function Kpi({ label, value, strong }: { label: string; value: string; strong?: 
   return (
     <div className="@container flex min-w-0 flex-col rounded-3xl border border-border bg-surface p-4">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn("mt-auto font-latin text-[max(13px,min(18px,12cqi))] font-extrabold whitespace-nowrap tabular-nums", strong && "text-primary")}>{value}</p>
+      <p className={cn("mt-auto font-latin text-[max(1rem,min(18px,12cqi))] font-extrabold whitespace-nowrap tabular-nums", strong && "text-primary")}>{value}</p>
     </div>
   );
 }
@@ -203,7 +203,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
   return (
     <div className="@container min-w-0">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn("font-latin tabular-nums whitespace-nowrap", strong ? "text-[max(13px,min(11cqi,15px))] font-extrabold" : "text-[max(13px,min(11cqi,14px))] font-bold")}>{value}</p>
+      <p className={cn("font-latin tabular-nums whitespace-nowrap", strong ? "text-[max(1rem,min(11cqi,15px))] font-extrabold" : "text-[max(1rem,min(11cqi,14px))] font-bold")}>{value}</p>
     </div>
   );
 }

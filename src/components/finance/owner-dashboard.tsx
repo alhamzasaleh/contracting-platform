@@ -39,7 +39,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
   // the amount stays on one line (owner, Dec 2026: with a large phone font it broke and the four numbers stood at
   // different heights): its size follows the card's width (cqi), never the font setting, capped at 28px
   const kpiCard = "row-span-3 grid grid-rows-subgrid gap-y-0 rounded-2xl p-4 sm:p-5";
-  const kpiNumber = "num whitespace-nowrap text-[max(16px,min(12cqi,28px))] leading-tight font-extrabold tabular-nums";
+  const kpiNumber = "num whitespace-nowrap text-[max(1rem,min(12cqi,28px))] leading-tight font-extrabold tabular-nums";
   return (
     <>
       {/* two cards a row while each has room for its figure at a readable size; one a row on a narrow (zoomed) phone */}

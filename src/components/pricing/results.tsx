@@ -127,15 +127,16 @@ export function LinesTable({
               {list.map((l) => {
                 const isOpen = open === l.key;
                 return (
-                  <li key={l.key}>
+                  <li key={l.key} className="@container">
+                    {/* a narrow line: the name wraps and the amount goes under it, never a cut name (Sara, Dec 2026) */}
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpen(isOpen ? null : l.key)}
-                      className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-5 py-3 text-start hover:bg-surface-sunken/40"
+                      className="grid w-full grid-cols-1 items-center gap-x-3 gap-y-1 px-5 py-3 text-start hover:bg-surface-sunken/40 @min-[24rem]:grid-cols-[1fr_auto]"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-medium">
+                        <span className="block text-[14px] font-medium @min-[24rem]:line-clamp-2">
                           {l.label.replaceAll(" — ", " · ")}
                         </span>
                         <span className="block text-[12px] text-muted-foreground">
