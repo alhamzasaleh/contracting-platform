@@ -3363,7 +3363,7 @@
     "proofChange": "تغيير الملف",
     "proofRemove": "إزالة",
     "rewardsTitle": "مكافآت شركاء النجاح المستحقة",
-    "rewardsDue": "{n, plural, =0 {ما فيه مستحق الآن} one {مكافأة واحدة} two {مكافأتين} few {# مكافآت} other {# مكافأة}} · متوقعة لاحقاً {expected}",
+    "rewardsDue": "{n, plural, =0 {ما فيه مستحق الحين} one {مكافأة واحدة} two {مكافأتين} few {# مكافآت} other {# مكافأة}} · متوقعة لاحقاً {expected}",
     "out_reward": "مكافآت شركاء النجاح",
     "out_refund": "مبالغ مستحقة للعملاء (تسوية الأمتار)",
     "vatQuarter": "الربع {q}، {y}",

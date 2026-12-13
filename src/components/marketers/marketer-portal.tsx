@@ -172,8 +172,8 @@ function Reward({ reward, voucherHref }: { reward: RewardView; voucherHref: (n: 
               ? [t("r_due"), t("r_dueNote"), "text-primary"]
               : [t("r_confirmed"), t("r_confirmedNote"), ""];
   return (
-    <div className="mt-3 grid gap-2 border-t border-dashed border-border pt-2.5" data-testid="partner-reward">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 text-[13px]">
+    <div className="@container mt-3 grid gap-2 border-t border-dashed border-border pt-2.5" data-testid="partner-reward">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[13px] @min-[18rem]:grid-cols-[auto_minmax(0,1fr)]">
         <div className="min-w-0">
           <span className="block text-[12.5px] text-muted-foreground">{t(reward.kind === "contract" ? "rewardContract" : "rewardExpected")}</span>
           <b className="font-latin text-[15px] whitespace-nowrap text-primary tabular-nums">{amount}</b>
