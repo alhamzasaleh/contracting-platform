@@ -17,6 +17,8 @@ Tables are often misaligned: the code / model column may be shifted by a row aga
 Write each name as a short, clear Arabic description of the item (e.g. «كاميرا شبكية 8 ميجا ملونة», «جهاز تسجيل شبكي 8 قنوات», «هارد ديسك 2 تيرا للمراقبة», «كابينة جدارية 9U», «أعمال التركيب والبرمجة»), keeping technical terms (IP, PoE, MP, TB, U).
 brand: only when printed on the line or certain from the model. unit: lump for work priced as one amount.
 material: true for a building / finishing material that is not part of such a system (gypsum board, paint, screws, tiles, cement…); false for devices, their cables and accessories, and installation work.
+The issuer: supplier_name, supplier_vat and supplier_cr are the company that ISSUED the quote (its letterhead, stamp, footer). The quote is addressed to a contractor whose own name, VAT number and registration may also be printed (in a «to / client / العميل / السادة» box): never give the customer's numbers as the issuer's.
+payment_terms: only terms printed on the quote (e.g. «50% دفعة مقدمة، 40% عند التوريد، 10% بعد التسليم»), each with its share and when it is paid; an empty list when none are printed. Never infer terms.
 prices_include_vat: "no" when the document adds VAT below the total (subtotal + VAT = total), "yes" when the line prices already include it, else "unknown".
 When a value is missing or unreadable use -1 for numbers and an empty string for text.`;
 

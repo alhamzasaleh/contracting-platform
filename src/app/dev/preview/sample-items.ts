@@ -14,7 +14,7 @@ import { SAMPLE_QUOTE } from "./sample-quotes";
 export const SAMPLE_ITEMS_SERVICE = { id: "00000000-0000-4000-8000-0000000000a1", code: "cctv-k3x1", name: "كاميرات وأنظمة أمنية", nameEn: "CCTV & security", days: 3, warrantyMonths: 12, subcontractor: { id: "sub1", name: "عدسة رؤيا الأمنية", vat: true } };
 
 export const SAMPLE_SERVICE_ITEMS: CatalogueItem[] = [
-  { id: "i1", name: "جهاز تسجيل 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", cost: 650, active: true },
+  { id: "i1", name: "جهاز تسجيل 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", cost: 650, active: true, costFrom: "عدسة رؤيا الأمنية", costOn: "2026-12-09" },
   { id: "i2", name: "كاميرا 8 ميجا ملونة ليلاً", model: "DS-2CD2087G2-LU", brand: "Hikvision", unit: "pcs", cost: 575, active: true },
   { id: "i3", name: "هارديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD Purple", unit: "pcs", cost: 450, active: true },
   { id: "i4", name: "كبينة جدارية 9U", model: null, brand: null, unit: "pcs", cost: 550, active: true },
@@ -43,6 +43,20 @@ export const SAMPLE_ITEMS_EDITOR: ItemsEditorData = {
   initial: SAMPLE_ITEMS_SELECTION,
   discount: 0, notes: null, minMargin: 20, ownerSaves: true, vatPercent: 0, vatRates: { costVatPercent: 0, subVatPercent: 15, askLines: true, vatRate: 15 }, canRemember: true, supplyStage: true,
   partners: [], partnerId: null,
+  // his VAT number isn't on file: the lines his quote charged VAT on are marked (askLines)
+  subs: [
+    { id: "sub1", name: "عدسة رؤيا الأمنية", vat: false, onService: true },
+    { id: "sub2", name: "شركة الأمان للأنظمة", vat: true, onService: true },
+    { id: "sub3", name: "مؤسسة الإتقان للجبس", vat: false, onService: false },
+  ],
+  stages: [
+    { name: "توريد الأجهزة", payment_event: "material_supply" },
+    { name: "التمديد والتركيب", payment_event: null },
+    { name: "البرمجة والتشغيل", payment_event: null },
+    { name: "التسليم", payment_event: "handover" },
+  ],
+  sub: { id: "sub1", terms: null },
+  companyVat: false,
 };
 
 export const SAMPLE_ITEMS_QUOTE: QuoteDetail = {
@@ -56,6 +70,8 @@ export const SAMPLE_ITEMS_QUOTE: QuoteDetail = {
     purchaseList: [], reward: null, suppliers: null, supplierLinks: false,
   },
   approvals: [],
+  // his quote's terms: half in advance, 40 % on supplying the devices, the rest at handover
+  itemsSub: { name: "عدسة رؤيا الأمنية", terms: [{ percent: 50, event: "signing" }, { percent: 40, event: "stage", stage: "توريد الأجهزة" }, { percent: 10, event: "stage", stage: "التسليم" }] },
 };
 
 /** The owner typed his own price for the installation (480 instead of 625): its margin is under the

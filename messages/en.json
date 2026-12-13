@@ -1076,7 +1076,13 @@
     "itemsUnitDiffers": "The item's unit differs from the saved one.",
     "quoteBeforeVat": "This quote was priced before the company registered for VAT. Price a new version with VAT first",
     "addendumBeforeVat": "This addendum was priced without VAT before the registration. Cancel it and make a new one with VAT",
-    "contractBeforeVat": "This contract was made from a version priced without VAT before the registration. Cancel it, price a new version of the quote and make a new contract from it"
+    "contractBeforeVat": "This contract was made from a version priced without VAT before the registration. Cancel it, price a new version of the quote and make a new contract from it",
+    "subPayOverAgreement": "That is more than his whole agreement",
+    "agreementScheduled": "This agreement is paid by its schedule; what he earns is recorded automatically",
+    "itemsNeedsSub": "Pick the supply & install subcontractor before sending this quote to the client",
+    "subNameTaken": "A subcontractor of that name has another VAT number; pick him from the list if he is the same",
+    "subTermsInvalid": "The subcontractor's payments must total 100% in the stages' order",
+    "subAgreementExists": "This project's subcontractor agreement is already open"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2087,7 +2093,9 @@
     "beforeVatBadge": "No VAT",
     "beforeVatRepriceItems": "Open the items",
     "approvalManualLine": "“{name}” at {price} instead of {computed}, margin {margin}% (minimum {min}%)",
-    "approvalAuto": "Approved by the owner when he saved the quote: {what}"
+    "approvalAuto": "Approved by the owner when he saved the quote: {what}",
+    "itemsNeedsSub": "It can't go to the client until you pick the supply & install subcontractor.",
+    "itemsPickSub": "Pick the subcontractor"
   },
   "doc": {
     "title": "Quotation",
@@ -3200,7 +3208,15 @@
     "statementNote": "Balance = value of recorded work done less amounts paid. A positive balance is owed to the subcontractor.",
     "accountTitleSeen": "His account in the projects you can see ({n})",
     "waPaidButton": "Tell him by WhatsApp",
-    "waPaid": "Hello {name}, {amount} was paid to you — voucher {voucher} for the project “{project}”. You can see it on your page. Thank you — {org}"
+    "waPaid": "Hello {name}, {amount} was paid to you — voucher {voucher} for the project “{project}”. You can see it on your page. Thank you — {org}",
+    "sched_stages": "Paid by project stage",
+    "duesTitle": "His payments by project stage",
+    "dueLine": "Payment {seq} · {percent}%",
+    "dueSigning": "on the client's acceptance",
+    "dueStage": "when the client receives {stage}",
+    "dueOn": "due {date}",
+    "dueNotYet": "not due yet",
+    "stagesNoWork": "What he has earned is recorded from his schedule as the client receives each stage."
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -5026,7 +5042,32 @@
     "manualOwner": "{n, plural, one {One line priced by hand is under the minimum; approved in your name when you save} other {# lines priced by hand are under the minimum; approved in your name when you save}}",
     "discountOwner": "The discount is approved in your name when you save.",
     "lineBelowMinOwner": "This line's margin {margin}% is below the minimum {min}%",
-    "lineBelowCostOwner": "This price is below cost, a {loss}% loss"
+    "lineBelowCostOwner": "This price is below cost, a {loss}% loss",
+    "subTitle": "Supply & install subcontractor",
+    "subPick": "Subcontractor",
+    "subNone": "No subcontractor",
+    "subNewFromQuote": "＋ New from his quote: {name}",
+    "subOfService": "This service's subcontractors",
+    "subOthers": "Other subcontractors",
+    "subIssuerNameTaken": "The quote is from “{name}”, and you have a subcontractor of that name with another VAT number. Pick him from the list if he is the same.",
+    "subIssuerOnFile": "The quote is from “{name}”, already on file.",
+    "subIssuerNew": "The quote is from “{name}”, a new subcontractor added when you save.",
+    "subIssuerNewVat": "The quote is from “{name}” (VAT number {vat}), a new subcontractor added when you save.",
+    "subMissing": "The quote can't go to the client without a subcontractor.",
+    "subPayTitle": "His payments",
+    "subTermsUnclear": "His quote's payment terms weren't clear; enter them yourself.",
+    "subPayLikeClient": "Same percentages as the client's payments:",
+    "subPayEdit": "Edit his payments",
+    "subPayBackToClient": "Same as the client",
+    "subOnSigning": "On the client's acceptance",
+    "subOnStage": "When {stage} is received",
+    "subTermsOrder": "Order his payments by stage: the advance first, each stage once.",
+    "subTermsBad": "Each payment needs a share and one of the service's stages.",
+    "subPaySameAsClient": "His payments follow the client's percentages",
+    "svcIssuerOnFile": "Each price you save notes it came from {name}'s quote, with today's date.",
+    "svcIssuerNew": "{name} is a new subcontractor, added to this service's subcontractors on save; each price notes his name and today's date.",
+    "svcIssuerNameTaken": "The quote is from {name}, and you have a subcontractor of that name with another VAT number, so the prices are saved without a subcontractor's name.",
+    "costFrom": "From {name}'s quote · {date}"
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

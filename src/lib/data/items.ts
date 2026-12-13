@@ -6,6 +6,7 @@ import { effectiveVatPercent } from "@/lib/costing";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { defaultOrder, itemsVatRates, type ItemsSelection, type ItemUnit } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
+import type { SubOnFile, SubStage, SubTerm } from "@/lib/items/subcontractor";
 import { defaultPartner } from "@/lib/marketers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -47,10 +48,48 @@ export async function loadSubcontractorChoices(orgId: string, keepId: string | n
   return (data ?? []).filter((x) => x.is_active || x.id === keepId).map((x) => ({ id: x.id, name: x.name }));
 }
 
+export type ItemsSubChoice = { id: string; name: string; /** a VAT number is on file */ vat: boolean; /** linked to this service */ onService: boolean };
+
+/**
+ * Subcontractors to pick on an items quote, the service's own first (owner, Dec 2026: a service may
+ * have several). Read by the server like `loadSubcontractorChoices` (the editor needs quotes.manage +
+ * costs.view, not purchases.view); only names and whether a VAT number is on file reach the browser.
+ * `onFile` (numbers too) stays on the server for matching a read quote's issuer.
+ */
+export async function loadItemsSubs(orgId: string, serviceId: string, keepId: string | null = null): Promise<{ choices: ItemsSubChoice[]; onFile: SubOnFile[] }> {
+  const admin = createAdminClient();
+  const [{ data: subs }, { data: links }] = await Promise.all([
+    admin.from("subcontractors").select("id, name, vat_number, cr_number, is_active").eq("organization_id", orgId).order("name"),
+    admin.from("service_subcontractors").select("subcontractor_id").eq("organization_id", orgId).eq("service_id", serviceId),
+  ]);
+  const linked = new Set((links ?? []).map((l) => l.subcontractor_id));
+  const live = (subs ?? []).filter((x) => x.is_active || x.id === keepId);
+  return {
+    choices: live.map((x) => ({ id: x.id, name: x.name, vat: !!x.vat_number, onService: linked.has(x.id) })).sort((a, b) => Number(b.onService) - Number(a.onService)),
+    onFile: (subs ?? []).filter((x) => x.is_active).map((x) => ({ id: x.id, name: x.name, vat: x.vat_number ?? null, cr: x.cr_number ?? null })),
+  };
+}
+
+/** the order's stages of an items service (his payments are tied to them) */
+export async function loadItemsStages(supabase: Awaited<ReturnType<typeof createClient>>, serviceId: string): Promise<SubStage[]> {
+  const { data, error } = await supabase.rpc("items_service_stages", { p_service: serviceId });
+  if (error) throw new Error(`items stages: ${error.code}`);
+  return (data ?? []).map((x) => ({ name: x.name, payment_event: x.payment_event }));
+}
+
 /** the service's saved items (costs.view — the RLS reads them only then) */
 export async function loadServiceItems(supabase: Awaited<ReturnType<typeof createClient>>, serviceId: string): Promise<CatalogueItem[]> {
-  const { data } = await supabase.from("service_items").select("id, name, model, brand, unit, cost, sub_vat, is_active").eq("service_id", serviceId).order("sort_order").order("name");
-  return (data ?? []).map((r) => ({ id: r.id, name: r.name, model: r.model, brand: r.brand, unit: r.unit as ItemUnit, cost: n(r.cost), subVat: !!r.sub_vat, active: r.is_active }));
+  const { data } = await supabase.from("service_items").select("id, organization_id, name, model, brand, unit, cost, sub_vat, is_active, cost_from, cost_on").eq("service_id", serviceId).order("sort_order").order("name");
+  // whose quote each cost came from: names only, read by the server (the subcontractors' RLS is purchases.view)
+  const ids = [...new Set((data ?? []).map((r) => r.cost_from).filter((x): x is string => !!x))];
+  const { data: subs } = ids.length && data?.[0]
+    ? await createAdminClient().from("subcontractors").select("id, name").eq("organization_id", data[0].organization_id).in("id", ids)
+    : { data: [] as { id: string; name: string }[] };
+  const nameOf = new Map((subs ?? []).map((x) => [x.id, x.name]));
+  return (data ?? []).map((r) => ({
+    id: r.id, name: r.name, model: r.model, brand: r.brand, unit: r.unit as ItemUnit, cost: n(r.cost), subVat: !!r.sub_vat, active: r.is_active,
+    costFrom: r.cost_from ? nameOf.get(r.cost_from) ?? null : null, costOn: r.cost_on ?? null,
+  }));
 }
 
 /** his VAT for this service (`itemsVatRates`); always from the configured rate in pricing_settings */
@@ -64,11 +103,11 @@ export type ItemsEditorData = Awaited<ReturnType<typeof loadItemsEditor>>;
 export async function loadItemsEditor(session: SessionContext, args: { surveyNumber?: string; serviceCode?: string; quoteNumber?: string }) {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  let quote: { id: string; number: string; survey_id: string; current_version: number; marketer_id: string | null; marketer_set: boolean; service_id: string } | null = null;
+  let quote: { id: string; number: string; survey_id: string; current_version: number; marketer_id: string | null; marketer_set: boolean; service_id: string; subcontractor_id: string | null; sub_payments: unknown } | null = null;
   if (args.quoteNumber) {
-    const { data } = await supabase.from("quotes").select("id, number, service, service_id, survey_id, current_version, marketer_id, marketer_set").eq("organization_id", orgId).eq("number", args.quoteNumber).maybeSingle();
+    const { data } = await supabase.from("quotes").select("id, number, service, service_id, survey_id, current_version, marketer_id, marketer_set, subcontractor_id, sub_payments").eq("organization_id", orgId).eq("number", args.quoteNumber).maybeSingle();
     if (!data || data.service !== "items" || !data.service_id || !data.survey_id) notFound();
-    quote = { id: data.id, number: data.number, survey_id: data.survey_id, current_version: data.current_version, marketer_id: data.marketer_id ?? null, marketer_set: !!data.marketer_set, service_id: data.service_id };
+    quote = { id: data.id, number: data.number, survey_id: data.survey_id, current_version: data.current_version, marketer_id: data.marketer_id ?? null, marketer_set: !!data.marketer_set, service_id: data.service_id, subcontractor_id: data.subcontractor_id ?? null, sub_payments: data.sub_payments ?? null };
   }
   const surveyQ = supabase.from("surveys").select("id, number, title, client_id").eq("organization_id", orgId);
   const [{ data: survey }, service, { data: settings }, v] = await Promise.all([
@@ -83,11 +122,13 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
       : Promise.resolve(null),
   ]);
   if (!survey || !service) notFound();
-  const [{ data: client }, items, partners, { data: stages }] = await Promise.all([
+  const subId = quote ? quote.subcontractor_id ?? service.subcontractor?.id ?? null : service.subcontractor?.id ?? null;
+  const [{ data: client }, items, partners, stages, subs] = await Promise.all([
     supabase.from("clients").select("id, number, name, phone, city, marketer_id").eq("id", survey.client_id).maybeSingle(),
     loadServiceItems(supabase, service.id),
     loadMarketerChoices(supabase, orgId),
-    supabase.from("service_stages").select("name_ar").eq("service_id", service.id),
+    loadItemsStages(supabase, service.id),
+    loadItemsSubs(orgId, service.id, subId),
   ]);
   if (!client) notFound();
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
@@ -115,7 +156,12 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
     canRemember: can(session, "catalogue.manage"),
     // a payment «after the supply» is asked by itself only when the order has a supply stage
     // (the default stages do; the service's own ones need one named «توريد» — private.stage_template)
-    supplyStage: !stages?.length || stages.some((x) => x.name_ar.includes("توريد")),
+    supplyStage: stages.some((x) => x.payment_event === "material_supply"),
     partners, partnerId: defaultPartner(quote, client.marketer_id),
+    // the quote's subcontractor (else the service's default) and his payment terms (null = the client's percentages)
+    subs: subs.choices,
+    stages,
+    sub: { id: subId && subs.choices.some((c) => c.id === subId) ? subId : null, terms: Array.isArray(quote?.sub_payments) ? (quote!.sub_payments as SubTerm[]) : null },
+    companyVat: !!session.organization.vat_number,
   };
 }

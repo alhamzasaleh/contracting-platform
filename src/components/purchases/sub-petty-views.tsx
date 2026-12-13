@@ -28,6 +28,7 @@ import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
 import { pettyBalance, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
+import { SubDues } from "@/components/subcontractors/sub-dues";
 import { settle } from "@/lib/client/action";
 
 type Act<T = undefined> = (i: Record<string, unknown>) => Promise<ActionResult<T>>;
@@ -221,7 +222,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                         {g.schedule === "progress" && g.auto_progress && g.status === "active" && <Badge tone="primary">{t("autoFollows")}</Badge>}
                         {g.status === "closed" && <Badge tone="neutral">{t("closed")}</Badge>}
                         {g.review && g.status === "active" && <Badge tone="warning">{t(g.review.startsWith("MS-") ? "reviewMeasurement" : "reviewAddendum", { number: ltr(g.review) })}</Badge>}
-                        {data.canManage && (
+                        {data.canManage && g.schedule !== "stages" && (
                           <Button size="sm" variant="ghost" onClick={() => setEditAgreement(g)}>
                             {t("edit")}
                           </Button>
@@ -247,8 +248,10 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                         <AlertTriangle className="size-3.5" /> {t("overEarned")}
                       </p>
                     )}
+                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} />}
+                    {g.schedule === "stages" && g.status === "active" && <p className="text-[12px] text-muted-foreground">{t("stagesNoWork")}</p>}
                     <div className="flex flex-wrap gap-2">
-                      {data.canManage && g.status === "active" && (
+                      {data.canManage && g.status === "active" && g.schedule !== "stages" && (
                         <Button size="sm" variant="secondary" onClick={() => setWorkFor(g)}>
                           <Plus /> {t("addWork")}
                         </Button>
@@ -297,7 +300,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                   {e.type === "pay" ? "− " : "+ "}
                                   {fmt.money(e.amount)}
                                 </span>
-                                {e.type === "work" && data.canManage && actions && (
+                                {e.type === "work" && data.canManage && actions && g.schedule !== "stages" && (
                                   <DeleteWork id={e.id} del={actions.deleteWork} />
                                 )}
                                 {e.type === "pay" && (
@@ -443,7 +446,7 @@ function AgreementDialog({
   const [basis, setBasis] = React.useState<"per_m2" | "lump">(initial?.basis ?? (known?.basis === "external_lump" ? "lump" : "per_m2"));
   const [rate, setRate] = React.useState(initial ? String(initial.rate) : known ? String(known.rate) : "");
   const [qty, setQty] = React.useState(initial?.quantity_m2 != null ? String(initial.quantity_m2) : firstProject?.area != null ? String(firstProject.area) : "");
-  const [schedule, setSchedule] = React.useState<"weekly" | "progress">(initial?.schedule ?? "progress");
+  const [schedule, setSchedule] = React.useState<"weekly" | "progress">(initial?.schedule === "weekly" ? "weekly" : "progress");
   const [active, setActive] = React.useState(initial ? initial.status === "active" : true);
   const [auto, setAuto] = React.useState(initial ? initial.auto_progress : true);
   const [errors, setErrors] = React.useState<Record<string, string>>({});

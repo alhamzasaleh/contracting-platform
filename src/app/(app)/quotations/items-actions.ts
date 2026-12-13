@@ -10,12 +10,13 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { readItemsQuote } from "@/lib/ai/items-quote";
-import { loadItemsService, loadServiceItems, serviceVatRates } from "@/lib/data/items";
+import { loadItemsService, loadItemsStages, loadItemsSubs, loadServiceItems } from "@/lib/data/items";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
-import { itemsApprovals, itemsClientView, manualBelowMin, priceItems, type ItemsSelection } from "@/lib/items";
+import { itemsApprovals, itemsClientView, itemsVatRates, manualBelowMin, priceItems, type ItemsSelection } from "@/lib/items";
 import { cleanItemsQuote, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema } from "@/lib/items/schema";
+import { cleanSubDetails, matchSubcontractor, subTermsProblems, termsFromRead, type SubTerm } from "@/lib/items/subcontractor";
 import { newCatalogueItems } from "@/lib/items/catalogue-read";
 import { partnerCheck } from "@/lib/marketers";
 import { rateLimit } from "@/lib/rate-limit";
@@ -33,6 +34,9 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (error?.code === "22023" && /commission changed/.test(m)) return { ok: false, error: "rewardChanged" };
   if (error?.code === "22023" && /marketer inactive/.test(m)) return { ok: false, error: "partnerInactive" };
   if (error?.code === "22023" && /invalid order terms/.test(m)) return { ok: false, error: "invalid" };
+  if (error?.code === "23505" && /subcontractor name taken/.test(m)) return { ok: false, error: "subNameTaken" };
+  if (error?.code === "22023" && /invalid payment terms/.test(m)) return { ok: false, error: "subTermsInvalid" };
+  if (error?.code === "22023" && /agreement already/.test(m)) return { ok: false, error: "subAgreementExists" };
   return { ok: false, error: "error" };
 }
 
@@ -62,8 +66,30 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   const known = new Set(items.map((i) => i.id));
   const sel: ItemsSelection = { ...v.selection, lines: v.selection.lines.map((l) => ({ ...l, itemId: l.itemId && known.has(l.itemId) ? l.itemId : null })) };
 
+  // the quote's subcontractor: whose VAT is our cost depends on him, and the database opens his agreement from him
+  const { data: current } = v.quote_id
+    ? await supabase.from("quotes").select("subcontractor_id").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle()
+    : { data: null };
+  let subId: string | null = v.subcontractor === undefined ? current?.subcontractor_id ?? service.subcontractor?.id ?? null : null;
+  if (v.subcontractor && "new" in v.subcontractor) {
+    // matched or added (VAT number → unified number → name); a name on file with another VAT number is refused
+    const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: v.subcontractor.new.name, p_vat: v.subcontractor.new.vat, p_cr: v.subcontractor.new.cr, p_id: null, p_service: service.id });
+    if (error || !made?.[0]) return fail(error, "subcontractor");
+    subId = made[0].id;
+  } else if (v.subcontractor) {
+    subId = v.subcontractor.id;
+  }
+  const subs = await loadItemsSubs(orgId, service.id, subId);
+  const sub = subId ? subs.choices.find((c) => c.id === subId) : null;
+  if (subId && !sub) return { ok: false, error: "invalid" };
+  if (v.sub_terms) {
+    if (!subId) return { ok: false, error: "invalid" };
+    const stages = await loadItemsStages(supabase, service.id);
+    if (subTermsProblems(v.sub_terms as SubTerm[], stages).length) return { ok: false, error: "subTermsInvalid" };
+  }
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
-  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, ...serviceVatRates(session, service, settings) });
+  const rates = itemsVatRates(session.organization.vat_number, !!sub?.vat, n(settings?.vat_percent ?? 15));
+  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, ...rates });
   if (outcome.problems.length) return { ok: false, error: "invalid" };
   const view = itemsClientView(sel, outcome, { name: service.name, nameEn: service.nameEn });
   const approvals = itemsApprovals(outcome, n(settings?.min_margin_percent ?? 20));
@@ -110,6 +136,12 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
     version = row;
   }
 
+  // his subcontractor and his payment terms go with the quote (set only by set_quote_subcontractor)
+  if (v.subcontractor !== undefined || v.sub_terms !== undefined || (!v.quote_id && subId)) {
+    const { error } = await supabase.rpc("set_quote_subcontractor", { p_quote: quoteId!, p_subcontractor: subId, p_terms: subId ? ((v.sub_terms ?? null) as unknown as Json) : null });
+    if (error) return fail(error, "quote subcontractor");
+  }
+
   // the owner's own are stored approved by the database (owner, Dec 2026)
   let waiting = false;
   for (const kind of approvals) {
@@ -135,7 +167,14 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   return { ok: true, data: { number, status: waiting ? "pending_approval" : "draft" } };
 }
 
-export type ItemsQuoteRead = ItemsQuoteDraft & { matches: (string | null)[] };
+export type ItemsQuoteRead = ItemsQuoteDraft & {
+  matches: (string | null)[];
+  /** who issued it (never our own numbers) and whether he is on file (VAT number → unified number → name) */
+  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null };
+  /** his printed payment terms on the order's stages (null: none printed, or unclear) */
+  terms: SubTerm[] | null;
+  termsUnclear: boolean;
+};
 
 /** Read the subcontractor's quote (PDF / photo) → lines with his price as our cost — a draft to review. */
 export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<ItemsQuoteRead>> {
@@ -167,6 +206,9 @@ export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<Items
   // costs before VAT; `chargesVat` lets the editor add his VAT back as our cost when we can't claim it
   const draft = cleanItemsQuote(r.read, vat);
   if (!draft) return { ok: false, error: "notAQuote" };
-  const items = await loadServiceItems(supabase, service.id);
-  return { ok: true, data: { ...draft, matches: matchItems(draft.lines, items) } };
+  const [items, subs, stages] = await Promise.all([loadServiceItems(supabase, service.id), loadItemsSubs(orgId, service.id), loadItemsStages(supabase, service.id)]);
+  const details = cleanSubDetails({ supplier_name: draft.supplierName ?? "", supplier_vat: draft.supplierVat, supplier_cr: draft.supplierCr }, { vat: session.organization.vat_number ?? null, cr: session.organization.cr_number ?? null });
+  const found = matchSubcontractor(details, subs.onFile);
+  const read = termsFromRead(draft.paymentTerms, stages);
+  return { ok: true, data: { ...draft, matches: matchItems(draft.lines, items), issuer: { ...details, ...found }, terms: read.terms, termsUnclear: read.unclear } };
 }

@@ -3,6 +3,7 @@ import { Rights } from "@/components/rights";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { SubDues } from "@/components/subcontractors/sub-dues";
 import { DocNo } from "@/components/doc-no";
 import { useFormatter } from "@/components/formatter-provider";
 import { PortalHero } from "@/components/portal/portal-view";
@@ -64,6 +65,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                     <Stat label={ts("paid")} value={fmt.money(paid)} />
                     <Stat label={earned - paid < 0 ? ts("paidAhead") : ts("due")} value={fmt.money(Math.abs(earned - paid))} strong />
                   </div>
+                  {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} />}
                   {(g.work.length > 0 || g.payments.length > 0) && (
                     <ul className="grid gap-1 text-[12px]">
                       {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p }))]

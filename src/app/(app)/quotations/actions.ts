@@ -36,6 +36,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (error?.code === "22023" && /client accepted this quote/.test(error.message ?? "")) return { ok: false, error: "quoteClientAccepted" };
   if (error?.code === "22023" && /commission changed/.test(error.message ?? "")) return { ok: false, error: "rewardChanged" };
   if (error?.code === "22023" && /marketer inactive/.test(error.message ?? "")) return { ok: false, error: "partnerInactive" };
+  // an items quote goes to the client only with its supply & install subcontractor (owner, Dec 2026)
+  if (error?.code === "22023" && /needs a subcontractor/.test(error.message ?? "")) return { ok: false, error: "itemsNeedsSub" };
   return { ok: false, error: "error" };
 }
 

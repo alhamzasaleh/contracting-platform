@@ -43,6 +43,12 @@ export const itemsSelectionSchema = z
   })
   .strict();
 
+/** one of his payments: at the client's acceptance, or when the client receives a stage of the order */
+export const subTermSchema = z.union([
+  z.object({ percent: z.number().positive().max(100), event: z.literal("signing") }).strict(),
+  z.object({ percent: z.number().positive().max(100), event: z.literal("stage"), stage: text(200).min(2) }).strict(),
+]);
+
 export const itemsSaveSchema = z
   .object({
     quote_id: z.uuid().nullable(),
@@ -54,5 +60,15 @@ export const itemsSaveSchema = z
     commission_percent: z.number().min(0).max(50).optional(),
     /** add the lines typed / read for this quote to the service's items (catalogue.manage) */
     remember: z.boolean().optional(),
+    /** the quote's subcontractor: one on file, or a new one read from his quote; null = none; absent = unchanged */
+    subcontractor: z
+      .union([
+        z.object({ id: z.uuid() }).strict(),
+        z.object({ new: z.object({ name: text(160).min(2), vat: z.string().regex(/^3\d{13}3$/).nullable(), cr: z.string().regex(/^\d{10}$/).nullable() }).strict() }).strict(),
+      ])
+      .nullable()
+      .optional(),
+    /** his payment terms on the order's stages; null = the client's percentages */
+    sub_terms: z.array(subTermSchema).min(1).max(12).nullable().optional(),
   })
   .strict();

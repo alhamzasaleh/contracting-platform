@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
-import { NumberInput, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { NumberInput, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
 import { PricingView } from "@/components/pricing/pricing-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ import type { QuoteDetail, QuoteListItem } from "@/lib/data/quotes";
 import type { PricingContext, Quantities, Selection, ServiceKind } from "@/lib/pricing";
 import type { QuoteStatus } from "@/lib/supabase/database.types";
 import { toNumber } from "@/lib/validation/numbers";
-import { cn, ltr } from "@/lib/utils";
+import { cn, iso, ltr } from "@/lib/utils";
 import { lastValidDay } from "@/lib/contracts";
 import { DECISION_TONE, portalWaKey } from "@/lib/portal-flow";
 import { WhatsAppButton } from "@/components/whatsapp-button";
@@ -550,6 +550,7 @@ export function QuoteView({
           </section>
         </aside>
       </div>
+      {items && detail.itemsSub && <ItemsSubLine sub={detail.itemsSub} canEdit={detail.canManage && quote.status !== "accepted"} editHref={`${base}/quotations/${quote.number}/edit`} />}
       {internal && items && <ItemsCostTable lines={internal.lines as unknown as ItemCostLine[]} />}
       {internal && !items && (
         <details className="rounded-2xl border border-border bg-surface p-4">
@@ -630,6 +631,7 @@ function QuoteClientPage({
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
       {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
       {!issued && !answered && !detail.beforeVat && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}
+      {detail.itemsSub && !detail.itemsSub.name && !answered && <p className="text-[13px] text-warning" data-testid="quote-needs-sub">{t("itemsNeedsSub")}</p>}
       {url && (
         <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">
           <p className="text-[12px] text-warning">{t("linkOnce")}</p>
@@ -681,6 +683,34 @@ function QuoteClientPage({
         )}
       </div>
       {issued && <ShareProjectLink input={{ quote: detail.quote.id }} share={share} current={detail.shareLink ?? null} revoke={revokeShare} />}
+    </section>
+  );
+}
+
+/** who supplies and installs an items quote, and how we pay him (internal) */
+function ItemsSubLine({ sub, canEdit, editHref }: { sub: NonNullable<QuoteDetail["itemsSub"]>; canEdit: boolean; editHref: string }) {
+  const t = useTranslations("quotes");
+  const ti = useTranslations("items");
+  const { fmt } = useFormatter();
+  const sep = useListSep();
+  return (
+    <section className="grid gap-1 rounded-2xl border border-border bg-surface p-4 text-[13px]" data-testid="quote-items-sub">
+      <p className="flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <span className="font-bold">{ti("subTitle")}: </span>
+          {sub.name ?? <span className="text-warning">{ti("subNone")}</span>}
+        </span>
+        {canEdit && !sub.name && (
+          <Link href={editHref} className="text-primary underline-offset-2 hover:underline">{t("itemsPickSub")}</Link>
+        )}
+      </p>
+      {sub.name && sub.terms && (
+        <p className="text-muted-foreground">
+          {ti("subPayTitle")}{": "}
+          {sub.terms.map((x) => `${fmt.number(x.percent, Number.isInteger(x.percent) ? 0 : 2)}% ${x.event === "signing" ? ti("subOnSigning") : ti("subOnStage", { stage: iso(x.stage) })}`).join(sep)}
+        </p>
+      )}
+      {sub.name && !sub.terms && <p className="text-muted-foreground">{ti("subPaySameAsClient")}</p>}
     </section>
   );
 }

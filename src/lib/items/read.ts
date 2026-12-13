@@ -6,10 +6,16 @@
  */
 import { z } from "zod";
 import { ITEM_UNITS, type ItemLine, type ItemUnit } from "@/lib/items";
+import { SUB_TERM_WHEN, type SubTermWhen } from "@/lib/items/subcontractor";
 
 export const itemsQuoteWire = z.object({
   is_quote: z.boolean().describe("false when the document is not a price quote / invoice listing items"),
   supplier_name: z.string().describe("the company that issued the document, as printed; empty if not printed"),
+  supplier_vat: z.string().describe("the ISSUER's VAT number (15 digits, starts and ends with 3), never the customer's; empty if not printed"),
+  supplier_cr: z.string().describe("the ISSUER's commercial registration / unified number (10 digits), never the customer's; empty if not printed"),
+  payment_terms: z
+    .array(z.object({ percent: z.number().describe("the share of the total, 0–100"), when: z.enum(SUB_TERM_WHEN).describe("signing = advance / on order; supply = on delivery of the devices; install = after installation; programming = after programming / commissioning; handover = on completion / handover; other = anything else") }))
+    .describe("the payment terms printed on the quote, in order; empty when none are printed"),
   quote_date: z.string().describe("YYYY-MM-DD, empty if not printed"),
   prices_include_vat: z.enum(["yes", "no", "unknown"]).describe("do the unit prices already include VAT?"),
   subtotal: z.number().describe("total before VAT as printed; -1 if not printed"),
@@ -32,6 +38,8 @@ export const itemsQuoteWire = z.object({
     .describe("every priced line, in order; never a total or a note"),
 });
 export type ItemsQuoteWire = z.infer<typeof itemsQuoteWire>;
+/** what the issuer says about himself and his terms (added Dec 2026 — older readings have none) */
+type IssuerKeys = "supplier_vat" | "supplier_cr" | "payment_terms";
 
 /** `material`: a building material in a devices quote (gypsum, paint…) — never ticked by itself as a service item */
 export type ReadItem = ItemLine & { unclear: boolean; material?: boolean };
@@ -46,6 +54,11 @@ export type ItemsQuoteDraft = {
   totalsDiffer: boolean;
   printedSubtotal: number | null;
   lines: ReadItem[];
+  /** the issuer's numbers as read (checked against ours by `cleanSubDetails`) */
+  supplierVat: string;
+  supplierCr: string;
+  /** his printed payment terms (placed on the order's stages by `termsFromRead`) */
+  paymentTerms: { percent: number; when: SubTermWhen }[];
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -60,7 +73,7 @@ const pos = (x: number) => (Number.isFinite(x) && x >= 0 ? x : null);
  * never VAT added on a price that already holds it (owner, Dec 2026: 5,550 + 832.50 was read
  * as a 5,550 cost with no word of his VAT).
  */
-export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteDraft | null {
+export function cleanItemsQuote(w: Omit<ItemsQuoteWire, IssuerKeys> & Partial<Pick<ItemsQuoteWire, IssuerKeys>>, vatPercent = 15): ItemsQuoteDraft | null {
   if (!w.is_quote) return null;
   const raw: { name: string; model: string; brand: string; unit: string; qty: number; price: number; unclear: boolean; material: boolean }[] = [];
   for (const l of w.lines) {
@@ -113,6 +126,9 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     totalsDiffer: printed != null && Math.abs(printed - netSum) > 1,
     printedSubtotal: printed,
     lines,
+    supplierVat: w.supplier_vat ?? "",
+    supplierCr: w.supplier_cr ?? "",
+    paymentTerms: (w.payment_terms ?? []).filter((t) => Number.isFinite(t.percent) && t.percent > 0 && t.percent <= 100).slice(0, 12),
   };
 }
 
@@ -126,7 +142,11 @@ export function itemKey(s: string | null | undefined): string {
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-export type CatalogueItem = { id: string; name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; subVat?: boolean; active?: boolean };
+export type CatalogueItem = {
+  id: string; name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; subVat?: boolean; active?: boolean;
+  /** whose quote the cost came from and the day it was read (none = typed by hand) */
+  costFrom?: string | null; costOn?: string | null;
+};
 
 /**
  * Which saved item each read line is: the same model, else the same name; one candidate only

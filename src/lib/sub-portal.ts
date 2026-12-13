@@ -7,6 +7,7 @@ import { TOKEN_RE } from "@/lib/portal-token";
 import { subStatement, SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
 import type { SubVoucherDoc } from "@/lib/data/subcontractors";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { SubDue } from "@/components/subcontractors/sub-dues";
 import type { DocOrg } from "@/components/subcontractors/documents";
 
 /**
@@ -16,7 +17,9 @@ import type { DocOrg } from "@/components/subcontractors/documents";
  */
 export type SubPortalAgreement = {
   id: string; contract: string; client: string; title?: string | null; city: string | null; district: string | null; scope: string; basis: "lump" | "per_m2"; rate: number;
-  quantity_m2: number | null; schedule: "weekly" | "progress"; status: "active" | "closed"; created_at: string;
+  quantity_m2: number | null; schedule: "weekly" | "progress" | "stages"; status: "active" | "closed"; created_at: string;
+  /** his schedule tied to the order's stages (stages agreements) */
+  dues?: SubDue[];
   work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean }[];
@@ -49,6 +52,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
     work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
     payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true })),
+    dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
   }));
   const statement = subStatement(
     agreements.map((g) => ({ id: g.id, contract: g.contract, client: g.client, scope: g.scope })),

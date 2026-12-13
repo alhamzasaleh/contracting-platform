@@ -9,7 +9,8 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { readItemsQuote, type ItemsQuoteMedia } from "@/lib/ai/items-quote";
-import { loadItemsService, loadServiceItems } from "@/lib/data/items";
+import { loadItemsService, loadItemsSubs, loadServiceItems } from "@/lib/data/items";
+import { cleanSubDetails, matchSubcontractor } from "@/lib/items/subcontractor";
 import { ITEM_UNITS } from "@/lib/items";
 import { itemUpdate, otherIssuer, planItemsRead, type PlannedItem } from "@/lib/items/catalogue-read";
 import { cleanItemsQuote, type ItemsQuoteDraft } from "@/lib/items/read";
@@ -31,6 +32,8 @@ export type ServiceItemsRead = {
   vatNote: "counted" | "agreement" | null;
   /** the configured VAT rate (for the note) */
   vatRate: number;
+  /** who issued it (never our own numbers) and whether he is on file */
+  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null };
 };
 
 function fileType(bytes: Uint8Array): ItemsQuoteMedia | null {
@@ -67,7 +70,8 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
   // costs before VAT, each line marked when the subcontractor adds VAT (`chargesVat`) — pricing adds it back where it is our cost
   const draft = cleanItemsQuote(r.read, vat);
   if (!draft) return { ok: false, error: "notAQuote" };
-  const items = await loadServiceItems(supabase, service.id);
+  const [items, subs] = await Promise.all([loadServiceItems(supabase, service.id), loadItemsSubs(orgId, service.id)]);
+  const details = cleanSubDetails({ supplier_name: draft.supplierName ?? "", supplier_vat: draft.supplierVat, supplier_cr: draft.supplierCr }, { vat: session.organization.vat_number ?? null, cr: session.organization.cr_number ?? null });
   const { lines, ...rest } = draft;
   return {
     ok: true,
@@ -78,6 +82,7 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
       noSubcontractor: !service.subcontractor,
       vatNote: draft.chargesVat ? (session.organization.vat_number ? "agreement" : "counted") : null,
       vatRate: vat,
+      issuer: { ...details, ...matchSubcontractor(details, subs.onFile) },
     },
   };
 }
@@ -92,7 +97,14 @@ const lineSchema = z
     sub_vat: z.boolean().optional(),
   })
   .strict();
-const applySchema = z.object({ service_id: z.uuid(), lines: z.array(lineSchema).min(1).max(200) }).strict();
+const applySchema = z
+  .object({
+    service_id: z.uuid(),
+    lines: z.array(lineSchema).min(1).max(200),
+    /** the quote's issuer: matched or added, linked to the service; each cost keeps his name and the day */
+    issuer: z.object({ name: z.string().trim().min(2).max(160), vat: z.string().regex(/^3\d{13}3$/).nullable(), cr: z.string().regex(/^\d{10}$/).nullable() }).strict().nullable().optional(),
+  })
+  .strict();
 
 /** Save the ticked lines: a known item (paused too) gets the new cost, a new one is added. */
 export async function applyServiceItems(input: unknown): Promise<ActionResult<{ added: number; updated: number }>> {
@@ -104,6 +116,15 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
   const orgId = session.organization.id;
   const service = await loadItemsService(supabase, orgId, { id: parsed.data.service_id }, { paused: true });
   if (!service) return { ok: false, error: "invalid" };
+  // whose quote it is: matched (VAT number → unified number → name) or added, and linked to the service;
+  // a name that clashes with another card's VAT number saves the costs without his name
+  let costFrom: string | null = null;
+  const issuer = parsed.data.issuer;
+  if (issuer) {
+    const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: issuer.name, p_vat: issuer.vat, p_cr: issuer.cr, p_id: null, p_service: service.id });
+    if (error && !/name taken/.test(error.message)) return fail(error);
+    costFrom = made?.[0]?.id ?? null;
+  }
   const lines = parsed.data.lines.map((l) => ({ itemId: null, name: l.name, model: l.model ?? null, brand: l.brand ?? null, unit: l.unit, qty: 1, cost: Math.round(l.cost * 10000) / 10000, subVat: !!l.sub_vat, unclear: false }));
   // planned here (the browser's choice of item is never trusted), written in one locked transaction;
   // if the items changed meanwhile (another save at the same moment) it plans once more
@@ -115,8 +136,8 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
     if (plan.some((p) => p.flags.includes("unitDiffers"))) return { ok: false, error: "itemsUnitDiffers" };
     const ops = plan.flatMap((p): Record<string, unknown>[] =>
       p.action === "same" ? [] : p.item
-        ? [{ id: p.item.id, ...itemUpdate(p.item, p.line), sub_vat: !!p.line.subVat }]
-        : [{ name: p.line.name, model: p.line.model, brand: p.line.brand, unit: p.line.unit, cost: p.line.cost, sub_vat: !!p.line.subVat }],
+        ? [{ id: p.item.id, ...itemUpdate(p.item, p.line), sub_vat: !!p.line.subVat, ...(costFrom ? { cost_from: costFrom } : {}) }]
+        : [{ name: p.line.name, model: p.line.model, brand: p.line.brand, unit: p.line.unit, cost: p.line.cost, sub_vat: !!p.line.subVat, ...(costFrom ? { cost_from: costFrom } : {}) }],
     );
     const { data, error } = await supabase.rpc("apply_service_items", { p_service: service.id, p_seen: items.length, p_ops: ops as unknown as Json });
     if (error?.code === "40001" && attempt === 0) continue;

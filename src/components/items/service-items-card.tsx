@@ -75,6 +75,7 @@ export function ServiceItemsCard({
                 <span className="min-w-0">
                   <span className="block">{i.name} {i.active === false && <Badge tone="warning">{tc("inactive")}</Badge>}</span>
                   {(i.model || i.brand) && <span className="block font-latin text-[11px] text-muted-foreground" dir="ltr">{[i.brand, i.model].filter(Boolean).join(" · ")}</span>}
+                  {i.costFrom && <span className="block text-[11px] text-muted-foreground" data-testid="item-cost-from">{t("costFrom", { name: i.costFrom, date: i.costOn ? fmt.date(i.costOn) : "" })}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="font-latin tabular-nums">{fmt.money(i.cost)}</span>

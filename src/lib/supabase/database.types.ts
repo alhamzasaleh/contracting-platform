@@ -151,6 +151,9 @@ export type ServiceItemRow = OrgRow & Upd & {
   notes: string | null;
   is_active: boolean;
   sort_order: number;
+  /** whose quote the cost came from and the day it was read (database only: apply_service_items) */
+  cost_from?: string | null;
+  cost_on?: string | null;
 };
 
 export type ServiceStageRow = OrgRow & Upd & {
@@ -549,6 +552,9 @@ export type QuoteRow = OrgRow & Upd & {
   client_note?: string | null;
   client_ip?: string | null;
   client_user_agent?: string | null;
+  /** an items quote's subcontractor and his payment terms (set only by set_quote_subcontractor) */
+  subcontractor_id?: string | null;
+  sub_payments?: Json | null;
 };
 export type QuoteVersionRow = OrgRow & {
   quote_id: string;
@@ -836,6 +842,8 @@ export type SubcontractorRow = OrgRow & Upd & {
   phone: string | null;
   services: ("gypsum" | "interior" | "exterior")[];
   vat_number: string | null;
+  /** the unified number (10 digits) */
+  cr_number?: string | null;
   iban: string | null;
   notes: string | null;
   is_active: boolean;
@@ -851,7 +859,7 @@ export type SubAgreementRow = OrgRow & Upd & {
   basis: "lump" | "per_m2";
   rate: number;
   quantity_m2: number | null;
-  schedule: "weekly" | "progress";
+  schedule: "weekly" | "progress" | "stages";
   status: "active" | "closed";
   auto_progress: boolean;
 };
@@ -1096,6 +1104,8 @@ export type Database = {
       subcontractors: Table<SubcontractorRow>;
       subcontractor_agreements: Table<SubAgreementRow>;
       subcontractor_work: Table<SubWorkRow>;
+      subcontractor_dues: Table<{ id: string; organization_id: string; agreement_id: string; contract_id: string; seq: number; percent: number; amount: number; event: "signing" | "stage"; stage: string | null; due_at: string | null; work_id: string | null; created_at: string; created_by: string | null }>;
+      service_subcontractors: Table<{ id: string; organization_id: string; service_id: string; subcontractor_id: string; created_at: string; created_by: string | null }, { organization_id: string; service_id: string; subcontractor_id: string }>;
       subcontractor_payments: Table<SubPaymentRow>;
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
       petty_cash_accounts: Table<PettyAccountRow>;
@@ -1227,6 +1237,10 @@ export type Database = {
       payments_waiting: { Args: { p_org: string; p_contract?: string | null }; Returns: { payment_id: string; waits_for: number }[] };
       payments_late_from: { Args: { p_org: string; p_contract?: string | null }; Returns: { payment_id: string; late_from: string | null }[] };
       service_stage_names: { Args: { p_org: string; p_service: string }; Returns: { name: string; event: string | null }[] };
+      ensure_subcontractor: { Args: { p_org: string; p_name: string; p_vat?: string | null; p_cr?: string | null; p_id?: string | null; p_service?: string | null }; Returns: { id: string; matched: "vat" | "cr" | "name" | "picked" | null; created: boolean }[] };
+      set_quote_subcontractor: { Args: { p_quote: string; p_subcontractor: string | null; p_terms?: Json | null }; Returns: undefined };
+      items_service_stages: { Args: { p_service: string }; Returns: { seq: number; name: string; payment_event: string | null }[] };
+      run_sub_due_reminders: { Args: Record<string, never>; Returns: number };
       apply_service_items: { Args: { p_service: string; p_seen: number; p_ops: Json }; Returns: { added: number; updated: number } };
       create_contract: {
         Args: { p_quote: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };

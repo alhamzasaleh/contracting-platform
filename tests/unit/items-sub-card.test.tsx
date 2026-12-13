@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from "vitest";
+import { ItemsEditorView } from "@/components/items/items-editor";
+import { SAMPLE_ITEMS_EDITOR } from "@/app/dev/preview/sample-items";
+import { render } from "./helpers/render";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {}, push() {} }), usePathname: () => "/quotations/new", useSearchParams: () => new URLSearchParams() }));
+
+/** Who supplies and installs an items quote, and how we pay him (owner, Dec 2026). */
+describe("the items editor names its subcontractor and his payments", () => {
+  it("the service's subcontractors come first; his payments follow the client's percentages until edited", () => {
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} />);
+    expect(html).toContain("مقاول التوريد والتركيب");
+    expect(html.indexOf("عدسة رؤيا الأمنية")).toBeLessThan(html.indexOf("مؤسسة الإتقان للجبس"));
+    expect(html).toContain("مقاولو هذي الخدمة");
+    expect(html).toContain("بنفس نسب دفعات العميل");
+    // 60 % at acceptance, 40 % when the last stage is received (the sample's client payments)
+    const list = html.slice(html.indexOf('data-testid="items-sub-terms-default"'));
+    expect(list).toContain("عند موافقة العميل");
+    expect(list).toMatch(/عند استلام ⁨التسليم⁩/);
+    expect(list).toContain("60");
+    expect(list).toContain("40");
+    expect(html).not.toContain('data-testid="items-sub-missing"');
+  });
+
+  it("no subcontractor: said plainly — the quote can't go to the client without one", () => {
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} sub={{ id: null, terms: null }} />);
+    expect(html).toContain("العرض ما ينرسل للعميل بدون مقاول");
+    expect(html).not.toContain("بنفس نسب دفعات العميل");
+  });
+
+  it("his own terms are listed by stage, with the stages to choose from", () => {
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} sub={{ id: "sub1", terms: [{ percent: 50, event: "signing" }, { percent: 40, event: "stage", stage: "توريد الأجهزة" }, { percent: 10, event: "stage", stage: "التسليم" }] }} />);
+    expect(html.match(/data-testid="items-sub-term"/g)).toHaveLength(3);
+    expect(html).toContain("المجموع 100%");
+    expect(html).toContain("عند استلام البرمجة والتشغيل");
+  });
+
+  it("a subcontractor with his VAT number on file: his VAT is counted on every line, nothing asked per line", () => {
+    const withVat = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} sub={{ id: "sub2", terms: null }} />);
+    expect(withVat).not.toContain('data-testid="items-sub-vat"');
+    const without = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} />);
+    expect(without).toContain('data-testid="items-sub-vat"');
+  });
+});
+
+import { QuoteView } from "@/components/quotes/quote-views";
+import { SAMPLE_ITEMS_QUOTE } from "@/app/dev/preview/sample-items";
+import { SAMPLE_ORG } from "@/app/dev/preview/sample-quotes";
+
+describe("the items quote page names its subcontractor", () => {
+  it("his name and payments; none → said before sending, with a way to pick him", () => {
+    const html = render(<QuoteView detail={SAMPLE_ITEMS_QUOTE} org={SAMPLE_ORG} warrantyMonths={12} />);
+    expect(html).toContain("عدسة رؤيا الأمنية");
+    expect(html).toMatch(/50% عند موافقة العميل، 40% عند استلام ⁨توريد الأجهزة⁩/);
+    const none = render(<QuoteView detail={{ ...SAMPLE_ITEMS_QUOTE, itemsSub: { name: null, terms: null } }} org={SAMPLE_ORG} warrantyMonths={12} />);
+    expect(none).toContain("بدون مقاول");
+    expect(none).toContain("اختر المقاول");
+  });
+});

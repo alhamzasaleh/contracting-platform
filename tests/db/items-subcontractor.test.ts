@@ -311,3 +311,27 @@ describe("other cases", () => {
     expect(orgB).toBeTruthy();
   });
 });
+
+describe("a saved item's cost says whose quote it came from (owner: «آخر سعر مقروء مع اسم المقاول»)", () => {
+  it("reading his quote into the service's items stamps him and the day; a cost typed by hand clears them; users never set them", async () => {
+    const aman = (await ensure(owner, { name: "شركة الأمان للأنظمة", vat: "310123456700003" })).id;
+    const added = await as({ userId: owner }, (q) =>
+      q<{ r: { added: number } }>("select public.apply_service_items($1, (select count(*)::int from public.service_items where service_id = $1), $2::jsonb) as r",
+        [service, JSON.stringify([{ name: "كاميرا 4 ميجا", model: "DS-X1", brand: "", unit: "pcs", cost: 150, cost_from: aman }])]));
+    expect(added.rows[0].r.added).toBe(1);
+    const item = (await asAdmin((q) => q<{ id: string; cost_from: string; cost_on: string | null }>("select id, cost_from, cost_on from public.service_items where service_id = $1 and model = 'DS-X1'", [service]))).rows[0];
+    expect(item.cost_from).toBe(aman);
+    expect(item.cost_on).not.toBeNull();
+    // a hand edit of the cost (the service's items form) forgets whose it was
+    await as({ userId: owner }, (q) => q("update public.service_items set cost = 160 where id = $1", [item.id]));
+    expect((await asAdmin((q) => q("select cost_from, cost_on from public.service_items where id = $1", [item.id]))).rows[0]).toEqual({ cost_from: null, cost_on: null });
+    // and a user can't write them himself
+    await as({ userId: owner }, (q) => q("update public.service_items set cost_from = $2, cost_on = current_date where id = $1", [item.id, aman]));
+    expect((await asAdmin((q) => q("select cost_from from public.service_items where id = $1", [item.id]))).rows[0].cost_from).toBeNull();
+    // another organization's subcontractor is refused
+    const foreign = await as({ userId: other }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول خارجي') returning id", [orgB])).rows[0].id);
+    await expectDenied(as({ userId: owner }, (q) =>
+      q("select public.apply_service_items($1, (select count(*)::int from public.service_items where service_id = $1), $2::jsonb)",
+        [service, JSON.stringify([{ id: item.id, cost: 170, cost_from: foreign }])])), /not allowed/);
+  });
+});

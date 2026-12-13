@@ -43,6 +43,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (m.includes("stays on its project")) return { ok: false, error: "projectSpecific" };
   if (m.includes("add up")) return { ok: false, error: "totalsMismatch" };
   if (m.includes("agreement has records")) return { ok: false, error: "agreementHasRecords" };
+  if (m === "more than the agreement") return { ok: false, error: "subPayOverAgreement" };
+  if (m.includes("paid by its schedule") || m.includes("set by its schedule")) return { ok: false, error: "agreementScheduled" };
   if (error?.code === "23505") return { ok: false, error: "itemExists" };
   return { ok: false, error: "error" };
 }

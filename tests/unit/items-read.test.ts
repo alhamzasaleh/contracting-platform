@@ -8,6 +8,9 @@ import { newCatalogueItems } from "@/lib/items/catalogue-read";
 const READ: ItemsQuoteWire = {
   is_quote: true,
   supplier_name: "مؤسسة عدسة رؤيا الأمنية",
+  supplier_vat: "",
+  supplier_cr: "",
+  payment_terms: [],
   quote_date: "2026-12-09",
   prices_include_vat: "no",
   subtotal: 5550,
@@ -143,7 +146,8 @@ describe("his VAT as our cost, per line (owner, Dec 2026; munira's review)", () 
   it("the editor and the server take the configured rate, never the company's effective 0 % (the old bug)", () => {
     const action = readFileSync("src/app/(app)/quotations/items-actions.ts", "utf8");
     const loader = readFileSync("src/lib/data/items.ts", "utf8");
-    expect(action).toMatch(/\.\.\.serviceVatRates\(session, service, settings\)/);
+    // the quote's own subcontractor decides (owner, Dec 2026), at the configured rate
+    expect(action).toMatch(/itemsVatRates\(session\.organization\.vat_number, !!sub\?\.vat, n\(settings\?\.vat_percent \?\? 15\)\)/);
     expect(loader).toMatch(/vatRates: serviceVatRates\(session, service, settings\)/);
     expect(loader).toMatch(/itemsVatRates\(session\.organization\.vat_number, !!service\.subcontractor\?\.vat, n\(settings\?\.vat_percent/);
   });

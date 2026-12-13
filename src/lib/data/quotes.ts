@@ -1,3 +1,5 @@
+import type { SubTerm } from "@/lib/items/subcontractor";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { roomFromRow } from "@/lib/survey/shape";
 import { loadQuoteSelections } from "@/lib/data/quote-facts";
 import { pricedBeforeVat } from "@/lib/quotes/before-vat";
@@ -228,6 +230,8 @@ export type QuoteDetail = {
   /** the owner may delete it (public.delete_quote); anyContract = a contract of any status, cancelled included */
   canDelete?: boolean;
   anyContract?: boolean;
+  /** an items quote's supply & install subcontractor (the quote's, else the service's default) and his terms (costs.view); null name = none: it can't be issued / sent */
+  itemsSub?: { name: string | null; terms: SubTerm[] | null } | null;
 };
 
 export async function loadQuote(session: SessionContext, number: string): Promise<QuoteDetail> {
@@ -270,7 +274,17 @@ export async function loadQuote(session: SessionContext, number: string): Promis
         supplierLinks: can(session, "catalogue.view"),
       };
   }
+  // the subcontractor behind an items quote: names only, read by the server (subcontractors' RLS is purchases.view)
+  let itemsSub: QuoteDetail["itemsSub"] = null;
+  if (q.service === "items") {
+    const admin = createAdminClient();
+    const { data: svc } = q.service_id ? await admin.from("services").select("subcontractor_id").eq("id", q.service_id).eq("organization_id", orgId).maybeSingle() : { data: null };
+    const subId = q.subcontractor_id ?? svc?.subcontractor_id ?? null;
+    const { data: sub } = subId ? await admin.from("subcontractors").select("name").eq("id", subId).eq("organization_id", orgId).maybeSingle() : { data: null };
+    itemsSub = { name: sub?.name ?? null, terms: can(session, "costs.view") && Array.isArray(q.sub_payments) ? (q.sub_payments as unknown as SubTerm[]) : null };
+  }
   return {
+    itemsSub,
     quote: { id: q.id, number: q.number, service: q.service, status: q.status, version: q.current_version, valid_until: q.valid_until, created_at: q.created_at, title: q.title ?? null },
     client: {
       ...(client ?? { number: "", name: "—", phone: null, city: null }),

@@ -23,7 +23,10 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import type { MarketerChoice } from "@/lib/data/marketers";
-import { ITEM_UNITS, ORDER_EVENTS, nextPaymentEvent, priceItems, type ItemLine, type ItemsSelection, type OrderEvent } from "@/lib/items";
+import { ITEM_UNITS, ORDER_EVENTS, itemsVatRates, nextPaymentEvent, priceItems, type ItemLine, type ItemsSelection, type OrderEvent } from "@/lib/items";
+import { subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
+import type { ItemsSubChoice } from "@/lib/data/items";
+import { ItemsSubCard, type SubIssuer, type SubPick } from "@/components/items/items-sub";
 import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
 import { toNumber } from "@/lib/validation/numbers";
 import { manualBelowMin } from "@/lib/items";
@@ -32,11 +35,12 @@ import { cn } from "@/lib/utils";
 type Row = ItemLine & { key: string; unclear?: boolean; /** remounts the price field on «back to the computed price» */ priceReset?: number; /** text typed in the price field that isn't a price (0, letters) */ priceBad?: boolean };
 
 export type ItemsSave = (input: unknown) => Promise<ActionResult<{ number: string; status: string }>>;
-export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft & { matches: (string | null)[] }>>;
+export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft & { matches: (string | null)[]; issuer?: SubIssuer; terms?: SubTerm[] | null; termsUnclear?: boolean }>>;
 
 export function ItemsEditorView({
   quote, survey, client, service, items, initial, discount: initialDiscount, notes: initialNotes,
   minMargin, vatPercent, vatRates, canRemember, supplyStage = true, partners = [], partnerId = null, ownerSaves = false, onSave, onRead, base = "",
+  subs = [], stages = [], sub = null, companyVat = false,
 }: {
   quote: { id: string; number: string } | null;
   survey: { id: string; number: string; title: string | null };
@@ -56,6 +60,12 @@ export function ItemsEditorView({
   partnerId?: string | null;
   /** the owner saves it himself: its approvals are stored approved in his name (owner, Dec 2026) */
   ownerSaves?: boolean;
+  /** the subcontractors to pick (the service's own first), the order's stages and the quote's current choice */
+  subs?: ItemsSubChoice[];
+  stages?: SubStage[];
+  sub?: { id: string | null; terms: SubTerm[] | null } | null;
+  /** the company has a VAT number (his VAT is then claimed back, not our cost) */
+  companyVat?: boolean;
   onSave?: ItemsSave;
   onRead?: ItemsRead;
   base?: string;
@@ -87,7 +97,16 @@ export function ItemsEditorView({
   const [remember, setRemember] = React.useState(canRemember);
   const [reading, setReading] = React.useState(false);
   const [readNote, setReadNote] = React.useState<string | null>(null);
-  const { costVatPercent, subVatPercent, askLines, vatRate } = vatRates;
+  const [subPick, setSubPick] = React.useState<SubPick>(sub?.id ? { id: sub.id } : null);
+  const [subTerms, setSubTerms] = React.useState<SubTerm[] | null>(sub?.terms ?? null);
+  const [issuer, setIssuer] = React.useState<SubIssuer | null>(null);
+  const [termsUnclear, setTermsUnclear] = React.useState(false);
+  // his VAT is ours to pay or not by whom we pick: on file → every line, else the lines his quote charged it on
+  const picked = subPick && "id" in subPick ? subs.find((x) => x.id === subPick.id) : null;
+  const { costVatPercent, subVatPercent, askLines, vatRate } = subs.length && subPick
+    ? itemsVatRates(companyVat ? "registered" : null, picked ? picked.vat : !!(subPick && "new" in subPick && subPick.new.vat), vatRates.vatRate)
+    : vatRates;
+  const termsOk = !subTerms || subTermsProblems(subTerms, stages).length === 0;
   const fileRef = React.useRef<HTMLInputElement>(null);
   const chosen = partners.find((m) => m.id === partner) ?? null;
 
@@ -126,6 +145,14 @@ export function ItemsEditorView({
       return;
     }
     const d = r.data!;
+    // who issued it: on file → picked; new → offered as «new from his quote» (picked when nobody was); his printed terms
+    if (d.issuer) {
+      setIssuer(d.issuer);
+      if (d.issuer.id) setSubPick({ id: d.issuer.id });
+      else if (d.issuer.name && d.issuer.how !== "nameTaken" && !subPick) setSubPick({ new: { name: d.issuer.name, vat: d.issuer.vat, cr: d.issuer.cr } });
+      setTermsUnclear(!!d.termsUnclear);
+      if (d.terms) setSubTerms(d.terms);
+    }
     setRows((rs) => [
       ...rs.filter((x) => x.name.trim()),
       ...d.lines.map((l, i) => ({ key: key(), itemId: d.matches[i], name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, cost: l.cost, subVat: l.subVat, unclear: l.unclear })),
@@ -155,7 +182,10 @@ export function ItemsEditorView({
             </Link>
           </div>
           <p className="text-[12px] text-muted-foreground">
-            {service.subcontractor ? t("costIsSub", { name: service.subcontractor.name }) : t("costHint")}
+            {(() => {
+              const name = picked?.name ?? (subPick && "new" in subPick ? subPick.new.name : subs.length ? null : service.subcontractor?.name);
+              return name ? t("costIsSub", { name }) : t("costHint");
+            })()}
             {costVatPercent > 0 && ` ${t("costVatAdded", { n: costVatPercent })}`}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -268,6 +298,20 @@ export function ItemsEditorView({
             </ul>
           )}
         </section>
+
+        {subs.length > 0 || issuer ? (
+          <ItemsSubCard
+            subs={subs}
+            stages={stages}
+            pick={subPick}
+            onPick={(p) => { setSubPick(p); if (!p) setSubTerms(null); }}
+            terms={subTerms}
+            onTerms={setSubTerms}
+            issuer={issuer}
+            termsUnclear={termsUnclear}
+            payments={payments}
+          />
+        ) : null}
 
         <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
           <p className="text-[14px] font-bold">{t("termsTitle")}</p>
@@ -391,7 +435,7 @@ export function ItemsEditorView({
         {o.problems.length > 0 && <p className="text-[12px] text-danger" data-testid="items-problems">{o.problems.map((p) => t(`problem_${p}`)).join(" · ")}</p>}
         <Button
           loading={pending}
-          disabled={o.problems.length > 0}
+          disabled={o.problems.length > 0 || !termsOk}
           data-testid="items-save"
           onClick={() =>
             run(
@@ -406,6 +450,7 @@ export function ItemsEditorView({
                     marketer_id: partner || null,
                     ...(chosen ? { commission_percent: chosen.commission_percent ?? 0 } : {}),
                     remember: canRemember && remember,
+                    ...(subs.length || issuer ? { subcontractor: subPick, sub_terms: subPick ? subTerms : null } : {}),
                   })),
               { onSuccess: (r) => r.ok && r.data && router.push(`${base}/quotations/${r.data.number}`) },
             )

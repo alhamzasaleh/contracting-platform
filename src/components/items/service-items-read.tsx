@@ -31,10 +31,12 @@ export type ServiceItemsReadResult = {
   noSubcontractor: boolean;
   vatNote: "counted" | "agreement" | null;
   vatRate: number;
+  /** who issued it (never our own numbers), on file or not: each saved cost keeps his name and the day */
+  issuer?: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null } | null;
 };
 export type ServiceItemsReadActions = {
   read: (fd: FormData) => Promise<ActionResult<ServiceItemsReadResult>>;
-  apply: (i: { service_id: string; lines: { name: string; model: string | null; brand: string | null; unit: string; cost: number; sub_vat: boolean }[] }) => Promise<ActionResult<{ added: number; updated: number }>>;
+  apply: (i: { service_id: string; lines: { name: string; model: string | null; brand: string | null; unit: string; cost: number; sub_vat: boolean }[]; issuer?: { name: string; vat: string | null; cr: string | null } | null }) => Promise<ActionResult<{ added: number; updated: number }>>;
 };
 
 /** `lumpFixed`: a lump sum read as qty × price, taken at its full value by the owner */
@@ -112,6 +114,8 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
           actions.apply({
             service_id: serviceId,
             lines: chosen.map((r) => ({ name: r.name.trim(), model: r.line.model, brand: r.line.brand, unit: r.line.unit, cost: costOf(r), sub_vat: !!r.line.subVat })),
+            // the costs keep whose quote they came from — never a name that clashes with another card's VAT number
+            issuer: doc?.issuer?.name && doc.issuer.how !== "nameTaken" ? { name: doc.issuer.name, vat: doc.issuer.vat, cr: doc.issuer.cr } : null,
           })),
       {
         silent: true,
@@ -154,6 +158,11 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                   {doc.draft.totalsDiffer && <Note>{t("readTotalsDiffer")}</Note>}
                   {doc.otherIssuer && subcontractor && <Note>{t("svcOtherIssuer", { name: subcontractor })}</Note>}
                   {doc.noSubcontractor && <Note>{t("svcNoSub")}</Note>}
+                  {doc.issuer?.name && (
+                    <p className="text-muted-foreground" data-testid="svc-read-issuer">
+                      {doc.issuer.how === "nameTaken" ? t("svcIssuerNameTaken", { name: iso(doc.issuer.name) }) : t(doc.issuer.id ? "svcIssuerOnFile" : "svcIssuerNew", { name: iso(doc.issuer.name) })}
+                    </p>
+                  )}
                 </div>
                 <ul className="grid gap-2" data-testid="svc-read-rows">
                   {rows.map((r) => (

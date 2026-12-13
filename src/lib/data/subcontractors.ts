@@ -1,4 +1,5 @@
 import "server-only";
+import type { SubDue } from "@/components/subcontractors/sub-dues";
 import { projectLabel } from "@/lib/project-label";
 import { notFound } from "next/navigation";
 import { subStatement } from "@/lib/subcontractors/statement";
@@ -39,7 +40,9 @@ async function projects(supabase: Awaited<ReturnType<typeof createClient>>, orgI
 
 export type SubAgreementView = {
   id: string; subcontractor_id: string; contract_id: string; scope: string; basis: "lump" | "per_m2"; rate: number; quantity_m2: number | null;
-  schedule: "weekly" | "progress"; status: "active" | "closed";
+  schedule: "weekly" | "progress" | "stages"; status: "active" | "closed";
+  /** stages schedule: his payments tied to the order's stages (subcontractor_dues) */
+  dues?: SubDue[];
   /** recorded automatically from project progress (progress schedule) */
   auto_progress: boolean;
   /** an accepted addendum (number) grew this project: review the agreement (any edit clears it) */
@@ -69,7 +72,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -92,6 +95,8 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       ? rows(supabase.from("subcontractor_portal_links").select("subcontractor_id, created_at, expires_at").eq("organization_id", orgId).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }))
       : Promise.resolve([] as { subcontractor_id: string; created_at: string; expires_at: string }[]),
     supabase.from("memberships").select("project_scope").eq("organization_id", orgId).eq("user_id", session.userId).maybeSingle(),
+    // his schedule on stages agreements (purchases.view + costs.view — the agreements' own read)
+    rows(supabase.from("subcontractor_dues").select("agreement_id, seq, percent, amount, event, stage, due_at").eq("organization_id", orgId).order("seq")),
   ]);
   return {
     subs: subs ?? [],
@@ -103,6 +108,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       ...g, review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ ...w, amount: n(w.amount), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), proof: proof_type != null })),
+      dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
     })),
     projects: projectList,
     canManage: can(session, "purchases.manage"),
