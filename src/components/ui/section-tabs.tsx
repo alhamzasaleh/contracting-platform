@@ -33,6 +33,16 @@ export function SectionTabs({ tabs, basePath = "", activeHref }: { tabs: Section
   // more tabs than fit: a fade on the side holding them (Sara, Dec 2026: the fourth tab sat off screen)
   const strip = React.useRef<HTMLElement>(null);
   const more = useMoreSides(strip);
+  // the open tab is always in view when the page opens (Sara, Dec 2026: «شركاء النجاح» opened off screen on a phone)
+  React.useEffect(() => {
+    const nav = strip.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !tab) return;
+    const n = nav.getBoundingClientRect();
+    const r = tab.getBoundingClientRect();
+    if (r.left < n.left) nav.scrollLeft -= n.left - r.left + 16;
+    else if (r.right > n.right) nav.scrollLeft += r.right - n.right + 16;
+  }, [open?.href]);
   const sub = open?.sub && open.sub.length > 1 ? open.sub : null;
   return (
     <>

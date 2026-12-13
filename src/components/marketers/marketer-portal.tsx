@@ -31,7 +31,7 @@ export function MarketerPortalView({ data, logoUrl, token }: { data: MarketerPor
     <main className="min-h-dvh bg-background pb-10">
       <PortalHero org={org} logoUrl={logoUrl} clientName={data.marketer.name} intro={t("intro", { percent: fmt.number(data.marketer.commission_percent) })} number={data.marketer.number} />
       <div className="relative z-10 mx-auto -mt-6 grid max-w-[880px] gap-4 px-4 [&>*]:min-w-0">
-        <section className="grid grid-cols-2 gap-3 rounded-3xl border border-border bg-surface p-5 shadow-sm sm:grid-cols-4" data-testid="partner-stats">
+        <section className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 rounded-3xl border border-border bg-surface p-5 shadow-sm" data-testid="partner-stats">
           <Stat label={t("clients")} value={fmt.number(totals.clients)} />
           <Stat label={t("expected")} value={fmt.money(totals.expected)} />
           <Stat label={t("due")} value={fmt.money(totals.due)} strong />
@@ -49,7 +49,7 @@ export function MarketerPortalView({ data, logoUrl, token }: { data: MarketerPor
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
                   className={cn(
-                    "min-h-9 rounded-full border px-3.5 text-[13px] transition-colors",
+                    "min-h-9 pointer-coarse:min-h-11 rounded-full border px-3.5 text-[13px] transition-colors",
                     filter === f ? "border-foreground bg-foreground text-background" : "border-border bg-surface hover:bg-surface-sunken",
                   )}
                 >
@@ -192,7 +192,7 @@ function Reward({ reward, voucherHref }: { reward: RewardView; voucherHref: (n: 
           {reward.vouchers.map((v) => (
             <p key={v.number}>
               {t("voucherLine", { amount: fmt.money(v.amount), date: fmt.date(v.paid_on) })} ·{" "}
-              <Link href={voucherHref(v.number)} className="text-primary hover:underline">
+              <Link href={voucherHref(v.number)} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                 <DocNo>{v.number}</DocNo>
               </Link>
             </p>
@@ -228,7 +228,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
     // the amount stays on one line and shrinks with its box (a large phone font, owner Dec 2026)
     <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={strong ? "font-latin text-[min(16px,12cqi)] font-extrabold whitespace-nowrap tabular-nums text-primary" : "font-latin text-[min(15px,11cqi)] font-bold whitespace-nowrap tabular-nums"}>{value}</p>
+      <p className={strong ? "font-latin text-[max(13px,min(16px,12cqi))] font-extrabold whitespace-nowrap tabular-nums text-primary" : "font-latin text-[max(13px,min(15px,11cqi))] font-bold whitespace-nowrap tabular-nums"}>{value}</p>
     </div>
   );
 }

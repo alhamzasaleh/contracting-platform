@@ -468,6 +468,9 @@ export function largeFontIssues(): string[] {
       // two pieces are on different lines only when they don't overlap vertically (Arabic and Latin glyphs on one
       // line have boxes of different heights)
       const rects = [...range.getClientRects()].filter((r) => r.width > 0.5);
+      // an amount never shrinks under 12 px (Sara, Dec 2026: 9 px ageing figures, 10.5 px rewards at 277 px)
+      const size = parseFloat(getComputedStyle(host).fontSize);
+      if (rects.length && size < 12 && !host.closest("details:not([open])")) out.push(`amount «${m[0].replace(/[\u2060\u2066-\u2069\u200e\u200f]/g, "").trim()}» at ${size.toFixed(1)} px`);
       const split = rects.some((a) => rects.some((b) => a.top >= b.bottom - 1));
       const key = m[0].replace(/[⁠⁦⁩‎‏]/g, "");
       if (split && !seen.has(key)) {

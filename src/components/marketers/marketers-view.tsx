@@ -40,7 +40,7 @@ export function MarketersView({ data, actions, base = "", highlight = null }: { 
   const totals = commissionTotals(data.commissions);
   return (
     <div className="grid gap-4 [&>*]:min-w-0">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
         <Kpi label={t("kpiExpected")} value={fmt.money(totals.expected)} />
         <Kpi label={t("kpiDue")} value={fmt.money(totals.due)} strong={totals.due > 0} />
         <Kpi label={t("kpiPaid")} value={fmt.money(totals.paid)} />
@@ -69,7 +69,7 @@ function Kpi({ label, value, strong }: { label: string; value: string; strong?: 
   return (
     <div className="@container flex min-w-0 flex-col rounded-3xl border border-border bg-surface p-4">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn("mt-auto font-latin text-[max(12px,min(18px,12cqi))] font-extrabold whitespace-nowrap tabular-nums", strong && "text-primary")}>{value}</p>
+      <p className={cn("mt-auto font-latin text-[max(13px,min(18px,12cqi))] font-extrabold whitespace-nowrap tabular-nums", strong && "text-primary")}>{value}</p>
     </div>
   );
 }
@@ -121,7 +121,7 @@ function MarketerCard({ m, data, actions, onEdit, onPay, base, highlight }: { m:
           )}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 text-[13px]">
         <Stat label={t("kpiExpected")} value={fmt.money(totals.expected)} />
         <Stat label={t("kpiDue")} value={fmt.money(totals.due)} strong />
         <Stat label={t("kpiPaid")} value={fmt.money(totals.paid)} />
@@ -177,7 +177,7 @@ function MarketerCard({ m, data, actions, onEdit, onPay, base, highlight }: { m:
                     (k.vouchers?.length ? k.vouchers : k.voucher ? [{ number: k.voucher.number, paid_on: k.voucher.paid_on, amount: k.paid }] : []).map((v) => (
                       <Button key={v.number} asChild size="sm" variant="secondary">
                         <Link href={`${base}/print/payment-vouchers/${v.number}`}>
-                          <Printer /> {t("voucher", { number: v.number })}
+                          <Printer /> <span>{t.rich("voucher", { number: v.number, n: (c) => <DocNo>{c}</DocNo> })}</span>
                         </Link>
                       </Button>
                     ))}
@@ -203,7 +203,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
   return (
     <div className="@container min-w-0">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn("font-latin tabular-nums whitespace-nowrap", strong ? "text-[min(11cqi,15px)] font-extrabold" : "text-[min(11cqi,14px)] font-bold")}>{value}</p>
+      <p className={cn("font-latin tabular-nums whitespace-nowrap", strong ? "text-[max(13px,min(11cqi,15px))] font-extrabold" : "text-[max(13px,min(11cqi,14px))] font-bold")}>{value}</p>
     </div>
   );
 }

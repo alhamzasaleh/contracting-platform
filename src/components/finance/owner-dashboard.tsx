@@ -502,26 +502,29 @@ function Receivables({ f, base }: { f: OwnerFinance; base: string }) {
   const max = Math.max(1, ...BUCKETS.map((b) => f.ageing[b]));
   return (
     <motion.section variants={item} className="rounded-2xl border border-border bg-surface p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[17px] font-extrabold">{t("receivables")}</h2>
-        <Link href={`${base}/reports`} className="text-[12px] text-primary underline">
+        <Link href={`${base}/reports`} className="text-[12px] text-primary underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
           {t("collect")}
         </Link>
       </div>
       <div className="mt-3 grid grid-cols-4 items-end gap-2" style={{ height: 80 }}>
         {BUCKETS.map((b) => (
           <div key={b} className="flex h-full flex-col justify-end gap-1 text-center">
-            <div className={cn("rounded-t-md", b === "0_30" ? "bg-sand" : b === "31_60" ? "bg-clay/60" : "bg-clay")} style={{ height: `${Math.max(4, (f.ageing[b] / max) * 60)}px` }} />
+            <div className={cn("rounded-t-md", f.ageing[b] <= 0 ? "bg-border" : b === "0_30" ? "bg-sand" : b === "31_60" ? "bg-clay/60" : "bg-clay")} style={{ height: `${Math.max(4, (f.ageing[b] / max) * 60)}px` }} />
           </div>
         ))}
       </div>
-      <div className="mt-1 grid grid-cols-4 gap-2 text-center text-[11px]">
-        {BUCKETS.map((b) => (
-          <div key={b} className="@container min-w-0">
-            <p className="text-muted-foreground">{t(`age_${b}`)}</p>
-            <p className="font-latin text-[max(9px,min(13cqi,11px))] font-bold whitespace-nowrap tabular-nums">{fmt.compactMoney(f.ageing[b])}</p>
-          </div>
-        ))}
+      {/* amounts never shrink under 13 px: in a narrow card they go two a row (Sara, Dec 2026) */}
+      <div className="@container mt-1">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px] @min-[22rem]:grid-cols-4 @min-[22rem]:text-center">
+          {BUCKETS.map((b) => (
+            <div key={b} className="min-w-0">
+              <p className="text-muted-foreground">{t(`age_${b}`)}</p>
+              <p className="font-latin text-[13px] font-bold whitespace-nowrap tabular-nums">{fmt.compactMoney(f.ageing[b])}</p>
+            </div>
+          ))}
+        </div>
       </div>
       <ul className="mt-3 grid gap-1 text-[13px]">
         {f.receivables.slice(0, 5).map((r) => (

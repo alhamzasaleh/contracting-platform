@@ -4090,7 +4090,7 @@
     "pay": "Pay the reward",
     "payHint": "Pay {amount} for contract {contract} (what is left of the reward) — a numbered payment voucher is issued and it counts as a project cost.",
     "payConfirm": "Pay {amount}",
-    "voucher": "Voucher {number}",
+    "voucher": "Voucher <n>{number}</n>",
     "pageTitle": "Partner page",
     "linkActive": "Link active until {date}",
     "linkNone": "No active link — create one and send it by WhatsApp.",

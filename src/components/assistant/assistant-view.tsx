@@ -110,12 +110,12 @@ export function AssistantView({ ready, ask, base = "", sample, compact, onNaviga
         )}
         {msgs.map((m, i) =>
           m.role === "user" ? (
-            <p key={i} className="max-w-[85%] justify-self-end rounded-3xl rounded-ee-md bg-primary px-4 py-2.5 text-[15px] text-primary-foreground">
+            <p key={i} className="max-w-full min-[360px]:max-w-[85%] justify-self-end rounded-3xl rounded-ee-md bg-primary px-4 py-2.5 text-[0.9375rem] text-primary-foreground">
               {m.text}
             </p>
           ) : (
-            <div key={i} className={cn("grid max-w-[95%] gap-3 justify-self-start rounded-3xl rounded-es-md px-4 py-3", m.error ? "bg-danger-soft text-danger" : "bg-surface-2")}>
-              <p className="whitespace-pre-line text-[15px] leading-7">{glueAmounts(m.text)}</p>
+            <div key={i} className={cn("grid max-w-full min-[360px]:max-w-[95%] gap-3 justify-self-start rounded-3xl rounded-es-md px-4 py-3", m.error ? "bg-danger-soft text-danger" : "bg-surface-2")}>
+              <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed">{glueAmounts(m.text)}</p>
               {m.answer && m.answer.figures.length > 0 && (
                 // as many figures a row as fit whole (a narrow / zoomed phone: one a row); the figure at the card's foot
                 <div className="@container">

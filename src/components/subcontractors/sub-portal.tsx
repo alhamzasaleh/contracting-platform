@@ -30,10 +30,10 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
           <Stat label={tot.balance < 0 ? ts("paidAhead") : ts("due")} value={fmt.money(Math.abs(tot.balance))} strong />
         </section>
         <div className="flex flex-wrap justify-center gap-4 print:hidden">
-          <Link href={`${base}/statement`} target="_blank" className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline">
+          <Link href={`${base}/statement`} target="_blank" className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline pointer-coarse:min-h-11">
             {ts("statement")}
           </Link>
-          <a href={`${base}/pdf/statement`} className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline">
+          <a href={`${base}/pdf/statement`} className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline pointer-coarse:min-h-11">
             <Download className="size-4" /> {t("statementPdf")}
           </a>
         </div>
@@ -77,13 +77,13 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                               ) : (
                                 <>
                                   {ts(`method_${e.p.method}` as "method_cash")} ·{" "}
-                                  <Link href={`${base}/voucher/${encodeURIComponent(e.p.number)}`} target="_blank" className="text-primary hover:underline">
+                                  <Link href={`${base}/voucher/${encodeURIComponent(e.p.number)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                                     <DocNo>{e.p.number}</DocNo>
                                   </Link>
                                   {e.p.proof && (
                                     <>
                                       {" · "}
-                                      <a href={`${base}/proof/${encodeURIComponent(e.p.number)}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" data-testid="sub-proof">
+                                      <a href={`${base}/proof/${encodeURIComponent(e.p.number)}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="sub-proof">
                                         {ts("proofOpen")}
                                       </a>
                                     </>

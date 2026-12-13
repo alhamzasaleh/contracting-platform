@@ -193,7 +193,7 @@ function ExpectedDate({ id, value, save }: { id: string; value: string; save: Re
       value={v}
       onChange={(e) => setV(e.target.value)}
       onBlur={() => v !== value && /^\d{4}-\d{2}-\d{2}$/.test(v) && run(() => save({ payment_id: id, date: v }), { silent: true })}
-      className="h-9 w-40 text-[12px]"
+      className="h-9 w-40 max-w-full px-1.5 text-[12px]"
     />
   );
 }
