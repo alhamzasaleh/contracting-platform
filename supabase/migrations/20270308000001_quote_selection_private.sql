@@ -71,3 +71,58 @@ revoke all on function public.quote_selections(uuid, int[]) from public, anon;
 revoke all on function public.quote_version_facts(uuid, int[]) from public, anon;
 grant execute on function public.quote_selections(uuid, int[]) to authenticated, service_role;
 grant execute on function public.quote_version_facts(uuid, int[]) to authenticated, service_role;
+
+-- create_contract runs as the user (security invoker): it takes the project type from
+-- quote_version_facts instead of reading the selection.
+create or replace function public.create_contract(p_quote uuid, p_start date, p_duration int, p_warranty int, p_notes text, p_payments jsonb)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  q public.quotes;
+  v_version int;
+  v_options jsonb;
+  v_total numeric;
+  v_type text;
+  v_terms jsonb;
+  v_id uuid;
+  v_number text;
+begin
+  -- locked against the client answering at the same moment (portal_open_quote locks it too)
+  select * into q from public.quotes where id = p_quote for share;
+  if q.id is null or q.status <> 'issued' then
+    raise exception 'quote not issued' using errcode = '22023';
+  end if;
+  if q.client_decision = 'accepted' then
+    -- the client accepted this version (his chosen option) on his page: the contract is that offer only
+    v_version := q.client_version;
+    v_options := null;
+  else
+    -- with options the client picks later; until then the contract shows the first one offered
+    v_version := case
+      when q.options is not null and jsonb_array_length(q.options) > 0 then
+        case when exists (select 1 from jsonb_array_elements(q.options) e where (e ->> 'version')::int = q.current_version)
+             then q.current_version else (q.options -> 0 ->> 'version')::int end
+      else q.current_version end;
+    v_options := q.options;
+  end if;
+  select v.total into v_total from public.quote_versions v where v.quote_id = q.id and v.version = v_version;
+  -- the project type only: the rest of the pricing inputs needs costs.view
+  select f.project_type into v_type from public.quote_version_facts(q.id, array[v_version]) f;
+  if v_total is null then
+    raise exception 'quote version not found' using errcode = 'P0002';
+  end if;
+  select t.terms into v_terms from public.contract_templates t where t.organization_id = q.organization_id;
+  insert into public.contracts (organization_id, quote_id, quote_version, options, client_id, service, project_type,
+                                start_date, duration_days, warranty_months, total, notes, terms)
+  values (q.organization_id, q.id, v_version, v_options, q.client_id, q.service,
+          coalesce(v_type, 'full'),
+          p_start, p_duration, p_warranty, v_total, nullif(trim(p_notes), ''), coalesce(v_terms, '{}'::jsonb))
+  returning id, number into v_id, v_number;
+  perform public.save_contract_schedule(v_id, p_start, p_duration, p_warranty, p_notes, p_payments);
+  return jsonb_build_object('id', v_id, 'number', v_number);
+end;
+$$;
+revoke all on function public.create_contract(uuid, date, int, int, text, jsonb) from public, anon;
+grant execute on function public.create_contract(uuid, date, int, int, text, jsonb) to authenticated;
