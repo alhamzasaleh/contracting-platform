@@ -4907,6 +4907,7 @@
     "readSub": "Read the subcontractor's quote",
     "readTotalsDiffer": "The lines don't add up to the quote's subtotal — check quantities and prices.",
     "readVatOut": "Prices included VAT — taken out.",
+    "readVatIn": "Costs include the subcontractor's VAT, since the company has no VAT number.",
     "remember": "Save the new lines to the service's items",
     "removeLine": "Remove line",
     "removePayment": "Remove payment",

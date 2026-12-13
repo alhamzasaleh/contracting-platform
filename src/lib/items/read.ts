@@ -38,6 +38,8 @@ export type ItemsQuoteDraft = {
   date: string | null;
   /** the printed prices included VAT (taken out at the company's VAT %) */
   vatIncluded: boolean;
+  /** the subcontractor's VAT is kept in the cost (the company can't claim it back) */
+  vatInCost: boolean;
   /** Σ lines ≠ the printed subtotal (± 1 SAR) */
   totalsDiffer: boolean;
   printedSubtotal: number | null;
@@ -56,6 +58,10 @@ const pos = (x: number) => (Number.isFinite(x) && x >= 0 ? x : null);
 export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = true): ItemsQuoteDraft | null {
   if (!w.is_quote) return null;
   const vatIncluded = w.prices_include_vat === "yes";
+  // VAT printed on the document (an amount, or total above the subtotal)
+  const vatCharged = w.vat_amount > 0 || (w.subtotal > 0 && w.total > w.subtotal + 0.5);
+  const addVat = !stripVat && vatCharged;
+  let netSum = 0;
   const lines: ReadItem[] = [];
   for (const l of w.lines) {
     const name = l.name.trim().slice(0, 200);
@@ -76,7 +82,10 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = t
     }
     // the printed amount disagrees with quantity × price
     if (amount != null && Math.abs(amount - qty * price) > 0.5) unclear = true;
-    const cost = vatIncluded && stripVat ? r2(price / (1 + vatPercent / 100)) : r2(price);
+    // prices before VAT with VAT added below the total: when nobody adds it back, the VAT we
+    // pay him is our cost (owner, Dec 2026: 5,550 + 832.50 was read as a 5,550 cost)
+    const cost = vatIncluded && stripVat ? r2(price / (1 + vatPercent / 100)) : !vatIncluded && addVat ? r4(price * (1 + vatPercent / 100)) : r2(price);
+    netSum += qty * (vatIncluded && stripVat ? cost : price);
     lines.push({
       itemId: null,
       name,
@@ -88,13 +97,14 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = t
       unclear,
     });
   }
-  const sum = r2(lines.reduce((s, l) => s + l.qty * l.cost, 0));
+  const sum = r2(netSum);
   const printed = w.subtotal >= 0 ? w.subtotal : w.total >= 0 && w.vat_amount >= 0 ? r2(w.total - w.vat_amount) : null;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(w.quote_date) ? w.quote_date : null;
   return {
     supplierName: w.supplier_name.trim().slice(0, 160) || null,
     date,
     vatIncluded,
+    vatInCost: !stripVat && (vatIncluded || vatCharged),
     totalsDiffer: printed != null && !vatIncluded && Math.abs(printed - sum) > 1,
     printedSubtotal: printed,
     lines,
@@ -130,3 +140,5 @@ export function matchItems<T extends { name: string; model: string | null }>(lin
     return n ? one(live.filter((i) => itemKey(i.name) === n)) : null;
   });
 }
+
+const r4 = (n: number) => Math.round(n * 10000) / 10000;

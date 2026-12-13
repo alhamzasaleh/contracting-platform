@@ -37,6 +37,25 @@ describe("reading a subcontractor's items quote", () => {
     const d = cleanItemsQuote({ ...READ, prices_include_vat: "yes", subtotal: -1, vat_amount: -1 }, 15, false)!;
     expect(d.lines[0].cost).toBe(650);
     expect(d.vatIncluded).toBe(true);
+    expect(d.vatInCost).toBe(true);
+  });
+
+  it("VAT added below the total is our cost when nobody adds it back (owner, Dec 2026: 5,550 + 832.50 read as 5,550)", () => {
+    const d = cleanItemsQuote(READ, 15, false)!;
+    expect(d.lines.map((l) => l.cost)).toEqual([747.5, 661.25, 517.5, 632.5, 517.5]);
+    expect(d.lines.reduce((s, l) => s + l.qty * l.cost, 0)).toBeCloseTo(6382.5, 2);
+    expect(d).toMatchObject({ vatIncluded: false, vatInCost: true, totalsDiffer: false });
+  });
+
+  it("a registered company (or pricing adding his VAT) keeps the cost before VAT", () => {
+    expect(cleanItemsQuote(READ, 15, true)!).toMatchObject({ vatInCost: false });
+    expect(cleanItemsQuote(READ, 15, true)!.lines[0].cost).toBe(650);
+  });
+
+  it("no VAT on the document → nothing added", () => {
+    const d = cleanItemsQuote({ ...READ, vat_amount: 0, total: 5550 }, 15, false)!;
+    expect(d.lines[0].cost).toBe(650);
+    expect(d.vatInCost).toBe(false);
   });
 
   it("fills a missing price / quantity from the amount; flags what disagrees or is missing", () => {
