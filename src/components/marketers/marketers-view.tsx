@@ -67,9 +67,9 @@ export function MarketersView({ data, actions, base = "", highlight = null }: { 
 
 function Kpi({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="@container min-w-0 rounded-3xl border border-border bg-surface p-4">
+    <div className="@container flex min-w-0 flex-col rounded-3xl border border-border bg-surface p-4">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn("font-latin text-[max(12px,min(18px,12cqi))] font-extrabold whitespace-nowrap tabular-nums", strong && "text-primary")}>{value}</p>
+      <p className={cn("mt-auto font-latin text-[max(12px,min(18px,12cqi))] font-extrabold whitespace-nowrap tabular-nums", strong && "text-primary")}>{value}</p>
     </div>
   );
 }

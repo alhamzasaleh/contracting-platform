@@ -54,7 +54,7 @@
   --accent-foreground: var(--accent-light-fg);
 
   --success: #2f6b4f;
-  --warning: #9a6b12;
+  --warning: #7a5410; /* AA on the light surfaces at 13px (Sara, Dec 2026: #9a6b12 was ~4.1:1 and read gold) */
   --danger: #a23b3b;
   --info: #2f5f8a;
 

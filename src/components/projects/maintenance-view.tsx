@@ -51,15 +51,16 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
     <div className="grid gap-6">
       <div className={cn("grid gap-3", data.canSeeCost ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-3")}>
         {kpis.map((k) => (
-          <div key={k.label} className="rounded-3xl border border-border bg-surface p-4">
+          // the figure at the card's foot: a label on two lines never lifts it above its neighbours'
+          <div key={k.label} className="flex flex-col rounded-3xl border border-border bg-surface p-4">
             <p className="text-[13px] text-muted-foreground">{k.label}</p>
-            <p className="mt-1 text-[26px] font-extrabold">{fmt.number(k.value)}</p>
+            <p className="mt-auto pt-1 text-[26px] font-extrabold">{fmt.number(k.value)}</p>
           </div>
         ))}
         {data.canSeeCost && (
-          <div className="@container col-span-2 rounded-3xl border border-border bg-surface p-4 lg:col-span-1">
+          <div className="@container col-span-2 flex flex-col rounded-3xl border border-border bg-surface p-4 lg:col-span-1">
             <p className="text-[13px] text-muted-foreground">{t("kCost", { year })}</p>
-            <p className="mt-1 text-[max(13px,min(10cqi,1.375rem))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(cost)}</p>
+            <p className="mt-auto pt-1 text-[max(13px,min(10cqi,1.375rem))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(cost)}</p>
           </div>
         )}
       </div>

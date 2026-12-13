@@ -117,14 +117,17 @@ export function AssistantView({ ready, ask, base = "", sample, compact, onNaviga
             <div key={i} className={cn("grid max-w-[95%] gap-3 justify-self-start rounded-3xl rounded-es-md px-4 py-3", m.error ? "bg-danger-soft text-danger" : "bg-surface-2")}>
               <p className="whitespace-pre-line text-[15px] leading-7">{glueAmounts(m.text)}</p>
               {m.answer && m.answer.figures.length > 0 && (
-                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                // as many figures a row as fit whole (a narrow / zoomed phone: one a row); the figure at the card's foot
+                <div className="@container">
+                <dl className="grid grid-cols-1 gap-2 @min-[18rem]:grid-cols-2 @min-[30rem]:grid-cols-3">
                   {m.answer.figures.map((f) => (
-                    <div key={f.label} className="rounded-2xl bg-surface px-3 py-2">
+                    <div key={f.label} className="flex min-w-0 flex-col rounded-2xl bg-surface px-3 py-2">
                       <dt className="text-[12px] text-muted-foreground">{f.label}</dt>
-                      <dd className="font-bold" dir="auto">{glueAmounts(f.value)}</dd>
+                      <dd className="mt-auto font-bold" dir="auto">{glueAmounts(f.value)}</dd>
                     </div>
                   ))}
                 </dl>
+                </div>
               )}
               {m.answer && m.answer.links.length > 0 && (
                 <div className="flex flex-wrap gap-2">

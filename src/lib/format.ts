@@ -22,7 +22,9 @@ export function glue(s: string): string {
 export function glueAmounts(text: string): string {
   return text
     .replace(/([+\-\u2212]?[\d\u0660-\u0669][\d\u0660-\u0669.,\u066b\u066c]*)[ \u00a0]+(ر\.س\.?|ريال|SAR)/g, (_, n: string, c: string) => glue(`${n} ${c}`))
-    .replace(/(SAR)[ \u00a0]+([\d][\d.,]*)/g, (_, c: string, n: string) => glue(`${c} ${n}`));
+    .replace(/(SAR)[ \u00a0]+([\d][\d.,]*)/g, (_, c: string, n: string) => glue(`${c} ${n}`))
+    // a document number (C-2026-004) never breaks at its dashes
+    .replace(/\b([A-Z]{1,3})-(\d{4})-(\d{3,})\b/g, "$1-\u2060$2-\u2060$3");
 }
 
 /** Formatting helpers that honour the user's numerals choice (٠١٢ or 012). */
@@ -44,6 +46,11 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
     // showed as «190.00 - ر.س.»); English is untouched
     money: (n: number) => {
       const s = nf("sar", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+      return glue(n < 0 && locale === "ar" ? isolateFigure(s) : s);
+    },
+    /** a headline figure (the home cards): whole riyals, no halalas — «12,000 ر.س.» reads at a glance on a narrow card */
+    wholeMoney: (n: number) => {
+      const s = nf("sar0", { style: "currency", currency: "SAR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
       return glue(n < 0 && locale === "ar" ? isolateFigure(s) : s);
     },
     /** a quantity that is a difference (m²): «+12.50» / «-4.00» the same way as signedMoney (Sara, Dec 2026) */

@@ -50,13 +50,24 @@ test("each client's line, tag and reward; filters; never a contract value", asyn
   await expect(page.locator("body")).not.toContainText(/قيمة العقد|تكلفة|هامش|عمول|مسوّق/);
 });
 
-test("the reward's status stays on one line on a phone", async ({ page }) => {
+test("the reward's status is never cut: one line on a phone, wrapped rather than cut with a large font", async ({ page, context }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/dev/preview/partner-page");
-  for (const row of await page.getByTestId("partner-reward").locator("p.truncate").all()) {
-    const clipped = await row.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().height > 30);
-    expect(clipped).toBe(false);
+  for (const row of await page.getByTestId("reward-state").all()) {
+    expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().height > 30)).toBe(false);
   }
+  // a phone zoomed by its large-text setting (360 / 1.3): the six steps go one a line, the status wraps, nothing is cut
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 21, fixed: 17 } });
+  await page.setViewportSize({ width: 277, height: 740 });
+  await page.goto("/dev/preview/partner-page");
+  for (const row of await page.getByTestId("reward-state").all()) {
+    expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(false);
+  }
+  const steps = page.getByTestId("partner-timeline").first().locator("li");
+  const tops = await steps.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(tops.length);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16, fixed: 13 } });
 });
 
 test("no clients yet: says so", async ({ page }) => {

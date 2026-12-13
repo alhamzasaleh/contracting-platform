@@ -56,7 +56,10 @@ export function EChart({ option, height = 280, onPick, label }: { option: EChart
   }, []);
 
   React.useEffect(() => {
-    chart.current?.setOption({ textStyle: { fontFamily: "inherit" }, animationDuration: 700, ...option }, true);
+    // a canvas doesn't inherit the page's font: hand it the page's own (Almarai / Inter) by name (Sara, Dec 2026 —
+    // the axes were drawn in the system font)
+    const fontFamily = ref.current ? getComputedStyle(ref.current).fontFamily : undefined;
+    chart.current?.setOption({ textStyle: { fontFamily }, animationDuration: 700, ...option }, true);
   }, [option]);
 
   return <div ref={ref} role="img" aria-label={label} style={{ height }} className="w-full" />;

@@ -237,9 +237,9 @@ function SetupChecklist({ steps, base }: { steps: SetupStep[]; base: string }) {
               variants={item}
               className="@container overflow-hidden rounded-2xl border border-border bg-surface"
             >
-              <div className="flex items-center gap-4 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary"><ListChecks className="size-6" /></span>
-                <div className="flex-1">
+                <div className="min-w-[8rem] flex-1">
                   <h2 className="text-[19px] font-extrabold">{t("setupTitle")}</h2>
                   <p className="num text-sm text-muted-foreground">
                     {t("setupSubtitle", {
@@ -270,7 +270,7 @@ function SetupChecklist({ steps, base }: { steps: SetupStep[]; base: string }) {
                       </span>
                       <span
                         className={cn(
-                          "flex-1 text-[14px]",
+                          "min-w-[7rem] flex-1 text-[14px]",
                           s.done &&
                             "text-muted-foreground line-through decoration-border-strong",
                         )}
@@ -281,14 +281,14 @@ function SetupChecklist({ steps, base }: { steps: SetupStep[]; base: string }) {
                         <ArrowUpLeft className="size-4 text-subtle-foreground ltr:-scale-x-100" />
                       )}
                       {!s.href && !s.done && (
-                        <span className="rounded-full bg-surface-sunken px-2.5 py-0.5 text-xs text-muted-foreground">
+                        <span className="shrink-0 rounded-full bg-surface-sunken px-2.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground">
                           {t("phase", { n: fmt.number(2) })}
                         </span>
                       )}
                     </>
                   );
                   const cls =
-                    "flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 transition-colors";
+                    "flex min-h-14 flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 transition-colors";
                   return s.href && !s.done ? (
                     <Link
                       key={s.key}

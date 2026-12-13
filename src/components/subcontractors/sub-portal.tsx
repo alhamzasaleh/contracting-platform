@@ -91,7 +91,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                                 </>
                               )}
                             </span>
-                            <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", e.kind === "pay" && "text-success")}>
+                            <span className="shrink-0 font-latin whitespace-nowrap tabular-nums">
                               {e.kind === "pay" ? "− " : "+ "}
                               {fmt.money(e.kind === "pay" ? e.p.amount : e.w.amount)}
                             </span>
@@ -114,7 +114,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     // the amount stays on one line and shrinks with its box (a large phone font, owner Dec 2026)
-    <div className="@container grid min-w-0 gap-0.5">
+    <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5">
       <span className="text-[12px] text-muted-foreground">{label}</span>
       <span className={cn("font-latin whitespace-nowrap tabular-nums", strong ? "text-[max(12px,min(16px,12cqi))] font-extrabold" : "text-[max(12px,min(15px,11cqi))] font-bold")}>{value}</span>
     </div>

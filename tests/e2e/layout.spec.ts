@@ -27,8 +27,12 @@ const SIZES: [number, number][] = [
 const CLICK_SIZES = new Set([320, 390, 820, 1180, 1440]);
 /** English (left-to-right) is checked at these sizes, page only */
 const ENGLISH_SIZES = new Set([390, 1180]);
-/** a large phone font (130 %) is checked at these widths, page only */
-const LARGE_FONT_SIZES = [360, 390];
+/** a large phone font (130 %) at these widths, and a page zoomed 130 % (360 / 1.3), page only */
+const LARGE_FONT_RUNS = [
+  { w: 360, font: 21, label: "font 130%" },
+  { w: 390, font: 21, label: "font 130%" },
+  { w: 277, font: 16, label: "zoom 130%" },
+];
 /** English: the dialogs are opened at this size */
 const ENGLISH_CLICK_SIZE = 390;
 
@@ -173,19 +177,20 @@ test.describe("layout on every screen size", () => {
           if (w === ENGLISH_CLICK_SIZE) await pressAll(page, context, route, `${w}px [English]`, add, true);
         }
       }
-      // a large phone font (owner, Dec 2026: Android text at 130 %) on the phone widths: the default font grows from
-      // 16 to 21 px, as the phone's own setting does — the page and its end (the floating button) checked
+      // a large phone font (owner, Dec 2026: Android text at 130 %): the default font grows from 16 to 21 px at the phone
+      // widths; and a phone that zooms the whole page instead (Chrome on Android, Sara): 360 / 1.3 ≈ 277 px wide —
+      // the page and its end (the floating button) checked
       const cdp = await context.newCDPSession(page);
       await cdp.send("Page.enable");
-      await cdp.send("Page.setFontSizes", { fontSizes: { standard: 21, fixed: 17 } });
-      for (const w of LARGE_FONT_SIZES) {
+      for (const { w, font, label } of LARGE_FONT_RUNS) {
+        await cdp.send("Page.setFontSizes", { fontSizes: { standard: font, fixed: font === 16 ? 13 : 17 } });
         await context.clearCookies();
         await page.setViewportSize({ width: w, height: 800 });
         await open(page, route);
-        add(`${w}px [font 130%]`, await page.evaluate(layoutIssues));
+        add(`${w}px [${label}]`, await page.evaluate(layoutIssues));
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await settle(page);
-        add(`${w}px [font 130%]`, await page.evaluate(largeFontIssues));
+        add(`${w}px [${label}]`, await page.evaluate(largeFontIssues));
       }
       await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16, fixed: 13 } });
       expect([...new Set(issues)], `layout problems on ${route}`).toEqual([]);

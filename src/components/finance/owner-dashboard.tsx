@@ -39,16 +39,18 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
   // the amount stays on one line (owner, Dec 2026: with a large phone font it broke and the four numbers stood at
   // different heights): its size follows the card's width (cqi), never the font setting, capped at 28px
   const kpiCard = "row-span-3 grid grid-rows-subgrid gap-y-0 rounded-2xl p-4 sm:p-5";
-  const kpiNumber = "num whitespace-nowrap text-[min(12cqi,28px)] leading-tight font-extrabold tabular-nums";
+  const kpiNumber = "num whitespace-nowrap text-[max(16px,min(12cqi,28px))] leading-tight font-extrabold tabular-nums";
   return (
     <>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-0 sm:gap-x-4 xl:grid-cols-4 [&>*]:mb-3 sm:[&>*]:mb-4">
+      {/* two cards a row while each has room for its figure at a readable size; one a row on a narrow (zoomed) phone */}
+      <div className="@container">
+      <div className="grid grid-cols-1 gap-x-3 gap-y-0 @min-[20rem]:grid-cols-2 sm:gap-x-4 xl:grid-cols-4 [&>*]:mb-3 sm:[&>*]:mb-4">
         {kpis.map((k) => (
           <motion.div key={k.key} variants={item} className="row-span-3 grid grid-rows-subgrid gap-y-0">
             <Link href={k.href} className={cn(kpiCard, "border border-border bg-surface transition-colors hover:border-primary/40")}>
               <p className="text-[13px] text-muted-foreground">{t(k.key)}</p>
               <div className="@container self-end pt-3">
-                <p className={cn(kpiNumber, k.tone === "warn" && "text-primary")}>{fmt.money(k.value)}</p>
+                <p className={cn(kpiNumber, k.tone === "warn" && "text-primary")}>{fmt.wholeMoney(k.value)}</p>
               </div>
               <span />
             </Link>
@@ -80,6 +82,7 @@ export function OwnerFinanceSections({ f, actions, base = "", aside }: { f: Owne
             );
           })()}
         </motion.div>
+      </div>
       </div>
 
       {/* Two independent columns on wide screens (no holes from uneven row heights); below that one column in reading order.

@@ -35,8 +35,9 @@ export function AssistantLauncher({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // scrolling down it shrinks out of the way (owner, Dec 2026: it covered part of a card on his phone); scrolling
-  // up or reaching the end it comes back — the page's bottom space is kept for it there
+  // scrolling down it slides out of the way (owner, Dec 2026: it covered part of a card on his phone; Sara: a shrunk,
+  // faded button still covered a figure and its faded clay isn't the identity); scrolling up or reaching the end it
+  // comes back — the page's bottom space is kept for it there; a keyboard focus brings it back too
   const [small, setSmall] = React.useState(false);
   React.useEffect(() => {
     let last = window.scrollY;
@@ -64,12 +65,12 @@ export function AssistantLauncher({
           }}
           aria-label={t("open")}
           data-assistant-launcher
-          data-small={small || undefined}
+          data-away={small || undefined}
           // on a phone the project file (any tab) holds its next step at the bottom: the assistant (still in the menu) steps aside so
           // nothing floats over amounts or a second clay button competes with it (Sara, Dec 2026)
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] end-4 z-40 flex size-[56px] data-[small]:size-[44px] data-[small]:opacity-70 max-[1149px]:[body:has([data-project-file])_&]:hidden max-[1149px]:[body:has([data-editor])_&]:hidden items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/20 transition-[width,height,opacity,transform] duration-200 hover:scale-105 hover:opacity-100 focus-visible:outline-2 sm:end-6"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] end-4 z-40 flex size-[56px] data-[away]:pointer-events-none data-[away]:translate-y-[calc(100%+32px)] data-[away]:opacity-0 data-[away]:focus-visible:pointer-events-auto data-[away]:focus-visible:translate-y-0 data-[away]:focus-visible:opacity-100 motion-reduce:transition-none max-[1149px]:[body:has([data-project-file])_&]:hidden max-[1149px]:[body:has([data-editor])_&]:hidden items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/20 transition-[width,height,opacity,transform] duration-200 hover:scale-105 hover:opacity-100 focus-visible:outline-2 sm:end-6"
         >
-          <Sparkles className="size-[24px] in-data-[small]:size-[18px]" />
+          <Sparkles className="size-[24px]" />
         </button>
       )}
       {used && (

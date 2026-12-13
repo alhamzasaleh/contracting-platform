@@ -26,6 +26,7 @@ import { NotificationBell } from "@/components/notifications/bell";
 import { CommandMenu } from "./command-menu";
 import { BrandLogo } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
+import { displayPhone } from "@/lib/phone-display";
 import { currentPushSubscription } from "@/lib/client/device";
 import { SidebarBrand, SidebarNav } from "./sidebar";
 import type { ShellData } from "./types";
@@ -95,7 +96,7 @@ export function Topbar({ data }: { data: ShellData }) {
         <Button
           variant="ghost"
           size="icon"
-          className="lg:hidden"
+          className="shrink-0 lg:hidden"
           onClick={() => setMenuOpen(true)}
           aria-label={t("nav.openMenu")}
         >
@@ -115,11 +116,12 @@ export function Topbar({ data }: { data: ShellData }) {
           )}
         </div>
 
-        {/* Search */}
+        {/* Search — on a very narrow screen (a phone zoomed by its large-text setting: 360 / 1.3 ≈ 277 px) it moves into
+            the account menu, so nothing is ever drawn over the logo (owner, Dec 2026) */}
         <button
           type="button"
           onClick={() => setCmdOpen(true)}
-          className="ms-auto flex size-[40px] shrink-0 max-sm:pointer-coarse:size-[44px] items-center justify-center gap-2.5 rounded-lg text-sm text-subtle-foreground transition-colors hover:text-foreground sm:ms-0 sm:h-11 sm:w-full sm:max-w-sm sm:justify-start sm:rounded-full sm:border sm:border-border sm:bg-surface sm:px-4 sm:hover:border-border-strong lg:max-w-md"
+          className="ms-auto flex max-[359px]:hidden size-[40px] shrink-0 max-sm:pointer-coarse:size-[44px] items-center justify-center gap-2.5 rounded-lg text-sm text-subtle-foreground transition-colors hover:text-foreground sm:ms-0 sm:h-11 sm:w-full sm:max-w-sm sm:justify-start sm:rounded-full sm:border sm:border-border sm:bg-surface sm:px-4 sm:hover:border-border-strong lg:max-w-md"
           aria-label={t("nav.commandHint")}
         >
           <Search className="size-[16px] shrink-0" />
@@ -129,7 +131,7 @@ export function Topbar({ data }: { data: ShellData }) {
           </kbd>
         </button>
 
-        <div className="flex shrink-0 items-center gap-1 sm:ms-auto">
+        <div className="flex shrink-0 items-center gap-1 max-[359px]:ms-auto sm:ms-auto">
           {data.inbox && (
             <Tooltip content={t("nav.inbox")}>
               <Link
@@ -171,7 +173,7 @@ export function Topbar({ data }: { data: ShellData }) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{data.user.name ?? "—"}</p>
                   {data.user.phone && (
-                    <p className="ltr-inline text-xs text-muted-foreground">{fmt.digits(`+${data.user.phone}`)}</p>
+                    <p className="ltr-inline text-xs text-muted-foreground">{fmt.digits(displayPhone(data.user.phone) ?? "")}</p>
                   )}
                 </div>
               </div>
@@ -189,6 +191,9 @@ export function Topbar({ data }: { data: ShellData }) {
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
+              <DropdownMenuItem className="min-[360px]:hidden" onSelect={() => setCmdOpen(true)}>
+                <Search /> {t("nav.commandPlaceholder")}
+              </DropdownMenuItem>
               <DropdownMenuItem className="sm:hidden" onSelect={switchLocale}>
                 <Languages /> {t("nav.switchLanguage")}
               </DropdownMenuItem>

@@ -114,7 +114,7 @@ function DayMonth({ date }: { date: string }) {
   const d = Number(date.slice(8, 10));
   const month = monthOf(fmt, date);
   return (
-    <span className="mt-0.5 grid justify-items-center text-[11.5px] leading-tight whitespace-nowrap text-muted-foreground">
+    <span className="ms-auto flex items-baseline gap-1 text-[11.5px] leading-tight whitespace-nowrap text-muted-foreground @min-[16rem]:ms-0 @min-[16rem]:mt-0.5 @min-[16rem]:grid @min-[16rem]:justify-items-center @min-[16rem]:gap-0">
       <b className="font-latin text-[15px] text-foreground tabular-nums">{fmt.number(d)}</b>
       {month}
     </span>
@@ -132,10 +132,13 @@ const DOT: Record<Step["state"], string> = {
 function Timeline({ steps }: { steps: Step[] }) {
   const t = useTranslations("partnerPage");
   return (
-    <ol className="mt-3 mb-1 grid grid-cols-6" data-testid="partner-timeline">
+    // six steps side by side while each has room (its name, then its day, on rows shared by all six so the days
+    // stand at one level); on a narrow or zoomed phone one step a line — dot, name, day (Sara, Dec 2026)
+    <div className="@container">
+    <ol className="mt-3 mb-1 grid gap-y-1.5 @min-[16rem]:grid-cols-6 @min-[16rem]:gap-y-0.5" data-testid="partner-timeline">
       {steps.map((s, i) => (
-        <li key={s.key} data-state={s.state} className="relative grid content-start justify-items-center gap-0.5 text-center">
-          {i > 0 && <span aria-hidden className={cn("absolute top-2 -start-1/2 h-[3px] w-full", s.state === "todo" ? "bg-border" : "bg-clay")} />}
+        <li key={s.key} data-state={s.state} className="relative flex items-center gap-2 @min-[16rem]:row-span-3 @min-[16rem]:grid @min-[16rem]:grid-rows-subgrid @min-[16rem]:justify-items-center @min-[16rem]:text-center">
+          {i > 0 && <span aria-hidden className={cn("absolute top-2 -start-1/2 hidden h-[3px] w-full @min-[16rem]:block", s.state === "todo" ? "bg-border" : "bg-clay")} />}
           <span aria-hidden className={cn("relative z-[1] grid size-[19px] place-items-center rounded-full border-[3px] text-[10px] leading-none font-bold", DOT[s.state])}>
             {s.state === "done" ? "✓" : s.state === "stop" ? "✕" : s.state === "now" ? <i className="size-[7px] rounded-full bg-clay" /> : s.state === "wait" ? <i className="size-[7px] rounded-full bg-warning" /> : null}
           </span>
@@ -143,10 +146,11 @@ function Timeline({ steps }: { steps: Step[] }) {
             {t(`step_${s.key}`)}
             {s.state !== "todo" && <span className="sr-only"> · {t(`legend_${s.state}`)}</span>}
           </span>
-          {s.date ? <DayMonth date={s.date} /> : s.state === "wait" ? <span className="pt-1 text-[11.5px] text-warning">{t("waiting")}</span> : null}
+          {s.date ? <DayMonth date={s.date} /> : s.state === "wait" ? <span className="ms-auto text-[11.5px] text-warning @min-[16rem]:ms-0 @min-[16rem]:pt-1">{t("waiting")}</span> : null}
         </li>
       ))}
     </ol>
+    </div>
   );
 }
 
@@ -176,7 +180,8 @@ function Reward({ reward, voucherHref }: { reward: RewardView; voucherHref: (n: 
         </div>
         <div className="min-w-0">
           <span className="block text-[12.5px] text-muted-foreground">{t("rewardState")}</span>
-          <p className="truncate">
+          {/* the state is the one thing he wants: it wraps rather than being cut */}
+          <p data-testid="reward-state">
             <b className={cn("text-[14px]", tone)}>{state}</b>
             {note && <small className="ms-1 text-[12px] text-muted-foreground">{note}</small>}
           </p>
@@ -221,7 +226,7 @@ function Legend() {
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     // the amount stays on one line and shrinks with its box (a large phone font, owner Dec 2026)
-    <div className="@container min-w-0">
+    <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5">
       <p className="text-[12px] text-muted-foreground">{label}</p>
       <p className={strong ? "font-latin text-[min(16px,12cqi)] font-extrabold whitespace-nowrap tabular-nums text-primary" : "font-latin text-[min(15px,11cqi)] font-bold whitespace-nowrap tabular-nums"}>{value}</p>
     </div>

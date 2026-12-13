@@ -37,4 +37,10 @@ describe("amounts are one unbreakable piece", () => {
       for (const s of [fmt.money(2500), fmt.money(-190), fmt.signedMoney(450), fmt.compactMoney(12000)]) expect(s, `${locale}/${numerals}`).toMatch(MONEY_TEXT);
     }
   });
+  it("a document number in free text doesn't break at its dashes; a headline amount has no halalas", () => {
+    expect(glueAmounts("مشروع C-2026-004 متأخر")).toContain("C-\u20602026-\u2060004");
+    const fmt = createFormatter("ar", "latn");
+    expect(fmt.wholeMoney(12000.4).replace(/[\u2060\u200f]/g, "").replace(/\u00a0/g, " ")).toBe("12,000 ر.س.");
+    expect(fmt.wholeMoney(12000)).not.toMatch(BREAKABLE);
+  });
 });

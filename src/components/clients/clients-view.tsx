@@ -36,12 +36,8 @@ type SaveClient = (i: Record<string, unknown>) => Promise<ActionResult<{ number:
 /** another client already holding this number (warn, don't block) */
 type FindPhone = (i: { phone: string; except?: string }) => Promise<ActionResult<{ number: string; name: string } | null>>;
 
-/** 966551234567 → 055 123 4567 */
-export function displayPhone(p: string | null) {
-  if (!p) return null;
-  const local = p.startsWith("966") ? `0${p.slice(3)}` : p;
-  return local.length === 10 ? `${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}` : local;
-}
+export { displayPhone } from "@/lib/phone-display";
+import { displayPhone } from "@/lib/phone-display";
 
 function ClientDialog({
   client,
