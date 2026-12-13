@@ -2086,7 +2086,7 @@
     "beforeVatReprice": "Price a version with VAT",
     "beforeVatBadge": "No VAT",
     "beforeVatRepriceItems": "Open the items",
-    "approvalManualLine": "“{name}” priced {price} instead of {computed}, margin {margin}%"
+    "approvalManualLine": "“{name}” at {price} instead of {computed}, margin {margin}% (minimum {min}%)"
   },
   "doc": {
     "title": "Quotation",
@@ -3409,7 +3409,8 @@
     "vatZeroConfirm": "The amount is 0: the quarter closes with nothing recovered. Press again to confirm.",
     "move_vat_refund": "Purchase VAT recovered",
     "waitsForPayment": "Can be recorded after payment {n}",
-    "manualLineIs": "“{name}” at your {price} instead of {computed}, margin {n}%"
+    "manualLineIs": "“{name}” at {price} instead of {computed}, margin {n}% (minimum {min}%)",
+    "ap_quote_margin_line": "A line priced under the minimum"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -5008,14 +5009,18 @@
     "svcCostPer": "Our cost (SAR) per {unit}",
     "svcFlag_lumpQtyRead": "A lump sum read as {qty} × {price} = {total}.",
     "svcLumpTake": "Take {total} as the lump sum",
-    "unitPriceToClient": "Your unit price (optional)",
+    "unitPriceToClient": "Your unit price",
     "computedNow": "computed {price}",
     "backToComputed": "Back to the computed price",
     "lineBelowMin": "This line's margin {margin}% is below the minimum {min}%; needs approval",
-    "lineBelowCost": "This price is below cost (margin {margin}%); needs approval",
+    "lineBelowCost": "This price is below cost, a {loss}% loss; needs approval",
     "beforeVat": "before VAT",
-    "manualWas": "your price, computed {price}",
-    "manualTag": "your price"
+    "manualWas": "manual · computed {price}",
+    "manualTag": "manual",
+    "lumpPriceToClient": "Your price for the line",
+    "priceAuto": "automatic",
+    "priceBad": "Type a price above zero or clear it",
+    "manualNeedsApproval": "{n, plural, one {One line priced by hand is under the minimum; needs approval} other {# lines priced by hand are under the minimum; need approval}}"
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

@@ -26,9 +26,10 @@ import type { MarketerChoice } from "@/lib/data/marketers";
 import { ITEM_UNITS, ORDER_EVENTS, nextPaymentEvent, priceItems, type ItemLine, type ItemsSelection, type OrderEvent } from "@/lib/items";
 import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
 import { toNumber } from "@/lib/validation/numbers";
+import { manualBelowMin } from "@/lib/items";
 import { cn } from "@/lib/utils";
 
-type Row = ItemLine & { key: string; unclear?: boolean; /** remounts the price field on «back to the computed price» */ priceReset?: number };
+type Row = ItemLine & { key: string; unclear?: boolean; /** remounts the price field on «back to the computed price» */ priceReset?: number; /** text typed in the price field that isn't a price (0, letters) */ priceBad?: boolean };
 
 export type ItemsSave = (input: unknown) => Promise<ActionResult<{ number: string; status: string }>>;
 export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft & { matches: (string | null)[] }>>;
@@ -229,13 +230,13 @@ export function ItemsEditorView({
                     )}
                     {/* the owner's own price for this line (owner, Dec 2026): empty = computed */}
                     <div className="field-row grid grid-cols-2 gap-2 min-[520px]:grid-cols-3">
-                      <Field id={`${r.key}-pr`} label={t("unitPriceToClient")} hint={vatPercent > 0 ? t("beforeVat") : undefined} className="col-span-2 min-[520px]:col-span-1">
+                      <Field id={`${r.key}-pr`} label={t(r.unit === "lump" ? "lumpPriceToClient" : "unitPriceToClient")} hint={vatPercent > 0 ? t("beforeVat") : undefined} error={r.priceBad ? t("priceBad") : undefined} className="col-span-2 min-[520px]:col-span-1">
                         <NumberInput
                           key={`pr${r.priceReset ?? 0}`}
                           id={`${r.key}-pr`}
                           defaultValue={r.price ?? ""}
-                          placeholder={p ? fmt.number(p.computed, Number.isInteger(p.computed) ? 0 : 2) : undefined}
-                          onChange={(e) => { const x = toNumber(e.target.value); patch(r.key, { price: typeof x === "number" && x >= 0.01 ? Math.min(1e7, x) : null }); }}
+                          placeholder={t("priceAuto")}
+                          onChange={(e) => { const x = toNumber(e.target.value); const ok = typeof x === "number" && x >= 0.01; patch(r.key, { price: ok ? Math.min(1e7, x) : null, priceBad: !ok && e.target.value.trim() !== "" }); }}
                           data-testid="items-line-manual"
                         />
                       </Field>
@@ -246,14 +247,16 @@ export function ItemsEditorView({
                       {p && <span className="text-subtle-foreground">{t("lineTotal")} {money(p.total)}</span>}
                       {p?.manual && <span className="text-subtle-foreground">{t("computedNow", { price: fmt.money(p.computed) })}</span>}
                       {p?.manual && (
-                        <Button type="button" size="sm" variant="ghost" onClick={() => patch(r.key, { price: null, priceReset: (r.priceReset ?? 0) + 1 })} data-testid="items-line-reset">
+                        <Button type="button" size="sm" variant="ghost" onClick={() => patch(r.key, { price: null, priceBad: false, priceReset: (r.priceReset ?? 0) + 1 })} data-testid="items-line-reset">
                           {t("backToComputed")}
                         </Button>
                       )}
                     </p>
                     {p?.manual && p.marginPercent < minMargin && (
                       <p className={cn("text-[12px]", p.marginPercent < 0 ? "text-danger" : "text-warning")} data-testid="items-line-low">
-                        {t(p.marginPercent < 0 ? "lineBelowCost" : "lineBelowMin", { margin: fmt.number(p.marginPercent, 1), min: fmt.number(minMargin, 0) })}
+                        {p.marginPercent < 0
+                          ? t("lineBelowCost", { loss: fmt.number(Math.abs(p.marginPercent), 1) })
+                          : t("lineBelowMin", { margin: fmt.number(p.marginPercent, 1), min: fmt.number(minMargin, 0) })}
                       </p>
                     )}
                     {r.unclear && <p className="text-[12px] text-warning">{t("unclear")}</p>}
@@ -370,6 +373,10 @@ export function ItemsEditorView({
           <div className="flex justify-between text-[12px]"><dt className="text-muted-foreground">{t("sumProfit")}</dt><dd>{money(o.net - o.costWithContingency - o.commission.amount)} <span className={cn(o.marginPercent < minMargin && "text-warning")}>({fmt.number(o.marginPercent, 1)}%)</span></dd></div>
         </dl>
         {o.marginPercent < minMargin && o.lines.length > 0 && <p className="text-[12px] text-warning">{t("belowMin")}</p>}
+        {/* lines priced by hand under the minimum: said next to «save» too (Sara, Dec 2026) */}
+        {manualBelowMin(o, minMargin).length > 0 && (
+          <p className="text-[12px] text-warning" data-testid="items-manual-approval">{t("manualNeedsApproval", { n: manualBelowMin(o, minMargin).length })}</p>
+        )}
         {o.discount > 0 && <p className="text-[12px] text-warning">{t("discountApproval")}</p>}
         <Field id="i-notes" label={tq("notes")} hint={tq("notesHint")}>
           <Textarea id="i-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />

@@ -99,3 +99,23 @@ describe("the owner's own price after saving (integration review)", () => {
     expect(html).toContain('data-testid="items-cost-manual"');
   });
 });
+
+describe("Sara's notes on the owner's own price", () => {
+  it("a price under cost says «خسارة n%» without a minus sign, and the summary says it needs approval", () => {
+    const init = SAMPLE_ITEMS_EDITOR.initial;
+    const typed = { ...init, lines: init.lines.map((l, i) => (i === 0 ? { ...l, price: 1 } : l)) };
+    const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} initial={typed} />);
+    expect(html).toMatch(/خسارة [\d.,]+%/);
+    expect(html).not.toMatch(/ربحه -|%-/);
+    expect(html).toContain('data-testid="items-manual-approval"');
+    expect(html).toContain('placeholder="تلقائي"');
+  });
+  it("the approval never says «بسعرك» to whoever decides it", async () => {
+    const { SAMPLE_ITEMS_QUOTE_MANUAL } = await import("@/app/dev/preview/sample-items");
+    const { SAMPLE_ORG } = await import("@/app/dev/preview/sample-quotes");
+    const html = render(<QuoteView detail={SAMPLE_ITEMS_QUOTE_MANUAL} org={SAMPLE_ORG} warrantyMonths={12} base="/dev/preview" />);
+    expect(html).not.toContain("بسعرك");
+    expect(html).toContain("(الحد 20%)");
+    expect(html).toContain('data-testid="items-cost-cards"');
+  });
+});

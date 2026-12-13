@@ -427,7 +427,7 @@ export function QuoteView({
                         ? []
                         : [t("approvalMargin", { margin: fmt.number(Number(a.details.margin ?? 0), 1), min: fmt.number(Number(a.details.minMargin ?? 0), 0) })]),
                       // a price typed for one line (items quotes, owner Dec 2026)
-                      ...approvalManualLines(a.details).map((l) => t("approvalManualLine", { name: l.name, price: fmt.money(l.price), computed: fmt.money(l.computed), margin: fmt.number(l.margin, 1) })),
+                      ...approvalManualLines(a.details).map((l) => t("approvalManualLine", { name: l.name, price: fmt.money(l.price), computed: fmt.money(l.computed), margin: fmt.number(l.margin, 1), min: fmt.number(Number(a.details.minMargin ?? 20), 0) })),
                     ].join(" · ")
                   : t("approvalDiscount", { percent: fmt.number(Number(a.details.discountPercent ?? 0), 1), amount: fmt.money(Number(a.details.discount ?? 0)) })}
                 {a.status === "rejected" && <Badge tone="danger" className="ms-2">{t("rejected")}</Badge>}
