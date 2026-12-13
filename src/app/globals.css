@@ -432,6 +432,8 @@
 @page { size: A4; }
 @media print {
   .paper-sheet { width: auto !important; zoom: 1 !important; }
+  /* phones print without background colours unless asked: keep the clay headers and boxes */
+  .paper-sheet, .paper-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* Public site: a field or link reached on a phone never sits under the fixed booking bar. */
