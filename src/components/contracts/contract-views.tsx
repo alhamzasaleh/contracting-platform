@@ -657,7 +657,7 @@ export function ContractView({
           >
             <ReceiptsList items={detail.creditNotes ?? []} hrefFor={(n) => `/print/credit-notes/${encodeURIComponent(n)}`} newTab title={tms("creditNotesTitle")} hint={tms("creditNotesHint")} id="credit-notes-title" />
             <ReceiptsList items={(detail.invoices ?? []).map((i) => ({ ...i, label: invoiceLineOf({ description: i.label, payment: i.payment }).line }))} hrefFor={(n) => `${base}/invoices/${encodeURIComponent(n)}`} title={t("invoicesTitle")} hint={t("invoicesHint")} id="invoices-title" />
-            <ReceiptsList items={detail.receipts ?? []} hrefFor={(n) => `/print/receipts/${encodeURIComponent(n)}`} newTab labelOf={(r) => (r.kind ? paymentName(r) : r.label.replaceAll(" — ", " · "))} />
+            <ReceiptsList items={detail.receipts ?? []} hrefFor={(n) => `/print/receipts/${encodeURIComponent(n)}`} newTab labelOf={(r) => (r.kind ? paymentName(r) : r.label).replaceAll(" — ", " · ")} />
           </Fold>
         </>
       )}
@@ -1044,7 +1044,7 @@ function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; 
     ...(detail.receipts ?? [])
       .slice(-3)
       .reverse()
-      .map((r) => ({ key: r.number, title: `${ltr(r.number)} · ${fmt.money(r.amount)}`, text: t("receipt", { ...base, amount: fmt.money(r.amount), label: r.kind ? paymentName(r) : r.label, number: ltr(r.number) }), label: t("btnSend") })),
+      .map((r) => ({ key: r.number, title: `${ltr(r.number)} · ${fmt.money(r.amount)}`, text: t("receipt", { ...base, amount: fmt.money(r.amount), label: (r.kind ? paymentName(r) : r.label).replaceAll(" — ", " · "), number: ltr(r.number) }), label: t("btnSend") })),
   ];
   return (
     <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
