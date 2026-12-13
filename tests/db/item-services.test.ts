@@ -66,6 +66,46 @@ describe("saving an items quote through save_quote_version (owner, Dec 2026: «�
   });
 });
 
+describe("a new quote and its first version are one step (owner, Dec 2026: a failed save kept an empty quote and its number)", () => {
+  const payload = (quantities: unknown) => JSON.stringify({
+    version: { selection: { lines: [] }, quantities, client_view: JSON.parse(view()), pricing_method: "lump", estimated: false,
+               discount: 0, subtotal: 7933, vat_percent: 15, vat: 1189.95, total: 9122.95, notes: null, problems: 0 },
+    costs: { cost: 5550, cost_with_contingency: 5550, margin_percent: 30, lines: [], purchase_list: [], marketer_id: null, commission_percent: 0 },
+  });
+  const quoteSeq = (q: Q) => asServer<{ v: number | null }>(q, "select max(last_value) as v from public.document_sequences where organization_id = $1 and doc_type = 'quote'", [org]).then((r) => r.rows[0].v);
+
+  it("a refused version leaves no quote and takes no number", async () => {
+    await as({ userId: owner }, async (q) => {
+      const survey = (await q<{ id: string }>("insert into public.surveys (organization_id, client_id, title) values ($1,$2,'فيلا الياسمين') returning id", [org, client])).rows[0].id;
+      const before = await quoteSeq(q);
+      const quotes = (await q<{ n: number }>("select count(*)::int as n from public.quotes where survey_id = $1", [survey])).rows[0].n;
+      await q("savepoint s");
+      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [owner, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload([])])).rejects.toThrow(/quantities_check/);
+      await q("rollback to savepoint s");
+      expect((await q<{ n: number }>("select count(*)::int as n from public.quotes where survey_id = $1", [survey])).rows[0].n).toBe(quotes);
+      expect(await quoteSeq(q)).toBe(before);
+    });
+  });
+
+  it("a saved version opens its quote numbered, for the survey's client; another organization's survey or no permission is refused", async () => {
+    await as({ userId: owner }, async (q) => {
+      const survey = (await q<{ id: string }>("insert into public.surveys (organization_id, client_id, title) values ($1,$2,'مجلس السهلي') returning id", [org, client])).rows[0].id;
+      const r = await asServer<{ quote_id: string; quote_number: string; version: number }>(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [owner, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload({})]);
+      expect(r.rows[0].quote_number).toMatch(/^Q-\d{4}-\d{3}$/);
+      expect(r.rows[0].version).toBe(1);
+      const qr = await asServer<{ client_id: string; created_by: string; title: string }>(q, "select client_id, created_by, title from public.quotes where id = $1", [r.rows[0].quote_id]);
+      expect(qr.rows[0]).toEqual({ client_id: client, created_by: owner, title: "مجلس السهلي" });
+      await q("savepoint s2");
+      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [viewer, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload({})])).rejects.toThrow(/not allowed/);
+      await q("rollback to savepoint s2");
+      await q("savepoint s3");
+      await expect(asServer(q, "select * from public.save_new_quote($1,$2::jsonb,$3::jsonb)", [other, JSON.stringify({ survey_id: survey, service: "items", service_id: service }), payload({})])).rejects.toThrow(/not allowed/);
+      await q("rollback to savepoint s3");
+    });
+    await expectDenied(as({ userId: owner }, (q) => q("select * from public.save_new_quote($1,'{}'::jsonb,'{}'::jsonb)", [owner])), /permission denied/);
+  });
+});
+
 describe("the items of a service", () => {
   it("costs.view reads, catalogue.manage + costs.view write; never another organization's", async () => {
     await as({ userId: owner }, (q) => q("insert into public.service_items (organization_id, service_id, name, model, brand, unit, cost) values ($1,$2,'كاميرا 8 ميجا ملونة','DS-2CD2087G2','Hikvision','pcs',575)", [org, service]));

@@ -122,24 +122,16 @@ export async function saveQuoteVersion(input: unknown): Promise<ActionResult<{ n
     if (await contractSent(supabase, existing.id)) return { ok: false, error: "quoteContractSent" };
     number = existing.number;
   } else {
-    const { data: created, error } = await supabase
-      .from("quotes")
-      .insert({ organization_id: orgId, client_id: src.survey.client_id, survey_id: v.survey_id, service: sel.kind })
-      .select("id, number")
-      .single();
-    if (error) return fail(error, "create");
-    quoteId = created.id;
-    number = created.number;
+    number = "";
   }
 
   // The version and its costs are written by the database for this user (save_quote_version,
   // service role only): users can't insert versions themselves, so nobody can freeze a price or
   // margin that wasn't computed here.
   const cv = snap.clientView;
-  const { data: saved, error: e1 } = await createAdminClient().rpc("save_quote_version", {
-    p_user: session.userId,
-    p_quote: quoteId,
-    p_payload: {
+  // a new quote opens with its first version in one transaction: a refusal keeps no empty quote and
+  // uses up no number (owner, Dec 2026)
+  const payload = {
       version: {
         selection: sel as unknown as Json, quantities: freezeFraming(src.q, outcome) as unknown as Json, client_view: cv as unknown as Json,
         pricing_method: v.method, estimated: src.estimated, discount: cv.discount, subtotal: cv.subtotal,
@@ -152,10 +144,20 @@ export async function saveQuoteVersion(input: unknown): Promise<ActionResult<{ n
         lines: snap.lines as unknown as Json, purchase_list: snap.purchaseList as unknown as Json,
         marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
       },
-    } as Json,
-  });
-  const version = saved?.[0];
-  if (e1 || !version) return fail(e1, "version");
+  } as Json;
+  let version: { version: number } | undefined;
+  if (quoteId) {
+    const { data: saved, error: e1 } = await createAdminClient().rpc("save_quote_version", { p_user: session.userId, p_quote: quoteId, p_payload: payload });
+    version = saved?.[0];
+    if (e1 || !version) return fail(e1, "version");
+  } else {
+    const { data: saved, error: e1 } = await createAdminClient().rpc("save_new_quote", { p_user: session.userId, p_new: { survey_id: v.survey_id, service: sel.kind }, p_payload: payload });
+    const row = saved?.[0];
+    if (e1 || !row) return fail(e1, "version");
+    quoteId = row.quote_id;
+    number = row.quote_number;
+    version = row;
+  }
 
   // Approvals for this version (older pending ones are superseded by the database when the version is saved)
   for (const kind of check.approvals) {

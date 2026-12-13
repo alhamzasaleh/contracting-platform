@@ -77,20 +77,12 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
     if (existing.client_decision === "accepted" && !(await acceptedBeforeVat(supabase, session.organization.vat_since, existing))) return { ok: false, error: "quoteClientAccepted" };
     number = existing.number;
   } else {
-    const { data: created, error } = await supabase
-      .from("quotes")
-      .insert({ organization_id: orgId, client_id: survey.client_id, survey_id: v.survey_id, service: "items", service_id: service.id })
-      .select("id, number")
-      .single();
-    if (error) return fail(error, "create");
-    quoteId = created.id;
-    number = created.number;
+    number = "";
   }
 
-  const { data: saved, error: e1 } = await createAdminClient().rpc("save_quote_version", {
-    p_user: session.userId,
-    p_quote: quoteId,
-    p_payload: {
+  // a new quote opens with its first version in one transaction: a refusal keeps no empty quote and
+  // uses up no number (owner, Dec 2026)
+  const payload = {
       version: {
         selection: sel as unknown as Json, quantities: {}, client_view: view as unknown as Json,
         pricing_method: "lump", estimated: false, discount: view.discount, subtotal: view.subtotal,
@@ -103,10 +95,20 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
         purchase_list: [] as Json,
         marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
       },
-    } as Json,
-  });
-  const version = saved?.[0];
-  if (e1 || !version) return fail(e1, "version");
+  } as Json;
+  let version: { version: number } | undefined;
+  if (quoteId) {
+    const { data: saved, error: e1 } = await createAdminClient().rpc("save_quote_version", { p_user: session.userId, p_quote: quoteId, p_payload: payload });
+    version = saved?.[0];
+    if (e1 || !version) return fail(e1, "version");
+  } else {
+    const { data: saved, error: e1 } = await createAdminClient().rpc("save_new_quote", { p_user: session.userId, p_new: { survey_id: v.survey_id, service: "items", service_id: service.id }, p_payload: payload });
+    const row = saved?.[0];
+    if (e1 || !row) return fail(e1, "version");
+    quoteId = row.quote_id;
+    number = row.quote_number;
+    version = row;
+  }
 
   for (const kind of approvals) {
     const { error } = await supabase.from("approvals").insert({

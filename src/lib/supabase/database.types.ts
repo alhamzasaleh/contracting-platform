@@ -1237,6 +1237,7 @@ export type Database = {
       request_contract_payment: { Args: { p_payment: string }; Returns: undefined };
       requestable_payments: { Args: { p_org: string; p_contract?: string | null }; Returns: { payment_id: string }[] };
       save_quote_version: { Args: { p_user: string; p_quote: string; p_payload: Json }; Returns: { id: string; version: number }[] };
+      save_new_quote: { Args: { p_user: string; p_new: Json; p_payload: Json }; Returns: { quote_id: string; quote_number: string; version_id: string; version: number }[] };
       qoyod_wake_waiting: { Args: { p_org: string }; Returns: number };
       issue_portal_link: { Args: { p_contract: string; p_token_hash: string; p_expires: string }; Returns: string };
       issue_quote: { Args: { p_quote: string; p_valid_until: string | null }; Returns: undefined };
