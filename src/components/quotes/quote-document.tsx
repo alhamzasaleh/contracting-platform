@@ -51,7 +51,7 @@ function ItemsQuoteDocument({ org, number, version, date, validUntil, client, vi
   const serviceName = useItemsServiceName();
   return (
     <Paper>
-      <article className="min-w-0 quote-doc mx-auto grid max-w-[820px] gap-6 rounded-3xl border border-border bg-white text-[14px] text-basalt print:max-w-none print:rounded-none print:border-0 print:p-0 p-10">
+      <article className="min-w-0 quote-doc mx-auto grid max-w-[820px] gap-6 rounded-3xl border border-border bg-white text-[14px] text-basalt print:max-w-none print:gap-4 print:rounded-none print:border-0 print:p-0 p-10">
         <QuoteHead org={org} title={t("title")} number={number} sub={t("version", { n: version })} date={date} validUntil={validUntil} client={client} project={project} service={serviceName(view)} />
         <ItemsBody view={view} />
         <ItemsTerms view={view} validUntil={validUntil} notes={notes} />
@@ -274,8 +274,8 @@ export function QuoteHead({
   const phone = client.phone ? (client.phone.startsWith("966") ? `0${client.phone.slice(3)}` : client.phone) : null;
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-primary pb-5">
-        <div className="grid justify-items-start gap-3" data-testid="doc-company">
+      <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-primary pb-5 print:pb-3">
+        <div className="grid justify-items-start gap-3 print:gap-2" data-testid="doc-company">
           {org.logoUrl && <BrandLogo src={org.logoUrl} label={org.name} className="text-basalt" fit="h-auto w-[190px] max-h-16" />}
           <div>
             <p className="text-[18px] font-extrabold">

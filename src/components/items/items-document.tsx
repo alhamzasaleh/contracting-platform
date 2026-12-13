@@ -39,8 +39,8 @@ export function ItemsBody({ view }: { view: ItemsClientView }) {
           <tbody className="font-latin tabular-nums">
             {view.items.map((i, k) => (
               <tr key={k} className="border-b border-sand align-top">
-                <td className="px-2 py-2.5 text-center text-doc-muted">{k + 1}</td>
-                <td className="px-3 py-2.5 font-sans">
+                <td className="px-2 py-2.5 print:py-1.5 text-center text-doc-muted">{k + 1}</td>
+                <td className="px-3 py-2.5 print:py-1.5 font-sans">
                   <p className="font-bold">{i.name}</p>
                   {(i.brand || i.model) && (
                     <p className="text-[12px] text-doc-muted">
@@ -50,11 +50,11 @@ export function ItemsBody({ view }: { view: ItemsClientView }) {
                     </p>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-end">
+                <td className="whitespace-nowrap px-3 py-2.5 print:py-1.5 text-end">
                   {i.unit === "lump" ? ti("lumpQty") : `${qty(i.qty)} ${unitText(i.unit)}`}
                 </td>
-                <td className="px-3 py-2.5 text-end">{fmt.money(i.price)}</td>
-                <td className="px-3 py-2.5 text-end">{fmt.money(i.total)}</td>
+                <td className="px-3 py-2.5 print:py-1.5 text-end">{fmt.money(i.price)}</td>
+                <td className="px-3 py-2.5 print:py-1.5 text-end">{fmt.money(i.total)}</td>
               </tr>
             ))}
           </tbody>
@@ -103,7 +103,7 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
   const first = o.payments.map((p) => Math.round(view.total * p.percent) / 100);
   const amounts = first.map((a, i) => (i === first.length - 1 ? Math.round((view.total - first.slice(0, -1).reduce((s, x) => s + x, 0)) * 100) / 100 : a));
   return (
-    <section className="grid gap-1.5 rounded-2xl bg-sand/35 p-4 text-[12px] leading-6 text-doc-muted print:bg-sand/35" data-testid="items-terms">
+    <section className="grid gap-1.5 rounded-2xl bg-sand/35 p-4 text-[12px] leading-6 text-doc-muted print:gap-1 print:bg-sand/35 print:p-3 print:leading-5" data-testid="items-terms">
       <p className="font-bold">{t("terms")}</p>
       <p>• {ti("termSupplyInstall")}</p>
       <p>• {ti("termDays", { n: o.days })}</p>

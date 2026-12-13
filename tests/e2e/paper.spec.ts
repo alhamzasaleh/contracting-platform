@@ -159,3 +159,15 @@ test("print: white page, boxes kept whole, the logo printed as its own image", a
   expect(got.img).toBe("visible");
   expect(got.masks.every((d) => d === "none")).toBe(true);
 });
+
+// Owner, Dec 2026: a 5-item quote printed on two pages (the terms alone on the second).
+// At the A4 printable size (190 × 273 mm with the PDF's margins) a short items quote is one page.
+test("print: a short items quote fits one A4 page", async ({ page }) => {
+  await page.setViewportSize({ width: 718, height: 1032 });
+  await page.goto("/dev/preview/portal/quote-items");
+  await page.emulateMedia({ media: "print" });
+  const rows = await page.locator(".paper-sheet tbody tr").count();
+  expect(rows).toBeLessThanOrEqual(6);
+  const h = await page.locator("[data-testid=items-terms]").evaluate((t) => t.closest("article")!.getBoundingClientRect().height);
+  expect(h).toBeLessThanOrEqual(1032);
+});
