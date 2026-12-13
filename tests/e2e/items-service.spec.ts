@@ -18,6 +18,16 @@ test("the items editor prices each line from its cost and the margin", async ({ 
   await expect(page.getByTestId("items-save")).toBeDisabled();
 });
 
+test("«he adds VAT» puts his 15% into the cost while the company has no VAT number (owner, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-editor");
+  const summary = page.getByTestId("items-summary");
+  await expect(summary).toContainText("5,550.00");
+  await page.getByTestId("items-sub-vat").check();
+  await expect(summary).toContainText("6,382.50");
+  await page.getByTestId("items-sub-vat").uncheck();
+  await expect(summary).toContainText("5,550.00");
+});
+
 test("the items quote shows every item with its price and no contract button", async ({ page }) => {
   await page.goto("/dev/preview/quotations/items");
   await expect(page.getByTestId("items-table").first()).toContainText("DS-2CD2087G2-LU");

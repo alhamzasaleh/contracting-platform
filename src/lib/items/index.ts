@@ -45,7 +45,27 @@ export type ItemsSelection = {
   /** the maker's model / brand on the client's quote */
   showModels: boolean;
   order: OrderTerms;
+  /** the subcontractor adds VAT to these prices (read from his quote or ticked) — our cost while
+   *  the company has no VAT number (`costVatFor`) */
+  subVat?: boolean;
 };
+
+/**
+ * VAT on the subcontractor's price is OUR cost while the company has no VAT number and he
+ * charges VAT — his VAT number on file, or the quote says so (`subVat`: read from his quote or
+ * ticked); a registered company claims it back — same rule as purchases. `vatRate` = the
+ * configured rate (pricing_settings.vat_percent), never the company's effective one — that is 0
+ * without a VAT number, which kept this at 0 before (Dec 2026).
+ */
+export function itemsCostVat(companyVatNumber: string | null | undefined, subOnFile: boolean, vatRate: number, subVat = false): number {
+  if (companyVatNumber) return 0;
+  return subOnFile || subVat ? vatRate : 0;
+}
+
+/** the rate a quote may tick «he adds VAT» at: only when nothing else adds it already */
+export function itemsSubVatRate(companyVatNumber: string | null | undefined, subOnFile: boolean, vatRate: number): number {
+  return !companyVatNumber && !subOnFile ? vatRate : 0;
+}
 
 export type PricedItem = ItemLine & { unitCost: number; price: number; total: number; costTotal: number };
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { effectiveVatPercent } from "@/lib/costing";
 import { loadMarketerChoices } from "@/lib/data/marketers";
-import { defaultOrder, type ItemsSelection, type ItemUnit } from "@/lib/items";
+import { defaultOrder, itemsCostVat, itemsSubVatRate, type ItemsSelection, type ItemUnit } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
 import { defaultPartner } from "@/lib/marketers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -52,12 +52,14 @@ export async function loadServiceItems(supabase: Awaited<ReturnType<typeof creat
   return (data ?? []).map((r) => ({ id: r.id, name: r.name, model: r.model, brand: r.brand, unit: r.unit as ItemUnit, cost: n(r.cost), active: r.is_active }));
 }
 
-/**
- * VAT on the subcontractor's price is OUR cost while the company has no VAT number and he
- * charges VAT (a registered company claims it back) — same rule as purchases.
- */
-export function costVatFor(session: SessionContext, service: ItemsService, vatPercent: number): number {
-  return !session.organization.vat_number && service.subcontractor?.vat ? vatPercent : 0;
+/** his VAT as our cost (`itemsCostVat`) for this service; `vatRate` = the configured rate */
+export function costVatFor(session: SessionContext, service: ItemsService, vatRate: number, subVat = false): number {
+  return itemsCostVat(session.organization.vat_number, !!service.subcontractor?.vat, vatRate, subVat);
+}
+
+/** the rate a quote may tick «he adds VAT» at (`itemsSubVatRate`) */
+export function subVatRate(session: SessionContext, service: ItemsService, vatRate: number): number {
+  return itemsSubVatRate(session.organization.vat_number, !!service.subcontractor?.vat, vatRate);
 }
 
 export type ItemsEditorData = Awaited<ReturnType<typeof loadItemsEditor>>;
@@ -106,7 +108,8 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
     notes: v?.notes ?? null,
     minMargin: n(settings?.min_margin_percent ?? 20),
     vatPercent,
-    costVatPercent: costVatFor(session, service, vatPercent),
+    costVatPercent: costVatFor(session, service, n(settings?.vat_percent ?? 15)),
+    subVatPercent: subVatRate(session, service, n(settings?.vat_percent ?? 15)),
     canRemember: can(session, "catalogue.manage"),
     // a payment «after the supply» is asked by itself only when the order has a supply stage
     // (the default stages do; the service's own ones need one named «توريد» — private.stage_template)

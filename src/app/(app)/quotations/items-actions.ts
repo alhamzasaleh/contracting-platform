@@ -61,7 +61,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   const sel: ItemsSelection = { ...v.selection, lines: v.selection.lines.map((l) => ({ ...l, itemId: l.itemId && known.has(l.itemId) ? l.itemId : null })) };
 
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
-  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, costVatPercent: costVatFor(session, service, vatPercent) });
+  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, costVatPercent: costVatFor(session, service, n(settings?.vat_percent ?? 15), !!sel.subVat) });
   if (outcome.problems.length) return { ok: false, error: "invalid" };
   const view = itemsClientView(sel, outcome, { name: service.name, nameEn: service.nameEn });
   const approvals = itemsApprovals(outcome, n(settings?.min_margin_percent ?? 20));
@@ -162,8 +162,8 @@ export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<Items
   if (!r.ok) return { ok: false, error: r.error };
   const { data: settings } = await supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId).maybeSingle();
   const vat = n(settings?.vat_percent ?? 15);
-  // VAT comes out of his prices only when something adds it back (we claim it, or pricing adds it as our cost)
-  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVatFor(session, service, vat) > 0);
+  // costs before VAT; `chargesVat` lets the editor add his VAT back as our cost when we can't claim it
+  const draft = cleanItemsQuote(r.read, vat);
   if (!draft) return { ok: false, error: "notAQuote" };
   const items = await loadServiceItems(supabase, service.id);
   return { ok: true, data: { ...draft, matches: matchItems(draft.lines, items) } };

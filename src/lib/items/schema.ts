@@ -37,6 +37,7 @@ export const itemsSelectionSchema = z
     roundingStep: z.number().min(0).max(1000),
     showModels: z.boolean(),
     order: orderSchema,
+    subVat: z.boolean().optional(),
   })
   .strict();
 

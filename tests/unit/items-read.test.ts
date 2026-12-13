@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { itemsCostVat, itemsSubVatRate, priceItems } from "@/lib/items";
 import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteWire } from "@/lib/items/read";
 
 /** As the AI reads the Lens Vision quote the owner sent (Dec 2026): VAT added below the total. */
@@ -33,29 +34,37 @@ describe("reading a subcontractor's items quote", () => {
     expect(d.vatIncluded).toBe(true);
   });
 
-  it("keeps VAT in the cost when nobody will add it back (company not registered, subcontractor without a VAT number)", () => {
-    const d = cleanItemsQuote({ ...READ, prices_include_vat: "yes", subtotal: -1, vat_amount: -1 }, 15, false)!;
+  it("VAT added below the prices: costs stay before VAT, the quote is marked as charging VAT (owner, Dec 2026)", () => {
+    const d = cleanItemsQuote(READ)!;
+    expect(d.lines.map((l) => l.cost)).toEqual([650, 575, 450, 550, 450]);
+    expect(d).toMatchObject({ vatIncluded: false, chargesVat: true, totalsDiffer: false });
+  });
+
+  it("prices including VAT: taken out, and he charges VAT", () => {
+    expect(cleanItemsQuote({ ...READ, prices_include_vat: "yes", subtotal: -1, vat_amount: -1 })!).toMatchObject({ vatIncluded: true, chargesVat: true });
+  });
+
+  it("«unknown» lines adding up to the total are prices WITH VAT — never VAT added on top (review)", () => {
+    const d = cleanItemsQuote({ ...READ, prices_include_vat: "unknown", lines: [{ ...READ.lines[4], unit_price: 6382.5, amount: 6382.5 }] })!;
+    expect(d.lines[0].cost).toBe(5550);
+    expect(d).toMatchObject({ vatIncluded: true, chargesVat: true, totalsDiffer: false });
+  });
+
+  it("«unknown» lines adding up to the subtotal: before VAT, he charges VAT", () => {
+    const d = cleanItemsQuote({ ...READ, prices_include_vat: "unknown" })!;
     expect(d.lines[0].cost).toBe(650);
-    expect(d.vatIncluded).toBe(true);
-    expect(d.vatInCost).toBe(true);
+    expect(d).toMatchObject({ vatIncluded: false, chargesVat: true });
   });
 
-  it("VAT added below the total is our cost when nobody adds it back (owner, Dec 2026: 5,550 + 832.50 read as 5,550)", () => {
-    const d = cleanItemsQuote(READ, 15, false)!;
-    expect(d.lines.map((l) => l.cost)).toEqual([747.5, 661.25, 517.5, 632.5, 517.5]);
-    expect(d.lines.reduce((s, l) => s + l.qty * l.cost, 0)).toBeCloseTo(6382.5, 2);
-    expect(d).toMatchObject({ vatIncluded: false, vatInCost: true, totalsDiffer: false });
+  it("VAT shown but the lines match neither total → no VAT assumed, the totals are flagged", () => {
+    const d = cleanItemsQuote({ ...READ, prices_include_vat: "unknown", subtotal: 9000, total: 10350, vat_amount: 1350 })!;
+    expect(d).toMatchObject({ vatIncluded: false, chargesVat: false, totalsDiffer: true });
   });
 
-  it("a registered company (or pricing adding his VAT) keeps the cost before VAT", () => {
-    expect(cleanItemsQuote(READ, 15, true)!).toMatchObject({ vatInCost: false });
-    expect(cleanItemsQuote(READ, 15, true)!.lines[0].cost).toBe(650);
-  });
-
-  it("no VAT on the document → nothing added", () => {
-    const d = cleanItemsQuote({ ...READ, vat_amount: 0, total: 5550 }, 15, false)!;
+  it("no VAT on the document → nothing charged", () => {
+    const d = cleanItemsQuote({ ...READ, vat_amount: 0, total: 5550 })!;
     expect(d.lines[0].cost).toBe(650);
-    expect(d.vatInCost).toBe(false);
+    expect(d.chargesVat).toBe(false);
   });
 
   it("fills a missing price / quantity from the amount; flags what disagrees or is missing", () => {
@@ -92,5 +101,27 @@ describe("matching to the service's saved items", () => {
   });
   it("keys fold Arabic letters and punctuation", () => {
     expect(itemKey("كابينة جدارية 9U")).toBe(itemKey("كابينه  جداريه-9u"));
+  });
+});
+
+describe("his VAT as our cost", () => {
+  it("counts while the company has no VAT number and he charges VAT — on file or ticked; the configured rate", () => {
+    expect(itemsCostVat(null, true, 15, false)).toBe(15);
+    expect(itemsCostVat(null, false, 15, true)).toBe(15);
+    expect(itemsCostVat(null, false, 15, false)).toBe(0);
+    expect(itemsCostVat("300000000000003", true, 15, true)).toBe(0);
+  });
+  it("«he adds VAT» is offered only when nothing else adds it", () => {
+    expect(itemsSubVatRate(null, false, 15)).toBe(15);
+    expect(itemsSubVatRate(null, true, 15)).toBe(0);
+    expect(itemsSubVatRate("300000000000003", false, 15)).toBe(0);
+  });
+  it("priced: the 5,550 quote with his VAT costs 6,382.50", () => {
+    const d = cleanItemsQuote(READ)!;
+    const o = priceItems(
+      { kind: "items", serviceId: "s", lines: d.lines, marginPercent: 25, contingencyPercent: 0, roundingStep: 1, showModels: true, order: { days: 7, warrantyMonths: 6, payments: [{ label: "x", percent: 100, event: "signing" }] }, subVat: true },
+      { discountPercent: 0, vatPercent: 0, costVatPercent: itemsCostVat(null, false, 15, true) },
+    );
+    expect(o.cost).toBe(6382.5);
   });
 });
