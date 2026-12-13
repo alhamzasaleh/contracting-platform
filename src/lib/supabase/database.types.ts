@@ -145,6 +145,7 @@ export type ServiceItemRow = OrgRow & Upd & {
   brand: string | null;
   unit: "pcs" | "m" | "m2" | "set" | "lump";
   cost: number;
+  sub_vat: boolean;
   notes: string | null;
   is_active: boolean;
   sort_order: number;

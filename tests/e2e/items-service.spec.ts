@@ -18,13 +18,17 @@ test("the items editor prices each line from its cost and the margin", async ({ 
   await expect(page.getByTestId("items-save")).toBeDisabled();
 });
 
-test("«he adds VAT» puts his 15% into the cost while the company has no VAT number (owner, Dec 2026)", async ({ page }) => {
+test("«he adds VAT» per line puts his 15% into the cost while the company has no VAT number (owner, Dec 2026)", async ({ page }) => {
   await page.goto("/dev/preview/quotations/items-editor");
   const summary = page.getByTestId("items-summary");
   await expect(summary).toContainText("5,550.00");
-  await page.getByTestId("items-sub-vat").check();
+  // per line: his VAT on the lines his quote charged it on
+  const boxes = page.getByTestId("items-sub-vat");
+  for (const b of await boxes.all()) await b.check();
   await expect(summary).toContainText("6,382.50");
-  await page.getByTestId("items-sub-vat").uncheck();
+  await boxes.first().uncheck();
+  await expect(summary).not.toContainText("6,382.50");
+  for (const b of await boxes.all()) await b.uncheck();
   await expect(summary).toContainText("5,550.00");
 });
 

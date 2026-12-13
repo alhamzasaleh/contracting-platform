@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { itemsCostVat, itemsSubVatRate, priceItems } from "@/lib/items";
+import { itemsVatRates, priceItems, type ItemsSelection } from "@/lib/items";
+import { readFileSync } from "node:fs";
 import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteWire } from "@/lib/items/read";
 
 /** As the AI reads the Lens Vision quote the owner sent (Dec 2026): VAT added below the total. */
@@ -65,10 +66,10 @@ describe("reading a subcontractor's items quote", () => {
     for (const price of [0.04, 0.11, 6382.5, 1234.56]) {
       const d = cleanItemsQuote({ ...READ, prices_include_vat: "yes", lines: [{ ...READ.lines[4], unit_price: price, amount: price }] })!;
       const o = priceItems(
-        { kind: "items", serviceId: "s", lines: d.lines, marginPercent: 25, contingencyPercent: 0, roundingStep: 0, showModels: true, order: { days: 7, warrantyMonths: 6, payments: [{ label: "x", percent: 100, event: "signing" }] }, subVat: true },
+        { kind: "items", serviceId: "s", lines: d.lines, marginPercent: 25, contingencyPercent: 0, roundingStep: 0, showModels: true, order: { days: 7, warrantyMonths: 6, payments: [{ label: "x", percent: 100, event: "signing" }] } },
         { discountPercent: 0, vatPercent: 0, costVatPercent: 15 },
       );
-      expect(o.lines[0].unitCost).toBe(price);
+      expect(o.lines[0].costTotal).toBe(price);
     }
   });
 
@@ -115,24 +116,34 @@ describe("matching to the service's saved items", () => {
   });
 });
 
-describe("his VAT as our cost", () => {
-  it("counts while the company has no VAT number and he charges VAT — on file or ticked; the configured rate", () => {
-    expect(itemsCostVat(null, true, 15, false)).toBe(15);
-    expect(itemsCostVat(null, false, 15, true)).toBe(15);
-    expect(itemsCostVat(null, false, 15, false)).toBe(0);
-    expect(itemsCostVat("300000000000003", true, 15, true)).toBe(0);
+const order: ItemsSelection["order"] = { days: 7, warrantyMonths: 6, payments: [{ label: "x", percent: 100, event: "signing" }] };
+const priced = (lines: ItemsSelection["lines"], rates: ReturnType<typeof itemsVatRates>) =>
+  priceItems({ kind: "items", serviceId: "s", lines, marginPercent: 25, contingencyPercent: 0, roundingStep: 1, showModels: true, order }, { discountPercent: 0, vatPercent: 0, ...rates });
+
+describe("his VAT as our cost, per line (owner, Dec 2026; munira's review)", () => {
+  it("company without a VAT number: on every line when his number is on file, else on the lines his quote charged", () => {
+    expect(itemsVatRates(null, true, 15)).toMatchObject({ costVatPercent: 15, subVatPercent: 0, askLines: false });
+    expect(itemsVatRates(null, false, 15)).toMatchObject({ costVatPercent: 0, subVatPercent: 15, askLines: true });
+    // a registered company claims it back: never our cost, still asked per line (his agreement)
+    expect(itemsVatRates("300000000000003", false, 15)).toMatchObject({ costVatPercent: 0, subVatPercent: 0, askLines: true });
   });
-  it("«he adds VAT» is offered only when nothing else adds it", () => {
-    expect(itemsSubVatRate(null, false, 15)).toBe(15);
-    expect(itemsSubVatRate(null, true, 15)).toBe(0);
-    expect(itemsSubVatRate("300000000000003", false, 15)).toBe(0);
+  it("the read 5,550 quote with his VAT costs 6,382.50", () => {
+    expect(priced(cleanItemsQuote(READ)!.lines, itemsVatRates(null, false, 15)).cost).toBe(6382.5);
   });
-  it("priced: the 5,550 quote with his VAT costs 6,382.50", () => {
-    const d = cleanItemsQuote(READ)!;
-    const o = priceItems(
-      { kind: "items", serviceId: "s", lines: d.lines, marginPercent: 25, contingencyPercent: 0, roundingStep: 1, showModels: true, order: { days: 7, warrantyMonths: 6, payments: [{ label: "x", percent: 100, event: "signing" }] }, subVat: true },
-      { discountPercent: 0, vatPercent: 0, costVatPercent: itemsCostVat(null, false, 15, true) },
-    );
-    expect(o.cost).toBe(6382.5);
+  it("a second quote without VAT keeps the first quote's VAT on its own lines", () => {
+    const a = cleanItemsQuote(READ)!.lines;
+    const b = cleanItemsQuote({ ...READ, vat_amount: 0, total: 5550 })!.lines;
+    expect(priced([...a, ...b], itemsVatRates(null, false, 15)).cost).toBe(6382.5 + 5550);
+  });
+  it("his VAT on the line's total, as his invoice: 1,000 m × 1.11 + 15 % = 1,276.50", () => {
+    const o = priced([{ itemId: null, name: "كيبل", model: null, brand: null, unit: "m", qty: 1000, cost: 1.11, subVat: true }], itemsVatRates(null, false, 15));
+    expect(o.cost).toBe(1276.5);
+  });
+  it("the editor and the server take the configured rate, never the company's effective 0 % (the old bug)", () => {
+    const action = readFileSync("src/app/(app)/quotations/items-actions.ts", "utf8");
+    const loader = readFileSync("src/lib/data/items.ts", "utf8");
+    expect(action).toMatch(/\.\.\.serviceVatRates\(session, service, settings\)/);
+    expect(loader).toMatch(/vatRates: serviceVatRates\(session, service, settings\)/);
+    expect(loader).toMatch(/itemsVatRates\(session\.organization\.vat_number, !!service\.subcontractor\?\.vat, n\(settings\?\.vat_percent/);
   });
 });

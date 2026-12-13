@@ -97,6 +97,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     qty: l.qty,
     // 4 places: his VAT added back (`itemsCostVat`) gives his printed price again, to the halala
     cost: vatIncluded ? r4(l.price / (1 + vatPercent / 100)) : r2(l.price),
+    subVat: chargesVat,
     unclear: l.unclear,
   }));
   const netSum = r2(lines.reduce((s, l) => s + l.qty * l.cost, 0));
@@ -122,7 +123,7 @@ export function itemKey(s: string | null | undefined): string {
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-export type CatalogueItem = { id: string; name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; active?: boolean };
+export type CatalogueItem = { id: string; name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; subVat?: boolean; active?: boolean };
 
 /**
  * Which saved item each read line is: the same model, else the same name; one candidate only

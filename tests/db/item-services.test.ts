@@ -20,9 +20,9 @@ const ORDER = {
 };
 const view = (order: unknown = ORDER) => JSON.stringify({ service: "items", items: [], workTypes: [], order });
 
-async function itemsQuote(q: Q, total = 8099, cost = 5550, order: unknown = ORDER, vatPercent = 0): Promise<{ id: string; number: string }> {
+async function itemsQuote(q: Q, total = 8099, cost = 5550, order: unknown = ORDER, vatPercent = 0, selection: unknown = {}): Promise<{ id: string; number: string }> {
   const r = await q<{ id: string; number: string }>("insert into public.quotes (organization_id, client_id, service, service_id) values ($1,$2,'items',$3) returning id, number", [org, client, service]);
-  const v = await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,'{}','{}',$3,$4,$5,0,$4) returning id", [org, r.rows[0].id, view(order), total, vatPercent]);
+  const v = await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,$6,'{}',$3,$4,$5,0,$4) returning id", [org, r.rows[0].id, view(order), total, vatPercent, JSON.stringify(selection)]);
   await asServer(q, "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines) values ($1,$2,$3,$3,28,'[]')", [v.rows[0].id, org, cost]);
   await q("update public.quotes set current_version = 1 where id = $1", [r.rows[0].id]);
   return r.rows[0];
@@ -54,7 +54,7 @@ describe("the items of a service", () => {
   it("costs.view reads, catalogue.manage + costs.view write; never another organization's", async () => {
     await as({ userId: owner }, (q) => q("insert into public.service_items (organization_id, service_id, name, model, brand, unit, cost) values ($1,$2,'كاميرا 8 ميجا ملونة','DS-2CD2087G2','Hikvision','pcs',575)", [org, service]));
     const mine = await as({ userId: owner }, (q) => q("select name, cost from public.service_items"));
-    expect(mine.rows).toEqual([{ name: "كاميرا 8 ميجا ملونة", cost: "575.00" }]);
+    expect(mine.rows).toEqual([{ name: "كاميرا 8 ميجا ملونة", cost: "575.0000" }]);
     // a viewer has no costs.view
     expect((await as({ userId: viewer }, (q) => q("select id from public.service_items"))).rows).toHaveLength(0);
     await expectDenied(as({ userId: viewer }, (q) => q("insert into public.service_items (organization_id, service_id, name, cost) values ($1,$2,'هارد',450)", [org, service])), /row-level security/);
@@ -178,6 +178,30 @@ describe("the client accepts → the order", () => {
       { name: "التركيب", payment_event: null, is_final: false },
       { name: "التسليم والتدريب", payment_event: "handover", is_final: true },
     ]);
+  });
+
+  it("his VAT number not on file: the agreement adds his VAT on the lines his quote charged it on (Dec 2026)", async () => {
+    await as({ userId: owner }, (q) => q("update public.organizations set vat_number = '311111111111113' where id = $1", [org]));
+    try {
+      const sel = { lines: [{ qty: 2, cost: 200, subVat: true }, { qty: 1, cost: 200 }] };
+      const x = await as({ userId: owner }, async (q) => {
+        const y = await itemsQuote(q, 1150, 600, ORDER, 15, sel);
+        await q("select public.issue_quote($1, current_date + 7)", [y.id]);
+        await q("select public.issue_quote_link($1,$2)", [y.id, hash(tok("sv"))]);
+        return y;
+      });
+      expect(await accept(x.number, tok("sv"))).toBe(true);
+      const ag = await asAdmin((q) => q("select a.rate from public.subcontractor_agreements a join public.contracts c on c.id = a.contract_id where c.quote_id = $1", [x.id]));
+      // 600 + 15 % of the 400 he charged VAT on
+      expect(ag.rows).toEqual([{ rate: "660.00" }]);
+    } finally {
+      await as({ userId: owner }, (q) => q("update public.organizations set vat_number = null where id = $1", [org]));
+    }
+  });
+
+  it("a catalogue item keeps whether he adds VAT, to the halala of a VAT-inclusive price", async () => {
+    const r = await as({ userId: owner }, (q) => q<{ cost: string; sub_vat: boolean }>("insert into public.service_items (organization_id, service_id, name, cost, sub_vat) values ($1,$2,'كاميرا',565.2174,true) returning cost, sub_vat", [org, service]));
+    expect(r.rows[0]).toEqual({ cost: "565.2174", sub_vat: true });
   });
 
   it("a VAT-registered company pays a VAT-registered subcontractor his price with VAT: the agreement says so", async () => {

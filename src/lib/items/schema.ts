@@ -13,6 +13,7 @@ export const itemLineSchema = z
     unit: z.enum(ITEM_UNITS),
     qty: z.number().positive().max(100000),
     cost: z.number().min(0).max(10000000),
+    subVat: z.boolean().optional(),
   })
   .strict();
 
@@ -37,7 +38,6 @@ export const itemsSelectionSchema = z
     roundingStep: z.number().min(0).max(1000),
     showModels: z.boolean(),
     order: orderSchema,
-    subVat: z.boolean().optional(),
   })
   .strict();
 

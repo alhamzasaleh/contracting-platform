@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { effectiveVatPercent } from "@/lib/costing";
 import { loadMarketerChoices } from "@/lib/data/marketers";
-import { defaultOrder, itemsCostVat, itemsSubVatRate, type ItemsSelection, type ItemUnit } from "@/lib/items";
+import { defaultOrder, itemsVatRates, type ItemsSelection, type ItemUnit } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
 import { defaultPartner } from "@/lib/marketers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -48,18 +48,13 @@ export async function loadSubcontractorChoices(orgId: string, keepId: string | n
 
 /** the service's saved items (costs.view — the RLS reads them only then) */
 export async function loadServiceItems(supabase: Awaited<ReturnType<typeof createClient>>, serviceId: string): Promise<CatalogueItem[]> {
-  const { data } = await supabase.from("service_items").select("id, name, model, brand, unit, cost, is_active").eq("service_id", serviceId).order("sort_order").order("name");
-  return (data ?? []).map((r) => ({ id: r.id, name: r.name, model: r.model, brand: r.brand, unit: r.unit as ItemUnit, cost: n(r.cost), active: r.is_active }));
+  const { data } = await supabase.from("service_items").select("id, name, model, brand, unit, cost, sub_vat, is_active").eq("service_id", serviceId).order("sort_order").order("name");
+  return (data ?? []).map((r) => ({ id: r.id, name: r.name, model: r.model, brand: r.brand, unit: r.unit as ItemUnit, cost: n(r.cost), subVat: !!r.sub_vat, active: r.is_active }));
 }
 
-/** his VAT as our cost (`itemsCostVat`) for this service; `vatRate` = the configured rate */
-export function costVatFor(session: SessionContext, service: ItemsService, vatRate: number, subVat = false): number {
-  return itemsCostVat(session.organization.vat_number, !!service.subcontractor?.vat, vatRate, subVat);
-}
-
-/** the rate a quote may tick «he adds VAT» at (`itemsSubVatRate`) */
-export function subVatRate(session: SessionContext, service: ItemsService, vatRate: number): number {
-  return itemsSubVatRate(session.organization.vat_number, !!service.subcontractor?.vat, vatRate);
+/** his VAT for this service (`itemsVatRates`); always from the configured rate in pricing_settings */
+export function serviceVatRates(session: SessionContext, service: ItemsService, settings: { vat_percent: unknown } | null | undefined) {
+  return itemsVatRates(session.organization.vat_number, !!service.subcontractor?.vat, n(settings?.vat_percent ?? 15));
 }
 
 export type ItemsEditorData = Awaited<ReturnType<typeof loadItemsEditor>>;
@@ -108,8 +103,7 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
     notes: v?.notes ?? null,
     minMargin: n(settings?.min_margin_percent ?? 20),
     vatPercent,
-    costVatPercent: costVatFor(session, service, n(settings?.vat_percent ?? 15)),
-    subVatPercent: subVatRate(session, service, n(settings?.vat_percent ?? 15)),
+    vatRates: serviceVatRates(session, service, settings),
     canRemember: can(session, "catalogue.manage"),
     // a payment «after the supply» is asked by itself only when the order has a supply stage
     // (the default stages do; the service's own ones need one named «توريد» — private.stage_template)

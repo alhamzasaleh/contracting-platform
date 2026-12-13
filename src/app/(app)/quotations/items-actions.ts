@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { readItemsQuote } from "@/lib/ai/items-quote";
-import { loadItemsService, loadServiceItems, costVatFor } from "@/lib/data/items";
+import { loadItemsService, loadServiceItems, serviceVatRates } from "@/lib/data/items";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
 import { itemsApprovals, itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
@@ -61,7 +61,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   const sel: ItemsSelection = { ...v.selection, lines: v.selection.lines.map((l) => ({ ...l, itemId: l.itemId && known.has(l.itemId) ? l.itemId : null })) };
 
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
-  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, costVatPercent: costVatFor(session, service, n(settings?.vat_percent ?? 15), !!sel.subVat) });
+  const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, ...serviceVatRates(session, service, settings) });
   if (outcome.problems.length) return { ok: false, error: "invalid" };
   const view = itemsClientView(sel, outcome, { name: service.name, nameEn: service.nameEn });
   const approvals = itemsApprovals(outcome, n(settings?.min_margin_percent ?? 20));
@@ -122,7 +122,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
     const seen = new Set<string>();
     const rows = fresh
       .filter((l) => { const k = `${itemKey(l.model)}|${itemKey(l.name)}`; if (seen.has(k)) return false; seen.add(k); return true; })
-      .map((l, i) => ({ organization_id: orgId, service_id: service.id, name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sort_order: items.length + i }));
+      .map((l, i) => ({ organization_id: orgId, service_id: service.id, name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sub_vat: !!l.subVat, sort_order: items.length + i }));
     if (rows.length) {
       const { error } = await supabase.from("service_items").insert(rows);
       if (error) console.error("[items-quote] remember items failed", { code: error.code });
