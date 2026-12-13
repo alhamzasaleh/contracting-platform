@@ -3,7 +3,10 @@ import { createFormatter } from "@/lib/format";
 
 /** Sara, Dec 2026: «-190.00 ر.س.» showed as «190.00 - ر.س.» — the sign stays on its figure. */
 describe("amounts with a sign", () => {
-  const ar = createFormatter("ar", "latn");
+  const f = createFormatter("ar", "latn");
+  // the word joiner that keeps a sign on its figure (money-nowrap.test.ts) is invisible: read without it
+  const plain = (s: string) => s.replace(/\u2060/g, "");
+  const ar = { money: (n: number) => plain(f.money(n)), signedMoney: (n: number) => plain(f.signedMoney(n)), signedNumber: (n: number, d: number) => f.signedNumber(n, d) };
   const LRI = "⁦", PDI = "⁩";
   it("a negative Arabic amount keeps its minus inside the figure's own isolate", () => {
     expect(ar.money(-190)).toContain(`${LRI}-190.00${PDI}`);

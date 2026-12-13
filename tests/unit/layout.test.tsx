@@ -40,8 +40,8 @@ describe("fields", () => {
   it("a number field leaves room for its unit sized to the unit, not a fixed 3rem", () => {
     const short = render(<NumberInput suffix="m" defaultValue="24" />);
     const long = render(<NumberInput suffix="ر.س" defaultValue="24" />);
-    expect(short).toContain("padding-right:calc(1rem + 1ch)");
-    expect(long).toContain("padding-right:calc(1rem + 3ch)");
+    expect(short).toContain("padding-right:calc(16px + 1ch)");
+    expect(long).toContain("padding-right:calc(16px + 3ch)");
     expect(short).not.toContain("pr-12");
   });
 
