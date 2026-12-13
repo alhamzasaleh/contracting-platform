@@ -39,7 +39,7 @@ import { cn, ltr } from "@/lib/utils";
 type Act = (i: Record<string, unknown>) => Promise<ActionResult>;
 
 /** rows of number fields that always fill the row (no field left alone on a line), labels lined up at the bottom */
-const ROW3 = "field-row grid-cols-3 gap-x-2 gap-y-3 sm:gap-x-3";
+const ROW3 = "field-row grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-2 gap-y-3 sm:gap-x-3";
 const ROW4 = "field-row grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-4 sm:gap-x-3";
 
 export function SurveyView({

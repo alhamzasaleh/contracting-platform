@@ -565,7 +565,7 @@ export function PricingView({
           <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
             <p className="text-[14px] font-bold">{t("quantities")}</p>
             {kind === "gypsum" && (
-              <div className="field-row grid grid-cols-2 gap-3">
+              <div className="field-row grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-3">
                 {qty("ceilNormal", te("boardNormal"), "m²")}
                 {qty("ceilMoisture", te("boardMoisture"), "m²")}
                 {qty("ceilFire", te("boardFire"), "m²")}
@@ -574,14 +574,14 @@ export function PricingView({
             )}
             {kind === "interior" && (
               <>
-                <div className="field-row grid-cols-2 gap-3">
+                <div className="field-row grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-3">
                   {qty("walls", te("walls"), "m²")}
                   {qty("ceilings", te("ceilings"), "m²")}
                   {qty("wet", te("wetZone"), "m²")}
                   {qty("decorative", te("decorativeZone"), "m²")}
                 </div>
                 {/* three per row: no field left alone on a line */}
-                <div className="field-row grid-cols-3 gap-2 sm:gap-3">
+                <div className="field-row grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 sm:gap-3">
                   {qty("colours", te("wallColours"))}
                   {qty("ceilingColours", te("ceilingColours"))}
                   {qty("crackM", te("cracks"), "m")}
@@ -589,7 +589,7 @@ export function PricingView({
               </>
             )}
             {kind === "exterior" && (
-              <div className="field-row grid-cols-3 gap-2 sm:gap-3">
+              <div className="field-row grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 sm:gap-3">
                 {qty("facade", te("facadeArea"), "m²")}
                 {qty("extColours", te("wallColours"))}
                 {qty("scaffoldDays", te("scaffoldDays"))}

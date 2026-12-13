@@ -188,9 +188,10 @@ export function SiteMap({
   }, [ready, key, openLabel]);
 
   return (
-    <div dir="ltr" className={cn("relative isolate z-0 overflow-hidden rounded-2xl border border-border bg-surface-sunken", className ?? "h-72")}>
+    <div dir="ltr" className={cn("@container relative isolate z-0 overflow-hidden rounded-2xl border border-border bg-surface-sunken", className ?? "h-72")}>
       <div ref={box} role="region" aria-label={label} className="size-full" />
-      <div className="absolute end-2 top-2 z-[1000] flex overflow-hidden rounded-full border border-border bg-surface text-[12px] font-semibold shadow-sm">
+      {/* a narrow map: the switch goes to the lower corner, clear of the zoom buttons (large font, Dec 2026) */}
+      <div className="absolute end-2 top-2 z-[1000] flex overflow-hidden rounded-full @max-[22rem]:top-auto @max-[22rem]:bottom-6 @max-[22rem]:end-auto @max-[22rem]:start-2 border border-border bg-surface text-[12px] font-semibold shadow-sm">
         {MAP_LAYERS.map((l) => (
           <button
             key={l}

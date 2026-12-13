@@ -285,7 +285,7 @@ export function EmployeesView({
         </div>
         <div className="@container col-span-2 rounded-2xl bg-primary p-4 text-primary-foreground sm:col-span-1">
           <p className="text-[13px] opacity-80">{t("avgPerDay")}</p>
-          <p className="num mt-1 text-[min(10cqi,1.625rem)] font-extrabold whitespace-nowrap">{fmt.money(avg)}</p>
+          <p className="num mt-1 text-[max(13px,min(10cqi,1.625rem))] font-extrabold whitespace-nowrap">{fmt.money(avg)}</p>
         </div>
       </div>
 
