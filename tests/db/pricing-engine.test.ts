@@ -203,8 +203,10 @@ describe("pricing templates and product lines", () => {
     await as({ userId: owner }, (q) =>
       q("insert into public.pricing_templates (organization_id, service, data) values ($1, 'exterior', '{\"options\":{\"method\":\"profile\"}}')", [org]),
     );
-    const v = await as({ userId: viewer }, (q) => q("select data from public.pricing_templates"));
+    // without costs.view the template (target margin, risk reserve) is read through its choices only
+    const v = await as({ userId: viewer }, (q) => q("select data from public.pricing_template_choices($1)", [org]));
     expect(v.rows[0].data.options.method).toBe("profile");
+    expect((await as({ userId: viewer }, (q) => q("select data from public.pricing_templates"))).rowCount).toBe(0);
     const u = await as({ userId: viewer }, (q) => q("update public.pricing_templates set data = '{}' returning id"));
     expect(u.rowCount).toBe(0);
     const b = await as({ userId: ownerB }, (q) => q("select count(*)::int as n from public.pricing_templates"));
