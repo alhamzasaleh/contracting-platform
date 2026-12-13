@@ -220,9 +220,10 @@ function Legend() {
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="min-w-0">
+    // the amount stays on one line and shrinks with its box (a large phone font, owner Dec 2026)
+    <div className="@container min-w-0">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={strong ? "font-latin text-[16px] font-extrabold tabular-nums text-primary [overflow-wrap:anywhere]" : "font-latin font-bold tabular-nums [overflow-wrap:anywhere]"}>{value}</p>
+      <p className={strong ? "font-latin text-[min(16px,12cqi)] font-extrabold whitespace-nowrap tabular-nums text-primary" : "font-latin text-[min(15px,11cqi)] font-bold whitespace-nowrap tabular-nums"}>{value}</p>
     </div>
   );
 }

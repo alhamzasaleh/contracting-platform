@@ -147,11 +147,11 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
   return (
     <article id={r.number} className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="flex items-center gap-2 font-bold">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-x-2 font-bold">
             <Wrench className="size-4 text-primary" />
             <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.number}</bdi>
-            <span className="font-normal text-muted-foreground">
+            <span className="min-w-0 font-normal text-muted-foreground">
               ·{" "}
               <Link href={`${base}/projects/${r.contract}`} className="hover:underline">
                 <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.contract}</bdi>
