@@ -147,7 +147,7 @@ describe("his VAT as our cost, per line (owner, Dec 2026; munira's review)", () 
     const action = readFileSync("src/app/(app)/quotations/items-actions.ts", "utf8");
     const loader = readFileSync("src/lib/data/items.ts", "utf8");
     // the quote's own subcontractor decides (owner, Dec 2026), at the configured rate
-    expect(action).toMatch(/itemsVatRates\(session\.organization\.vat_number, !!sub\?\.vat, n\(settings\?\.vat_percent \?\? 15\)\)/);
+    expect(action).toMatch(/itemsVatRates\(session\.organization\.vat_number, fresh \? !!fresh\.vat : !!sub\?\.vat, n\(settings\?\.vat_percent \?\? 15\)\)/);
     expect(loader).toMatch(/vatRates: serviceVatRates\(session, service, settings\)/);
     expect(loader).toMatch(/itemsVatRates\(session\.organization\.vat_number, !!service\.subcontractor\?\.vat, n\(settings\?\.vat_percent/);
   });
