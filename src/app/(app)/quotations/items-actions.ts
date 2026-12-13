@@ -97,7 +97,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
       costs: {
         cost: outcome.cost, cost_with_contingency: outcome.costWithContingency, margin_percent: outcome.marginPercent,
         // `cost` + `group` as every quote's cost lines (expected profit, losing-money alerts read them)
-        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
+        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, costNet: l.cost, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
         purchase_list: [] as Json,
         marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
       },

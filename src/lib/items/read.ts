@@ -47,6 +47,7 @@ export type ItemsQuoteDraft = {
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 const pos = (x: number) => (Number.isFinite(x) && x >= 0 ? x : null);
 
 /**
@@ -94,7 +95,8 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     brand: l.brand.trim().slice(0, 80) || null,
     unit: (ITEM_UNITS as readonly string[]).includes(l.unit) ? (l.unit as ItemUnit) : "pcs",
     qty: l.qty,
-    cost: vatIncluded ? r2(l.price / (1 + vatPercent / 100)) : r2(l.price),
+    // 4 places: his VAT added back (`itemsCostVat`) gives his printed price again, to the halala
+    cost: vatIncluded ? r4(l.price / (1 + vatPercent / 100)) : r2(l.price),
     unclear: l.unclear,
   }));
   const netSum = r2(lines.reduce((s, l) => s + l.qty * l.cost, 0));

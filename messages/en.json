@@ -4909,6 +4909,7 @@
     "readVatOut": "Prices included VAT — taken out.",
     "readVatIn": "The subcontractor adds {n}% VAT to his prices; it is counted in the cost.",
     "subVat": "The subcontractor adds {n}% VAT to his prices",
+    "costWithSubVat": "Costs include the subcontractor's VAT (the company has no VAT number).",
     "remember": "Save the new lines to the service's items",
     "removeLine": "Remove line",
     "removePayment": "Remove payment",

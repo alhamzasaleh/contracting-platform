@@ -131,10 +131,10 @@ export function ItemsEditorView({
       ...d.lines.map((l, i) => ({ key: key(), itemId: d.matches[i], name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, cost: l.cost, unclear: l.unclear })),
     ]);
     const parts = [t("readDone", { n: d.lines.length, supplier: d.supplierName ?? "—" })];
-    if (d.chargesVat && subVatPercent > 0) {
-      setSubVat(true);
-      parts.push(t("readVatIn", { n: subVatPercent }));
-    } else if (d.vatIncluded) parts.push(t("readVatOut"));
+    // each reading says again whether he adds VAT (a quote without VAT unticks it)
+    if (subVatPercent > 0) setSubVat(d.chargesVat);
+    if (d.chargesVat && subVatPercent > 0) parts.push(t("readVatIn", { n: subVatPercent }));
+    else if (d.vatIncluded) parts.push(t("readVatOut"));
     if (d.totalsDiffer) parts.push(t("readTotalsDiffer"));
     setReadNote(parts.join(" "));
   }

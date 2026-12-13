@@ -30,7 +30,7 @@ describe("reading a subcontractor's items quote", () => {
 
   it("prices that include VAT become costs before VAT", () => {
     const d = cleanItemsQuote({ ...READ, prices_include_vat: "yes", subtotal: -1, vat_amount: -1 })!;
-    expect(d.lines[0].cost).toBe(565.22);
+    expect(d.lines[0].cost).toBe(565.2174);
     expect(d.vatIncluded).toBe(true);
   });
 
@@ -59,6 +59,17 @@ describe("reading a subcontractor's items quote", () => {
   it("VAT shown but the lines match neither total → no VAT assumed, the totals are flagged", () => {
     const d = cleanItemsQuote({ ...READ, prices_include_vat: "unknown", subtotal: 9000, total: 10350, vat_amount: 1350 })!;
     expect(d).toMatchObject({ vatIncluded: false, chargesVat: false, totalsDiffer: true });
+  });
+
+  it("prices with VAT come back to the halala once his VAT is added back (review)", () => {
+    for (const price of [0.04, 0.11, 6382.5, 1234.56]) {
+      const d = cleanItemsQuote({ ...READ, prices_include_vat: "yes", lines: [{ ...READ.lines[4], unit_price: price, amount: price }] })!;
+      const o = priceItems(
+        { kind: "items", serviceId: "s", lines: d.lines, marginPercent: 25, contingencyPercent: 0, roundingStep: 0, showModels: true, order: { days: 7, warrantyMonths: 6, payments: [{ label: "x", percent: 100, event: "signing" }] }, subVat: true },
+        { discountPercent: 0, vatPercent: 0, costVatPercent: 15 },
+      );
+      expect(o.lines[0].unitCost).toBe(price);
+    }
   });
 
   it("no VAT on the document → nothing charged", () => {

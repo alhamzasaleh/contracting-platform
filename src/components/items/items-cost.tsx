@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useFormatter } from "@/components/formatter-provider";
 import { useUnitText } from "@/components/forms/form-kit";
 
-export type ItemCostLine = { name: string; model: string | null; brand: string | null; unit: string; qty: number; unitCost: number; costTotal: number; price: number; total: number };
+export type ItemCostLine = { name: string; model: string | null; brand: string | null; unit: string; qty: number; /** his price before VAT (versions saved from Dec 2026) */ costNet?: number; unitCost: number; costTotal: number; price: number; total: number };
 
 export function ItemsCostTable({ lines }: { lines: ItemCostLine[] }) {
   const t = useTranslations("items");
@@ -42,6 +42,9 @@ export function ItemsCostTable({ lines }: { lines: ItemCostLine[] }) {
           </tbody>
         </table>
       </div>
+      {lines.some((l) => typeof l.costNet === "number" && l.unitCost - l.costNet > 0.005) && (
+        <p className="text-[12px] text-muted-foreground" data-testid="items-cost-sub-vat">{t("costWithSubVat")}</p>
+      )}
     </section>
   );
 }
