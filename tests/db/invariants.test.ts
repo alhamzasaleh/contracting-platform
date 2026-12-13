@@ -29,6 +29,7 @@ const AUTHENTICATED_PRIVATE_DEFINER = [
         "items_service_ok", "member_permissions",
   "purchase_contract", "quote_has_open_approvals", "quote_status", "quote_version_total", "shares_organization",
   "stage_deadline_for",
+  "audit_row_ok", // the audit log's rule: answers only whether the caller holds the permissions of a table
 ];
 
 describe("security invariants", () => {
