@@ -9,7 +9,7 @@ import { SAMPLE_ITEMS_SUPPLIER_QUOTE, SAMPLE_NEW_SUPPLIER_QUOTE, SAMPLE_QUOTE_PA
  */
 export default async function P({ searchParams }: { searchParams: Promise<{ mixed?: string }> }) {
   const { mixed } = await searchParams;
-  const sample = mixed === "1" ? { ...SAMPLE_NEW_SUPPLIER_QUOTE, serviceItems: { verdict: "mixed" as const, services: SAMPLE_ITEMS_SUPPLIER_QUOTE.serviceItems!.services } } : SAMPLE_ITEMS_SUPPLIER_QUOTE;
+  const sample = mixed === "1" ? { ...SAMPLE_NEW_SUPPLIER_QUOTE, serviceItems: { verdict: "mixed" as const, services: SAMPLE_ITEMS_SUPPLIER_QUOTE.serviceItems!.services, lines: ["Hikvision DS-2CD2087G2-LU 8MP", "NVR DS-7608NXI-K1"] } } : SAMPLE_ITEMS_SUPPLIER_QUOTE;
   return (
     <SuppliersView
       suppliers={SAMPLE_SUPPLIERS.map((s, i) => ({ ...s, number: `SU-2026-00${i + 1}` }))}

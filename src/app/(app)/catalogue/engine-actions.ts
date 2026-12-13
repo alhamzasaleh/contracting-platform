@@ -670,7 +670,7 @@ export type SupplierQuoteRead = {
   matches: QuoteMatch[];
   supplier: { id: string; name: string; number: string | null; vat: string | null; active: boolean } | null;
   /** the document holds service items (cameras, recorders, installation…) — their place is a service's items */
-  serviceItems?: { verdict: "mixed" | "items"; services: ItemsServiceChoice[] };
+  serviceItems?: { verdict: "mixed" | "items"; services: ItemsServiceChoice[]; lines?: string[] };
 };
 
 /**
@@ -719,7 +719,11 @@ export async function readSupplierQuoteAi(fd: FormData): Promise<ActionResult<Su
   }
   const read = cleanQuoteDraft(r.draft);
   const verdict = serviceItemsVerdict(read.lines.map((l) => !!l.service_item));
-  const serviceItems = verdict === "none" ? undefined : { verdict, services: orderItemsServices(await loadItemsServices(ctx.orgId), read.supplier_name) };
+  const serviceItems = verdict === "none" ? undefined : {
+    verdict, services: orderItemsServices(await loadItemsServices(ctx.orgId), read.supplier_name),
+    // a mixed quote names the device lines left out of its review
+    lines: verdict === "mixed" ? read.lines.filter((l) => l.service_item).slice(0, 12).map((l) => l.description.slice(0, 80)) : undefined,
+  };
   if (serviceItems?.verdict === "items") {
     // nothing here to save: no supplier, no prices — the file isn't kept
     await ctx.supabase.storage.from("supplier-docs").remove([path]);

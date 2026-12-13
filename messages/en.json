@@ -843,7 +843,8 @@
     "sqServiceItemsMixed": "Some lines are devices or installation and aren't shown here. Upload the file under the service's «Service items» for them.",
     "sqServiceItemsNone": "You have no service priced by items yet. Add one from",
     "sqServiceItemsServices": "Services",
-    "sqServiceItemsOpen": "Read it in «{name}»"
+    "sqServiceItemsOpen": "Upload it in «{name}»",
+    "sqServiceItemsLines": "Device lines: {lines}"
   },
   "units": {
     "m2": "m²",
@@ -4912,7 +4913,7 @@
     "paymentsTitle": "Payments",
     "previewRead": "Files aren't read in the preview.",
     "priceToClient": "Client unit price",
-    "readDone": "Read {n} lines from {supplier}'s quote — review them before saving.",
+    "readDone": "We read {n, plural, one {one item} other {# items}} from {supplier}'s quote; review them before saving.",
     "readSub": "Read the subcontractor's quote",
     "readTotalsDiffer": "The lines don't add up to the quote's subtotal — check quantities and prices.",
     "readVatOut": "Prices included VAT — taken out.",
@@ -4965,12 +4966,16 @@
     "svcOtherIssuer": "This quote isn't from {name}, this service's subcontractor.",
     "svcNoSub": "The service has no subcontractor, so his VAT doesn't count as your cost.",
     "readVatKept": "The prices include VAT and it stays in the cost, as you don't claim it back.",
-    "readDoneNoName": "We read {n} items from the quote; review them before saving.",
+    "readDoneNoName": "We read {n, plural, one {one item} other {# items}} from the quote; review them before saving.",
     "svcFromTo": "from <from></from> to <to></to>",
     "svcVatNoNumber": "The quote adds VAT and the subcontractor's record has no VAT number, so the costs would be saved before VAT though you pay it. Add his VAT number to his record first, or type the costs with VAT.",
     "svcVatNoSub": "The quote adds VAT and the service has no subcontractor, so the costs would be saved before VAT though you pay it. Link the service to its subcontractor first, or type the costs with VAT.",
     "svcFlag_brandDiffers": "Same name but another brand than the saved item ({brand}); make sure it is the same item.",
-    "svcFlag_material": "This is a building material, not an item of this service. Don't save it here unless it is one."
+    "svcFlag_material": "This is a building material, not an item of this service. Don't save it here unless it is one.",
+    "svcInQuote": "In the quote: {text}",
+    "svcCostPer": "Our cost (SAR) per {unit}",
+    "svcFlag_lumpQtyRead": "A lump sum read as {qty} × {price} = {total}.",
+    "svcLumpTake": "Take {total} as the lump sum"
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

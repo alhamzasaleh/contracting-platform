@@ -19,7 +19,9 @@ import { settle } from "@/lib/client/action";
 import { shrinkImage } from "@/lib/client/image";
 import { useFailureText } from "@/lib/client/failure-text";
 import { tickable, twinKey, type PlannedItem } from "@/lib/items/catalogue-read";
+import { itemKey as itemKeyOf } from "@/lib/items/read";
 import type { ItemsQuoteDraft } from "@/lib/items/read";
+import { iso } from "@/lib/utils";
 import { toNumber } from "@/lib/validation/numbers";
 
 export type ServiceItemsReadResult = {
@@ -34,7 +36,8 @@ export type ServiceItemsReadActions = {
   apply: (i: { service_id: string; lines: { name: string; model: string | null; brand: string | null; unit: string; cost: number }[] }) => Promise<ActionResult<{ added: number; updated: number }>>;
 };
 
-type Row = PlannedItem & { key: number; tick: boolean; cost: string; name: string };
+/** `lumpFixed`: a lump sum read as qty × price, taken at its full value by the owner */
+type Row = PlannedItem & { key: number; tick: boolean; cost: string; name: string; lumpFixed?: boolean };
 
 export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen = false }: { serviceId: string; subcontractor: string | null; actions?: ServiceItemsReadActions; autoOpen?: boolean }) {
   const t = useTranslations("items");
@@ -81,17 +84,22 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
   // the cost typed now decides: back to the saved one = nothing to do; the % follows it
   const actionOf = (r: Row): Row["action"] => (!r.item ? "new" : Math.abs(r.item.cost - costOf(r)) < 0.005 ? "same" : "update");
   const percentOf = (r: Row) => (r.item && r.item.cost > 0 && actionOf(r) === "update" ? Math.round(((costOf(r) - r.item.cost) / r.item.cost) * 1000) / 10 : null);
-  const canTick = (r: Row) => tickable({ flags: r.flags, action: actionOf(r) }, costOf(r)) && (r.item ? true : r.name.trim().length >= 2);
+  // a flag the owner has answered goes: a cost typed, a lump sum taken at its full value
+  const flagsOf = (r: Row) => r.flags.filter((f) => !(f === "noCost" && costOf(r) > 0) && !(f === "lumpQty" && r.lumpFixed));
+  const canTick = (r: Row) => tickable({ flags: flagsOf(r), action: actionOf(r) }, costOf(r)) && (r.item ? true : r.name.trim().length >= 2);
   const set = (key: number, patch: Partial<Row>) =>
     setRows((rs) => {
       const me = rs.find((r) => r.key === key)!;
       return rs.map((r) => {
         if (r.key === key) {
           const next = { ...r, ...patch };
-          return canTick(next) ? next : { ...next, tick: false };
+          if (!canTick(next)) return { ...next, tick: false };
+          // a figure the owner types is meant to be saved: the line ticks itself (never silently lost)
+          return patch.tick === undefined && (patch.cost !== undefined || patch.name !== undefined || patch.lumpFixed) ? { ...next, tick: true } : next;
         }
         // one of the lines that are the same item
-        return patch.tick && twinKey(r, r.name) === twinKey(me, me.name) ? { ...r, tick: false } : r;
+        const ticks = patch.tick ?? (patch.cost !== undefined || patch.name !== undefined || patch.lumpFixed);
+        return ticks && twinKey(r, r.name) === twinKey(me, me.name) ? { ...r, tick: false } : r;
       });
     });
   const chosen = rows.filter((r) => r.tick && canTick(r));
@@ -139,7 +147,7 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
             ) : (
               <>
                 <div className="grid gap-2 text-[13px]" data-testid="svc-read-notes">
-                  <p>{doc.draft.supplierName ? t("readDone", { n: rows.length, supplier: doc.draft.supplierName }) : t("readDoneNoName", { n: rows.length })}</p>
+                  <p>{doc.draft.supplierName ? t("readDone", { n: rows.length, supplier: iso(doc.draft.supplierName) }) : t("readDoneNoName", { n: rows.length })}</p>
                   {doc.draft.vatIncluded && <p className="text-muted-foreground">{t(doc.draft.vatRemoved ? "readVatOut" : "readVatKept")}</p>}
                   {doc.draft.totalsDiffer && <Note>{t("readTotalsDiffer")}</Note>}
                   {doc.otherIssuer && subcontractor && <Note>{t("svcOtherIssuer", { name: subcontractor })}</Note>}
@@ -149,16 +157,19 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                 <ul className="grid gap-2" data-testid="svc-read-rows">
                   {rows.map((r) => (
                     <li key={r.key} className="grid gap-2 rounded-xl border border-border p-3 text-[13px]" data-testid="svc-read-row" data-action={actionOf(r)}>
-                      <div className="flex items-start gap-3">
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 size-5 shrink-0 accent-[var(--primary)]"
-                          checked={r.tick}
-                          disabled={!canTick(r)}
-                          aria-label={r.name}
-                          onChange={(e) => set(r.key, { tick: e.target.checked })}
-                        />
-                        <div className="grid min-w-0 flex-1 gap-1">
+                      <div className="flex items-start gap-1">
+                        {/* a 44 px target around the box */}
+                        <label className="-m-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                          <input
+                            type="checkbox"
+                            className="size-5 accent-[var(--primary)]"
+                            checked={r.tick}
+                            disabled={!canTick(r)}
+                            aria-label={r.name}
+                            onChange={(e) => set(r.key, { tick: e.target.checked })}
+                          />
+                        </label>
+                        <div className="grid min-w-0 flex-1 gap-1 ps-2">
                           {r.item ? (
                             <p className="font-medium">
                               {r.item.name} {r.item.active === false && <Badge tone="warning">{t("svcPaused")}</Badge>}
@@ -166,27 +177,48 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                           ) : (
                             <Input value={r.name} aria-label={t("name")} onChange={(e) => set(r.key, { name: e.target.value })} />
                           )}
+                          {/* what his quote says, when it is matched to one of ours */}
+                          {r.item && itemKeyOf(r.item.name) !== itemKeyOf(r.line.name) && (
+                            <p className="text-[12px] text-muted-foreground" data-testid="svc-read-original">{t("svcInQuote", { text: r.line.name })}</p>
+                          )}
                           {(r.line.model || r.line.brand) && <p className="font-latin text-[11px] text-muted-foreground" dir="ltr">{[r.line.brand, r.line.model].filter(Boolean).join(" · ")}</p>}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge tone={actionOf(r) === "new" ? "info" : actionOf(r) === "update" ? "warning" : "neutral"}>{t(`svcAction_${actionOf(r)}`)}</Badge>
-                            {r.item && (
-                              <span className="text-muted-foreground" data-testid="svc-before-after">
-                                {t.rich("svcFromTo", { from: () => money(r.item!.cost), to: () => money(costOf(r)) })}
-                                {percentOf(r) != null && ` (${fmt.signedNumber(percentOf(r)!, 1)}%)`}
-                              </span>
-                            )}
-                            <span className="text-muted-foreground">/ {unitText(r.line.unit)}</span>
-                          </div>
-                        </div>
-                        <div className="w-28 shrink-0">
-                          <NumberInput aria-label={t("cost")} value={r.cost} onChange={(e) => set(r.key, { cost: e.target.value })} />
                         </div>
                       </div>
-                      {r.flags.map((f) => (
-                        <p key={f} className={`ps-8 text-[12px] ${f === "unclear" ? "text-muted-foreground" : "text-warning"}`} data-testid={`svc-flag-${f}`}>
-                          {t(`svcFlag_${f}`, { unit: r.item ? unitText(r.item.unit) : "", brand: r.item?.brand ?? "" })}
+                      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 ps-9">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone={actionOf(r) === "new" ? "info" : actionOf(r) === "update" ? "warning" : "neutral"}>{t(`svcAction_${actionOf(r)}`)}</Badge>
+                          {r.item && actionOf(r) === "update" && (
+                            <span className="text-muted-foreground" data-testid="svc-before-after">
+                              {t.rich("svcFromTo", { from: () => money(r.item!.cost), to: () => money(costOf(r)) })}
+                              {percentOf(r) != null && ` (${fmt.signedNumber(percentOf(r)!, 1)}%)`}
+                            </span>
+                          )}
+                        </div>
+                        <label className="grid gap-1 text-[12px] text-muted-foreground">
+                          {t("svcCostPer", { unit: unitText(r.line.unit) })}
+                          <span className="w-32">
+                            <NumberInput aria-label={t("cost")} value={r.cost} onChange={(e) => set(r.key, { cost: e.target.value })} />
+                          </span>
+                        </label>
+                      </div>
+                      {flagsOf(r).map((f) => (
+                        <p key={f} className={`ps-9 text-[13px] ${f === "unclear" ? "text-muted-foreground" : "text-[color-mix(in_oklch,var(--warning)_70%,var(--foreground))]"}`} data-testid={`svc-flag-${f}`}>
+                          {f === "lumpQty"
+                            ? t("svcFlag_lumpQtyRead", { qty: fmt.number(r.line.qty, 2), price: fmt.money(r.line.cost), total: fmt.money(r.line.qty * r.line.cost) })
+                            : t(`svcFlag_${f}`, { unit: r.item ? unitText(r.item.unit) : "", brand: r.item?.brand ?? "" })}
                         </p>
                       ))}
+                      {flagsOf(r).includes("lumpQty") && r.line.cost > 0 && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="ms-9 justify-self-start"
+                          data-testid="svc-lump-fix"
+                          onClick={() => set(r.key, { cost: String(Math.round(r.line.qty * r.line.cost * 100) / 100), lumpFixed: true })}
+                        >
+                          {t("svcLumpTake", { total: fmt.money(r.line.qty * r.line.cost) })}
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>

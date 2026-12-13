@@ -73,12 +73,21 @@ test("the service's items read the subcontractor's quote: a new cost, a new item
   const cable = rows.nth(3);
   await expect(cable.getByTestId("svc-flag-noCost")).toBeVisible();
   await expect(cable.getByRole("checkbox")).toBeDisabled();
+  // a cost typed ticks the line by itself (Sara: a figure typed is never lost) and the flag goes
   await cable.getByLabel("التكلفة علينا").fill("3");
-  await expect(cable.getByRole("checkbox")).toBeEnabled();
-  // a lump sum read with qty 2 can't be ticked
-  await expect(rows.nth(4).getByTestId("svc-flag-lumpQty")).toBeVisible();
-  await expect(rows.nth(4).getByRole("checkbox")).toBeDisabled();
-  await expect(dialog.getByTestId("svc-read-apply")).toContainText("بندين");
+  await expect(cable.getByRole("checkbox")).toBeChecked();
+  await expect(cable.getByTestId("svc-flag-noCost")).toHaveCount(0);
+  // the camera at the same cost: a new cost typed ticks it, with its before → after
+  await rows.nth(1).getByLabel("التكلفة علينا").fill("600");
+  await expect(rows.nth(1).getByRole("checkbox")).toBeChecked();
+  await expect(rows.nth(1).getByTestId("svc-before-after")).toContainText("4.3");
+  // a lump sum read as 2 × 450: not ticked until taken at its full value
+  const lump = rows.nth(4);
+  await expect(lump.getByTestId("svc-flag-lumpQty")).toContainText("900");
+  await expect(lump.getByRole("checkbox")).toBeDisabled();
+  await lump.getByTestId("svc-lump-fix").click();
+  await expect(lump.getByRole("checkbox")).toBeChecked();
+  await expect(dialog.getByTestId("svc-read-apply")).toContainText("5 بنود");
   await dialog.getByTestId("svc-read-apply").click();
   await expect(dialog).toBeHidden();
 });
@@ -104,5 +113,6 @@ test("a materials quote with a few device lines keeps its review; the service op
   const notice = dialog.getByTestId("quote-service-items");
   await expect(notice).toHaveAttribute("data-verdict", "mixed");
   await expect(notice.getByTestId("quote-service-link").first()).toHaveAttribute("target", "_blank");
+  await expect(notice.getByTestId("quote-service-lines")).toContainText("DS-7608NXI-K1");
   await expect(dialog.getByTestId("quote-lines")).toBeVisible();
 });

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { useFormatter } from "@/components/formatter-provider";
-import { NumberInput, useActionRunner, useUnitText } from "@/components/forms/form-kit";
+import { NumberInput, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,7 +31,7 @@ export type QuoteRead = {
   matches: QuoteMatch[];
   supplier?: { id: string; name: string; number: string | null; vat?: string | null; active?: boolean } | null;
   /** the document holds service items (cameras, recorders, installation): they belong to a service's items */
-  serviceItems?: { verdict: "mixed" | "items"; services: ItemsServiceChoice[] };
+  serviceItems?: { verdict: "mixed" | "items"; services: ItemsServiceChoice[]; lines?: string[] };
 };
 export type QuotePack = { pack_id: string; line: string; brand: string | null; size: number; unit: string; label: string | null; trade_name?: string | null; option?: { gauge_mm: number | null; width_mm: number | null; thickness_mm: number | null } | null };
 /** the pick-list value of a line's «add this pack size» offer */
@@ -283,7 +283,7 @@ export function SupplierQuoteImport({
               <ServiceItemsNotice verdict="items" services={doc.serviceItems!.services} base={base} />
             ) : (
               <>
-                {doc.serviceItems && <ServiceItemsNotice verdict="mixed" services={doc.serviceItems.services} base={base} />}
+                {doc.serviceItems && <ServiceItemsNotice verdict="mixed" services={doc.serviceItems.services} lines={doc.serviceItems.lines} base={base} />}
                 <div className="field-row grid gap-4 sm:grid-cols-3">
                   <Field id="sq-date" label={t("sqDate")} hint={unclearField("quote_date") ? t("sqCheckThis") : undefined} error={errors.quote_date ? t("futureDate") : undefined}>
                     <Input type="date" value={quoteDate} max={today} onChange={(e) => setQuoteDate(e.target.value)} dir="ltr" />
@@ -500,13 +500,15 @@ export function SupplierQuoteImport({
  * A supplier quote that holds devices / installation (cameras, recorders…): those lines are a
  * service's items, not materials — say so and open the service with its reader ready.
  */
-function ServiceItemsNotice({ verdict, services, base }: { verdict: "mixed" | "items"; services: ItemsServiceChoice[]; base: string }) {
+function ServiceItemsNotice({ verdict, services, lines = [], base }: { verdict: "mixed" | "items"; services: ItemsServiceChoice[]; lines?: string[]; base: string }) {
   const t = useTranslations("catalogue");
+  const listSep = useListSep();
   return (
     <div className="grid gap-3 rounded-xl bg-warning-soft px-3 py-3 text-[13px]" data-testid="quote-service-items" data-verdict={verdict}>
       <p className="flex gap-2">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(verdict === "items" ? "sqServiceItems" : "sqServiceItemsMixed")}
       </p>
+      {lines.length > 0 && <p className="ps-6" data-testid="quote-service-lines">{t("sqServiceItemsLines", { lines: lines.join(listSep) })}</p>}
       {services.length === 0 ? (
         <p className="ps-6">
           {t("sqServiceItemsNone")}{" "}
