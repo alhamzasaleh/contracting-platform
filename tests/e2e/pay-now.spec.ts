@@ -8,7 +8,7 @@ test("the purchase form offers «paid now» with bank / cash and a date", async 
   await expect(page.getByLabel("تاريخ السداد")).toHaveCount(0);
   await toggle.click();
   await expect(page.getByText("نقداً", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/ما تنطبق على حفظ المسودة/)).toBeVisible();
+  await expect(page.getByText(/إذا دفعت للمورد وقت الشراء/)).toBeVisible();
 });
 
 test("above the approval limit the purchase page says the payment is recorded once approved", async ({ page }) => {
