@@ -13,7 +13,7 @@ import { readItemsQuote } from "@/lib/ai/items-quote";
 import { loadItemsService, loadServiceItems, serviceVatRates } from "@/lib/data/items";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
-import { itemsApprovals, itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
+import { itemsApprovals, itemsClientView, manualBelowMin, priceItems, type ItemsSelection } from "@/lib/items";
 import { cleanItemsQuote, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema } from "@/lib/items/schema";
 import { newCatalogueItems } from "@/lib/items/catalogue-read";
@@ -99,7 +99,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
       costs: {
         cost: outcome.cost, cost_with_contingency: outcome.costWithContingency, margin_percent: outcome.marginPercent,
         // `cost` + `group` as every quote's cost lines (expected profit, losing-money alerts read them)
-        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, costNet: l.cost, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as unknown as Json,
+        lines: outcome.lines.map((l) => ({ key: `item_${l.name}`, group: "subcontract", cost: l.costTotal, name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, costNet: l.cost, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total, manual: l.manual, computed: l.computed, marginPercent: l.marginPercent })) as unknown as Json,
         purchase_list: [] as Json,
         marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
       },
@@ -111,7 +111,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   for (const kind of approvals) {
     const { error } = await supabase.from("approvals").insert({
       organization_id: orgId, kind, entity: "quote", entity_id: quoteId,
-      details: { version: version.version, number, margin: outcome.marginPercent, minMargin: n(settings?.min_margin_percent ?? 20), discount: view.discount, discountPercent: view.discountPercent } as Json,
+      details: { version: version.version, number, margin: outcome.marginPercent, minMargin: n(settings?.min_margin_percent ?? 20), discount: view.discount, discountPercent: view.discountPercent, ...(kind === "quote_margin" ? { lines: manualBelowMin(outcome, n(settings?.min_margin_percent ?? 20)) } : {}) } as Json,
     });
     if (error) return fail(error, "approval");
   }

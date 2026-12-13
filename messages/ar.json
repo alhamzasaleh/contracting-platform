@@ -2085,7 +2085,8 @@
     "beforeVatBodyItems": "انسعّر قبل تسجيل الشركة في الضريبة. افتح البنود واحفظها من جديد عشان تنضاف الضريبة، ثم أصدر العرض. ولين ذاك يشوف العميل أن العرض قيد التحديث.",
     "beforeVatReprice": "سعّر نسخة بالضريبة",
     "beforeVatBadge": "بدون ضريبة",
-    "beforeVatRepriceItems": "افتح البنود"
+    "beforeVatRepriceItems": "افتح البنود",
+    "approvalManualLine": "سعر «{name}» {price} بدل {computed}، ربحه {margin}%"
   },
   "doc": {
     "title": "عرض سعر",
@@ -3407,7 +3408,8 @@
     "vatAmountInvalid": "اكتب المبلغ اللي انسترد (صفر إذا ما رجع شي).",
     "vatZeroConfirm": "المبلغ صفر: الربع ينقفل بدون أي استرداد. اضغط مرة ثانية للتأكيد.",
     "move_vat_refund": "ضريبة مشتريات مستردة",
-    "waitsForPayment": "تُسجَّل بعد الدفعة {n}"
+    "waitsForPayment": "تُسجَّل بعد الدفعة {n}",
+    "manualLineIs": "«{name}» بسعرك {price} بدل {computed}، ربحه {n}%"
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
@@ -5005,7 +5007,15 @@
     "svcInQuote": "في العرض: {text}",
     "svcCostPer": "التكلفة علينا (ر.س) لكل {unit}",
     "svcFlag_lumpQtyRead": "بند مقطوع انقرأ {qty} × {price} = {total}.",
-    "svcLumpTake": "اعتمد {total} مقطوع"
+    "svcLumpTake": "اعتمد {total} مقطوع",
+    "unitPriceToClient": "سعرك للوحدة (اختياري)",
+    "computedNow": "المحسوب {price}",
+    "backToComputed": "رجوع للسعر المحسوب",
+    "lineBelowMin": "ربح هذا البند {margin}% أقل من الحد الأدنى {min}%، يحتاج موافقة",
+    "lineBelowCost": "هذا السعر أقل من التكلفة (ربحه {margin}%)، يحتاج موافقة",
+    "beforeVat": "قبل الضريبة",
+    "manualWas": "سعرك، المحسوب {price}",
+    "manualTag": "سعرك"
   },
   "financeTabs": {
     "tabOverview": "التحصيل والأرباح",

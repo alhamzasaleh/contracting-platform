@@ -30,6 +30,11 @@ export type ItemLine = {
   cost: number;
   /** the subcontractor adds VAT on this line (read from his quote, kept on the catalogue item, or ticked) */
   subVat?: boolean;
+  /**
+   * the owner's own price per unit for the client, before VAT (owner, Dec 2026: «اعدل سعر الوحده
+   * للعميل لخدمه واحده») — replaces the computed price for this line only, never rounded; null = computed
+   */
+  price?: number | null;
 };
 
 export type OrderPayment = { label: string; percent: number; event: OrderEvent };
@@ -62,7 +67,18 @@ export function itemsVatRates(companyVatNumber: string | null | undefined, subOn
   return { costVatPercent: subOnFile ? ours : 0, subVatPercent: subOnFile ? 0 : ours, askLines: !subOnFile, vatRate };
 }
 
-export type PricedItem = ItemLine & { unitCost: number; price: number; total: number; costTotal: number };
+export type PricedItem = Omit<ItemLine, "price"> & {
+  unitCost: number;
+  price: number;
+  total: number;
+  costTotal: number;
+  /** the price is the owner's own (`ItemLine.price`) */
+  manual: boolean;
+  /** what the formula gives for this line (= `price` unless typed) */
+  computed: number;
+  /** this line's margin on its price after its share of the quote's discount, the partner's reward and the risk reserve */
+  marginPercent: number;
+};
 
 export type ItemsProblem = "noLines" | "badLine" | "noCost" | "lumpQty" | "margin" | "payments" | "paymentOrder" | "terms";
 
@@ -160,8 +176,15 @@ export function priceItems(
     const exact = l.cost * (1 + v / 100);
     const unitCost = r4(exact);
     const raw = denom > 0.05 ? (exact * (1 + contingency / 100)) / denom : exact;
-    const price = ceilStep(raw, sel.roundingStep);
-    return { ...l, unitCost, price, total: r2(price * l.qty), costTotal: r2(l.qty * l.cost * (1 + v / 100)) };
+    const manual = typeof l.price === "number" && r2(l.price) > 0;
+    const computed = ceilStep(raw, sel.roundingStep);
+    const price = manual ? r2(l.price as number) : computed;
+    // its share of the quote's discount and the partner's reward (on the net), as the quote's own margin
+    const lineNet = price * (1 - Math.min(100, Math.max(0, opts.discountPercent)) / 100);
+    const lineMargin = lineNet > 0 ? r2(((lineNet * (1 - reward / 100) - exact * (1 + contingency / 100)) / lineNet) * 100) : exact > 0 ? -100 : 0;
+    const { price: _typed, ...rest } = l;
+    void _typed;
+    return { ...rest, unitCost, price, total: r2(price * l.qty), costTotal: r2(l.qty * l.cost * (1 + v / 100)), manual, computed, marginPercent: lineMargin };
   });
   if (!lines.length) problems.add("noLines");
   if (!paymentsOk(sel.order.payments)) problems.add("payments");
@@ -208,7 +231,9 @@ export function itemsClientView(sel: ItemsSelection, o: ItemsOutcome, service: {
 /** the approvals this version needs: margin below the minimum, any discount (as the area quotes) */
 export function itemsApprovals(o: ItemsOutcome, minMargin: number): ("quote_margin" | "quote_discount")[] {
   const out: ("quote_margin" | "quote_discount")[] = [];
-  if (o.marginPercent < minMargin) out.push("quote_margin");
+  // a price typed for one line is asked for on its own, even when the quote's margin is fine
+  // (`manualBelowMin` names them in the approval)
+  if (o.marginPercent < minMargin || manualBelowMin(o, minMargin).length > 0) out.push("quote_margin");
   if (o.discount > 0) out.push("quote_discount");
   return out;
 }
@@ -221,4 +246,21 @@ export function isItemsView(v: unknown): v is ItemsClientView {
 /** default terms of a new items quote: the service's duration / warranty, all on acceptance */
 export function defaultOrder(days: number | null, warrantyMonths: number | null): OrderTerms {
   return { days: days ?? 3, warrantyMonths: warrantyMonths ?? 12, payments: [{ label: "", percent: 100, event: "signing" }] };
+}
+
+/** Lines whose typed price leaves them under the minimum margin (named in the approval). */
+export function manualBelowMin(o: ItemsOutcome, minMargin: number) {
+  return o.lines
+    .filter((l) => l.manual && l.marginPercent < minMargin)
+    .map((l) => ({ name: l.name, price: l.price, computed: l.computed, margin: l.marginPercent }));
+}
+
+export type ManualLineNote = { name: string; price: number; computed: number; margin: number };
+/** The typed lines named in a quote_margin approval (`details.lines`); [] for older approvals. */
+export function approvalManualLines(details: unknown): ManualLineNote[] {
+  const rows = details && typeof details === "object" && Array.isArray((details as { lines?: unknown }).lines) ? (details as { lines: unknown[] }).lines : [];
+  return rows.filter((l): l is ManualLineNote => {
+    const r = l as Record<string, unknown> | null;
+    return !!r && typeof r.name === "string" && typeof r.price === "number" && typeof r.computed === "number" && typeof r.margin === "number";
+  });
 }

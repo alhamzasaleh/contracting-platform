@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useFormatter } from "@/components/formatter-provider";
 import { useUnitText } from "@/components/forms/form-kit";
 
-export type ItemCostLine = { name: string; model: string | null; brand: string | null; unit: string; qty: number; /** his price before VAT (versions saved from Dec 2026) */ costNet?: number; unitCost: number; costTotal: number; price: number; total: number };
+export type ItemCostLine = { name: string; model: string | null; brand: string | null; unit: string; qty: number; /** his price before VAT (versions saved from Dec 2026) */ costNet?: number; unitCost: number; costTotal: number; price: number; total: number; /** typed by the owner (Dec 2026), with what the formula gave */ manual?: boolean; computed?: number };
 
 export function ItemsCostTable({ lines }: { lines: ItemCostLine[] }) {
   const t = useTranslations("items");
@@ -35,7 +35,14 @@ export function ItemsCostTable({ lines }: { lines: ItemCostLine[] }) {
                 </td>
                 <td className="py-1.5 text-end tabular-nums">{l.unit === "lump" ? t("lumpQty") : `${fmt.number(l.qty, Number.isInteger(l.qty) ? 0 : 2)} ${unitText(l.unit)}`}</td>
                 <td className="py-1.5 text-end">{m(l.unitCost)}</td>
-                <td className="py-1.5 text-end">{m(l.price)}</td>
+                <td className="py-1.5 text-end">
+                  {m(l.price)}
+                  {l.manual && (
+                    <span className="block text-[11px] text-muted-foreground" data-testid="items-cost-manual">
+                      {typeof l.computed === "number" ? t("manualWas", { price: fmt.money(l.computed) }) : t("manualTag")}
+                    </span>
+                  )}
+                </td>
                 <td className="py-1.5 text-end">{m(l.total - l.costTotal)}</td>
               </tr>
             ))}
