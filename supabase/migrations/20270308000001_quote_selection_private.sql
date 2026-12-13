@@ -138,3 +138,43 @@ create policy approvals_quote_costs on public.approvals as restrictive for selec
 create policy audit_log_quote_costs on public.audit_log as restrictive for select to authenticated
   using (table_name not in ('quote_versions', 'quote_version_costs')
          or (select private.has_permission(organization_id, 'costs.view')));
+
+-- Review (منيرة): the audit log keeps whole rows, so every table read only with costs.view keeps its
+-- audit rows to costs.view too, and so does a quote's approval (its achieved margin) unless the reader
+-- decides approvals. Replaces the narrower policy above.
+drop policy audit_log_quote_costs on public.audit_log;
+create policy audit_log_costs on public.audit_log as restrictive for select to authenticated
+  using ((select private.has_permission(organization_id, 'costs.view'))
+         or (table_name <> 'approvals' and table_name not in (
+               'quote_versions', 'quote_version_costs', 'pricing_templates', 'pricing_settings', 'service_items',
+               'labour_rates', 'consumption_rates', 'extra_cost_items', 'material_prices', 'product_prices',
+               'pack_preferred_suppliers', 'supplier_aliases', 'addendum_costs', 'subcontractor_agreements',
+               'subcontractor_work'))
+         or (table_name = 'approvals'
+             and coalesce(after ->> 'entity', before ->> 'entity') is distinct from 'quote'
+             or table_name = 'approvals' and (select private.has_permission(organization_id, 'approvals.decide'))));
+
+-- A service's pricing template holds the target margin and risk reserve: the table needs costs.view;
+-- the service page (catalogue.view) reads the choices without them.
+create policy pricing_templates_costs on public.pricing_templates as restrictive for select to authenticated
+  using ((select private.has_permission(organization_id, 'costs.view')));
+
+create or replace function public.pricing_template_choices(p_org uuid)
+returns table (service text, data jsonb)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_permission(p_org, 'catalogue.view') then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return query
+    select t.service::text, t.data - 'marginPercent' - 'contingencyPercent'
+    from public.pricing_templates t
+    where t.organization_id = p_org;
+end;
+$$;
+revoke all on function public.pricing_template_choices(uuid) from public, anon;
+grant execute on function public.pricing_template_choices(uuid) to authenticated, service_role;

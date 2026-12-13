@@ -11,7 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function savePricingTemplate(input: unknown): Promise<ActionResult> {
   const session = await getSession();
-  if (!can(session, "catalogue.manage")) return { ok: false, error: "noAccess" };
+  // the template carries the target margin and risk reserve (costs.view)
+  if (!can(session, "catalogue.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
   const parsed = selectionSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();

@@ -65,4 +65,34 @@ describe("quote version inputs need costs.view", () => {
     expect(await count(viewer, "select count(*) as n from public.audit_log where organization_id = $1 and table_name in ('quote_versions', 'quote_version_costs')")).toBe(0);
     expect(await count(viewer, "select count(*) as n from public.audit_log where organization_id = $1 and table_name = 'clients'")).toBeGreaterThan(0);
   });
+
+  it("approvals' audit rows (the margin) and the cost tables' audit rows need costs.view; templates too", async () => {
+    // the viewer was given audit.view above; he decides no approvals and has no costs.view
+    const count = (u: string, sql: string, p: unknown[] = [org]) => as({ userId: u }, async (q) => Number((await q<{ n: string }>(sql, p)).rows[0].n));
+    expect(await count(owner, "select count(*) as n from public.audit_log where organization_id = $1 and table_name = 'approvals'")).toBeGreaterThan(0);
+    expect(await count(viewer, "select count(*) as n from public.audit_log where organization_id = $1 and table_name = 'approvals'")).toBe(0);
+    await as({ userId: owner }, async (q) => {
+      await q("insert into public.pricing_templates (organization_id, service, data) values ($1,'gypsum','{\"kind\":\"gypsum\",\"marginPercent\":31,\"contingencyPercent\":6,\"steps\":{}}')", [org]);
+      await q("update public.pricing_settings set min_margin_percent = 22 where organization_id = $1", [org]);
+    });
+    for (const table of ["pricing_templates", "pricing_settings"]) {
+      expect(await count(owner, "select count(*) as n from public.audit_log where organization_id = $1 and table_name = $2", [org, table])).toBeGreaterThan(0);
+      expect(await count(viewer, "select count(*) as n from public.audit_log where organization_id = $1 and table_name = $2", [org, table])).toBe(0);
+    }
+    // a member with the catalogue but not costs reads the template's choices without the margin
+    await asAdmin((q) => q(`update public.memberships set permission_overrides = '{"grant":["audit.view","catalogue.view"]}' where organization_id = $1 and user_id = $2`, [org, viewer]));
+    expect(await count(viewer, "select count(*) as n from public.pricing_templates where organization_id = $1")).toBe(0);
+    const choices = await as({ userId: viewer }, async (q) => (await q<{ service: string; data: Record<string, unknown> }>("select * from public.pricing_template_choices($1)", [org])).rows);
+    expect(choices).toEqual([{ service: "gypsum", data: { kind: "gypsum", steps: {} } }]);
+    await as({ userId: outsider }, (q) => expectDenied(q("select * from public.pricing_template_choices($1)", [org]), /not allowed/));
+  });
+
+  it("every table read only with costs.view keeps its audit rows to costs.view", async () => {
+    const tables = await asAdmin(async (q) => (await q<{ t: string }>(`
+      select distinct tablename as t from pg_policies
+      where schemaname = 'public' and permissive = 'PERMISSIVE' and cmd in ('SELECT', 'ALL')
+        and qual like '%costs.view%' and qual not like '%finance.view%' and qual not like '%holder_id%'`)).rows.map((r) => r.t));
+    const policy = await asAdmin(async (q) => (await q<{ qual: string }>("select qual from pg_policies where tablename = 'audit_log' and policyname = 'audit_log_costs'")).rows[0].qual);
+    for (const t of [...tables, "quote_versions", "pricing_templates"]) expect(policy, t).toContain(`'${t}'`);
+  });
 });

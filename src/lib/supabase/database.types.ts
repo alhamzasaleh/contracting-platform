@@ -1142,6 +1142,8 @@ export type Database = {
       session_context: { Args: Record<string, never>; Returns: Json | null };
       quote_version_quantities: { Args: { p_version: string }; Returns: Json };
       /** a version's pricing inputs (margin, costs): quotes.view + costs.view */
+      /** a service's pricing template without the margin / risk reserve (catalogue.view) */
+      pricing_template_choices: { Args: { p_org: string }; Returns: { service: string; data: Json }[] };
       quote_selections: { Args: { p_quote: string; p_versions: number[] }; Returns: { version: number; selection: Json }[] };
       /** what quotes.view may know of a version's inputs: project type + labour choice */
       quote_version_facts: { Args: { p_quote: string; p_versions: number[] }; Returns: { version: number; project_type: string; labour: { source: string | null; teamId: string | null; externalId: string | null } | null }[] };
