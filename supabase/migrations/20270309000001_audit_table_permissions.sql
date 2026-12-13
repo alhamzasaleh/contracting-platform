@@ -169,26 +169,67 @@ $$;
 
 -- The project an audit row belongs to, as the table's own restrictive `<table>_project_scope` policy
 -- finds it: the row's contract_id, a contract's own id, or through its parent (a purchase line's
--- purchase, a subcontractor's work / payment's agreement). Null = no project (general stock…).
-create or replace function private.audit_row_contract(p_table text, p_row jsonb)
+-- purchase, a subcontractor's work / payment's agreement). A row that doesn't carry it (the client
+-- page writes «client_accept» / «client_transfer_proof» rows by hand; a line whose purchase was
+-- deleted) takes it from the record's own trail in the log. Null = no project (general stock…);
+-- the zero id = a project-bound row whose project can't be told: hidden from a limited member.
+create or replace function private.audit_trail_contract(p_table text, p_record text)
 returns uuid
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select case p_table
-    when 'contracts' then (p_row ->> 'id')::uuid
-    when 'purchase_lines' then private.purchase_contract((p_row ->> 'purchase_id')::uuid)
-    when 'subcontractor_payments' then private.agreement_contract((p_row ->> 'agreement_id')::uuid)
-    when 'subcontractor_work' then private.agreement_contract((p_row ->> 'agreement_id')::uuid)
-    else nullif(p_row ->> 'contract_id', '')::uuid
-  end
+  select coalesce(
+    (select nullif(coalesce(a.after, a.before) ->> 'contract_id', '')::uuid
+     from public.audit_log a
+     where a.table_name = p_table and a.record_id = p_record and coalesce(a.after, a.before) ? 'contract_id'
+     order by a.id desc limit 1),
+    case when exists (select 1 from public.audit_log a
+                      where a.table_name = p_table and a.record_id = p_record and coalesce(a.after, a.before) ? 'contract_id')
+         then null else '00000000-0000-0000-0000-000000000000'::uuid end)
+$$;
+
+create or replace function private.audit_row_contract(p_table text, p_row jsonb, p_record text)
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_parent text;
+  v_contract uuid;
+begin
+  if p_table = 'contracts' then
+    return coalesce(nullif(p_row ->> 'id', ''), p_record)::uuid;
+  elsif p_table = 'purchase_lines' then
+    v_parent := p_row ->> 'purchase_id';
+    v_contract := private.purchase_contract(v_parent::uuid);
+    if v_contract is null and not exists (select 1 from public.purchases x where x.id = v_parent::uuid) then
+      return private.audit_trail_contract('purchases', v_parent);
+    end if;
+    return v_contract;
+  elsif p_table in ('subcontractor_payments', 'subcontractor_work') then
+    v_parent := p_row ->> 'agreement_id';
+    v_contract := private.agreement_contract(v_parent::uuid);
+    if v_contract is null and not exists (select 1 from public.subcontractor_agreements x where x.id = v_parent::uuid) then
+      return private.audit_trail_contract('subcontractor_agreements', v_parent);
+    end if;
+    return v_contract;
+  elsif p_row ? 'contract_id' then
+    return nullif(p_row ->> 'contract_id', '')::uuid;
+  elsif exists (select 1 from information_schema.columns c
+                where c.table_schema = 'public' and c.table_name = p_table and c.column_name = 'contract_id') then
+    return private.audit_trail_contract(p_table, p_record);
+  end if;
+  return null;
+end;
 $$;
 
 -- For a member limited to some projects: both sides of the change belong to projects he sees (a row
 -- moved from one project to another shows only to who sees both). Called only for such members.
-create or replace function private.audit_row_project_ok(p_org uuid, p_table text, p_before jsonb, p_after jsonb)
+create or replace function private.audit_row_project_ok(p_org uuid, p_table text, p_record text, p_before jsonb, p_after jsonb)
 returns boolean
 language sql
 stable
@@ -196,17 +237,19 @@ security definer
 set search_path = ''
 as $$
   select coalesce(bool_and(c is null or private.can_access_contract(p_org, c)), true)
-  from (select private.audit_row_contract(p_table, x) as c from unnest(array[p_before, p_after]) x where x is not null) s
+  from (select private.audit_row_contract(p_table, x, p_record) as c
+        from unnest(array[coalesce(p_before, p_after), coalesce(p_after, p_before)]) x) s
 $$;
 
 revoke all on function private.audit_rules() from public;
 revoke all on function private.audit_table_rule(text) from public;
 revoke all on function private.audit_cost_tables() from public;
-revoke all on function private.audit_row_contract(text, jsonb) from public;
+revoke all on function private.audit_row_contract(text, jsonb, text) from public;
+revoke all on function private.audit_trail_contract(text, text) from public;
 revoke all on function private.audit_visible() from public;
-revoke all on function private.audit_row_project_ok(uuid, text, jsonb, jsonb) from public;
+revoke all on function private.audit_row_project_ok(uuid, text, text, jsonb, jsonb) from public;
 grant execute on function private.audit_visible() to authenticated;
-grant execute on function private.audit_row_project_ok(uuid, text, jsonb, jsonb) to authenticated;
+grant execute on function private.audit_row_project_ok(uuid, text, text, jsonb, jsonb) to authenticated;
 
 drop policy audit_log_select on public.audit_log;
 drop policy audit_log_costs on public.audit_log;
@@ -218,7 +261,7 @@ create policy audit_log_table_permission on public.audit_log as restrictive for 
                then 'approvals~' || case coalesce(after, before) ->> 'entity' when 'quote' then 'quote' when 'purchase' then 'purchase' else 'other' end
                else table_name end) in (select v.org, v.k from private.audit_visible() v)
          and ((organization_id, '*') in (select v.org, v.k from private.audit_visible() v)
-              or private.audit_row_project_ok(organization_id, table_name, before, after)));
+              or private.audit_row_project_ok(organization_id, table_name, record_id, before, after)));
 
 -- Anyone could write an audit row of any table and content through log_event (review: a forged
 -- «organizations» change shown to every reader). Nothing in the app calls it.

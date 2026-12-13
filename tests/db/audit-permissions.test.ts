@@ -90,6 +90,28 @@ describe("audit rows follow their table's own permission", () => {
     await grant([]);
   });
 
+  it("rows the client page writes, and lines of a deleted purchase, keep their project (review)", async () => {
+    const c = "00000000-0000-0000-0000-0000000c0de2";
+    await asAdmin((q) => q(`insert into public.audit_log (organization_id, actor_id, action, table_name, record_id, before, after) values
+      ($1, null, 'client_accept', 'contracts', $2, null, '{"name":"عميل","ip":"1.2.3.4"}'),
+      ($1, null, 'insert', 'transfer_proofs', 'tp1', null, jsonb_build_object('id','tp1','contract_id',$2::text)),
+      ($1, null, 'client_transfer_proof', 'transfer_proofs', 'tp1', null, '{"amount":5000,"reference":"R1"}'),
+      ($1, null, 'insert', 'purchases', '00000000-0000-0000-0000-0000000000a1', null, jsonb_build_object('contract_id',$2::text)),
+      ($1, null, 'delete', 'purchases', '00000000-0000-0000-0000-0000000000a1', jsonb_build_object('contract_id',$2::text), null),
+      ($1, null, 'insert', 'purchase_lines', 'l1', null, '{"purchase_id":"00000000-0000-0000-0000-0000000000a1","unit_price":40}')`, [org, c]));
+    await grant(["finance.view", "quotes.view", "purchases.view"]);
+    const seen = (tbl: string, action: string) => as({ userId: auditor }, async (q) =>
+      Number((await q<{ n: string }>("select count(*) as n from public.audit_log where organization_id = $1 and table_name = $2 and action = $3", [org, tbl, action])).rows[0].n));
+    expect(await seen("contracts", "client_accept")).toBe(1);
+    await asAdmin((q) => q("update public.memberships set project_scope = 'assigned' where organization_id = $1 and user_id = $2", [org, auditor]));
+    expect(await seen("contracts", "client_accept")).toBe(0);
+    expect(await seen("transfer_proofs", "client_transfer_proof")).toBe(0);
+    expect(await seen("purchase_lines", "insert")).toBe(0);
+    await asAdmin((q) => q("update public.memberships set project_scope = 'all' where organization_id = $1 and user_id = $2", [org, auditor]));
+    expect(await seen("purchase_lines", "insert")).toBe(1);
+    await grant([]);
+  });
+
   it("every table limited by project is limited in the audit log by the row's project", async () => {
     const scoped = await asAdmin(async (q) => (await q<{ t: string; has: boolean }>(`
       select p.tablename as t,
