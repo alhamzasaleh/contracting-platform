@@ -178,7 +178,7 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
                   t(`out_${x.kind}` as "out_payroll", { label: x.label })
                 )}
               </span>
-              <span className={cn("font-latin tabular-nums", x.kind === "client" ? "text-success" : "")}>{(x.kind === "client" ? "+ " : "− ") + fmt.money(x.amount)}</span>
+              <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", x.kind === "client" ? "text-success" : "")}>{(x.kind === "client" ? "+ " : "− ") + fmt.money(x.amount)}</span>
             </p>
           ))}
         </div>
@@ -514,9 +514,9 @@ function Receivables({ f, base }: { f: OwnerFinance; base: string }) {
       </div>
       <div className="mt-1 grid grid-cols-4 gap-2 text-center text-[11px]">
         {BUCKETS.map((b) => (
-          <div key={b}>
+          <div key={b} className="@container min-w-0">
             <p className="text-muted-foreground">{t(`age_${b}`)}</p>
-            <p className="font-latin font-bold tabular-nums">{fmt.compactMoney(f.ageing[b])}</p>
+            <p className="font-latin text-[max(9px,min(13cqi,11px))] font-bold whitespace-nowrap tabular-nums">{fmt.compactMoney(f.ageing[b])}</p>
           </div>
         ))}
       </div>

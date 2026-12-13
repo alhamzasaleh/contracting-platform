@@ -3,6 +3,7 @@ import { ProjectsList, projectGroup } from "@/components/projects/project-views"
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { SAMPLE_PROJECTS } from "@/app/dev/preview/sample-projects";
 import { render } from "./helpers/render";
+import { MONEY_TEXT } from "./helpers/money-text";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {}, push() {} }), usePathname: () => "/projects", useSearchParams: () => new URLSearchParams() }));
 
@@ -42,7 +43,7 @@ describe("projects list", () => {
   });
   it("a home without finance.view shows no money figure (Sara, Dec 2026)", () => {
     const html = render(<DashboardView data={{ userName: "م", finance: null, setup: [], todayProjects: [] }} />);
-    expect(html).not.toContain("ر.س");
+    expect(html).not.toMatch(MONEY_TEXT);
     expect(html).not.toMatch(/المرحلة \d/);
   });
 });

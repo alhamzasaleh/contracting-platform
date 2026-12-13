@@ -293,8 +293,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                 )}
                               </span>
                               <span className="flex flex-wrap items-center gap-1">
-                                <span className={cn("font-latin tabular-nums", e.type === "pay" && "text-success")}>
-                                  {e.type === "pay" ? "− " : "+ "}
+                                <span className={cn("font-latin whitespace-nowrap tabular-nums", e.type === "pay" && "text-success")}>
+                                  {e.type === "pay" ? "− " : "+ "}
                                   {fmt.money(e.amount)}
                                 </span>
                                 {e.type === "work" && data.canManage && actions && (

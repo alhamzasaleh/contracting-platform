@@ -452,7 +452,9 @@ export function largeFontIssues(): string[] {
   }
 
   // 2. amounts on one line
-  const MONEY = /(?:[+\-−⁦⁠]*[\d٠-٩][\d٠-٩.,٫٬⁠]*[\s ]*[⁠]*ر[⁠]*\.[⁠]*س[⁠]*\.?)|(?:SAR[\s ]*[\d][\d.,]*)/g;
+  // an amount as the formatter writes it: sign, isolates (U+2066 / U+2069), marks (U+200E / U+200F), joiners (U+2060)
+  const MONEY =
+    /(?:[+\-\u2212][\u00a0 \u2060]?)?[\u2066\u200e\u200f]*[+\-\u2212\u2060]*[\d\u0660-\u0669][\d\u0660-\u0669.,\u066b\u066c\u2060]*[\u2069\u200e\u200f]*[\s\u00a0]*\u2060*ر\u2060*\.\u2060*س\u2060*\.?|SAR[\s\u00a0]*\d[\d.,]*/g;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const seen = new Set<string>();
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -475,12 +477,31 @@ export function largeFontIssues(): string[] {
     }
   }
 
+  // 2b. a «+» / «−» written as its own text before an amount stays on the amount's line
+  const signs = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = signs.nextNode(); n; n = signs.nextNode()) {
+    if (!/^[+\u2212-][\s\u00a0]*$/.test(n.nodeValue ?? "")) continue;
+    const host = n.parentElement;
+    if (!host || !visible(host)) continue;
+    let next = signs.nextNode();
+    while (next && !(next.nodeValue ?? "").trim()) next = signs.nextNode();
+    if (!next || !/[\d\u0660-\u0669]/.test(next.nodeValue ?? "")) { n = next ?? n; if (!next) break; continue; }
+    const a = document.createRange();
+    a.selectNodeContents(n);
+    const b = document.createRange();
+    b.setStart(next, 0);
+    b.setEnd(next, Math.min(1, (next.nodeValue ?? "").length));
+    const ra = [...a.getClientRects()].filter((r) => r.width > 0.5);
+    const rb = [...b.getClientRects()].filter((r) => r.width > 0.5);
+    if (ra.length && rb.length && (ra[0].top >= rb[0].bottom - 1 || rb[0].top >= ra[0].bottom - 1)) out.push(`sign «${(n.nodeValue ?? "").trim()}» apart from its amount «${(next.nodeValue ?? "").slice(0, 20)}»`);
+  }
+
   // 3. the floating assistant at the end of the page covers nothing
   const fab = document.querySelector("[data-assistant-launcher]");
   if (fab && visible(fab)) {
     const fr = fab.getBoundingClientRect();
     const main = document.querySelector("main") ?? document.body;
-    for (const el of main.querySelectorAll("a, button, input, select, textarea, p, h1, h2, h3, li, td, th, span")) {
+    for (const el of main.querySelectorAll("a, button, input, select, textarea, p, h1, h2, h3, li, td, th, dd, dt, label, strong, b, small, span, div")) {
       if (!visible(el) || el.closest("[data-assistant-launcher]")) continue;
       // a leaf with its own text or a control
       const own = el.matches("a, button, input, select, textarea") || [...el.childNodes].some((c) => c.nodeType === 3 && (c.nodeValue ?? "").trim());

@@ -1178,7 +1178,7 @@ export function ProjectCostsView({ rows, links, base = "", labourHidden = false 
                 {(r.maintenance ?? 0) > 0 && <Stat label={t("maintenanceCost")} value={fmt.money(r.maintenance ?? 0)} />}
                 {(r.commission ?? 0) > 0 && <Stat label={t("partnerRewardCost")} value={fmt.money(r.commission ?? 0)} />}
                 {/* purchase VAT recovered in a closed quarter: already taken off the actual materials */}
-                {(r.vatRecovered ?? 0) > 0 && <Stat label={t("vatRecoveredCost")} value={`− ${fmt.money(r.vatRecovered ?? 0)}`} />}
+                {(r.vatRecovered ?? 0) > 0 && <Stat label={t("vatRecoveredCost")} value={`− ${fmt.money(r.vatRecovered ?? 0)}`} />}
               </div>
               {s.ratio != null && (
                 <div className="h-2.5 overflow-hidden rounded-full bg-surface-sunken" role="meter" aria-valuenow={Math.round(s.ratio * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t("actualMaterials")}>

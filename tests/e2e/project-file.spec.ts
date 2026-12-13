@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { MONEY_TEXT } from "../unit/helpers/money-text";
 
 /** «ملف المشروع» (owner, Dec 2026): one page, the next step, tabs by state and permission. */
 test("the owner's file: what needs action first, then the tabs", async ({ page }) => {
@@ -28,7 +29,7 @@ test("the field supervisor: execution only, no amount anywhere", async ({ page }
   await page.goto("/dev/preview/projects/file-field?tab=execution");
   await expect(page.getByRole("tab")).toHaveText([/الآن/, "التنفيذ"]);
   await expect(page.getByTestId("sub-progress").first()).toBeVisible();
-  await expect(page.locator("main")).not.toContainText("ر.س");
+  await expect(page.locator("main")).not.toContainText(MONEY_TEXT);
 });
 
 test("phones keep the next step under the thumb", async ({ page }) => {

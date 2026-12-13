@@ -339,7 +339,7 @@ export function ItemsEditorView({
         <dl className="grid gap-1 text-[13px]" data-testid="items-summary">
           <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumCost")}</dt><dd>{money(o.cost)}</dd></div>
           {(o.vat > 0 || o.discount > 0) && <div className="flex justify-between" data-testid="items-subtotal"><dt className="text-muted-foreground">{t("sumSubtotal")}</dt><dd>{money(o.subtotal)}</dd></div>}
-          {o.discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{tq("discountPercent")}</dt><dd>− {money(o.discount)}</dd></div>}
+          {o.discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{tq("discountPercent")}</dt><dd className="whitespace-nowrap">− {money(o.discount)}</dd></div>}
           {o.vat > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{t("sumVat", { n: vatPercent })}</dt><dd>{money(o.vat)}</dd></div>}
           <div className="flex justify-between font-bold"><dt>{t("sumTotal")}</dt><dd>{money(o.total)}</dd></div>
           {o.commission.amount > 0 && chosen && <div className="flex justify-between text-[12px]"><dt className="text-muted-foreground">{t("sumReward", { name: chosen.name })}</dt><dd>{money(o.commission.amount)}</dd></div>}

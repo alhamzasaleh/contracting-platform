@@ -477,7 +477,7 @@ export function PricingView({
                           · {m.job}
                         </span>
                       )}
-                      <span className="ms-1.5 font-latin text-[12px] text-muted-foreground">
+                      <span className="ms-1.5 font-latin text-[12px] whitespace-nowrap text-muted-foreground">
                         ·{" "}
                         {m.perDay != null
                           ? t("perDay", { cost: fmt.number(m.perDay, 0) })

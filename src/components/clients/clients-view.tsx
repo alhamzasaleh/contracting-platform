@@ -501,11 +501,12 @@ export function ClientDetailView({
           {detail.balance && (
             <section className="grid content-start gap-3">
               <h3 className="text-[17px] font-bold">{t("balance")}</h3>
-              <div className="grid grid-cols-3 gap-2">
+              {/* as many tiles a row as fit at a readable size (a large phone font: one a row) */}
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
                 {(["billed", "received", "outstanding"] as const).map((k) => (
                   <div key={k} className="@container rounded-2xl border border-border bg-surface p-3">
                     <p className="text-[12px] text-muted-foreground">{t(`bal_${k}`)}</p>
-                    <p className={`mt-1 font-latin text-[min(11cqi,1rem)] font-extrabold tabular-nums whitespace-nowrap ${k === "outstanding" && detail.balance!.outstanding > 0 ? "text-warning-foreground" : ""}`}>{fmt.money(detail.balance![k])}</p>
+                    <p className={`mt-1 font-latin text-[max(13px,min(11cqi,1rem))] font-extrabold tabular-nums whitespace-nowrap ${k === "outstanding" && detail.balance!.outstanding > 0 ? "text-warning-foreground" : ""}`}>{fmt.money(detail.balance![k])}</p>
                   </div>
                 ))}
               </div>

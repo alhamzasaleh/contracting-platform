@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MaintenanceView } from "@/components/projects/maintenance-view";
 import type { MaintenancePageData } from "@/lib/data/maintenance";
 import { render } from "./helpers/render";
+import { MONEY_TEXT } from "./helpers/money-text";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {}, push() {} }), usePathname: () => "/maintenance", useSearchParams: () => new URLSearchParams() }));
 
@@ -23,7 +24,8 @@ describe("maintenance: repair cost only with costs.view", () => {
   });
   it("shows no amount and no «covered» switch without it", () => {
     const html = render(<MaintenanceView data={data(false)} focus="MR-2026-001" actions={{ update: async () => ({ ok: true }), create: async () => ({ ok: true }) }} />);
-    expect(html).not.toMatch(/ر\.س|SAR|450/);
+    expect(html).not.toMatch(MONEY_TEXT);
+    expect(html).not.toMatch(/450/);
     expect(html).not.toContain("مشمول بالضمان");
   });
 });

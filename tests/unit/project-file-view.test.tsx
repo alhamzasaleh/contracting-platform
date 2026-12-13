@@ -4,6 +4,7 @@ import { contractSide, projectSide, sameProject } from "@/app/dev/preview/projec
 import { SAMPLE_CONTRACT, SAMPLE_CONTRACT_ACCEPTED } from "@/app/dev/preview/sample-contracts";
 import { SAMPLE_PROJECT } from "@/app/dev/preview/sample-projects";
 import { render } from "./helpers/render";
+import { MONEY_TEXT } from "./helpers/money-text";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {}, push() {} }), usePathname: () => "/projects/C-2026-004", useSearchParams: () => new URLSearchParams() }));
 
@@ -32,7 +33,7 @@ describe("project file", () => {
     for (const tab of ["now", "execution", "payments", "costs"]) {
       const html = render(<ProjectFile today="2026-11-30" tab={tab} project={FIELD} />);
       expect(tabs(html)).toEqual(["now", "execution"]);
-      const at = html.search(/ر\.س|SAR/);
+      const at = html.search(MONEY_TEXT);
       expect(at === -1 ? "" : `${tab}: ${html.slice(Math.max(0, at - 300), at + 20)}`).toBe("");
     }
     const exec = render(<ProjectFile today="2026-11-30" tab="execution" project={FIELD} />);
@@ -77,7 +78,7 @@ describe("project file, batch 4", () => {
   it("the field supervisor's needs carry no amount", () => {
     const html = render(<ProjectFile today="2026-11-30" project={FIELD} />);
     expect(html).not.toContain('data-testid="money-summary"');
-    expect(html).not.toMatch(/ر\.س|SAR/);
+    expect(html).not.toMatch(MONEY_TEXT);
   });
   it("the warranty tab lists the project's maintenance requests", () => {
     const stages = SAMPLE_PROJECT.stages.map((s) => ({ ...s, status: "confirmed" as const, progress: 100, confirmed_at: "2026-11-28T10:00:00Z" }));

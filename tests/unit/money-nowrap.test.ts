@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFormatter, glueAmounts } from "@/lib/format";
+import { MONEY_TEXT } from "./helpers/money-text";
 
 /**
  * An amount never breaks across lines (owner, Dec 2026: on his phone with a large font «ر.س.» split after «ر.»,
@@ -29,5 +30,11 @@ describe("amounts are one unbreakable piece", () => {
     expect(out).toContain("SAR\u00a02,500");
     expect(out).toContain("لأن مشروع المجلس");
     expect(out.replace(/[\u2060]/g, "").replace(/\u00a0/g, " ")).toBe("الربح 14,900 ر.س لأن مشروع المجلس، والباقي SAR 2,500");
+  });
+  it("the tests' «no amount here» pattern still finds every amount the formatter writes", () => {
+    for (const [locale, numerals] of [["ar", "latn"], ["ar", "arab"], ["en", "latn"]] as const) {
+      const fmt = createFormatter(locale, numerals);
+      for (const s of [fmt.money(2500), fmt.money(-190), fmt.signedMoney(450), fmt.compactMoney(12000)]) expect(s, `${locale}/${numerals}`).toMatch(MONEY_TEXT);
+    }
   });
 });

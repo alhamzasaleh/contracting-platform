@@ -174,7 +174,7 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
                   inputMode="tel"
                   autoComplete="tel-national"
                   placeholder={t("auth.phonePlaceholder")}
-                  className="h-14 pl-[100px] font-latin text-[min(1.125rem,4.6vw)] tracking-wide"
+                  className="h-14 pl-[100px] font-latin text-[max(16px,min(1.125rem,4.6vw))] tracking-wide"
                   autoFocus
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? "phone-error" : undefined}
