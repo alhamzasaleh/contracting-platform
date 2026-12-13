@@ -41,7 +41,7 @@ export function AddendumDocument({ data }: { data: AddendumDoc }) {
         {/* the brand's clay corner */}
         <span aria-hidden className="absolute end-0 top-0 size-10 bg-clay [clip-path:polygon(100%_0,0_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)]" />
         <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-primary pb-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid justify-items-start gap-3" data-testid="doc-company">
             {data.org.logoUrl && <BrandLogo src={data.org.logoUrl} label={data.org.name} className="text-basalt" fit="h-auto w-[190px] max-h-16" />}
             <div className="text-[12px] leading-6 text-doc-muted">
               <p className="text-[14px] font-extrabold text-basalt">{org}</p>

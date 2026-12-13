@@ -275,7 +275,7 @@ export function QuoteHead({
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-primary pb-5">
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="grid justify-items-start gap-3" data-testid="doc-company">
           {org.logoUrl && <BrandLogo src={org.logoUrl} label={org.name} className="text-basalt" fit="h-auto w-[190px] max-h-16" />}
           <div>
             <p className="text-[18px] font-extrabold">

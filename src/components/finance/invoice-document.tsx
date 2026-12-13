@@ -39,7 +39,7 @@ export function InvoiceDocument({
       <article className="relative mx-auto grid min-w-0 max-w-[820px] gap-6 overflow-hidden rounded-3xl border border-border bg-white text-[14px] leading-7 text-basalt print:rounded-none print:border-0 print:px-0 print:pb-0 print:pt-10 p-10">
       <span aria-hidden className="absolute end-0 top-0 size-10 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] print:size-8" />
       <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-primary pb-4">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid justify-items-start gap-3" data-testid="doc-company">
           {logoUrl && <BrandLogo src={logoUrl} label={s.name ?? ""} className="text-basalt" fit="h-auto w-[190px] max-h-16" />}
           <div className="text-[12px] leading-6 text-doc-muted">
             <p className="text-[14px] font-extrabold text-basalt">{seller}</p>
