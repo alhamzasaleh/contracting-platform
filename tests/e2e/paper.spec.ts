@@ -131,3 +131,31 @@ test("the A4 shape is a minimum height, never a ratio that a browser could cut",
     expect(s.cut).toBeLessThanOrEqual(1);
   }
 });
+
+// Owner, Dec 2026 (the cameras quote, downloaded and printed): the downloaded PDF's second page
+// was filled with the page's beige background, the terms box was cut between two pages, and a
+// printed logo showed a thin line at its edge (the mask's edge).
+test("print: white page, boxes kept whole, the logo printed as its own image", async ({ page }) => {
+  await page.goto("/dev/preview/portal/quote-items");
+  await page.emulateMedia({ media: "print" });
+  const got = await page.evaluate(() => {
+    const terms = document.querySelector("[data-testid=items-terms]")!;
+    const logo = document.querySelector(".paper-sheet [data-brand-logo]")!;
+    const img = logo.querySelector("img")!;
+    const masks = [...logo.querySelectorAll(":scope > span")].map((s) => getComputedStyle(s).display);
+    return {
+      body: getComputedStyle(document.body).backgroundColor,
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      terms: getComputedStyle(terms).breakInside,
+      row: getComputedStyle(document.querySelector(".paper-sheet tbody tr")!).breakInside,
+      img: getComputedStyle(img).visibility,
+      masks,
+    };
+  });
+  expect(got.body).toBe("rgb(255, 255, 255)");
+  expect(["rgba(0, 0, 0, 0)", "rgb(255, 255, 255)"]).toContain(got.html);
+  expect(got.terms).toBe("avoid");
+  expect(got.row).toBe("avoid");
+  expect(got.img).toBe("visible");
+  expect(got.masks.every((d) => d === "none")).toBe(true);
+});

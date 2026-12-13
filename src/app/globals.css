@@ -434,6 +434,14 @@
   .paper-sheet { width: auto !important; zoom: 1 !important; }
   /* phones print without background colours unless asked: keep the clay headers and boxes */
   .paper-sheet, .paper-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* paper is white past the document's end (the PDF's last page took the app's beige) */
+  html, body { background: #fff !important; }
+  /* a coloured box (terms, totals) or a table row never cut between two pages; plain sections
+     (a long table, the clauses) still flow from page to page */
+  .paper-sheet section[class*="bg-"], .paper-sheet tr { break-inside: avoid; }
+  /* the logo prints as its own image: a mask's edge left a thin line on phone prints */
+  .paper-sheet [data-brand-logo] > img { visibility: visible; }
+  .paper-sheet [data-brand-logo] > span { display: none; }
 }
 
 /* Public site: a field or link reached on a phone never sits under the fixed booking bar. */

@@ -29,7 +29,7 @@ const maskStyle = (src: string): React.CSSProperties => {
 export function BrandLogo({ src, label, className, fit = "h-auto w-full" }: { src: string; label: string; className?: string; fit?: string }) {
   const { base, accent } = logoLayers(src);
   return (
-    <span role="img" aria-label={label} className={cn("relative inline-block shrink-0 align-middle", className)}>
+    <span role="img" aria-label={label} data-brand-logo className={cn("relative inline-block shrink-0 align-middle", className)}>
       {/* invisible copy only gives the box the logo's proportions */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" aria-hidden className={cn("invisible block object-contain", fit)} />
