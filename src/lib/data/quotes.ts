@@ -1,4 +1,6 @@
-import type { SubTerm } from "@/lib/items/subcontractor";
+import type { SubStage, SubTerm } from "@/lib/items/subcontractor";
+import { loadItemsStages, loadItemsSubs, type ItemsSubChoice } from "@/lib/data/items";
+import type { OrderEvent } from "@/lib/items";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { roomFromRow } from "@/lib/survey/shape";
 import { loadQuoteSelections } from "@/lib/data/quote-facts";
@@ -231,7 +233,11 @@ export type QuoteDetail = {
   canDelete?: boolean;
   anyContract?: boolean;
   /** an items quote's supply & install subcontractor (the quote's, else the service's default) and his terms (costs.view); null name = none: it can't be issued / sent */
-  itemsSub?: { name: string | null; terms: SubTerm[] | null } | null;
+  itemsSub?: {
+    name: string | null; terms: SubTerm[] | null;
+    /** an order accepted before its subcontractor was linked (Q-2026-005): linking him opens his agreement (quotes.manage + costs.view) */
+    link?: { subs: ItemsSubChoice[]; stages: SubStage[]; payments: { percent: number; event: OrderEvent }[] } | null;
+  } | null;
 };
 
 export async function loadQuote(session: SessionContext, number: string): Promise<QuoteDetail> {
@@ -281,7 +287,17 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     const { data: svc } = q.service_id ? await admin.from("services").select("subcontractor_id").eq("id", q.service_id).eq("organization_id", orgId).maybeSingle() : { data: null };
     const subId = q.subcontractor_id ?? svc?.subcontractor_id ?? null;
     const { data: sub } = subId ? await admin.from("subcontractors").select("name").eq("id", subId).eq("organization_id", orgId).maybeSingle() : { data: null };
-    itemsSub = { name: sub?.name ?? null, terms: can(session, "costs.view") && Array.isArray(q.sub_payments) ? (q.sub_payments as unknown as SubTerm[]) : null };
+    itemsSub = { name: sub?.name ?? null, terms: can(session, "costs.view") && Array.isArray(q.sub_payments) ? (q.sub_payments as unknown as SubTerm[]) : null, link: null };
+    // accepted with no agreement for his order: offer linking him now
+    if (contract?.status === "accepted" && q.service_id && can(session, "quotes.manage") && can(session, "costs.view")) {
+      const { data: k } = await admin.from("contracts").select("id").eq("quote_id", q.id).eq("status", "accepted").maybeSingle();
+      const { count } = k ? await admin.from("subcontractor_agreements").select("id", { count: "exact", head: true }).eq("contract_id", k.id) : { count: 1 };
+      if (!count) {
+        const [subs, stages] = await Promise.all([loadItemsSubs(orgId, q.service_id), loadItemsStages(supabase, q.service_id)]);
+        const order = (versionOf(contract.quote_version)?.client_view as { order?: { payments?: { percent: number; event: OrderEvent }[] } } | null)?.order;
+        itemsSub.link = { subs: subs.choices, stages, payments: order?.payments ?? [] };
+      }
+    }
   }
   return {
     itemsSub,

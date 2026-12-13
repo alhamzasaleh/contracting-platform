@@ -2095,7 +2095,10 @@
     "approvalManualLine": "“{name}” at {price} instead of {computed}, margin {margin}% (minimum {min}%)",
     "approvalAuto": "Approved by the owner when he saved the quote: {what}",
     "itemsNeedsSub": "It can't go to the client until you pick the supply & install subcontractor.",
-    "itemsPickSub": "Pick the subcontractor"
+    "itemsPickSub": "Pick the subcontractor",
+    "orderNeedsSub": "The client accepted this quote with no subcontractor, so no subcontractor agreement or payment schedule was opened.",
+    "orderLinkSub": "Link the supply & install subcontractor",
+    "orderLinkSubHint": "His agreement opens at the quote's cost; payments already due (the advance, stages received) fall due at once."
   },
   "doc": {
     "title": "Quotation",
@@ -3609,7 +3612,12 @@
     "wa_kind_unsupported": "a message",
     "k_quote_needs_vat": "Quotes needing a version with VAT",
     "quote_needs_vat": "{number} for {name} was priced without VAT before the registration; open it to review",
-    "quote_needs_vat_opened": "{name} opened {number} and sees «being updated»: it was priced without VAT before the registration"
+    "quote_needs_vat_opened": "{name} opened {number} and sees «being updated»: it was priced without VAT before the registration",
+    "sub_due_signing": "Subcontractor {name}'s payment on {number} is due: payment {seq} on the client's acceptance, {amount}",
+    "sub_due_stage": "Subcontractor {name}'s payment on {number} is due: payment {seq} when the client received {stage}, {amount}",
+    "sub_due_late": "Subcontractor {name}'s payment on {number} has been due for {days} days and isn't paid, {amount}",
+    "k_subcontractor_due": "Subcontractor payments due",
+    "agreement_cancel_overpaid": "{number} was cancelled; subcontractor {name} was paid {amount} more than he earned, kept as a credit with him"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -4900,7 +4908,9 @@
     "flow_handed": "Handed over on {date}",
     "scheduleView": "Schedule",
     "lateBy": "{n, plural, one {# day late} other {# days late}}",
-    "need_addendumBeforeVat": "{count, plural, one {An additional work without VAT needs editing or cancelling} other {# additional works without VAT need editing or cancelling}}"
+    "need_addendumBeforeVat": "{count, plural, one {An additional work without VAT needs editing or cancelling} other {# additional works without VAT need editing or cancelling}}",
+    "need_linkSub": "The quote was accepted with no supply & install subcontractor",
+    "do_linkSub": "Link the subcontractor"
   },
   "items": {
     "qty": "Qty",

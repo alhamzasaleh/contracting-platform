@@ -6,6 +6,7 @@ import { loadPricingSettings } from "@/lib/data/catalogue";
 import { loadQuote } from "@/lib/data/quotes";
 import { orgLogoUrl } from "@/lib/org";
 import { decideApproval, deleteQuote, issueQuote, revokeQuoteLink, revokeShareLink, sendQuote, setQuoteOptions, shareProjectLink } from "../actions";
+import { linkOrderSubcontractor } from "../items-actions";
 
 export default async function QuotePage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = await params;
@@ -24,7 +25,7 @@ export default async function QuotePage({ params }: { params: Promise<{ number: 
         detail={detail}
         org={{ name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, logoUrl }}
         warrantyMonths={detail.contract?.warranty_months ?? Number(settings?.default_warranty_months ?? 6)}
-        actions={{ issue: issueQuote, decide: decideApproval, options: setQuoteOptions, send: sendQuote, revokeLink: revokeQuoteLink, share: shareProjectLink, revokeShare: revokeShareLink, ...(detail.canDelete ? { deleteQuote } : {}) }}
+        actions={{ issue: issueQuote, decide: decideApproval, options: setQuoteOptions, send: sendQuote, revokeLink: revokeQuoteLink, share: shareProjectLink, revokeShare: revokeShareLink, linkSub: linkOrderSubcontractor, ...(detail.canDelete ? { deleteQuote } : {}) }}
       />
     </div>
   );

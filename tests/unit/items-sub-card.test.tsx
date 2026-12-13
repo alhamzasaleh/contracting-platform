@@ -57,3 +57,24 @@ describe("the items quote page names its subcontractor", () => {
     expect(none).toContain("اختر المقاول");
   });
 });
+
+import { fileNeeds, type FileState } from "@/lib/project-file";
+
+describe("an order accepted with no subcontractor (Q-2026-005)", () => {
+  const base: FileState = {
+    status: "accepted", handedOver: false, started: true,
+    can: { execution: true, manageProject: true, contract: true, manageContract: true, money: true, finance: true, costs: true, decide: true },
+  };
+  it("the project file asks to link him (the quote page), only for who can quote with costs", () => {
+    expect(fileNeeds({ ...base, orderNoSub: "Q-2026-005" }).map((n) => n.key)).toContain("linkSub");
+    expect(fileNeeds({ ...base, orderNoSub: "Q-2026-005", can: { ...base.can, costs: false } }).map((n) => n.key)).not.toContain("linkSub");
+    expect(fileNeeds({ ...base, orderNoSub: null }).map((n) => n.key)).not.toContain("linkSub");
+  });
+
+  it("the quote page offers linking him with his payments", () => {
+    const detail = { ...SAMPLE_ITEMS_QUOTE, quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "accepted" as const }, itemsSub: { name: null, terms: null, link: { subs: [{ id: "sub1", name: "عدسة رؤيا الأمنية", vat: true, onService: true }], stages: [{ name: "التسليم", payment_event: "handover" }], payments: [{ percent: 100, event: "signing" as const }] } } };
+    const html = render(<QuoteView detail={detail} org={SAMPLE_ORG} warrantyMonths={12} />);
+    expect(html).toContain("اربط مقاول التوريد والتركيب");
+    expect(html).toContain('data-testid="order-needs-sub"');
+  });
+});

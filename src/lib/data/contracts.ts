@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { autoConfirmStages } from "@/lib/background";
 import { loadQuoteFacts } from "@/lib/data/quote-facts";
 import { pricedBeforeVat, addendumBeforeVat } from "@/lib/quotes/before-vat";
@@ -140,6 +141,8 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
 export type ContractDetail = {
   /** made from a version priced without VAT before the company registered: cancel, new version, new contract */
   beforeVat?: boolean;
+  /** an accepted items order with no subcontractor agreement (Q-2026-005): the quote's number, where he is linked (quotes.manage + costs.view) */
+  orderNoSub?: string | null;
   contract: {
     id: string; number: string; status: ContractStatus; service: QuoteService; project_type: "full" | "labour" | "supply";
     start_date: string; duration_days: number; warranty_months: number; total: number; notes: string | null; created_at: string;
@@ -362,7 +365,12 @@ export async function loadContract(session: SessionContext, number: string): Pro
   const settlementLabel = (await getTranslations("measure"))("settlementLabel");
   const active = (links ?? []).find((l) => !l.revoked_at && new Date(l.expires_at) > new Date());
   const requestable = new Set((requestableRows ?? []).map((r) => r.payment_id));
+  // an accepted order nobody supplies yet: link his subcontractor from the quote (read by the server — agreements' RLS is purchases.view)
+  const orderNoSub = c.service === "items" && c.status === "accepted" && q && can(session, "quotes.manage") && can(session, "costs.view")
+    && !(await createAdminClient().from("subcontractor_agreements").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("contract_id", c.id)).count
+    ? q.number : null;
   return {
+    orderNoSub,
     surveyHref,
     reward,
     transferProofs,

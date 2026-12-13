@@ -89,6 +89,7 @@ export function ProjectFile({
   const tinv = useTranslations("invoice");
   const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? [], status === "accepted");
   const state: FileState = {
+    orderNoSub: d?.orderNoSub ?? null,
     beforeVat: !!d?.beforeVat,
     status, handedOver,
     can: {
@@ -118,6 +119,9 @@ export function ProjectFile({
   };
   const tabs = fileTabs(state);
   const needs = fileNeeds(state);
+  // the items that open another page rather than a tab of the file
+  const needHref = (key: string) =>
+    key === "maintenance" ? `${base}/maintenance?contract=${number}` : key === "linkSub" && state.orderNoSub ? `${base}/quotations/${state.orderNoSub}#items-sub` : null;
   // #payments (links kept from the contract page) opens the payments tab; a tap picks another
   const hash = React.useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => "");
   // a tap holds only while the page was opened with the same ?tab=: a link to another tab of this file
@@ -202,9 +206,9 @@ export function ProjectFile({
     : tab === "payments" && reviewOpen && next?.key === "transfer" ? null
     : next?.key === "checkIn" && p ? (
       <CheckIn data={p} actions={project?.actions} size={size} />
-    ) : next?.key === "maintenance" ? (
+    ) : next && needHref(next.key) ? (
       <Button size={size} asChild data-testid="next-step">
-        <Link href={`${base}/maintenance?contract=${number}`}>{t(`do_${next.key}`)}</Link>
+        <Link href={needHref(next.key)!}>{t(`do_${next.key}`)}</Link>
       </Button>
     ) : next ? (
       <Button size={size} onClick={() => go(next)} data-testid="next-step">
@@ -411,8 +415,9 @@ export function ProjectFile({
                       );
                       // the first item (its button is the header's) opens its place too (Sara, Dec 2026)
                       if (i > 0) return <span className="grid gap-0.5">{body}</span>;
-                      if (n.key === "maintenance")
-                        return <Link href={`${base}/maintenance?contract=${number}`} className="-my-1 grid min-h-11 gap-0.5 py-1 text-start hover:underline" data-testid="need-open">{body}</Link>;
+                      const away = needHref(n.key);
+                      if (away)
+                        return <Link href={away} className="-my-1 grid min-h-11 gap-0.5 py-1 text-start hover:underline" data-testid="need-open">{body}</Link>;
                       return (
                         <button type="button" onClick={() => go(n.key === "checkIn" ? { tab: "execution" } : n)} className="-my-1 grid min-h-11 gap-0.5 py-1 text-start hover:underline" data-testid="need-open">
                           {body}
@@ -422,9 +427,9 @@ export function ProjectFile({
                     {/* the first item's button is the header's / bottom bar's; here a plain one */}
                     {i === 0 ? (
                       <Badge tone="info">{t("next")}</Badge>
-                    ) : n.key === "checkIn" ? null : n.key === "maintenance" ? (
+                    ) : n.key === "checkIn" ? null : needHref(n.key) ? (
                       <Button size="md" variant="secondary" asChild>
-                        <Link href={`${base}/maintenance?contract=${number}`}>{t(`do_${n.key}`)}</Link>
+                        <Link href={needHref(n.key)!}>{t(`do_${n.key}`)}</Link>
                       </Button>
                     ) : (
                       <Button size="md" variant="secondary" onClick={() => go(n)}>

@@ -38,6 +38,9 @@ export async function GET(req: Request) {
   if (clientError) console.error("[cron] client reminders failed", { code: clientError.code });
   const { error: transferError } = await admin.rpc("run_transfer_reminders");
   if (transferError) console.error("[cron] transfer reminders failed", { code: transferError.code });
+  // subcontractor payments due and not paid (7 / 14 / 30 days)
+  const { error: subDueError } = await admin.rpc("run_sub_due_reminders");
+  if (subDueError) console.error("[cron] subcontractor due reminders failed", { code: subDueError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue
   const pins = readPendingPins({ orgId: null, limit: 50, budgetMs: 25_000 });
   await Promise.allSettled([flushWhatsApp(200), flushPush(200), ensureBackgroundHook(), fetchPendingMedia(50), ensureWaWebhook(), ensureWaTemplates()]);

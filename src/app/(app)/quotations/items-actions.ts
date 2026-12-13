@@ -6,6 +6,8 @@
  */
 import { acceptedBeforeVat } from "@/lib/quotes/before-vat";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { runBackground } from "@/lib/background";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
@@ -15,7 +17,7 @@ import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
 import { itemsApprovals, itemsClientView, itemsVatRates, manualBelowMin, priceItems, type ItemsSelection } from "@/lib/items";
 import { cleanItemsQuote, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
-import { itemsSaveSchema } from "@/lib/items/schema";
+import { itemsSaveSchema, subTermSchema } from "@/lib/items/schema";
 import { cleanSubDetails, matchSubcontractor, subTermsProblems, termsFromRead, type SubTerm } from "@/lib/items/subcontractor";
 import { newCatalogueItems } from "@/lib/items/catalogue-read";
 import { partnerCheck } from "@/lib/marketers";
@@ -211,4 +213,51 @@ export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<Items
   const found = matchSubcontractor(details, subs.onFile);
   const read = termsFromRead(draft.paymentTerms, stages);
   return { ok: true, data: { ...draft, matches: matchItems(draft.lines, items), issuer: { ...details, ...found }, terms: read.terms, termsUnclear: read.unclear } };
+}
+
+const linkSchema = z
+  .object({
+    quote_id: z.uuid(),
+    subcontractor: z.union([
+      z.object({ id: z.uuid() }).strict(),
+      z.object({ new: z.object({ name: z.string().trim().min(2).max(160), vat: z.string().regex(/^3\d{13}3$/).nullable(), cr: z.string().regex(/^\d{10}$/).nullable() }).strict() }).strict(),
+    ]),
+    sub_terms: z.array(subTermSchema).min(1).max(12).nullable(),
+  })
+  .strict();
+
+/**
+ * An order accepted before its subcontractor was linked (owner, Dec 2026 — Q-2026-005): linking him
+ * now opens his agreement with its schedule (`set_quote_subcontractor` → `open_items_agreement`);
+ * what already fell due (the advance, stages the client received) is due at once.
+ */
+export async function linkOrderSubcontractor(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "quotes.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  const parsed = linkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const orgId = session.organization.id;
+  const supabase = await createClient();
+  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle();
+  if (!q || q.service !== "items" || !q.service_id) return { ok: false, error: "invalid" };
+  let subId: string;
+  if ("new" in v.subcontractor) {
+    const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: v.subcontractor.new.name, p_vat: v.subcontractor.new.vat, p_cr: v.subcontractor.new.cr, p_id: null, p_service: q.service_id });
+    if (error || !made?.[0]) return fail(error, "subcontractor");
+    subId = made[0].id;
+  } else {
+    subId = v.subcontractor.id;
+  }
+  if (v.sub_terms) {
+    const stages = await loadItemsStages(supabase, q.service_id);
+    if (subTermsProblems(v.sub_terms as SubTerm[], stages).length) return { ok: false, error: "subTermsInvalid" };
+  }
+  const { error } = await supabase.rpc("set_quote_subcontractor", { p_quote: q.id, p_subcontractor: subId, p_terms: (v.sub_terms ?? null) as unknown as Json });
+  if (error) return fail(error, "link subcontractor");
+  after(runBackground);
+  revalidatePath(`/quotations/${q.number}`);
+  revalidatePath("/projects", "layout");
+  revalidatePath("/purchases/subcontractors");
+  return { ok: true };
 }

@@ -9,7 +9,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -54,7 +54,14 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return Number(p.profit) < 0
         ? `المشروع ${s("number")} (${s("client")}) يخسر، الربح الفعلي ${money(p.profit)}`
         : `ربح المشروع ${s("number")} (${s("client")}) أقل من نصف المتوقع، الفعلي ${money(p.profit)}`;
+    case "subcontractor_due": {
+      const when = p.stage ? `عند استلام العميل مرحلة ${s("stage")}` : "عند موافقة العميل";
+      return p.days
+        ? `دفعة مقاول الباطن ${s("name")} على ${s("number")} مستحقة من ${s("days")} يوم وما انصرفت، ${money(p.amount)}`
+        : `استحقت دفعة مقاول الباطن ${s("name")} على ${s("number")}: الدفعة ${s("seq")} ${when}، ${money(p.amount)}`;
+    }
     case "agreement_review":
+      if (p.cancelled) return `انلغى ${s("number")}، والمصروف لمقاول الباطن ${s("name")} أكثر من مستحقه بـ ${money(p.overpaid)}، يبقى رصيداً لنا عنده`;
       if (p.adjusted != null) return `اعتُمد كشف القياس ${s("addendum")} على ${s("number")}، وتعدّلت كمية اتفاقيات مقاولي الباطن بالمتر على الأمتار الفعلية (${s("adjusted")})`;
       if (p.overpaid != null) return `بعد كشف القياس ${s("addendum")} على ${s("number")}، المصروف لمقاول الباطن ${s("name")} أكثر من مستحقه بـ ${money(p.overpaid)}`;
       if (s("addendum").startsWith("MS-")) return `اعتُمد كشف القياس ${s("addendum")} على ${s("number")}، راجع كمية اتفاقيات مقاولي الباطن بالمتر (${s("count")})`;

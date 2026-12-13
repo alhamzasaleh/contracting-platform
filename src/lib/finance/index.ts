@@ -228,3 +228,26 @@ export function stageShares(
   }
   return out;
 }
+
+/**
+ * A subcontractor's payments not due yet (an items order paid by its stages, owner Dec 2026): each
+ * is expected when its stage is, as far into the project as the stage is — the same rule as the
+ * client's stage payments (`stageShares` + `expectedPaymentDate`); what fell due is in his balance.
+ */
+export function subDueFlows(
+  dues: readonly { id: string; contract_id: string; amount: number; event: string; stage: string | null; due_at: string | null }[],
+  stages: readonly { contract_id: string; seq: number; name: string }[],
+  contracts: ReadonlyMap<string, { start_date: Day; days: number }>,
+  today: Day,
+): Flow[] {
+  const open = dues.filter((d) => !d.due_at && d.event === "stage" && d.amount > 0);
+  const share = stageShares(open.map((d) => ({ id: d.id, contract_id: d.contract_id, label: d.stage ?? "", due_event: "stage" })), stages);
+  const out: Flow[] = [];
+  for (const d of open) {
+    const c = contracts.get(d.contract_id);
+    if (!c) continue;
+    const date = expectedPaymentDate({ due_event: "stage", expected_date: null, status: "pending", requested_at: null, stageShare: share.get(d.id) ?? 1 }, c, today);
+    out.push({ date, amount: Math.round(d.amount * 100) / 100, label: "subcontractors", kind: "subcontractors" });
+  }
+  return out;
+}

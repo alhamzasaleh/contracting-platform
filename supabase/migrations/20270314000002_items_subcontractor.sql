@@ -913,7 +913,7 @@ begin
       select coalesce(sum(amount), 0) into v_earned from public.subcontractor_work where agreement_id = g.id;
       if v_paid > v_earned + 0.005 then
         perform private.notify(g.organization_id, 'finance.manage', 'agreement_review',
-          jsonb_build_object('number', new.number, 'name', g.name, 'overpaid', round(v_paid - v_earned, 2)),
+          jsonb_build_object('number', new.number, 'name', g.name, 'overpaid', round(v_paid - v_earned, 2), 'cancelled', true),
           '/purchases/subcontractors?s=' || g.number, 'sub_overpaid_cancel:' || g.id, new.id);
       end if;
     end loop;

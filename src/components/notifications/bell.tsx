@@ -161,7 +161,12 @@ export function useNotificationText() {
         return t(Number(p.profit) < 0 ? "project_losing" : "project_low", { number, client: s("client"), profit: fmt.money(Number(p.profit ?? 0)) });
       case "missed_visit":
         return t("missed_visit", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
+      case "subcontractor_due":
+        return p.days
+          ? t("sub_due_late", { number, name: s("name"), days: fmt.number(Number(p.days)), amount: fmt.money(Number(p.amount ?? 0)) })
+          : t(p.stage ? "sub_due_stage" : "sub_due_signing", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), stage: iso(s("stage")), amount: fmt.money(Number(p.amount ?? 0)) });
       case "agreement_review":
+        if (p.cancelled) return t("agreement_cancel_overpaid", { number, name: s("name"), amount: fmt.money(Number(p.overpaid ?? 0)) });
         if (p.adjusted != null) return t("agreement_adjusted", { number, addendum: doc(s("addendum")), count: fmt.number(Number(p.adjusted)) });
         if (p.overpaid != null) return t("agreement_overpaid", { number, addendum: doc(s("addendum")), name: s("name"), amount: fmt.money(Number(p.overpaid)) });
         return t(s("addendum").startsWith("MS-") ? "agreement_review_measure" : "agreement_review", { number, addendum: doc(s("addendum")), count: fmt.number(Number(p.count ?? 0)) });

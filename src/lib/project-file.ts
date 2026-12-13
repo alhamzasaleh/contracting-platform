@@ -12,6 +12,8 @@ import { addendumPaymentRows } from "@/lib/contracts";
 export type FileTab = "now" | "execution" | "payments" | "contract" | "costs" | "warranty";
 
 export type FileState = {
+  /** an accepted items order with no subcontractor: the quote number where he is linked */
+  orderNoSub?: string | null;
   /** made from a version priced without VAT before the company registered: can't be sent / signed */
   beforeVat?: boolean;
   /** the agreed start has come (no check-in asked for before it) */
@@ -71,7 +73,7 @@ export type FileState = {
 };
 
 export type NeedItem = {
-  key: "checkIn" | "updateStage" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "addendumBeforeVat" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
+  key: "linkSub" | "checkIn" | "updateStage" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "addendumBeforeVat" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
   group: 0 | 1 | 2 | 3;
   tab: FileTab;
   /** where on the tab (an element id) */
@@ -100,6 +102,8 @@ export function fileNeeds(s: FileState): NeedItem[] {
   // on site, once checked in: the day's work is updating the stage (Sara, Dec 2026) · from the office it's no item
   else if (onSiteDuty && s.onSite === true && s.checkedInToday && !s.updatedToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
   // 1 — waiting on us
+  // an order the client accepted with no supply & install subcontractor: nobody is booked nor paid (owner, Dec 2026)
+  if (accepted && s.orderNoSub && s.can.manageContract && s.can.costs) items.push({ key: "linkSub", group: 1, tab: "now" });
   // priced without VAT before the registration: nothing to send or remind of — cancel and make a new one (Dec 2026)
   if (s.status === "draft" && s.can.manageContract && !s.beforeVat) items.push({ key: "sendContract", group: 1, tab: "contract", anchor: "client-page" });
   // money arrived or late comes before ordinary remarks (Sara, Dec 2026): late keeps its «مستحق» group, sorted first

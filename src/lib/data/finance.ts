@@ -8,7 +8,7 @@ import { loadProjectCosts } from "@/lib/data/purchases";
 import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
-import { addendumPaid, paymentLate, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, stageShares, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
+import { addendumPaid, paymentLate, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, stageShares, subDueFlows, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
 import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
@@ -163,6 +163,8 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
           supabase.from("purchases").select("number, total, status, recorded_at, pay_now_on").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)").limit(5000),
           supabase.from("petty_cash_entries").select("account_id, kind, amount").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_agreements").select("id, subcontractor_id").eq("organization_id", orgId).limit(20000),
+          // an items order's payments to its subcontractor not due yet (purchases.view + costs.view — the dues' own read)
+          supabase.from("subcontractor_dues").select("id, contract_id, amount, event, stage, due_at").eq("organization_id", orgId).is("due_at", null).limit(5000),
         ])
       : Promise.resolve(null),
     loadProjectCosts(session),
@@ -251,7 +253,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     outflows.push(...payrollFlows(paydays(today, payday, horizon), runNets, payroll, statutory));
   }
   if (spend) {
-    const [{ data: work }, { data: paid }, { data: pending }, { data: petty }, { data: subAgreements }] = spend;
+    const [{ data: work }, { data: paid }, { data: pending }, { data: petty }, { data: subAgreements }, { data: subDues }] = spend;
     // what each subcontractor is owed (earned − received, all his projects): one paid ahead never lowers another's due
     const subOf = new Map((subAgreements ?? []).map((g) => [g.id, g.subcontractor_id]));
     const owedBySub = new Map<string, number>();
@@ -259,6 +261,9 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     for (const p of paid ?? []) owedBySub.set(subOf.get(p.agreement_id) ?? p.agreement_id, (owedBySub.get(subOf.get(p.agreement_id) ?? p.agreement_id) ?? 0) - n(p.amount));
     const subsDue = [...owedBySub.values()].reduce((a, v) => a + Math.max(0, v), 0);
     if (subsDue > 0.005) outflows.push({ date: today, amount: r2(subsDue), label: "subcontractors", kind: "subcontractors" });
+    // his payments not due yet: expected with their stage (accepted, not cancelled projects only)
+    const dueContracts = new Map((contracts ?? []).map((c) => [c.id, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }]));
+    outflows.push(...subDueFlows((subDues ?? []).map((d) => ({ ...d, amount: n(d.amount) })), (stages ?? []) as { contract_id: string; seq: number; name: string }[], dueContracts, today));
     // waiting for approval, and recorded but the supplier not paid yet (owed now — after the balance date)
     // («paid now» ones already left the bank / box: they are in the balances, not owed)
     for (const p of pending ?? []) if (p.status === "pending_approval" && !p.pay_now_on) outflows.push({ date: today, amount: n(p.total), label: p.number, kind: "purchase" });
