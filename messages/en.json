@@ -303,6 +303,7 @@
     "update": "Updated",
     "delete": "Deleted",
     "tables": {
+      "service_items": "Service items",
       "finance_settings": "Balances and payday",
       "organizations": "Company details",
       "memberships": "Membership",
@@ -341,6 +342,8 @@
       "pricing_templates": "Pricing templates"
     },
     "fields": {
+      "vat_since": "VAT registration date",
+      "sub_vat": "Subcontractor adds VAT",
       "proof_path": "Transfer proof file",
       "proof_type": "Proof file type",
       "bank_name": "Bank name",

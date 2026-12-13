@@ -303,6 +303,7 @@
     "update": "تعديل",
     "delete": "حذف",
     "tables": {
+      "service_items": "بنود الخدمة",
       "finance_settings": "الرصيد ويوم الرواتب",
       "organizations": "بيانات الشركة",
       "memberships": "عضوية",
@@ -341,6 +342,8 @@
       "pricing_templates": "قوالب التسعير"
     },
     "fields": {
+      "vat_since": "تاريخ التسجيل في الضريبة",
+      "sub_vat": "المقاول يضيف الضريبة",
       "proof_path": "ملف إثبات الحوالة",
       "proof_type": "نوع ملف الإثبات",
       "bank_name": "اسم البنك",

@@ -25,13 +25,12 @@ export type ServiceItemsRead = {
   rows: PlannedItem[];
   /** the document's issuer isn't the service's subcontractor */
   otherIssuer: boolean;
-  /** the service has no subcontractor: his VAT can't count as our cost */
+  /** the service has no subcontractor */
   noSubcontractor: boolean;
   /** what his VAT does to our cost: counted in pricing (company not registered) | added to his agreement (registered) */
   vatNote: "counted" | "agreement" | null;
   /** the configured VAT rate (for the note) */
   vatRate: number;
-  /** his quote adds VAT, but nothing counts it as our cost (company not registered, no VAT number on his record): the costs would be 15 % short */
 };
 
 function fileType(bytes: Uint8Array): ItemsQuoteMedia | null {
