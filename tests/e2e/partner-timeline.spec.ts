@@ -40,7 +40,7 @@ test("each client's line, tag and reward; filters; never a contract value", asyn
   // filters
   await page.getByRole("button", { name: /^تحت التنفيذ/ }).click();
   await expect(items).toHaveCount(1);
-  await page.getByRole("button", { name: /^ما تم/ }).click();
+  await page.getByRole("button", { name: /^لم يتم الاتفاق/ }).click();
   await expect(items).toHaveCount(1);
   await page.getByRole("button", { name: /^قبل العقد/ }).click();
   await expect(items).toHaveCount(3);
