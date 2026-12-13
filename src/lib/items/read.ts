@@ -95,7 +95,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     brand: l.brand.trim().slice(0, 80) || null,
     unit: (ITEM_UNITS as readonly string[]).includes(l.unit) ? (l.unit as ItemUnit) : "pcs",
     qty: l.qty,
-    // 4 places: his VAT added back (`itemsCostVat`) gives his printed price again, to the halala
+    // 4 places: his VAT added back (`itemsVatRates`) gives his printed price again, to the halala
     cost: vatIncluded ? r4(l.price / (1 + vatPercent / 100)) : r2(l.price),
     subVat: chargesVat,
     unclear: l.unclear,
@@ -111,6 +111,22 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15): ItemsQuoteD
     printedSubtotal: printed,
     lines,
   };
+}
+
+/**
+ * The quote's typed / read lines that join the service's items («احفظ البنود»): not from the
+ * catalogue, not already saved (same model + name), once each — with whether he adds VAT on it.
+ */
+export function newCatalogueItems(lines: ItemLine[], saved: Pick<CatalogueItem, "name" | "model">[]) {
+  const k = (x: { name: string; model: string | null }) => `${itemKey(x.model)}|${itemKey(x.name)}`;
+  const have = new Set(saved.map(k));
+  const out: { name: string; model: string | null; brand: string | null; unit: ItemUnit; cost: number; sub_vat: boolean }[] = [];
+  for (const l of lines) {
+    if (l.itemId || have.has(k(l))) continue;
+    have.add(k(l));
+    out.push({ name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sub_vat: !!l.subVat });
+  }
+  return out;
 }
 
 /** letters / digits only, lower case, Arabic forms folded — for matching names and models */

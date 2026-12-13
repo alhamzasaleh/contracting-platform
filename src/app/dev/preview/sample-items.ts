@@ -19,12 +19,14 @@ export const SAMPLE_SERVICE_ITEMS: CatalogueItem[] = [
   { id: "i3", name: "هارديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD Purple", unit: "pcs", cost: 450, active: true },
   { id: "i4", name: "كبينة جدارية 9U", model: null, brand: null, unit: "pcs", cost: 550, active: true },
   { id: "i5", name: "تركيب وبرمجة وتشغيل", model: null, brand: null, unit: "lump", cost: 450, active: true },
+  // saved from a quote that added VAT below his prices (his VAT number not on file)
+  { id: "i6", name: "كاميرا 4 ميجا خارجية", model: "DS-2CD1043G2", brand: "Hikvision", unit: "pcs", cost: 300, subVat: true, active: true },
 ];
 
 const qty: Record<string, number> = { i2: 6 };
 export const SAMPLE_ITEMS_SELECTION: ItemsSelection = {
   kind: "items", serviceId: SAMPLE_ITEMS_SERVICE.id,
-  lines: SAMPLE_SERVICE_ITEMS.map((i) => ({ itemId: i.id, name: i.name, model: i.model, brand: i.brand, unit: i.unit, qty: qty[i.id] ?? 1, cost: i.cost })),
+  lines: SAMPLE_SERVICE_ITEMS.filter((i) => i.id !== "i6").map((i) => ({ itemId: i.id, name: i.name, model: i.model, brand: i.brand, unit: i.unit, qty: qty[i.id] ?? 1, cost: i.cost })),
   marginPercent: 28, contingencyPercent: 0, roundingStep: 1, showModels: true,
   order: { days: 3, warrantyMonths: 12, payments: [{ label: "دفعة مقدمة", percent: 60, event: "signing" }, { label: "الدفعة الأخيرة", percent: 40, event: "handover" }] },
 };

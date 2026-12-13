@@ -13,7 +13,7 @@ import { loadItemsService, loadServiceItems, serviceVatRates } from "@/lib/data/
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
 import { itemsApprovals, itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
-import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
+import { cleanItemsQuote, matchItems, newCatalogueItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema } from "@/lib/items/schema";
 import { partnerCheck } from "@/lib/marketers";
 import { rateLimit } from "@/lib/rate-limit";
@@ -117,12 +117,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
 
   // new lines join the service's items (the owner's catalogue), never changing a saved one
   if (v.remember && can(session, "catalogue.manage")) {
-    const have = new Set(items.map((i) => `${itemKey(i.model)}|${itemKey(i.name)}`));
-    const fresh = sel.lines.filter((l) => !l.itemId && !have.has(`${itemKey(l.model)}|${itemKey(l.name)}`));
-    const seen = new Set<string>();
-    const rows = fresh
-      .filter((l) => { const k = `${itemKey(l.model)}|${itemKey(l.name)}`; if (seen.has(k)) return false; seen.add(k); return true; })
-      .map((l, i) => ({ organization_id: orgId, service_id: service.id, name: l.name, model: l.model, brand: l.brand, unit: l.unit, cost: l.cost, sub_vat: !!l.subVat, sort_order: items.length + i }));
+    const rows = newCatalogueItems(sel.lines, items).map((r, i) => ({ ...r, organization_id: orgId, service_id: service.id, sort_order: items.length + i }));
     if (rows.length) {
       const { error } = await supabase.from("service_items").insert(rows);
       if (error) console.error("[items-quote] remember items failed", { code: error.code });

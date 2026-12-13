@@ -32,6 +32,16 @@ test("«he adds VAT» per line puts his 15% into the cost while the company has 
   await expect(summary).toContainText("5,550.00");
 });
 
+test("a saved item marked «he adds VAT» brings his VAT into a new quote (munira, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-editor");
+  const summary = page.getByTestId("items-summary");
+  await expect(summary).toContainText("5,550.00");
+  await page.getByTestId("items-add-saved").selectOption("i6");
+  // 300 + his 15 %
+  await expect(summary).toContainText("5,895.00");
+  await expect(page.getByTestId("items-sub-vat").last()).toBeChecked();
+});
+
 test("the items quote shows every item with its price and no contract button", async ({ page }) => {
   await page.goto("/dev/preview/quotations/items");
   await expect(page.getByTestId("items-table").first()).toContainText("DS-2CD2087G2-LU");

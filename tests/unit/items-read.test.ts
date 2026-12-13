@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { itemsVatRates, priceItems, type ItemsSelection } from "@/lib/items";
 import { readFileSync } from "node:fs";
-import { cleanItemsQuote, itemKey, matchItems, type ItemsQuoteWire } from "@/lib/items/read";
+import { cleanItemsQuote, itemKey, matchItems, newCatalogueItems, type ItemsQuoteWire } from "@/lib/items/read";
 
 /** As the AI reads the Lens Vision quote the owner sent (Dec 2026): VAT added below the total. */
 const READ: ItemsQuoteWire = {
@@ -145,5 +145,17 @@ describe("his VAT as our cost, per line (owner, Dec 2026; munira's review)", () 
     expect(action).toMatch(/\.\.\.serviceVatRates\(session, service, settings\)/);
     expect(loader).toMatch(/vatRates: serviceVatRates\(session, service, settings\)/);
     expect(loader).toMatch(/itemsVatRates\(session\.organization\.vat_number, !!service\.subcontractor\?\.vat, n\(settings\?\.vat_percent/);
+  });
+});
+
+describe("the catalogue keeps whether he adds VAT (munira, Dec 2026)", () => {
+  it("«احفظ البنود» saves the line's mark", () => {
+    const lines = cleanItemsQuote(READ)!.lines;
+    const rows = newCatalogueItems(lines, [{ name: lines[0].name, model: lines[0].model }]);
+    expect(rows).toHaveLength(4);
+    expect(rows.every((r) => r.sub_vat)).toBe(true);
+    expect(newCatalogueItems([{ ...lines[1], subVat: undefined }], [])[0].sub_vat).toBe(false);
+    // lines from the catalogue aren't saved again
+    expect(newCatalogueItems([{ ...lines[1], itemId: "i2" }], [])).toEqual([]);
   });
 });
