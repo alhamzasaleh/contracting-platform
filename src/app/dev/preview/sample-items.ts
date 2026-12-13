@@ -4,7 +4,7 @@
  */
 import type { QuoteDetail } from "@/lib/data/quotes";
 import type { ItemsEditorData } from "@/lib/data/items";
-import { itemsClientView, priceItems, type ItemsSelection } from "@/lib/items";
+import { itemsClientView, priceItems, manualBelowMin, type ItemsSelection } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
 import type { PortalData, PortalQuoteData } from "@/lib/portal";
 import type { ClientView } from "@/lib/quotes";
@@ -56,6 +56,30 @@ export const SAMPLE_ITEMS_QUOTE: QuoteDetail = {
     purchaseList: [], reward: null, suppliers: null, supplierLinks: false,
   },
   approvals: [],
+};
+
+/** The owner typed his own price for the installation (480 instead of 625): its margin is under the
+ * minimum, so the version waits for his approval, which names the line (owner, Dec 2026). */
+const MANUAL_SELECTION: ItemsSelection = {
+  ...SAMPLE_ITEMS_SELECTION,
+  lines: SAMPLE_ITEMS_SELECTION.lines.map((l) => (l.itemId === "i5" ? { ...l, price: 480 } : l)),
+};
+const manualOutcome = priceItems(MANUAL_SELECTION, { discountPercent: 0, vatPercent: 0 });
+export const SAMPLE_ITEMS_EDITOR_MANUAL: ItemsEditorData = { ...SAMPLE_ITEMS_EDITOR, initial: MANUAL_SELECTION };
+export const SAMPLE_ITEMS_QUOTE_MANUAL: QuoteDetail = {
+  ...SAMPLE_ITEMS_QUOTE,
+  quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "pending_approval" },
+  current: { ...SAMPLE_ITEMS_QUOTE.current!, clientView: itemsClientView(MANUAL_SELECTION, manualOutcome, { name: SAMPLE_ITEMS_SERVICE.name, nameEn: SAMPLE_ITEMS_SERVICE.nameEn }) as unknown as ClientView },
+  versions: [{ version: 1, total: manualOutcome.total, created_at: "2026-12-09T09:00:00Z", brands: [] }],
+  internal: {
+    ...SAMPLE_ITEMS_QUOTE.internal!,
+    cost: manualOutcome.cost, costWithContingency: manualOutcome.costWithContingency, marginPercent: manualOutcome.marginPercent,
+    lines: manualOutcome.lines.map((l) => ({ name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total, manual: l.manual, computed: l.computed })) as never,
+  },
+  approvals: [{
+    id: "a-manual", kind: "quote_margin", status: "pending", decided_at: null, decision_note: null,
+    details: { version: 1, margin: manualOutcome.marginPercent, minMargin: 20, lines: manualBelowMin(manualOutcome, 20) },
+  }],
 };
 
 export const SAMPLE_ITEMS_QUOTE_STAGE: PortalQuoteData = {

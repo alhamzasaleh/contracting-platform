@@ -14,6 +14,8 @@ export const itemLineSchema = z
     qty: z.number().positive().max(100000),
     cost: z.number().min(0).max(10000000),
     subVat: z.boolean().optional(),
+    /** the owner's own price per unit for the client (before VAT), null = computed */
+    price: z.number().min(0.01).max(10000000).nullable().optional(),
   })
   .strict();
 

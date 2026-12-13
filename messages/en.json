@@ -2085,7 +2085,8 @@
     "beforeVatBodyItems": "It was priced before the company registered for VAT. Open the items and save them again so VAT is added, then issue the quote. Until then the client sees that the offer is being updated.",
     "beforeVatReprice": "Price a version with VAT",
     "beforeVatBadge": "No VAT",
-    "beforeVatRepriceItems": "Open the items"
+    "beforeVatRepriceItems": "Open the items",
+    "approvalManualLine": "“{name}” priced {price} instead of {computed}, margin {margin}%"
   },
   "doc": {
     "title": "Quotation",
@@ -3407,7 +3408,8 @@
     "vatAmountInvalid": "Enter the amount recovered (0 if nothing came back).",
     "vatZeroConfirm": "The amount is 0: the quarter closes with nothing recovered. Press again to confirm.",
     "move_vat_refund": "Purchase VAT recovered",
-    "waitsForPayment": "Can be recorded after payment {n}"
+    "waitsForPayment": "Can be recorded after payment {n}",
+    "manualLineIs": "“{name}” at your {price} instead of {computed}, margin {n}%"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -5005,7 +5007,15 @@
     "svcInQuote": "In the quote: {text}",
     "svcCostPer": "Our cost (SAR) per {unit}",
     "svcFlag_lumpQtyRead": "A lump sum read as {qty} × {price} = {total}.",
-    "svcLumpTake": "Take {total} as the lump sum"
+    "svcLumpTake": "Take {total} as the lump sum",
+    "unitPriceToClient": "Your unit price (optional)",
+    "computedNow": "computed {price}",
+    "backToComputed": "Back to the computed price",
+    "lineBelowMin": "This line's margin {margin}% is below the minimum {min}%; needs approval",
+    "lineBelowCost": "This price is below cost (margin {margin}%); needs approval",
+    "beforeVat": "before VAT",
+    "manualWas": "your price, computed {price}",
+    "manualTag": "your price"
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

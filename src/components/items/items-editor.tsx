@@ -28,7 +28,7 @@ import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn } from "@/lib/utils";
 
-type Row = ItemLine & { key: string; unclear?: boolean };
+type Row = ItemLine & { key: string; unclear?: boolean; /** remounts the price field on «back to the computed price» */ priceReset?: number };
 
 export type ItemsSave = (input: unknown) => Promise<ActionResult<{ number: string; status: string }>>;
 export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft & { matches: (string | null)[] }>>;
@@ -90,7 +90,7 @@ export function ItemsEditorView({
 
   const sel: ItemsSelection = {
     kind: "items", serviceId: service.id,
-    lines: rows.map((r) => ({ itemId: r.itemId, name: r.name, model: r.model, brand: r.brand, unit: r.unit, qty: r.qty, cost: r.cost, ...(askLines && r.subVat ? { subVat: true } : {}) })),
+    lines: rows.map((r) => ({ itemId: r.itemId, name: r.name, model: r.model, brand: r.brand, unit: r.unit, qty: r.qty, cost: r.cost, ...(askLines && r.subVat ? { subVat: true } : {}), ...(r.price && r.price > 0 ? { price: r.price } : {}) })),
     marginPercent: margin, contingencyPercent: contingency, roundingStep: rounding, showModels,
     order: { days, warrantyMonths: warranty, payments: payments.map((p) => ({ label: p.label, percent: p.percent, event: p.event })) },
   };
@@ -227,11 +227,35 @@ export function ItemsEditorView({
                         {r.subVat && subVatPercent > 0 && p && <span className="text-subtle-foreground">· {t("lineCostWithVat")} {money(p.costTotal)}</span>}
                       </label>
                     )}
-                    <p className="flex flex-wrap gap-x-3 text-[12px]" data-testid="items-line-price">
+                    {/* the owner's own price for this line (owner, Dec 2026): empty = computed */}
+                    <div className="field-row grid grid-cols-2 gap-2 min-[520px]:grid-cols-3">
+                      <Field id={`${r.key}-pr`} label={t("unitPriceToClient")} hint={vatPercent > 0 ? t("beforeVat") : undefined} className="col-span-2 min-[520px]:col-span-1">
+                        <NumberInput
+                          key={`pr${r.priceReset ?? 0}`}
+                          id={`${r.key}-pr`}
+                          defaultValue={r.price ?? ""}
+                          placeholder={p ? fmt.number(p.computed, Number.isInteger(p.computed) ? 0 : 2) : undefined}
+                          onChange={(e) => { const x = toNumber(e.target.value); patch(r.key, { price: typeof x === "number" && x >= 0.01 ? Math.min(1e7, x) : null }); }}
+                          data-testid="items-line-manual"
+                        />
+                      </Field>
+                    </div>
+                    <p className="flex flex-wrap items-center gap-x-3 text-[12px]" data-testid="items-line-price">
                       <span className="text-muted-foreground">{t("priceToClient")}</span>
                       <span className="font-bold">{p ? money(p.price) : "—"}</span>
                       {p && <span className="text-subtle-foreground">{t("lineTotal")} {money(p.total)}</span>}
+                      {p?.manual && <span className="text-subtle-foreground">{t("computedNow", { price: fmt.money(p.computed) })}</span>}
+                      {p?.manual && (
+                        <Button type="button" size="sm" variant="ghost" onClick={() => patch(r.key, { price: null, priceReset: (r.priceReset ?? 0) + 1 })} data-testid="items-line-reset">
+                          {t("backToComputed")}
+                        </Button>
+                      )}
                     </p>
+                    {p?.manual && p.marginPercent < minMargin && (
+                      <p className={cn("text-[12px]", p.marginPercent < 0 ? "text-danger" : "text-warning")} data-testid="items-line-low">
+                        {t(p.marginPercent < 0 ? "lineBelowCost" : "lineBelowMin", { margin: fmt.number(p.marginPercent, 1), min: fmt.number(minMargin, 0) })}
+                      </p>
+                    )}
                     {r.unclear && <p className="text-[12px] text-warning">{t("unclear")}</p>}
                   </li>
                 );
