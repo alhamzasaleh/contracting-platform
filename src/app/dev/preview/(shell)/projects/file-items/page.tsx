@@ -6,9 +6,10 @@ import { SAMPLE_ITEMS_SELECTION } from "../../../sample-items";
 import { deliveryDate } from "@/lib/contracts";
 
 /** A supply-and-install order (cameras) in the project file: no measurement sheets, no additional works, no bill of quantities. */
-export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
-  const c = SAMPLE_ITEMS_CONTRACT;
+export default async function P({ searchParams }: { searchParams: Promise<{ tab?: string; nosub?: string }> }) {
+  const { tab, nosub } = await searchParams;
+  // ?nosub=1: accepted before its subcontractor was linked (Q-2026-005) → «اربط مقاول التوريد والتركيب»
+  const c = nosub ? { ...SAMPLE_ITEMS_CONTRACT, orderNoSub: SAMPLE_ITEMS_CONTRACT.quote.number } : SAMPLE_ITEMS_CONTRACT;
   // its own money (Sara, Dec 2026: the costs tab showed the gypsum sample's): the subcontractor's supply +
   // install, 40 % earned so far, no materials of ours, no reward
   const subCost = SAMPLE_ITEMS_SELECTION.lines.reduce((s, l) => s + l.qty * l.cost, 0);

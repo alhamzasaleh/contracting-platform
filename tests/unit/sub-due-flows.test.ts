@@ -19,3 +19,19 @@ describe("his payments not due yet are expected with their stage (owner, Dec 202
     expect(subDueFlows([{ id: "d2", contract_id: "k", amount: 100, event: "stage", stage: "توريد الأجهزة", due_at: null }], stages, contracts, "2027-02-01")[0].date).toBe("2027-02-01");
   });
 });
+
+describe("paid ahead covers his next payments first (review, Dec 2026)", () => {
+  const stages = ["توريد الأجهزة", "التمديد والتركيب", "البرمجة والتشغيل", "التسليم"].map((name, i) => ({ contract_id: "k", seq: i + 1, name }));
+  const contracts = new Map([["k", { start_date: "2026-12-14", days: 20 }]]);
+  it("6,000 paid on 3,191.25 earned: of 2,553 + 638.25 only 382.50 is still to come", () => {
+    const flows = subDueFlows([
+      { id: "d3", agreement_id: "g", seq: 3, contract_id: "k", amount: 638.25, event: "stage", stage: "التسليم", due_at: null },
+      { id: "d2", agreement_id: "g", seq: 2, contract_id: "k", amount: 2553, event: "stage", stage: "توريد الأجهزة", due_at: null },
+    ], stages, contracts, "2026-12-13", new Map([["g", 6000 - 3191.25]]));
+    expect(flows.map((f) => f.amount)).toEqual([382.5]);
+  });
+  it("another agreement's advance never lowers his", () => {
+    const flows = subDueFlows([{ id: "d2", agreement_id: "g", seq: 2, contract_id: "k", amount: 2553, event: "stage", stage: "توريد الأجهزة", due_at: null }], stages, contracts, "2026-12-13", new Map([["h", 1000]]));
+    expect(flows.map((f) => f.amount)).toEqual([2553]);
+  });
+});

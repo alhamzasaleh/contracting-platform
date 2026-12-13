@@ -56,6 +56,16 @@ function SubAccount({ own, all }: { own: SubAgreementView[]; all: boolean }) {
 }
 
 /** His own page: the address is shown once (only its hash is stored); WhatsApp from the owner's number. */
+function AgreementStatus({ id, closed, set }: { id: string; closed: boolean; set: NonNullable<SubActions["setAgreementStatus"]> }) {
+  const t = useTranslations("subs");
+  const { run, pending } = useActionRunner();
+  return (
+    <Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => set({ id, status: closed ? "active" : "closed" }))} data-testid="agreement-status">
+      {t(closed ? "reopenAgreement" : "closeAgreement")}
+    </Button>
+  );
+}
+
 function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][number]; link: { expires_at: string } | null; orgName: string; actions?: SubActions }) {
   const autoToast = useAutoSentToast();
   const t = useTranslations("subs");
@@ -122,7 +132,7 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
 }
 
 export type SubActions = {
-  saveSub: Act<{ id: string }>; saveAgreement: Act; addWork: Act; deleteWork: (i: { id: string }) => Promise<ActionResult>; addPayment: Act; /** pay by transfer with the bank's proof attached */ addPaymentProof?: (fd: FormData) => Promise<ActionResult>;
+  saveSub: Act<{ id: string }>; saveAgreement: Act; /** close / reopen an agreement paid by its schedule (it has no edit dialog) */ setAgreementStatus?: (i: { id: string; status: "active" | "closed" }) => Promise<ActionResult>; addWork: Act; deleteWork: (i: { id: string }) => Promise<ActionResult>; addPayment: Act; /** pay by transfer with the bank's proof attached */ addPaymentProof?: (fd: FormData) => Promise<ActionResult>;
   /** his own page (purchases.manage): a new link (shown once) / revoke */
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
 };
@@ -226,6 +236,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                           <Button size="sm" variant="ghost" onClick={() => setEditAgreement(g)}>
                             {t("edit")}
                           </Button>
+                        )}
+                        {data.canManage && g.schedule === "stages" && actions?.setAgreementStatus && (
+                          <AgreementStatus id={g.id} closed={g.status === "closed"} set={actions.setAgreementStatus} />
                         )}
                       </div>
                     </div>

@@ -26,7 +26,7 @@ export type SubPick = { id: string } | { new: { name: string; vat: string | null
 export type SubIssuer = { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null };
 
 export function ItemsSubCard({
-  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments,
+  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false,
 }: {
   subs: ItemsSubChoice[];
   stages: SubStage[];
@@ -39,6 +39,8 @@ export function ItemsSubCard({
   termsUnclear: boolean;
   /** the client's payments (the default copy) */
   payments: { percent: number; event: OrderEvent }[];
+  /** the quote's subcontractor was stopped since it was saved */
+  stopped?: boolean;
 }) {
   const t = useTranslations("items");
   const { fmt } = useFormatter();
@@ -76,7 +78,8 @@ export function ItemsSubCard({
           }}
           data-testid="items-sub-pick"
         >
-          <option value="">{t("subNone")}</option>
+          {/* «none» isn't a choice once one is picked: an items quote without one can't go out */}
+          {!pick && <option value="">{t("subNone")}</option>}
           {issuer?.name && !issuer.id && <option value="new">{t("subNewFromQuote", { name: issuer.name })}</option>}
           {own.length > 0 && (
             <optgroup label={t("subOfService")}>
@@ -99,6 +102,7 @@ export function ItemsSubCard({
               : t(issuer.vat ? "subIssuerNewVat" : "subIssuerNew", { name: issuer.name, vat: issuer.vat ?? "" })}
         </p>
       )}
+      {stopped && <p className="text-[12px] text-warning" data-testid="items-sub-stopped">{t("subStopped")}</p>}
       {!pick && <p className="text-[12px] text-warning" data-testid="items-sub-missing">{t("subMissing")}</p>}
 
       {pick && (

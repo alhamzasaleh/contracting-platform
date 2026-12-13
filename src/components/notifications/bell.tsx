@@ -163,7 +163,7 @@ export function useNotificationText() {
         return t("missed_visit", { number, client: s("client"), days: fmt.number(Number(p.days ?? 0)) });
       case "subcontractor_due":
         return p.days
-          ? t("sub_due_late", { number, name: s("name"), days: fmt.number(Number(p.days)), amount: fmt.money(Number(p.amount ?? 0)) })
+          ? t("sub_due_late", { number, name: s("name"), days: Number(p.days), amount: fmt.money(Number(p.amount ?? 0)) })
           : t(p.stage ? "sub_due_stage" : "sub_due_signing", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), stage: iso(s("stage")), amount: fmt.money(Number(p.amount ?? 0)) });
       case "agreement_review":
         if (p.cancelled) return t("agreement_cancel_overpaid", { number, name: s("name"), amount: fmt.money(Number(p.overpaid ?? 0)) });

@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { readItemsQuote } from "@/lib/ai/items-quote";
-import { loadItemsService, loadItemsStages, loadItemsSubs, loadServiceItems } from "@/lib/data/items";
+import { loadItemsService, loadItemsStages, loadItemsSubs, loadOrderStages, loadServiceItems } from "@/lib/data/items";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
 import { itemsApprovals, itemsClientView, itemsVatRates, manualBelowMin, priceItems, type ItemsSelection } from "@/lib/items";
@@ -39,6 +39,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (error?.code === "23505" && /subcontractor name taken/.test(m)) return { ok: false, error: "subNameTaken" };
   if (error?.code === "22023" && /invalid payment terms/.test(m)) return { ok: false, error: "subTermsInvalid" };
   if (error?.code === "22023" && /agreement already/.test(m)) return { ok: false, error: "subAgreementExists" };
+  if (error?.code === "22023" && /subcontractor inactive/.test(m)) return { ok: false, error: "subInactive" };
+  if (error?.code === "22023" && /quote is issued/.test(m)) return { ok: false, error: "quoteLocked" };
   return { ok: false, error: "error" };
 }
 
@@ -68,29 +70,29 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   const known = new Set(items.map((i) => i.id));
   const sel: ItemsSelection = { ...v.selection, lines: v.selection.lines.map((l) => ({ ...l, itemId: l.itemId && known.has(l.itemId) ? l.itemId : null })) };
 
-  // the quote's subcontractor: whose VAT is our cost depends on him, and the database opens his agreement from him
+  // the quote's subcontractor: whose VAT is our cost depends on him, and the database opens his agreement
+  // from him. Nothing is written here: the version, a new subcontractor from his quote and his terms
+  // are saved together by save_items_quote (one transaction). «None» isn't a choice while the quote or
+  // its service has one (an items quote without one can't go out); a stopped one is never taken.
   const { data: current } = v.quote_id
-    ? await supabase.from("quotes").select("subcontractor_id").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle()
+    ? await supabase.from("quotes").select("subcontractor_id, sub_payments").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle()
     : { data: null };
-  let subId: string | null = v.subcontractor === undefined ? current?.subcontractor_id ?? service.subcontractor?.id ?? null : null;
-  if (v.subcontractor && "new" in v.subcontractor) {
-    // matched or added (VAT number → unified number → name); a name on file with another VAT number is refused
-    const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: v.subcontractor.new.name, p_vat: v.subcontractor.new.vat, p_cr: v.subcontractor.new.cr, p_id: null, p_service: service.id });
-    if (error || !made?.[0]) return fail(error, "subcontractor");
-    subId = made[0].id;
-  } else if (v.subcontractor) {
-    subId = v.subcontractor.id;
-  }
-  const subs = await loadItemsSubs(orgId, service.id, subId);
-  const sub = subId ? subs.choices.find((c) => c.id === subId) : null;
-  if (subId && !sub) return { ok: false, error: "invalid" };
-  if (v.sub_terms) {
-    if (!subId) return { ok: false, error: "invalid" };
+  const subs = await loadItemsSubs(orgId, service.id);
+  const active = (id: string | null | undefined) => (id ? subs.choices.find((c) => c.id === id) ?? null : null);
+  const fresh = v.subcontractor && "new" in v.subcontractor ? cleanSubDetails({ supplier_name: v.subcontractor.new.name, supplier_vat: v.subcontractor.new.vat ?? "", supplier_cr: v.subcontractor.new.cr ?? "" }, { vat: session.organization.vat_number ?? null, cr: session.organization.cr_number ?? null }) : null;
+  if (v.subcontractor && "new" in v.subcontractor && !fresh?.name) return { ok: false, error: "invalid" };
+  if (v.subcontractor && "id" in v.subcontractor && !active(v.subcontractor.id)) return { ok: false, error: "subInactive" };
+  const sub = v.subcontractor && "id" in v.subcontractor ? active(v.subcontractor.id) : fresh ? null : active(current?.subcontractor_id) ?? active(service.subcontractor?.id);
+  const subId = sub?.id ?? null;
+  // his terms: as sent, else what the quote kept for the same subcontractor
+  const terms = (v.sub_terms !== undefined ? v.sub_terms : current?.subcontractor_id && current.subcontractor_id === subId ? current.sub_payments : null) as SubTerm[] | null;
+  if (terms) {
+    if (!subId && !fresh) return { ok: false, error: "invalid" };
     const stages = await loadItemsStages(supabase, service.id);
-    if (subTermsProblems(v.sub_terms as SubTerm[], stages).length) return { ok: false, error: "subTermsInvalid" };
+    if (subTermsProblems(terms, stages).length) return { ok: false, error: "subTermsInvalid" };
   }
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
-  const rates = itemsVatRates(session.organization.vat_number, !!sub?.vat, n(settings?.vat_percent ?? 15));
+  const rates = itemsVatRates(session.organization.vat_number, fresh ? !!fresh.vat : !!sub?.vat, n(settings?.vat_percent ?? 15));
   const outcome = priceItems(sel, { discountPercent: v.discount_percent, vatPercent, commissionPercent, ...rates });
   if (outcome.problems.length) return { ok: false, error: "invalid" };
   const view = itemsClientView(sel, outcome, { name: service.name, nameEn: service.nameEn });
@@ -124,25 +126,18 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
         marketer_id: partner?.id ?? null, commission_percent: commissionPercent,
       },
   } as Json;
-  let version: { version: number } | undefined;
-  if (quoteId) {
-    const { data: saved, error: e1 } = await createAdminClient().rpc("save_quote_version", { p_user: session.userId, p_quote: quoteId, p_payload: payload });
-    version = saved?.[0];
-    if (e1 || !version) return fail(e1, "version");
-  } else {
-    const { data: saved, error: e1 } = await createAdminClient().rpc("save_new_quote", { p_user: session.userId, p_new: { organization_id: orgId, survey_id: v.survey_id, service: "items", service_id: service.id }, p_payload: payload });
-    const row = saved?.[0];
-    if (e1 || !row) return fail(e1, "version");
-    quoteId = row.quote_id;
-    number = row.quote_number;
-    version = row;
-  }
-
-  // his subcontractor and his payment terms go with the quote (set only by set_quote_subcontractor)
-  if (v.subcontractor !== undefined || v.sub_terms !== undefined || (!v.quote_id && subId)) {
-    const { error } = await supabase.rpc("set_quote_subcontractor", { p_quote: quoteId!, p_subcontractor: subId, p_terms: subId ? ((v.sub_terms ?? null) as unknown as Json) : null });
-    if (error) return fail(error, "quote subcontractor");
-  }
+  const { data: saved, error: e1 } = await createAdminClient().rpc("save_items_quote", {
+    p_user: session.userId,
+    p_quote: quoteId ?? null,
+    p_new: quoteId ? null : ({ organization_id: orgId, survey_id: v.survey_id, service: "items", service_id: service.id } as Json),
+    p_payload: payload,
+    p_sub: (fresh ? { new: fresh } : subId ? { id: subId } : null) as Json,
+    p_terms: (fresh || subId ? terms : null) as unknown as Json,
+  });
+  const version = saved?.[0];
+  if (e1 || !version) return fail(e1, "version");
+  quoteId = version.quote_id;
+  number = version.quote_number;
 
   // the owner's own are stored approved by the database (owner, Dec 2026)
   let waiting = false;
@@ -250,7 +245,8 @@ export async function linkOrderSubcontractor(input: unknown): Promise<ActionResu
     subId = v.subcontractor.id;
   }
   if (v.sub_terms) {
-    const stages = await loadItemsStages(supabase, q.service_id);
+    // the order's own stages (the database checks the same)
+    const stages = (await loadOrderStages(orgId, q.id)) ?? (await loadItemsStages(supabase, q.service_id));
     if (subTermsProblems(v.sub_terms as SubTerm[], stages).length) return { ok: false, error: "subTermsInvalid" };
   }
   const { error } = await supabase.rpc("set_quote_subcontractor", { p_quote: q.id, p_subcontractor: subId, p_terms: (v.sub_terms ?? null) as unknown as Json });

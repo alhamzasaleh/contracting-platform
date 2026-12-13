@@ -21,9 +21,17 @@ test("items editor: his payments follow the client's until edited, then by stage
   await expect(card.getByTestId("items-sub-term").nth(2).getByRole("textbox")).toHaveValue("40");
   await expect(card.getByTestId("items-sub-terms-problem")).toHaveCount(0);
   await expect(page.getByTestId("items-save")).toBeEnabled();
-  // none picked: said plainly
-  await card.getByLabel("المقاول").selectOption("");
-  await expect(card.getByTestId("items-sub-missing")).toBeVisible();
+  // «none» isn't offered once one is picked (an items quote without one can't go out)
+  await expect(card.getByLabel("المقاول").locator('option[value=""]')).toHaveCount(0);
+});
+
+test("an order accepted with no subcontractor: the quote page and the project file ask to link him", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items-order-no-sub");
+  await expect(page.getByTestId("order-needs-sub")).toBeVisible();
+  await page.getByTestId("order-link-sub").click();
+  await expect(page.getByRole("dialog").getByTestId("items-sub")).toBeVisible();
+  await page.goto("/dev/preview/projects/file-items?nosub=1");
+  await expect(page.getByText("العرض انقبل بدون مقاول التوريد والتركيب").first()).toBeVisible();
 });
 
 test("his own page lists his payments by stage", async ({ page }) => {

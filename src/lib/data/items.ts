@@ -16,6 +16,7 @@ const n = (v: unknown) => Number(v ?? 0);
 export type ItemsService = {
   id: string; code: string; name: string; nameEn: string | null;
   days: number | null; warrantyMonths: number | null;
+  /** the service's default subcontractor while active (a stopped one is never priced with nor taken) */
   subcontractor: { id: string; name: string; vat: boolean } | null;
 };
 
@@ -29,7 +30,7 @@ export async function loadItemsService(supabase: Awaited<ReturnType<typeof creat
   // the service's own subcontractor, read by the server: whether his VAT is our cost must not
   // depend on the pricer holding purchases.view (subcontractors' RLS) — the same price for everyone
   const { data: sub } = s.subcontractor_id
-    ? await createAdminClient().from("subcontractors").select("id, name, vat_number").eq("id", s.subcontractor_id).eq("organization_id", orgId).maybeSingle()
+    ? await createAdminClient().from("subcontractors").select("id, name, vat_number").eq("id", s.subcontractor_id).eq("organization_id", orgId).eq("is_active", true).maybeSingle()
     : { data: null };
   return {
     id: s.id, code: s.code, name: s.name_ar, nameEn: s.name_en ?? null,
@@ -56,17 +57,18 @@ export type ItemsSubChoice = { id: string; name: string; /** a VAT number is on 
  * costs.view, not purchases.view); only names and whether a VAT number is on file reach the browser.
  * `onFile` (numbers too) stays on the server for matching a read quote's issuer.
  */
-export async function loadItemsSubs(orgId: string, serviceId: string, keepId: string | null = null): Promise<{ choices: ItemsSubChoice[]; onFile: SubOnFile[] }> {
+export async function loadItemsSubs(orgId: string, serviceId: string): Promise<{ choices: ItemsSubChoice[]; onFile: SubOnFile[] }> {
   const admin = createAdminClient();
   const [{ data: subs }, { data: links }] = await Promise.all([
     admin.from("subcontractors").select("id, name, vat_number, cr_number, is_active").eq("organization_id", orgId).order("name"),
     admin.from("service_subcontractors").select("subcontractor_id").eq("organization_id", orgId).eq("service_id", serviceId),
   ]);
   const linked = new Set((links ?? []).map((l) => l.subcontractor_id));
-  const live = (subs ?? []).filter((x) => x.is_active || x.id === keepId);
+  // active ones only: a stopped subcontractor is never offered (the database refuses him too)
+  const live = (subs ?? []).filter((x) => x.is_active);
   return {
     choices: live.map((x) => ({ id: x.id, name: x.name, vat: !!x.vat_number, onService: linked.has(x.id) })).sort((a, b) => Number(b.onService) - Number(a.onService)),
-    onFile: (subs ?? []).filter((x) => x.is_active).map((x) => ({ id: x.id, name: x.name, vat: x.vat_number ?? null, cr: x.cr_number ?? null })),
+    onFile: live.map((x) => ({ id: x.id, name: x.name, vat: x.vat_number ?? null, cr: x.cr_number ?? null })),
   };
 }
 
@@ -74,6 +76,20 @@ export async function loadItemsSubs(orgId: string, serviceId: string, keepId: st
 export async function loadItemsStages(supabase: Awaited<ReturnType<typeof createClient>>, serviceId: string): Promise<SubStage[]> {
   const { data, error } = await supabase.rpc("items_service_stages", { p_service: serviceId });
   if (error) throw new Error(`items stages: ${error.code}`);
+  return (data ?? []).map((x) => ({ name: x.name, payment_event: x.payment_event }));
+}
+
+/**
+ * An accepted order's own stages (copied from the service when the client accepted): his payments are
+ * linked to these once there is a contract (the service's stages may have changed since). Read by the
+ * server for the quote's own contract only (the stages' RLS is projects.view).
+ */
+export async function loadOrderStages(orgId: string, quoteId: string): Promise<SubStage[] | null> {
+  const admin = createAdminClient();
+  const { data: c } = await admin.from("contracts").select("id").eq("organization_id", orgId).eq("quote_id", quoteId).eq("status", "accepted").maybeSingle();
+  if (!c) return null;
+  const { data, error } = await admin.from("project_stages").select("name, payment_event").eq("contract_id", c.id).order("seq");
+  if (error) throw new Error(`order stages: ${error.code}`);
   return (data ?? []).map((x) => ({ name: x.name, payment_event: x.payment_event }));
 }
 
@@ -122,15 +138,16 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
       : Promise.resolve(null),
   ]);
   if (!survey || !service) notFound();
-  const subId = quote ? quote.subcontractor_id ?? service.subcontractor?.id ?? null : service.subcontractor?.id ?? null;
   const [{ data: client }, items, partners, stages, subs] = await Promise.all([
     supabase.from("clients").select("id, number, name, phone, city, marketer_id").eq("id", survey.client_id).maybeSingle(),
     loadServiceItems(supabase, service.id),
     loadMarketerChoices(supabase, orgId),
     loadItemsStages(supabase, service.id),
-    loadItemsSubs(orgId, service.id, subId),
+    loadItemsSubs(orgId, service.id),
   ]);
   if (!client) notFound();
+  // the quote's own (while active), else the service's default
+  const subId = [quote?.subcontractor_id, service.subcontractor?.id].find((id) => id && subs.choices.some((c) => c.id === id)) ?? null;
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
   const saved = v?.selection as unknown as ItemsSelection | null;
   const initial: ItemsSelection = saved?.kind === "items"
@@ -161,7 +178,12 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
     // the quote's subcontractor (else the service's default) and his payment terms (null = the client's percentages)
     subs: subs.choices,
     stages,
-    sub: { id: subId && subs.choices.some((c) => c.id === subId) ? subId : null, terms: Array.isArray(quote?.sub_payments) ? (quote!.sub_payments as SubTerm[]) : null },
+    sub: {
+      id: subId,
+      terms: Array.isArray(quote?.sub_payments) ? (quote!.sub_payments as SubTerm[]) : null,
+      // the quote's subcontractor was stopped since: the editor asks for another
+      stopped: !!quote?.subcontractor_id && !subs.choices.some((c) => c.id === quote!.subcontractor_id),
+    },
     companyVat: !!session.organization.vat_number,
   };
 }

@@ -233,14 +233,26 @@ export function stageShares(
  * A subcontractor's payments not due yet (an items order paid by its stages, owner Dec 2026): each
  * is expected when its stage is, as far into the project as the stage is — the same rule as the
  * client's stage payments (`stageShares` + `expectedPaymentDate`); what fell due is in his balance.
+ * `ahead` = what he was paid beyond what he earned, per agreement: it covers his next payments first
+ * (oldest first), never counted as owed twice.
  */
 export function subDueFlows(
-  dues: readonly { id: string; contract_id: string; amount: number; event: string; stage: string | null; due_at: string | null }[],
+  dues: readonly { id: string; contract_id: string; amount: number; event: string; stage: string | null; due_at: string | null; agreement_id?: string; seq?: number }[],
   stages: readonly { contract_id: string; seq: number; name: string }[],
   contracts: ReadonlyMap<string, { start_date: Day; days: number }>,
   today: Day,
+  ahead: ReadonlyMap<string, number> = new Map(),
 ): Flow[] {
-  const open = dues.filter((d) => !d.due_at && d.event === "stage" && d.amount > 0);
+  const left = new Map([...ahead].map(([k, v]) => [k, Math.max(0, v)]));
+  const open = dues
+    .filter((d) => !d.due_at && d.event === "stage" && d.amount > 0)
+    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+    .map((d) => {
+      const cover = d.agreement_id ? Math.min(left.get(d.agreement_id) ?? 0, d.amount) : 0;
+      if (cover > 0) left.set(d.agreement_id!, (left.get(d.agreement_id!) ?? 0) - cover);
+      return { ...d, amount: Math.round((d.amount - cover) * 100) / 100 };
+    })
+    .filter((d) => d.amount > 0.005);
   const share = stageShares(open.map((d) => ({ id: d.id, contract_id: d.contract_id, label: d.stage ?? "", due_event: "stage" })), stages);
   const out: Flow[] = [];
   for (const d of open) {

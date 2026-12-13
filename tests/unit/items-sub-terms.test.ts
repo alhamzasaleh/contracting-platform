@@ -32,6 +32,8 @@ describe("his details from his quote", () => {
     expect(matchSubcontractor({ name: "الأمان للأنظمة", vat: null, cr: null }, subs)).toEqual({ id: "a", how: "name" });
     // the same name with another VAT number is not him
     expect(matchSubcontractor({ name: "شركة الأمان للأنظمة", vat: "399999999999993", cr: null }, subs)).toEqual({ id: null, how: "nameTaken" });
+    // …nor with another unified number (review, Dec 2026)
+    expect(matchSubcontractor({ name: "مؤسسة الأمان", vat: null, cr: "1010000001" }, [{ id: "n", name: "شركة الأمان للتجارة", vat: null, cr: "2050000002" }])).toEqual({ id: null, how: "nameTaken" });
   });
 });
 

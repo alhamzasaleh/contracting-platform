@@ -35,6 +35,15 @@ describe("the items editor names its subcontractor and his payments", () => {
     expect(html).toContain("عند استلام البرمجة والتشغيل");
   });
 
+  it("«none» is offered only while none is picked; a quote whose subcontractor was stopped says so (review, Dec 2026)", () => {
+    const pickList = (html: string) => html.match(/data-testid="items-sub-pick"[\s\S]*?<\/select>/)?.[0] ?? "";
+    const picked = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} />);
+    expect(pickList(picked)).not.toMatch(/<option value=""/);
+    const stopped = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} sub={{ id: null, terms: null, stopped: true }} />);
+    expect(stopped).toContain('data-testid="items-sub-stopped"');
+    expect(pickList(stopped)).toMatch(/<option value=""/);
+  });
+
   it("a subcontractor with his VAT number on file: his VAT is counted on every line, nothing asked per line", () => {
     const withVat = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} sub={{ id: "sub2", terms: null }} />);
     expect(withVat).not.toContain('data-testid="items-sub-vat"');
@@ -55,6 +64,13 @@ describe("the items quote page names its subcontractor", () => {
     const none = render(<QuoteView detail={{ ...SAMPLE_ITEMS_QUOTE, itemsSub: { name: null, terms: null } }} org={SAMPLE_ORG} warrantyMonths={12} />);
     expect(none).toContain("بدون مقاول");
     expect(none).toContain("اختر المقاول");
+    // without costs.view: his name only — never «the client's percentages» (his terms are hidden, not absent),
+    // and no «can't be sent» warning to who can't pick one
+    const hidden = render(<QuoteView detail={{ ...SAMPLE_ITEMS_QUOTE, itemsSub: { name: "عدسة رؤيا الأمنية", terms: null, termsHidden: true, canPick: false } }} org={SAMPLE_ORG} warrantyMonths={12} />);
+    expect(hidden).toContain("عدسة رؤيا الأمنية");
+    expect(hidden).not.toContain("بنفس نسب دفعات العميل");
+    const cantPick = render(<QuoteView detail={{ ...SAMPLE_ITEMS_QUOTE, itemsSub: { name: null, terms: null, termsHidden: true, canPick: false } }} org={SAMPLE_ORG} warrantyMonths={12} />);
+    expect(cantPick).not.toContain('data-testid="quote-needs-sub"');
   });
 });
 

@@ -67,7 +67,7 @@ export function matchSubcontractor(read: { name: string | null; vat: string | nu
   if (!key) return { id: null, how: null };
   const same = subs.filter((s) => foldCompanyName(s.name) === key);
   if (same.length !== 1) return { id: null, how: null };
-  if (read.vat && same[0].vat && same[0].vat !== read.vat) return { id: null, how: "nameTaken" };
+  if ((read.vat && same[0].vat && same[0].vat !== read.vat) || (read.cr && same[0].cr && same[0].cr !== read.cr)) return { id: null, how: "nameTaken" };
   return { id: same[0].id, how: "name" };
 }
 

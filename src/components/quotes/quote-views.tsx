@@ -635,7 +635,7 @@ function QuoteClientPage({
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
       {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
       {!issued && !answered && !detail.beforeVat && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}
-      {detail.itemsSub && !detail.itemsSub.name && !answered && <p className="text-[13px] text-warning" data-testid="quote-needs-sub">{t("itemsNeedsSub")}</p>}
+      {detail.itemsSub && !detail.itemsSub.name && detail.itemsSub.canPick !== false && !answered && <p className="text-[13px] text-warning" data-testid="quote-needs-sub">{t("itemsNeedsSub")}</p>}
       {url && (
         <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">
           <p className="text-[12px] text-warning">{t("linkOnce")}</p>
@@ -740,7 +740,7 @@ function ItemsSubLine({ sub, quoteId, canEdit, editHref, linkSub }: { sub: NonNu
           {sub.terms.map((x) => `${fmt.number(x.percent, Number.isInteger(x.percent) ? 0 : 2)}% ${x.event === "signing" ? ti("subOnSigning") : ti("subOnStage", { stage: iso(x.stage) })}`).join(sep)}
         </p>
       )}
-      {sub.name && !sub.terms && <p className="text-muted-foreground">{ti("subPaySameAsClient")}</p>}
+      {sub.name && !sub.terms && !sub.termsHidden && <p className="text-muted-foreground">{ti("subPaySameAsClient")}</p>}
     </section>
   );
 }

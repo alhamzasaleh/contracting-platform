@@ -73,16 +73,19 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
   const [items, subs] = await Promise.all([loadServiceItems(supabase, service.id), loadItemsSubs(orgId, service.id)]);
   const details = cleanSubDetails({ supplier_name: draft.supplierName ?? "", supplier_vat: draft.supplierVat, supplier_cr: draft.supplierCr }, { vat: session.organization.vat_number ?? null, cr: session.organization.cr_number ?? null });
   const { lines, ...rest } = draft;
+  const issuer = { ...details, ...matchSubcontractor(details, subs.onFile) };
+  const own = subs.choices.filter((c) => c.onService);
   return {
     ok: true,
     data: {
       draft: rest,
       rows: planItemsRead(lines, items),
-      otherIssuer: otherIssuer(draft.supplierName, service.subcontractor?.name ?? null),
+      // «another subcontractor's quote»: one not among the service's own (a service may have several)
+      otherIssuer: issuer.id ? !own.some((c) => c.id === issuer.id) : own.length > 0 && own.every((c) => otherIssuer(draft.supplierName, c.name)),
       noSubcontractor: !service.subcontractor,
       vatNote: draft.chargesVat ? (session.organization.vat_number ? "agreement" : "counted") : null,
       vatRate: vat,
-      issuer: { ...details, ...matchSubcontractor(details, subs.onFile) },
+      issuer,
     },
   };
 }
@@ -116,15 +119,12 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
   const orgId = session.organization.id;
   const service = await loadItemsService(supabase, orgId, { id: parsed.data.service_id }, { paused: true });
   if (!service) return { ok: false, error: "invalid" };
-  // whose quote it is: matched (VAT number → unified number → name) or added, and linked to the service;
-  // a name that clashes with another card's VAT number saves the costs without his name
+  // whose quote it is: matched (VAT number → unified number → name) or added, and linked to the service —
+  // only once the plan holds (a refused save adds no subcontractor); a name that clashes with another
+  // card's numbers, or a stopped subcontractor, saves the costs without his name
   let costFrom: string | null = null;
   const issuer = parsed.data.issuer;
-  if (issuer) {
-    const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: issuer.name, p_vat: issuer.vat, p_cr: issuer.cr, p_id: null, p_service: service.id });
-    if (error && !/name taken/.test(error.message)) return fail(error);
-    costFrom = made?.[0]?.id ?? null;
-  }
+  let issuerDone = !issuer;
   const lines = parsed.data.lines.map((l) => ({ itemId: null, name: l.name, model: l.model ?? null, brand: l.brand ?? null, unit: l.unit, qty: 1, cost: Math.round(l.cost * 10000) / 10000, subVat: !!l.sub_vat, unclear: false }));
   // planned here (the browser's choice of item is never trusted), written in one locked transaction;
   // if the items changed meanwhile (another save at the same moment) it plans once more
@@ -134,6 +134,12 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
     if (plan.some((p) => p.flags.includes("twice"))) return { ok: false, error: "itemsTwice" };
     if (plan.some((p) => p.flags.includes("ambiguous"))) return { ok: false, error: "itemsAmbiguous" };
     if (plan.some((p) => p.flags.includes("unitDiffers"))) return { ok: false, error: "itemsUnitDiffers" };
+    if (!issuerDone && issuer) {
+      const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: issuer.name, p_vat: issuer.vat, p_cr: issuer.cr, p_id: null, p_service: service.id });
+      if (error && !/name taken|inactive/.test(error.message)) return fail(error);
+      costFrom = made?.[0]?.id ?? null;
+      issuerDone = true;
+    }
     const ops = plan.flatMap((p): Record<string, unknown>[] =>
       p.action === "same" ? [] : p.item
         ? [{ id: p.item.id, ...itemUpdate(p.item, p.line), sub_vat: !!p.line.subVat, ...(costFrom ? { cost_from: costFrom } : {}) }]

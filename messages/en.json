@@ -340,7 +340,9 @@
       "input_vat_periods": "Purchase VAT recovered",
       "brands": "Brands",
       "survey_rooms": "Survey room",
-      "pricing_templates": "Pricing templates"
+      "pricing_templates": "Pricing templates",
+      "service_subcontractors": "Service subcontractors",
+      "subcontractor_dues": "Subcontractor payments"
     },
     "fields": {
       "vat_since": "VAT registration date",
@@ -430,7 +432,16 @@
       "width_m": "Width",
       "height_m": "Height",
       "former_numbers": "Former material numbers (merged into it)",
-      "single": "View only (someone else)"
+      "single": "View only (someone else)",
+      "sub_payments": "Subcontractor payments",
+      "subcontractor_id": "Subcontractor",
+      "cost_from": "Cost from quote",
+      "cost_on": "Cost date",
+      "due_at": "Due on",
+      "percent": "Percent",
+      "seq": "Order",
+      "stage": "Stage",
+      "work_id": "Work entry"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -1082,7 +1093,8 @@
     "itemsNeedsSub": "Pick the supply & install subcontractor before sending this quote to the client",
     "subNameTaken": "A subcontractor of that name has another VAT number; pick him from the list if he is the same",
     "subTermsInvalid": "The subcontractor's payments must total 100% in the stages' order",
-    "subAgreementExists": "This project's subcontractor agreement is already open"
+    "subAgreementExists": "This project's subcontractor agreement is already open",
+    "subInactive": "This subcontractor is stopped. Turn him on again on the subcontractors page or pick another."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3219,7 +3231,9 @@
     "dueStage": "when the client receives {stage}",
     "dueOn": "due {date}",
     "dueNotYet": "not due yet",
-    "stagesNoWork": "What he has earned is recorded from his schedule as the client receives each stage."
+    "stagesNoWork": "What he has earned is recorded from his schedule as the client receives each stage.",
+    "closeAgreement": "Close the agreement",
+    "reopenAgreement": "Reopen it"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -3615,7 +3629,7 @@
     "quote_needs_vat_opened": "{name} opened {number} and sees «being updated»: it was priced without VAT before the registration",
     "sub_due_signing": "Subcontractor {name}'s payment on {number} is due: payment {seq} on the client's acceptance, {amount}",
     "sub_due_stage": "Subcontractor {name}'s payment on {number} is due: payment {seq} when the client received {stage}, {amount}",
-    "sub_due_late": "Subcontractor {name}'s payment on {number} has been due for {days} days and isn't paid, {amount}",
+    "sub_due_late": "Subcontractor {name}'s payment on {number} has been due for {days, plural, one {# day} other {# days}} and isn't paid, {amount}",
     "k_subcontractor_due": "Subcontractor payments due",
     "agreement_cancel_overpaid": "{number} was cancelled; subcontractor {name} was paid {amount} more than he earned, kept as a credit with him"
   },
@@ -5077,7 +5091,8 @@
     "svcIssuerOnFile": "Each price you save notes it came from {name}'s quote, with today's date.",
     "svcIssuerNew": "{name} is a new subcontractor, added to this service's subcontractors on save; each price notes his name and today's date.",
     "svcIssuerNameTaken": "The quote is from {name}, and you have a subcontractor of that name with another VAT number, so the prices are saved without a subcontractor's name.",
-    "costFrom": "From {name}'s quote · {date}"
+    "costFrom": "From {name}'s quote · {date}",
+    "subStopped": "This quote's subcontractor was stopped. Pick another or turn him on again on the subcontractors page."
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

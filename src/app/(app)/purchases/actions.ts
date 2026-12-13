@@ -364,6 +364,17 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
   return done();
 }
 
+/** Close (or reopen) an agreement paid by its schedule: its payments not yet due stop falling due. */
+export async function setAgreementStatus(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize();
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ id, status: z.enum(["active", "closed"]) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { error } = await ctx.supabase.from("subcontractor_agreements").update({ status: parsed.data.status }).eq("id", parsed.data.id).eq("organization_id", ctx.orgId);
+  if (error) return fail(error, "agreement status");
+  return done();
+}
+
 /** Work done by a subcontractor; the database prices it from the agreement. */
 export async function addSubWork(input: unknown): Promise<ActionResult> {
   const ctx = await authorize();

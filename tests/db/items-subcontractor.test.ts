@@ -335,3 +335,168 @@ describe("a saved item's cost says whose quote it came from (owner: «آخر س�
         [service, JSON.stringify([{ id: item.id, cost: 170, cost_from: foreign }])])), /not allowed/);
   });
 });
+
+describe("review fixes (Dec 2026)", () => {
+  const plain = () => ensure(owner, { name: "فني الكاميرات" }).then((r) => r.id);
+  const acceptedOrder = async (sub: string, terms: unknown, t: string, cost = 5550) => {
+    const x = await as({ userId: owner }, (q) => itemsQuote(q, cost, 15));
+    await setSub(owner, x.id, sub, terms);
+    await issueAndSend(x.id, t);
+    expect(await accept(x.number, tok(t))).toBe(true);
+    return { quote: x, contract: await contractOf(x.id) };
+  };
+  const agreementOf = (contract: string) =>
+    asAdmin((q) => q<{ id: string }>("select id from public.subcontractor_agreements where contract_id = $1", [contract])).then((r) => r.rows[0].id);
+
+  it("his percentages have two decimals at most (his dues keep two): 25.005 × 3 + 24.985 is refused", async () => {
+    const x = await as({ userId: owner }, (q) => itemsQuote(q));
+    const sub = await plain();
+    await expectDenied(setSub(owner, x.id, sub, [
+      { percent: 25.005, event: "signing" }, { percent: 25.005, event: "stage", stage: "توريد الأجهزة" },
+      { percent: 25.005, event: "stage", stage: "التمديد والتركيب" }, { percent: 24.985, event: "stage", stage: "التسليم" },
+    ]), /payment terms/);
+    await expectDenied(setSub(owner, x.id, sub, [{ percent: 0.004, event: "signing" }, { percent: 99.996, event: "stage", stage: "التسليم" }]), /payment terms/);
+  });
+
+  it("a stopped subcontractor is never taken: not matched by his numbers, not picked, and the service's stopped default doesn't let an items quote out", async () => {
+    const stopped = (await ensure(owner, { name: "مؤسسة الشروق للأمن", vat: "312222222222223", cr: "1010222222" })).id;
+    await asAdmin((q) => q("update public.subcontractors set is_active = false where id = $1", [stopped]));
+    await expectDenied(ensure(owner, { name: "أي اسم", vat: "312222222222223" }), /inactive/);
+    await expectDenied(ensure(owner, { name: "أي اسم", cr: "1010222222" }), /inactive/);
+    await expectDenied(ensure(owner, { name: "مؤسسة الشروق للأمن" }), /inactive/);
+    await expectDenied(ensure(owner, { name: "x", id: stopped }), /inactive/);
+    const x = await as({ userId: owner }, (q) => itemsQuote(q));
+    await expectDenied(setSub(owner, x.id, stopped, null), /inactive/);
+    await as({ userId: owner }, (q) => q("update public.services set subcontractor_id = $2 where id = $1", [service, stopped]));
+    try {
+      await expectDenied(as({ userId: owner }, (q) => q("select public.issue_quote($1, current_date + 7)", [x.id])), /needs a subcontractor/);
+    } finally {
+      await as({ userId: owner }, (q) => q("update public.services set subcontractor_id = $2 where id = $1", [service, defaultSub]));
+    }
+  });
+
+  it("the same name with another unified number on file is never linked by itself", async () => {
+    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, cr_number) values ($1,'مؤسسة النور للمقاولات','1010000001')", [org]));
+    await expectDenied(ensure(owner, { name: "شركة النور للتجارة", cr: "2050000002" }), /name taken/);
+  });
+
+  it("an offer already issued keeps its subcontractor: a change comes with a new version", async () => {
+    const x = await as({ userId: owner }, (q) => itemsQuote(q));
+    await setSub(owner, x.id, await plain(), null);
+    await as({ userId: owner }, (q) => q("select public.issue_quote($1, current_date + 7)", [x.id]));
+    await expectDenied(setSub(owner, x.id, defaultSub, null), /issued/);
+  });
+
+  it("a due's earned work and a scheduled agreement are never deleted by users", async () => {
+    const { contract } = await acceptedOrder(await plain(), null, "d");
+    const ag = await agreementOf(contract.id);
+    await expectDenied(as({ userId: owner }, (q) => q("delete from public.subcontractor_work where agreement_id = $1", [ag])), /by its schedule/);
+    // agreements have no user delete at all (RLS): nothing goes
+    await as({ userId: owner }, (q) => q("delete from public.subcontractor_agreements where id = $1", [ag])).catch(() => undefined);
+    expect((await asAdmin((q) => q("select count(*)::int as n from public.subcontractor_agreements where id = $1", [ag]))).rows[0].n).toBe(1);
+    expect(await earned(contract.id)).toBe("3330.00");
+  });
+
+  it("paid ahead: a stage falling due tells finance only what is still owed (nothing → no notice)", async () => {
+    const sub = await plain();
+    const { contract } = await acceptedOrder(sub, TERMS, "p");
+    const ag = await agreementOf(contract.id);
+    // 5,550 × 50 % = 2,775 due; he had 5,000
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,5000)", [org, ag]));
+    await confirmStage(contract.id, "توريد الأجهزة");
+    const n = await asAdmin((q) => q<{ seq: number; amount: number }>("select (params ->> 'seq')::int as seq, (params ->> 'amount')::numeric::float as amount from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 order by 1", [contract.number]));
+    // the supply payment (2,220) was covered by 5,000 − 2,775 = 2,225: no notice for it
+    expect(n.rows.map((r) => r.seq)).toEqual([1]);
+    await confirmStage(contract.id, "التسليم");
+    const last = await asAdmin((q) => q<{ amount: number }>("select (params ->> 'amount')::numeric::float as amount from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 and params ->> 'seq' = '3'", [contract.number]));
+    // 5,550 earned − 5,000 paid = 550 left of the 555
+    expect(last.rows[0].amount).toBe(550);
+  });
+
+  it("finance is reminded on the Riyadh day 7 after a payment fell due, whatever its hour; once; and not when paid", async () => {
+    const { contract } = await acceptedOrder(await plain(), null, "m");
+    // fell due late on the evening of the 7th day back (Riyadh): fewer than 7 × 24 hours ago
+    await asAdmin((q) => q("update public.subcontractor_dues set due_at = (((now() at time zone 'Asia/Riyadh')::date - 7) + time '23:59') at time zone 'Asia/Riyadh' where contract_id = $1 and seq = 1", [contract.id]));
+    const run = () => svc<{ n: number }>("select public.run_sub_due_reminders() as n", []);
+    await run();
+    await run();
+    const reminders = () => asAdmin((q) => q<{ days: string }>("select params ->> 'days' as days from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 and params ? 'days'", [contract.number]));
+    expect((await reminders()).rows).toEqual([{ days: "7" }]);
+    // paid: no reminder at 14
+    const ag = await agreementOf(contract.id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,3330)", [org, ag]));
+    await asAdmin((q) => q("update public.subcontractor_dues set due_at = due_at - interval '7 days' where contract_id = $1 and seq = 1", [contract.id]));
+    await run();
+    expect((await reminders()).rows).toHaveLength(1);
+  });
+
+  it("finance members without costs.view aren't told of his dues (the amounts and the page need it)", async () => {
+    const fin = await createUser("966500031009");
+    await as({ userId: owner }, (q) => q(`insert into public.memberships (organization_id, user_id, role, permission_overrides) values ($1,$2,'finance','{"grant":[],"deny":["costs.view"]}')`, [org, fin]));
+    const { contract } = await acceptedOrder(await plain(), null, "f");
+    const n = await asAdmin((q) => q<{ n: number }>("select count(*)::int as n from public.notifications where kind = 'subcontractor_due' and user_id = $1 and params ->> 'number' = $2", [fin, contract.number]));
+    expect(n.rows[0].n).toBe(0);
+  });
+
+  it("booking a subcontractor's team on an items order never opens a rate agreement (the order's own comes from its quote)", async () => {
+    await as({ userId: owner }, (q) => q("update public.services set subcontractor_id = null where id = $1", [service]));
+    try {
+      const x = await as({ userId: owner }, (q) => itemsQuote(q, 5550, 15));
+      await as({ userId: owner }, (q) => q("select public.issue_quote($1, current_date + 7)", [x.id])).catch(() => undefined);
+      await asAdmin((q) => q("update public.quotes set status = 'issued' where id = $1", [x.id]));
+      await asAdmin((q) => q("insert into public.client_portal_links (organization_id, quote_id, token_hash, expires_at) values ($1,$2,$3, now() + interval '30 days')", [org, x.id, hash(tok("b"))]));
+      expect(await accept(x.number, tok("b"))).toBe(true);
+      const c = await contractOf(x.id);
+      await as({ userId: owner }, (q) => q("insert into public.labour_rates (organization_id, name, basis, rate) values ($1,'مقاول البوابات','external_lump',3000)", [org]));
+      const team = await asAdmin((q) => q<{ id: string }>("select t.id from public.teams t join public.subcontractors s on s.id = t.subcontractor_id where s.organization_id = $1 and s.name = 'مقاول البوابات'", [org]));
+      await as({ userId: owner }, (q) => q("insert into public.schedule_entries (organization_id, team_id, contract_id, kind, start_date, end_date) values ($1,$2,$3,'work',current_date,current_date)", [org, team.rows[0].id, c.id]));
+      expect((await asAdmin((q) => q("select count(*)::int as n from public.subcontractor_agreements where contract_id = $1", [c.id]))).rows[0].n).toBe(0);
+    } finally {
+      await as({ userId: owner }, (q) => q("update public.services set subcontractor_id = $2 where id = $1", [service, defaultSub]));
+    }
+  });
+
+  it("the field supervisor's «how far» of a scheduled agreement is the project's stages, never the advance earned", async () => {
+    const { contract } = await acceptedOrder(await plain(), null, "g");
+    const r = await as({ userId: owner }, (q) => q<{ done_percent: string }>("select done_percent from public.project_subcontractors_field($1)", [contract.id]));
+    expect(Number(r.rows[0].done_percent)).toBe(0);
+  });
+
+  it("a service's default subcontractor is always one of its subcontractors", async () => {
+    const s = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مؤسسة البرج') returning id", [org]))).rows[0].id;
+    await as({ userId: owner }, (q) => q("update public.services set subcontractor_id = $2 where id = $1", [service, s]));
+    try {
+      expect((await asAdmin((q) => q("select count(*)::int as n from public.service_subcontractors where service_id = $1 and subcontractor_id = $2", [service, s]))).rows[0].n).toBe(1);
+    } finally {
+      await as({ userId: owner }, (q) => q("update public.services set subcontractor_id = $2 where id = $1", [service, defaultSub]));
+    }
+  });
+
+  it("saving an items quote and its subcontractor is one step: a refused subcontractor keeps no quote, no version and no number", async () => {
+    const stopped = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractors (organization_id, name, is_active) values ($1,'مقاول موقوف',false) returning id", [org]))).rows[0].id;
+    const payload = JSON.stringify({
+      version: { selection: { lines: [] }, quantities: {}, client_view: JSON.parse(view()), pricing_method: "lump", estimated: false,
+                 discount: 0, subtotal: 7933, vat_percent: 15, vat: 1189.95, total: 9122.95, notes: null, problems: 0 },
+      costs: { cost: 5550, cost_with_contingency: 5550, margin_percent: 30, lines: [], purchase_list: [], marketer_id: null, commission_percent: 0 },
+    });
+    await as({ userId: owner }, async (q) => {
+      const survey = (await q<{ id: string }>("insert into public.surveys (organization_id, client_id, title) values ($1,$2,'كاميرات المجلس') returning id", [org, client])).rows[0].id;
+      const newQ = JSON.stringify({ organization_id: org, survey_id: survey, service: "items", service_id: service });
+      await q("savepoint s");
+      await expect(asServer(q, "select * from public.save_items_quote($1,null,$2::jsonb,$3::jsonb,$4::jsonb,null)", [owner, newQ, payload, JSON.stringify({ id: stopped })])).rejects.toThrow(/inactive/);
+      await q("rollback to savepoint s");
+      expect((await q<{ n: number }>("select count(*)::int as n from public.quotes where survey_id = $1", [survey])).rows[0].n).toBe(0);
+      // a new subcontractor from his quote, with his terms, in the same step
+      const r = await asServer<{ quote_id: string; quote_number: string; version: number }>(q, "select * from public.save_items_quote($1,null,$2::jsonb,$3::jsonb,$4::jsonb,$5::jsonb)",
+        [owner, newQ, payload, JSON.stringify({ new: { name: "مؤسسة الحارس الذكي", vat: "313333333333333", cr: null } }), JSON.stringify(TERMS)]);
+      expect(r.rows[0]).toMatchObject({ version: 1 });
+      const qr = await asServer<{ name: string; sub_payments: unknown }>(q, "select s.name, x.sub_payments from public.quotes x join public.subcontractors s on s.id = x.subcontractor_id where x.id = $1", [r.rows[0].quote_id]);
+      expect(qr.rows[0]).toEqual({ name: "مؤسسة الحارس الذكي", sub_payments: TERMS });
+      // a supervisor without costs.view saves no subcontractor
+      await q("savepoint s2");
+      await expect(asServer(q, "select * from public.save_items_quote($1,$2,null,$3::jsonb,$4::jsonb,null)", [sup, r.rows[0].quote_id, payload, JSON.stringify({ id: defaultSub })])).rejects.toThrow(/not allowed/);
+      await q("rollback to savepoint s2");
+    });
+    await expectDenied(as({ userId: owner }, (q) => q("select * from public.save_items_quote($1,null,'{}'::jsonb,'{}'::jsonb,null,null)", [owner])), /permission denied/);
+  });
+});

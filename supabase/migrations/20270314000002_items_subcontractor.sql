@@ -179,6 +179,8 @@ begin
                            and private.has_permission(p_org, 'costs.view')) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
+  -- one at a time per organization: two saves of his quote at once never make him twice
+  perform pg_advisory_xact_lock(hashtext('ensure_subcontractor:' || p_org::text));
   select * into o from public.organizations where organizations.id = p_org;
   -- never our own numbers (his quote prints them in its «client» box), never a malformed one
   if v_vat is not null and (v_vat = o.vat_number or v_vat !~ '^3[0-9]{13}3$') then
@@ -211,12 +213,18 @@ begin
       and private.fold_company_name(v_name) <> ''
     order by s.created_at limit 1;
     if v_id is not null then
-      -- the same name with another VAT number on file: the user says which (never linked by itself)
-      if v_vat is not null and exists (select 1 from public.subcontractors s where s.id = v_id and s.vat_number is not null and s.vat_number <> v_vat) then
+      -- the same name with another VAT or unified number on file: the user says which (never linked by itself)
+      if exists (select 1 from public.subcontractors s where s.id = v_id
+                 and (v_vat is not null and s.vat_number is not null and s.vat_number <> v_vat
+                      or v_cr is not null and s.cr_number is not null and s.cr_number <> v_cr)) then
         raise exception 'subcontractor name taken' using errcode = '23505';
       end if;
       v_how := 'name';
     end if;
+  end if;
+  -- a stopped subcontractor is never taken by itself: the user turns him on again first
+  if v_id is not null and not exists (select 1 from public.subcontractors s where s.id = v_id and s.is_active) then
+    raise exception 'subcontractor inactive' using errcode = '22023';
   end if;
   if v_id is null then
     if exists (select 1 from public.subcontractors s where s.organization_id = p_org and s.name = v_name) then
@@ -275,7 +283,7 @@ create trigger quotes_subcontractor_guard before insert or update on public.quot
 
 -- terms: [{percent > 0, event signing | stage, stage = one of the order's stages}], Σ = 100, signing
 -- first, each stage once and in the stages' order, ≤ 12
-create or replace function private.sub_terms_ok(p_org uuid, p_service uuid, p_terms jsonb)
+create or replace function private.sub_terms_ok(p_org uuid, p_service uuid, p_terms jsonb, p_contract uuid default null)
 returns boolean
 language plpgsql
 stable
@@ -303,7 +311,8 @@ begin
       return false;
     end if;
     v_pct := (e ->> 'percent')::numeric;
-    if v_pct <= 0 or v_pct > 100 then
+    -- two decimals at most: his dues keep percent(5,2), so a third decimal would round them past 100
+    if v_pct <= 0 or v_pct > 100 or v_pct <> round(v_pct, 2) then
       return false;
     end if;
     v_sum := v_sum + v_pct;
@@ -312,7 +321,12 @@ begin
         return false;
       end if;
     elsif e ->> 'event' = 'stage' then
-      select t.seq into v_seq from private.items_stages(p_org, p_service) t where t.name = e ->> 'stage';
+      -- an accepted order's own stages (copied when the client accepted), else the service's
+      if p_contract is not null then
+        select st.seq into v_seq from public.project_stages st where st.contract_id = p_contract and st.name = e ->> 'stage' order by st.seq limit 1;
+      else
+        select t.seq into v_seq from private.items_stages(p_org, p_service) t where t.name = e ->> 'stage';
+      end if;
       if v_seq is null or v_seq <= v_last then
         return false;
       end if;
@@ -324,7 +338,7 @@ begin
   return abs(v_sum - 100) < 0.01;
 end;
 $$;
-revoke all on function private.sub_terms_ok(uuid, uuid, jsonb) from public;
+revoke all on function private.sub_terms_ok(uuid, uuid, jsonb, uuid) from public;
 
 -- 6. His schedule ----------------------------------------------------------------------------------
 alter table public.subcontractor_agreements drop constraint if exists subcontractor_agreements_schedule_check;
@@ -401,7 +415,8 @@ begin
     end if;
     select coalesce(sum(w.percent), 0) into v_others from public.subcontractor_work w
     where w.agreement_id = g.id and w.id <> new.id;
-    if v_others + new.percent > 100.01 then
+    -- a due's share comes from his schedule (its amounts add up to the agreement by construction)
+    if not v_due and v_others + new.percent > 100.01 then
       raise exception 'more than the agreement (share)' using errcode = '22023';
     end if;
     new.quantity_m2 := null;
@@ -435,6 +450,7 @@ declare
   v_work uuid;
   v_number text;
   v_sub record;
+  v_left numeric;
 begin
   select * into d from public.subcontractor_dues where id = p_due for update;
   if d.id is null or d.due_at is not null then
@@ -447,11 +463,19 @@ begin
   returning id into v_work;
   perform set_config('app.sub_due', '', true);
   update public.subcontractor_dues set due_at = now(), work_id = v_work where id = d.id;
+  -- what is left to pay him of it (paid oldest first: an advance he already had covers it)
+  select least(d.amount, greatest(
+           (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = d.agreement_id)
+         - (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p where p.agreement_id = d.agreement_id), 0))
+  into v_left;
+  if v_left <= 0.005 then
+    return;
+  end if;
   select c.number into v_number from public.contracts c where c.id = d.contract_id;
   select s.name, s.number into v_sub from public.subcontractor_agreements a join public.subcontractors s on s.id = a.subcontractor_id where a.id = d.agreement_id;
   perform private.notify(d.organization_id, 'finance.manage', 'subcontractor_due',
-    jsonb_build_object('number', v_number, 'name', v_sub.name, 'amount', d.amount, 'seq', d.seq, 'stage', d.stage),
-    '/purchases/subcontractors?s=' || v_sub.number, 'sub_due:' || d.id, d.contract_id);
+    jsonb_build_object('number', v_number, 'name', v_sub.name, 'amount', round(v_left, 2), 'seq', d.seq, 'stage', d.stage),
+    '/purchases/subcontractors?s=' || v_sub.number, 'sub_due:' || d.id, d.contract_id, 'costs.view');
 end;
 $$;
 revoke all on function private.mark_sub_due(uuid) from public;
@@ -587,8 +611,11 @@ begin
     raise exception 'the order''s agreement already exists' using errcode = '22023';
   end if;
   if p_subcontractor is not null and not exists (
-    select 1 from public.subcontractors s where s.id = p_subcontractor and s.organization_id = q.organization_id and s.is_active) then
+    select 1 from public.subcontractors s where s.id = p_subcontractor and s.organization_id = q.organization_id) then
     raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if p_subcontractor is not null and not exists (select 1 from public.subcontractors s where s.id = p_subcontractor and s.is_active) then
+    raise exception 'subcontractor inactive' using errcode = '22023';
   end if;
   if p_subcontractor is null and c.id is not null then
     raise exception 'not allowed' using errcode = '42501';
@@ -596,7 +623,11 @@ begin
   if (p_terms is not null and jsonb_typeof(p_terms) = 'null') then
     p_terms := null;
   end if;
-  if not private.sub_terms_ok(q.organization_id, q.service_id, p_terms) then
+  -- an offer on the client's screen keeps its subcontractor: a change comes with a new version (back to draft)
+  if (c.id is null or c.status <> 'accepted') and q.status not in ('draft', 'pending_approval') then
+    raise exception 'the quote is issued' using errcode = '22023';
+  end if;
+  if not private.sub_terms_ok(q.organization_id, q.service_id, p_terms, case when c.status = 'accepted' then c.id end) then
     raise exception 'invalid payment terms' using errcode = '22023';
   end if;
   update public.quotes set subcontractor_id = p_subcontractor, sub_payments = case when p_subcontractor is null then null else p_terms end
@@ -686,8 +717,9 @@ security definer
 set search_path = ''
 as $$
   select q.service <> 'items'
-      or q.subcontractor_id is not null
-      or exists (select 1 from public.services s where s.id = q.service_id and s.subcontractor_id is not null)
+      or exists (select 1 from public.subcontractors x
+                 where x.id = coalesce(q.subcontractor_id, (select s.subcontractor_id from public.services s where s.id = q.service_id))
+                   and x.is_active)
 $$;
 revoke all on function private.items_quote_has_subcontractor(public.quotes) from public;
 
@@ -810,6 +842,8 @@ declare
   v_due uuid;
 begin
   if new.status = 'confirmed' and old.status is distinct from 'confirmed' then
+    -- waits for a subcontractor being linked to this order at this moment (open_items_agreement locks it)
+    perform 1 from public.contracts c where c.id = new.contract_id for share;
     for v_due in
       select d.id from public.subcontractor_dues d
       join public.subcontractor_agreements a on a.id = d.agreement_id and a.status = 'active'
@@ -914,7 +948,7 @@ begin
       if v_paid > v_earned + 0.005 then
         perform private.notify(g.organization_id, 'finance.manage', 'agreement_review',
           jsonb_build_object('number', new.number, 'name', g.name, 'overpaid', round(v_paid - v_earned, 2), 'cancelled', true),
-          '/purchases/subcontractors?s=' || g.number, 'sub_overpaid_cancel:' || g.id, new.id);
+          '/purchases/subcontractors?s=' || g.number, 'sub_overpaid_cancel:' || g.id, new.id, 'costs.view');
       end if;
     end loop;
   end if;
@@ -946,7 +980,7 @@ begin
     join public.subcontractor_agreements a on a.id = d.agreement_id and a.status = 'active'
     join public.subcontractors s on s.id = a.subcontractor_id
     join public.contracts c on c.id = d.contract_id and c.status <> 'cancelled'
-    where d.due_at is not null and d.due_at < now() - interval '7 days'
+    where d.due_at is not null and d.due_at < now() - interval '6 days'
   loop
     -- paid oldest first: still open when what fell due up to it is more than what was paid
     if r.due_to_here <= r.paid + 0.005 then
@@ -958,7 +992,7 @@ begin
     end if;
     perform private.notify(r.organization_id, 'finance.manage', 'subcontractor_due',
       jsonb_build_object('number', r.contract_number, 'name', r.sub_name, 'amount', least(r.amount, r.due_to_here - r.paid), 'seq', r.seq, 'stage', r.stage, 'days', v_days),
-      '/purchases/subcontractors?s=' || r.sub_number, 'sub_due:' || r.id || ':' || v_days, r.contract_id);
+      '/purchases/subcontractors?s=' || r.sub_number, 'sub_due:' || r.id || ':' || v_days, r.contract_id, 'costs.view');
     v_n := v_n + 1;
   end loop;
   return v_n;
@@ -1227,3 +1261,178 @@ begin
   return jsonb_build_object('added', v_added, 'updated', v_updated);
 end;
 $$;
+
+-- 18. Review fixes (Dec 2026) ----------------------------------------------------------------------
+-- a due's earned work and a scheduled agreement are never deleted by users (the dues would stay
+-- «due» with nothing earned behind them)
+create or replace function private.guard_scheduled_delete()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if current_user in ('authenticated', 'anon')
+     and exists (select 1 from public.subcontractor_agreements a
+                 where a.id = case when tg_table_name = 'subcontractor_work' then (to_jsonb(old) ->> 'agreement_id')::uuid else old.id end
+                   and a.schedule = 'stages') then
+    raise exception 'the agreement is set by its schedule' using errcode = '42501';
+  end if;
+  return old;
+end;
+$$;
+grant execute on function private.guard_scheduled_delete() to authenticated, service_role;
+create trigger subcontractor_work_scheduled_delete before delete on public.subcontractor_work
+  for each row execute function private.guard_scheduled_delete();
+create trigger subcontractor_agreements_scheduled_delete before delete on public.subcontractor_agreements
+  for each row execute function private.guard_scheduled_delete();
+
+-- booking a subcontractor's team never opens a rate agreement on an items order: its agreement
+-- comes from the quote's subcontractor (else linking him later would be refused)
+create or replace function private.ensure_subcontractor_agreement(p_entry uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  e public.schedule_entries;
+  v_sub uuid;
+  c public.contracts;
+  v_sel jsonb;
+  v_view jsonb;
+  v_rate public.labour_rates;
+  v_area numeric;
+  v_scope text;
+begin
+  select * into e from public.schedule_entries where id = p_entry;
+  if e.id is null or e.kind <> 'work' or e.contract_id is null then
+    return;
+  end if;
+  select subcontractor_id into v_sub from public.teams where id = e.team_id;
+  if v_sub is null then
+    return;
+  end if;
+  if exists (select 1 from public.subcontractor_agreements a where a.subcontractor_id = v_sub and a.contract_id = e.contract_id) then
+    return;
+  end if;
+  select * into c from public.contracts where id = e.contract_id;
+  if c.status <> 'accepted' or c.service = 'items' then
+    return;
+  end if;
+  select qv.selection, qv.client_view into v_sel, v_view from public.quote_versions qv where qv.quote_id = c.quote_id and qv.version = c.quote_version;
+  if v_sel -> 'labour' ->> 'source' = 'external' and (v_sel -> 'labour' ->> 'externalId') ~ '^[0-9a-f-]{36}$' then
+    select * into v_rate from public.labour_rates
+    where id = (v_sel -> 'labour' ->> 'externalId')::uuid and subcontractor_id = v_sub;
+  end if;
+  if v_rate.id is null then
+    select * into v_rate from public.labour_rates l
+    where l.subcontractor_id = v_sub and l.is_active
+    order by (private.service_kind(l.service_id) = c.service) desc nulls last, l.created_at
+    limit 1;
+  end if;
+  if v_rate.id is null then
+    return;
+  end if;
+  select coalesce(sum((w ->> 'area')::numeric), 0) into v_area
+  from jsonb_array_elements(coalesce(v_view -> 'workTypes', '[]'::jsonb)) w;
+  if v_rate.basis = 'external_per_unit' and v_area <= 0 then
+    return;
+  end if;
+  v_scope := case c.service when 'gypsum' then 'أعمال الجبس' when 'interior' then 'دهانات داخلية' when 'exterior' then 'دهانات خارجية' else 'أعمال' end
+             || ' حسب العقد ' || c.number;
+  insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, created_by)
+  values (c.organization_id, v_sub, c.id, v_scope,
+          case when v_rate.basis = 'external_per_unit' then 'per_m2' else 'lump' end,
+          v_rate.rate,
+          case when v_rate.basis = 'external_per_unit' then round(v_area, 2) end,
+          'progress', e.created_by);
+end;
+$$;
+revoke all on function private.ensure_subcontractor_agreement(uuid) from public;
+
+-- the service's default subcontractor is always one of its subcontractors (the service dialog sets it)
+create or replace function private.service_default_subcontractor()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.subcontractor_id is not null and new.subcontractor_id is distinct from old.subcontractor_id then
+    insert into public.service_subcontractors (organization_id, service_id, subcontractor_id, created_by)
+    values (new.organization_id, new.id, new.subcontractor_id, auth.uid()) on conflict do nothing;
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.service_default_subcontractor() from public;
+create trigger services_default_subcontractor after insert or update of subcontractor_id on public.services
+  for each row execute function private.service_default_subcontractor();
+
+-- the field supervisor's «how far»: a scheduled agreement's earned share is money (the advance is
+-- earned on acceptance), so its progress is the project's own stages
+create or replace function public.project_subcontractors_field(p_contract uuid)
+returns table (agreement_id uuid, subcontractor_id uuid, subcontractor_number text, name text, scope text, basis text,
+               quantity_m2 numeric, done_m2 numeric, done_percent numeric, status text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select g.id, s.id, s.number, s.name, g.scope, g.basis, g.quantity_m2,
+         coalesce((select sum(w.quantity_m2) from public.subcontractor_work w where w.agreement_id = g.id), 0),
+         case when g.schedule = 'stages'
+              then coalesce((select round(avg(case when st.status = 'confirmed' then 100 else st.progress end), 2)
+                             from public.project_stages st where st.contract_id = g.contract_id), 0)
+              else coalesce((select sum(w.percent) from public.subcontractor_work w where w.agreement_id = g.id), 0) end,
+         g.status
+  from public.subcontractor_agreements g
+  join public.subcontractors s on s.id = g.subcontractor_id
+  join public.contracts c on c.id = g.contract_id
+  where g.contract_id = p_contract
+    and private.sees_contract(c.organization_id, c.id, c.status)
+    and private.has_permission(c.organization_id, 'purchases.view')
+  order by g.created_at;
+$$;
+revoke all on function public.project_subcontractors_field(uuid) from public, anon;
+grant execute on function public.project_subcontractors_field(uuid) to authenticated, service_role;
+
+-- saving an items quote and its subcontractor in ONE transaction (a refused subcontractor or terms
+-- keeps no version, no approvals missing, no new quote number used): the version as the user
+-- (save_quote_version / save_new_quote), then his subcontractor — matched or added — and terms
+create or replace function public.save_items_quote(p_user uuid, p_quote uuid, p_new jsonb, p_payload jsonb, p_sub jsonb, p_terms jsonb)
+returns table (quote_id uuid, quote_number text, version int)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  q public.quotes;
+  v_sub uuid;
+begin
+  if p_quote is not null then
+    select * into r from public.save_quote_version(p_user, p_quote, p_payload);
+    select * into q from public.quotes x where x.id = p_quote;
+  else
+    select * into r from public.save_new_quote(p_user, p_new, p_payload);
+    select * into q from public.quotes x where x.id = r.quote_id;
+  end if;
+  if q.service <> 'items' then
+    raise exception 'not an items quote' using errcode = '22023';
+  end if;
+  if p_sub is not null and jsonb_typeof(p_sub) = 'object' then
+    if p_sub ? 'new' then
+      select e.id into v_sub from public.ensure_subcontractor(q.organization_id, p_sub -> 'new' ->> 'name', p_sub -> 'new' ->> 'vat',
+                                                               p_sub -> 'new' ->> 'cr', null, q.service_id) e;
+    else
+      v_sub := nullif(p_sub ->> 'id', '')::uuid;
+    end if;
+    perform public.set_quote_subcontractor(q.id, v_sub, case when p_terms is null or jsonb_typeof(p_terms) = 'null' then null else p_terms end);
+  end if;
+  return query select q.id, q.number, r.version;
+end;
+$$;
+revoke all on function public.save_items_quote(uuid, uuid, jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.save_items_quote(uuid, uuid, jsonb, jsonb, jsonb, jsonb) to service_role;

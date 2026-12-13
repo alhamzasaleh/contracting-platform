@@ -55,7 +55,7 @@ export const SAMPLE_ITEMS_EDITOR: ItemsEditorData = {
     { name: "البرمجة والتشغيل", payment_event: null },
     { name: "التسليم", payment_event: "handover" },
   ],
-  sub: { id: "sub1", terms: null },
+  sub: { id: "sub1", terms: null, stopped: false },
   companyVat: false,
 };
 
@@ -115,4 +115,15 @@ export const SAMPLE_ITEMS_ORDER: PortalData = {
     { seq: 1, label: "دفعة مقدمة", percent: 60, amount: Math.round(outcome.total * 60) / 100, due_event: "signing", status: "requested" },
     { seq: 2, label: "الدفعة الأخيرة", percent: 40, amount: Math.round((outcome.total - Math.round(outcome.total * 60) / 100) * 100) / 100, due_event: "handover", status: "pending" },
   ],
+};
+
+/** Accepted before its subcontractor was linked (Q-2026-005): the quote page offers linking him now. */
+export const SAMPLE_ITEMS_ORDER_NO_SUB: QuoteDetail = {
+  ...SAMPLE_ITEMS_QUOTE,
+  quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "accepted" },
+  contract: { number: "C-2026-012", status: "accepted", warranty_months: 12, accepted_at: "2026-12-09T18:40:00Z" },
+  itemsSub: {
+    name: null, terms: null, canPick: true,
+    link: { subs: SAMPLE_ITEMS_EDITOR.subs, stages: SAMPLE_ITEMS_EDITOR.stages, payments: SAMPLE_ITEMS_SELECTION.order.payments.map((p) => ({ percent: p.percent, event: p.event })) },
+  },
 };

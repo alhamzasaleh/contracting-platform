@@ -63,7 +63,7 @@ export function ItemsEditorView({
   /** the subcontractors to pick (the service's own first), the order's stages and the quote's current choice */
   subs?: ItemsSubChoice[];
   stages?: SubStage[];
-  sub?: { id: string | null; terms: SubTerm[] | null } | null;
+  sub?: { id: string | null; terms: SubTerm[] | null; stopped?: boolean } | null;
   /** the company has a VAT number (his VAT is then claimed back, not our cost) */
   companyVat?: boolean;
   onSave?: ItemsSave;
@@ -310,6 +310,7 @@ export function ItemsEditorView({
             issuer={issuer}
             termsUnclear={termsUnclear}
             payments={payments}
+            stopped={!!sub?.stopped}
           />
         ) : null}
 
