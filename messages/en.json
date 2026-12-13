@@ -4989,7 +4989,6 @@
     "svcFlag_unitDiffers": "Its unit differs from the saved item ({unit}), edit it by hand.",
     "svcOtherIssuer": "This quote isn't from {name}, this service's subcontractor.",
     "svcNoSub": "The service has no subcontractor, so his VAT doesn't count as your cost.",
-    "svcReadVat": "The subcontractor adds VAT to his prices: the items are saved before VAT and marked as his VAT added.",
     "readDoneNoName": "We read {n, plural, one {one item} other {# items}} from the quote; review them before saving.",
     "svcFromTo": "from <from></from> to <to></to>",
     "svcFlag_brandDiffers": "Same name but another brand than the saved item ({brand}); make sure it is the same item.",

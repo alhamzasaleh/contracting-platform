@@ -29,6 +29,8 @@ export type ServiceItemsReadResult = {
   rows: PlannedItem[];
   otherIssuer: boolean;
   noSubcontractor: boolean;
+  vatNote: "counted" | "agreement" | null;
+  vatRate: number;
 };
 export type ServiceItemsReadActions = {
   read: (fd: FormData) => Promise<ActionResult<ServiceItemsReadResult>>;
@@ -147,7 +149,8 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
               <>
                 <div className="grid gap-2 text-[13px]" data-testid="svc-read-notes">
                   <p>{doc.draft.supplierName ? t("readDone", { n: rows.length, supplier: iso(doc.draft.supplierName) }) : t("readDoneNoName", { n: rows.length })}</p>
-                  {(doc.draft.chargesVat || doc.draft.vatIncluded) && <p className="text-muted-foreground">{t(doc.draft.chargesVat ? "svcReadVat" : "readVatOut")}</p>}
+                  {doc.vatNote ? <p className="text-muted-foreground">{t(doc.vatNote === "counted" ? "readVatIn" : "readVatAgreement", { n: doc.vatRate })}</p>
+                    : doc.draft.vatIncluded && <p className="text-muted-foreground">{t("readVatOut")}</p>}
                   {doc.draft.totalsDiffer && <Note>{t("readTotalsDiffer")}</Note>}
                   {doc.otherIssuer && subcontractor && <Note>{t("svcOtherIssuer", { name: subcontractor })}</Note>}
                   {doc.noSubcontractor && <Note>{t("svcNoSub")}</Note>}

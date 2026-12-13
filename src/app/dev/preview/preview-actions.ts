@@ -140,6 +140,8 @@ export async function previewReadServiceItems(_fd?: FormData) {
       rows: planItemsRead(lines, SAMPLE_SERVICE_ITEMS),
       otherIssuer: false,
       noSubcontractor: false,
+      vatNote: "counted" as const,
+      vatRate: 15,
     },
   };
 }

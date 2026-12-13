@@ -27,6 +27,10 @@ export type ServiceItemsRead = {
   otherIssuer: boolean;
   /** the service has no subcontractor: his VAT can't count as our cost */
   noSubcontractor: boolean;
+  /** what his VAT does to our cost: counted in pricing (company not registered) | added to his agreement (registered) */
+  vatNote: "counted" | "agreement" | null;
+  /** the configured VAT rate (for the note) */
+  vatRate: number;
   /** his quote adds VAT, but nothing counts it as our cost (company not registered, no VAT number on his record): the costs would be 15 % short */
 };
 
@@ -73,6 +77,8 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
       rows: planItemsRead(lines, items),
       otherIssuer: otherIssuer(draft.supplierName, service.subcontractor?.name ?? null),
       noSubcontractor: !service.subcontractor,
+      vatNote: draft.chargesVat ? (session.organization.vat_number ? "agreement" : "counted") : null,
+      vatRate: vat,
     },
   };
 }
