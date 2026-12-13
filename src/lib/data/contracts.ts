@@ -1,4 +1,5 @@
 import { autoConfirmStages } from "@/lib/background";
+import { pricedBeforeVat } from "@/lib/quotes/before-vat";
 import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import { loadTransferProofs } from "@/lib/data/transfers";
 import type { TransferProofItem } from "@/lib/transfers";
@@ -133,6 +134,8 @@ export async function loadContractDraft(session: SessionContext, by: { quoteNumb
 }
 
 export type ContractDetail = {
+  /** made from a version priced without VAT before the company registered: cancel, new version, new contract */
+  beforeVat?: boolean;
   contract: {
     id: string; number: string; status: ContractStatus; service: QuoteService; project_type: "full" | "labour" | "supply";
     start_date: string; duration_days: number; warranty_months: number; total: number; notes: string | null; created_at: string;
@@ -272,7 +275,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   // everything below depends only on the contract row: one parallel round (chained where one query needs another's answer)
   // Promise.resolve: a query builder runs again on every .then(); a real promise runs it once and can be shared
-  const verP = Promise.resolve(supabase.from("quote_versions").select("version, created_at, client_view, notes, selection").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle());
+  const verP = Promise.resolve(supabase.from("quote_versions").select("version, created_at, client_view, notes, selection, vat_percent").eq("quote_id", c.quote_id).eq("version", c.quote_version).maybeSingle());
   const addendaP = Promise.resolve(supabase.from("addenda").select("id, number, title, description, amount, vat, total, extra_days, status, payment_status, accepted_at, accepted_name, created_at, paid_amount").eq("contract_id", c.id).order("created_at"));
   const [
     { data: client }, { data: q }, { data: ver }, { data: payments }, { data: links },
@@ -409,6 +412,8 @@ export async function loadContract(session: SessionContext, number: string): Pro
     measurements: { sheets: measureSheets, ...measurementTotals(measureSheets) },
     creditNotes: (creditNotes ?? []).map((x) => ({ number: x.number, label: x.description, amount: Number(x.total), paid_on: x.issue_date })),
     vatPercent: effectiveVatPercent(session.organization.vat_number, Number(settings?.vat_percent ?? 15)),
+    // priced without VAT before the company registered: the client can't sign it (owner, Dec 2026)
+    beforeVat: (c.status === "draft" || c.status === "sent") && pricedBeforeVat(session.organization.vat_since, ver),
   };
 }
 

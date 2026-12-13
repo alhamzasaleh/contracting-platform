@@ -23,7 +23,9 @@ import { publicEnv } from "@/env";
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-function fail(error: { code?: string } | null, what: string): ActionResult<never> {
+function fail(error: { code?: string; message?: string } | null, what: string): ActionResult<never> {
+  // priced without VAT before the company registered (owner, Dec 2026): a new version first
+  if (error?.code === "22023" && /priced before VAT/.test(error.message ?? "")) return { ok: false, error: "quoteBeforeVat" };
   console.error(`[contracts] ${what} failed`, { code: error?.code });
   return { ok: false, error: error?.code === "42501" ? "noAccess" : error?.code === "23505" ? "contractExists" : "error" };
 }

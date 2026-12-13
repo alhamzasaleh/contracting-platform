@@ -300,6 +300,12 @@ export function QuoteView({
 
   return (
     <div className="grid gap-6">
+      {detail.beforeVat && (
+        <section className="grid gap-1 rounded-3xl border border-warning/50 bg-warning-soft/60 p-5" data-testid="quote-before-vat">
+          <p className="text-[16px] font-bold">{t("beforeVatTitle")}</p>
+          <p className="text-[14px]">{detail.contract ? t("beforeVatContract") : t("beforeVatBody")}</p>
+        </section>
+      )}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
         <div className="grid gap-1">
           <p className="flex flex-wrap items-center gap-2">
@@ -326,6 +332,7 @@ export function QuoteView({
           ) : (
             detail.canManage &&
             !items &&
+            !detail.beforeVat &&
             quote.status === "issued" && (
               <Button asChild size="sm" variant={detail.clientDecision?.decision === "accepted" ? "primary" : "secondary"}>
                 <Link href={`${base}/contracts/new?quote=${quote.number}`}>
@@ -334,7 +341,7 @@ export function QuoteView({
               </Button>
             )
           )}
-          {detail.canManage && quote.status !== "accepted" && !detail.contract && detail.clientDecision?.decision !== "accepted" && (
+          {detail.canManage && quote.status !== "accepted" && !detail.contract && (detail.clientDecision?.decision !== "accepted" || detail.beforeVat) && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`${base}/quotations/${quote.number}/edit`}>
                 <Pencil /> {t("editNewVersion")}

@@ -199,13 +199,15 @@ export function portalLinkState(status: string, warrantyEnd: string | null, toda
  * a locked contract, the 100 % rule, an unissued quote, or any other invalid schedule.
  * null = not a schedule problem (the caller's generic handling decides).
  */
-export function scheduleSaveError(error: { code?: string; message?: string } | null | undefined): "contractLocked" | "paymentsSum" | "quoteNotIssued" | "needsApproval" | "scheduleInvalid" | "scheduleStage" | "scheduleSigningFirst" | null {
+export function scheduleSaveError(error: { code?: string; message?: string } | null | undefined): "contractLocked" | "paymentsSum" | "quoteNotIssued" | "quoteBeforeVat" | "needsApproval" | "scheduleInvalid" | "scheduleStage" | "scheduleSigningFirst" | null {
   if (!error) return null;
   const m = error.message ?? "";
   if (/contract is locked/.test(m)) return "contractLocked";
   if (/must total 100/.test(m)) return "paymentsSum";
   // the quote itself (create_contract, check_contract_quote)
   if (/quote not issued|needs an issued quote/.test(m)) return "quoteNotIssued";
+  // priced without VAT before the company registered: a new version first (owner, Dec 2026)
+  if (/priced before VAT/.test(m)) return "quoteBeforeVat";
   if (/waiting for the owner/.test(m)) return "needsApproval";
   if (/signing first/.test(m)) return "scheduleSigningFirst";
   if (/unknown stage|stages out of order/.test(m)) return "scheduleStage";

@@ -1,4 +1,5 @@
 import { roomFromRow } from "@/lib/survey/shape";
+import { pricedBeforeVat } from "@/lib/quotes/before-vat";
 import "server-only";
 import { projectLabel } from "@/lib/project-label";
 import { loadShareLink, type ShareLinkState } from "./share-link";
@@ -213,6 +214,8 @@ export type QuoteDetail = {
   clientDecision?: { decision: QuoteDecision; at: string; name: string | null; note: string | null; version: number | null; ip: string | null } | null;
   /** the quote's client-page link (issued from the quote; then it follows the contract made from it) */
   link?: { active: boolean; expires_at: string | null; open_count: number; last_opened_at: string | null; first_seen_at?: string | null; onContract: boolean };
+  /** priced without VAT before the company registered: a new version before issuing / a contract */
+  beforeVat?: boolean;
   /** the live view-only link given to someone else (before a contract) */
   shareLink?: ShareLinkState;
   /** the owner may delete it (public.delete_quote); anyContract = a contract of any status, cancelled included */
@@ -230,12 +233,19 @@ export async function loadQuote(session: SessionContext, number: string): Promis
   const [{ data: client }, { data: survey }, { data: versions }, { data: approvals }, { data: contract }, { data: links }, allContracts] = await Promise.all([
     supabase.from("clients").select("number, name, phone, city").eq("id", q.client_id).maybeSingle(),
     q.survey_id ? supabase.from("surveys").select("number, latitude, site_city, site_district").eq("id", q.survey_id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("quote_versions").select("id, version, total, created_at, client_view, notes, estimated, quantities").eq("quote_id", q.id).order("version", { ascending: false }),
+    supabase.from("quote_versions").select("id, version, total, created_at, client_view, notes, estimated, quantities, vat_percent").eq("quote_id", q.id).order("version", { ascending: false }),
     supabase.from("approvals").select("id, kind, status, details, decided_at, decision_note").eq("entity", "quote").eq("entity_id", q.id).order("created_at", { ascending: false }),
-    supabase.from("contracts").select("number, status, warranty_months, accepted_at").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle(),
+    supabase.from("contracts").select("number, status, warranty_months, accepted_at, quote_version").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle(),
     supabase.from("client_portal_links").select("contract_id, expires_at, revoked_at, open_count, last_opened_at, first_seen_at").eq("quote_id", q.id).eq("single", false).order("created_at", { ascending: false }),
     owner ? rows(supabase.from("contracts").select("id").eq("quote_id", q.id).limit(1)) : Promise.resolve([] as { id: string }[]),
   ]);
+  // priced without VAT before the company registered (owner, Dec 2026): the offered versions, or the
+  // unsigned contract's — a new version first
+  const vatSince = session.organization.vat_since ?? null;
+  const versionOf = (n: number | null | undefined) => (versions ?? []).find((v) => v.version === n) ?? null;
+  const offered = contract ? [contract.quote_version] : q.options?.length ? q.options.map((o) => o.version) : [q.current_version];
+  const beforeVat = (!contract || contract.status === "draft" || contract.status === "sent") && !["rejected", "cancelled", "expired"].includes(q.status)
+    && offered.some((v) => pricedBeforeVat(vatSince, versionOf(v)));
   const activeLink = (links ?? []).find((l) => !l.revoked_at && new Date(l.expires_at) > new Date());
   const cur = (versions ?? []).find((v) => v.version === q.current_version) ?? null;
   let internal: QuoteDetail["internal"] = null;
@@ -279,6 +289,7 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     link: { active: !!activeLink, expires_at: activeLink?.expires_at ?? null, open_count: activeLink?.open_count ?? 0, last_opened_at: activeLink?.last_opened_at ?? null, first_seen_at: activeLink?.first_seen_at ?? null, onContract: !!activeLink?.contract_id },
     canDelete: owner,
     ...(owner ? { anyContract: allContracts.length > 0 } : {}),
+    beforeVat,
   };
 }
 

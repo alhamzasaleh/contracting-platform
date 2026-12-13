@@ -169,6 +169,7 @@ export function useNotificationText() {
         return t("quote_accepted", { number, name: s("name") });
       case "quote_opened":
       case "contract_opened":
+      case "quote_needs_vat":
         return t(n.kind, { number, name: s("name") });
       case "quote_changes_requested":
         return t("quote_changes_requested", { number, note: s("note") });

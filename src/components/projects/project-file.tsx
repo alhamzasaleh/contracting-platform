@@ -58,6 +58,7 @@ export function ProjectFile({
   const tp = useTranslations("pricing");
   const tpr = useTranslations("projects");
   const tm = useTranslations("maintenance");
+  const tq = useTranslations("quotes");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const d = contract?.detail;
@@ -333,6 +334,13 @@ export function ProjectFile({
           </dl>
         )}
       </section>
+
+      {d?.beforeVat && (
+        <section className="grid gap-1 rounded-3xl border border-warning/50 bg-warning-soft/60 p-5" data-testid="file-before-vat">
+          <p className="text-[16px] font-bold">{tq("beforeVatTitle")}</p>
+          <p className="text-[14px]">{tq("beforeVatContract")}</p>
+        </section>
+      )}
 
       {/* tabs */}
       {tabs.length > 1 && (

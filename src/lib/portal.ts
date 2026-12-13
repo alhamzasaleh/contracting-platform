@@ -35,6 +35,8 @@ export type PortalData = {
   project?: string | null;
   /** a link for someone else (this project only): read only, no other projects */
   shared?: boolean;
+  /** priced without VAT before the company registered: «the offer is being updated», no answer (owner, Dec 2026) */
+  before_vat?: boolean;
   /** every project of his sent to him (two or more → listed first on his link) */
   projects?: ClientPageProject[];
   /** kind measurement = «تسوية الأمتار» (0 %); adjust = what measurement sheets took off this payment (≤ 0) */
@@ -76,6 +78,8 @@ export type PortalQuoteData = {
   project?: string | null;
   /** a link for someone else (this project only): read only, no other projects */
   shared?: boolean;
+  /** priced without VAT before the company registered: «the offer is being updated», no answer (owner, Dec 2026) */
+  before_vat?: boolean;
   /** every project of his sent to him (two or more → listed first on his link) */
   projects?: ClientPageProject[];
   org: PortalData["org"];

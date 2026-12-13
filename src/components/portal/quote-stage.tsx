@@ -20,7 +20,7 @@ import type { PortalQuoteData } from "@/lib/portal";
 import { acceptInput, quoteStageState } from "@/lib/portal-flow";
 import { IdNumberField, idNumberReady } from "@/components/portal/id-number-field";
 import { idDigits } from "@/lib/validation/national-id";
-import { Kpi, OptionsPicker, PortalHero, PortalTimeline } from "./portal-view";
+import { BeforeVatCard, Kpi, OptionsPicker, PortalHero, PortalTimeline } from "./portal-view";
 
 type Act = (i: Record<string, unknown>) => Promise<ActionResult>;
 
@@ -66,14 +66,17 @@ export function QuoteStageView({
   const current = st.state === "accepted" || st.state === "contract_draft" ? 1 : 0;
 
   const itemsName = useItemsServiceName();
-  const readOnly = !!data.shared;
+  // priced without VAT before the company registered: nothing to answer until the new version
+  const updating = !!data.before_vat;
+  const readOnly = !!data.shared || updating;
   const tr = useTranslations("portal");
   return (
     <div className="min-h-dvh bg-background">
       <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: (isItemsView(view) ? itemsName(view) : tp(`kind_${q.service}`)) })} number={q.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
         <PortalTimeline current={current} items={q.service === "items"} warranty={hasWarranty(itemsWarranty(view) ?? q.warranty_months)} />
-        {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
+        {data.shared && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
+        {updating && <BeforeVatCard />}
 
 
         {view && (
@@ -86,7 +89,7 @@ export function QuoteStageView({
 
         <StatusCard data={data} state={st.state} optionLabel={decided?.label ?? null} />
 
-        {view && options.length > 0 && (st.canAccept || decided) && (
+        {view && options.length > 0 && ((st.canAccept && !updating) || decided) && (
           <OptionsPicker options={options} chosen={st.canAccept ? chosen : (decided?.version ?? null)} onChoose={(v) => st.canAccept && setChosen(v)} />
         )}
 
@@ -250,6 +253,7 @@ function Answer({
       : e === "alreadyDecided" ? t("errAlreadyDecided")
       : e === "quoteNotOpen" ? t("errQuoteNotOpen")
       : e === "idRequired" ? t("errIdRequired")
+      : e === "quoteBeforeVat" ? t("errBeforeVat")
       : e === "invalid" ? t("errInvalid")
       : t("errGeneric"));
 
