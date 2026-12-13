@@ -1218,6 +1218,7 @@ export type Database = {
       payments_waiting: { Args: { p_org: string; p_contract?: string | null }; Returns: { payment_id: string; waits_for: number }[] };
       payments_late_from: { Args: { p_org: string; p_contract?: string | null }; Returns: { payment_id: string; late_from: string | null }[] };
       service_stage_names: { Args: { p_org: string; p_service: string }; Returns: { name: string; event: string | null }[] };
+      apply_service_items: { Args: { p_service: string; p_seen: number; p_ops: Json }; Returns: { added: number; updated: number } };
       create_contract: {
         Args: { p_quote: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };
         Returns: { id: string; number: string };

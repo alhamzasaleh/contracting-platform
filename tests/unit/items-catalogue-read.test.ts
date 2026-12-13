@@ -134,3 +134,30 @@ describe("another maker's item of the same name (review)", () => {
     expect(matchItems([{ name: "كاميرا 4MP", model: "IPC-HFW1430" }], [hik])).toEqual([null]);
   });
 });
+
+describe("Munira's cases", () => {
+  it("a building material in a devices quote is never ticked by itself", () => {
+    const [p] = planItemsRead([line({ name: "لوح جبس 12.5", cost: 22, material: true })], saved);
+    expect(p.flags).toEqual(["material"]);
+    expect(p.auto).toBe(false);
+    expect(tickable(p, 22)).toBe(true);
+  });
+  it("matched by name with another maker: said, never ticked by itself", () => {
+    const [p] = planItemsRead([line({ name: "كاميرا داخلية 4MP", brand: "Dahua", cost: 150 })], saved);
+    expect(p.item?.id).toBe("cam");
+    expect(p.flags).toEqual(["brandDiffers"]);
+    expect(p.auto).toBe(false);
+    // the same maker written otherwise is no difference
+    expect(planItemsRead([line({ name: "كاميرا داخلية 4MP", brand: "HIKVISION Digital", cost: 150 })], saved)[0].flags).toEqual([]);
+  });
+});
+
+describe("VAT added below his prices", () => {
+  it("vatAdded when the document adds VAT and the prices are before it", async () => {
+    const { cleanItemsQuote } = await import("@/lib/items/read");
+    const w = { is_quote: true, supplier_name: "", quote_date: "", prices_include_vat: "no" as const, subtotal: 100, vat_amount: 15, total: 115,
+      lines: [{ name: "كاميرا", model: "", brand: "", unit: "pcs" as const, qty: 1, unit_price: 100, amount: 100, unclear: false, material: false }] };
+    expect(cleanItemsQuote(w, 15, false)).toMatchObject({ vatAdded: true, vatRemoved: false });
+    expect(cleanItemsQuote({ ...w, vat_amount: -1 }, 15, false)).toMatchObject({ vatAdded: false });
+  });
+});

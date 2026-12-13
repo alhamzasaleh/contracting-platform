@@ -14,6 +14,7 @@ import { ITEM_UNITS } from "@/lib/items";
 import { itemUpdate, otherIssuer, planItemsRead, type PlannedItem } from "@/lib/items/catalogue-read";
 import { cleanItemsQuote, type ItemsQuoteDraft } from "@/lib/items/read";
 import { rateLimit } from "@/lib/rate-limit";
+import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { optionalText } from "@/lib/validation/numbers";
 
@@ -26,6 +27,8 @@ export type ServiceItemsRead = {
   otherIssuer: boolean;
   /** the service has no subcontractor: his VAT can't count as our cost */
   noSubcontractor: boolean;
+  /** his quote adds VAT, but nothing counts it as our cost (company not registered, no VAT number on his record): the costs would be 15 % short */
+  vatNotCounted: boolean;
 };
 
 function fileType(bytes: Uint8Array): ItemsQuoteMedia | null {
@@ -59,7 +62,8 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
   if (!r.ok) return { ok: false, error: r.error };
   const { data: settings } = await supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId).maybeSingle();
   const vat = n(settings?.vat_percent ?? 15);
-  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVatFor(session, service, vat) > 0);
+  const costVat = costVatFor(session, service, vat);
+  const draft = cleanItemsQuote(r.read, vat, !!session.organization.vat_number || costVat > 0);
   if (!draft) return { ok: false, error: "notAQuote" };
   const items = await loadServiceItems(supabase, service.id);
   const { lines, ...rest } = draft;
@@ -70,6 +74,7 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
       rows: planItemsRead(lines, items),
       otherIssuer: otherIssuer(draft.supplierName, service.subcontractor?.name ?? null),
       noSubcontractor: !service.subcontractor,
+      vatNotCounted: draft.vatAdded && !session.organization.vat_number && costVat === 0,
     },
   };
 }
@@ -95,36 +100,27 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
   const orgId = session.organization.id;
   const service = await loadItemsService(supabase, orgId, { id: parsed.data.service_id }, { paused: true });
   if (!service) return { ok: false, error: "invalid" };
-  const items = await loadServiceItems(supabase, service.id);
   const lines = parsed.data.lines.map((l) => ({ itemId: null, name: l.name, model: l.model ?? null, brand: l.brand ?? null, unit: l.unit, qty: 1, cost: Math.round(l.cost * 100) / 100, unclear: false }));
-  // matched again here: the browser's choice of item is never trusted
-  const plan = planItemsRead(lines, items);
-  if (plan.some((p) => p.flags.includes("twice"))) return { ok: false, error: "itemsTwice" };
-  if (plan.some((p) => p.flags.includes("ambiguous"))) return { ok: false, error: "itemsAmbiguous" };
-  if (plan.some((p) => p.flags.includes("unitDiffers"))) return { ok: false, error: "itemsUnitDiffers" };
-  const last = await supabase.from("service_items").select("sort_order").eq("service_id", service.id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
-  if (last.error) return fail(last.error);
-  let order = last.data?.sort_order ?? 0;
-  let added = 0;
-  let updated = 0;
-  for (const p of plan) {
-    if (p.action === "same") continue;
-    if (p.item) {
-      const { error } = await supabase.from("service_items").update(itemUpdate(p.item, p.line)).eq("id", p.item.id).eq("organization_id", orgId).eq("service_id", service.id);
-      if (error) return fail(error);
-      updated++;
-    } else {
-      order += 1;
-      const { error } = await supabase.from("service_items").insert({
-        organization_id: orgId, service_id: service.id, name: p.line.name, model: p.line.model, brand: p.line.brand,
-        unit: p.line.unit, cost: p.line.cost, is_active: true, sort_order: order,
-      });
-      if (error) return fail(error);
-      added++;
-    }
+  // planned here (the browser's choice of item is never trusted), written in one locked transaction;
+  // if the items changed meanwhile (another save at the same moment) it plans once more
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const items = await loadServiceItems(supabase, service.id);
+    const plan = planItemsRead(lines, items);
+    if (plan.some((p) => p.flags.includes("twice"))) return { ok: false, error: "itemsTwice" };
+    if (plan.some((p) => p.flags.includes("ambiguous"))) return { ok: false, error: "itemsAmbiguous" };
+    if (plan.some((p) => p.flags.includes("unitDiffers"))) return { ok: false, error: "itemsUnitDiffers" };
+    const ops = plan.flatMap((p): Record<string, unknown>[] =>
+      p.action === "same" ? [] : p.item
+        ? [{ id: p.item.id, ...itemUpdate(p.item, p.line) }]
+        : [{ name: p.line.name, model: p.line.model, brand: p.line.brand, unit: p.line.unit, cost: p.line.cost }],
+    );
+    const { data, error } = await supabase.rpc("apply_service_items", { p_service: service.id, p_seen: items.length, p_ops: ops as unknown as Json });
+    if (error?.code === "40001" && attempt === 0) continue;
+    if (error) return fail(error);
+    revalidatePath("/catalogue", "layout");
+    return { ok: true, data: { added: data?.added ?? 0, updated: data?.updated ?? 0 } };
   }
-  revalidatePath("/catalogue", "layout");
-  return { ok: true, data: { added, updated } };
+  return { ok: false, error: "error" };
 }
 
 function fail(error: { code?: string; message: string }): ActionResult<never> {

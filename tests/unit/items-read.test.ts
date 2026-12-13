@@ -11,11 +11,11 @@ const READ: ItemsQuoteWire = {
   vat_amount: 832.5,
   total: 6382.5,
   lines: [
-    { name: "جهاز تسجيل شبكي 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", qty: 1, unit_price: 650, amount: 650, unclear: false },
-    { name: "كاميرا شبكية 8 ميجا ملونة", model: "DS-2CD2087G2", brand: "Hikvision", unit: "pcs", qty: 6, unit_price: 575, amount: 3450, unclear: false },
-    { name: "هارد ديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD", unit: "pcs", qty: 1, unit_price: 450, amount: 450, unclear: false },
-    { name: "كابينة جدارية 9U", model: "", brand: "", unit: "pcs", qty: 1, unit_price: 550, amount: 550, unclear: false },
-    { name: "أعمال التركيب والبرمجة", model: "", brand: "", unit: "lump", qty: 1, unit_price: 450, amount: 450, unclear: false },
+    { name: "جهاز تسجيل شبكي 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", qty: 1, unit_price: 650, amount: 650, unclear: false, material: false },
+    { name: "كاميرا شبكية 8 ميجا ملونة", model: "DS-2CD2087G2", brand: "Hikvision", unit: "pcs", qty: 6, unit_price: 575, amount: 3450, unclear: false, material: false },
+    { name: "هارد ديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD", unit: "pcs", qty: 1, unit_price: 450, amount: 450, unclear: false, material: false },
+    { name: "كابينة جدارية 9U", model: "", brand: "", unit: "pcs", qty: 1, unit_price: 550, amount: 550, unclear: false, material: false },
+    { name: "أعمال التركيب والبرمجة", model: "", brand: "", unit: "lump", qty: 1, unit_price: 450, amount: 450, unclear: false, material: false },
   ],
 };
 
@@ -80,7 +80,7 @@ describe("VAT said as it was done (review)", () => {
   it("vatRemoved only when the VAT was taken out", async () => {
     const { cleanItemsQuote } = await import("@/lib/items/read");
     const w = { is_quote: true, supplier_name: "", quote_date: "", prices_include_vat: "yes" as const, subtotal: -1, vat_amount: -1, total: -1,
-      lines: [{ name: "كاميرا", model: "", brand: "", unit: "pcs" as const, qty: 1, unit_price: 115, amount: 115, unclear: false }] };
+      lines: [{ name: "كاميرا", model: "", brand: "", unit: "pcs" as const, qty: 1, unit_price: 115, amount: 115, unclear: false, material: false }] };
     expect(cleanItemsQuote(w, 15, true)).toMatchObject({ vatIncluded: true, vatRemoved: true, lines: [{ cost: 100 }] });
     expect(cleanItemsQuote(w, 15, false)).toMatchObject({ vatIncluded: true, vatRemoved: false, lines: [{ cost: 115 }] });
   });

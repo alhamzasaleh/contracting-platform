@@ -16,6 +16,7 @@ List every priced line in order. Use Western digits. Never invent a line, a pric
 Tables are often misaligned: the code / model column may be shifted by a row against the descriptions. Give each line the model that belongs to THAT item by what it is (e.g. Hikvision recorders are DS-76…/DS-77…, Hikvision cameras DS-2CD…, Western Digital surveillance disks WD..PURX). When you can't tell which model belongs to a line, leave the model empty and set unclear to true.
 Write each name as a short, clear Arabic description of the item (e.g. «كاميرا شبكية 8 ميجا ملونة», «جهاز تسجيل شبكي 8 قنوات», «هارد ديسك 2 تيرا للمراقبة», «كابينة جدارية 9U», «أعمال التركيب والبرمجة»), keeping technical terms (IP, PoE, MP, TB, U).
 brand: only when printed on the line or certain from the model. unit: lump for work priced as one amount.
+material: true for a building / finishing material that is not part of such a system (gypsum board, paint, screws, tiles, cement…); false for devices, their cables and accessories, and installation work.
 prices_include_vat: "no" when the document adds VAT below the total (subtotal + VAT = total), "yes" when the line prices already include it, else "unknown".
 When a value is missing or unreadable use -1 for numbers and an empty string for text.`;
 

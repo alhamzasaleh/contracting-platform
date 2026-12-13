@@ -19,7 +19,11 @@ export type ItemsReadFlag =
   /** two saved items have that model / name */
   | "ambiguous"
   /** the saved item is counted in another unit */
-  | "unitDiffers";
+  | "unitDiffers"
+  /** matched by name, but the line names another maker than the saved item's */
+  | "brandDiffers"
+  /** a building material (gypsum, paint…), not a device of this service */
+  | "material";
 
 export type PlannedItem = {
   line: ReadItem;
@@ -71,10 +75,19 @@ export function planItemsRead(lines: ReadItem[], items: CatalogueItem[]): Planne
     if (c.length > 1) flags.push("ambiguous");
     if ((count.get(twinKey({ item, line })) ?? 0) > 1) flags.push("twice");
     if (item && item.unit !== line.unit) flags.push("unitDiffers");
+    if (item && itemKey(line.brand) && itemKey(item.brand) && !sameMaker(line.brand, item.brand)) flags.push("brandDiffers");
+    if (line.material) flags.push("material");
     const action: PlannedItem["action"] = !item ? "new" : Math.abs(item.cost - line.cost) < 0.005 ? "same" : "update";
     const changePercent = item && action === "update" && item.cost > 0 ? Math.round(((line.cost - item.cost) / item.cost) * 1000) / 10 : null;
     return { line, item, action, flags, auto: flags.length === 0 && action !== "same", changePercent };
   });
+}
+
+/** the same maker, however it is written (Hikvision / HIKVISION / Hikvision Digital) */
+function sameMaker(a: string | null, b: string | null): boolean {
+  const x = itemKey(a);
+  const y = itemKey(b);
+  return x === y || x.includes(y) || y.includes(x);
 }
 
 /** what saving a ticked line writes: the cost always; model / brand only where the saved item has none; the name stays the owner's */

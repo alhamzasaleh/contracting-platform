@@ -136,10 +136,11 @@ export async function previewReadServiceItems(_fd?: FormData) {
   return {
     ok: true as const,
     data: {
-      draft: { supplierName: "مؤسسة عدسة رؤيا الأمنية", date: "2026-12-10", vatIncluded: true, vatRemoved: true, totalsDiffer: false, printedSubtotal: null },
+      draft: { supplierName: "مؤسسة عدسة رؤيا الأمنية", date: "2026-12-10", vatIncluded: true, vatRemoved: true, vatAdded: false, totalsDiffer: false, printedSubtotal: null },
       rows: planItemsRead(lines, SAMPLE_SERVICE_ITEMS),
       otherIssuer: false,
       noSubcontractor: false,
+      vatNotCounted: false,
     },
   };
 }

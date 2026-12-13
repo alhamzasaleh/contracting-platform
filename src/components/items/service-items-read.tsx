@@ -27,6 +27,7 @@ export type ServiceItemsReadResult = {
   rows: PlannedItem[];
   otherIssuer: boolean;
   noSubcontractor: boolean;
+  vatNotCounted: boolean;
 };
 export type ServiceItemsReadActions = {
   read: (fd: FormData) => Promise<ActionResult<ServiceItemsReadResult>>;
@@ -77,7 +78,10 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
     const x = toNumber(r.cost);
     return typeof x === "number" ? x : 0;
   };
-  const canTick = (r: Row) => tickable(r, costOf(r)) && (r.item ? true : r.name.trim().length >= 2);
+  // the cost typed now decides: back to the saved one = nothing to do; the % follows it
+  const actionOf = (r: Row): Row["action"] => (!r.item ? "new" : Math.abs(r.item.cost - costOf(r)) < 0.005 ? "same" : "update");
+  const percentOf = (r: Row) => (r.item && r.item.cost > 0 && actionOf(r) === "update" ? Math.round(((costOf(r) - r.item.cost) / r.item.cost) * 1000) / 10 : null);
+  const canTick = (r: Row) => tickable({ flags: r.flags, action: actionOf(r) }, costOf(r)) && (r.item ? true : r.name.trim().length >= 2);
   const set = (key: number, patch: Partial<Row>) =>
     setRows((rs) => {
       const me = rs.find((r) => r.key === key)!;
@@ -140,10 +144,11 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                   {doc.draft.totalsDiffer && <Note>{t("readTotalsDiffer")}</Note>}
                   {doc.otherIssuer && subcontractor && <Note>{t("svcOtherIssuer", { name: subcontractor })}</Note>}
                   {doc.noSubcontractor && <Note>{t("svcNoSub")}</Note>}
+                  {doc.vatNotCounted && <Note>{t(doc.noSubcontractor ? "svcVatNoSub" : "svcVatNoNumber")}</Note>}
                 </div>
                 <ul className="grid gap-2" data-testid="svc-read-rows">
                   {rows.map((r) => (
-                    <li key={r.key} className="grid gap-2 rounded-xl border border-border p-3 text-[13px]" data-testid="svc-read-row" data-action={r.action}>
+                    <li key={r.key} className="grid gap-2 rounded-xl border border-border p-3 text-[13px]" data-testid="svc-read-row" data-action={actionOf(r)}>
                       <div className="flex items-start gap-3">
                         <input
                           type="checkbox"
@@ -163,11 +168,11 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                           )}
                           {(r.line.model || r.line.brand) && <p className="font-latin text-[11px] text-muted-foreground" dir="ltr">{[r.line.brand, r.line.model].filter(Boolean).join(" · ")}</p>}
                           <div className="flex flex-wrap items-center gap-2">
-                            <Badge tone={r.action === "new" ? "info" : r.action === "update" ? "warning" : "neutral"}>{t(`svcAction_${r.action}`)}</Badge>
-                            {r.item && r.action !== "new" && (
+                            <Badge tone={actionOf(r) === "new" ? "info" : actionOf(r) === "update" ? "warning" : "neutral"}>{t(`svcAction_${actionOf(r)}`)}</Badge>
+                            {r.item && (
                               <span className="text-muted-foreground" data-testid="svc-before-after">
                                 {t.rich("svcFromTo", { from: () => money(r.item!.cost), to: () => money(costOf(r)) })}
-                                {r.changePercent != null && ` (${fmt.signedNumber(r.changePercent, 1)}%)`}
+                                {percentOf(r) != null && ` (${fmt.signedNumber(percentOf(r)!, 1)}%)`}
                               </span>
                             )}
                             <span className="text-muted-foreground">/ {unitText(r.line.unit)}</span>
@@ -179,7 +184,7 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                       </div>
                       {r.flags.map((f) => (
                         <p key={f} className={`ps-8 text-[12px] ${f === "unclear" ? "text-muted-foreground" : "text-warning"}`} data-testid={`svc-flag-${f}`}>
-                          {t(`svcFlag_${f}`, { unit: r.item ? unitText(r.item.unit) : "" })}
+                          {t(`svcFlag_${f}`, { unit: r.item ? unitText(r.item.unit) : "", brand: r.item?.brand ?? "" })}
                         </p>
                       ))}
                     </li>

@@ -26,13 +26,15 @@ export const itemsQuoteWire = z.object({
         unit_price: z.number().describe("price per unit as printed; -1 if unreadable"),
         amount: z.number().describe("line amount as printed; -1 if unreadable"),
         unclear: z.boolean().describe("true when any value of this line was hard to read or uncertain"),
+        material: z.boolean().describe("true when the line is a building / finishing material (gypsum board, paint, screws, tiles…) rather than a device, cable or installation work"),
       }),
     )
     .describe("every priced line, in order; never a total or a note"),
 });
 export type ItemsQuoteWire = z.infer<typeof itemsQuoteWire>;
 
-export type ReadItem = ItemLine & { unclear: boolean };
+/** `material`: a building material in a devices quote (gypsum, paint…) — never ticked by itself as a service item */
+export type ReadItem = ItemLine & { unclear: boolean; material?: boolean };
 export type ItemsQuoteDraft = {
   supplierName: string | null;
   date: string | null;
@@ -40,6 +42,8 @@ export type ItemsQuoteDraft = {
   vatIncluded: boolean;
   /** …and it was taken out (only when something adds it back — `stripVat`) */
   vatRemoved: boolean;
+  /** the prices are before VAT and the document adds VAT below them */
+  vatAdded: boolean;
   /** Σ lines ≠ the printed subtotal (± 1 SAR) */
   totalsDiffer: boolean;
   printedSubtotal: number | null;
@@ -88,6 +92,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = t
       qty,
       cost,
       unclear,
+      ...(l.material ? { material: true } : {}),
     });
   }
   const sum = r2(lines.reduce((s, l) => s + l.qty * l.cost, 0));
@@ -98,6 +103,7 @@ export function cleanItemsQuote(w: ItemsQuoteWire, vatPercent = 15, stripVat = t
     date,
     vatIncluded,
     vatRemoved: vatIncluded && stripVat,
+    vatAdded: !vatIncluded && w.vat_amount > 0,
     totalsDiffer: printed != null && !vatIncluded && Math.abs(printed - sum) > 1,
     printedSubtotal: printed,
     lines,

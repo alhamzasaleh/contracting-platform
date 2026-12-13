@@ -4957,7 +4957,7 @@
     "svcAction_update": "New cost",
     "svcAction_same": "Same cost",
     "svcFlag_noCost": "No price read, type the cost.",
-    "svcFlag_lumpQty": "A lump sum with a quantity other than 1, check it.",
+    "svcFlag_lumpQty": "A lump sum with a quantity other than 1. Add it by hand at its full value.",
     "svcFlag_unclear": "Not read clearly, check it.",
     "svcFlag_twice": "The same item appears twice, pick one line.",
     "svcFlag_ambiguous": "Two saved items share this name or model, edit it by hand.",
@@ -4966,7 +4966,11 @@
     "svcNoSub": "The service has no subcontractor, so his VAT doesn't count as your cost.",
     "readVatKept": "The prices include VAT and it stays in the cost, as you don't claim it back.",
     "readDoneNoName": "We read {n} items from the quote; review them before saving.",
-    "svcFromTo": "from <from></from> to <to></to>"
+    "svcFromTo": "from <from></from> to <to></to>",
+    "svcVatNoNumber": "The quote adds VAT and the subcontractor's record has no VAT number, so the costs would be saved before VAT though you pay it. Add his VAT number to his record first, or type the costs with VAT.",
+    "svcVatNoSub": "The quote adds VAT and the service has no subcontractor, so the costs would be saved before VAT though you pay it. Link the service to its subcontractor first, or type the costs with VAT.",
+    "svcFlag_brandDiffers": "Same name but another brand than the saved item ({brand}); make sure it is the same item.",
+    "svcFlag_material": "This is a building material, not an item of this service. Don't save it here unless it is one."
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",
