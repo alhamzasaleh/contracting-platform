@@ -2639,7 +2639,8 @@
     "handedOn": "Handed over",
     "errBeforeVat": "The offer is being updated. It will open on this same link as soon as it is ready",
     "beforeVatTitle": "The offer is being updated",
-    "beforeVatBody": "We have registered for VAT and are updating your offer to include it. It will open on this same link as soon as it is ready."
+    "beforeVatBody": "We have registered for VAT and are updating your offer to include it. It will open on this same link as soon as it is ready.",
+    "addendumBeforeVat": "This addendum is being updated"
   },
   "schedule": {
     "view": "View",
@@ -3579,7 +3580,8 @@
     "wa_kind_reaction": "a reaction",
     "wa_kind_unsupported": "a message",
     "k_quote_needs_vat": "Quotes needing a version with VAT",
-    "quote_needs_vat": "{number} for {name} was priced without VAT before the registration; open it to review"
+    "quote_needs_vat": "{number} for {name} was priced without VAT before the registration; open it to review",
+    "quote_needs_vat_opened": "{name} opened {number} and sees «being updated»: it was priced without VAT before the registration"
   },
   "qoyod": {
     "title": "Qoyod accounting",

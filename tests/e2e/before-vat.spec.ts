@@ -34,3 +34,12 @@ test("staff: a contract sent before the registration offers no send, link or Wha
   await expect(card.getByRole("button", { name: /^(رابط جديد \(يلغي القديم\)|إرسال العقد للعميل)$/ })).toHaveCount(0);
   await expect(card.getByRole("link", { name: /إرسال بالواتساب|أرسل من واتسابي/ })).toHaveCount(0);
 });
+
+test("the client page of a contract sent before the registration: being updated, nothing to sign, no old text", async ({ page }) => {
+  await page.goto("/dev/preview/portal");
+  await expect(page.locator("#accept")).toHaveCount(1);
+  await page.goto("/dev/preview/portal/contract-before-vat");
+  await expect(page.getByTestId("portal-before-vat")).toContainText("العرض قيد التحديث");
+  await expect(page.locator("#accept")).toHaveCount(0);
+  await expect(page.getByText("تحميل العقد PDF")).toHaveCount(0);
+});

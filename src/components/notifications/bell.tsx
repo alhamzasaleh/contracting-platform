@@ -167,9 +167,10 @@ export function useNotificationText() {
         return t(s("addendum").startsWith("MS-") ? "agreement_review_measure" : "agreement_review", { number, addendum: doc(s("addendum")), count: fmt.number(Number(p.count ?? 0)) });
       case "quote_accepted":
         return t("quote_accepted", { number, name: s("name") });
+      case "quote_needs_vat":
+        return t(p.opened ? "quote_needs_vat_opened" : "quote_needs_vat", { number, name: s("name") });
       case "quote_opened":
       case "contract_opened":
-      case "quote_needs_vat":
         return t(n.kind, { number, name: s("name") });
       case "quote_changes_requested":
         return t("quote_changes_requested", { number, note: s("note") });

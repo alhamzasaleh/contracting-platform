@@ -144,6 +144,15 @@ describe("registering for VAT", () => {
     expect(q.rows[0].client_decision).toBeNull();
   });
 
+  it("the client opening it tells whoever prices it, once; a view-only link tells nobody", async () => {
+    await svc("select public.portal_seen($1,$2)", [open.number, tok("a")]);
+    await svc("select public.portal_seen($1,$2)", [open.number, tok("a")]);
+    const n = await asAdmin((q) => q<{ c: number }>("select count(*)::int as c from public.notifications where organization_id = $1 and kind = 'quote_needs_vat' and user_id = $2 and (params ->> 'opened')::boolean", [org, owner]));
+    expect(n.rows[0].c).toBe(1);
+    const o = await asAdmin((q) => q<{ c: number }>("select count(*)::int as c from public.notifications where organization_id = $1 and kind = 'quote_opened'", [org]));
+    expect(o.rows[0].c).toBe(0);
+  });
+
   it("re-issuing it, a new client link for it and its old answer: refused / being updated; a view-only link is fine", async () => {
     await expectDenied(as({ userId: owner }, (q) => q("select public.issue_quote($1, current_date + 20)", [open.id])), /priced before VAT/);
     await expectDenied(link(open.id, tok("x")), /priced before VAT/);
@@ -236,7 +245,7 @@ describe("removing the VAT number and entering it again", () => {
     await as({ userId: owner }, (q) => q("update public.organizations set vat_number = $2 where id = $1", [org, VAT_NO]));
     expect((await org$()).vat_since).toBeTruthy();
     await expectDenied(contract(qt.id), /priced before VAT/);
-    const n = await asAdmin((q) => q<{ c: number }>("select count(*)::int as c from public.notifications where organization_id = $1 and kind = 'quote_needs_vat' and link = $2 and user_id = $3", [org, `/quotations/${open.number}`, owner]));
+    const n = await asAdmin((q) => q<{ c: number }>("select count(*)::int as c from public.notifications where organization_id = $1 and kind = 'quote_needs_vat' and link = $2 and user_id = $3 and params ->> 'opened' is null", [org, `/quotations/${open.number}`, owner]));
     expect(n.rows[0].c).toBe(1);
   });
 });

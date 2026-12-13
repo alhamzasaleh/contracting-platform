@@ -296,6 +296,8 @@ export function PortalView({
           id="credit-notes-title"
         />
 
+        {/* priced without VAT before the registration: the old text and figures aren't offered (Dec 2026) */}
+        {!(updating && !accepted) && (<>
         <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/contract`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
           <Download className="size-4" /> {c.service === "items" ? t("orderPdf") : t("contractPdf")}
         </a>
@@ -324,6 +326,7 @@ export function PortalView({
             agreedAt={c.accepted_at}
           project={data.project}
         />}
+        </>)}
         {awaitingAccept && !readOnly && !updating && (
           <div id="accept" className="grid scroll-mt-4 gap-6">
 
@@ -670,7 +673,7 @@ function Addenda({ list, clientName, number, token, onAccept, registered }: { li
           {a.status === "accepted" ? (
             <p className="text-[12px] text-success">{t("addendumAccepted", { name: a.accepted_name ?? "", date: fmt.dateTime(a.accepted_at!) })}</p>
           ) : readOnly ? null : registered && a.vat === 0 && a.amount > 0 ? (
-            <p className="text-[14px] font-semibold" data-testid="addendum-before-vat">{t("beforeVatTitle")}</p>
+            <p className="text-[14px] font-semibold" data-testid="addendum-before-vat">{t("addendumBeforeVat")}</p>
           ) : (
             <AcceptAddendum id={a.id} clientName={clientName} number={number} token={token} onAccept={onAccept} />
           )}

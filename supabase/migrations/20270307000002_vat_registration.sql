@@ -500,3 +500,67 @@ begin
   return n;
 end;
 $$;
+
+-- the client opening it tells whoever prices it (owner, Dec 2026: «وأنت يجيك إشعار»)
+create or replace function public.portal_seen(p_number text, p_token text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_link public.client_portal_links;
+  c public.contracts;
+  q public.quotes;
+  v_client text;
+begin
+  v_link := private.portal_link(p_number, p_token);
+  if v_link.id is null then
+    return false;
+  end if;
+  update public.client_portal_links set first_seen_at = now() where id = v_link.id and first_seen_at is null;
+  -- (VAT registration, Dec 2026) he opened an offer priced without VAT before the registration: the
+  -- page says it is being updated, and whoever prices it is told — once per version, never from a
+  -- view-only link
+  if not coalesce(v_link.single, false) and private.portal_before_vat(p_number, p_token) then
+    if v_link.contract_id is not null then
+      select * into c from public.contracts where id = v_link.contract_id;
+    end if;
+    select * into q from public.quotes where id = coalesce(v_link.quote_id, c.quote_id);
+    select cl.name into v_client from public.clients cl where cl.id = q.client_id;
+    if c.id is not null and c.status = 'sent' then
+      perform private.notify(c.organization_id, 'quotes.manage', 'quote_needs_vat',
+        jsonb_build_object('number', c.number, 'name', v_client, 'opened', true),
+        '/projects/' || c.number || '?tab=contract', 'quote_needs_vat_open:' || c.id, c.id);
+    else
+      perform private.notify(q.organization_id, 'quotes.manage', 'quote_needs_vat',
+        jsonb_build_object('number', q.number, 'name', v_client, 'opened', true),
+        '/quotations/' || q.number, 'quote_needs_vat_open:' || q.id || ':' || q.current_version);
+    end if;
+    return true;
+  end if;
+  if v_link.contract_id is not null then
+    select * into c from public.contracts where id = v_link.contract_id;
+  end if;
+  -- the quote stage: a quote link, or a contract still being prepared (draft) from the quote
+  if c.id is null or c.status = 'draft' then
+    select * into q from public.quotes where id = coalesce(v_link.quote_id, c.quote_id);
+    if q.id is not null and q.status = 'issued' then
+      select cl.name into v_client from public.clients cl where cl.id = q.client_id;
+      perform private.notify(q.organization_id, 'quotes.view', 'quote_opened',
+        jsonb_build_object('number', q.number, 'name', v_client),
+        '/quotations/' || q.number,
+        'quote_opened:' || q.id || ':' || q.current_version);
+    end if;
+  elsif c.status = 'sent' then
+    select cl.name into v_client from public.clients cl where cl.id = c.client_id;
+    perform private.notify(c.organization_id, 'quotes.view', 'contract_opened',
+      jsonb_build_object('number', c.number, 'name', v_client),
+      '/contracts/' || c.number,
+      'contract_opened:' || c.id, c.id);
+  end if;
+  return true;
+end;
+$$;
+revoke all on function public.portal_seen(text, text) from public, anon, authenticated;
+grant execute on function public.portal_seen(text, text) to service_role;
