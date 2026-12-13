@@ -26,8 +26,9 @@ const nextConfig: NextConfig = {
   // headless Chromium for server-side PDFs: kept out of the bundle, its binary shipped with the PDF routes
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
   outputFileTracingIncludes: {
-    "/api/pdf/[...doc]": ["./node_modules/@sparticuz/chromium/bin/**"],
-    "/p/[number]/[token]/pdf/[doc]": ["./node_modules/@sparticuz/chromium/bin/**"],
+    // every route that prints a PDF (staff /api/pdf, client /p, partner /m, subcontractor /s);
+    // keys are globs: a key with [brackets] matches nothing (tests/unit/pdf-chromium-include.test.ts)
+    "/**/pdf/**": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
   turbopack: {
     rules: {
