@@ -206,10 +206,12 @@ test("a project past its delivery says how late in the header (batch 9)", async 
 test("project file: receipts are named like the voucher, in the page's language", async ({ page, context }) => {
   await page.goto("/dev/preview/projects/file?tab=payments");
   await page.getByTestId("fold-documents").locator("summary").click().catch(() => {});
-  await expect(page.getByText(/RV-2026-007/).first()).toBeVisible();
-  await expect(page.getByText(/الدفعة 1 · عند توقيع العقد/).first()).toBeAttached();
+  await expect(page.getByText(/RV-2026-007/).first()).toBeAttached();
+  const docs = page.getByTestId("fold-documents");
+  await expect(docs.getByText(/RV-2026-007/)).toBeAttached();
+  await expect(docs.locator("li", { hasText: "RV-2026-007" })).toContainText("الدفعة 1 · عند توقيع العقد");
   await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: page.url() }]);
   await page.reload();
   await page.getByTestId("fold-documents").locator("summary").click().catch(() => {});
-  await expect(page.getByText(/Payment 1 · On signing the contract/).first()).toBeAttached();
+  await expect(page.getByTestId("fold-documents").locator("li", { hasText: "RV-2026-007" })).toContainText("Payment 1 · On signing the contract");
 });
