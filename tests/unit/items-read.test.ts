@@ -156,6 +156,9 @@ describe("the catalogue keeps whether he adds VAT (munira, Dec 2026)", () => {
     expect(rows).toHaveLength(4);
     expect(rows.every((r) => r.sub_vat)).toBe(true);
     expect(newCatalogueItems([{ ...lines[1], subVat: undefined }], [])[0].sub_vat).toBe(false);
+    // a line of a saved item's name without a model is that item (found by name), never added again
+    const saved = [{ id: "i9", name: "جهاز تسجيل 8 قنوات", model: "DS-7608", brand: null, unit: "pcs" as const, cost: 650 }];
+    expect(newCatalogueItems([{ ...lines[1], name: "جهاز تسجيل 8 قنوات", model: null, unit: "pcs" }], saved)).toEqual([]);
     // lines from the catalogue aren't saved again
     expect(newCatalogueItems([{ ...lines[1], itemId: "i2" }], [])).toEqual([]);
   });
