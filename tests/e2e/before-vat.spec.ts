@@ -22,3 +22,13 @@ test("staff: the quote says to price a new version; only that is offered", async
   // no reminder / new link to the client while there is nothing he can answer
   await expect(page.getByRole("button", { name: /رابط جديد/ })).toHaveCount(0);
 });
+
+test("staff: a contract sent before the registration offers no send, link or WhatsApp reminder", async ({ page }) => {
+  await page.goto("/dev/preview/contracts/sent");
+  const card = page.locator("#client-page");
+  await expect(card.getByRole("button", { name: "رابط جديد (يلغي القديم)" })).toHaveCount(1);
+  await page.goto("/dev/preview/contracts/sent-before-vat");
+  await expect(page.locator("main")).toContainText("C-2026");
+  await expect(card.getByRole("button", { name: /^(رابط جديد \(يلغي القديم\)|إرسال العقد للعميل)$/ })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: /إرسال بالواتساب|أرسل من واتسابي/ })).toHaveCount(0);
+});
