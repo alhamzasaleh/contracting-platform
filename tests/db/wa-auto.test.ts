@@ -150,7 +150,12 @@ describe("automatic client messages", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ status: "failed", last_error: "visit_moved" });
     expect(rows[1].status).toBe("queued");
-    expect(rows[1].dedupe_key.endsWith(":14:00:00")).toBe(true);
+    expect(rows[1].dedupe_key).toContain(":14:00:00:");
+    // moved back to 10:00 (munira, Dec 2026): 14:00 is cancelled and 10:00 is queued again
+    await asAdmin((q) => q("update public.surveys set visit_time = '10:00' where id = $1", [id]));
+    const after = (await asAdmin((q) => q<{ dedupe_key: string; status: string; params: { time: string } }>("select dedupe_key, status, params from public.client_messages where dedupe_key like $1 order by created_at", [`survey:${id}:%`]))).rows;
+    expect(after).toHaveLength(3);
+    expect(after.filter((r) => r.status === "queued").map((r) => r.params.time)).toEqual(["10:00:00"]);
   });
 
   it("employees: salary paid and iqama expiring reach their own phone", async () => {

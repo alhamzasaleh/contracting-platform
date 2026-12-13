@@ -2,7 +2,7 @@
 -- a visit dated before today, today without a time, or today at a time already past
 -- (a visit recorded after the fact) sends nothing. Riyadh time.
 -- A visit moved before its message went out: the old message is never sent
--- (`visit_moved`). The sender checks the time again (`visitPassed()` in flush).
+-- (`visit_moved`), and moving it back to an earlier time sends that time again. The sender checks the time again (`visitPassed()` in flush).
 create or replace function private.wa_survey_visit()
 returns trigger
 language plpgsql
@@ -31,7 +31,11 @@ begin
   select c.phone, c.name into cl from public.clients c where c.id = new.client_id;
   perform private.message_to(new.organization_id, null, cl.phone, cl.name, 'survey_booked',
     jsonb_build_object('date', new.visit_date, 'time', new.visit_time),
-    'survey:' || new.id || ':' || new.visit_date || ':' || coalesce(new.visit_time::text, ''));
+    -- one message per change: a time moved back to one used before is a new message (its old row
+    -- was cancelled or already sent), never swallowed by the earlier key
+    'survey:' || new.id || ':' || new.visit_date || ':' || coalesce(new.visit_time::text, '') || ':' ||
+      (select count(*) from public.client_messages m
+        where m.organization_id = new.organization_id and m.dedupe_key like 'survey:' || new.id || ':%'));
   return null;
 end;
 $$;
