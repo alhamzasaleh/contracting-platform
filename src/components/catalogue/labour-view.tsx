@@ -90,7 +90,7 @@ export function LabourView({
                     <p className="truncate text-[15px] font-bold">{l.name}</p>
                     <p className="text-[13px] text-muted-foreground">
                       {serviceName(l.service_id)}
-                      {l.subcontractor_id && <span className="ms-2 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-[11px]">{t("catalogue.linkedSub")}</span>}
+                      {l.subcontractor_id && <span className="ms-2 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-[12px]">{t("catalogue.linkedSub")}</span>}
                     </p>
                   </div>
                   <div className="text-end">

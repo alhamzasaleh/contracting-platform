@@ -20,7 +20,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       id: "g1", subcontractor_id: "s1", contract_id: "k0", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400, schedule: "weekly", status: "active", auto_progress: false,
       work: [
         { id: "w1", work_date: "2026-11-21", quantity_m2: 120, percent: null, amount: 1800, note: null, auto: false },
-        { id: "w2", work_date: "2026-11-22", quantity_m2: 160, percent: null, amount: 2400, note: null, auto: false },
+        { id: "w2", work_date: "2026-11-22", quantity_m2: 160, percent: null, amount: 2400, note: "الصالة والممر، تقفيل الألواح", auto: false },
       ],
       payments: [{ id: "p1", number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", proof: true }],
     },
@@ -72,7 +72,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
   agreements: [{
     id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z",
-    work: subWork.map(({ work_date, quantity_m2, percent, amount, note }) => ({ work_date, quantity_m2, percent, amount, note })),
+    work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, note: null })),
     payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof })),
   }],
   statement: subStatement(subAgreements, subWork, subPays),

@@ -2407,12 +2407,12 @@
     "acceptedTitleItems": "The client accepted the quote; it is now a supply and install contract",
     "due_stage": "On receiving the {stage} stage",
     "event_stage": "Stage received",
-    "whenStage": "On receiving «{stage}»",
+    "whenStage": "On receiving the {stage} stage",
     "stageGone": "A stage no longer in the service",
     "payStageMissing": "Its stage is no longer on the project: ask for it by hand",
     "payStageName": "Payment {n} · {stage}",
     "payOrderNote": "Payments follow the order of the stages.",
-    "lastStageNoPayment": "No payment is on the last stage «{stage}» — the final handover has no payment."
+    "lastStageNoPayment": "No payment is on the last stage, {stage}; the final handover has no payment."
   },
   "portal": {
     "bankTitle": "Where to transfer",
@@ -2598,20 +2598,20 @@
     "now_go_measure": "Open the sheet",
     "now_addendum": "Additional works are waiting for your approval",
     "now_go_addendum": "Open the additional works",
-    "now_confirm": "We finished the «{stage}» stage, please confirm you received it",
+    "now_confirm": "We finished the {stage} stage, please confirm you received it",
     "now_go_confirm": "Confirm receipt",
     "now_pay": "A payment of {amount} is due: transfer it to the company account and upload the receipt",
     "now_go_pay": "Transfer details",
     "now_maintenance": "Your maintenance request is done, please confirm to close it",
     "now_go_maintenance": "Open the request",
-    "now_working": "Work is under way on the «{stage}» stage",
+    "now_working": "Work is under way on the {stage} stage",
     "now_starts": "Work starts on {date}",
     "now_handed": "The project was handed over on {date}",
     "now_waitingSign": "The contract is waiting for the client's signature",
     "now_thanks": "Thank you for your trust, our team is following your project",
     "now_proofWaiting": "We received your transfer receipt and will confirm it once the amount arrives",
     "now_preparing": "Our team is getting ready to start",
-    "now_withClient": "The «{stage}» stage is with the client for receipt",
+    "now_withClient": "The {stage} stage is with the client for receipt",
     "now_choose": "The contract offers options: choose yours, then sign",
     "now_go_choose": "Choose an option",
     "now_more": "{count, plural, one {and one more thing waits for your reply} other {and # more things wait for your reply}}",
@@ -3021,7 +3021,7 @@
     "costPartLabour": "In-house labour",
     "costPartMaintenance": "Warranty maintenance (our cost)",
     "costPartRewards": "Success partner reward",
-    "stageWaitsFor": "Handed over after «{stage}»"
+    "stageWaitsFor": "Handed over after the {stage} stage"
   },
   "addenda": {
     "estimate": "Estimated cost",

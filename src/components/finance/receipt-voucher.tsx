@@ -6,6 +6,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import type { ReceiptDoc } from "@/lib/receipts";
 import { amountInWords } from "@/lib/tafqeet";
 import { useListSep } from "@/components/forms/form-kit";
+import { usePaymentName } from "@/components/portal/portal-bank";
 
 /** سند قبض — print-grade, branded receipt voucher for money received from a client. */
 export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
@@ -13,6 +14,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
   const t = useTranslations("receipt");
   const locale = useLocale() as "ar" | "en";
   const { fmt } = useFormatter();
+  const paymentName = usePaymentName(data.contract.service);
   const r = data.receipt;
   const org = data.org.legal_name ?? data.org.name;
   return (
@@ -45,7 +47,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
       <dl>
         <Row label={t("receivedFrom")}>{data.client.name}</Row>
         <Row label={t("for")}>
-          {r.label.replaceAll(" — ", " · ")} · {t(data.contract.service === "items" ? "order" : "contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
+          {paymentName(r).replaceAll(" — ", " · ")} · {t(data.contract.service === "items" ? "order" : "contract")} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.contract.number}</bdi>
         </Row>
         {data.contract.title && <Row label={t("project")}><span data-testid="doc-project">{data.contract.title}</span></Row>}
         {r.method && <Row label={t("method")}>{t(`m_${r.method}`)}</Row>}

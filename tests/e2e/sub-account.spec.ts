@@ -6,6 +6,8 @@ test("subcontractors page: his account across projects, statement, voucher numbe
   await expect(page.getByText("حسابه في كل المشاريع (1)").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "كشف الحساب" }).first()).toHaveAttribute("href", "/dev/preview/print/subcontractors/SC-2026-001/statement");
   await expect(page.getByRole("link", { name: "SP-2026-001" })).toHaveAttribute("href", "/dev/preview/print/sub-payments/SP-2026-001");
+  // the note typed with a work entry shows under it for the team (Dec 2026), never on his own page
+  await expect(page.getByTestId("work-note")).toHaveText("الصالة والممر، تقفيل الألواح");
   const link = page.getByTestId("sub-link").first();
   await link.getByRole("button", { name: "رابط جديد (يلغي القديم)" }).click();
   await expect(link.getByText("https://example.test/s/SC-2026-001/preview")).toBeVisible();
@@ -22,6 +24,7 @@ test("statement: every entry by date with a running balance", async ({ page }) =
 
 test("his page: projects, payments with vouchers, statement PDF", async ({ page }) => {
   await page.goto("/dev/preview/sub-page");
+  await expect(page.getByText("الصالة والممر")).toHaveCount(0);
   await expect(page.getByTestId("sub-item")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "SP-2026-001" })).toHaveAttribute("href", "/s/SC-2026-001/previewtoken0001/voucher/SP-2026-001");
   await expect(page.getByRole("link", { name: /تحميل كشف الحساب PDF/ })).toHaveAttribute("href", "/s/SC-2026-001/previewtoken0001/pdf/statement");

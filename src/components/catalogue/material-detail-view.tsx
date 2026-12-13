@@ -232,7 +232,7 @@ export function MaterialDetailView({ data, actions, base = "" }: { data: Materia
               ) : (
                 data.canManage &&
                 actions?.updateBrand && (
-                  <button type="button" onClick={() => setTradeOf(b)} className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] font-normal text-muted-foreground hover:text-foreground">
+                  <button type="button" onClick={() => setTradeOf(b)} className="rounded-full border border-dashed border-border px-2 py-0.5 text-[12px] font-normal text-muted-foreground hover:text-foreground">
                     {te("tradeNameAdd")}
                   </button>
                 )

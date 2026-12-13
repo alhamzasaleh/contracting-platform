@@ -115,12 +115,12 @@ export function SystemsView({
                       <span className="min-w-0 text-[13px]">
                         {c.group}
                         {!canManage && variantNames && (
-                          <span className="block text-[11px] text-muted-foreground">{t("onlyFor", { list: variantNames.join(sep) })}</span>
+                          <span className="block text-[12px] text-muted-foreground">{t("onlyFor", { list: variantNames.join(sep) })}</span>
                         )}
                         {/* Which options (roller / profile / spray…) this component is used with · the owner ticks them. */}
                         {canManage && s.variants.length > 1 && (
                           <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] text-muted-foreground">{t("usedWith")}</span>
+                            <span className="text-[12px] text-muted-foreground">{t("usedWith")}</span>
                             {s.variants.map((v) => {
                               const on = !c.variants || c.variants.includes(v.code);
                               const current = c.variants ?? s.variants.map((x) => x.code);
@@ -139,7 +139,7 @@ export function SystemsView({
                                     )
                                   }
                                   className={cn(
-                                    "rounded-full border px-2.5 py-0.5 text-[11px] transition",
+                                    "rounded-full border px-2.5 py-0.5 text-[12px] transition",
                                     on ? "border-primary/40 bg-primary-soft text-primary" : "border-dashed border-border text-subtle-foreground line-through",
                                   )}
                                 >

@@ -624,7 +624,7 @@ export function ProductLinesView({
                 <div className="min-w-0">
                   <h3 className="text-[16px] font-bold">
                     {l.number ? (
-                      <Link href={`${base}/catalogue/products/${encodeURIComponent(l.number)}`} className="hover:text-primary hover:underline">
+                      <Link href={`${base}/catalogue/products/${encodeURIComponent(l.number)}`} className="inline-flex items-center hover:text-primary hover:underline pointer-coarse:min-h-11">
                         {l.name}
                       </Link>
                     ) : (
@@ -693,7 +693,7 @@ export function ProductLinesView({
                               <button
                                 type="button"
                                 onClick={() => setTradeFor({ line: l, brand: b })}
-                                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full border border-dashed border-border px-2 py-0.5 text-[12px] text-muted-foreground hover:text-foreground"
                               >
                                 {t("tradeNameAdd")}
                               </button>
@@ -704,7 +704,7 @@ export function ProductLinesView({
                               type="button"
                               disabled={!canManage}
                               onClick={() => setCoverageFor({ line: l, brand: b })}
-                              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info"
+                              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full bg-info-soft px-2 py-0.5 text-[12px] text-info"
                             >
                               {t("ownCoverage", { area: qn(b.coverage_per_unit), unit: unitLabel(l.unit) })}
                             </button>
@@ -714,7 +714,7 @@ export function ProductLinesView({
                           {m2 != null && (
                             <span className="me-1 text-end">
                               <span className="block font-latin text-[15px] font-bold tabular-nums">{fmt.money(m2)}</span>
-                              <span className="block text-[11px] text-muted-foreground">{t("perM2Coat")}</span>
+                              <span className="block text-[12px] text-muted-foreground">{t("perM2Coat")}</span>
                             </span>
                           )}
                           {canManage && kind === "coverage" && !b.coverage_per_unit && (

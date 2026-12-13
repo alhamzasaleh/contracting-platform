@@ -101,7 +101,7 @@ export function RatesView({
                   <li key={r.id} className="flex items-center gap-3 px-5 py-2.5">
                     <label htmlFor={`rate-${r.id}`} className="min-w-0 flex-1 text-[14px]">
                       {r.label}
-                      {r.last_reviewed_at && <span className="block text-[11px] text-subtle-foreground">{t("reviewed", { date: fmt.date(r.last_reviewed_at) })}</span>}
+                      {r.last_reviewed_at && <span className="block text-[12px] text-subtle-foreground">{t("reviewed", { date: fmt.date(r.last_reviewed_at) })}</span>}
                     </label>
                     <div className="w-36 shrink-0">
                       <NumberInput
