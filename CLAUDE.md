@@ -12,6 +12,7 @@
 - At the start of each phase: show a short plan, then build. At the end: run tests, run the security checklist (section 7), deploy a preview, and summarise what changed.
 - The owner is not a developer and works from an iPad. Explain decisions in plain language, keep setup steps minimal, and do all terminal work yourself.
 - **Always write to the owner in Arabic** — every message, reply, question, choice dialog and work summary (owner's instruction, repeated 13 Dec 2026: «كل كلامك معه بالعربي بس»). Never ask or reply in English. This includes everything he can see while you work: task list titles, step descriptions, agent names **and the instructions sent to helper agents** — write those in Arabic too (owner's final warning, Nov 2026). Only code, file names, commands and commit messages stay as they are.
+- **How to reach the owner (owner, 13 Dec 2026)**: don't ask him directly in the coding session. Every question, decision or update for him goes to the Last Coat channel's coordinator with `send_message` (session `session_016NPBwDGstyZcrK8xjxhfTs`; if it doesn't arrive, the session that writes to you from the lastcoat channel), which puts it to him in Arabic and brings back his answer. Gather the questions in one message where possible. Permission cards (approving a publish, a production migration, a deletion) stay with him.
 - Never weaken security, RLS or validation to make something "work quickly".
 - Ask before any destructive database migration.
 
