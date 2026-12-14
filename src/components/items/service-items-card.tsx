@@ -72,15 +72,24 @@ export function ServiceItemsCard({
         ) : (
           <ul className="grid gap-1.5 text-[13px]">
             {items.map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-3 border-b border-border pb-1.5 last:border-0">
-                <span className="min-w-0 flex-1">
+              <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-1.5 last:border-0" data-testid="service-item">
+                {/* the name keeps the row on a phone: the price and the pencil go under it when there is no room (Saleh, Dec 2026) */}
+                <span className="min-w-0 flex-1 basis-[13rem]" data-testid="service-item-name">
                   <span className="block">{i.name} {i.active === false && <Badge tone="warning">{tc("inactive")}</Badge>}</span>
                   {/* a model is compared letter by letter: never broken at its dash (Sara, Dec 2026) */}
-                  {(i.model || i.brand) && <bdi dir="ltr" className="block font-latin text-[11px] whitespace-nowrap text-muted-foreground">{[i.brand, i.model].filter(Boolean).join(" · ")}</bdi>}
+                  {/* …but the line wraps between the brand and the model, and a model longer than the row is cut with its full text on hover */}
+                  {(i.model || i.brand) && (
+                    <span className="block">
+                      <bdi dir="ltr" className="inline-flex max-w-full flex-wrap gap-x-1 font-latin text-[11px] text-muted-foreground">
+                        {i.brand && <span className="whitespace-nowrap">{i.brand}{i.model ? " ·" : ""}</span>}
+                        {i.model && <span className="min-w-0 max-w-full truncate" title={i.model}>{i.model}</span>}
+                      </bdi>
+                    </span>
+                  )}
                   {i.costFrom && <span className="block text-[11px] text-muted-foreground" data-testid="item-cost-from">{t("costFrom", { name: i.costFrom, date: i.costOn ? fmt.date(i.costOn) : "" })}</span>}
                   {i.subVat && <span className="mt-0.5 block min-[400px]:hidden"><Badge tone="neutral">{t("plusVat")}</Badge></span>}
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="ms-auto flex shrink-0 items-center gap-2">
                   <span className="font-latin whitespace-nowrap tabular-nums">{fmt.money(i.cost)}</span>
                   <span className="whitespace-nowrap text-muted-foreground">/ {unitText(i.unit)}</span>
                   {i.subVat && <span className="hidden min-[400px]:inline-flex"><Badge tone="neutral">{t("plusVat")}</Badge></span>}

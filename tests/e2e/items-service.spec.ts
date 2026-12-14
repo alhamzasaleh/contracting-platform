@@ -175,3 +175,29 @@ test("the owner types his own client price for one line, and goes back to the co
   await expect(page.getByTestId("items-line-low")).toHaveCount(0);
   await expect.poll(() => summary.innerText()).toBe(before);
 });
+
+test("the service's items fit a phone: the brand · model line stays inside its row and the name keeps the width (Saleh, Dec 2026)", async ({ page }) => {
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/dev/preview/catalogue/services/cctv-k3x1");
+    const rows = page.getByTestId("service-item");
+    await expect(rows.first()).toBeVisible();
+    const bad = await rows.evaluateAll((lis) =>
+      lis.flatMap((li) => {
+        const box = li.getBoundingClientRect();
+        const out: string[] = [];
+        for (const el of li.querySelectorAll<HTMLElement>("*")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && (r.left < box.left - 1 || r.right > box.right + 1)) out.push(`${el.tagName} ${el.textContent?.slice(0, 40)}`);
+          // text running past its own box (a line that doesn't wrap)
+          else if (el.clientWidth && el.scrollWidth > el.clientWidth + 1) out.push(`cut ${el.textContent?.slice(0, 40)}`);
+        }
+        // the name has the row's width (the price and the pencil never squeeze it to a few letters)
+        const name = li.querySelector<HTMLElement>("[data-testid=service-item-name]")!.getBoundingClientRect();
+        if (name.width < box.width * 0.6) out.push(`name ${Math.round(name.width)} of ${Math.round(box.width)}`);
+        return out;
+      }),
+    );
+    expect(bad, `at ${width}px`).toEqual([]);
+  }
+});

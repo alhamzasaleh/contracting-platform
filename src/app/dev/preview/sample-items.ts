@@ -16,7 +16,7 @@ export const SAMPLE_ITEMS_SERVICE = { id: "00000000-0000-4000-8000-0000000000a1"
 export const SAMPLE_SERVICE_ITEMS: CatalogueItem[] = [
   { id: "i1", name: "جهاز تسجيل 8 قنوات", model: "DS-7608NXI-K1", brand: "Hikvision", unit: "pcs", cost: 650, active: true, costFrom: "مؤسسة عدسة رؤيا الأمنية", costOn: "2026-12-09" },
   { id: "i2", name: "كاميرا 8 ميجا ملونة ليلاً", model: "DS-2CD2087G2-LU", brand: "Hikvision", unit: "pcs", cost: 575, active: true },
-  { id: "i3", name: "هارديسك 2 تيرا للمراقبة", model: "WD20PURX", brand: "WD Purple", unit: "pcs", cost: 450, active: true },
+  { id: "i3", name: "هارديسك 2 تيرا للمراقبة", model: "WD20PURZ", brand: "Western Digital", unit: "pcs", cost: 450, active: true },
   { id: "i4", name: "كبينة جدارية 9U", model: null, brand: null, unit: "pcs", cost: 550, active: true },
   { id: "i5", name: "تركيب وبرمجة وتشغيل", model: null, brand: null, unit: "lump", cost: 450, active: true },
   // saved from a quote that added VAT below his prices (his VAT number not on file)

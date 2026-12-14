@@ -58,6 +58,9 @@ function previewRoutes(): string[] {
     }
   };
   walk(dir);
+  // the same page with another sample: a service priced by items (its items table — Saleh, Dec 2026:
+  // a brand · model line ran off a phone's screen)
+  found.push("/dev/preview/catalogue/services/cctv-k3x1");
   return found.sort();
 }
 
