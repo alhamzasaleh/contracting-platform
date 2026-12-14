@@ -116,6 +116,24 @@ test("the service's items read the subcontractor's quote: a new cost, a new item
   await expect(dialog).toBeHidden();
 });
 
+test("his quote at the same costs still adds him to the service (owner, Dec 2026: «ماعرفت اضيف المقاول»)", async ({ page }) => {
+  // the service has no subcontractor yet, every read cost equals the saved one
+  await page.goto("/dev/preview/catalogue/services/cctv-k3x1?read=1&sub=new");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("svc-items-file").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  const rows = dialog.getByTestId("svc-read-row");
+  await expect(rows).toHaveCount(5);
+  for (let i = 0; i < 5; i++) await expect(rows.nth(i)).toHaveAttribute("data-action", "same");
+  // the note says what to do, and saving adds him though no line is ticked
+  await expect(dialog.getByTestId("svc-no-sub")).toContainText("مؤسسة عدسة رؤيا الأمنية");
+  const apply = dialog.getByTestId("svc-read-apply");
+  await expect(apply).toBeEnabled();
+  await expect(apply).toContainText("مؤسسة عدسة رؤيا الأمنية");
+  await apply.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/انضاف .*مؤسسة عدسة رؤيا الأمنية/)).toBeVisible();
+});
+
 test("a camera quote in the suppliers' reader sends the owner to the service, nothing to link", async ({ page }) => {
   await page.goto("/dev/preview/catalogue/suppliers/items-quote");
   await page.getByRole("button", { name: /قراءة عرض سعر/ }).click();

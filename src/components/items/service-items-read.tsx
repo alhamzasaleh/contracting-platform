@@ -29,6 +29,8 @@ export type ServiceItemsReadResult = {
   rows: PlannedItem[];
   otherIssuer: boolean;
   noSubcontractor: boolean;
+  /** saving adds / links him to the service even when no line is ticked */
+  linkIssuer?: boolean;
   vatNote: "counted" | "agreement" | null;
   vatRate: number;
   /** who issued it (never our own numbers), on file or not: each saved cost keeps his name and the day */
@@ -106,6 +108,8 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
       });
     });
   const chosen = rows.filter((r) => r.tick && canTick(r));
+  // his quote at the same costs still adds him to the service (owner, Dec 2026)
+  const linkName = doc?.linkIssuer && doc.issuer?.name ? doc.issuer.name : null;
 
   function submit() {
     run(
@@ -121,7 +125,11 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
         silent: true,
         onSuccess: (r) => {
           const x = r.ok ? r.data : undefined;
-          toast.success(t("svcReadSaved", { added: x?.added ?? 0, updated: x?.updated ?? 0 }));
+          toast.success(
+            !chosen.length && linkName
+              ? t("svcSubSaved", { name: iso(linkName) })
+              : t("svcReadSaved", { added: x?.added ?? 0, updated: x?.updated ?? 0 }),
+          );
           setOpen(false);
           reset();
         },
@@ -157,7 +165,11 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                     : doc.draft.vatIncluded && <p className="text-muted-foreground">{t("readVatOut")}</p>}
                   {doc.draft.totalsDiffer && <Note>{t("readTotalsDiffer")}</Note>}
                   {doc.otherIssuer && subcontractor && <Note>{t("svcOtherIssuer", { name: subcontractor })}</Note>}
-                  {doc.noSubcontractor && <Note>{t("svcNoSub")}</Note>}
+                  {doc.noSubcontractor && (
+                    <div data-testid="svc-no-sub">
+                      <Note>{linkName ? t("svcNoSubAdd", { name: iso(linkName) }) : t("svcNoSub")}</Note>
+                    </div>
+                  )}
                   {doc.issuer?.name && (
                     <p className="text-muted-foreground" data-testid="svc-read-issuer">
                       {doc.issuer.how === "nameTaken" || doc.issuer.how === "crTaken" || doc.issuer.how === "nameTwice" ? t(doc.issuer.how === "nameTwice" ? "svcIssuerNameTwice" : doc.issuer.how === "crTaken" ? "svcIssuerCrTaken" : "svcIssuerNameTaken", { name: iso(doc.issuer.name) }) : t(doc.issuer.id ? "svcIssuerOnFile" : "svcIssuerNew", { name: iso(doc.issuer.name) })}
@@ -240,8 +252,8 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
               <Button variant="ghost" onClick={reset}>
                 {t("svcOther")}
               </Button>
-              <Button loading={pending} disabled={!chosen.length} onClick={submit} data-testid="svc-read-apply">
-                <Check /> {t("svcApply", { n: chosen.length })}
+              <Button loading={pending} disabled={!chosen.length && !linkName} onClick={submit} data-testid="svc-read-apply">
+                <Check /> {!chosen.length && linkName ? t("svcApplySub", { name: iso(linkName) }) : t("svcApply", { n: chosen.length })}
               </Button>
             </DialogFooter>
           )}

@@ -143,8 +143,36 @@ export async function previewReadServiceItems(_fd?: FormData) {
       vatNote: "counted" as const,
       vatRate: 15,
       issuer: { name: "مؤسسة عدسة رؤيا الأمنية", vat: null, cr: null, id: "sub1", how: "name" as const },
+      linkIssuer: false,
     },
   };
+}
+
+/** Design preview only: Saleh's case (Dec 2026) — a new subcontractor's quote at the costs already saved, the service without one. */
+export async function previewReadServiceItemsNewSub(_fd?: FormData) {
+  void _fd;
+  const { planItemsRead } = await import("@/lib/items/catalogue-read");
+  const { SAMPLE_SERVICE_ITEMS } = await import("./sample-items");
+  const lines = SAMPLE_SERVICE_ITEMS.filter((i) => i.id !== "i6").map((i) => ({ itemId: null, name: i.name, model: i.model, brand: i.brand, unit: i.unit, qty: 1, cost: i.cost, unclear: false, subVat: true }));
+  return {
+    ok: true as const,
+    data: {
+      draft: { supplierName: "مؤسسة عدسة رؤيا الأمنية", date: "2026-12-13", vatIncluded: false, chargesVat: true, totalsDiffer: false, printedSubtotal: null, supplierVat: "", supplierCr: "", paymentTerms: [] },
+      rows: planItemsRead(lines, SAMPLE_SERVICE_ITEMS.map((i) => ({ ...i, subVat: true }))),
+      otherIssuer: false,
+      noSubcontractor: true,
+      linkIssuer: true,
+      vatNote: "counted" as const,
+      vatRate: 15,
+      issuer: { name: "مؤسسة عدسة رؤيا الأمنية", vat: null, cr: null, id: null, how: null },
+    },
+  };
+}
+
+/** Design preview only: saving only the subcontractor adds nothing else. */
+export async function previewApplyServiceItemsSub(i?: unknown): Promise<ActionResult<{ added: number; updated: number }>> {
+  void i;
+  return { ok: true, data: { added: 0, updated: 0 } };
 }
 
 /** Design preview only: saving the read items answers with fixed counts. */

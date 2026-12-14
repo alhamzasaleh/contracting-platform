@@ -223,3 +223,11 @@ export function dueOfWork(dues: { seq: number; amount: number; due_at: string | 
 }
 
 const riyadhDay = (iso: string) => new Date(new Date(iso).getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+
+type IssuerHow = "vat" | "cr" | "name" | "nameTaken" | "crTaken" | "nameTwice" | null;
+/** a read issuer the reader may save: never a name / number that clashes with another card */
+export const issuerUsable = (how: IssuerHow) => how !== "nameTaken" && how !== "crTaken" && how !== "nameTwice";
+/** the reader saves him (new, or on file but not one of the service's) even when no cost changed */
+export function issuerToLink(issuer: { name: string | null; id: string | null; how: IssuerHow }, ownIds: string[]): boolean {
+  return !!issuer.name && issuerUsable(issuer.how) && !(issuer.id && ownIds.includes(issuer.id));
+}

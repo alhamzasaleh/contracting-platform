@@ -3,15 +3,17 @@ import { SERVICE_KIND_OF, templateMaterials } from "@/lib/pricing";
 import { SAMPLE_MATERIALS, SAMPLE_RECIPE, SAMPLE_SERVICES, SAMPLE_SPECS, SAMPLE_STAGES } from "../../../../sample-catalogue";
 import { SAMPLE_ITEMS_EDITOR, SAMPLE_ITEMS_SERVICE, SAMPLE_SERVICE_ITEMS } from "../../../../sample-items";
 import { SAMPLE_ENGINE_DATA } from "../../../../sample-engine";
-import { previewApplyServiceItems, previewNoop, previewReadServiceItems } from "../../../../preview-actions";
+import { previewApplyServiceItems, previewApplyServiceItemsSub, previewNoop, previewReadServiceItems, previewReadServiceItemsNewSub } from "../../../../preview-actions";
 
-export default async function P({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ read?: string }> }) {
+export default async function P({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ read?: string; sub?: string }> }) {
   const { code } = await params;
-  const { read } = await searchParams;
+  const { read, sub } = await searchParams;
+  // ?sub=new: the service without a subcontractor, his quote at the costs already saved (Saleh, Dec 2026)
+  const newSub = sub === "new";
   // a service priced by items (cameras): its items instead of materials
   const items = decodeURIComponent(code) === SAMPLE_ITEMS_SERVICE.code;
   const service = items
-    ? { ...SAMPLE_SERVICES[0], id: SAMPLE_ITEMS_SERVICE.id, code: SAMPLE_ITEMS_SERVICE.code, name_ar: SAMPLE_ITEMS_SERVICE.name, name_en: SAMPLE_ITEMS_SERVICE.nameEn, unit: "lump" as const, pricing: "items" as const, subcontractor_id: "sub1", order_days: 3, warranty_months: 12, recipeLines: 0 }
+    ? { ...SAMPLE_SERVICES[0], id: SAMPLE_ITEMS_SERVICE.id, code: SAMPLE_ITEMS_SERVICE.code, name_ar: SAMPLE_ITEMS_SERVICE.name, name_en: SAMPLE_ITEMS_SERVICE.nameEn, unit: "lump" as const, pricing: "items" as const, subcontractor_id: newSub ? null : "sub1", order_days: 3, warranty_months: 12, recipeLines: 0 }
     : (SAMPLE_SERVICES.find((s) => s.code === decodeURIComponent(code)) ?? SAMPLE_SERVICES[0]);
   const kind = items ? undefined : SERVICE_KIND_OF[service.code];
   // priced services show their pricing template's materials (interior: a saved one; others: defaults)
@@ -29,13 +31,13 @@ export default async function P({ params, searchParams }: { params: Promise<{ co
       template={items ? null : template}
       items={items ? SAMPLE_SERVICE_ITEMS : null}
       subcontractors={[{ id: "sub1", name: "مؤسسة عدسة رؤيا الأمنية" }, { id: "sub2", name: "شركة الأمان للأنظمة" }]}
-      serviceSubs={items ? [{ id: "sub2", name: "شركة الأمان للأنظمة" }, { id: "sub1", name: "مؤسسة عدسة رؤيا الأمنية" }] : []}
+      serviceSubs={items && !newSub ? [{ id: "sub2", name: "شركة الأمان للأنظمة" }, { id: "sub1", name: "مؤسسة عدسة رؤيا الأمنية" }] : []}
       defaultWastePercent={5}
       canManage
       canSeeCosts
       basePath="/dev/preview"
       openRead={read === "1"}
-      actions={items ? { saveService: previewNoop, saveStage: previewNoop, moveStage: previewNoop, deleteStage: previewNoop, saveSpec: previewNoop, deleteSpec: previewNoop, saveRecipeLine: previewNoop, deleteRecipeLine: previewNoop, saveServiceItem: previewNoop, deleteServiceItem: previewNoop, readServiceItems: previewReadServiceItems, applyServiceItems: previewApplyServiceItems } : undefined}
+      actions={items ? { saveService: previewNoop, saveStage: previewNoop, moveStage: previewNoop, deleteStage: previewNoop, saveSpec: previewNoop, deleteSpec: previewNoop, saveRecipeLine: previewNoop, deleteRecipeLine: previewNoop, saveServiceItem: previewNoop, deleteServiceItem: previewNoop, readServiceItems: newSub ? previewReadServiceItemsNewSub : previewReadServiceItems, applyServiceItems: newSub ? previewApplyServiceItemsSub : previewApplyServiceItems } : undefined}
     />
   );
 }

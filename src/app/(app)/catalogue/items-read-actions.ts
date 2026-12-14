@@ -10,7 +10,7 @@ import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { readItemsQuote, type ItemsQuoteMedia } from "@/lib/ai/items-quote";
 import { loadItemsService, loadItemsSubs, loadServiceItems } from "@/lib/data/items";
-import { cleanSubDetails, matchSubcontractor } from "@/lib/items/subcontractor";
+import { cleanSubDetails, issuerToLink, matchSubcontractor } from "@/lib/items/subcontractor";
 import { ITEM_UNITS } from "@/lib/items";
 import { itemUpdate, otherIssuer, planItemsRead, type PlannedItem } from "@/lib/items/catalogue-read";
 import { cleanItemsQuote, type ItemsQuoteDraft } from "@/lib/items/read";
@@ -28,6 +28,8 @@ export type ServiceItemsRead = {
   otherIssuer: boolean;
   /** the service has no subcontractor */
   noSubcontractor: boolean;
+  /** saving adds / links the issuer to the service even with no line ticked (new, or not one of the service's) */
+  linkIssuer: boolean;
   /** what his VAT does to our cost: counted in pricing (company not registered) | added to his agreement (registered) */
   vatNote: "counted" | "agreement" | null;
   /** the configured VAT rate (for the note) */
@@ -83,6 +85,7 @@ export async function readServiceItemsAi(fd: FormData): Promise<ActionResult<Ser
       // «another subcontractor's quote»: one not among the service's own (a service may have several)
       otherIssuer: issuer.id ? !own.some((c) => c.id === issuer.id) : own.length > 0 && own.every((c) => otherIssuer(draft.supplierName, c.name)),
       noSubcontractor: !service.subcontractor,
+      linkIssuer: issuerToLink(issuer, own.map((c) => c.id)),
       vatNote: draft.chargesVat ? (session.organization.vat_number ? "agreement" : "counted") : null,
       vatRate: vat,
       issuer,
@@ -103,11 +106,13 @@ const lineSchema = z
 const applySchema = z
   .object({
     service_id: z.uuid(),
-    lines: z.array(lineSchema).min(1).max(200),
+    lines: z.array(lineSchema).max(200),
     /** the quote's issuer: matched or added, linked to the service; each cost keeps his name and the day */
     issuer: z.object({ name: z.string().trim().min(2).max(160), vat: z.string().regex(/^3\d{13}3$/).nullable(), cr: z.string().regex(/^\d{10}$/).nullable() }).strict().nullable().optional(),
   })
-  .strict();
+  .strict()
+  // nothing to save without a line or his name (his quote at the same costs still adds him)
+  .refine((x) => x.lines.length > 0 || !!x.issuer);
 
 /** Save the ticked lines: a known item (paused too) gets the new cost, a new one is added. */
 export async function applyServiceItems(input: unknown): Promise<ActionResult<{ added: number; updated: number }>> {
@@ -137,8 +142,14 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
     if (!issuerDone && issuer) {
       const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: issuer.name, p_vat: issuer.vat, p_cr: issuer.cr, p_id: null, p_service: service.id });
       if (error && !/name taken|number taken|inactive/.test(error.message)) return fail(error);
+      // only him to save: say why he wasn't added, never «saved»
+      if (error && !lines.length) return { ok: false, error: /number taken/.test(error.message) ? "subNumberTaken" : /inactive/.test(error.message) ? "subInactive" : "subNameTaken" };
       costFrom = made?.[0]?.id ?? null;
       issuerDone = true;
+    }
+    if (!lines.length) {
+      revalidatePath("/catalogue", "layout");
+      return { ok: true, data: { added: 0, updated: 0 } };
     }
     const ops = plan.flatMap((p): Record<string, unknown>[] =>
       p.action === "same" ? [] : p.item

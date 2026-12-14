@@ -102,3 +102,21 @@ describe("Munira's small notes (Dec 2026)", () => {
     expect(subPayError("something else")).toBeNull();
   });
 });
+
+import { issuerToLink, issuerUsable } from "@/lib/items/subcontractor";
+
+describe("his quote adds him to the service even at the same costs (owner, Dec 2026)", () => {
+  const own = ["s1"];
+  it("a new subcontractor, or one on file not yet on the service, is saved by the reader", () => {
+    expect(issuerToLink({ name: "عدسة رؤيا", id: null, how: null }, own)).toBe(true);
+    expect(issuerToLink({ name: "عدسة رؤيا", id: "s2", how: "name" }, own)).toBe(true);
+  });
+  it("one already on the service, a clashing name / number, or no name: nothing to save", () => {
+    expect(issuerToLink({ name: "عدسة رؤيا", id: "s1", how: "vat" }, own)).toBe(false);
+    for (const how of ["nameTaken", "crTaken", "nameTwice"] as const) {
+      expect(issuerUsable(how)).toBe(false);
+      expect(issuerToLink({ name: "عدسة رؤيا", id: null, how }, own)).toBe(false);
+    }
+    expect(issuerToLink({ name: null, id: null, how: null }, own)).toBe(false);
+  });
+});
