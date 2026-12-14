@@ -60,6 +60,26 @@ test("an order accepted with no subcontractor: the quote page and the project fi
   await expect(page).toHaveURL(/projects\/file-items/);
 });
 
+test("an offer sent and not answered: its subcontractor is changed internally, from his line (owner, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/quotations/items");
+  const line = page.getByTestId("quote-items-sub");
+  await expect(line).toContainText("مؤسسة عدسة رؤيا الأمنية");
+  await expect(async () => {
+    await line.getByTestId("offer-link-sub").click();
+    await expect(page.getByRole("dialog").getByTestId("items-sub")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const dialog = page.getByRole("dialog");
+  // says the quote stays as it is and the client gets nothing; nothing falls due before he accepts
+  await expect(dialog).toContainText("ما ينعدّل العرض ولا يوصل العميل شي");
+  await expect(dialog.getByLabel("المقاول")).toHaveValue("sub1");
+  await dialog.getByLabel("المقاول").selectOption("sub2");
+  await expect(dialog.getByTestId("order-link-figures")).toContainText("لما يوافق العميل");
+  await expect(dialog.getByTestId("order-link-figures")).not.toContainText("يستحق له مع الربط");
+  await dialog.getByRole("button", { name: "حفظ" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("order-needs-sub")).toHaveCount(0);
+});
+
 test("closing a stages agreement asks first, with what stops falling due", async ({ page }) => {
   await page.goto("/dev/preview/purchases/subcontractors?s=SC-2026-003");
   const card = page.locator("#SC-2026-003");

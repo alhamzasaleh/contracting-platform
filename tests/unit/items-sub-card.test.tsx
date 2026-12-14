@@ -88,9 +88,21 @@ describe("an order accepted with no subcontractor (Q-2026-005)", () => {
   });
 
   it("the quote page offers linking him with his payments", () => {
-    const detail = { ...SAMPLE_ITEMS_QUOTE, quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "accepted" as const }, itemsSub: { name: null, terms: null, link: { quoteId: "q1", quoteNumber: "Q-2026-005", subs: [{ id: "sub1", name: "عدسة رؤيا الأمنية", vat: true, onService: true }], stages: [{ name: "التسليم", payment_event: "handover" }], payments: [{ percent: 100, event: "signing" as const }], cost: 5550, vatPercent: 15, markedCost: 0, clientAdvance: null, received: [] } } };
+    const detail = { ...SAMPLE_ITEMS_QUOTE, quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "accepted" as const }, itemsSub: { name: null, terms: null, link: { quoteId: "q1", quoteNumber: "Q-2026-005", subs: [{ id: "sub1", name: "عدسة رؤيا الأمنية", vat: true, onService: true }], stages: [{ name: "التسليم", payment_event: "handover" }], payments: [{ percent: 100, event: "signing" as const }], cost: 5550, vatPercent: 15, markedCost: 0, clientAdvance: null, received: [], accepted: true, current: null } } };
     const html = render(<QuoteView detail={detail} org={SAMPLE_ORG} warrantyMonths={12} />);
     expect(html).toContain("اربط مقاول التوريد والتركيب");
     expect(html).toContain('data-testid="order-needs-sub"');
+  });
+
+  it("an offer out and not answered: «تغيير المقاول» on his line, no «accepted without one» notice, no edit link (owner, Dec 2026 — no new version)", () => {
+    const link = { quoteId: "q1", quoteNumber: "Q-2026-011", subs: [{ id: "sub1", name: "عدسة رؤيا الأمنية", vat: true, onService: true }], stages: [{ name: "التسليم", payment_event: "handover" }], payments: [{ percent: 100, event: "signing" as const }], cost: 5550, vatPercent: 15, markedCost: 0, clientAdvance: null, received: [], accepted: false, current: { id: "sub1", terms: null } };
+    const html = render(<QuoteView detail={{ ...SAMPLE_ITEMS_QUOTE, canManage: true, itemsSub: { ...SAMPLE_ITEMS_QUOTE.itemsSub!, link } }} org={SAMPLE_ORG} warrantyMonths={12} actions={{ issue: async () => ({ ok: true }), decide: async () => ({ ok: true }), linkSub: async () => ({ ok: true }) }} />);
+    expect(html).toContain('data-testid="offer-link-sub"');
+    expect(html).toContain("تغيير المقاول");
+    expect(html).not.toContain('data-testid="order-needs-sub"');
+    // with no subcontractor yet the same button links one (never the editor, which makes a new version)
+    const none = render(<QuoteView detail={{ ...SAMPLE_ITEMS_QUOTE, canManage: true, itemsSub: { name: null, terms: null, canPick: true, link: { ...link, current: null } } }} org={SAMPLE_ORG} warrantyMonths={12} actions={{ issue: async () => ({ ok: true }), decide: async () => ({ ok: true }), linkSub: async () => ({ ok: true }) }} />);
+    expect(none).toContain("اربط مقاول التوريد والتركيب");
+    expect(none).not.toContain("اختر المقاول");
   });
 });

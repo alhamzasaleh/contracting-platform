@@ -2119,7 +2119,10 @@
     "orderNeedsSub": "The quote was accepted with no supply & install subcontractor. Link him to open his agreement and payments.",
     "orderLinkSub": "Link the supply & install subcontractor",
     "orderLinkSubAccepted": "The client accepted the quote. Pick the subcontractor to open his agreement and payments.",
-    "orderLinkFigures": "His agreement is {value}; {due} falls due on linking (the advance and the stages the client received)."
+    "orderLinkFigures": "His agreement is {value}; {due} falls due on linking (the advance and the stages the client received).",
+    "offerChangeSub": "Change the subcontractor",
+    "offerLinkSubHint": "Internal change: the quote stays as it is and the client gets nothing. His agreement opens when the client accepts.",
+    "offerLinkFigures": "His agreement is {value} once the client accepts."
   },
   "doc": {
     "title": "Quotation",

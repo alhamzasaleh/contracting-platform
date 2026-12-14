@@ -437,11 +437,42 @@ describe("review fixes (Dec 2026)", () => {
     await expectDenied(ensure(owner, { name: "الواحة" }), /name taken/);
   });
 
-  it("an offer already issued keeps its subcontractor: a change comes with a new version", async () => {
+  it("his subcontractor is internal (owner, Dec 2026): linked or changed on an issued offer without a new version, back to draft or anything sent to the client", async () => {
+    const x = await as({ userId: owner }, (q) => itemsQuote(q, 5550, 15));
+    await setSub(owner, x.id, await plain(), null);
+    await issueAndSend(x.id, "u");
+    const snap = () => asAdmin((q) => q<{ status: string; current_version: number; versions: number; approvals: number; messages: number; links: number }>(
+      `select q.status, q.current_version,
+              (select count(*)::int from public.quote_versions v where v.quote_id = q.id) as versions,
+              (select count(*)::int from public.approvals a where a.entity_id = q.id) as approvals,
+              (select count(*)::int from public.client_messages m where m.organization_id = q.organization_id) as messages,
+              (select count(*)::int from public.client_portal_links l where l.quote_id = q.id and l.revoked_at is null) as links
+         from public.quotes q where q.id = $1`, [x.id])).then((r) => r.rows[0]);
+    const before = await snap();
+    expect(before.status).toBe("issued");
+    // a new one read from his quote, with his terms, in one step
+    await as({ userId: owner }, (q) => q("select public.link_order_subcontractor($1, $2::jsonb, $3::jsonb)",
+      [x.id, JSON.stringify({ new: { name: "شركة البصيرة للأنظمة", vat: "310555555500003", cr: null } }), JSON.stringify(TERMS)]));
+    // and changed again to another
+    const other2 = (await ensure(owner, { name: "مؤسسة المراقب الذكي" })).id;
+    await setSub(owner, x.id, other2, null);
+    expect(await snap()).toEqual(before);
+    expect((await asAdmin((q) => q<{ subcontractor_id: string }>("select subcontractor_id from public.quotes where id = $1", [x.id]))).rows[0].subcontractor_id).toBe(other2);
+    // never removed from an offer that is out (the client could accept it with nobody to do it)
+    await expectDenied(setSub(owner, x.id, null, null), /not allowed|issued/);
+    // the client accepts the same offer: the agreement is with the one linked last
+    expect(await accept(x.number, tok("u"))).toBe(true);
+    const c = await contractOf(x.id);
+    const ag = await asAdmin((q) => q<{ subcontractor_id: string }>("select subcontractor_id from public.subcontractor_agreements where contract_id = $1", [c.id]));
+    expect(ag.rows.map((r) => r.subcontractor_id)).toEqual([other2]);
+  });
+
+  it("a declined or cancelled offer takes no subcontractor", async () => {
     const x = await as({ userId: owner }, (q) => itemsQuote(q));
     await setSub(owner, x.id, await plain(), null);
-    await as({ userId: owner }, (q) => q("select public.issue_quote($1, current_date + 7)", [x.id]));
-    await expectDenied(setSub(owner, x.id, defaultSub, null), /issued/);
+    await issueAndSend(x.id, "w");
+    await svc("select public.portal_reject_quote($1,$2,'غالي','1.2.3.4','iPhone')", [x.number, tok("w")]);
+    await expectDenied(setSub(owner, x.id, await plain(), null), /declined|rejected|cancelled/);
   });
 
   it("a due's earned work and a scheduled agreement are never deleted by users", async () => {

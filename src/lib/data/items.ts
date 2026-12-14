@@ -200,6 +200,11 @@ export type OrderLink = {
   cost: number; vatPercent: number; markedCost: number; clientAdvance: number | null;
   /** stages the client received (their payments fall due as soon as he is linked) */
   received: string[];
+  /** false = an offer issued / sent and not answered yet: linking or changing him is internal (no new
+   *  version, nothing to the client) and his agreement opens when the client accepts (owner, Dec 2026) */
+  accepted: boolean;
+  /** the quote's own subcontractor and terms (an offer out may already have one): the dialog starts there */
+  current: { id: string; terms: SubTerm[] | null } | null;
 };
 
 export async function loadOrderLink(session: SessionContext, quoteId: string): Promise<OrderLink | null> {
@@ -207,22 +212,29 @@ export async function loadOrderLink(session: SessionContext, quoteId: string): P
   const orgId = session.organization.id;
   const supabase = await createClient();
   const admin = createAdminClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
+  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id, status, current_version, subcontractor_id").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
   if (!q || q.service !== "items" || !q.service_id) return null;
   // agreements' RLS is purchases.view: whether he has one, and the project's stages, are read by the server
-  const { data: k } = await admin.from("contracts").select("id, quote_version").eq("organization_id", orgId).eq("quote_id", q.id).eq("status", "accepted").maybeSingle();
-  if (!k) return null;
-  const { count } = await admin.from("subcontractor_agreements").select("id", { count: "exact", head: true }).eq("contract_id", k.id);
-  if (count) return null;
-  const { data: v } = await supabase.from("quote_versions").select("id, version, total, vat_percent, client_view").eq("quote_id", q.id).eq("version", k.quote_version).maybeSingle();
+  const { data: k } = await admin.from("contracts").select("id, status, quote_version").eq("organization_id", orgId).eq("quote_id", q.id).neq("status", "cancelled").maybeSingle();
+  if (k && k.status !== "accepted") return null;
+  // no order yet: only an offer that is out (issued / expired) — a draft is changed in the editor, a declined one never
+  if (!k && !["issued", "expired"].includes(q.status)) return null;
+  if (k) {
+    const { count } = await admin.from("subcontractor_agreements").select("id", { count: "exact", head: true }).eq("contract_id", k.id);
+    if (count) return null;
+  }
+  const { data: v } = await supabase.from("quote_versions").select("id, version, total, vat_percent, client_view").eq("quote_id", q.id).eq("version", k ? k.quote_version : q.current_version).maybeSingle();
   if (!v) return null;
   const [subs, stageRows, costRow, selections] = await Promise.all([
     loadItemsSubs(orgId, q.service_id),
-    admin.from("project_stages").select("name, payment_event, status").eq("contract_id", k.id).order("seq"),
+    k ? admin.from("project_stages").select("name, payment_event, status").eq("contract_id", k.id).order("seq")
+      : loadItemsStages(supabase, q.service_id).then((data) => ({ data: data.map((x) => ({ ...x, status: "pending" })), error: null })),
     supabase.from("quote_version_costs").select("cost").eq("quote_version_id", v.id).maybeSingle(),
     loadQuoteSelections(supabase, q.id, [v.version]),
   ]);
   if (stageRows.error) throw new Error(`order stages: ${stageRows.error.code}`);
+  // his terms are costs: read by the server for this quote only (the caller holds costs.view)
+  const { data: own } = q.subcontractor_id ? await admin.from("quote_sub_terms").select("terms").eq("quote_id", q.id).maybeSingle() : { data: null };
   const lines = ((selections.get(v.version) as { lines?: { qty?: number; cost?: number; subVat?: boolean }[] } | undefined)?.lines ?? []);
   const payments = (v.client_view as { order?: { payments?: { percent: number; event: OrderEvent }[] } } | null)?.order?.payments ?? [];
   const total = n(v.total);
@@ -236,5 +248,7 @@ export async function loadOrderLink(session: SessionContext, quoteId: string): P
     vatPercent: n(v.vat_percent),
     markedCost: lines.filter((l) => l.subVat).reduce((a, l) => a + n(l.qty) * n(l.cost), 0),
     clientAdvance: clientAdvanceOf(total, payments),
+    accepted: !!k,
+    current: q.subcontractor_id ? { id: q.subcontractor_id, terms: (own?.terms ?? null) as unknown as SubTerm[] | null } : null,
   };
 }

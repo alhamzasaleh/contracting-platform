@@ -416,7 +416,7 @@ export function QuoteView({
       </section>
 
       {/* accepted with no subcontractor: the notice and its button right under the header (Sara, Dec 2026) */}
-      {items && detail.itemsSub?.link && (
+      {items && detail.itemsSub?.link?.accepted && (
         <section className="grid gap-2 rounded-2xl bg-warning-soft p-4 text-[14px]" data-testid="order-needs-sub">
           <p>{t("orderNeedsSub")}</p>
           <LinkOrderSub link={detail.itemsSub.link} linkSub={actions?.linkSub} className="justify-self-start" />
@@ -560,7 +560,7 @@ export function QuoteView({
           </section>
         </aside>
       </div>
-      {items && detail.itemsSub && <ItemsSubLine sub={detail.itemsSub} canEdit={detail.canManage && quote.status !== "accepted"} editHref={`${base}/quotations/${quote.number}/edit`} />}
+      {items && detail.itemsSub && <ItemsSubLine sub={detail.itemsSub} canEdit={detail.canManage && quote.status !== "accepted"} editHref={`${base}/quotations/${quote.number}/edit`} linkSub={actions?.linkSub} />}
       {internal && items && <ItemsCostTable lines={internal.lines as unknown as ItemCostLine[]} />}
       {internal && !items && (
         <details className="rounded-2xl border border-border bg-surface p-4">
@@ -698,7 +698,11 @@ function QuoteClientPage({
 }
 
 /** who supplies and installs an items quote, and how we pay him (internal) */
-function ItemsSubLine({ sub, canEdit, editHref }: { sub: NonNullable<QuoteDetail["itemsSub"]>; canEdit: boolean; editHref: string }) {
+function ItemsSubLine({ sub, canEdit, editHref, linkSub }: {
+  sub: NonNullable<QuoteDetail["itemsSub"]>; canEdit: boolean; editHref: string; linkSub?: (i: Record<string, unknown>) => Promise<ActionResult>;
+}) {
+  // an offer out and not answered: linked / changed here, internal (no new version — owner, Dec 2026)
+  const offerLink = sub.link && !sub.link.accepted ? sub.link : null;
   const t = useTranslations("quotes");
   const ti = useTranslations("items");
   const { fmt } = useFormatter();
@@ -710,7 +714,9 @@ function ItemsSubLine({ sub, canEdit, editHref }: { sub: NonNullable<QuoteDetail
           <span className="font-bold">{ti("subTitle")}: </span>
           {sub.name ?? <span className="text-warning">{ti("subNone")}</span>}
         </span>
-        {canEdit && !sub.name && (
+        {offerLink ? (
+          <LinkOrderSub link={offerLink} linkSub={linkSub} variant="secondary" testId="offer-link-sub" />
+        ) : canEdit && !sub.name && (
           <Link href={editHref} className="text-primary underline-offset-2 hover:underline">{t("itemsPickSub")}</Link>
         )}
       </p>

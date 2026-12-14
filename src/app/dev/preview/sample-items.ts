@@ -125,6 +125,14 @@ export const SAMPLE_ORDER_LINK: OrderLink = {
   cost: outcome.cost, vatPercent: 15, markedCost: 0,
   clientAdvance: SAMPLE_ITEMS_SELECTION.order.payments[0]?.event === "signing" ? Math.round(outcome.total * SAMPLE_ITEMS_SELECTION.order.payments[0].percent) / 100 : null,
   received: [],
+  accepted: true, current: null,
+};
+
+/** The offer out and not answered: its subcontractor is changed here, internally (owner, Dec 2026). */
+export const SAMPLE_OFFER_LINK: OrderLink = {
+  ...SAMPLE_ORDER_LINK,
+  accepted: false,
+  current: { id: "sub1", terms: SAMPLE_ITEMS_QUOTE.itemsSub!.terms },
 };
 
 /** Accepted before its subcontractor was linked (Q-2026-005): the quote page offers linking him now. */

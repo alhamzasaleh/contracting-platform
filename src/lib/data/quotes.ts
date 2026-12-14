@@ -297,8 +297,9 @@ export async function loadQuote(session: SessionContext, number: string): Promis
       canPick: can(session, "quotes.manage") && can(session, "costs.view"),
       link: null,
     };
-    // accepted with no agreement for his order: offer linking him now
-    if (contract?.status === "accepted") itemsSub.link = await loadOrderLink(session, q.id);
+    // accepted with no agreement for his order: offer linking him now; an offer out and not answered:
+    // linking / changing him is internal (owner, Dec 2026 — no new version, nothing to the client)
+    if (contract?.status === "accepted" || (!contract && ["issued", "expired"].includes(q.status))) itemsSub.link = await loadOrderLink(session, q.id);
   }
   return {
     itemsSub,

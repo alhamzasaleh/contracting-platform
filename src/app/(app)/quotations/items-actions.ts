@@ -41,7 +41,7 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (error?.code === "22023" && /invalid payment terms/.test(m)) return { ok: false, error: "subTermsInvalid" };
   if (error?.code === "22023" && /agreement already/.test(m)) return { ok: false, error: "subAgreementExists" };
   if (error?.code === "22023" && /subcontractor inactive/.test(m)) return { ok: false, error: "subInactive" };
-  if (error?.code === "22023" && /quote is issued/.test(m)) return { ok: false, error: "quoteLocked" };
+  if (error?.code === "22023" && /quote is issued|declined or cancelled/.test(m)) return { ok: false, error: "quoteLocked" };
   return { ok: false, error: "error" };
 }
 
@@ -240,11 +240,12 @@ export async function linkOrderSubcontractor(input: unknown): Promise<ActionResu
   const v = parsed.data;
   const orgId = session.organization.id;
   const supabase = await createClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle();
+  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id, status").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle();
   if (!q || q.service !== "items" || !q.service_id) return { ok: false, error: "invalid" };
-  // the order must be one the user can see (contracts' RLS: his project scope) before its stages are read by the server
-  const { data: own } = await supabase.from("contracts").select("id").eq("quote_id", q.id).eq("status", "accepted").maybeSingle();
-  if (!own) return { ok: false, error: "noAccess" };
+  // an accepted order the user can see (contracts' RLS: his project scope) before its stages are read by the
+  // server — or an offer out and not answered yet: his subcontractor is internal (owner, Dec 2026)
+  const { data: own } = await supabase.from("contracts").select("id, status").eq("quote_id", q.id).neq("status", "cancelled").maybeSingle();
+  if (own ? own.status !== "accepted" : !["issued", "expired"].includes(q.status)) return { ok: false, error: "noAccess" };
   if (v.sub_terms) {
     // the order's own stages (the database checks the same)
     const stages = (await loadOrderStages(orgId, q.id)) ?? (await loadItemsStages(supabase, q.service_id));
