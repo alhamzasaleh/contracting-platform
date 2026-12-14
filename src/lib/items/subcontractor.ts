@@ -54,7 +54,7 @@ export type SubOnFile = { id: string; name: string; vat: string | null; cr: stri
  * Him on file: the VAT number, then the unified number, then the name folded (one card only). The
  * same name with another VAT number on file is `nameTaken` — the owner picks (never linked by itself).
  */
-export function matchSubcontractor(read: { name: string | null; vat: string | null; cr: string | null }, subs: SubOnFile[]): { id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null } {
+export function matchSubcontractor(read: { name: string | null; vat: string | null; cr: string | null }, subs: SubOnFile[]): { id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "crTaken" | "nameTwice" | null } {
   if (read.vat) {
     const x = subs.find((s) => s.vat === read.vat);
     if (x) return { id: x.id, how: "vat" };
@@ -62,7 +62,7 @@ export function matchSubcontractor(read: { name: string | null; vat: string | nu
   if (read.cr) {
     const x = subs.find((s) => s.cr === read.cr);
     // the same unified number with another VAT number on file: the user picks (= ensure_subcontractor)
-    if (x && read.vat && x.vat && x.vat !== read.vat) return { id: null, how: "nameTaken" };
+    if (x && read.vat && x.vat && x.vat !== read.vat) return { id: null, how: "crTaken" };
     if (x) return { id: x.id, how: "cr" };
   }
   const key = foldCompanyName(read.name);
@@ -172,6 +172,11 @@ export function sortSubTerms(terms: SubTerm[], stages: SubStage[]): SubTerm[] {
  * (`vatPercent` > 0) prices on his cost before VAT and pays him with VAT when his number is on file,
  * else the VAT of the lines his quote charged it on; an unregistered company has it in the cost.
  */
+/** the client's advance as `create_order` rounds it (`round(total × % / 100, 2)`) */
+export function clientAdvanceOf(total: number, payments: { event: string; percent: number }[]): number | null {
+  return payments[0]?.event === "signing" ? pgRound2((total * payments[0].percent) / 100) : null;
+}
+
 export function subAgreementValue(o: { cost: number; vatPercent: number; subVat: boolean; markedCost: number }): number {
   if (o.vatPercent > 0 && o.subVat) return pgRound2(o.cost * (1 + o.vatPercent / 100));
   if (o.vatPercent > 0) return pgRound2(o.cost + pgRound2((o.markedCost * o.vatPercent) / 100));

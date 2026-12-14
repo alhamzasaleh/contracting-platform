@@ -6,7 +6,7 @@ import { effectiveVatPercent } from "@/lib/costing";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { defaultOrder, itemsVatRates, type ItemsSelection, type ItemUnit, type OrderEvent } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
-import type { SubOnFile, SubStage, SubTerm } from "@/lib/items/subcontractor";
+import { clientAdvanceOf, type SubOnFile, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import { defaultPartner } from "@/lib/marketers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -235,6 +235,6 @@ export async function loadOrderLink(session: SessionContext, quoteId: string): P
     cost: n(costRow.data?.cost),
     vatPercent: n(v.vat_percent),
     markedCost: lines.filter((l) => l.subVat).reduce((a, l) => a + n(l.qty) * n(l.cost), 0),
-    clientAdvance: payments[0]?.event === "signing" ? Math.round(total * payments[0].percent) / 100 : null,
+    clientAdvance: clientAdvanceOf(total, payments),
   };
 }

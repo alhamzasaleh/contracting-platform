@@ -676,7 +676,7 @@ function PayDialog({ agreement: g, today, onClose, save, saveProof }: { agreemen
       </div>
       {over && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("payAhead")}
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(g.status === "closed" ? "payClosedOver" : "payAhead")}
         </p>
       )}
       <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />

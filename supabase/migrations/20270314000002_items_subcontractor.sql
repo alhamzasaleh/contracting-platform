@@ -204,7 +204,7 @@ begin
     select s.id into v_id from public.subcontractors s where s.organization_id = p_org and s.cr_number = v_cr order by s.created_at limit 1;
     -- the same unified number with another VAT number on file: the user says which
     if v_id is not null and v_vat is not null and exists (select 1 from public.subcontractors s where s.id = v_id and s.vat_number is not null and s.vat_number <> v_vat) then
-      raise exception 'subcontractor name taken' using errcode = '23505';
+      raise exception 'subcontractor number taken' using errcode = '23505';
     end if;
     v_how := case when v_id is not null then 'cr' end;
   end if;

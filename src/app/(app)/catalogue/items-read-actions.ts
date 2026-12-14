@@ -33,7 +33,7 @@ export type ServiceItemsRead = {
   /** the configured VAT rate (for the note) */
   vatRate: number;
   /** who issued it (never our own numbers) and whether he is on file */
-  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null };
+  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "crTaken" | "nameTwice" | null };
 };
 
 function fileType(bytes: Uint8Array): ItemsQuoteMedia | null {
@@ -136,7 +136,7 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
     if (plan.some((p) => p.flags.includes("unitDiffers"))) return { ok: false, error: "itemsUnitDiffers" };
     if (!issuerDone && issuer) {
       const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: issuer.name, p_vat: issuer.vat, p_cr: issuer.cr, p_id: null, p_service: service.id });
-      if (error && !/name taken|inactive/.test(error.message)) return fail(error);
+      if (error && !/name taken|number taken|inactive/.test(error.message)) return fail(error);
       costFrom = made?.[0]?.id ?? null;
       issuerDone = true;
     }

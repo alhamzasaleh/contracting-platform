@@ -37,6 +37,7 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (error?.code === "22023" && /marketer inactive/.test(m)) return { ok: false, error: "partnerInactive" };
   if (error?.code === "22023" && /invalid order terms/.test(m)) return { ok: false, error: "invalid" };
   if (error?.code === "23505" && /subcontractor name taken/.test(m)) return { ok: false, error: "subNameTaken" };
+  if (error?.code === "23505" && /subcontractor number taken/.test(m)) return { ok: false, error: "subNumberTaken" };
   if (error?.code === "22023" && /invalid payment terms/.test(m)) return { ok: false, error: "subTermsInvalid" };
   if (error?.code === "22023" && /agreement already/.test(m)) return { ok: false, error: "subAgreementExists" };
   if (error?.code === "22023" && /subcontractor inactive/.test(m)) return { ok: false, error: "subInactive" };
@@ -172,7 +173,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
 export type ItemsQuoteRead = ItemsQuoteDraft & {
   matches: (string | null)[];
   /** who issued it (never our own numbers) and whether he is on file (VAT number → unified number → name) */
-  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null };
+  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "crTaken" | "nameTwice" | null };
   /** his printed payment terms on the order's stages (null: none printed, or unclear) */
   terms: SubTerm[] | null;
   termsUnclear: boolean;

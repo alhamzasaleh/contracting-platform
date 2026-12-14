@@ -80,3 +80,25 @@ describe("his payment terms → the order's stages", () => {
     expect(subTermsProblems([{ percent: 0, event: "signing" }, { percent: 100, event: "stage", stage: "التسليم" }], STAGES)).toContain("zero");
   });
 });
+
+import { readFileSync } from "node:fs";
+import { clientAdvanceOf } from "@/lib/items/subcontractor";
+import { SUB_PAY_ERRORS, subPayError } from "@/lib/subcontractors/pay-errors";
+
+describe("Munira's small notes (Dec 2026)", () => {
+  it("the same unified number with another VAT number is said as a number clash, not a name one", () => {
+    expect(matchSubcontractor({ name: "اسم مختلف", vat: "399999999999993", cr: "2050000000" }, [{ id: "b", name: "مؤسسة عدسة رؤيا", vat: "300000000000003", cr: "2050000000" }])).toEqual({ id: null, how: "crTaken" });
+  });
+
+  it("the client's advance rounds like the contract (5,000.15 × 50 % = 2,500.08)", () => {
+    expect(clientAdvanceOf(5000.15, [{ event: "signing", percent: 50 }])).toBe(2500.08);
+    expect(clientAdvanceOf(5000.15, [{ event: "handover", percent: 50 }])).toBeNull();
+  });
+
+  it("every refusal the screen names is raised by the migration word for word", () => {
+    const sql = readFileSync("supabase/migrations/20270314000002_items_subcontractor.sql", "utf8");
+    for (const m of Object.keys(SUB_PAY_ERRORS)) expect(sql).toContain(`raise exception '${m}'`);
+    expect(subPayError("more than he earned on a closed agreement")).toBe("subPayOverEarned");
+    expect(subPayError("something else")).toBeNull();
+  });
+});

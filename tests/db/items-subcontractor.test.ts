@@ -613,7 +613,7 @@ describe("munira's review (Dec 2026)", () => {
 
   it("the same unified number with another VAT number on file is never linked by itself", async () => {
     await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, vat_number, cr_number) values ($1,'مؤسسة الضياء','314444444444443','1010444444')", [org]));
-    await expectDenied(ensure(owner, { name: "اسم ثاني", vat: "315555555555553", cr: "1010444444" }), /name taken/);
+    await expectDenied(ensure(owner, { name: "اسم ثاني", vat: "315555555555553", cr: "1010444444" }), /number taken/);
   });
 
   it("linking after acceptance is one step: a refused link adds no subcontractor", async () => {

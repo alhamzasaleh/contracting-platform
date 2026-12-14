@@ -27,7 +27,7 @@ import { ITEM_UNITS, ORDER_EVENTS, itemsVatRates, nextPaymentEvent, priceItems, 
 import { subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import type { ItemsSubChoice } from "@/lib/data/items";
 import { ItemsSubCard, type SubIssuer, type SubPick } from "@/components/items/items-sub";
-import { subAgreementValue } from "@/lib/items/subcontractor";
+import { clientAdvanceOf, subAgreementValue } from "@/lib/items/subcontractor";
 import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
 import { toNumber } from "@/lib/validation/numbers";
 import { manualBelowMin } from "@/lib/items";
@@ -150,7 +150,7 @@ export function ItemsEditorView({
     if (d.issuer) {
       setIssuer(d.issuer);
       if (d.issuer.id) setSubPick({ id: d.issuer.id });
-      else if (d.issuer.name && d.issuer.how !== "nameTaken" && d.issuer.how !== "nameTwice" && !subPick) setSubPick({ new: { name: d.issuer.name, vat: d.issuer.vat, cr: d.issuer.cr } });
+      else if (d.issuer.name && d.issuer.how !== "nameTaken" && d.issuer.how !== "crTaken" && d.issuer.how !== "nameTwice" && !subPick) setSubPick({ new: { name: d.issuer.name, vat: d.issuer.vat, cr: d.issuer.cr } });
       setTermsUnclear(!!d.termsUnclear);
       if (d.terms) setSubTerms(d.terms);
     }
@@ -397,7 +397,7 @@ export function ItemsEditorView({
             stopped={!!sub?.stopped}
             part="pay"
             value={(subVat) => subAgreementValue({ cost: o.cost, vatPercent, subVat, markedCost: rows.filter((r) => r.subVat).reduce((a, r) => a + (r.qty || 0) * (r.cost || 0), 0) })}
-            clientAdvance={payments[0]?.event === "signing" ? Math.round(o.total * payments[0].percent) / 100 : null}
+            clientAdvance={clientAdvanceOf(o.total, payments)}
           />
         ) : null}
       </div>
