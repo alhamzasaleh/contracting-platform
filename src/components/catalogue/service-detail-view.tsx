@@ -70,6 +70,7 @@ export function ServiceDetailView({
   template = null,
   items = null,
   subcontractors = [],
+  serviceSubs = [],
   defaultWastePercent,
   canManage,
   canSeeCosts,
@@ -87,6 +88,8 @@ export function ServiceDetailView({
   /** a service priced by items: its items (null without costs.view) */
   items?: CatalogueItem[] | null;
   subcontractors?: { id: string; name: string }[];
+  /** a service priced by items: its own subcontractors (the default marked) */
+  serviceSubs?: { id: string; name: string }[];
   defaultWastePercent: number;
   canManage: boolean;
   canSeeCosts: boolean;
@@ -167,10 +170,10 @@ export function ServiceDetailView({
                         {s.name_ar}
                         <Badge tone={kindTone[s.kind]}>{kindLabel[s.kind]}</Badge>
                       </p>
-                      <p className="num text-[13px] text-muted-foreground">
+                      {service.pricing !== "items" && <p className="num text-[13px] text-muted-foreground">
                         {s.productivity_per_day ? `${fmt.number(s.productivity_per_day, 0)} ${t("catalogue.perDay")}` : t("catalogue.noProductivity")}
                         {s.fixed_days > 0 && ` · +${fmt.number(s.fixed_days, 1)} ${t("catalogue.days")}`}
-                      </p>
+                      </p>}
                     </div>
                     {canManage && (
                       <div className="flex shrink-0 items-center">
@@ -287,38 +290,65 @@ export function ServiceDetailView({
         </div>
 
         <div className="grid min-w-0 content-start gap-6">
-          <DurationCalculator stages={stages} />
-
-          {/* Specs */}
-          <Card>
-            <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-              <div>
-                <CardTitle>{t("catalogue.specs")}</CardTitle>
-                <CardDescription>{t("catalogue.specsHint")}</CardDescription>
-              </div>
-              {canManage && (
-                <Button size="sm" variant="soft" onClick={() => setSpecDialog("new")}>
-                  <Plus /> {t("catalogue.addSpec")}
-                </Button>
-              )}
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              {specs.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  disabled={!canManage}
-                  onClick={() => setSpecDialog(s)}
-                  className="rounded-xl border border-border bg-surface-2/60 p-4 text-start transition-colors enabled:hover:border-primary/40"
-                >
-                  <p className="flex items-center gap-2 text-[15px] font-bold">
-                    {s.title} {s.is_default && <Badge tone="primary">{t("catalogue.default")}</Badge>}
-                  </p>
-                  <p className="mt-1.5 text-[14px] leading-relaxed whitespace-pre-line text-muted-foreground">{s.body}</p>
-                </button>
-              ))}
-            </CardContent>
-          </Card>
+          {service.pricing === "items" && (
+            <Card data-testid="service-subs">
+              <CardHeader>
+                <CardTitle>{t("catalogue.serviceSubs")}</CardTitle>
+                <CardDescription>{t("catalogue.serviceSubsHint")}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {serviceSubs.length ? (
+                  <ul className="grid gap-2 text-[14px]">
+                    {[...serviceSubs].sort((a, b) => Number(b.id === service.subcontractor_id) - Number(a.id === service.subcontractor_id)).map((x) => (
+                      <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 first:border-0 first:pt-0">
+                        <span className="font-semibold">{x.name}</span>
+                        {x.id === service.subcontractor_id && <Badge tone="info">{t("catalogue.serviceSubDefault")}</Badge>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[13px] text-muted-foreground">{t("catalogue.serviceSubsNone")}</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+          {/* a service priced by items has its own days and terms: no m² duration nor spec templates (Sara, Dec 2026) */}
+          {service.pricing !== "items" && (
+            <>
+            <DurationCalculator stages={stages} />
+  
+            {/* Specs */}
+            <Card>
+              <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
+                <div>
+                  <CardTitle>{t("catalogue.specs")}</CardTitle>
+                  <CardDescription>{t("catalogue.specsHint")}</CardDescription>
+                </div>
+                {canManage && (
+                  <Button size="sm" variant="soft" onClick={() => setSpecDialog("new")}>
+                    <Plus /> {t("catalogue.addSpec")}
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                {specs.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    disabled={!canManage}
+                    onClick={() => setSpecDialog(s)}
+                    className="rounded-xl border border-border bg-surface-2/60 p-4 text-start transition-colors enabled:hover:border-primary/40"
+                  >
+                    <p className="flex items-center gap-2 text-[15px] font-bold">
+                      {s.title} {s.is_default && <Badge tone="primary">{t("catalogue.default")}</Badge>}
+                    </p>
+                    <p className="mt-1.5 text-[14px] leading-relaxed whitespace-pre-line text-muted-foreground">{s.body}</p>
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+            </>
+          )}
         </div>
       </div>
 

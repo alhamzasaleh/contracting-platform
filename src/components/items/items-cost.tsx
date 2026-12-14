@@ -20,8 +20,9 @@ export function ItemsCostTable({ lines }: { lines: ItemCostLine[] }) {
         {lines.map((l, i) => (
           <li key={i} className={`grid gap-1 rounded-xl border p-3 text-[13px] ${l.manual ? "border-warning/60" : "border-border"}`}>
             <p className="font-medium">
-              {l.name}
-              <span className="ms-2 text-muted-foreground tabular-nums">{l.unit === "lump" ? t("lumpQty") : `${fmt.number(l.qty, Number.isInteger(l.qty) ? 0 : 2)} ${unitText(l.unit)}`}</span>
+              {/* the name isolated: a name ending in Latin («9U») never runs into the quantity (Sara, Dec 2026) */}
+              <bdi>{l.name}</bdi>
+              <span className="ms-2 inline-block text-muted-foreground tabular-nums">{l.unit === "lump" ? t("lumpQty") : `${fmt.number(l.qty, Number.isInteger(l.qty) ? 0 : 2)} ${unitText(l.unit)}`}</span>
             </p>
             <p className="flex flex-wrap justify-between gap-x-3"><span className="text-muted-foreground">{t("cost")}</span>{m(l.unitCost)}</p>
             <p className="flex flex-wrap justify-between gap-x-3">

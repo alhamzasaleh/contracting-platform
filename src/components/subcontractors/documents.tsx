@@ -6,6 +6,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { useListSep } from "@/components/forms/form-kit";
 import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import { amountInWords } from "@/lib/tafqeet";
+import { useSubDueWhen } from "@/components/subcontractors/sub-dues";
 
 export type DocOrg = { name: string; legal_name: string | null; cr_number?: string | null; city?: string | null; address?: string | null; signatory_name?: string | null; signatory_title?: string | null; logoUrl?: string | null };
 
@@ -87,6 +88,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
 /** كشف حساب مقاول الباطن — every work and payment by date with a running balance, and per project. */
 export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<SubStatementDoc, "sub" | "statement" | "agreements" | "today"> }) {
   const t = useTranslations("subs");
+  const dueWhen = useSubDueWhen();
   const { fmt } = useFormatter();
   const { rows, totals } = data.statement;
   const cell = "px-2 py-1.5";
@@ -151,7 +153,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 <td className={`${cell} whitespace-nowrap font-latin`}>{fmt.date(r.date)}</td>
                 <td className={cell}>
                   {r.kind === "work"
-                    ? r.quantity_m2 != null
+                    ? r.due
+                      ? t("dueWork", { seq: r.due.seq, when: dueWhen(r.due) })
+                      : r.stages
+                        ? t("dueShare", { n: fmt.number(r.percent ?? 0, Number.isInteger(r.percent ?? 0) ? 0 : 2) })
+                        : r.quantity_m2 != null
                       ? t("workM2", { n: fmt.number(r.quantity_m2, 1) })
                       : t("workPct", { n: fmt.number(r.percent ?? 0, 0) })
                     : t("paymentLine")}

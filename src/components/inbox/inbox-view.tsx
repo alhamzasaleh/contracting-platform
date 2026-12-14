@@ -172,12 +172,14 @@ function Conversation({ data, connected, base, onReply }: { data: NonNullable<In
   };
 
   return (
-    <div className="flex min-h-[60vh] flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+    // a conversation with its reply box is written in: the floating assistant steps aside on phones / iPad (Sara, Dec 2026)
+    <div className="flex min-h-[60vh] flex-col overflow-hidden rounded-2xl border border-border bg-surface" data-editor>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-3">
         <Link href={base} className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground min-[1150px]:hidden">
           <ArrowRight className="size-4 rtl:rotate-0 ltr:rotate-180" aria-hidden /> {t("back")}
         </Link>
-        <div className="min-w-0 flex-1">
+        {/* the name keeps its line: the client's button wraps under it on a phone (Sara, Dec 2026) */}
+        <div className="min-w-0 flex-1 basis-56">
           <p className="truncate text-[15px] font-extrabold">{thread.name ?? t("unknown")}</p>
           <p className="text-xs text-muted-foreground">
             <bdi dir="ltr">{fmt.digits(displayWaPhone(thread.phone))}</bdi>

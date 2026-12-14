@@ -1,6 +1,5 @@
-import type { SubStage, SubTerm } from "@/lib/items/subcontractor";
-import { loadItemsStages, loadItemsSubs, loadOrderStages, type ItemsSubChoice } from "@/lib/data/items";
-import type { OrderEvent } from "@/lib/items";
+import type { SubTerm } from "@/lib/items/subcontractor";
+import { loadOrderLink, type OrderLink } from "@/lib/data/items";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { roomFromRow } from "@/lib/survey/shape";
 import { loadQuoteSelections } from "@/lib/data/quote-facts";
@@ -238,7 +237,7 @@ export type QuoteDetail = {
     /** his payments aren't shown without costs.view; the «no subcontractor» warning only to who can pick one */
     termsHidden?: boolean; canPick?: boolean;
     /** an order accepted before its subcontractor was linked (Q-2026-005): linking him opens his agreement (quotes.manage + costs.view) */
-    link?: { subs: ItemsSubChoice[]; stages: SubStage[]; payments: { percent: number; event: OrderEvent }[] } | null;
+    link?: OrderLink | null;
   } | null;
 };
 
@@ -292,22 +291,14 @@ export async function loadQuote(session: SessionContext, number: string): Promis
     const { data: sub } = subId ? await admin.from("subcontractors").select("name").eq("id", subId).eq("organization_id", orgId).eq("is_active", true).maybeSingle() : { data: null };
     itemsSub = {
       name: sub?.name ?? null,
-      terms: can(session, "costs.view") && Array.isArray(q.sub_payments) ? (q.sub_payments as unknown as SubTerm[]) : null,
+      terms: can(session, "costs.view") ? (((await admin.from("quote_sub_terms").select("terms").eq("quote_id", q.id).maybeSingle()).data?.terms ?? null) as unknown as SubTerm[] | null) : null,
       // his payments are costs: without costs.view the line names him only
       termsHidden: !can(session, "costs.view"),
       canPick: can(session, "quotes.manage") && can(session, "costs.view"),
       link: null,
     };
     // accepted with no agreement for his order: offer linking him now
-    if (contract?.status === "accepted" && q.service_id && can(session, "quotes.manage") && can(session, "costs.view")) {
-      const { data: k } = await admin.from("contracts").select("id").eq("quote_id", q.id).eq("status", "accepted").maybeSingle();
-      const { count } = k ? await admin.from("subcontractor_agreements").select("id", { count: "exact", head: true }).eq("contract_id", k.id) : { count: 1 };
-      if (!count) {
-        const [subs, stages] = await Promise.all([loadItemsSubs(orgId, q.service_id), loadOrderStages(orgId, q.id).then((x) => x ?? loadItemsStages(supabase, q.service_id!))]);
-        const order = (versionOf(contract.quote_version)?.client_view as { order?: { payments?: { percent: number; event: OrderEvent }[] } } | null)?.order;
-        itemsSub.link = { subs: subs.choices, stages, payments: order?.payments ?? [] };
-      }
-    }
+    if (contract?.status === "accepted") itemsSub.link = await loadOrderLink(session, q.id);
   }
   return {
     itemsSub,

@@ -1,3 +1,4 @@
+import { loadOrderLink, type OrderLink } from "@/lib/data/items";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { autoConfirmStages } from "@/lib/background";
 import { loadQuoteFacts } from "@/lib/data/quote-facts";
@@ -143,6 +144,8 @@ export type ContractDetail = {
   beforeVat?: boolean;
   /** an accepted items order with no subcontractor agreement (Q-2026-005): the quote's number, where he is linked (quotes.manage + costs.view) */
   orderNoSub?: string | null;
+  /** linking him from the project file itself (Sara, Dec 2026) */
+  orderLink?: OrderLink | null;
   contract: {
     id: string; number: string; status: ContractStatus; service: QuoteService; project_type: "full" | "labour" | "supply";
     start_date: string; duration_days: number; warranty_months: number; total: number; notes: string | null; created_at: string;
@@ -369,8 +372,10 @@ export async function loadContract(session: SessionContext, number: string): Pro
   const orderNoSub = c.service === "items" && c.status === "accepted" && q && can(session, "quotes.manage") && can(session, "costs.view")
     && !(await createAdminClient().from("subcontractor_agreements").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("contract_id", c.id)).count
     ? q.number : null;
+  const orderLink = orderNoSub ? await loadOrderLink(session, c.quote_id) : null;
   return {
     orderNoSub,
+    orderLink,
     surveyHref,
     reward,
     transferProofs,

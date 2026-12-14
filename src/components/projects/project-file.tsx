@@ -15,6 +15,7 @@ import { IconAction } from "@/components/ui/icon-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LinkOrderSub } from "@/components/items/link-order-sub";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useFormatter } from "@/components/formatter-provider";
 import { mapLink } from "@/lib/geo";
@@ -119,9 +120,11 @@ export function ProjectFile({
   };
   const tabs = fileTabs(state);
   const needs = fileNeeds(state);
+  // linking the order's subcontractor opens its dialog right here (Sara, Dec 2026)
+  const linkHere = d?.orderLink && contract?.actions?.linkSub ? { link: d.orderLink, linkSub: contract.actions.linkSub } : null;
   // the items that open another page rather than a tab of the file
   const needHref = (key: string) =>
-    key === "maintenance" ? `${base}/maintenance?contract=${number}` : key === "linkSub" && state.orderNoSub ? `${base}/quotations/${state.orderNoSub}#items-sub` : null;
+    key === "maintenance" ? `${base}/maintenance?contract=${number}` : key === "linkSub" && state.orderNoSub && !linkHere ? `${base}/quotations/${state.orderNoSub}#items-sub` : null;
   // #payments (links kept from the contract page) opens the payments tab; a tap picks another
   const hash = React.useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => "");
   // a tap holds only while the page was opened with the same ?tab=: a link to another tab of this file
@@ -206,6 +209,8 @@ export function ProjectFile({
     : tab === "payments" && reviewOpen && next?.key === "transfer" ? null
     : next?.key === "checkIn" && p ? (
       <CheckIn data={p} actions={project?.actions} size={size} />
+    ) : next?.key === "linkSub" && linkHere ? (
+      <LinkOrderSub link={linkHere.link} linkSub={linkHere.linkSub} size={size} testId="next-step" />
     ) : next && needHref(next.key) ? (
       <Button size={size} asChild data-testid="next-step">
         <Link href={needHref(next.key)!}>{t(`do_${next.key}`)}</Link>
@@ -427,7 +432,9 @@ export function ProjectFile({
                     {/* the first item's button is the header's / bottom bar's; here a plain one */}
                     {i === 0 ? (
                       <Badge tone="info">{t("next")}</Badge>
-                    ) : n.key === "checkIn" ? null : needHref(n.key) ? (
+                    ) : n.key === "checkIn" ? null : n.key === "linkSub" && linkHere ? (
+                      <LinkOrderSub link={linkHere.link} linkSub={linkHere.linkSub} variant="secondary" size="md" />
+                    ) : needHref(n.key) ? (
                       <Button size="md" variant="secondary" asChild>
                         <Link href={needHref(n.key)!}>{t(`do_${n.key}`)}</Link>
                       </Button>

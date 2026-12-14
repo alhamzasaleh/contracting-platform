@@ -7,6 +7,7 @@ import { loadContract } from "@/lib/data/contracts";
 import { loadProject } from "@/lib/data/projects";
 import { orgLogoUrl } from "@/lib/org";
 import { revokeShareLink, shareProjectLink } from "../../quotations/actions";
+import { linkOrderSubcontractor } from "../../quotations/items-actions";
 import { confirmTransferProof, recordPayment, recordPaymentProof, rejectTransferProof } from "../../reports/actions";
 import { cancelAddendum, cancelContract, decideAddendum, recordAddendumPayment, requestPayment, revokeLinks, saveAddendum, saveAddendumCost, saveContractTerms, sendAddendum, sendContract } from "../../contracts/actions";
 import { checkIn, deleteMeasurement, draftReport, readSiteLink, recordMeasurementRefund, resyncStages, saveMeasurement, saveProgress, saveProjectSite, sendMeasurement, updateNote, uploadPhoto } from "../actions";
@@ -39,7 +40,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         contract={detail ? {
           detail,
           org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, phone: o.phone, city: o.city, address: o.address, signatory_name: o.signatory_name, signatory_title: o.signatory_title, ...documentBank(contractIssued(detail.contract.status, detail.contract.bank), detail.contract.bank, o), logoUrl },
-          actions: { send: sendContract, revoke: revokeLinks, cancel: cancelContract, share: shareProjectLink, revokeShare: revokeShareLink },
+          actions: { send: sendContract, revoke: revokeLinks, cancel: cancelContract, share: shareProjectLink, revokeShare: revokeShareLink, linkSub: linkOrderSubcontractor },
           addendaActions: { save: saveAddendum, send: sendAddendum, cancel: cancelAddendum, decide: decideAddendum, paid: recordAddendumPayment, saveCost: saveAddendumCost },
           termsSave: saveContractTerms,
           requestPayment,

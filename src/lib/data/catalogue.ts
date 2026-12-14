@@ -1,5 +1,5 @@
 import "server-only";
-import { loadServiceItems, loadSubcontractorChoices } from "@/lib/data/items";
+import { loadItemsSubs, loadServiceItems, loadSubcontractorChoices } from "@/lib/data/items";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { ServiceSummary } from "@/components/catalogue/services-view";
@@ -120,16 +120,19 @@ export async function loadServiceDetail(session: SessionContext, code: string) {
 
   const kind = service.pricing === "items" ? null : serviceKind(service.code);
   // a service priced by items: its items (costs.view — RLS) and who can supply / install it
-  const [items, subcontractors] = service.pricing === "items"
+  const [items, subcontractors, serviceSubs] = service.pricing === "items"
     ? await Promise.all([
         can(session, "costs.view") ? loadServiceItems(supabase, service.id) : Promise.resolve(null),
         can(session, "catalogue.manage") ? loadSubcontractorChoices(orgId, service.subcontractor_id) : Promise.resolve([]),
+        // its own subcontractors (names only; the default first) — Sara, Dec 2026: the page named none
+        loadItemsSubs(orgId, service.id).then((r) => r.choices.filter((x) => x.onService).map((x) => ({ id: x.id, name: x.name }))),
       ])
-    : [null, []];
+    : [null, [], []];
   return {
     service,
     items,
     subcontractors,
+    serviceSubs,
     template: kind ? { kind, ...(await templateMaterialsOf(orgId, session))(kind) } : null,
     defaultWastePercent: Number(settings?.default_waste_percent ?? 5),
     stages: (stages ?? []).map((s) => ({

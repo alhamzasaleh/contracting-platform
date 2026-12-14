@@ -16,7 +16,7 @@ import { IconButton } from "@/components/ui/icon-action";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ItemsSubChoice } from "@/lib/data/items";
 import type { OrderEvent } from "@/lib/items";
-import { defaultSubTerms, subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
+import { defaultSubTerms, sortSubTerms, subDueAmounts, subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, iso } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ export type SubPick = { id: string } | { new: { name: string; vat: string | null
 export type SubIssuer = { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null };
 
 export function ItemsSubCard({
-  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false,
+  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false, part = "all", bare = false, order = false, value: valueOf, clientAdvance,
 }: {
   subs: ItemsSubChoice[];
   stages: SubStage[];
@@ -41,6 +41,16 @@ export function ItemsSubCard({
   payments: { percent: number; event: OrderEvent }[];
   /** the quote's subcontractor was stopped since it was saved */
   stopped?: boolean;
+  /** the editor shows «who» at its top and «his payments» after the client's (Sara, Dec 2026) */
+  part?: "all" | "pick" | "pay";
+  /** inside a dialog: no card frame and title of its own */
+  bare?: boolean;
+  /** an order already accepted (linking him now): never «it can't go out» */
+  order?: boolean;
+  /** his agreement's value for the one picked (`subAgreementValue`): each payment's amount beside its share */
+  value?: (subVat: boolean) => number;
+  /** the client's advance (with VAT), said beside his */
+  clientAdvance?: number | null;
 }) {
   const t = useTranslations("items");
   const { fmt } = useFormatter();
@@ -52,20 +62,26 @@ export function ItemsSubCard({
   const sum = (terms ?? []).reduce((s, x) => s + (x.percent || 0), 0);
   const whenText = (x: SubTerm) => (x.event === "signing" ? t("subOnSigning") : t("subOnStage", { stage: iso(x.stage) }));
   const whenValue = (x: SubTerm) => (x.event === "signing" ? "signing" : `s:${x.stage}`);
-  const setRow = (i: number, p: Partial<{ percent: number; when: string }>) =>
-    onTerms(
-      (terms ?? []).map((x, j) => {
-        if (j !== i) return x;
-        const percent = p.percent ?? x.percent;
-        const when = p.when ?? whenValue(x);
-        return when === "signing" ? { percent, event: "signing" } : { percent, event: "stage", stage: when.slice(2) };
-      }),
-    );
+  // a row whose moment changes moves to its place in the stages' order: never «sort them yourself» (Sara, Dec 2026)
+  const setRow = (i: number, p: Partial<{ percent: number; when: string }>) => {
+    const rows = (terms ?? []).map((x, j): SubTerm => {
+      if (j !== i) return x;
+      const percent = p.percent ?? x.percent;
+      const when = p.when ?? whenValue(x);
+      return when === "signing" ? { percent, event: "signing" } : { percent, event: "stage", stage: when.slice(2) };
+    });
+    onTerms(p.when ? sortSubTerms(rows, stages) : rows);
+  };
   const pct = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
+  // what we pay him, for the one picked: each payment's amount as his schedule will hold it
+  const picked = !pick ? null : "new" in pick ? { vat: !!pick.new.vat } : subs.find((x) => x.id === pick.id) ?? null;
+  const total = valueOf && picked ? valueOf(picked.vat) : null;
+  const amounts = total != null ? subDueAmounts(total, shown) : null;
+  const amountOf = (i: number) => (amounts && !problems.includes("sum") ? amounts[i] : null);
+  const advance = shown[0]?.event === "signing" ? amountOf(0) : null;
 
-  return (
-    <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub">
-      <p className="text-[14px] font-bold">{t("subTitle")}</p>
+  const pickPart = (
+    <>
       <Field id="i-sub" label={t("subPick")}>
         <NativeSelect
           id="i-sub"
@@ -94,7 +110,7 @@ export function ItemsSubCard({
         </NativeSelect>
       </Field>
       {issuer?.name && (
-        <p className={cn("rounded-xl px-3 py-2 text-[12px]", issuer.how === "nameTaken" ? "bg-warning-soft" : "bg-primary/10 text-primary")} data-testid="items-sub-issuer">
+        <p className={cn("rounded-xl px-3 py-2 text-[12px]", issuer.how === "nameTaken" ? "bg-warning-soft" : "bg-surface-sunken text-foreground")} data-testid="items-sub-issuer">
           {issuer.how === "nameTaken"
             ? t("subIssuerNameTaken", { name: issuer.name })
             : issuer.id
@@ -103,20 +119,25 @@ export function ItemsSubCard({
         </p>
       )}
       {stopped && <p className="text-[12px] text-warning" data-testid="items-sub-stopped">{t("subStopped")}</p>}
-      {!pick && <p className="text-[12px] text-warning" data-testid="items-sub-missing">{t("subMissing")}</p>}
+      {!pick && !order && <p className="text-[12px] text-warning" data-testid="items-sub-missing">{t("subMissing")}</p>}
+    </>
+  );
 
-      {pick && (
-        <div className="grid gap-2">
+  const payPart = pick && (
+        <div className="grid gap-2" data-testid="items-sub-pay">
           <p className="text-[13px] font-bold">{t("subPayTitle")}</p>
+          {total != null && <p className="text-[12px] text-muted-foreground" data-testid="items-sub-value">{t("subValue", { amount: fmt.money(total) })}</p>}
           {termsUnclear && <p className="text-[12px] text-warning" data-testid="items-sub-terms-unclear">{t("subTermsUnclear")}</p>}
           {!terms ? (
             <>
               <p className="text-[12px] text-muted-foreground">{t("subPayLikeClient")}</p>
               <ul className="grid gap-1 text-[13px]" data-testid="items-sub-terms-default">
                 {shown.map((x, i) => (
-                  <li key={i} className="flex justify-between gap-2 border-t border-border/60 pt-1">
+                  <li key={i} className="flex flex-wrap justify-between gap-x-2 border-t border-border/60 pt-1">
                     <span>{whenText(x)}</span>
-                    <span className="font-latin tabular-nums">{pct(x.percent)}%</span>
+                    <span className="font-latin whitespace-nowrap tabular-nums">
+                      {pct(x.percent)}%{amountOf(i) != null && <span className="text-muted-foreground"> · {fmt.money(amountOf(i)!)}</span>}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -128,8 +149,9 @@ export function ItemsSubCard({
             <>
               <ul className="grid gap-2">
                 {terms.map((x, i) => (
-                  <li key={i} className="field-row grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2" data-testid="items-sub-term">
-                    <Field id={`st-${i}-p`} label={t("payPercent")}>
+                  // stacked on a phone, so the stage's name is never cut (Sara, Dec 2026)
+                  <li key={i} className="field-row grid grid-cols-1 gap-2 min-[400px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" data-testid="items-sub-term">
+                    <Field id={`st-${i}-p`} label={t("payPercent")} hint={amountOf(i) != null ? fmt.money(amountOf(i)!) : undefined}>
                       <NumberInput
                         // rows reorder when one is added: the field follows its row's stage
                         key={whenValue(x)}
@@ -164,6 +186,7 @@ export function ItemsSubCard({
                       variant="secondary"
                       size="sm"
                       disabled={sum >= 100 - 0.005}
+                      title={sum >= 100 - 0.005 ? t("paySumFull") : undefined}
                       onClick={() => {
                         const used = new Set(terms.map(whenValue));
                         const next = stages.find((s) => !used.has(`s:${s.name}`));
@@ -187,12 +210,27 @@ export function ItemsSubCard({
                 </span>
               </div>
               {problems.some((p) => p !== "sum") && (
-                <p className="text-[12px] text-danger" data-testid="items-sub-terms-problem">{t(problems.includes("order") ? "subTermsOrder" : "subTermsBad")}</p>
+                <p className="text-[12px] text-danger" data-testid="items-sub-terms-problem">{t(problems.includes("decimals") ? "subTermsDecimals" : problems.includes("order") ? "subTermsOrder" : "subTermsBad")}</p>
               )}
             </>
           )}
+          {/* the owner's choice: his advance falls due with the client's acceptance, before the client pays his (said, Sara) */}
+          {shown[0]?.event === "signing" && (
+            <p className="text-[12px] text-muted-foreground" data-testid="items-sub-advance">
+              {advance != null && clientAdvance != null ? t("subAdvanceVs", { client: fmt.money(clientAdvance), sub: fmt.money(advance) }) : t("subAdvanceWhen")}
+            </p>
+          )}
         </div>
-      )}
+  );
+
+  if (part === "pick") return <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub"><p className="text-[14px] font-bold">{t("subTitle")}</p>{pickPart}</section>;
+  if (part === "pay") return payPart ? <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub-pay-card">{payPart}</section> : null;
+  if (bare) return <div className="grid gap-3" data-testid="items-sub">{pickPart}{payPart}</div>;
+  return (
+    <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub">
+      <p className="text-[14px] font-bold">{t("subTitle")}</p>
+      {pickPart}
+      {payPart}
     </section>
   );
 }

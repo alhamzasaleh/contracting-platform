@@ -1,7 +1,7 @@
 import { ServiceDetailView } from "@/components/catalogue/service-detail-view";
 import { SERVICE_KIND_OF, templateMaterials } from "@/lib/pricing";
 import { SAMPLE_MATERIALS, SAMPLE_RECIPE, SAMPLE_SERVICES, SAMPLE_SPECS, SAMPLE_STAGES } from "../../../../sample-catalogue";
-import { SAMPLE_ITEMS_SERVICE, SAMPLE_SERVICE_ITEMS } from "../../../../sample-items";
+import { SAMPLE_ITEMS_EDITOR, SAMPLE_ITEMS_SERVICE, SAMPLE_SERVICE_ITEMS } from "../../../../sample-items";
 import { SAMPLE_ENGINE_DATA } from "../../../../sample-engine";
 import { previewApplyServiceItems, previewNoop, previewReadServiceItems } from "../../../../preview-actions";
 
@@ -21,13 +21,15 @@ export default async function P({ params, searchParams }: { params: Promise<{ co
   return (
     <ServiceDetailView
       service={service}
-      stages={SAMPLE_STAGES}
-      specs={SAMPLE_SPECS}
+      // an items service has its order's own stages (Sara, Dec 2026: the sample showed gypsum's)
+      stages={items ? SAMPLE_ITEMS_EDITOR.stages.map((x, i) => ({ id: `is${i}`, kind: "work" as const, name_ar: x.name, productivity_per_day: null, fixed_days: 0, notes: null })) : SAMPLE_STAGES}
+      specs={items ? [] : SAMPLE_SPECS}
       recipe={SAMPLE_RECIPE}
       materials={SAMPLE_MATERIALS.map((m) => ({ id: m.id, name_ar: m.name_ar, unit: m.unit, brand: m.brand, coverage_per_unit: m.coverage_per_unit }))}
       template={items ? null : template}
       items={items ? SAMPLE_SERVICE_ITEMS : null}
-      subcontractors={[{ id: "sub1", name: "عدسة رؤيا الأمنية" }]}
+      subcontractors={[{ id: "sub1", name: "مؤسسة عدسة رؤيا الأمنية" }, { id: "sub2", name: "شركة الأمان للأنظمة" }]}
+      serviceSubs={items ? [{ id: "sub2", name: "شركة الأمان للأنظمة" }, { id: "sub1", name: "مؤسسة عدسة رؤيا الأمنية" }] : []}
       defaultWastePercent={5}
       canManage
       canSeeCosts

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { effectiveVatPercent } from "@/lib/costing";
 import { loadMarketerChoices } from "@/lib/data/marketers";
-import { defaultOrder, itemsVatRates, type ItemsSelection, type ItemUnit } from "@/lib/items";
+import { defaultOrder, itemsVatRates, type ItemsSelection, type ItemUnit, type OrderEvent } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
 import type { SubOnFile, SubStage, SubTerm } from "@/lib/items/subcontractor";
 import { defaultPartner } from "@/lib/marketers";
@@ -121,9 +121,9 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
   const orgId = session.organization.id;
   let quote: { id: string; number: string; survey_id: string; current_version: number; marketer_id: string | null; marketer_set: boolean; service_id: string; subcontractor_id: string | null; sub_payments: unknown } | null = null;
   if (args.quoteNumber) {
-    const { data } = await supabase.from("quotes").select("id, number, service, service_id, survey_id, current_version, marketer_id, marketer_set, subcontractor_id, sub_payments").eq("organization_id", orgId).eq("number", args.quoteNumber).maybeSingle();
+    const { data } = await supabase.from("quotes").select("id, number, service, service_id, survey_id, current_version, marketer_id, marketer_set, subcontractor_id").eq("organization_id", orgId).eq("number", args.quoteNumber).maybeSingle();
     if (!data || data.service !== "items" || !data.service_id || !data.survey_id) notFound();
-    quote = { id: data.id, number: data.number, survey_id: data.survey_id, current_version: data.current_version, marketer_id: data.marketer_id ?? null, marketer_set: !!data.marketer_set, service_id: data.service_id, subcontractor_id: data.subcontractor_id ?? null, sub_payments: data.sub_payments ?? null };
+    quote = { id: data.id, number: data.number, survey_id: data.survey_id, current_version: data.current_version, marketer_id: data.marketer_id ?? null, marketer_set: !!data.marketer_set, service_id: data.service_id, subcontractor_id: data.subcontractor_id ?? null, sub_payments: (await supabase.from("quote_sub_terms").select("terms").eq("quote_id", data.id).maybeSingle()).data?.terms ?? null };
   }
   const surveyQ = supabase.from("surveys").select("id, number, title, client_id").eq("organization_id", orgId);
   const [{ data: survey }, service, { data: settings }, v] = await Promise.all([
@@ -185,5 +185,56 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
       stopped: !!quote?.subcontractor_id && !subs.choices.some((c) => c.id === quote!.subcontractor_id),
     },
     companyVat: !!session.organization.vat_number,
+  };
+}
+
+/**
+ * Linking the subcontractor of an order accepted without one (Q-2026-005): what the dialog needs, on
+ * the quote page and in the project file (Sara, Dec 2026: one tap, with the figures). quotes.manage +
+ * costs.view; null once he has an agreement. His agreement's value is `subAgreementValue` on the
+ * agreed version's cost; the stages the client already received fall due at once.
+ */
+export type OrderLink = {
+  quoteId: string; quoteNumber: string;
+  subs: ItemsSubChoice[]; stages: SubStage[]; payments: { percent: number; event: OrderEvent }[];
+  cost: number; vatPercent: number; markedCost: number; clientAdvance: number | null;
+  /** stages the client received (their payments fall due as soon as he is linked) */
+  received: string[];
+};
+
+export async function loadOrderLink(session: SessionContext, quoteId: string): Promise<OrderLink | null> {
+  if (!can(session, "quotes.manage") || !can(session, "costs.view")) return null;
+  const orgId = session.organization.id;
+  const supabase = await createClient();
+  const admin = createAdminClient();
+  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id").eq("id", quoteId).eq("organization_id", orgId).maybeSingle();
+  if (!q || q.service !== "items" || !q.service_id) return null;
+  // agreements' RLS is purchases.view: whether he has one, and the project's stages, are read by the server
+  const { data: k } = await admin.from("contracts").select("id, quote_version").eq("organization_id", orgId).eq("quote_id", q.id).eq("status", "accepted").maybeSingle();
+  if (!k) return null;
+  const { count } = await admin.from("subcontractor_agreements").select("id", { count: "exact", head: true }).eq("contract_id", k.id);
+  if (count) return null;
+  const { data: v } = await supabase.from("quote_versions").select("id, version, total, vat_percent, client_view").eq("quote_id", q.id).eq("version", k.quote_version).maybeSingle();
+  if (!v) return null;
+  const [subs, stageRows, costRow, selections] = await Promise.all([
+    loadItemsSubs(orgId, q.service_id),
+    admin.from("project_stages").select("name, payment_event, status").eq("contract_id", k.id).order("seq"),
+    supabase.from("quote_version_costs").select("cost").eq("quote_version_id", v.id).maybeSingle(),
+    loadQuoteSelections(supabase, q.id, [v.version]),
+  ]);
+  if (stageRows.error) throw new Error(`order stages: ${stageRows.error.code}`);
+  const lines = ((selections.get(v.version) as { lines?: { qty?: number; cost?: number; subVat?: boolean }[] } | undefined)?.lines ?? []);
+  const payments = (v.client_view as { order?: { payments?: { percent: number; event: OrderEvent }[] } } | null)?.order?.payments ?? [];
+  const total = n(v.total);
+  return {
+    quoteId: q.id, quoteNumber: q.number,
+    subs: subs.choices,
+    stages: (stageRows.data ?? []).map((x) => ({ name: x.name, payment_event: x.payment_event })),
+    received: (stageRows.data ?? []).filter((x) => x.status === "confirmed").map((x) => x.name),
+    payments,
+    cost: n(costRow.data?.cost),
+    vatPercent: n(v.vat_percent),
+    markedCost: lines.filter((l) => l.subVat).reduce((a, l) => a + n(l.qty) * n(l.cost), 0),
+    clientAdvance: payments[0]?.event === "signing" ? Math.round(total * payments[0].percent) / 100 : null,
   };
 }

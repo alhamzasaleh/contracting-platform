@@ -27,6 +27,7 @@ import { ITEM_UNITS, ORDER_EVENTS, itemsVatRates, nextPaymentEvent, priceItems, 
 import { subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import type { ItemsSubChoice } from "@/lib/data/items";
 import { ItemsSubCard, type SubIssuer, type SubPick } from "@/components/items/items-sub";
+import { subAgreementValue } from "@/lib/items/subcontractor";
 import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
 import { toNumber } from "@/lib/validation/numbers";
 import { manualBelowMin } from "@/lib/items";
@@ -174,6 +175,23 @@ export function ItemsEditorView({
   return (
     <div className="grid gap-4 min-[1150px]:grid-cols-[1fr_360px]" data-testid="items-editor" data-editor>
       <div className="grid min-w-0 gap-4 self-start">
+        {/* who supplies and installs comes first: his quote sets the cost (Sara, Dec 2026) */}
+        {subs.length > 0 || issuer ? (
+          <ItemsSubCard
+            subs={subs}
+            stages={stages}
+            pick={subPick}
+            onPick={(p) => { setSubPick(p); if (!p) setSubTerms(null); }}
+            terms={subTerms}
+            onTerms={setSubTerms}
+            issuer={issuer}
+            termsUnclear={termsUnclear}
+            payments={payments}
+            stopped={!!sub?.stopped}
+            part="pick"
+          />
+        ) : null}
+
         <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[14px] font-bold">{t("linesTitle", { service: service.name })}</p>
@@ -216,7 +234,7 @@ export function ItemsEditorView({
               <Plus className="size-4" /> {t("addLine")}
             </Button>
           </div>
-          {readNote && <p className="rounded-xl bg-primary/10 px-3 py-2 text-[12px] text-primary" data-testid="items-read-note">{readNote}</p>}
+          {readNote && <p className="rounded-xl bg-surface-sunken px-3 py-2 text-[12px] text-foreground" data-testid="items-read-note">{readNote}</p>}
           {rows.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-4 text-center text-[13px] text-muted-foreground">{t("noLines")}</p>
           ) : (
@@ -299,20 +317,6 @@ export function ItemsEditorView({
           )}
         </section>
 
-        {subs.length > 0 || issuer ? (
-          <ItemsSubCard
-            subs={subs}
-            stages={stages}
-            pick={subPick}
-            onPick={(p) => { setSubPick(p); if (!p) setSubTerms(null); }}
-            terms={subTerms}
-            onTerms={setSubTerms}
-            issuer={issuer}
-            termsUnclear={termsUnclear}
-            payments={payments}
-            stopped={!!sub?.stopped}
-          />
-        ) : null}
 
         <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
           <p className="text-[14px] font-bold">{t("termsTitle")}</p>
@@ -377,6 +381,25 @@ export function ItemsEditorView({
             <span className={cn("text-[12px]", Math.abs(paySum - 100) < 0.01 ? "text-muted-foreground" : "text-danger")}>{t(Math.abs(paySum - 100) < 0.01 ? "paySumOk" : "paySum", { n: fmt.number(paySum, Number.isInteger(Math.round(paySum * 100) / 100) ? 0 : 2) })}</span>
           </div>
         </section>
+
+        {/* his payments after the client's: «the client's percentages» reads after them */}
+        {subs.length > 0 || issuer ? (
+          <ItemsSubCard
+            subs={subs}
+            stages={stages}
+            pick={subPick}
+            onPick={(p) => { setSubPick(p); if (!p) setSubTerms(null); }}
+            terms={subTerms}
+            onTerms={setSubTerms}
+            issuer={issuer}
+            termsUnclear={termsUnclear}
+            payments={payments}
+            stopped={!!sub?.stopped}
+            part="pay"
+            value={(subVat) => subAgreementValue({ cost: o.cost, vatPercent, subVat, markedCost: rows.filter((r) => r.subVat).reduce((a, r) => a + (r.qty || 0) * (r.cost || 0), 0) })}
+            clientAdvance={payments[0]?.event === "signing" ? Math.round(o.total * payments[0].percent) / 100 : null}
+          />
+        ) : null}
       </div>
 
       <aside className="grid gap-3 self-start rounded-2xl border-2 border-primary/30 bg-surface p-4 min-[1150px]:sticky min-[1150px]:top-20">

@@ -44,9 +44,11 @@ export const itemsSelectionSchema = z
   .strict();
 
 /** one of his payments: at the client's acceptance, or when the client receives a stage of the order */
+/** a percentage with two decimals at most */
+const pct2 = z.number().positive().max(100).refine((x) => Math.abs(Math.round(x * 100) - x * 100) < 1e-6);
 export const subTermSchema = z.union([
-  z.object({ percent: z.number().positive().max(100), event: z.literal("signing") }).strict(),
-  z.object({ percent: z.number().positive().max(100), event: z.literal("stage"), stage: text(200).min(2) }).strict(),
+  z.object({ percent: pct2, event: z.literal("signing") }).strict(),
+  z.object({ percent: pct2, event: z.literal("stage"), stage: text(200).min(2) }).strict(),
 ]);
 
 export const itemsSaveSchema = z

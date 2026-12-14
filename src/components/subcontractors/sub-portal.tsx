@@ -3,7 +3,8 @@ import { Rights } from "@/components/rights";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { SubDues } from "@/components/subcontractors/sub-dues";
+import { SubDues, useSubDueWhen } from "@/components/subcontractors/sub-dues";
+import { dueOfWork } from "@/lib/items/subcontractor";
 import { DocNo } from "@/components/doc-no";
 import { useFormatter } from "@/components/formatter-provider";
 import { PortalHero } from "@/components/portal/portal-view";
@@ -17,6 +18,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
   const t = useTranslations("subPage");
   const ts = useTranslations("subs");
   const { fmt } = useFormatter();
+  const dueWhen = useSubDueWhen();
   const base = `/s/${encodeURIComponent(data.subcontractor.number)}/${token}`;
   const org = { ...data.org, cr_number: null, vat_number: null, city: null, address: null, signatory_name: null, signatory_title: null, logo_path: null };
   const tot = data.statement.totals;
@@ -26,7 +28,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
       <div className="relative z-10 mx-auto -mt-6 grid max-w-[880px] gap-4 px-4 [&>*]:min-w-0">
         <section className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 rounded-3xl border border-border bg-surface p-5 shadow-sm">
           <Stat label={t("projects")} value={fmt.number(data.agreements.length)} />
-          <Stat label={ts("earned")} value={fmt.money(tot.earned)} />
+          <Stat label={ts("earnedDueOwn")} value={fmt.money(tot.earned)} />
           <Stat label={ts("paid")} value={fmt.money(tot.paid)} />
           <Stat label={tot.balance < 0 ? ts("paidAhead") : ts("due")} value={fmt.money(Math.abs(tot.balance))} strong />
         </section>
@@ -47,6 +49,8 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
               const earned = g.work.reduce((a, w) => a + w.amount, 0);
               const paid = g.payments.reduce((a, p) => a + p.amount, 0);
               const place = [g.district, g.city].filter(Boolean).join(" · ");
+              // paid by stages: a line names the payment that fell due, never «إنجاز 50%» (Sara, Dec 2026)
+              const dueSeq = g.dues?.length ? dueOfWork(g.dues, g.work) : [];
               return (
                 <li key={g.id} className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="sub-item">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,21 +65,21 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                   </p>
                   <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
                     <Stat label={ts("agreed")} value={fmt.money(agreed)} />
-                    <Stat label={ts("earned")} value={fmt.money(earned)} />
+                    <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earned")} value={fmt.money(earned)} />
                     <Stat label={ts("paid")} value={fmt.money(paid)} />
                     <Stat label={earned - paid < 0 ? ts("paidAhead") : ts("due")} value={fmt.money(Math.abs(earned - paid))} strong />
                   </div>
-                  {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} />}
+                  {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} own />}
                   {(g.work.length > 0 || g.payments.length > 0) && (
                     <ul className="grid gap-1 text-[12px]">
-                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p }))]
+                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p }))]
                         .sort((a, b) => (a.date < b.date ? 1 : -1))
                         .map((e) => (
                           <li key={e.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                             <span>
                               {fmt.date(e.date)} ·{" "}
                               {e.kind === "work" ? (
-                                e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, 1) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })
+                                e.due ? ts("dueWork", { seq: e.due.seq, when: dueWhen(e.due) }) : e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, 1) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })
                               ) : (
                                 <>
                                   {ts(`method_${e.p.method}` as "method_cash")} ·{" "}

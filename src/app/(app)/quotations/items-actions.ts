@@ -74,9 +74,12 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   // from him. Nothing is written here: the version, a new subcontractor from his quote and his terms
   // are saved together by save_items_quote (one transaction). «None» isn't a choice while the quote or
   // its service has one (an items quote without one can't go out); a stopped one is never taken.
-  const { data: current } = v.quote_id
-    ? await supabase.from("quotes").select("subcontractor_id, sub_payments").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle()
-    : { data: null };
+  const [{ data: current }, { data: currentTerms }] = v.quote_id
+    ? await Promise.all([
+        supabase.from("quotes").select("subcontractor_id").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle(),
+        supabase.from("quote_sub_terms").select("terms").eq("quote_id", v.quote_id).maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
   const subs = await loadItemsSubs(orgId, service.id);
   const active = (id: string | null | undefined) => (id ? subs.choices.find((c) => c.id === id) ?? null : null);
   const fresh = v.subcontractor && "new" in v.subcontractor ? cleanSubDetails({ supplier_name: v.subcontractor.new.name, supplier_vat: v.subcontractor.new.vat ?? "", supplier_cr: v.subcontractor.new.cr ?? "" }, { vat: session.organization.vat_number ?? null, cr: session.organization.cr_number ?? null }) : null;
@@ -85,7 +88,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   const sub = v.subcontractor && "id" in v.subcontractor ? active(v.subcontractor.id) : fresh ? null : active(current?.subcontractor_id) ?? active(service.subcontractor?.id);
   const subId = sub?.id ?? null;
   // his terms: as sent, else what the quote kept for the same subcontractor
-  const terms = (v.sub_terms !== undefined ? v.sub_terms : current?.subcontractor_id && current.subcontractor_id === subId ? current.sub_payments : null) as SubTerm[] | null;
+  const terms = (v.sub_terms !== undefined ? v.sub_terms : current?.subcontractor_id && current.subcontractor_id === subId ? currentTerms?.terms ?? null : null) as SubTerm[] | null;
   if (terms) {
     if (!subId && !fresh) return { ok: false, error: "invalid" };
     const stages = await loadItemsStages(supabase, service.id);
@@ -153,9 +156,11 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
 
   // new lines join the service's items (the owner's catalogue), never changing a saved one
   if (v.remember && can(session, "catalogue.manage")) {
-    const rows = newCatalogueItems(sel.lines, items).map((r, i) => ({ ...r, organization_id: orgId, service_id: service.id, sort_order: items.length + i }));
+    // each with whose quote its cost came from and the day (owner: «آخر سعر مقروء مع اسم المقاول») —
+    // through apply_service_items, the only writer of those stamps
+    const rows = newCatalogueItems(sel.lines, items).map((r) => ({ ...r, ...(version.subcontractor_id ? { cost_from: version.subcontractor_id } : {}) }));
     if (rows.length) {
-      const { error } = await supabase.from("service_items").insert(rows);
+      const { error } = await supabase.rpc("apply_service_items", { p_service: service.id, p_seen: items.length, p_ops: rows as unknown as Json });
       if (error) console.error("[items-quote] remember items failed", { code: error.code });
     }
   }
@@ -236,20 +241,16 @@ export async function linkOrderSubcontractor(input: unknown): Promise<ActionResu
   const supabase = await createClient();
   const { data: q } = await supabase.from("quotes").select("id, number, service, service_id").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle();
   if (!q || q.service !== "items" || !q.service_id) return { ok: false, error: "invalid" };
-  let subId: string;
-  if ("new" in v.subcontractor) {
-    const { data: made, error } = await supabase.rpc("ensure_subcontractor", { p_org: orgId, p_name: v.subcontractor.new.name, p_vat: v.subcontractor.new.vat, p_cr: v.subcontractor.new.cr, p_id: null, p_service: q.service_id });
-    if (error || !made?.[0]) return fail(error, "subcontractor");
-    subId = made[0].id;
-  } else {
-    subId = v.subcontractor.id;
-  }
+  // the order must be one the user can see (contracts' RLS: his project scope) before its stages are read by the server
+  const { data: own } = await supabase.from("contracts").select("id").eq("quote_id", q.id).eq("status", "accepted").maybeSingle();
+  if (!own) return { ok: false, error: "noAccess" };
   if (v.sub_terms) {
     // the order's own stages (the database checks the same)
     const stages = (await loadOrderStages(orgId, q.id)) ?? (await loadItemsStages(supabase, q.service_id));
     if (subTermsProblems(v.sub_terms as SubTerm[], stages).length) return { ok: false, error: "subTermsInvalid" };
   }
-  const { error } = await supabase.rpc("set_quote_subcontractor", { p_quote: q.id, p_subcontractor: subId, p_terms: (v.sub_terms ?? null) as unknown as Json });
+  // matched or added, then linked, in one transaction: a refused link adds no subcontractor
+  const { error } = await supabase.rpc("link_order_subcontractor", { p_quote: q.id, p_sub: v.subcontractor as unknown as Json, p_terms: (v.sub_terms ?? null) as unknown as Json });
   if (error) return fail(error, "link subcontractor");
   after(runBackground);
   revalidatePath(`/quotations/${q.number}`);

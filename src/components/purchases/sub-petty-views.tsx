@@ -1,7 +1,7 @@
 "use client";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { phoneForInput } from "@/lib/validation/client-phone";
-import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, Paperclip, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
@@ -28,7 +28,10 @@ import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
 import { pettyBalance, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
-import { SubDues } from "@/components/subcontractors/sub-dues";
+import { SubDues, useSubDueWhen, type SubDue } from "@/components/subcontractors/sub-dues";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-action";
+import { dueOfWork } from "@/lib/items/subcontractor";
 import { settle } from "@/lib/client/action";
 
 type Act<T = undefined> = (i: Record<string, unknown>) => Promise<ActionResult<T>>;
@@ -56,13 +59,42 @@ function SubAccount({ own, all }: { own: SubAgreementView[]; all: boolean }) {
 }
 
 /** His own page: the address is shown once (only its hash is stored); WhatsApp from the owner's number. */
-function AgreementStatus({ id, closed, set }: { id: string; closed: boolean; set: NonNullable<SubActions["setAgreementStatus"]> }) {
+function AgreementStatus({ id, closed, name, dues, set }: { id: string; closed: boolean; name: string; dues: SubDue[]; set: NonNullable<SubActions["setAgreementStatus"]> }) {
   const t = useTranslations("subs");
+  const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
+  const [ask, setAsk] = React.useState(false);
+  // closing stops his payments falling due: said with the figures first (Sara, Dec 2026)
+  const left = dues.filter((d) => !d.due_at);
+  const amount = left.reduce((s, d) => s + d.amount, 0);
   return (
-    <Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => set({ id, status: closed ? "active" : "closed" }))} data-testid="agreement-status">
-      {t(closed ? "reopenAgreement" : "closeAgreement")}
-    </Button>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton label={t("moreActions")} data-testid="agreement-more"><MoreHorizontal /></IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() => (closed ? run(() => set({ id, status: "active" })) : setAsk(true))}
+            data-testid="agreement-status"
+          >
+            {t(closed ? "reopenAgreement" : "closeAgreement")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <FormDialog
+        open={ask}
+        onOpenChange={setAsk}
+        title={t("closeConfirmTitle", { name })}
+        pending={pending}
+        submitLabel={t("closeAgreement")}
+        onSubmit={() => run(() => set({ id, status: "closed" }), { onSuccess: () => setAsk(false) })}
+      >
+        <p className="text-[14px]" data-testid="agreement-close-confirm">
+          {left.length ? t("closeConfirm", { count: left.length, amount: fmt.money(amount) }) : t("closeConfirmNone")}
+        </p>
+      </FormDialog>
+    </>
   );
 }
 
@@ -142,6 +174,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
   const { fmt } = useFormatter();
+  const dueWhen = useSubDueWhen();
   const [subDialog, setSubDialog] = React.useState<Partial<SubcontractorsData["subs"][number]> | null>(null);
   const [agreementFor, setAgreementFor] = React.useState<string | null>(null);
   const [editAgreement, setEditAgreement] = React.useState<SubAgreementView | null>(null);
@@ -212,6 +245,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
                 const paid = g.payments.reduce((a, p) => a + p.amount, 0);
                 const sum = subSummary(g, earned, paid);
+                // paid by stages: each line names the payment that fell due, never «إنجاز 50%» (Sara, Dec 2026)
+                const dueSeq = g.dues?.length ? dueOfWork(g.dues, g.work) : [];
+                const fromDue = dueSeq.map((q) => (q == null ? null : g.dues!.find((d) => d.seq === q) ?? null));
                 const p = project.get(g.contract_id);
                 return (
                   <div key={g.id} className="grid gap-3 rounded-2xl bg-surface-sunken/50 p-4">
@@ -238,31 +274,33 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                           </Button>
                         )}
                         {data.canManage && g.schedule === "stages" && actions?.setAgreementStatus && (
-                          <AgreementStatus id={g.id} closed={g.status === "closed"} set={actions.setAgreementStatus} />
+                          <AgreementStatus id={g.id} closed={g.status === "closed"} name={s.name} dues={g.dues ?? []} set={actions.setAgreementStatus} />
                         )}
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
                       <Stat label={t("agreed")} value={fmt.money(sum.total)} />
-                      <Stat label={t("earned")} value={fmt.money(sum.earned)} />
+                      <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
                       <Stat label={t("paid")} value={fmt.money(sum.paid)} />
                       <Stat label={t("due")} value={fmt.money(sum.due)} strong />
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuenow={sum.progress} aria-valuemin={0} aria-valuemax={100}>
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${sum.progress}%` }} />
-                    </div>
+                    {/* paid by stages: his payments say how far it is, never a bar of «work done» (Sara, Dec 2026) */}
+                    {g.schedule !== "stages" && (
+                      <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuenow={sum.progress} aria-valuemin={0} aria-valuemax={100}>
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${sum.progress}%` }} />
+                      </div>
+                    )}
                     {sum.overpaid && (
                       <p className="flex gap-2 text-[12px] text-danger">
                         <AlertTriangle className="size-3.5" /> {t("overpaid")}
                       </p>
                     )}
                     {sum.overEarned && (
-                      <p className="flex gap-2 text-[12px] text-warning-foreground">
+                      <p className="flex gap-2 text-[12px] text-warning">
                         <AlertTriangle className="size-3.5" /> {t("overEarned")}
                       </p>
                     )}
-                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} />}
-                    {g.schedule === "stages" && g.status === "active" && <p className="text-[12px] text-muted-foreground">{t("stagesNoWork")}</p>}
+                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid} />}
                     <div className="flex flex-wrap gap-2">
                       {data.canManage && g.status === "active" && g.schedule !== "stages" && (
                         <Button size="sm" variant="secondary" onClick={() => setWorkFor(g)}>
@@ -277,7 +315,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                     </div>
                     {(g.work.length > 0 || g.payments.length > 0) && (
                       <ul className="grid gap-1 text-[12px]">
-                        {[...g.work.map((w) => ({ ...w, type: "work" as const, date: w.work_date })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on }))]
+                        {[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on }))]
                           .sort((a, b) => (a.date < b.date ? 1 : -1))
                           .slice(0, 8)
                           .map((e) => (
@@ -285,7 +323,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                               <span>
                                 {fmt.date(e.date)} ·{" "}
                                 {e.type === "work"
-                                  ? e.quantity_m2 != null
+                                  ? e.due
+                                    ? t("dueWork", { seq: e.due.seq, when: dueWhen(e.due) })
+                                    : e.quantity_m2 != null
                                     ? t("workM2", { n: fmt.number(e.quantity_m2, 1) })
                                     : t("workPct", { n: fmt.number(e.percent ?? 0, 0) })
                                   : t(`method_${e.method}` as "method_cash")}
@@ -301,8 +341,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                     <Paperclip className="size-3" aria-hidden /> {t("proofOpen")}
                                   </a>
                                 )}
-                                {e.type === "work" && e.auto && (
-                                  <span className="ms-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{t("autoEntry")}</span>
+                                {e.type === "work" && e.auto && !e.due && (
+                                  <span className="ms-1.5 rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-semibold text-foreground">{t("autoEntry")}</span>
                                 )}
                                 {e.type === "work" && e.note && (!e.auto || /MS-\d/.test(e.note)) && (
                                   <span className="block text-muted-foreground" data-testid="work-note"><bdi>{e.note}</bdi></span>

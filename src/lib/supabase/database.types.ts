@@ -552,9 +552,8 @@ export type QuoteRow = OrgRow & Upd & {
   client_note?: string | null;
   client_ip?: string | null;
   client_user_agent?: string | null;
-  /** an items quote's subcontractor and his payment terms (set only by set_quote_subcontractor) */
+  /** an items quote's subcontractor (set only by set_quote_subcontractor; his terms: quote_sub_terms, costs.view) */
   subcontractor_id?: string | null;
-  sub_payments?: Json | null;
 };
 export type QuoteVersionRow = OrgRow & {
   quote_id: string;
@@ -1104,6 +1103,7 @@ export type Database = {
       subcontractors: Table<SubcontractorRow>;
       subcontractor_agreements: Table<SubAgreementRow>;
       subcontractor_work: Table<SubWorkRow>;
+      quote_sub_terms: Table<{ quote_id: string; organization_id: string; terms: Json; created_at: string; created_by: string | null }>;
       subcontractor_dues: Table<{ id: string; organization_id: string; agreement_id: string; contract_id: string; seq: number; percent: number; amount: number; event: "signing" | "stage"; stage: string | null; due_at: string | null; work_id: string | null; created_at: string; created_by: string | null }>;
       service_subcontractors: Table<{ id: string; organization_id: string; service_id: string; subcontractor_id: string; created_at: string; created_by: string | null }, { organization_id: string; service_id: string; subcontractor_id: string }>;
       subcontractor_payments: Table<SubPaymentRow>;
@@ -1252,7 +1252,8 @@ export type Database = {
       requestable_payments: { Args: { p_org: string; p_contract?: string | null }; Returns: { payment_id: string }[] };
       save_quote_version: { Args: { p_user: string; p_quote: string; p_payload: Json }; Returns: { id: string; version: number }[] };
       save_new_quote: { Args: { p_user: string; p_new: Json; p_payload: Json }; Returns: { quote_id: string; quote_number: string; version_id: string; version: number }[] };
-      save_items_quote: { Args: { p_user: string; p_quote: string | null; p_new: Json | null; p_payload: Json; p_sub: Json | null; p_terms: Json | null }; Returns: { quote_id: string; quote_number: string; version: number }[] };
+      save_items_quote: { Args: { p_user: string; p_quote: string | null; p_new: Json | null; p_payload: Json; p_sub: Json | null; p_terms: Json | null }; Returns: { quote_id: string; quote_number: string; version: number; subcontractor_id: string | null }[] };
+      link_order_subcontractor: { Args: { p_quote: string; p_sub: Json; p_terms: Json | null }; Returns: undefined };
       qoyod_wake_waiting: { Args: { p_org: string }; Returns: number };
       issue_portal_link: { Args: { p_contract: string; p_token_hash: string; p_expires: string }; Returns: string };
       issue_quote: { Args: { p_quote: string; p_valid_until: string | null }; Returns: undefined };

@@ -2,15 +2,15 @@ import type { PettyCashData, SubcontractorsData } from "@/lib/data/subcontractor
 
 /** the cameras subcontractor's schedule (Abdulaziz's figures: 6,382.50 = 5,550 + 15 % VAT) */
 const STAGE_DUES = [
-  { seq: 1, percent: 50, amount: 3191.25, event: "signing" as const, stage: null, due_at: "2026-12-11T09:00:00Z" },
-  { seq: 2, percent: 40, amount: 2553, event: "stage" as const, stage: "توريد الأجهزة", due_at: null },
-  { seq: 3, percent: 10, amount: 638.25, event: "stage" as const, stage: "التسليم", due_at: null },
+  { seq: 1, percent: 50, amount: 2775, event: "signing" as const, stage: null, due_at: "2026-12-11T09:00:00Z" },
+  { seq: 2, percent: 40, amount: 2220, event: "stage" as const, stage: "توريد الأجهزة", due_at: null },
+  { seq: 3, percent: 10, amount: 555, event: "stage" as const, stage: "التسليم", due_at: null },
 ];
 
 const projects = [
   { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال" },
   { id: "k2", number: "C-2026-005", client: "فيلا الياسمين" },
-  { id: "k3", number: "C-2026-007", client: "الشيخ صالح · كاميرات فيلا النرجس" },
+  { id: "k3", number: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس" },
 ];
 
 export const SAMPLE_SUBS: SubcontractorsData = {
@@ -34,10 +34,10 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       payments: [{ id: "p1", number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", proof: true }],
     },
     { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001", work: [{ id: "w3", work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, note: "تلقائي من تقدم المشروع: 50%", auto: true }], payments: [] },
-    // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, cost 5,550 + VAT 15 %
-    { id: "g3", subcontractor_id: "s3", contract_id: "k3", scope: "كاميرات وأنظمة أمنية — C-2026-007", basis: "lump", rate: 6382.5, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
-      work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 3191.25, note: "الدفعة 1 · عند موافقة العميل", auto: true }],
-      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 3191.25, method: "transfer", reference: "FT-90311", proof: true }],
+    // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, at the quote's cost 5,550 (company not VAT-registered)
+    { id: "g3", subcontractor_id: "s3", contract_id: "k3", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
+      work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
+      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true }],
       dues: STAGE_DUES },
   ],
 };
@@ -97,15 +97,15 @@ export const SAMPLE_SUB_PAGE_STAGES: SubPortalData = {
   ...SAMPLE_SUB_PAGE,
   subcontractor: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية" },
   agreements: [{
-    id: "g3", contract: "C-2026-007", client: "الشيخ صالح · كاميرات فيلا النرجس", city: "الرياض", district: "النرجس", scope: "كاميرات وأنظمة أمنية — C-2026-007", basis: "lump", rate: 6382.5, quantity_m2: null,
+    id: "g3", contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", city: "الرياض", district: "النرجس", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null,
     schedule: "stages", status: "active", created_at: "2026-12-11T09:00:00Z",
-    work: [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 3191.25, note: null }],
-    payments: [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 3191.25, method: "transfer", proof: true }],
+    work: [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: null }],
+    payments: [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", proof: true }],
     dues: STAGE_DUES,
   }],
   statement: subStatement(
-    [{ id: "g3", contract: "C-2026-007", client: "الشيخ صالح · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية — C-2026-007" }],
-    [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 3191.25, note: null, agreement_id: "g3" }],
-    [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 3191.25, method: "transfer", agreement_id: "g3" }],
+    [{ id: "g3", contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية", stages: true }],
+    [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: null, agreement_id: "g3", due: { seq: 1, event: "signing", stage: null } }],
+    [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", agreement_id: "g3" }],
   ),
 };

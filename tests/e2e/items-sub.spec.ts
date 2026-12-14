@@ -3,9 +3,14 @@ import { expect, test } from "@playwright/test";
 /* An items quote names its supply & install subcontractor and his payments by stage (owner, Dec 2026). */
 test("items editor: his payments follow the client's until edited, then by stage, totalling 100 %", async ({ page }) => {
   await page.goto("/dev/preview/quotations/items-editor");
-  const card = page.getByTestId("items-sub");
-  await expect(card.getByLabel("المقاول")).toHaveValue("sub1");
-  await expect(card.getByTestId("items-sub-terms-default")).toContainText("عند موافقة العميل");
+  // who first (above the items), his payments after the client's (Sara, Dec 2026)
+  const who = page.getByTestId("items-sub");
+  await expect(who.getByLabel("المقاول")).toHaveValue("sub1");
+  const card = page.getByTestId("items-sub-pay-card");
+  await expect(card.getByTestId("items-sub-terms-default")).toContainText("عند الموافقة على العرض");
+  // each share with its amount, and his advance beside the client's
+  await expect(card.getByTestId("items-sub-terms-default")).toContainText("3,330.00");
+  await expect(card.getByTestId("items-sub-advance")).toContainText("مقدّم العميل");
   await card.getByTestId("items-sub-terms-edit").click();
   await expect(card.getByTestId("items-sub-term")).toHaveCount(2);
   // the advance down to 50 %: the total says so and saving waits
@@ -21,8 +26,14 @@ test("items editor: his payments follow the client's until edited, then by stage
   await expect(card.getByTestId("items-sub-term").nth(2).getByRole("textbox")).toHaveValue("40");
   await expect(card.getByTestId("items-sub-terms-problem")).toHaveCount(0);
   await expect(page.getByTestId("items-save")).toBeEnabled();
+  // a stage picked out of order moves to its place by itself: no «sort them» message
+  await card.getByTestId("items-sub-term").nth(1).getByRole("combobox").selectOption("s:البرمجة والتشغيل");
+  await expect(card.getByTestId("items-sub-term").nth(1).getByRole("combobox")).toHaveValue("s:البرمجة والتشغيل");
+  await card.getByTestId("items-sub-term").nth(2).getByRole("combobox").selectOption("s:توريد الأجهزة");
+  await expect(card.getByTestId("items-sub-term").nth(1).getByRole("combobox")).toHaveValue("s:توريد الأجهزة");
+  await expect(card.getByTestId("items-sub-terms-problem")).toHaveCount(0);
   // «none» isn't offered once one is picked (an items quote without one can't go out)
-  await expect(card.getByLabel("المقاول").locator('option[value=""]')).toHaveCount(0);
+  await expect(who.getByLabel("المقاول").locator('option[value=""]')).toHaveCount(0);
 });
 
 test("an order accepted with no subcontractor: the quote page and the project file ask to link him", async ({ page }) => {
@@ -33,13 +44,42 @@ test("an order accepted with no subcontractor: the quote page and the project fi
     await page.getByTestId("order-link-sub").click();
     await expect(page.getByRole("dialog").getByTestId("items-sub")).toBeVisible({ timeout: 1000 });
   }).toPass();
+  const dialog = page.getByRole("dialog");
+  // nothing to save until he is picked; then his agreement and what falls due at once, in figures
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
+  await expect(dialog).not.toContainText("ما ينرسل للعميل");
+  await dialog.getByLabel("المقاول").selectOption("sub2");
+  await expect(dialog.getByTestId("order-link-figures")).toContainText("اتفاقيته");
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
+  // the project file opens the same dialog where the need is shown (Sara, Dec 2026)
   await page.goto("/dev/preview/projects/file-items?nosub=1");
-  await expect(page.getByText("العرض انقبل بدون مقاول التوريد والتركيب").first()).toBeVisible();
+  await expect(async () => {
+    await page.getByTestId("next-step").filter({ visible: true }).first().click();
+    await expect(page.getByRole("dialog").getByTestId("items-sub")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(page).toHaveURL(/projects\/file-items/);
+});
+
+test("closing a stages agreement asks first, with what stops falling due", async ({ page }) => {
+  await page.goto("/dev/preview/purchases/subcontractors?s=SC-2026-003");
+  const card = page.locator("#SC-2026-003");
+  await expect(async () => {
+    await card.getByTestId("agreement-more").click();
+    await expect(page.getByTestId("agreement-status")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.getByTestId("agreement-status").click();
+  await expect(page.getByTestId("agreement-close-confirm")).toContainText("دفعتان");
+  await expect(page.getByTestId("agreement-close-confirm")).toContainText("2,775.00");
+  // the advance reads as a payment fallen due, never as work done
+  await page.keyboard.press("Escape");
+  await expect(card).toContainText("استحقت الدفعة 1");
+  await expect(card).not.toContainText("إنجاز 50%");
 });
 
 test("his own page lists his payments by stage", async ({ page }) => {
   await page.goto("/dev/preview/sub-page/stages");
   await expect(page.getByTestId("sub-due")).toHaveCount(3);
-  await expect(page.getByTestId("sub-due").first()).toContainText("عند موافقة العميل");
+  await expect(page.getByTestId("sub-due").first()).toContainText("عند الموافقة على العرض");
+  await expect(page.getByText("دفعاتك حسب مراحل المشروع")).toBeVisible();
   await expect(page.getByTestId("sub-due").nth(1)).toContainText("ما استحقت بعد");
 });

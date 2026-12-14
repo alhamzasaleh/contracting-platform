@@ -12,7 +12,7 @@ export function contractSide(detail: ContractDetail): NonNullable<Props["contrac
   return {
     detail,
     org: SAMPLE_ORG,
-    actions: { send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare, revokeShare: previewNoop },
+    actions: { send: previewNoop, revoke: previewNoop, cancel: previewNoop, share: previewShare, revokeShare: previewNoop, linkSub: previewNoop },
     addendaActions: { save: previewNoop, send: previewNoop, cancel: previewNoop, decide: previewNoop, paid: previewNoop, saveCost: previewNoop },
     termsSave: previewNoop,
     requestPayment: previewNoop,

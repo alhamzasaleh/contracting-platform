@@ -10,9 +10,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
-import { FormDialog, NumberInput, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
-import { ItemsSubCard, type SubPick } from "@/components/items/items-sub";
-import { subTermsProblems, type SubTerm } from "@/lib/items/subcontractor";
+import { NumberInput, useActionRunner, useListSep, useUnitText } from "@/components/forms/form-kit";
+import { LinkOrderSub } from "@/components/items/link-order-sub";
 import { PricingView } from "@/components/pricing/pricing-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -416,6 +415,13 @@ export function QuoteView({
         </div>
       </section>
 
+      {/* accepted with no subcontractor: the notice and its button right under the header (Sara, Dec 2026) */}
+      {items && detail.itemsSub?.link && (
+        <section className="grid gap-2 rounded-2xl bg-warning-soft p-4 text-[14px]" data-testid="order-needs-sub">
+          <p>{t("orderNeedsSub")}</p>
+          <LinkOrderSub link={detail.itemsSub.link} linkSub={actions?.linkSub} className="justify-self-start" />
+        </section>
+      )}
       <ClientDecisionCard detail={detail} />
       {detail.canManage && !items && !detail.beforeVat && quote.status === "issued" && !detail.contract && detail.link?.active && detail.clientDecision?.decision !== "accepted" && (
         <p className="flex items-start gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[13px]" data-testid="contract-without-acceptance">
@@ -554,7 +560,7 @@ export function QuoteView({
           </section>
         </aside>
       </div>
-      {items && detail.itemsSub && <ItemsSubLine sub={detail.itemsSub} quoteId={quote.id} canEdit={detail.canManage && quote.status !== "accepted"} editHref={`${base}/quotations/${quote.number}/edit`} linkSub={actions?.linkSub} />}
+      {items && detail.itemsSub && <ItemsSubLine sub={detail.itemsSub} canEdit={detail.canManage && quote.status !== "accepted"} editHref={`${base}/quotations/${quote.number}/edit`} />}
       {internal && items && <ItemsCostTable lines={internal.lines as unknown as ItemCostLine[]} />}
       {internal && !items && (
         <details className="rounded-2xl border border-border bg-surface p-4">
@@ -692,39 +698,13 @@ function QuoteClientPage({
 }
 
 /** who supplies and installs an items quote, and how we pay him (internal) */
-function ItemsSubLine({ sub, quoteId, canEdit, editHref, linkSub }: { sub: NonNullable<QuoteDetail["itemsSub"]>; quoteId: string; canEdit: boolean; editHref: string; linkSub?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function ItemsSubLine({ sub, canEdit, editHref }: { sub: NonNullable<QuoteDetail["itemsSub"]>; canEdit: boolean; editHref: string }) {
   const t = useTranslations("quotes");
   const ti = useTranslations("items");
   const { fmt } = useFormatter();
   const sep = useListSep();
-  const { run, pending } = useActionRunner();
-  const [open, setOpen] = React.useState(false);
-  const [pick, setPick] = React.useState<SubPick>(null);
-  const [terms, setTerms] = React.useState<SubTerm[] | null>(null);
-  const link = sub.link;
-  const termsOk = !terms || subTermsProblems(terms, link?.stages ?? []).length === 0;
   return (
-    <section id="items-sub" className="grid gap-1 rounded-2xl border border-border bg-surface p-4 text-[13px]" data-testid="quote-items-sub">
-      {link && (
-        <div className="grid gap-2 rounded-xl bg-warning-soft p-3" data-testid="order-needs-sub">
-          <p>{t("orderNeedsSub")}</p>
-          <Button size="sm" className="justify-self-start" onClick={() => setOpen(true)} data-testid="order-link-sub">{t("orderLinkSub")}</Button>
-          <FormDialog
-            open={open}
-            onOpenChange={setOpen}
-            title={t("orderLinkSub")}
-            description={t("orderLinkSubHint")}
-            pending={pending}
-            wide
-            onSubmit={() => {
-              if (!pick || !termsOk) return;
-              run(linkSub && (() => linkSub({ quote_id: quoteId, subcontractor: pick, sub_terms: terms })), { onSuccess: () => setOpen(false) });
-            }}
-          >
-            <ItemsSubCard subs={link.subs} stages={link.stages} pick={pick} onPick={(p) => { setPick(p); if (!p) setTerms(null); }} terms={terms} onTerms={setTerms} issuer={null} termsUnclear={false} payments={link.payments} />
-          </FormDialog>
-        </div>
-      )}
+    <section id="items-sub" className="grid scroll-mt-24 gap-1 rounded-2xl border border-border bg-surface p-4 text-[13px]" data-testid="quote-items-sub">
       <p className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <span className="font-bold">{ti("subTitle")}: </span>

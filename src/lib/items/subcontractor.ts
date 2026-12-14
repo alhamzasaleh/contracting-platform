@@ -61,6 +61,8 @@ export function matchSubcontractor(read: { name: string | null; vat: string | nu
   }
   if (read.cr) {
     const x = subs.find((s) => s.cr === read.cr);
+    // the same unified number with another VAT number on file: the user picks (= ensure_subcontractor)
+    if (x && read.vat && x.vat && x.vat !== read.vat) return { id: null, how: "nameTaken" };
     if (x) return { id: x.id, how: "cr" };
   }
   const key = foldCompanyName(read.name);
@@ -128,7 +130,7 @@ export function defaultSubTerms(payments: { percent: number; event: OrderEvent }
   return merged(parts, stages);
 }
 
-export type SubTermsProblem = "sum" | "order" | "stage" | "zero" | "count";
+export type SubTermsProblem = "sum" | "order" | "stage" | "zero" | "count" | "decimals";
 
 /** = private.sub_terms_ok: 1–12, each > 0, Σ 100, signing only first, each stage once and in order */
 export function subTermsProblems(terms: SubTerm[], stages: SubStage[]): SubTermsProblem[] {
@@ -137,6 +139,8 @@ export function subTermsProblems(terms: SubTerm[], stages: SubStage[]): SubTerms
   let last = 0;
   terms.forEach((t, i) => {
     if (!(t.percent > 0) || t.percent > 100) out.add("zero");
+    // two decimals at most (his dues keep two — the database refuses more)
+    if (Math.abs(Math.round(t.percent * 100) - t.percent * 100) > 1e-6) out.add("decimals");
     if (t.event === "signing") {
       if (i !== 0) out.add("order");
       return;
@@ -149,3 +153,61 @@ export function subTermsProblems(terms: SubTerm[], stages: SubStage[]): SubTerms
   if (Math.abs(terms.reduce((s, t) => s + (t.percent || 0), 0) - 100) >= 0.01) out.add("sum");
   return [...out];
 }
+
+/** his rows kept in the stages' order, the advance first (Sara, Dec 2026: never ask to sort by hand) */
+export function sortSubTerms(terms: SubTerm[], stages: SubStage[]): SubTerm[] {
+  const rank = (x: SubTerm) => (x.event === "signing" ? 0 : (stages.findIndex((s) => s.name === x.stage) + 1 || stages.length + 1));
+  return terms.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map(({ x }) => x);
+}
+
+/**
+ * His agreement's value as `private.open_items_agreement` sets it: a VAT-registered company
+ * (`vatPercent` > 0) prices on his cost before VAT and pays him with VAT when his number is on file,
+ * else the VAT of the lines his quote charged it on; an unregistered company has it in the cost.
+ */
+export function subAgreementValue(o: { cost: number; vatPercent: number; subVat: boolean; markedCost: number }): number {
+  if (o.vatPercent > 0 && o.subVat) return r2(o.cost * (1 + o.vatPercent / 100));
+  if (o.vatPercent > 0) return r2(o.cost + r2((o.markedCost * o.vatPercent) / 100));
+  return r2(o.cost);
+}
+
+/** each payment's amount (= subcontractor_dues): rounded to the halala, the last takes what is left */
+export function subDueAmounts(value: number, terms: { percent: number }[]): number[] {
+  let rest = value;
+  return terms.map((t, i) => {
+    const a = i === terms.length - 1 ? r2(rest) : r2((value * t.percent) / 100);
+    rest = r2(rest - a);
+    return a;
+  });
+}
+
+/** his payments' states: paid oldest first by what he received; a payment not due yet is never «paid» */
+export function dueStates(dues: { amount: number; due_at: string | null }[], paid: number): ("paid" | "due" | "notYet")[] {
+  let left = paid;
+  return dues.map((d) => {
+    if (!d.due_at) return "notYet";
+    if (left + 0.005 >= d.amount) {
+      left = r2(left - d.amount);
+      return "paid";
+    }
+    left = 0;
+    return "due";
+  });
+}
+
+/**
+ * Which payment made each work line of a stages agreement (users can't record work there): the one
+ * fallen due on that day for that amount; a line none explains stays a work line (null).
+ */
+export function dueOfWork(dues: { seq: number; amount: number; due_at: string | null }[], work: { work_date: string; amount: number }[]): (number | null)[] {
+  const used = new Set<number>();
+  return work.map((w) => {
+    const d = dues.find((x) => x.due_at && !used.has(x.seq) && Math.abs(x.amount - w.amount) < 0.005 && riyadhDay(x.due_at) === w.work_date)
+      ?? dues.find((x) => x.due_at && !used.has(x.seq) && Math.abs(x.amount - w.amount) < 0.005);
+    if (!d) return null;
+    used.add(d.seq);
+    return d.seq;
+  });
+}
+
+const riyadhDay = (iso: string) => new Date(new Date(iso).getTime() + 3 * 3600_000).toISOString().slice(0, 10);

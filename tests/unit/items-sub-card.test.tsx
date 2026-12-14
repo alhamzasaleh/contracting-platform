@@ -15,8 +15,8 @@ describe("the items editor names its subcontractor and his payments", () => {
     expect(html).toContain("بنفس نسب دفعات العميل");
     // 60 % at acceptance, 40 % when the last stage is received (the sample's client payments)
     const list = html.slice(html.indexOf('data-testid="items-sub-terms-default"'));
-    expect(list).toContain("عند موافقة العميل");
-    expect(list).toMatch(/عند استلام ⁨التسليم⁩/);
+    expect(list).toContain("عند الموافقة على العرض");
+    expect(list).toMatch(/عند استلام العميل مرحلة ⁨التسليم⁩/);
     expect(list).toContain("60");
     expect(list).toContain("40");
     expect(html).not.toContain('data-testid="items-sub-missing"');
@@ -32,7 +32,7 @@ describe("the items editor names its subcontractor and his payments", () => {
     const html = render(<ItemsEditorView {...SAMPLE_ITEMS_EDITOR} sub={{ id: "sub1", terms: [{ percent: 50, event: "signing" }, { percent: 40, event: "stage", stage: "توريد الأجهزة" }, { percent: 10, event: "stage", stage: "التسليم" }] }} />);
     expect(html.match(/data-testid="items-sub-term"/g)).toHaveLength(3);
     expect(html).toContain("المجموع 100%");
-    expect(html).toContain("عند استلام البرمجة والتشغيل");
+    expect(html).toContain("عند استلام العميل مرحلة البرمجة والتشغيل");
   });
 
   it("«none» is offered only while none is picked; a quote whose subcontractor was stopped says so (review, Dec 2026)", () => {
@@ -60,7 +60,7 @@ describe("the items quote page names its subcontractor", () => {
   it("his name and payments; none → said before sending, with a way to pick him", () => {
     const html = render(<QuoteView detail={SAMPLE_ITEMS_QUOTE} org={SAMPLE_ORG} warrantyMonths={12} />);
     expect(html).toContain("عدسة رؤيا الأمنية");
-    expect(html).toMatch(/50% عند موافقة العميل، 40% عند استلام ⁨توريد الأجهزة⁩/);
+    expect(html).toMatch(/50% عند الموافقة على العرض، 40% عند استلام العميل مرحلة ⁨توريد الأجهزة⁩/);
     const none = render(<QuoteView detail={{ ...SAMPLE_ITEMS_QUOTE, itemsSub: { name: null, terms: null } }} org={SAMPLE_ORG} warrantyMonths={12} />);
     expect(none).toContain("بدون مقاول");
     expect(none).toContain("اختر المقاول");
@@ -88,7 +88,7 @@ describe("an order accepted with no subcontractor (Q-2026-005)", () => {
   });
 
   it("the quote page offers linking him with his payments", () => {
-    const detail = { ...SAMPLE_ITEMS_QUOTE, quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "accepted" as const }, itemsSub: { name: null, terms: null, link: { subs: [{ id: "sub1", name: "عدسة رؤيا الأمنية", vat: true, onService: true }], stages: [{ name: "التسليم", payment_event: "handover" }], payments: [{ percent: 100, event: "signing" as const }] } } };
+    const detail = { ...SAMPLE_ITEMS_QUOTE, quote: { ...SAMPLE_ITEMS_QUOTE.quote, status: "accepted" as const }, itemsSub: { name: null, terms: null, link: { quoteId: "q1", quoteNumber: "Q-2026-005", subs: [{ id: "sub1", name: "عدسة رؤيا الأمنية", vat: true, onService: true }], stages: [{ name: "التسليم", payment_event: "handover" }], payments: [{ percent: 100, event: "signing" as const }], cost: 5550, vatPercent: 15, markedCost: 0, clientAdvance: null, received: [] } } };
     const html = render(<QuoteView detail={detail} org={SAMPLE_ORG} warrantyMonths={12} />);
     expect(html).toContain("اربط مقاول التوريد والتركيب");
     expect(html).toContain('data-testid="order-needs-sub"');

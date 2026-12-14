@@ -7,6 +7,7 @@ import { TOKEN_RE } from "@/lib/portal-token";
 import { subStatement, SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
 import type { SubVoucherDoc } from "@/lib/data/subcontractors";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { dueOfWork } from "@/lib/items/subcontractor";
 import type { SubDue } from "@/components/subcontractors/sub-dues";
 import type { DocOrg } from "@/components/subcontractors/documents";
 
@@ -55,8 +56,11 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
   }));
   const statement = subStatement(
-    agreements.map((g) => ({ id: g.id, contract: g.contract, client: g.client, scope: g.scope })),
-    agreements.flatMap((g) => g.work.map((w) => ({ ...w, note: null, agreement_id: g.id }))),
+    agreements.map((g) => ({ id: g.id, contract: g.contract, client: g.client, scope: g.scope, stages: g.schedule === "stages" })),
+    agreements.flatMap((g) => {
+      const seq = g.dues.length ? dueOfWork(g.dues, g.work) : [];
+      return g.work.map((w, i) => ({ ...w, note: null, agreement_id: g.id, due: g.dues.find((d) => d.seq === seq[i]) ?? null }));
+    }),
     agreements.flatMap((g) => g.payments.map((p) => ({ ...p, agreement_id: g.id }))),
   );
   return {

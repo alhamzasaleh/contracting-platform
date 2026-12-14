@@ -354,6 +354,8 @@ export function ContractView({
     /** a view-only link to this project for someone else */
     share?: (i: Record<string, unknown>) => Promise<ActionResult<{ url: string }>>;
     revokeShare?: (i: Record<string, unknown>) => Promise<ActionResult>;
+    /** an order accepted with no subcontractor: link him (the project file's «يحتاج إجراء») */
+    linkSub?: (i: Record<string, unknown>) => Promise<ActionResult>;
   };
   addendaActions?: AddendaActions;
   termsSave?: (i: { contract_id: string; terms: ContractTermsConfig }) => Promise<ActionResult>;

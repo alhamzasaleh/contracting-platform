@@ -5,8 +5,10 @@
  */
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export type StatementAgreement = { id: string; contract: string; client: string; scope: string };
-export type StatementWork = { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null };
+export type StatementAgreement = { id: string; contract: string; client: string; scope: string; /** paid by the order's stages: a work line is a payment falling due */ stages?: boolean };
+/** the payment of his schedule a work line stands for (stages agreements) */
+export type StatementDue = { seq: number; event: "signing" | "stage"; stage: string | null };
+export type StatementWork = { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; due?: StatementDue | null };
 export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string };
 
 export type StatementRow = {
@@ -20,6 +22,9 @@ export type StatementRow = {
   percent: number | null;
   voucher: string | null;
   note: string | null;
+  /** a payment of his schedule fell due (stages agreements); `stages` without it = its share only */
+  due?: StatementDue | null;
+  stages?: boolean;
   earned: number;
   paid: number;
   balance: number;
@@ -27,7 +32,7 @@ export type StatementRow = {
 
 export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[]) {
   const ag = new Map(agreements.map((a) => [a.id, a]));
-  const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "" };
+  const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
     ...work.filter((w) => ag.has(w.agreement_id)).map((w) => ({ date: w.work_date, order: 0, kind: "work" as const, a: base(w.agreement_id), w })),
     ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, kind: "payment" as const, a: base(p.agreement_id), p })),
@@ -45,6 +50,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
       date: i.date, kind: i.kind, contract: i.a.contract, client: i.a.client, scope: i.a.scope,
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
       voucher: i.kind === "payment" ? i.p.number : null, note: i.kind === "work" ? i.w.note : null,
+      due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
       earned: e, paid: p, balance,
     };
   });

@@ -4,6 +4,7 @@
  * cost (the subcontractor's price, supply + install, before VAT). Quotes pick from them.
  */
 import { Pencil, Plus } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-action";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
@@ -72,19 +73,21 @@ export function ServiceItemsCard({
           <ul className="grid gap-1.5 text-[13px]">
             {items.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-3 border-b border-border pb-1.5 last:border-0">
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block">{i.name} {i.active === false && <Badge tone="warning">{tc("inactive")}</Badge>}</span>
-                  {(i.model || i.brand) && <span className="block font-latin text-[11px] text-muted-foreground" dir="ltr">{[i.brand, i.model].filter(Boolean).join(" · ")}</span>}
+                  {/* a model is compared letter by letter: never broken at its dash (Sara, Dec 2026) */}
+                  {(i.model || i.brand) && <bdi dir="ltr" className="block font-latin text-[11px] whitespace-nowrap text-muted-foreground">{[i.brand, i.model].filter(Boolean).join(" · ")}</bdi>}
                   {i.costFrom && <span className="block text-[11px] text-muted-foreground" data-testid="item-cost-from">{t("costFrom", { name: i.costFrom, date: i.costOn ? fmt.date(i.costOn) : "" })}</span>}
+                  {i.subVat && <span className="mt-0.5 block min-[400px]:hidden"><Badge tone="neutral">{t("plusVat")}</Badge></span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
-                  <span className="font-latin tabular-nums">{fmt.money(i.cost)}</span>
-                  <span className="text-muted-foreground">/ {unitText(i.unit)}</span>
-                  {i.subVat && <Badge tone="neutral">{t("plusVat")}</Badge>}
+                  <span className="font-latin whitespace-nowrap tabular-nums">{fmt.money(i.cost)}</span>
+                  <span className="whitespace-nowrap text-muted-foreground">/ {unitText(i.unit)}</span>
+                  {i.subVat && <span className="hidden min-[400px]:inline-flex"><Badge tone="neutral">{t("plusVat")}</Badge></span>}
                   {canManage && (
-                    <button type="button" onClick={() => setDialog(i)} aria-label={tc("itemsEdit")} className="text-muted-foreground hover:text-foreground">
-                      <Pencil className="size-4" />
-                    </button>
+                    <IconButton label={tc("itemsEdit")} onClick={() => setDialog(i)} data-testid="item-edit">
+                      <Pencil />
+                    </IconButton>
                   )}
                 </span>
               </li>

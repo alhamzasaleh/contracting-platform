@@ -94,6 +94,7 @@ export function FormDialog({
   submitLabel,
   wide,
   footerExtra,
+  submitDisabled,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -105,6 +106,8 @@ export function FormDialog({
   submitLabel?: string;
   wide?: boolean;
   footerExtra?: React.ReactNode;
+  /** nothing to save yet (e.g. no choice made): the button says so instead of doing nothing */
+  submitDisabled?: boolean;
 }) {
   const t = useTranslations("common");
   return (
@@ -128,7 +131,7 @@ export function FormDialog({
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               {t("cancel")}
             </Button>
-            <Button type="submit" loading={pending}>
+            <Button type="submit" loading={pending} disabled={submitDisabled}>
               {submitLabel ?? t("save")}
             </Button>
           </DialogFooter>

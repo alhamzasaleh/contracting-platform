@@ -342,7 +342,8 @@
       "survey_rooms": "Survey room",
       "pricing_templates": "Pricing templates",
       "service_subcontractors": "Service subcontractors",
-      "subcontractor_dues": "Subcontractor payments"
+      "subcontractor_dues": "Subcontractor payments",
+      "quote_sub_terms": "Quote subcontractor's payment terms"
     },
     "fields": {
       "vat_since": "VAT registration date",
@@ -839,8 +840,8 @@
     "pricing_items": "By items (cameras, network, devices…)",
     "pricingKindHint_area": "Priced from the survey's measurements.",
     "pricingKindHint_items": "Each item with its price and quantity; the client's acceptance of the quote becomes a simplified contract.",
-    "itemsSub": "Subcontractor who supplies and installs",
-    "itemsSubHint": "On the client's acceptance his agreement is made with the items' total cost.",
+    "itemsSub": "Usual subcontractor (suggested on every quote)",
+    "itemsSubHint": "Suggested on every new quote; another of the service's subcontractors can be picked on the quote itself.",
     "itemsSubNone": "None",
     "itemsDays": "Usual duration",
     "itemsWarranty": "Usual warranty",
@@ -860,7 +861,11 @@
     "sqServiceItemsNone": "You have no service priced by items yet. Add one from",
     "sqServiceItemsServices": "Services",
     "sqServiceItemsOpen": "Upload it in «{name}»",
-    "sqServiceItemsLines": "Device lines: {lines}"
+    "sqServiceItemsLines": "Device lines: {lines}",
+    "serviceSubs": "Service subcontractors",
+    "serviceSubsHint": "The usual one is suggested on every quote; any of them can be picked for a quote. A subcontractor is added when his quote is read.",
+    "serviceSubDefault": "Usual",
+    "serviceSubsNone": "No subcontractor for this service yet. One is added when his quote is read or he is picked on a quote."
   },
   "units": {
     "m2": "m²",
@@ -2108,9 +2113,10 @@
     "approvalAuto": "Approved by the owner when he saved the quote: {what}",
     "itemsNeedsSub": "It can't go to the client until you pick the supply & install subcontractor.",
     "itemsPickSub": "Pick the subcontractor",
-    "orderNeedsSub": "The client accepted this quote with no subcontractor, so no subcontractor agreement or payment schedule was opened.",
+    "orderNeedsSub": "The quote was accepted with no supply & install subcontractor. Link him to open his agreement and payments.",
     "orderLinkSub": "Link the supply & install subcontractor",
-    "orderLinkSubHint": "His agreement opens at the quote's cost; payments already due (the advance, stages received) fall due at once."
+    "orderLinkSubAccepted": "The client accepted the quote. Pick the subcontractor to open his agreement and payments.",
+    "orderLinkFigures": "His agreement is {value}; {due} falls due on linking (the advance and the stages the client received)."
   },
   "doc": {
     "title": "Quotation",
@@ -3139,7 +3145,7 @@
     "sched_weekly": "Paid weekly",
     "sched_progress": "Paid by progress",
     "agreed": "Agreement value",
-    "earned": "Earned by work",
+    "earned": "Owed to him",
     "paid": "Paid",
     "due": "Due now",
     "overpaid": "Paid more than the work done.",
@@ -3227,13 +3233,23 @@
     "sched_stages": "Paid by project stage",
     "duesTitle": "His payments by project stage",
     "dueLine": "Payment {seq} · {percent}%",
-    "dueSigning": "on the client's acceptance",
-    "dueStage": "when the client receives {stage}",
-    "dueOn": "due {date}",
-    "dueNotYet": "not due yet",
+    "dueSigning": "on the client's acceptance of the quote",
+    "dueStage": "when the client receives the {stage} stage",
+    "dueNotYet": "Not due yet",
     "stagesNoWork": "What he has earned is recorded from his schedule as the client receives each stage.",
     "closeAgreement": "Close the agreement",
-    "reopenAgreement": "Reopen it"
+    "reopenAgreement": "Reopen it",
+    "duesTitleOwn": "Your payments by project stage",
+    "duePaid": "Paid",
+    "dueOwed": "Owed since {date}",
+    "dueWork": "Payment {seq} fell due · {when}",
+    "earnedDue": "Owed to him",
+    "earnedDueOwn": "Owed to you",
+    "closeConfirmTitle": "Close {name}'s agreement?",
+    "closeConfirm": "While it is closed {count, plural, one {# remaining payment} other {# remaining payments}} ({amount}) won't fall due, even when the client receives their stages. You can reopen it, and what was missed falls due then.",
+    "closeConfirmNone": "All his payments have fallen due. You can reopen it whenever needed.",
+    "moreActions": "Agreement options",
+    "dueShare": "A payment of {n}% of the agreement fell due"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -3627,7 +3643,7 @@
     "k_quote_needs_vat": "Quotes needing a version with VAT",
     "quote_needs_vat": "{number} for {name} was priced without VAT before the registration; open it to review",
     "quote_needs_vat_opened": "{name} opened {number} and sees «being updated»: it was priced without VAT before the registration",
-    "sub_due_signing": "Subcontractor {name}'s payment on {number} is due: payment {seq} on the client's acceptance, {amount}",
+    "sub_due_signing": "Subcontractor {name}'s payment on {number} is due: payment {seq} on the client's acceptance of the quote, {amount}",
     "sub_due_stage": "Subcontractor {name}'s payment on {number} is due: payment {seq} when the client received {stage}, {amount}",
     "sub_due_late": "Subcontractor {name}'s payment on {number} has been due for {days, plural, one {# day} other {# days}} and isn't paid, {amount}",
     "k_subcontractor_due": "Subcontractor payments due",
@@ -4788,7 +4804,7 @@
     "kind_reaction": "Reaction",
     "reactedWith": "Client reacted: {emoji}",
     "kind_outside": "A message sent outside the system",
-    "outsideNote": "Sent from the company number outside the app; Meta doesn't send its text."
+    "outsideNote": "Sent from the company number outside the app."
   },
   "clientPage": {
     "intro": "Your projects with us — tap one to see its details.",
@@ -5084,16 +5100,21 @@
     "subPayLikeClient": "Same percentages as the client's payments:",
     "subPayEdit": "Edit his payments",
     "subPayBackToClient": "Same as the client",
-    "subOnSigning": "On the client's acceptance",
-    "subOnStage": "When {stage} is received",
-    "subTermsOrder": "Order his payments by stage: the advance first, each stage once.",
+    "subOnSigning": "on the client's acceptance of the quote",
+    "subOnStage": "when the client receives the {stage} stage",
+    "subTermsOrder": "Each stage can be picked once.",
     "subTermsBad": "Each payment needs a share and one of the service's stages.",
     "subPaySameAsClient": "His payments follow the client's percentages",
     "svcIssuerOnFile": "Each price you save notes it came from {name}'s quote, with today's date.",
     "svcIssuerNew": "{name} is a new subcontractor, added to this service's subcontractors on save; each price notes his name and today's date.",
     "svcIssuerNameTaken": "The quote is from {name}, and you have a subcontractor of that name with another VAT number, so the prices are saved without a subcontractor's name.",
     "costFrom": "From {name}'s quote · {date}",
-    "subStopped": "This quote's subcontractor was stopped. Pick another or turn him on again on the subcontractors page."
+    "subStopped": "This quote's subcontractor was stopped. Pick another or turn him on again on the subcontractors page.",
+    "subTermsDecimals": "Two decimals at most in a percentage (e.g. 33.33).",
+    "subValue": "His agreement: {amount}",
+    "paySumFull": "The total is 100%; lower a share first",
+    "subAdvanceWhen": "His advance falls due with the client's acceptance of the quote, before the client pays his.",
+    "subAdvanceVs": "Client's advance {client} · subcontractor's advance {sub}. His falls due with the client's acceptance, before the client pays his."
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

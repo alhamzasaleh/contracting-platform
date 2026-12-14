@@ -55,7 +55,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
         ? `المشروع ${s("number")} (${s("client")}) يخسر، الربح الفعلي ${money(p.profit)}`
         : `ربح المشروع ${s("number")} (${s("client")}) أقل من نصف المتوقع، الفعلي ${money(p.profit)}`;
     case "subcontractor_due": {
-      const when = p.stage ? `عند استلام العميل مرحلة ${s("stage")}` : "عند موافقة العميل";
+      const when = p.stage ? `عند استلام العميل مرحلة ${s("stage")}` : "عند الموافقة على العرض";
       return p.days
         ? `دفعة مقاول الباطن ${s("name")} على ${s("number")} مستحقة من ${Number(p.days) <= 10 ? `${s("days")} أيام` : `${s("days")} يوماً`} وما انصرفت، ${money(p.amount)}`
         : `استحقت دفعة مقاول الباطن ${s("name")} على ${s("number")}: الدفعة ${s("seq")} ${when}، ${money(p.amount)}`;
