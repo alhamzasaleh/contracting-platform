@@ -44,7 +44,7 @@ export function MaterialsDocument({ org, doc }: { org: DocOrg; doc: MaterialsDoc
 
   return (
     <Paper width={PAPER_WIDE} landscape>
-      <article className="relative mx-auto grid min-w-0 max-w-[1000px] gap-6 overflow-hidden rounded-3xl border border-border bg-white text-[14px] text-basalt print:max-w-none print:rounded-none print:border-0 print:px-0 print:pb-0 print:pt-8 p-10">
+      <article className="relative mx-auto grid min-w-0 max-w-[1000px] gap-6 overflow-hidden rounded-3xl border border-border bg-white text-[14px] text-basalt print:max-w-none print:rounded-none print:border-0 print:px-0 print:pb-0 print:pt-8 p-[40px]">
       {/* the priced table has up to 11 columns: printed / PDF on a landscape page, or its last columns (cost, total) were cut off */}
       <style>{"@page { size: A4 landscape; }"}</style>
       <span aria-hidden className="absolute end-0 top-0 size-10 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] print:size-8" />
@@ -96,23 +96,23 @@ export function MaterialsDocument({ org, doc }: { org: DocOrg; doc: MaterialsDoc
           <table className="w-full border-collapse text-[13px]">
             <thead>
               <tr className="bg-primary text-primary-foreground">
-                <th className="rounded-s-lg px-2.5 py-2 text-start font-bold">{t("colMaterial")}</th>
-                <th className="px-2.5 py-2 text-start font-bold">{t("colBrand")}</th>
-                <th className="px-2.5 py-2 text-start font-bold">{t("colSize")}</th>
-                <th className="px-2.5 py-2 text-start font-bold">{t("colColour")}</th>
-                <th className="px-2.5 py-2 text-end font-bold">{t("colNeed")}</th>
-                <th className="px-2.5 py-2 text-end font-bold">{t("colBuy")}</th>
-                <th className={`px-2.5 py-2 text-end font-bold ${!doc.bought && !doc.prices ? "rounded-e-lg" : ""}`}>{t("colLeftover")}</th>
+                <th className="rounded-s-lg px-[10px] py-[8px] text-start font-bold">{t("colMaterial")}</th>
+                <th className="px-[10px] py-[8px] text-start font-bold">{t("colBrand")}</th>
+                <th className="px-[10px] py-[8px] text-start font-bold">{t("colSize")}</th>
+                <th className="px-[10px] py-[8px] text-start font-bold">{t("colColour")}</th>
+                <th className="px-[10px] py-[8px] text-end font-bold">{t("colNeed")}</th>
+                <th className="px-[10px] py-[8px] text-end font-bold">{t("colBuy")}</th>
+                <th className={`px-[10px] py-[8px] text-end font-bold ${!doc.bought && !doc.prices ? "rounded-e-lg" : ""}`}>{t("colLeftover")}</th>
                 {doc.bought && (
                   <>
-                    <th className="px-2.5 py-2 text-end font-bold">{t("colBought")}</th>
-                    <th className={`px-2.5 py-2 text-end font-bold ${!doc.prices ? "rounded-e-lg" : ""}`}>{t("colRemaining")}</th>
+                    <th className="px-[10px] py-[8px] text-end font-bold">{t("colBought")}</th>
+                    <th className={`px-[10px] py-[8px] text-end font-bold ${!doc.prices ? "rounded-e-lg" : ""}`}>{t("colRemaining")}</th>
                   </>
                 )}
                 {doc.prices && (
                   <>
-                    <th className="px-2.5 py-2 text-end font-bold">{t("colUnitPrice")}</th>
-                    <th className="rounded-e-lg px-2.5 py-2 text-end font-bold">{t("colCost")}</th>
+                    <th className="px-[10px] py-[8px] text-end font-bold">{t("colUnitPrice")}</th>
+                    <th className="rounded-e-lg px-[10px] py-[8px] text-end font-bold">{t("colCost")}</th>
                   </>
                 )}
               </tr>
@@ -120,23 +120,23 @@ export function MaterialsDocument({ org, doc }: { org: DocOrg; doc: MaterialsDoc
             <tbody>
               {doc.rows.map((r) => (
                 <tr key={r.key} className="break-inside-avoid border-b border-sand/70 align-top">
-                  <td className="px-2.5 py-2 font-semibold">{r.material}</td>
-                  <td className="px-2.5 py-2">{r.brand ?? "—"}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2">{size(r)}</td>
-                  <td className="px-2.5 py-2">{r.colour ?? "—"}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2 text-end tabular-nums">{need(r)}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2 text-end font-bold tabular-nums">{buy(r)}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2 text-end tabular-nums text-doc-muted">{leftover(r)}</td>
+                  <td className="px-[10px] py-[8px] font-semibold">{r.material}</td>
+                  <td className="px-[10px] py-[8px]">{r.brand ?? "—"}</td>
+                  <td className="whitespace-nowrap px-[10px] py-[8px]">{size(r)}</td>
+                  <td className="px-[10px] py-[8px]">{r.colour ?? "—"}</td>
+                  <td className="whitespace-nowrap px-[10px] py-[8px] text-end tabular-nums">{need(r)}</td>
+                  <td className="whitespace-nowrap px-[10px] py-[8px] text-end font-bold tabular-nums">{buy(r)}</td>
+                  <td className="whitespace-nowrap px-[10px] py-[8px] text-end tabular-nums text-doc-muted">{leftover(r)}</td>
                   {doc.bought && (
                     <>
-                      <td className="whitespace-nowrap px-2.5 py-2 text-end tabular-nums">{count(r, r.bought)}</td>
-                      <td className="whitespace-nowrap px-2.5 py-2 text-end font-bold tabular-nums text-primary">{count(r, r.remaining)}</td>
+                      <td className="whitespace-nowrap px-[10px] py-[8px] text-end tabular-nums">{count(r, r.bought)}</td>
+                      <td className="whitespace-nowrap px-[10px] py-[8px] text-end font-bold tabular-nums text-primary">{count(r, r.remaining)}</td>
                     </>
                   )}
                   {doc.prices && (
                     <>
-                      <td className="whitespace-nowrap px-2.5 py-2 text-end tabular-nums">{r.unpriced ? <NoPrice /> : fmt.money(r.unitPrice ?? 0)}</td>
-                      <td className="whitespace-nowrap px-2.5 py-2 text-end tabular-nums">{r.unpriced ? "—" : fmt.money(r.cost ?? 0)}</td>
+                      <td className="whitespace-nowrap px-[10px] py-[8px] text-end tabular-nums">{r.unpriced ? <NoPrice /> : fmt.money(r.unitPrice ?? 0)}</td>
+                      <td className="whitespace-nowrap px-[10px] py-[8px] text-end tabular-nums">{r.unpriced ? "—" : fmt.money(r.cost ?? 0)}</td>
                     </>
                   )}
                 </tr>
@@ -146,8 +146,8 @@ export function MaterialsDocument({ org, doc }: { org: DocOrg; doc: MaterialsDoc
             {doc.prices && (
               <tbody>
                 <tr className="font-bold">
-                  <td colSpan={doc.bought ? 10 : 8} className="px-2.5 pt-3 text-end">{t("total")}</td>
-                  <td className="whitespace-nowrap px-2.5 pt-3 text-end tabular-nums">{fmt.money(total)}</td>
+                  <td colSpan={doc.bought ? 10 : 8} className="px-[10px] pt-[12px] text-end">{t("total")}</td>
+                  <td className="whitespace-nowrap px-[10px] pt-[12px] text-end tabular-nums">{fmt.money(total)}</td>
                 </tr>
               </tbody>
             )}

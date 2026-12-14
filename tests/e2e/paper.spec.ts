@@ -171,3 +171,24 @@ test("print: a short items quote fits one A4 page", async ({ page }) => {
   const h = await page.locator("[data-testid=items-terms]").evaluate((t) => t.closest("article")!.getBoundingClientRect().height);
   expect(h).toBeLessThanOrEqual(1032);
 });
+
+test("a large phone font never pushes a document's table past its sheet (CI, Dec 2026: the priced bill of quantities)", async ({ page, browserName }, info) => {
+  test.skip(info.project.name !== "desktop" || browserName !== "chromium", "font size is set through Chromium's protocol");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.enable");
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 21, fixed: 13 } });
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const path of ["/dev/preview/print/contracts/C-2026-003/materials/priced", "/dev/preview/print/quotations/Q-2026-001/materials/priced"]) {
+    await page.goto(path);
+    await expect(page.locator("article table").first()).toBeVisible();
+    const over = await page.locator("article table").evaluateAll((ts) =>
+      ts.map((t) => {
+        const box = t.parentElement!;
+        const s = getComputedStyle(box);
+        const inner = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        return t.scrollWidth - inner;
+      }).filter((d) => d > 1),
+    );
+    expect(over, path).toEqual([]);
+  }
+});
