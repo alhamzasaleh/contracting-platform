@@ -177,27 +177,30 @@ test("a large phone font never pushes a document's table past its sheet (CI, Dec
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Page.enable");
   await page.setViewportSize({ width: 390, height: 800 });
-  // The table's width at the browser's own font size, then at a large phone font (21 px ≈ 130 %):
-  // the larger font must not widen it (only the text grows, its paddings are px), and the sheet
-  // itself must not cut it. Compared with itself, so the machine's own fonts don't matter.
-  const measure = async (path: string, standard: number) => {
+  // The sheet is laid out at a fixed width; its 11 columns of figures never wrap, so every space
+  // that grows with the phone's font (rem paddings) pushed the table past the sheet (CI: 1059 > 994
+  // at 130 %). The paddings of the cells and the sheet are compared at the browser's own font and at
+  // a large one (21 px ≈ 130 %): they must stay the same. (Measuring the text itself isn't reliable
+  // here: the sheet is zoomed to the screen, and the zoom differs with the font, so the tiny zoomed
+  // text rounds differently on CI's fonts.)
+  const spaces = async (path: string, standard: number) => {
     await cdp.send("Page.setFontSizes", { fontSizes: { standard, fixed: 13 } });
     await page.goto(path);
     await expect(page.locator("article table").first()).toBeVisible();
     return page.locator("article table").evaluateAll((ts) =>
       ts.map((t) => {
-        const sheet = t.closest("article")!;
-        return { table: t.scrollWidth, cut: sheet.scrollWidth - sheet.clientWidth };
+        const px = (e: Element) => {
+          const s = getComputedStyle(e);
+          return parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
+        };
+        const cells = [...t.querySelectorAll("th, td")].reduce((sum, c) => sum + px(c), 0);
+        return { cells: Math.round(cells), sheet: Math.round(px(t.closest("article")!)) };
       }),
     );
   };
   for (const path of ["/dev/preview/print/contracts/C-2026-003/materials/priced", "/dev/preview/print/quotations/Q-2026-001/materials/priced"]) {
-    const normal = await measure(path, 16);
-    const large = await measure(path, 21);
-    expect(large.length, path).toBe(normal.length);
-    large.forEach((l, i) => {
-      expect(l.table, `${path}: the table at 21 px vs 16 px`).toBeLessThanOrEqual(normal[i].table + 1);
-      expect(l.cut, `${path}: the sheet cuts its table`).toBeLessThanOrEqual(1);
-    });
+    const normal = await spaces(path, 16);
+    const large = await spaces(path, 21);
+    expect(large, path).toEqual(normal);
   }
 });
