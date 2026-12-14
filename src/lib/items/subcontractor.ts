@@ -54,7 +54,7 @@ export type SubOnFile = { id: string; name: string; vat: string | null; cr: stri
  * Him on file: the VAT number, then the unified number, then the name folded (one card only). The
  * same name with another VAT number on file is `nameTaken` — the owner picks (never linked by itself).
  */
-export function matchSubcontractor(read: { name: string | null; vat: string | null; cr: string | null }, subs: SubOnFile[]): { id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null } {
+export function matchSubcontractor(read: { name: string | null; vat: string | null; cr: string | null }, subs: SubOnFile[]): { id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null } {
   if (read.vat) {
     const x = subs.find((s) => s.vat === read.vat);
     if (x) return { id: x.id, how: "vat" };
@@ -68,6 +68,7 @@ export function matchSubcontractor(read: { name: string | null; vat: string | nu
   const key = foldCompanyName(read.name);
   if (!key) return { id: null, how: null };
   const same = subs.filter((s) => foldCompanyName(s.name) === key);
+  if (same.length > 1) return { id: null, how: "nameTwice" };
   if (same.length !== 1) return { id: null, how: null };
   if ((read.vat && same[0].vat && same[0].vat !== read.vat) || (read.cr && same[0].cr && same[0].cr !== read.cr)) return { id: null, how: "nameTaken" };
   return { id: same[0].id, how: "name" };
@@ -154,6 +155,12 @@ export function subTermsProblems(terms: SubTerm[], stages: SubStage[]): SubTerms
   return [...out];
 }
 
+/**
+ * Rounded to the halala as Postgres' numeric `round(x, 2)` does: half a halala away from zero, on the
+ * decimal value (2,500.075 → 2,500.08), never on the binary float (which reads it as 2,500.0749…).
+ */
+const pgRound2 = (x: number) => Math.sign(x) * Math.round(Number((Math.abs(x) * 100).toFixed(6))) / 100;
+
 /** his rows kept in the stages' order, the advance first (Sara, Dec 2026: never ask to sort by hand) */
 export function sortSubTerms(terms: SubTerm[], stages: SubStage[]): SubTerm[] {
   const rank = (x: SubTerm) => (x.event === "signing" ? 0 : (stages.findIndex((s) => s.name === x.stage) + 1 || stages.length + 1));
@@ -166,17 +173,17 @@ export function sortSubTerms(terms: SubTerm[], stages: SubStage[]): SubTerm[] {
  * else the VAT of the lines his quote charged it on; an unregistered company has it in the cost.
  */
 export function subAgreementValue(o: { cost: number; vatPercent: number; subVat: boolean; markedCost: number }): number {
-  if (o.vatPercent > 0 && o.subVat) return r2(o.cost * (1 + o.vatPercent / 100));
-  if (o.vatPercent > 0) return r2(o.cost + r2((o.markedCost * o.vatPercent) / 100));
-  return r2(o.cost);
+  if (o.vatPercent > 0 && o.subVat) return pgRound2(o.cost * (1 + o.vatPercent / 100));
+  if (o.vatPercent > 0) return pgRound2(o.cost + pgRound2((o.markedCost * o.vatPercent) / 100));
+  return pgRound2(o.cost);
 }
 
 /** each payment's amount (= subcontractor_dues): rounded to the halala, the last takes what is left */
 export function subDueAmounts(value: number, terms: { percent: number }[]): number[] {
   let rest = value;
   return terms.map((t, i) => {
-    const a = i === terms.length - 1 ? r2(rest) : r2((value * t.percent) / 100);
-    rest = r2(rest - a);
+    const a = i === terms.length - 1 ? pgRound2(rest) : pgRound2((value * t.percent) / 100);
+    rest = pgRound2(rest - a);
     return a;
   });
 }

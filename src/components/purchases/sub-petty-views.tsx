@@ -273,7 +273,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                             {t("edit")}
                           </Button>
                         )}
-                        {data.canManage && g.schedule === "stages" && actions?.setAgreementStatus && (
+                        {/* a cancelled order (not among the accepted projects) stays closed: no «reopen» (Munira, Dec 2026) */}
+                        {data.canManage && g.schedule === "stages" && actions?.setAgreementStatus && (g.status === "active" || !!p) && (
                           <AgreementStatus id={g.id} closed={g.status === "closed"} name={s.name} dues={g.dues ?? []} set={actions.setAgreementStatus} />
                         )}
                       </div>

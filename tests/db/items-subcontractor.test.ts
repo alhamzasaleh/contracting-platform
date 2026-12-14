@@ -21,16 +21,16 @@ const ORDER = {
     { label: "عند التسليم", percent: 40, event: "handover" },
   ],
 };
-const view = () => JSON.stringify({ service: "items", items: [], workTypes: [], order: ORDER });
+const view = (order: unknown = ORDER) => JSON.stringify({ service: "items", items: [], workTypes: [], order });
 const TERMS = [
   { percent: 50, event: "signing" },
   { percent: 40, event: "stage", stage: "توريد الأجهزة" },
   { percent: 10, event: "stage", stage: "التسليم" },
 ];
 
-async function itemsQuote(q: Q, cost = 5550, vatPercent = 0): Promise<{ id: string; number: string }> {
+async function itemsQuote(q: Q, cost = 5550, vatPercent = 0, opts: { order?: unknown; selection?: unknown } = {}): Promise<{ id: string; number: string }> {
   const r = await q<{ id: string; number: string }>("insert into public.quotes (organization_id, client_id, service, service_id) values ($1,$2,'items',$3) returning id, number", [org, client, service]);
-  const v = await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,'{}','{}',$3,8099,$4,0,8099) returning id", [org, r.rows[0].id, view(), vatPercent]);
+  const v = await asServer<{ id: string }>(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, vat_percent, vat, total) values ($1,$2,1,$5::jsonb,'{}',$3,8099,$4,0,8099) returning id", [org, r.rows[0].id, view(opts.order), vatPercent, JSON.stringify(opts.selection ?? {})]);
   await asServer(q, "insert into public.quote_version_costs (quote_version_id, organization_id, cost, cost_with_contingency, margin_percent, lines) values ($1,$2,$3,$3,28,'[]')", [v.rows[0].id, org, cost]);
   await q("update public.quotes set current_version = 1 where id = $1", [r.rows[0].id]);
   return r.rows[0];
@@ -268,6 +268,51 @@ describe("other cases", () => {
     ]);
   });
 
+  it("no terms read, the client has a «حسب الاتفاق» payment: his schedule still follows the stages' order (Abdulaziz, Dec 2026)", async () => {
+    const plain = (await ensure(owner, { name: "فني الكاميرات" })).id;
+    const order = { ...ORDER, payments: [
+      { label: "مقدم", percent: 30, event: "signing" },
+      { label: "حسب الاتفاق", percent: 20, event: "custom" },
+      { label: "التوريد", percent: 30, event: "material_supply" },
+      { label: "الأخيرة", percent: 20, event: "handover" },
+    ] };
+    const x = await as({ userId: owner }, (q) => itemsQuote(q, 5550, 15, { order }));
+    await setSub(owner, x.id, plain, null);
+    await issueAndSend(x.id, "zq");
+    expect(await accept(x.number, tok("zq"))).toBe(true);
+    const c = await contractOf(x.id);
+    // = defaultSubTerms on screen: the advance, the supply, then the last stage (the custom payment's 20 % with it)
+    expect((await dues(c.id)).rows.map((d) => [d.seq, d.percent, d.amount, d.stage])).toEqual([
+      [1, "30.00", "1665.00", null],
+      [2, "30.00", "1665.00", "توريد الأجهزة"],
+      [3, "40.00", "2220.00", "التسليم"],
+    ]);
+  });
+
+  it("a VAT-registered company, a subcontractor with no VAT number on file: his VAT only on the lines his quote charged it on (5,550 + 1,000 × 15 % = 5,700)", async () => {
+    const plain = (await ensure(owner, { name: "مؤسسة البنود المعلّمة" })).id;
+    const selection = { lines: [{ qty: 1, cost: 4550, subVat: false }, { qty: 2, cost: 500, subVat: true }] };
+    const x = await as({ userId: owner }, (q) => itemsQuote(q, 5550, 15, { selection }));
+    await setSub(owner, x.id, plain, null);
+    await issueAndSend(x.id, "zr");
+    expect(await accept(x.number, tok("zr"))).toBe(true);
+    const c = await contractOf(x.id);
+    const ag = await asAdmin((q) => q<{ rate: string }>("select rate from public.subcontractor_agreements where contract_id = $1", [c.id]));
+    expect(ag.rows[0].rate).toBe("5700.00");
+  });
+
+  it("a company not registered for VAT: his agreement is the quote's cost as it is (his VAT already in it)", async () => {
+    const aman = (await ensure(owner, { name: "شركة الأمان للأنظمة", vat: "310123456700003" })).id;
+    const x = await as({ userId: owner }, (q) => itemsQuote(q, 6382.5, 0));
+    await setSub(owner, x.id, aman, TERMS);
+    await issueAndSend(x.id, "zs");
+    expect(await accept(x.number, tok("zs"))).toBe(true);
+    const c = await contractOf(x.id);
+    const ag = await asAdmin((q) => q<{ rate: string }>("select rate from public.subcontractor_agreements where contract_id = $1", [c.id]));
+    expect(ag.rows[0].rate).toBe("6382.50");
+    expect((await dues(c.id)).rows.map((d) => d.amount)).toEqual(["3191.25", "2553.00", "638.25"]);
+  });
+
   it("accepted with no subcontractor at all (Q-2026-005): no agreement; linking one afterwards opens it with its schedule", async () => {
     // the quote was issued before the rule: no subcontractor on it nor on its service
     const x = await as({ userId: owner }, (q) => itemsQuote(q, 5550, 15));
@@ -307,7 +352,7 @@ describe("other cases", () => {
     const n = await asAdmin((q) => q("select params from public.notifications where kind = 'agreement_review' and params ->> 'number' = $1 and params ? 'overpaid'", [c.number]));
     expect(n.rows[0].params).toMatchObject({ overpaid: 4000, cancelled: true });
     // a closed agreement is never paid past what he earned
-    await expectDenied(as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,100)", [org, ag])), /more than the agreement/);
+    await expectDenied(as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,100)", [org, ag])), /closed agreement/);
   });
 
   it("dues are read with the agreement's own permissions and project scope; users never write them", async () => {
@@ -385,6 +430,11 @@ describe("review fixes (Dec 2026)", () => {
   it("the same name with another unified number on file is never linked by itself", async () => {
     await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, cr_number) values ($1,'مؤسسة النور للمقاولات','1010000001')", [org]));
     await expectDenied(ensure(owner, { name: "شركة النور للتجارة", cr: "2050000002" }), /name taken/);
+  });
+
+  it("two subcontractors whose names fold the same: never linked to either by itself (= the editor's «new»)", async () => {
+    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name) values ($1,'مؤسسة الواحة للمقاولات'), ($1,'شركة الواحة للتجارة')", [org]));
+    await expectDenied(ensure(owner, { name: "الواحة" }), /name taken/);
   });
 
   it("an offer already issued keeps its subcontractor: a change comes with a new version", async () => {
@@ -526,6 +576,9 @@ describe("munira's review (Dec 2026)", () => {
     await asAdmin((q) => q("update public.contracts set status = 'cancelled' where id = $1", [c.id]));
     const n = await asAdmin((q) => q("select params from public.notifications where kind = 'agreement_review' and params ->> 'number' = $1 and params ? 'cancelled'", [c.number]));
     expect(n.rows[0].params).toMatchObject({ overpaid: 3330 });
+    // Munira, Dec 2026: a cancelled order's agreement can't be reopened (it would lift the cap to the whole agreement)
+    await expectDenied(as({ userId: owner }, (q) => q("update public.subcontractor_agreements set status = 'active' where id = $1", [ag])), /order cancelled/);
+    await expectDenied(as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,100)", [org, ag])), /agreement/);
   });
 
   it("closed, the client received the stages meanwhile, reopened: his payments catch up", async () => {

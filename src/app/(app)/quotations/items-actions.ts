@@ -172,7 +172,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
 export type ItemsQuoteRead = ItemsQuoteDraft & {
   matches: (string | null)[];
   /** who issued it (never our own numbers) and whether he is on file (VAT number → unified number → name) */
-  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null };
+  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null };
   /** his printed payment terms on the order's stages (null: none printed, or unclear) */
   terms: SubTerm[] | null;
   termsUnclear: boolean;

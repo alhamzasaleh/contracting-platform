@@ -61,6 +61,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
         : `استحقت دفعة مقاول الباطن ${s("name")} على ${s("number")}: الدفعة ${s("seq")} ${when}، ${money(p.amount)}`;
     }
     case "agreement_review":
+      if (p.stage_moved) return `مرحلة «${s("stage_moved")}» ما عادت في ${s("number")}، فانتقلت الدفعة ${s("seq")} لمقاول الباطن ${s("name")} إلى «${s("stage")}»`;
       if (p.cancelled) return `انلغى ${s("number")}، والمصروف لمقاول الباطن ${s("name")} أكثر من مستحقه بـ ${money(p.overpaid)}، يبقى رصيداً لنا عنده`;
       if (p.adjusted != null) return `اعتُمد كشف القياس ${s("addendum")} على ${s("number")}، وتعدّلت كمية اتفاقيات مقاولي الباطن بالمتر على الأمتار الفعلية (${s("adjusted")})`;
       if (p.overpaid != null) return `بعد كشف القياس ${s("addendum")} على ${s("number")}، المصروف لمقاول الباطن ${s("name")} أكثر من مستحقه بـ ${money(p.overpaid)}`;

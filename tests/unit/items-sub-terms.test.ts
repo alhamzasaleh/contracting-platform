@@ -28,7 +28,7 @@ describe("his details from his quote", () => {
     expect(matchSubcontractor({ name: "اسم آخر", vat: "310123456700003", cr: null }, subs)).toEqual({ id: "a", how: "vat" });
     expect(matchSubcontractor({ name: "اسم آخر", vat: null, cr: "2050000000" }, subs)).toEqual({ id: "b", how: "cr" });
     // two cards fold to the same name: none picked by itself
-    expect(matchSubcontractor({ name: "شركة عدسة رؤيا", vat: null, cr: null }, subs)).toEqual({ id: null, how: null });
+    expect(matchSubcontractor({ name: "شركة عدسة رؤيا", vat: null, cr: null }, subs)).toEqual({ id: null, how: "nameTwice" });
     expect(matchSubcontractor({ name: "الأمان للأنظمة", vat: null, cr: null }, subs)).toEqual({ id: "a", how: "name" });
     // the same name with another VAT number is not him
     expect(matchSubcontractor({ name: "شركة الأمان للأنظمة", vat: "399999999999993", cr: null }, subs)).toEqual({ id: null, how: "nameTaken" });

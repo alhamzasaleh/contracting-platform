@@ -30,3 +30,22 @@ describe("bell text", () => {
     expect(html).toContain("فتح العميل أبو فهد عرض السعر");
   });
 });
+
+/** Munira (Dec 2026): a subcontractor's payment moved because its stage left the order read as an empty addendum notice. */
+import { whatsappText } from "@/lib/notifications";
+function Moved() {
+  const text = useNotificationText();
+  const n: NotificationItem = { id: "m", kind: "agreement_review", params: { number: "C-2026-014", name: "عدسة رؤيا", stage_moved: "البرمجة والتشغيل", stage: "التسليم", seq: 3 }, link: null, read: false, created_at: "2026-12-13T10:00:00Z" };
+  return <p>{text(n)}</p>;
+}
+describe("a subcontractor's payment moved to the final stage", () => {
+  it("names the payment, the stage gone and the stage it moved to — bell and WhatsApp", () => {
+    const html = render(<Moved />);
+    expect(html).toContain("انتقلت الدفعة 3");
+    expect(html).toContain("البرمجة والتشغيل");
+    expect(html).not.toContain("الملحق");
+    const wa = whatsappText("agreement_review", { number: "C-2026-014", name: "عدسة رؤيا", stage_moved: "البرمجة والتشغيل", stage: "التسليم", seq: 3 });
+    expect(wa).toContain("انتقلت الدفعة 3 لمقاول الباطن عدسة رؤيا إلى «التسليم»");
+    expect(wa).not.toContain("الملحق");
+  });
+});

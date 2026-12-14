@@ -32,7 +32,7 @@ export type ServiceItemsReadResult = {
   vatNote: "counted" | "agreement" | null;
   vatRate: number;
   /** who issued it (never our own numbers), on file or not: each saved cost keeps his name and the day */
-  issuer?: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null } | null;
+  issuer?: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null } | null;
 };
 export type ServiceItemsReadActions = {
   read: (fd: FormData) => Promise<ActionResult<ServiceItemsReadResult>>;
@@ -115,7 +115,7 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
             service_id: serviceId,
             lines: chosen.map((r) => ({ name: r.name.trim(), model: r.line.model, brand: r.line.brand, unit: r.line.unit, cost: costOf(r), sub_vat: !!r.line.subVat })),
             // the costs keep whose quote they came from — never a name that clashes with another card's VAT number
-            issuer: doc?.issuer?.name && doc.issuer.how !== "nameTaken" ? { name: doc.issuer.name, vat: doc.issuer.vat, cr: doc.issuer.cr } : null,
+            issuer: doc?.issuer?.name && doc.issuer.how !== "nameTaken" && doc.issuer.how !== "nameTwice" ? { name: doc.issuer.name, vat: doc.issuer.vat, cr: doc.issuer.cr } : null,
           })),
       {
         silent: true,
@@ -160,7 +160,7 @@ export function ServiceItemsRead({ serviceId, subcontractor, actions, autoOpen =
                   {doc.noSubcontractor && <Note>{t("svcNoSub")}</Note>}
                   {doc.issuer?.name && (
                     <p className="text-muted-foreground" data-testid="svc-read-issuer">
-                      {doc.issuer.how === "nameTaken" ? t("svcIssuerNameTaken", { name: iso(doc.issuer.name) }) : t(doc.issuer.id ? "svcIssuerOnFile" : "svcIssuerNew", { name: iso(doc.issuer.name) })}
+                      {doc.issuer.how === "nameTaken" || doc.issuer.how === "nameTwice" ? t(doc.issuer.how === "nameTwice" ? "svcIssuerNameTwice" : "svcIssuerNameTaken", { name: iso(doc.issuer.name) }) : t(doc.issuer.id ? "svcIssuerOnFile" : "svcIssuerNew", { name: iso(doc.issuer.name) })}
                     </p>
                   )}
                 </div>

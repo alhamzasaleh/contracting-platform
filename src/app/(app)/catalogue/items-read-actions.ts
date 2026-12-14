@@ -33,7 +33,7 @@ export type ServiceItemsRead = {
   /** the configured VAT rate (for the note) */
   vatRate: number;
   /** who issued it (never our own numbers) and whether he is on file */
-  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null };
+  issuer: { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null };
 };
 
 function fileType(bytes: Uint8Array): ItemsQuoteMedia | null {

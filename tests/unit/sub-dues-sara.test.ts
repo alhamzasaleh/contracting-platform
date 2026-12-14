@@ -34,6 +34,14 @@ describe("each payment's amount (the last takes the rounding)", () => {
     ];
     expect(subDueAmounts(6382.5, terms)).toEqual([3191.25, 2553, 638.25]);
   });
+  it("rounds a half halala up as the database does (5,000.15 × 50 % = 2,500.075 → 2,500.08; the last 2,500.07)", () => {
+    expect(subDueAmounts(5000.15, [{ percent: 50 }, { percent: 50 }])).toEqual([2500.08, 2500.07]);
+    expect(subAgreementValue({ cost: 1000.05, vatPercent: 15, subVat: true, markedCost: 0 })).toBe(1150.06);
+    // Munira's figures: 4,810.30 × 1.15 = 5,531.845 → 5,531.85; 11.10 → 12.77; 33.30 → 38.30
+    expect(subAgreementValue({ cost: 4810.3, vatPercent: 15, subVat: true, markedCost: 0 })).toBe(5531.85);
+    expect(subAgreementValue({ cost: 11.1, vatPercent: 15, subVat: true, markedCost: 0 })).toBe(12.77);
+    expect(subAgreementValue({ cost: 33.3, vatPercent: 15, subVat: true, markedCost: 0 })).toBe(38.3);
+  });
   it("thirds of 100 add up", () => {
     const t = [33.33, 33.33, 33.34].map((percent) => ({ percent, event: "signing" as const }));
     const a = subDueAmounts(100, t);

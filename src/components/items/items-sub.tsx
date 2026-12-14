@@ -23,7 +23,7 @@ import { cn, iso } from "@/lib/utils";
 /** the subcontractor chosen: one on file, or a new one from his quote (added on save) */
 export type SubPick = { id: string } | { new: { name: string; vat: string | null; cr: string | null } } | null;
 /** what reading his quote said about him */
-export type SubIssuer = { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | null };
+export type SubIssuer = { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "nameTwice" | null };
 
 export function ItemsSubCard({
   subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false, part = "all", bare = false, order = false, value: valueOf, clientAdvance,
@@ -110,9 +110,9 @@ export function ItemsSubCard({
         </NativeSelect>
       </Field>
       {issuer?.name && (
-        <p className={cn("rounded-xl px-3 py-2 text-[12px]", issuer.how === "nameTaken" ? "bg-warning-soft" : "bg-surface-sunken text-foreground")} data-testid="items-sub-issuer">
-          {issuer.how === "nameTaken"
-            ? t("subIssuerNameTaken", { name: issuer.name })
+        <p className={cn("rounded-xl px-3 py-2 text-[12px]", issuer.how === "nameTaken" || issuer.how === "nameTwice" ? "bg-warning-soft" : "bg-surface-sunken text-foreground")} data-testid="items-sub-issuer">
+          {issuer.how === "nameTaken" || issuer.how === "nameTwice"
+            ? t(issuer.how === "nameTwice" ? "subIssuerNameTwice" : "subIssuerNameTaken", { name: issuer.name })
             : issuer.id
               ? t("subIssuerOnFile", { name: issuer.name })
               : t(issuer.vat ? "subIssuerNewVat" : "subIssuerNew", { name: issuer.name, vat: issuer.vat ?? "" })}

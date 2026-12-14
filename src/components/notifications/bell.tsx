@@ -166,6 +166,8 @@ export function useNotificationText() {
           ? t("sub_due_late", { number, name: s("name"), days: Number(p.days), amount: fmt.money(Number(p.amount ?? 0)) })
           : t(p.stage ? "sub_due_stage" : "sub_due_signing", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), stage: iso(s("stage")), amount: fmt.money(Number(p.amount ?? 0)) });
       case "agreement_review":
+        // a stage his payment was on left the order: it moved to the final stage (Munira, Dec 2026)
+        if (p.stage_moved) return t("agreement_stage_moved", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), from: iso(s("stage_moved")), stage: iso(s("stage")) });
         if (p.cancelled) return t("agreement_cancel_overpaid", { number, name: s("name"), amount: fmt.money(Number(p.overpaid ?? 0)) });
         if (p.adjusted != null) return t("agreement_adjusted", { number, addendum: doc(s("addendum")), count: fmt.number(Number(p.adjusted)) });
         if (p.overpaid != null) return t("agreement_overpaid", { number, addendum: doc(s("addendum")), name: s("name"), amount: fmt.money(Number(p.overpaid)) });

@@ -150,7 +150,7 @@ export function ItemsEditorView({
     if (d.issuer) {
       setIssuer(d.issuer);
       if (d.issuer.id) setSubPick({ id: d.issuer.id });
-      else if (d.issuer.name && d.issuer.how !== "nameTaken" && !subPick) setSubPick({ new: { name: d.issuer.name, vat: d.issuer.vat, cr: d.issuer.cr } });
+      else if (d.issuer.name && d.issuer.how !== "nameTaken" && d.issuer.how !== "nameTwice" && !subPick) setSubPick({ new: { name: d.issuer.name, vat: d.issuer.vat, cr: d.issuer.cr } });
       setTermsUnclear(!!d.termsUnclear);
       if (d.terms) setSubTerms(d.terms);
     }

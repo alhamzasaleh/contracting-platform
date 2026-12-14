@@ -1096,10 +1096,12 @@
     "subPayOverAgreement": "That is more than his whole agreement",
     "agreementScheduled": "This agreement is paid by its schedule; what he earns is recorded automatically",
     "itemsNeedsSub": "Pick the supply & install subcontractor before sending this quote to the client",
-    "subNameTaken": "A subcontractor of that name has another VAT number; pick him from the list if he is the same",
+    "subNameTaken": "There is a subcontractor of that name; pick him from the list if he is the same",
     "subTermsInvalid": "The subcontractor's payments must total 100% in the stages' order",
     "subAgreementExists": "This project's subcontractor agreement is already open",
-    "subInactive": "This subcontractor is stopped. Turn him on again on the subcontractors page or pick another."
+    "subInactive": "This subcontractor is stopped. Turn him on again on the subcontractors page or pick another.",
+    "subPayOverEarned": "The agreement is closed: no more than he is owed can be paid",
+    "agreementOrderCancelled": "The order is cancelled; its subcontractor agreement stays closed"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3647,7 +3649,8 @@
     "sub_due_stage": "Subcontractor {name}'s payment on {number} is due: payment {seq} when the client received {stage}, {amount}",
     "sub_due_late": "Subcontractor {name}'s payment on {number} has been due for {days, plural, one {# day} other {# days}} and isn't paid, {amount}",
     "k_subcontractor_due": "Subcontractor payments due",
-    "agreement_cancel_overpaid": "{number} was cancelled; subcontractor {name} was paid {amount} more than he earned, kept as a credit with him"
+    "agreement_cancel_overpaid": "{number} was cancelled; subcontractor {name} was paid {amount} more than he earned, kept as a credit with him",
+    "agreement_stage_moved": "The «{from}» stage is no longer on {number}: subcontractor {name}'s payment {seq} moved to «{stage}»"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -5090,6 +5093,7 @@
     "subNewFromQuote": "＋ New from his quote: {name}",
     "subOfService": "This service's subcontractors",
     "subOthers": "Other subcontractors",
+    "subIssuerNameTwice": "The quote is from “{name}”, and you have more than one subcontractor of that name. Pick one from the list.",
     "subIssuerNameTaken": "The quote is from “{name}”, and you have a subcontractor of that name with another VAT number. Pick him from the list if he is the same.",
     "subIssuerOnFile": "The quote is from “{name}”, already on file.",
     "subIssuerNew": "The quote is from “{name}”, a new subcontractor added when you save.",
@@ -5107,6 +5111,7 @@
     "subPaySameAsClient": "His payments follow the client's percentages",
     "svcIssuerOnFile": "Each price you save notes it came from {name}'s quote, with today's date.",
     "svcIssuerNew": "{name} is a new subcontractor, added to this service's subcontractors on save; each price notes his name and today's date.",
+    "svcIssuerNameTwice": "The quote is from {name}, and you have more than one subcontractor of that name, so the prices are saved without a subcontractor's name.",
     "svcIssuerNameTaken": "The quote is from {name}, and you have a subcontractor of that name with another VAT number, so the prices are saved without a subcontractor's name.",
     "costFrom": "From {name}'s quote · {date}",
     "subStopped": "This quote's subcontractor was stopped. Pick another or turn him on again on the subcontractors page.",

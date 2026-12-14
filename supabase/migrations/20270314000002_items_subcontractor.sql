@@ -212,10 +212,17 @@ begin
     if char_length(v_name) < 2 then
       raise exception 'subcontractor name required' using errcode = '22023';
     end if;
+    -- an active one first (the editor lists active ones); two of them with that name → the user picks
     select s.id into v_id from public.subcontractors s
     where s.organization_id = p_org and private.fold_company_name(s.name) = private.fold_company_name(v_name)
       and private.fold_company_name(v_name) <> ''
-    order by s.created_at limit 1;
+    order by s.is_active desc, s.created_at limit 1;
+    if (select count(*) from public.subcontractors s
+        where s.organization_id = p_org and s.is_active
+          and private.fold_company_name(s.name) = private.fold_company_name(v_name)
+          and private.fold_company_name(v_name) <> '') > 1 then
+      raise exception 'subcontractor name taken' using errcode = '23505';
+    end if;
     if v_id is not null then
       -- the same name with another VAT or unified number on file: the user says which (never linked by itself)
       if exists (select 1 from public.subcontractors s where s.id = v_id
@@ -571,13 +578,20 @@ begin
                               order by x.ord), '[]'::jsonb)
     into v_terms
     from (
-      select sum(p.percent) as pct, min(p.seq) as ord,
-             case when p.due_event = 'signing' then null
-                  when p.due_event = 'material_supply' and v_supply is not null then v_supply
-                  else v_final end as stage
-      from public.contract_payments p
-      where p.contract_id = c.id and p.kind = 'schedule'
-      group by 3
+      -- in the stages' order (the advance first), whatever the client's payments' order: the same rows
+      -- as `defaultSubTerms` on screen (a «حسب الاتفاق» payment goes with the last stage — Abdulaziz, Dec 2026)
+      select y.pct, y.stage,
+             case when y.stage is null then 0
+                  else coalesce((select min(st.seq) from public.project_stages st where st.contract_id = c.id and st.name = y.stage), 2147483647) end as ord
+      from (
+        select sum(p.percent) as pct,
+               case when p.due_event = 'signing' then null
+                    when p.due_event = 'material_supply' and v_supply is not null then v_supply
+                    else v_final end as stage
+        from public.contract_payments p
+        where p.contract_id = c.id and p.kind = 'schedule'
+        group by 2
+      ) y
     ) x;
   end if;
   v_n := jsonb_array_length(v_terms);
@@ -917,6 +931,10 @@ begin
                 then (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = g.id)
                 else private.agreement_value(g) end;
   if v_others + new.amount > v_cap + 0.005 then
+    -- a closed agreement: no more than he earned — said apart (Munira, Dec 2026)
+    if g.status = 'closed' then
+      raise exception 'more than he earned on a closed agreement' using errcode = '22023';
+    end if;
     raise exception 'more than the agreement' using errcode = '22023';
   end if;
   return new;
@@ -1563,6 +1581,27 @@ $$;
 revoke all on function private.sub_dues_on_reopen() from public;
 create trigger subcontractor_agreements_reopen after update of status on public.subcontractor_agreements
   for each row execute function private.sub_dues_on_reopen();
+
+-- a cancelled order's agreement stays closed: reopening it would lift the cap from what he earned
+-- back to the whole agreement (Munira, Dec 2026). Definer: the contract's status, whatever the
+-- caller may read.
+create or replace function private.agreement_reopen_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status = 'active' and old.status = 'closed'
+     and exists (select 1 from public.contracts c where c.id = new.contract_id and c.status = 'cancelled') then
+    raise exception 'order cancelled: its subcontractor agreement stays closed' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.agreement_reopen_guard() from public;
+create trigger subcontractor_agreements_reopen_guard before update of status on public.subcontractor_agreements
+  for each row execute function private.agreement_reopen_guard();
 
 -- linking an order's subcontractor after acceptance in one step: matched or added, then linked (a
 -- refused link adds no subcontractor); the user's own permissions (each function checks them)

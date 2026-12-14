@@ -44,6 +44,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (m.includes("add up")) return { ok: false, error: "totalsMismatch" };
   if (m.includes("agreement has records")) return { ok: false, error: "agreementHasRecords" };
   if (m === "more than the agreement") return { ok: false, error: "subPayOverAgreement" };
+  if (m === "more than he earned on a closed agreement") return { ok: false, error: "subPayOverEarned" };
+  if (m.startsWith("order cancelled")) return { ok: false, error: "agreementOrderCancelled" };
   if (m.includes("paid by its schedule") || m.includes("set by its schedule")) return { ok: false, error: "agreementScheduled" };
   if (error?.code === "23505") return { ok: false, error: "itemExists" };
   return { ok: false, error: "error" };
