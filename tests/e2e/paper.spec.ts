@@ -176,19 +176,28 @@ test("a large phone font never pushes a document's table past its sheet (CI, Dec
   test.skip(info.project.name !== "desktop" || browserName !== "chromium", "font size is set through Chromium's protocol");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Page.enable");
-  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 21, fixed: 13 } });
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const path of ["/dev/preview/print/contracts/C-2026-003/materials/priced", "/dev/preview/print/quotations/Q-2026-001/materials/priced"]) {
+  // The table's width at the browser's own font size, then at a large phone font (21 px ≈ 130 %):
+  // the larger font must not widen it (only the text grows, its paddings are px), and the sheet
+  // itself must not cut it. Compared with itself, so the machine's own fonts don't matter.
+  const measure = async (path: string, standard: number) => {
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard, fixed: 13 } });
     await page.goto(path);
     await expect(page.locator("article table").first()).toBeVisible();
-    const over = await page.locator("article table").evaluateAll((ts) =>
+    return page.locator("article table").evaluateAll((ts) =>
       ts.map((t) => {
-        const box = t.parentElement!;
-        const s = getComputedStyle(box);
-        const inner = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-        return t.scrollWidth - inner;
-      }).filter((d) => d > 1),
+        const sheet = t.closest("article")!;
+        return { table: t.scrollWidth, cut: sheet.scrollWidth - sheet.clientWidth };
+      }),
     );
-    expect(over, path).toEqual([]);
+  };
+  for (const path of ["/dev/preview/print/contracts/C-2026-003/materials/priced", "/dev/preview/print/quotations/Q-2026-001/materials/priced"]) {
+    const normal = await measure(path, 16);
+    const large = await measure(path, 21);
+    expect(large.length, path).toBe(normal.length);
+    large.forEach((l, i) => {
+      expect(l.table, `${path}: the table at 21 px vs 16 px`).toBeLessThanOrEqual(normal[i].table + 1);
+      expect(l.cut, `${path}: the sheet cuts its table`).toBeLessThanOrEqual(1);
+    });
   }
 });
