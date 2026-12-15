@@ -591,3 +591,42 @@ describe("Munira, round 8", () => {
     expect(await taxOf(g)).toEqual([0, 150]);
   });
 });
+
+/** Munira, round 9: a cancellation works out every reduction on the agreement again, as if it had never been. */
+describe("Munira, round 9", () => {
+  const taxOf = (g: string) =>
+    as({ userId: fin }, async (q) => (await q<{ vat: string }>("select vat from public.subcontractor_payments where agreement_id = $1 order by paid_on, created_at", [g])).rows.map((r) => Number(r.vat)));
+  const sheet = (g: string, m2: number) =>
+    as({ userId: owner }, async (q) => {
+      await q("select set_config('app.measure_sub', 'on', true)");
+      await q("update public.subcontractor_work set quantity_m2 = $2 where agreement_id = $1", [g, m2]);
+    });
+  const cancel = (id: string) => as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'بالغلط')", [id]));
+  const setup = async (name: string) => {
+    const s = await newSub(name, null, null);
+    const g = await newAgreement(s, "per_m2", 12, 300);
+    await work(g, 120, await day(-14));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    return g;
+  };
+  it("1. cancelling a voucher before the one holding it: the true advance after gets its 26.09", async () => {
+    const g = await setup("قبل الماسك");
+    const a = await payId(g, 1000, await day(-6));
+    await pay(g, 400, await day(-5));
+    await sheet(g, 100);
+    await cancel(a);
+    await pay(g, 1000, await day(-1));
+    expect(await taxOf(g)).toEqual([0, 26.09]);
+  });
+  it("2. cancelling an early advance that held nothing: the voucher left paid for VAT-free work only (0)", async () => {
+    const s = await newSub("مقدمة مبكرة", null, null);
+    const g = await newAgreement(s, "per_m2", 12, 300);
+    const a = await payId(g, 1300, await day(-20));
+    await work(g, 120, await day(-14));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    await pay(g, 1440, await day(-5));
+    await sheet(g, 100);
+    await cancel(a);
+    expect(await taxOf(g)).toEqual([0]);
+  });
+});
