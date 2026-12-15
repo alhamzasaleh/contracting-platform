@@ -233,7 +233,12 @@ begin
   if new.vat_number is null then
     new.vat_since := null;
     new.vat_since_estimated := false;
+  elsif new.vat_since is null and tg_op = 'UPDATE' and old.vat_number is not null and old.vat_since is not null then
+    -- registered already: an empty date keeps his own (never a way around the voucher check — Munira)
+    new.vat_since := old.vat_since;
+    new.vat_since_estimated := old.vat_since_estimated;
   elsif new.vat_since is null then
+    -- a number given now without its date (read from his quote): today, nothing before it changes
     new.vat_since := v_today;
     v_defaulted := true;
   end if;
@@ -266,8 +271,7 @@ begin
   -- registered now: his running lump sums keep their figures and are asked about (per m² = before VAT)
   if old.vat_number is null and new.vat_number is not null then
     update public.subcontractor_agreements a set price_includes_vat = true, vat_review = true
-    where a.subcontractor_id = new.id and a.status = 'active' and a.basis = 'lump' and a.schedule <> 'stages'
-      and not a.price_includes_vat;
+    where a.subcontractor_id = new.id and a.status = 'active' and a.basis = 'lump' and a.schedule <> 'stages';
   end if;
   if new.vat_since is distinct from old.vat_since then
     perform private.sub_reprice(null, new.id);
@@ -336,6 +340,8 @@ begin
       if not old.vat_review and exists (select 1 from public.subcontractor_payments p where p.agreement_id = new.id) then
         raise exception 'vat basis locked' using errcode = '22023';
       end if;
+      -- that answer closes the question (asked once — Munira)
+      new.vat_review := false;
     end if;
   end if;
   return new;

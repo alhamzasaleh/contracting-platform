@@ -328,13 +328,15 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
       phone,
       services: z.array(z.enum(["gypsum", "interior", "exterior"])).max(3),
       vat_number: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") || null : v), z.string().regex(/^3\d{13}3$/, "vatInvalid").nullable()),
-      // the day his VAT registration took effect (from his certificate); none = today, the database's default
+      // the day his VAT registration took effect (from his certificate); not sent = kept (or today for a new number)
       vat_since: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(realDay, "invalid").nullable()).optional(),
       iban: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "").toUpperCase() || null : v), z.string().regex(/^SA\d{22}$/, "ibanInvalid").nullable()),
       notes: optText(1000),
       is_active: z.boolean(),
     })
     .strict()
+    // his number comes with his registration's day (the database keeps a registered one's own when none is sent)
+    .refine((v) => !v.vat_number || v.vat_since !== null, { path: ["vat_since"], message: "required" })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const { id: subId, ...row } = parsed.data;
@@ -409,6 +411,8 @@ export async function answerAgreementVat(input: unknown): Promise<ActionResult> 
     .update({ price_includes_vat: parsed.data.price_includes_vat, vat_review: false })
     .eq("id", parsed.data.id)
     .eq("organization_id", ctx.orgId)
+    .eq("status", "active")
+    .eq("vat_review", true)
     .select("id");
   if (error) return fail(error, "agreement vat");
   if (!data?.length) return { ok: false, error: "noAccess" };

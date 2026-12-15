@@ -84,3 +84,19 @@ describe("addSubPayment after its voucher was cancelled", () => {
     expect(await pay()).toEqual({ ok: false, error: "subPayAlreadyCancelled" });
   });
 });
+
+describe("saveSubcontractor: his VAT number comes with its date (Munira, round 2)", () => {
+  const base = { name: "مؤسسة الضريبة", phone: null, services: [], iban: null, notes: null, is_active: true };
+  it("an empty date with a VAT number is refused on the date field, before anything is written", async () => {
+    const { saveSubcontractor } = await import("@/app/(app)/purchases/actions");
+    const r = await saveSubcontractor({ ...base, vat_number: "300000000000003", vat_since: "" });
+    expect(r).toMatchObject({ ok: false, fieldErrors: { vat_since: "required" } });
+    expect(inserted).toHaveLength(0);
+  });
+  it("an impossible day is refused", async () => {
+    const { saveSubcontractor } = await import("@/app/(app)/purchases/actions");
+    const r = await saveSubcontractor({ ...base, vat_number: "300000000000003", vat_since: "2026-02-30" });
+    expect(r).toMatchObject({ ok: false });
+    expect(inserted).toHaveLength(0);
+  });
+});

@@ -120,6 +120,14 @@ describe("B. a price that includes VAT", () => {
     expect(await lines(g)).toEqual([{ net: 5750, vat: 862.5, amount: 6612.5 }]);
     await expectDenied(as({ userId: owner }, (q) => q("update public.subcontractor_agreements set price_includes_vat = true where id = $1", [g])), /vat basis locked/);
   });
+  it("changing the basis of an agreement under review is its answer: the question closes, then the basis is fixed (Munira, round 2)", async () => {
+    const s = await newSub("مقاول جواب واحد", VAT, await day(-30));
+    const g = await newAgreement(s, "lump", 1000, null, true);
+    await asAdmin((q) => q("update public.subcontractor_agreements set vat_review = true where id = $1", [g]));
+    await as({ userId: fin }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount, method) values ($1,$2,100,'cash')", [org, g]));
+    await as({ userId: owner }, (q) => q("update public.subcontractor_agreements set price_includes_vat = false where id = $1", [g]));
+    await expectDenied(as({ userId: owner }, (q) => q("update public.subcontractor_agreements set price_includes_vat = true where id = $1", [g])), /vat basis locked/);
+  });
   it("a subcontractor registered later: his running lump sums keep their figures and are asked about (Munira)", async () => {
     const s = await newSub("مقاول تسجّل لاحقاً", null, null);
     const g = await newAgreement(s, "lump", 10000, null);
@@ -176,6 +184,16 @@ describe("C. registered half way (300 m² × 12 before VAT)", () => {
     expect(await lines(g2)).toEqual([{ net: 100, vat: 0, amount: 100 }]);
     // corrected = confirmed: the voucher rule applies again
     await expectDenied(as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s2, await day(-35)])), /vat date has vouchers/);
+  });
+  it("an empty date sent for a registered subcontractor keeps his date: never moved over his vouchers (Munira, round 2)", async () => {
+    const s2 = await newSub("مقاول تاريخ فاضي", VAT, await day(-30));
+    const g2 = await newAgreement(s2, "per_m2", 10, 100);
+    await work(g2, { m2: 10, on: await day(-20) });
+    await as({ userId: fin }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,$3,115,'cash')", [org, g2, await day(-10)]));
+    await as({ userId: owner }, (q) => q("update public.subcontractors set vat_since = null where id = $1", [s2]));
+    const d = await as({ userId: owner }, async (q) => (await q<{ d: string }>("select vat_since::text as d from public.subcontractors where id = $1", [s2])).rows[0].d);
+    expect(d).toBe(await day(-30));
+    expect(await lines(g2)).toEqual([{ net: 100, vat: 15, amount: 115 }]);
   });
   it("users never mark a date as estimated", async () => {
     const s2 = await newSub("مقاول علامة", VAT, await day(-2));
