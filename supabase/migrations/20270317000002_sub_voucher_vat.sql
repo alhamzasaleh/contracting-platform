@@ -334,10 +334,27 @@ begin
   if new.invoice_number is not null and new.invoice_vat is null then
     new.invoice_vat := s.vat;
   end if;
+  -- an invoice carrying VAT is never dated before his registration (bug-hunter)
+  if coalesce(new.invoice_vat, 0) > 0 and new.invoice_date < private.sub_vat_since_of(new.agreement_id) then
+    raise exception 'invalid invoice date' using errcode = '22023';
+  end if;
   new.earned_vat := exists (select 1 from public.subcontractor_work w where w.agreement_id = new.agreement_id and w.work_date <= new.paid_on and w.vat > 0);
   return new;
 end;
 $$;
+
+-- his registration day (null = not registered) for an agreement: an invoice carrying VAT can't be dated before it
+create or replace function private.sub_vat_since_of(p_agreement uuid)
+returns date
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select s.vat_since from public.subcontractor_agreements a join public.subcontractors s on s.id = a.subcontractor_id
+  where a.id = p_agreement and s.vat_number is not null;
+$$;
+revoke all on function private.sub_vat_since_of(uuid) from public;
 
 -- his invoice number as written: trimmed, Arabic / Persian digits in Latin, empty = none
 create or replace function private.sub_invoice_text(p text)
@@ -525,7 +542,8 @@ begin
   end if;
   -- his invoice's date: as typed, else the one kept, else the payment day; never after today
   v_date := case when v is null then null else coalesce(p_date, p.invoice_date, p.paid_on) end;
-  if v_date > (now() at time zone 'Asia/Riyadh')::date then
+  if v_date > (now() at time zone 'Asia/Riyadh')::date
+     or (coalesce(v_vat, 0) > 0 and v_date < private.sub_vat_since_of(p.agreement_id)) then
     raise exception 'invalid invoice date' using errcode = '22023';
   end if;
   perform set_config('app.sub_invoice', 'on', true);

@@ -576,7 +576,8 @@ describe("his invoice's own date (Saleh, Dec 2026 — the Qoyod bill carries it,
     await as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, 'F-34')", [c]));
     expect(await dateOf(c)).toBe(await day(-3));
     await expectDenied(as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, 'F-34', null, $2)", [c, await day(2)])), /invalid invoice date/);
-    await as({ userId: fin }, async (q) => q("update public.subcontractor_payments set invoice_date = $2 where id = $1", [c, await day(-20)]));
+    // users can't write it: refused (no UPDATE grant) or kept by the guard
+    await as({ userId: fin }, async (q) => q("update public.subcontractor_payments set invoice_date = $2 where id = $1", [c, await day(-20)])).catch((e: Error) => expect(e.message).toMatch(/permission denied/));
     expect(await dateOf(c)).toBe(await day(-3));
     await as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, null)", [c]));
     expect(await dateOf(c)).toBeNull();
@@ -586,5 +587,16 @@ describe("his invoice's own date (Saleh, Dec 2026 — the Qoyod bill carries it,
     await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'مكرر')", [a]));
     const v = await as({ userId: fin }, async (q) => (await q<{ invoice_date: string | null }>("select invoice_date::text from public.subcontractor_payments_void where id = $1", [a])).rows[0].invoice_date);
     expect(v).toBe(await day(-12));
+  });
+  it("an invoice carrying VAT can't be dated before his registration (bug-hunter)", async () => {
+    const s2 = await newSub("حالة فاتورة قبل التسجيل", VAT, await day(-10));
+    const g2 = await newAgreement(s2, "lump", 1150, null, true);
+    await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,100,0)", [org, g2, await day(-9)]));
+    await expectDenied(as({ userId: fin }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number, invoice_date) values ($1,$2,$3,1150,'transfer','F-41',$4)", [org, g2, await day(-8), await day(-12)])), /invalid invoice date/);
+    const p = await as({ userId: fin }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,$3,1150,'transfer') returning id", [org, g2, await day(-8)])).rows[0].id);
+    await expectDenied(as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, 'F-42', null, $2)", [p, await day(-12)])), /invalid invoice date/);
+    // with no VAT on it, any day up to today
+    await as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, 'F-42', 0, $2)", [p, await day(-12)]));
+    expect(await dateOf(p)).toBe(await day(-12));
   });
 });

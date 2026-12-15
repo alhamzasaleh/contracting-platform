@@ -143,6 +143,16 @@ describe("B. a price that includes VAT", () => {
     // the rest of the lump sum: 5,000 including VAT, not 5,750
     expect(await work(g, { percent: 50 })).toEqual({ net: 4347.83, vat: 652.17, amount: 5000 });
   });
+  it("a closed lump sum of a subcontractor registered later is taken as VAT-inclusive, not asked: its work and balance don't change (Saleh, Dec 2026)", async () => {
+    const s = await newSub("مقاول باتفاقية مقفلة", null, null);
+    const g = await newAgreement(s, "lump", 3000, null);
+    await work(g, { percent: 100, on: await day(-5) });
+    await as({ userId: owner }, (q) => q("update public.subcontractor_agreements set status = 'closed' where id = $1", [g]));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-10)]));
+    const r = await as({ userId: owner }, async (q) =>
+      (await q<{ inc: boolean; rev: boolean; amount: string }>("select a.price_includes_vat as inc, a.vat_review as rev, (select sum(w.amount) from public.subcontractor_work w where w.agreement_id = a.id) as amount from public.subcontractor_agreements a where a.id = $1", [g])).rows[0]);
+    expect({ inc: r.inc, rev: r.rev, amount: Number(r.amount) }).toEqual({ inc: true, rev: false, amount: 3000 });
+  });
 });
 
 describe("C. registered half way (300 m² × 12 before VAT)", () => {

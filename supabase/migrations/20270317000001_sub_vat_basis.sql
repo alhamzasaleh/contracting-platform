@@ -57,6 +57,10 @@ update public.subcontractor_agreements set price_includes_vat = true where sched
 update public.subcontractor_agreements a set vat_review = true, price_includes_vat = true
 where a.status = 'active' and a.basis = 'lump' and a.schedule <> 'stages'
   and exists (select 1 from public.subcontractors s where s.id = a.subcontractor_id and s.vat_number is not null);
+-- a closed lump sum is settled: taken as VAT-inclusive, its figures unchanged, never asked (Saleh, 15 Dec 2026)
+update public.subcontractor_agreements a set price_includes_vat = true
+where a.status = 'closed' and a.basis = 'lump' and a.schedule <> 'stages'
+  and exists (select 1 from public.subcontractors s where s.id = a.subcontractor_id and s.vat_number is not null);
 
 -- ---------------------------------------------------------------------------
 -- The split of one line (one rule, used by the pricing trigger).
@@ -272,6 +276,9 @@ begin
   if old.vat_number is null and new.vat_number is not null then
     update public.subcontractor_agreements a set price_includes_vat = true, vat_review = true
     where a.subcontractor_id = new.id and a.status = 'active' and a.basis = 'lump' and a.schedule <> 'stages';
+    -- his closed lump sums are settled: VAT-inclusive, figures unchanged, not asked (Saleh, 15 Dec 2026)
+    update public.subcontractor_agreements a set price_includes_vat = true
+    where a.subcontractor_id = new.id and a.status = 'closed' and a.basis = 'lump' and a.schedule <> 'stages';
   end if;
   if new.vat_since is distinct from old.vat_since then
     perform private.sub_reprice(null, new.id);

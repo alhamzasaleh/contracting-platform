@@ -375,6 +375,13 @@ export function subBillDate(pay: { paid_on: string; invoice_number?: string | nu
   return pay.invoice_number && pay.invoice_date ? pay.invoice_date : pay.paid_on;
 }
 
+/** Its payment never comes before its bill in Qoyod (the rule purchases keep — `submit_purchase_paid`):
+ * his invoice usually arrives after the transfer, so the payment then takes the invoice's date. */
+export function subPaymentDate(pay: { paid_on: string; invoice_number?: string | null; invoice_date?: string | null }): string {
+  const bill = subBillDate(pay);
+  return bill > pay.paid_on ? bill : pay.paid_on;
+}
+
 export function subcontractorBill(amount: number, taxable: number, companyVatPercent: number) {
   const total = r2(amount);
   const t = r2(Math.min(taxable, total));

@@ -6,7 +6,7 @@ import { qoyodAutoSetup } from "./setup";
 import { effectiveVatPercent } from "@/lib/costing";
 import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
 import ar from "../../../messages/ar.json";
-import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, billJobBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subBillDate, subcontractorBill, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
+import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, billJobBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subBillDate, subPaymentDate, subcontractorBill, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Ctx = { admin: Admin; key: string; s: QoyodSettingsRow };
@@ -255,10 +255,10 @@ async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
 async function billPayment(ctx: Ctx, job: QoyodJobRow): Promise<{ billRef: string; reference: string; from: "bank" | "cash"; cashAccountId?: number; date: string; amount: number; description: string }> {
   const { admin } = ctx;
   if (job.entity_type === "subcontractor_payment") {
-    const { data: p } = await admin.from("subcontractor_payments").select("id, number, paid_on, amount, method, reference").eq("id", job.entity_id).single();
+    const { data: p } = await admin.from("subcontractor_payments").select("id, number, paid_on, amount, method, reference, invoice_number, invoice_date").eq("id", job.entity_id).single();
     const pay = need(p, "subcontractor_payment");
     const ref = subcontractorBillRef(pay.id);
-    return { billRef: `sb:${pay.id}`, reference: billPaymentRef(ref), from: pay.method === "cash" ? "cash" : "bank", date: pay.paid_on, amount: Number(job.amount ?? pay.amount), description: [pay.number, ref, pay.reference].filter(Boolean).join(" — ") };
+    return { billRef: `sb:${pay.id}`, reference: billPaymentRef(ref), from: pay.method === "cash" ? "cash" : "bank", date: subPaymentDate(pay), amount: Number(job.amount ?? pay.amount), description: [pay.number, ref, pay.reference].filter(Boolean).join(" — ") };
   }
   if (job.entity_type === "commission_payment") {
     const { data: p } = await admin.from("commission_payments").select("id, number, paid_on, amount, method, reference").eq("id", job.entity_id).single();

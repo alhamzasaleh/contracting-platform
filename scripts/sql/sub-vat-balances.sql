@@ -1,9 +1,9 @@
 -- Read only. Each VAT-registered subcontractor's balance per agreement, as it is now
 -- and as it becomes once piece 2 (20270317000001_sub_vat_basis.sql) applies:
 -- every existing work line keeps its amount as its base, then
---   * stages agreements and ACTIVE lump sums (not stages) are taken as VAT-inclusive
---     (amount unchanged; active lump sums are marked «to confirm»),
---   * every other agreement (per m², closed lump sums) is before VAT: amount = base + VAT,
+--   * stages agreements and lump sums are taken as VAT-inclusive (amount unchanged; active
+--     lump sums are marked «to confirm», closed ones aren't — Saleh, 15 Dec 2026),
+--   * per m² agreements are before VAT: amount = base + VAT,
 -- for lines on or after his estimated registration day (his first day with us), i.e. all of them.
 -- Payments are unchanged. Run in a read-only transaction.
 with rate as (
@@ -16,7 +16,7 @@ subs as (
 ),
 ag as (
   select a.id, a.subcontractor_id, a.contract_id, a.basis, a.schedule, a.status,
-         (a.schedule = 'stages' or (a.status = 'active' and a.basis = 'lump')) as inclusive,
+         (a.schedule = 'stages' or a.basis = 'lump') as inclusive,
          (a.status = 'active' and a.basis = 'lump' and a.schedule <> 'stages') as to_confirm,
          rate.r
   from public.subcontractor_agreements a
