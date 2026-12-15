@@ -25,7 +25,17 @@ const chain = (result: unknown) => {
 };
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: () => ({ ...chain({ data: existing }), insert: async (row: Record<string, unknown>) => (inserted.push(row), { error: insertError }) }),
+    from: () => ({
+      ...chain({ data: existing }),
+      insert: async (row: Record<string, unknown>) => (inserted.push(row), { error: insertError }),
+      // an update that matched nothing (the question already answered)
+      update: () => {
+        const u: Record<string, unknown> = {};
+        u.eq = () => u;
+        u.select = async () => ({ data: [], error: null });
+        return u;
+      },
+    }),
   }),
 }));
 
@@ -98,5 +108,18 @@ describe("saveSubcontractor: his VAT number comes with its date (Munira, round 2
     const r = await saveSubcontractor({ ...base, vat_number: "300000000000003", vat_since: "2026-02-30" });
     expect(r).toMatchObject({ ok: false });
     expect(inserted).toHaveLength(0);
+  });
+});
+
+describe("answerAgreementVat: pressed twice (Munira, round 3)", () => {
+  it("an agreement whose question was already answered says so, never «no access»", async () => {
+    existing = { vat_review: false };
+    const { answerAgreementVat } = await import("@/app/(app)/purchases/actions");
+    expect(await answerAgreementVat({ id: AGR, price_includes_vat: true })).toMatchObject({ ok: false, error: "vatAnswered" });
+  });
+  it("an agreement he can't see is no access", async () => {
+    existing = null;
+    const { answerAgreementVat } = await import("@/app/(app)/purchases/actions");
+    expect(await answerAgreementVat({ id: AGR, price_includes_vat: true })).toMatchObject({ ok: false, error: "noAccess" });
   });
 });

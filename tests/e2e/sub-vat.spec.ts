@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test("an older lump sum asks on its card, with both answers; nothing chosen for him in the dialog", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-002");
   const q = page.getByTestId("agreement-vat-review");
-  await expect(q).toContainText("هل يشمل ضريبته؟");
+  await expect(q).toContainText("ضريبته؟");
   await expect(q.getByTestId("vat-answer-in")).toContainText(/9,000\.00/);
   // half the job was before his registration: 9,675, not 10,350 (Sara, round 2)
   await expect(q.getByTestId("vat-answer-ex")).toContainText(/9,675\.00/);
@@ -51,6 +51,8 @@ test("his registration date is required once a VAT number is typed, next to it",
   await expect(dialog.getByTestId("sub-vat-since")).toHaveCount(0);
   await dialog.getByLabel("الرقم الضريبي").fill("300456789100003");
   await expect(dialog.getByTestId("sub-vat-since")).toBeVisible();
+  // the hint stays until he leaves the field empty
+  await expect(dialog.getByText("تاريخ السريان في شهادة تسجيله")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
   await dialog.getByTestId("sub-vat-since").fill("2026-12-01");
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
@@ -67,4 +69,9 @@ test("one value in the card and the dialog; a new lump sum is asked, never kept 
   await dialog.getByRole("radio", { name: "مقطوعية" }).click();
   await expect(dialog.getByTestId("agreement-vat-pick")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
+  // still asking: no VAT figure yet, the price as typed (Sara, round 3)
+  await dialog.getByLabel("المبلغ المقطوع").fill("8000");
+  await expect(dialog.getByText(/قيمة عقد الباطن/)).toContainText(/8,000\.00/);
+  await dialog.getByRole("radio", { name: "قبل الضريبة" }).click();
+  await expect(dialog.getByText(/قيمة عقد الباطن/)).toContainText(/9,200\.00/);
 });

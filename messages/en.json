@@ -1116,7 +1116,8 @@
     "subPayAlreadyCancelled": "The voucher was already cancelled",
     "payKeyChanged": "This dialog already recorded the voucher with another amount. Close it and check the voucher",
     "subVatLocked": "He was paid on this agreement, so whether its price includes VAT can't change",
-    "subVatSinceVouchers": "This date would change vouchers already issued to him: it can only change once they are cancelled"
+    "subVatSinceVouchers": "This date would change vouchers already issued to him: it can only change once they are cancelled",
+    "vatAnswered": "This agreement's VAT question was already answered"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3342,7 +3343,7 @@
     "vatInclusive": "Including VAT",
     "vatBasisLocked": "he was paid on this agreement, so it can't change",
     "vatIncluded": "including VAT",
-    "vatQuestion": "This agreement's price is {price}, does it include his VAT?",
+    "vatQuestion": "Does this agreement's price ({price}) include his VAT?",
     "vatAnswerIn": "Including his VAT: stays {total}",
     "vatAnswerEx": "Before VAT: becomes {total} (VAT {vat})",
     "workVat": "of which VAT {vat}",

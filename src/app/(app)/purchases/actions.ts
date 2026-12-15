@@ -415,7 +415,11 @@ export async function answerAgreementVat(input: unknown): Promise<ActionResult> 
     .eq("vat_review", true)
     .select("id");
   if (error) return fail(error, "agreement vat");
-  if (!data?.length) return { ok: false, error: "noAccess" };
+  if (!data?.length) {
+    // pressed twice / answered from another tab: said as such, never «no access» (Munira, round 3)
+    const { data: g } = await ctx.supabase.from("subcontractor_agreements").select("vat_review").eq("id", parsed.data.id).eq("organization_id", ctx.orgId).maybeSingle();
+    return { ok: false, error: g && !g.vat_review ? "vatAnswered" : "noAccess" };
+  }
   return done();
 }
 

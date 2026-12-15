@@ -743,7 +743,7 @@ function VatQuestion({ g, canAnswer, answer }: { g: SubAgreementView; canAnswer:
             {t("vatAnswerIn", { total: fmt.money(inc) })}
           </Button>
           <Button size="sm" variant="secondary" disabled={pending} onClick={() => pick(false)} data-testid="vat-answer-ex">
-            {t("vatAnswerEx", { total: fmt.money(ex), vat: fmt.money(Math.max(0, ex - inc)) })}
+            {t("vatAnswerEx", { total: fmt.money(ex), vat: fmt.number(Math.max(0, ex - inc), 2) })}
           </Button>
         </div>
       )}
@@ -760,6 +760,8 @@ export function SubDialog({ initial, onClose, save }: { initial: Partial<Subcont
   const [services, setServices] = React.useState<ServiceKind[]>(initial.services ?? []);
   const [vat, setVat] = React.useState(initial.vat_number ?? "");
   const [vatSince, setVatSince] = React.useState(initial.vat_since ?? "");
+  // «مطلوب» once he left the field empty, never before: the hint says which date (Sara, round 3)
+  const [sinceTouched, setSinceTouched] = React.useState(false);
   const [iban, setIban] = React.useState(initial.iban ?? "");
   const [notes, setNotes] = React.useState(initial.notes ?? "");
   const [active, setActive] = React.useState(initial.is_active ?? true);
@@ -804,9 +806,9 @@ export function SubDialog({ initial, onClose, save }: { initial: Partial<Subcont
             id="sb-vat-since"
             label={t("vatSince")}
             hint={initial.vat_since_estimated && vatSince === (initial.vat_since ?? "") ? t("vatSinceEstimated") : t("vatSinceHint")}
-            error={!vatSince ? t("required") : vatSince > todayDay() ? t("vatSinceFuture") : fieldText(errors.vat_since)}
+            error={!vatSince && sinceTouched ? t("required") : vatSince > todayDay() ? t("vatSinceFuture") : fieldText(errors.vat_since)}
           >
-            <Input type="date" value={vatSince} max={todayDay()} onChange={(e) => setVatSince(e.target.value)} data-testid="sub-vat-since" />
+            <Input type="date" value={vatSince} max={todayDay()} onChange={(e) => setVatSince(e.target.value)} onBlur={() => setSinceTouched(true)} data-testid="sub-vat-since" />
           </Field>
         )}
       </div>
@@ -881,7 +883,8 @@ function AgreementDialog({
   };
   const price = basis === "lump" ? num(rate) : num(rate) * num(qty);
   // the agreement's VAT now: his own registration day, the basis chosen (open = as recorded until answered)
-  const vatNow = initial?.vat ? { ...initial.vat, inclusive: inclusive ?? initial.vat.inclusive } : showVat ? { rate: vatRate!, inclusive: inclusive ?? false, since: "0000-01-01" } : undefined;
+  // a new agreement not answered yet carries no VAT figure: the dialog is still asking (Sara, round 3)
+  const vatNow = initial?.vat ? { ...initial.vat, inclusive: inclusive ?? initial.vat.inclusive } : showVat && inclusive !== null ? { rate: vatRate!, inclusive, since: "0000-01-01" } : undefined;
   // one value with his card's and the card's answers (Sara ح3 / ج1): each recorded line on its own day
   const draft = { basis, rate: num(rate), quantity_m2: basis === "per_m2" ? num(qty) : null, vat: initial?.vat ?? vatNow, work: initial?.work ?? [] };
   const total = vatNow ? valueUnder(draft, vatNow.inclusive) : agreementTotal(draft, draft.work);
@@ -980,13 +983,13 @@ function AgreementDialog({
                 onChange={(v) => setInclusive(v === "in")}
                 options={[{ value: "ex", label: t("vatExclusive") }, { value: "in", label: t("vatInclusive") }]}
               />
-              {split ? (
+              {split && price > 0 ? (
                 <p className="text-[12px]" data-testid="agreement-vat-split">
                   {inclusive ? t("vatSplitIn", { price: fmt.money(price), net: fmt.money(split.net), vat: fmt.money(split.vat) }) : t(total - price > split.vat + 0.005 || total - price < split.vat - 0.005 ? "vatSplitExPart" : "vatSplitEx", { price: fmt.money(price), vat: fmt.money(Math.max(0, total - price)), total: fmt.money(total) })}
                 </p>
-              ) : (
+              ) : inclusive === null ? (
                 <p className="text-[12px] text-warning" data-testid="agreement-vat-pick">{t("vatPick")}</p>
-              )}
+              ) : null}
             </>
           )}
         </div>
