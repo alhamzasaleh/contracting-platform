@@ -32,8 +32,9 @@ test("the payment dialog names a voucher of the same amount on the same day, and
   await expect(dialog.getByTestId("pay-twin")).toContainText("SP-2026-001");
   // the bank balance entered on the home page is of 25 Nov: this payment isn't counted in it
   await expect(dialog.getByTestId("pay-before-balance")).toContainText("رصيد البنك");
+  // cash with no box balance entered yet: the bank balance's day still applies (Abdulaziz's match, Dec 2026)
   await dialog.getByRole("radio", { name: "نقداً" }).click();
-  await expect(dialog.getByTestId("pay-before-balance")).toHaveCount(0);
+  await expect(dialog.getByTestId("pay-before-balance")).toContainText("رصيد البنك");
   await dialog.getByLabel("التاريخ").fill("2099-01-01");
   await expect(dialog.getByText("التاريخ ما يكون بعد اليوم")).toBeVisible();
 });

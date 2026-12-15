@@ -9,7 +9,7 @@ const KEY = "0b7d6b1e-4c1a-4a3c-9a55-1f2e3d4c5b6a";
 const AGR = "7e0f3b1c-2d4a-4b5c-8d6e-9f0a1b2c3d4e";
 const CON = "c0c0c0c0-1111-4222-8333-444455556666";
 let uploadError: { message: string } | null = null;
-let existing: { id: string } | null = null;
+let existing: Record<string, unknown> | null = null;
 let insertError: { code?: string; message: string } | null = null;
 const inserted: unknown[] = [];
 const removed: string[][] = [];
@@ -70,7 +70,7 @@ describe("addSubPaymentProof", () => {
 
   it("sending again after the payment was made records nothing more", async () => {
     uploadError = { message: "The resource already exists" };
-    existing = { id: "p1" };
+    existing = { id: "p1", agreement_id: AGR, paid_on: "2026-12-01", amount: 500, method: "transfer" };
     expect((await send()).ok).toBe(true);
     expect(inserted).toHaveLength(0);
     expect(removed).toHaveLength(0);
@@ -84,8 +84,12 @@ describe("addSubPaymentProof", () => {
 
   it("never removes the file of a payment already recorded; removes it when the database refused a new one", async () => {
     insertError = { code: "22023", message: "invalid proof file" };
-    existing = { id: "p1" };
+    existing = { id: "p1", agreement_id: AGR, paid_on: "2026-12-01", amount: 500, method: "transfer" };
     expect((await send()).ok).toBe(true);
+    expect(removed).toHaveLength(0);
+    // the file is another amount's proof: said, and never removed
+    existing = { id: "p1", agreement_id: AGR, paid_on: "2026-12-01", amount: 400, method: "transfer" };
+    expect(await send()).toEqual({ ok: false, error: "payKeyChanged" });
     expect(removed).toHaveLength(0);
     existing = null;
     expect((await send()).ok).toBe(false);
@@ -99,5 +103,15 @@ describe("addSubPaymentProof", () => {
     fd.set("paid_on", "2026-12-01");
     fd.set("amount", "500");
     expect((await addSubPaymentProof(fd)).ok).toBe(false);
+  });
+});
+
+describe("addSubPaymentProof: the same file, another amount (Abdulaziz's match, Dec 2026)", () => {
+  it("the dialog's file went with 400 and is sent again with 500: said, never «done» for a payment it didn't make", async () => {
+    uploadError = { message: "The resource already exists" };
+    existing = { id: "p1", agreement_id: AGR, paid_on: "2026-12-01", amount: 400, method: "transfer" };
+    expect(await send()).toEqual({ ok: false, error: "payKeyChanged" });
+    expect(inserted).toHaveLength(0);
+    expect(removed).toHaveLength(0);
   });
 });

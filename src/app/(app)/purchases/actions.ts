@@ -448,8 +448,11 @@ async function samePayment(
     .eq("client_key", key)
     .maybeSingle();
   if (!data) return null;
-  const same = data.agreement_id === p.agreement_id && data.paid_on === p.paid_on && Math.abs(Number(data.amount) - p.amount) < 0.005 && data.method === p.method;
-  return same ? "same" : "changed";
+  return samePaymentRow(data, p) ? "same" : "changed";
+}
+
+function samePaymentRow(row: { agreement_id: string; paid_on: string; amount: number | string; method: string }, p: { agreement_id: string; paid_on: string; amount: number; method: string }) {
+  return row.agreement_id === p.agreement_id && row.paid_on === p.paid_on && Math.abs(Number(row.amount) - p.amount) < 0.005 && row.method === p.method;
 }
 
 /** Paying a subcontractor is a finance action. */
@@ -516,9 +519,13 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   const path = `${orgId}/${g.contract_id}/sub-${key}.${transferFileExt(file.type)}`;
   const supabase = await createClient();
   // made already: by its file, else by the dialog's key (the same payment, or that key used for another)
-  const recorded = async (): Promise<"same" | "changed" | null> => {
-    if ((await supabase.from("subcontractor_payments").select("id").eq("organization_id", orgId).eq("proof_path", path).maybeSingle()).data) return "same";
-    return samePayment(supabase, orgId, key, { ...payment, method: "transfer" });
+  // "fileUsed": the file is a recorded payment's proof, of another amount — said, and the file kept
+  const recorded = async (): Promise<"same" | "changed" | "fileUsed" | null> => {
+    const mine = { ...payment, method: "transfer" };
+    const { data: byFile } = await supabase.from("subcontractor_payments").select("agreement_id, paid_on, amount, method").eq("organization_id", orgId).eq("proof_path", path).maybeSingle();
+    // the file went with a payment: done only when it is this very payment (an amount changed meanwhile is said)
+    if (byFile) return samePaymentRow(byFile, mine) ? "same" : "fileUsed";
+    return samePayment(supabase, orgId, key, mine);
   };
   const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
   if (up.error) {
@@ -529,7 +536,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
     // the file is there from an earlier try: paid already → done; else that try stopped before paying
     const again = await recorded();
     if (again === "same") return done();
-    if (again === "changed") return { ok: false, error: "payKeyChanged" };
+    if (again === "changed" || again === "fileUsed") return { ok: false, error: "payKeyChanged" };
   }
   const { error } = await supabase
     .from("subcontractor_payments")
@@ -540,6 +547,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
     // its voucher was cancelled meanwhile: the file under this key is that voucher's proof — kept
     if ((error.message ?? "").includes("payment cancelled")) return { ok: false, error: "subPayAlreadyCancelled" };
     if (again === "same") return done();
+    if (again === "fileUsed") return { ok: false, error: "payKeyChanged" };
     // not this file's payment (the key went with another one, or the database refused): the file is unused
     if (again === "changed" || error.code) {
       const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);

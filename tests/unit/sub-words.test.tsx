@@ -24,7 +24,7 @@ describe("subcontractors: the words for his money", () => {
       for (const s of strings(en[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/Owed to (him|you)|Due now/);
     }
     // the project file's subcontractors card speaks the same words (Munira, Dec 2026)
-    for (const [k, s] of Object.entries(ar.projects).filter(([k]) => k.startsWith("subs"))) expect(s, `projects.${k}`).not.toMatch(/(?<!الرصيد )المستحق (له|لك)|المتبقي للدفع|الباقي (له|لك)|قيمة المنجز|^المصروف/);
+    for (const [k, s] of Object.entries(ar.projects).filter(([k]) => k.startsWith("subs"))) expect(s, `projects.${k}`).not.toMatch(/(?<!الرصيد )المستحق (له|لك)|المتبقي للدفع|الباقي (له|لك)|المنجز|^المصروف/);
   });
 
   it("the owner's card: agreed 6,000 · work done 4,200 · paid 1,800 · still owed to him 2,400 (SC-2026-001)", () => {
@@ -160,5 +160,15 @@ describe("the project file's subcontractors card (Munira, Dec 2026: the new labe
       expect(en.projects[k], k).toContain("{v}");
       expect(ar.projects[k], k).not.toMatch(/^المصروف/);
     }
+  });
+});
+
+describe("paid beyond the work: the agreement card says «دفعات مقدمة» (Abdulaziz's match, Dec 2026)", () => {
+  it("work 4,200 and paid 5,000 → «دفعات مقدمة 800», never «الرصيد المستحق له 0.00»", () => {
+    const g = { ...SAMPLE_SUBS.agreements.find((x) => x.id === "g1")!, payments: [{ id: "p9", number: "SP-2026-009", paid_on: "2026-11-22", amount: 5000, method: "transfer", reference: null }], voids: [] };
+    const data = { ...SAMPLE_SUBS, agreements: [g], subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s1") };
+    const text = render(<SubcontractorsView data={data} />).replace(/<[^>]+>/g, " ").replace(/[‎‏⁠⁦-⁩]/g, "").replace(/\s+/g, " ");
+    expect(text).toMatch(/دفعات مقدمة 800\.00/);
+    expect(text).not.toMatch(/الرصيد المستحق له 0\.00/);
   });
 });

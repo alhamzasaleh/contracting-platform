@@ -70,17 +70,19 @@ import { subStatement } from "@/lib/subcontractors/statement";
 const subAgreements = [{ id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" }];
 const subWork = SAMPLE_SUBS.agreements[0].work.map((w) => ({ ...w, agreement_id: "g1" }));
 const subPays = SAMPLE_SUBS.agreements[0].payments.map((p) => ({ ...p, agreement_id: "g1" }));
+// the cancelled SP-2026-003: a line that moves nothing, like the real statement and page
+const subVoids = (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, cancelled_at }) => ({ agreement_id: "g1", number, paid_on, cancelled_at }));
 
 export const SAMPLE_SUB_STATEMENT: SubStatementDoc = {
   sub: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", phone: "966551112222", iban: "SA0380000000608010167519", vat_number: null },
-  statement: subStatement(subAgreements, subWork, subPays),
+  statement: subStatement(subAgreements, subWork, subPays, subVoids),
   agreements: [{ contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي", agreed: 6000, earned: 4200, paid: 1800 }],
   today: "2026-11-25",
 };
 
 export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
   // his account on C-2026-003 when it was paid: the work recorded up to that day, nothing paid before
-  voucher: { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "TRX-7781", note: null,
+  voucher: { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", note: null,
     earned_then: subWork.filter((w) => w.work_date <= "2026-11-22").reduce((s, w) => s + w.amount, 0), paid_before: 0 },
   sub: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", iban: "SA0380000000608010167519" },
   agreement: { contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" },
@@ -97,7 +99,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
     payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof })),
     voids: (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, amount, cancelled_at }) => ({ number, paid_on, amount, cancelled_at })),
   }],
-  statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), subPays),
+  statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), subPays, subVoids),
 };
 
 /** his page when his agreement is paid by the order's stages (an items order) */

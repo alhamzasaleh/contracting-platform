@@ -293,7 +293,12 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                       <Stat label={t("agreed")} value={fmt.money(sum.total)} />
                       <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
                       <Stat label={t("paid")} value={fmt.money(sum.paid)} />
-                      <Stat label={t("due")} value={fmt.money(sum.due)} strong />
+                      {/* paid beyond the work: said as an advance, never «owed 0» (Abdulaziz's match, Dec 2026) */}
+                      {sum.overpaid ? (
+                        <Stat label={t("paidAhead")} value={fmt.money(sum.paid - sum.earned)} strong />
+                      ) : (
+                        <Stat label={t("due")} value={fmt.money(sum.due)} strong />
+                      )}
                     </div>
                     {/* paid by stages: his payments say how far it is, never a bar of «work done» (Sara, Dec 2026) */}
                     {g.schedule !== "stages" && (
@@ -762,7 +767,9 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
   const over = num(amount) > sum.due + 0.005;
   // a voucher of the same amount on the same day: said, never refused (two real payments happen)
   // cash leaves the box, the rest the bank: a day before that balance's own day isn't counted in it
-  const balanceDay = method === "cash" ? balanceDays?.box : balanceDays?.bank;
+  // before a box balance is entered, cash counts from the bank balance's day (the home page's cash card)
+  const boxDay = method === "cash" ? balanceDays?.box ?? null : null;
+  const balanceDay = boxDay ?? balanceDays?.bank;
   // the typed balance is the END of its day: a payment on that day is already in it
   const beforeBalance = !!balanceDay && !!date && date <= balanceDay;
   const refKey = ref.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
@@ -789,7 +796,7 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
       open
       onOpenChange={(v) => !v && onClose()}
       title={t("addPayment")}
-      description={<>{who}<br />{t("dueNow", { amount: fmt.money(sum.due) })}</>}
+      description={<>{who}<br />{sum.overpaid ? t("listAhead", { amount: fmt.money(sum.paid - sum.earned) }) : t("dueNow", { amount: fmt.money(sum.due) })}</>}
       pending={pending}
       submitDisabled={!date || future || !(num(amount) > 0)}
       onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
@@ -814,7 +821,7 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
       )}
       {beforeBalance && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-before-balance">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(method === "cash" ? "payBeforeBox" : "payBeforeBank", { day: fmt.date(balanceDay!) })}
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(boxDay ? "payBeforeBox" : "payBeforeBank", { day: fmt.date(balanceDay!) })}
         </p>
       )}
       <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />
