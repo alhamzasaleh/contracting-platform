@@ -15,8 +15,8 @@ test("his card: work done, paid, still owed to him; deleting work asks first wit
   const confirm = page.getByTestId("delete-work-confirm");
   await expect(confirm).toContainText("2,400.00");
   await expect(confirm).toContainText(/بعد الحذف: قيمة الأعمال المنفذة \u200f?1,800\.00/);
-  // cancelling changes nothing
-  await page.getByRole("button", { name: "إلغاء" }).click();
+  // going back changes nothing
+  await page.getByRole("button", { name: "رجوع" }).click();
   await expect(confirm).toHaveCount(0);
 });
 
@@ -50,10 +50,12 @@ test("the owner cancels a voucher only with a reason; a cancelled one stays list
   const card = page.getByTestId("sub-agreement").first();
   // SP-2026-003 was cancelled: listed with its reason, its amount struck through
   await expect(card.getByTestId("voucher-cancelled").first()).toBeVisible();
-  await expect(card).toContainText("مكرر، نفس حوالة SP-2026-001");
-  await card.getByRole("button", { name: "إلغاء السند" }).first().click();
+  await expect(card).toContainText(/مكرر، نفس حوالة SP-\u2060?2026-\u2060?001/);
+  // the cancel sits behind the voucher's «⋯» (Sara: never one tap from a destructive action)
+  await card.getByTestId("voucher-more").first().click();
+  await page.getByRole("menuitem", { name: "إلغاء السند" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByTestId("cancel-voucher-confirm")).toContainText(/بعد الإلغاء: المصروف ‏?0\.00/);
+  await expect(dialog.getByTestId("cancel-voucher-confirm")).toContainText(/بعد الإلغاء: إجمالي المدفوع/);
   const submit = dialog.getByRole("button", { name: "إلغاء السند" });
   await expect(submit).toBeDisabled();
   await dialog.getByLabel("سبب الإلغاء").fill("سند مكرر");
@@ -62,5 +64,8 @@ test("the owner cancels a voucher only with a reason; a cancelled one stays list
   await expect(dialog).toHaveCount(0);
 
   await page.goto("/dev/preview/print/sub-payments/SP-2026-003");
-  await expect(page.getByTestId("voucher-cancelled-stamp")).toContainText("ملغى");
+  await expect(page.getByTestId("voucher-cancelled-stamp")).toContainText("سند ملغى");
+  await expect(page.getByTestId("voucher-void-mark")).toBeVisible();
+  // no account lines on a cancelled voucher, and no signature line for the receiver
+  await expect(page.getByTestId("voucher-account")).toHaveCount(0);
 });

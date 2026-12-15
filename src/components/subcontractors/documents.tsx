@@ -6,6 +6,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { useListSep } from "@/components/forms/form-kit";
 import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import { amountInWords } from "@/lib/tafqeet";
+import { cn } from "@/lib/utils";
 import { useSubDueWhen } from "@/components/subcontractors/sub-dues";
 
 export type DocOrg = { name: string; legal_name: string | null; cr_number?: string | null; city?: string | null; address?: string | null; signatory_name?: string | null; signatory_title?: string | null; logoUrl?: string | null };
@@ -52,13 +53,23 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
       <Corner />
       <Header org={org} title={t("title")} number={v.number} date={v.paid_on} />
       {v.cancelled && (
-        <p className="rounded-2xl border-2 border-danger px-5 py-3 text-[14px] font-bold text-danger" data-testid="voucher-cancelled-stamp">
-          {ts("cancelled")} · {ts("cancelledBy", { date: fmt.date(v.cancelled.on), reason: v.cancelled.reason })}
-        </p>
+        <>
+          {/* a stamp across the page — no one can take it for a valid voucher (Sara, Dec 2026) */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-[42%] z-10 mx-auto w-fit -rotate-[18deg] rounded-2xl border-[6px] border-danger/70 px-10 py-2 text-[72px] font-extrabold leading-none text-danger/70"
+            data-testid="voucher-void-mark"
+          >
+            {t("voidStamp")}
+          </span>
+          <p className="rounded-2xl border-2 border-danger px-5 py-3 text-[14px] font-bold text-danger" data-testid="voucher-cancelled-stamp">
+            {t("voidNotValid")} · {v.cancelled.reason ? ts("cancelledBy", { date: fmt.date(v.cancelled.on), reason: v.cancelled.reason }) : t("voidWhen", { date: fmt.date(v.cancelled.on) })}
+          </p>
+        </>
       )}
       <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-2xl bg-gypsum px-5 py-4">
         <span className="text-doc-muted">{t("amount")}</span>
-        <span className="text-[26px] font-extrabold">{fmt.money(v.amount)}</span>
+        <span className={cn("text-[26px] font-extrabold", v.cancelled && "text-doc-muted line-through")}>{fmt.money(v.amount)}</span>
         <span className="w-full text-[13px] font-semibold">{amountInWords(v.amount, locale)}</span>
       </div>
       <dl>
@@ -73,7 +84,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         {data.sub.iban && <Row label={t("iban")}><bdi dir="ltr" className="font-latin break-all">{data.sub.iban}</bdi></Row>}
         {v.note && <Row label={t("note")}>{v.note}</Row>}
       </dl>
-      {v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} />}
+      {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} stages={data.agreement.schedule === "stages"} />}
       <footer className="grid gap-6 border-t border-sand pt-5 print:break-inside-avoid grid-cols-2">
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("payer")}</p>
@@ -83,7 +94,11 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("receiver")}</p>
           <p className="text-[13px]">{data.sub.name}</p>
-          <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted">{t("signature")}</p>
+          {v.cancelled ? (
+            <p className="mt-6 text-[12px] font-bold text-danger">{t("voidNotValid")}</p>
+          ) : (
+            <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted">{t("signature")}</p>
+          )}
         </div>
       </footer>
     </article>
@@ -92,15 +107,15 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
 }
 
 /** Where his account on that project stood when the voucher was paid (fixed by the database). */
-function VoucherAccount({ earned, before, amount }: { earned: number; before: number; amount: number }) {
+function VoucherAccount({ earned, before, amount, stages }: { earned: number; before: number; amount: number; stages: boolean }) {
   const t = useTranslations("voucher");
   const { fmt } = useFormatter();
   const left = Math.round((earned - before - amount) * 100) / 100;
   return (
     <dl className="grid gap-1 rounded-2xl border border-sand px-5 py-3 text-[13px]" data-testid="voucher-account">
-      <Row label={t("earnedThen")}>{fmt.money(earned)}</Row>
-      <Row label={t("paidBefore")}>{fmt.money(before)}</Row>
-      <Row label={left < 0 ? t("aheadAfter") : t("leftAfter")}><strong>{fmt.money(Math.abs(left))}</strong></Row>
+      <Row label={stages ? t("earnedThenStages") : t("earnedThen")}><span className="block text-end tabular-nums">{fmt.money(earned)}</span></Row>
+      <Row label={t("paidBefore")}><span className="block text-end tabular-nums">{fmt.money(before)}</span></Row>
+      <Row label={left < 0 ? t("aheadAfter") : t("leftAfter")}><strong className="block text-end tabular-nums">{fmt.money(Math.abs(left))}</strong></Row>
     </dl>
   );
 }
@@ -180,7 +195,9 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                         : r.quantity_m2 != null
                       ? t("workM2", { n: fmt.number(r.quantity_m2, 1) })
                       : t("workPct", { n: fmt.number(r.percent ?? 0, 0) })
-                    : t("paymentLine")}
+                    : r.kind === "void"
+                      ? t("voidLine")
+                      : t("paymentLine")}
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin">{r.voucher}</bdi></>}
                   <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin">{r.contract}</bdi> · {r.scope}</span>
                 </td>

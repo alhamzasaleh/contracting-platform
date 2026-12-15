@@ -82,7 +82,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                                 <>
                                   <DocNo>{e.v.number}</DocNo>{" "}
                                   <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger" data-testid="voucher-cancelled">{ts("cancelled")}</span>
-                                  <span className="block text-muted-foreground"><bdi>{ts("cancelledBy", { date: fmt.date(e.v.cancelled_at), reason: e.v.reason })}</bdi></span>
+                                  <span className="block text-muted-foreground">{ts("cancelledOn", { date: fmt.date(e.v.cancelled_at) })}</span>
                                 </>
                               ) : e.kind === "work" ? (
                                 e.due ? ts("dueWork", { seq: e.due.seq, when: dueWhen(e.due) }) : e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, 1) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })

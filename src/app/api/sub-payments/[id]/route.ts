@@ -12,7 +12,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const session = await getSession();
   if (!can(session, "finance.view") || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return new NextResponse("Not found", { status: 404 });
   const supabase = await createClient();
-  const { data } = await supabase.from("subcontractor_payments").select("proof_path").eq("id", id).eq("organization_id", session.organization.id).maybeSingle();
+  // a cancelled voucher keeps its proof (its id moved to the void table with it)
+  const [{ data: live }, { data: gone }] = await Promise.all([
+    supabase.from("subcontractor_payments").select("proof_path").eq("id", id).eq("organization_id", session.organization.id).maybeSingle(),
+    supabase.from("subcontractor_payments_void").select("proof_path").eq("id", id).eq("organization_id", session.organization.id).maybeSingle(),
+  ]);
+  const data = live ?? gone;
   if (!data?.proof_path) return new NextResponse("Not found", { status: 404 });
   const { data: signed } = await supabase.storage.from("transfer-proofs").createSignedUrl(data.proof_path, 600);
   if (!signed?.signedUrl) return new NextResponse("Unavailable", { status: 503 });

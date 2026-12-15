@@ -1,6 +1,6 @@
 -- Cancelling a subcontractor's payment voucher (Abdulaziz's sheet, piece 1 — approved by Saleh,
 -- Dec 2026): the owner only, with a reason. The voucher keeps its SP number and is shown «ملغى»
--- with the reason, who and when; it leaves every total by moving to its own table
+-- with the reason (internal: his page says «ملغى» and the day only), who and when; it leaves every total by moving to its own table
 -- (subcontractor_payments_void), so each reader of subcontractor_payments — his account, the cap,
 -- stage dues, cash movements, Qoyod backfill, his page — no longer counts it without being rewritten.
 -- Qoyod: jobs not sent yet are withdrawn; a WhatsApp «paid» still queued is dropped.
@@ -72,6 +72,10 @@ declare
   p public.subcontractor_payments;
 begin
   select * into p from public.subcontractor_payments where id = p_payment;
+  -- a page opened before the cancellation: said as such (Munira)
+  if p.id is null and exists (select 1 from public.subcontractor_payments_void v where v.id = p_payment and private.is_owner(v.organization_id)) then
+    raise exception 'already cancelled' using errcode = '22023';
+  end if;
   if p.id is null or not private.is_owner(p.organization_id)
      or not private.can_access_contract(p.organization_id, private.agreement_contract(p.agreement_id)) then
     raise exception 'not allowed' using errcode = '42501';
@@ -83,20 +87,27 @@ begin
   perform 1 from public.subcontractor_agreements where id = p.agreement_id for update;
   select * into p from public.subcontractor_payments where id = p_payment for update;
   if p.id is null then
-    raise exception 'not allowed' using errcode = '42501';
+    raise exception 'already cancelled' using errcode = '22023';
   end if;
   -- Qoyod: the jobs are locked against the worker, then withdrawn only when surely never sent
   perform 1 from public.qoyod_sync_jobs j where j.entity_id = p.id for update;
   perform private.sub_payment_void_qoyod(p);
   delete from public.qoyod_sync_jobs j where j.entity_id = p.id;
   -- the «paid» WhatsApp not sent yet
+  -- (one being sent right now is left to the sender — bug-hunter)
   update public.client_messages set status = 'failed', last_error = 'voucher_cancelled'
-  where organization_id = p.organization_id and dedupe_key = 'sp:' || p.id and status = 'queued';
+  where organization_id = p.organization_id and dedupe_key = 'sp:' || p.id and status = 'queued'
+    and (claimed_until is null or claimed_until < now());
   insert into public.subcontractor_payments_void (id, organization_id, agreement_id, number, paid_on, amount, method, reference, note,
                                                   proof_path, proof_type, earned_then, paid_before, created_at, created_by, cancelled_by, reason)
   values (p.id, p.organization_id, p.agreement_id, p.number, p.paid_on, p.amount, p.method, p.reference, p.note,
           p.proof_path, p.proof_type, p.earned_then, p.paid_before, p.created_at, p.created_by, auth.uid(), btrim(p_reason));
   delete from public.subcontractor_payments where id = p.id;
+  -- the vouchers recorded after it no longer count it as paid before them (Munira)
+  perform set_config('app.sub_void', 'on', true);
+  update public.subcontractor_payments x set paid_before = greatest(x.paid_before - p.amount, 0)
+  where x.agreement_id = p.agreement_id and x.paid_before is not null and (x.created_at, x.id) > (p.created_at, p.id);
+  perform set_config('app.sub_void', 'off', true);
   return p.number;
 end;
 $$;
@@ -236,7 +247,8 @@ begin
 end;
 $$;
 
--- his page: the vouchers cancelled on his projects, said «ملغى» (no amount counted)
+-- his page: the vouchers cancelled on his projects, said «ملغى» (no amount counted); the owner's
+-- reason stays internal (staff notes never reach his page — 20270306000005)
 create or replace function public.subcontractor_portal_voids(p_number text, p_token text)
 returns jsonb
 language plpgsql
@@ -252,10 +264,81 @@ begin
     return null;
   end if;
   return coalesce((select jsonb_agg(jsonb_build_object('agreement_id', v.agreement_id, 'number', v.number, 'paid_on', v.paid_on, 'amount', v.amount,
-                                                       'cancelled_at', (v.cancelled_at at time zone 'Asia/Riyadh')::date, 'reason', v.reason) order by v.paid_on)
+                                                       'cancelled_at', (v.cancelled_at at time zone 'Asia/Riyadh')::date) order by v.paid_on)
                    from public.subcontractor_payments_void v join public.subcontractor_agreements a on a.id = v.agreement_id
                    where v.organization_id = l.organization_id and a.subcontractor_id = l.subcontractor_id), '[]'::jsonb);
 end;
 $$;
 revoke all on function public.subcontractor_portal_voids(text, text) from public, anon, authenticated;
 grant execute on function public.subcontractor_portal_voids(text, text) to service_role;
+
+-- an agreement with a cancelled voucher keeps its project too (bug-hunter): the voucher stays printed on it
+create or replace function private.guard_agreement_contract()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.contract_id is distinct from old.contract_id
+     and (exists (select 1 from public.subcontractor_payments p where p.agreement_id = old.id)
+          or exists (select 1 from public.subcontractor_payments_void v where v.agreement_id = old.id)
+          or exists (select 1 from public.subcontractor_work w where w.agreement_id = old.id)) then
+    raise exception 'agreement has records' using errcode = '22023';
+  end if;
+  return new;
+end $$;
+revoke all on function private.guard_agreement_contract() from public, anon, authenticated;
+
+-- His copy of a cancelled voucher (integration review, Dec 2026): the link he may already hold opens it
+-- stamped «ملغى» with its day — never the owner's reason (an internal note) — instead of «not found».
+-- `schedule` names the account line of a stages agreement («الدفعات المستحقة حتى تاريخه»).
+create or replace function public.subcontractor_portal_voucher(p_number text, p_token text, p_voucher text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  l public.subcontractor_portal_links;
+  p public.subcontractor_payments;
+  v public.subcontractor_payments_void;
+  g public.subcontractor_agreements;
+  o public.organizations;
+  a_id uuid;
+begin
+  l := private.subcontractor_link(p_number, p_token);
+  if l.id is null or p_voucher is null or char_length(p_voucher) > 30 then
+    return null;
+  end if;
+  select x.* into p from public.subcontractor_payments x join public.subcontractor_agreements a on a.id = x.agreement_id
+  where x.number = p_voucher and x.organization_id = l.organization_id and a.subcontractor_id = l.subcontractor_id;
+  if p.id is null then
+    select x.* into v from public.subcontractor_payments_void x join public.subcontractor_agreements a on a.id = x.agreement_id
+    where x.number = p_voucher and x.organization_id = l.organization_id and a.subcontractor_id = l.subcontractor_id;
+    if v.id is null then
+      return null;
+    end if;
+  end if;
+  a_id := coalesce(p.agreement_id, v.agreement_id);
+  select * into g from public.subcontractor_agreements where id = a_id;
+  select * into o from public.organizations where id = l.organization_id;
+  return jsonb_build_object(
+    'org', jsonb_build_object('id', o.id, 'name', o.name, 'legal_name', o.legal_name, 'cr_number', o.cr_number, 'vat_number', o.vat_number, 'phone', o.phone,
+                              'city', o.city, 'address', o.address, 'signatory_name', o.signatory_name, 'signatory_title', o.signatory_title, 'logo_path', o.logo_path, 'brand', o.brand),
+    'voucher', case when p.id is not null then
+        jsonb_build_object('number', p.number, 'paid_on', p.paid_on, 'amount', p.amount, 'method', p.method, 'reference', p.reference, 'note', p.note,
+                           'earned_then', p.earned_then, 'paid_before', p.paid_before, 'cancelled', null)
+      else
+        jsonb_build_object('number', v.number, 'paid_on', v.paid_on, 'amount', v.amount, 'method', v.method, 'reference', v.reference, 'note', v.note,
+                           'earned_then', null, 'paid_before', null,
+                           'cancelled', jsonb_build_object('on', (v.cancelled_at at time zone 'Asia/Riyadh')::date))
+      end,
+    'subcontractor', (select jsonb_build_object('number', s.number, 'name', s.name, 'iban', s.iban) from public.subcontractors s where s.id = g.subcontractor_id),
+    'agreement', (select jsonb_build_object('contract', c.number, 'client', cl.name, 'title', c.title, 'scope', g.scope, 'schedule', g.schedule)
+                  from public.contracts c join public.clients cl on cl.id = c.client_id where c.id = g.contract_id));
+end;
+$$;
+revoke all on function public.subcontractor_portal_voucher(text, text, text) from public, anon, authenticated;
+grant execute on function public.subcontractor_portal_voucher(text, text, text) to service_role;

@@ -52,3 +52,12 @@ export type PettyEntry = { kind: "topup" | "expense" | "return"; amount: number 
 
 /** Petty cash balance: top-ups minus expenses and cash returned. Negative = the holder fronted money. */
 export const pettyBalance = (entries: PettyEntry[]) => r2(entries.reduce((s, e) => s + (e.kind === "topup" ? e.amount : -e.amount), 0));
+
+/**
+ * A voucher may already be in Qoyod (its cancellation is then refused — the reversal there isn't built):
+ * the same rule as `private.sub_payment_void_qoyod`. Only a job queued and never claimed, or one that
+ * stopped before reaching Qoyod (`missing:…`), is surely not there.
+ */
+export function voucherInQoyod(jobs: { status: string; first_claimed_at: string | null; last_error: string | null }[]) {
+  return jobs.some((j) => !((j.status === "queued" && !j.first_claimed_at) || (j.status === "failed" && (j.last_error ?? "").startsWith("missing:"))));
+}

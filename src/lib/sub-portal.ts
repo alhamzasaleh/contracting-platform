@@ -24,8 +24,8 @@ export type SubPortalAgreement = {
   work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean }[];
-  /** vouchers the company cancelled: said «ملغى» with the reason, counted nowhere */
-  voids?: { number: string; paid_on: string; amount: number; cancelled_at: string; reason: string }[];
+  /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
+  voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
 };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
@@ -53,7 +53,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     return { data: null, logoUrl: null, limited: false };
   }
   if (voidsRes.error) console.error("[sub-portal] voids failed", { code: voidsRes.error.code });
-  const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string; reason: string })[];
+  const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string })[];
   const raw = data as unknown as (Omit<SubPortalData, "statement" | "org"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null } }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
   const agreements = (raw.agreements ?? []).map((g) => ({
@@ -70,6 +70,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       return g.work.map((w, i) => ({ ...w, note: null, agreement_id: g.id, due: g.dues.find((d) => d.seq === seq[i]) ?? null }));
     }),
     agreements.flatMap((g) => g.payments.map((p) => ({ ...p, agreement_id: g.id }))),
+    agreements.flatMap((g) => (g.voids ?? []).map((v) => ({ ...v, agreement_id: g.id }))),
   );
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
@@ -94,7 +95,7 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
   return {
     brand,
     org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
-    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount),
+    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount), cancelled: raw.voucher.cancelled ? { on: raw.voucher.cancelled.on } : null,
       earned_then: raw.voucher.earned_then == null ? null : n(raw.voucher.earned_then), paid_before: raw.voucher.paid_before == null ? null : n(raw.voucher.paid_before) }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
   };
 }

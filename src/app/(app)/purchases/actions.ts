@@ -422,9 +422,32 @@ export async function cancelSubPayment(input: unknown): Promise<ActionResult> {
   if (error) {
     if ((error.message ?? "").includes("sent to qoyod")) return { ok: false, error: "subPaySentQoyod" };
     if ((error.message ?? "").includes("reason required")) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
+    if ((error.message ?? "").includes("already cancelled")) return { ok: false, error: "subPayAlreadyCancelled" };
     return fail(error, "cancel sub payment");
   }
   return done();
+}
+
+/**
+ * After a refused insert: was this dialog's payment already made (a second «حفظ» after a lost
+ * answer)? Found by its key whatever the error — the same payment → done; the key used for a
+ * different payment (amount, day, method or agreement changed) → said, never a second voucher.
+ */
+async function samePayment(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  orgId: string,
+  key: string,
+  p: { agreement_id: string; paid_on: string; amount: number; method: string },
+): Promise<"same" | "changed" | null> {
+  const { data } = await supabase
+    .from("subcontractor_payments")
+    .select("agreement_id, paid_on, amount, method")
+    .eq("organization_id", orgId)
+    .eq("client_key", key)
+    .maybeSingle();
+  if (!data) return null;
+  const same = data.agreement_id === p.agreement_id && data.paid_on === p.paid_on && Math.abs(Number(data.amount) - p.amount) < 0.005 && data.method === p.method;
+  return same ? "same" : "changed";
 }
 
 /** Paying a subcontractor is a finance action. */
@@ -444,7 +467,9 @@ export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("subcontractor_payments").insert({ ...payment, client_key: key, organization_id: orgId });
   if (error) {
-    if (error.code === "23505" && (await supabase.from("subcontractor_payments").select("id").eq("organization_id", orgId).eq("client_key", key).maybeSingle()).data) return done();
+    const again = await samePayment(supabase, orgId, key, payment);
+    if (again === "same") return done();
+    if (again === "changed") return { ok: false, error: "payKeyChanged" };
     return fail(error, "sub payment");
   }
   after(runBackground);
@@ -486,8 +511,11 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   const { key, ...payment } = parsed.data;
   const path = `${orgId}/${g.contract_id}/sub-${key}.${transferFileExt(file.type)}`;
   const supabase = await createClient();
-  const recorded = async () =>
-    !!(await supabase.from("subcontractor_payments").select("id").eq("organization_id", orgId).eq("proof_path", path).maybeSingle()).data;
+  // made already: by its file, else by the dialog's key (the same payment, or that key used for another)
+  const recorded = async (): Promise<"same" | "changed" | null> => {
+    if ((await supabase.from("subcontractor_payments").select("id").eq("organization_id", orgId).eq("proof_path", path).maybeSingle()).data) return "same";
+    return samePayment(supabase, orgId, key, { ...payment, method: "transfer" });
+  };
   const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
   if (up.error) {
     if (!/exist|duplicate/i.test(up.error.message)) {
@@ -495,18 +523,23 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
       return { ok: false, error: "error" };
     }
     // the file is there from an earlier try: paid already → done; else that try stopped before paying
-    if (await recorded()) return done();
+    const again = await recorded();
+    if (again === "same") return done();
+    if (again === "changed") return { ok: false, error: "payKeyChanged" };
   }
   const { error } = await supabase
     .from("subcontractor_payments")
     .insert({ ...payment, method: "transfer", note: null, proof_path: path, proof_type: file.type, client_key: key, organization_id: orgId });
   if (error) {
     // a second try of a payment already made (the database refuses a file used twice): never remove its file
-    if (await recorded()) return done();
-    if (error.code) {
+    const again = await recorded();
+    if (again === "same") return done();
+    // not this file's payment (the key went with another one, or the database refused): the file is unused
+    if (again === "changed" || error.code) {
       const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
       if (rm) console.error("[subs] proof file not removed", rm.message);
     }
+    if (again === "changed") return { ok: false, error: "payKeyChanged" };
     return fail(error, "sub payment proof");
   }
   after(runBackground);

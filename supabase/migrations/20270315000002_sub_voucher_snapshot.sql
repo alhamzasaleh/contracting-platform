@@ -15,7 +15,10 @@ as $$
 begin
   if tg_op = 'UPDATE' then
     new.earned_then := old.earned_then;
-    new.paid_before := old.paid_before;
+    -- only cancelling an earlier voucher corrects «paid before» (public.cancel_sub_payment)
+    if coalesce(current_setting('app.sub_void', true), '') <> 'on' then
+      new.paid_before := old.paid_before;
+    end if;
     return new;
   end if;
   -- the agreement row is already locked by subcontractor_payments_cap (fires first: names in order)
@@ -28,15 +31,17 @@ $$;
 revoke all on function private.sub_payment_snapshot() from public;
 grant execute on function private.sub_payment_snapshot() to authenticated, service_role;
 
-create trigger subcontractor_payments_snapshot before insert or update of earned_then, paid_before on public.subcontractor_payments
-  for each row execute function private.sub_payment_snapshot();
-
 -- vouchers recorded before: as their account stood when each was entered
 update public.subcontractor_payments p set
   earned_then = (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = p.agreement_id and w.created_at <= p.created_at),
   paid_before = (select coalesce(sum(q.amount), 0) from public.subcontractor_payments q
                  where q.agreement_id = p.agreement_id and (q.created_at, q.id) < (p.created_at, p.id))
 where p.earned_then is null;
+
+create trigger subcontractor_payments_snapshot before insert or update of earned_then, paid_before on public.subcontractor_payments
+  for each row execute function private.sub_payment_snapshot();
+
+
 
 -- his own copy of the voucher carries the same three lines
 create or replace function public.subcontractor_portal_voucher(p_number text, p_token text, p_voucher text)

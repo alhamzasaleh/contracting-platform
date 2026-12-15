@@ -28,6 +28,7 @@ import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
 import { afterWorkDeleted, pettyBalance, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
+import { glueAmounts } from "@/lib/format";
 import { SubDues, useSubDueWhen, type SubDue } from "@/components/subcontractors/sub-dues";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-action";
@@ -233,7 +234,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                   )}
                 </div>
               </div>
-              {own.length > 0 && <SubAccount own={own} all={data.allProjects !== false} />}
+              {own.length > 1 && <SubAccount own={own} all={data.allProjects !== false} />}
               <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="secondary">
                   <Link href={`${base}/print/subcontractors/${s.number}/statement`} target="_blank">
@@ -258,7 +259,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                         {p ? (
                           (() => {
                             const href = data.projectLinks ? projectHref(p.number, data.projectLinks) : null;
-                            const label = `${p.client} · ${ltr(p.number)}`;
+                            const label = <>{p.client} · <DocNo>{p.number}</DocNo></>;
                             return href ? <Link href={`${base}${href}`} className="hover:text-primary hover:underline">{label}</Link> : label;
                           })()
                         ) : "—"}{" "}
@@ -333,21 +334,21 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                     : t("workPct", { n: fmt.number(e.percent ?? 0, 0) })
                                   : t(`method_${e.method}` as "method_cash")}
                                 {e.type !== "work" && (data.canSeeVouchers ? (
-                                  <Link href={`${base}/print/sub-payments/${e.number}`} target="_blank" className="ms-1.5 text-primary hover:underline">
+                                  <Link href={`${base}/print/sub-payments/${e.number}`} target="_blank" className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                                     <DocNo>{e.number}</DocNo>
                                   </Link>
                                 ) : (
                                   <span className="ms-1.5"><DocNo>{e.number}</DocNo></span>
                                 ))}
-                                {e.type === "pay" && e.proof && data.canSeeVouchers && (
-                                  <a href={`/api/sub-payments/${e.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 text-primary hover:underline" data-testid="sub-proof">
+                                {e.type !== "work" && e.proof && data.canSeeVouchers && (
+                                  <a href={`/api/sub-payments/${e.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 text-primary hover:underline pointer-coarse:min-h-11" data-testid="sub-proof">
                                     <Paperclip className="size-3" aria-hidden /> {t("proofOpen")}
                                   </a>
                                 )}
                                 {e.type === "void" && (
                                   <>
                                     <span className="ms-1.5 rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger" data-testid="voucher-cancelled">{t("cancelled")}</span>
-                                    <span className="block text-muted-foreground"><bdi>{t("cancelledBy", { date: fmt.date(e.cancelled_at), reason: e.reason })}</bdi></span>
+                                    <span className="block text-muted-foreground"><bdi>{t("cancelledBy", { date: fmt.date(e.cancelled_at), reason: glueAmounts(e.reason) })}</bdi></span>
                                   </>
                                 )}
                                 {e.type === "work" && e.auto && !e.due && (
@@ -364,6 +365,13 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                 </span>
                                 {e.type === "pay" && data.canCancel && actions?.cancelPayment && (
                                   <CancelVoucher entry={e} g={g} cancel={actions.cancelPayment} />
+                                )}
+                                {e.type === "void" && (
+                                  <WhatsAppButton
+                                    phone={s.phone}
+                                    label={t("waCancelledButton")}
+                                    text={t("waCancelled", { name: s.name, amount: fmt.money(e.amount), voucher: ltr(e.number), project: p ? p.client : "", org: orgName })}
+                                  />
                                 )}
                                 {e.type === "work" && data.canManage && actions && g.schedule !== "stages" && (
                                   <DeleteWork entry={e} g={g} del={actions.deleteWork} />
@@ -401,13 +409,14 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
         <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
-      {payFor && <PayDialog agreement={payFor} today={today0} balanceDays={data.balanceDays} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
+      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
 }
 
-function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: string; paid_on: string; amount: number }; g: SubAgreementView; cancel: (i: { id: string; reason: string }) => Promise<ActionResult> }) {
+function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean }; g: SubAgreementView; cancel: (i: { id: string; reason: string }) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
+  const tc = useTranslations("common");
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -420,14 +429,25 @@ function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: stri
   const left = Math.round((earned - paid) * 100) / 100;
   return (
     <>
-      <IconButton label={t("cancelVoucher")} onClick={() => setAsk(true)} data-testid="cancel-voucher">
-        <XCircle />
-      </IconButton>
+      {/* a rare money action of the owner's: in the line's menu with its words, never a bare icon (Sara) */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton label={t("voucherMore")} data-testid="voucher-more"><MoreHorizontal /></IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem destructive disabled={entry.inQoyod} onSelect={() => setAsk(true)} data-testid="cancel-voucher">
+            <XCircle /> {t("cancelVoucher")}
+          </DropdownMenuItem>
+          {entry.inQoyod && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground">{t("cancelInQoyod")}</p>}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <FormDialog
         open={ask}
         onOpenChange={(o) => { setAsk(o); if (!o) { setReason(""); setErr(null); } }}
         title={t("cancelVoucherTitle", { number: ltr(entry.number) })}
         pending={pending}
+        danger
+        cancelLabel={tc("back")}
         submitLabel={t("cancelVoucher")}
         submitDisabled={reason.trim().length < 3}
         onSubmit={() => run(() => cancel({ id: entry.id, reason: reason.trim() }), { onSuccess: () => setAsk(false), onFieldErrors: (e) => setErr(e.reason ? te("reasonShort") : null) })}
@@ -452,6 +472,7 @@ function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: stri
 
 function DeleteWork({ entry, g, del }: { entry: { id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; auto: boolean }; g: SubAgreementView; del: (i: { id: string }) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
+  const tc = useTranslations("common");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [ask, setAsk] = React.useState(false);
@@ -468,6 +489,8 @@ function DeleteWork({ entry, g, del }: { entry: { id: string; work_date: string;
         onOpenChange={setAsk}
         title={t("deleteWorkTitle")}
         pending={pending}
+        danger
+        cancelLabel={tc("back")}
         submitLabel={t("deleteWork")}
         onSubmit={() => run(() => del({ id: entry.id }), { onSuccess: () => setAsk(false) })}
       >
@@ -481,6 +504,7 @@ function DeleteWork({ entry, g, del }: { entry: { id: string; work_date: string;
               <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("deleteWorkAhead", { amount: fmt.money(-after.left) })}
             </p>
           )}
+          <p className="text-[13px] text-muted-foreground">{t("deleteWorkGone")}</p>
           {entry.auto && <p className="text-[13px] text-muted-foreground">{t("deleteWorkAuto")}</p>}
         </div>
       </FormDialog>
@@ -713,13 +737,15 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
   );
 }
 
-function PayDialog({ agreement: g, today, balanceDays, onClose, save, saveProof }: { agreement: SubAgreementView; today: string; balanceDays?: SubcontractorsData["balanceDays"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
+function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; balanceDays?: SubcontractorsData["balanceDays"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const sum = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0));
-  const [date, setDate] = React.useState(today);
+  // today when the dialog opens (a page left open overnight never keeps yesterday's limit)
+  const [todayNow] = React.useState(today);
+  const [date, setDate] = React.useState(todayNow);
   const [amount, setAmount] = React.useState(String(sum.due || ""));
   const [method, setMethod] = React.useState<"transfer" | "cash" | "cheque">("transfer");
   const [ref, setRef] = React.useState("");
@@ -730,8 +756,12 @@ function PayDialog({ agreement: g, today, balanceDays, onClose, save, saveProof 
   // a voucher of the same amount on the same day: said, never refused (two real payments happen)
   // cash leaves the box, the rest the bank: a day before that balance's own day isn't counted in it
   const balanceDay = method === "cash" ? balanceDays?.box : balanceDays?.bank;
-  const beforeBalance = !!balanceDay && !!date && date < balanceDay;
-  const twin = g.payments.find((p) => p.paid_on === date && Math.abs(p.amount - num(amount)) < 0.005);
+  // the typed balance is the END of its day: a payment on that day is already in it
+  const beforeBalance = !!balanceDay && !!date && date <= balanceDay;
+  const refKey = ref.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+  const twinRef = refKey ? g.payments.find((p) => (p.reference ?? "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase() === refKey) : undefined;
+  const twin = twinRef ? undefined : g.payments.find((p) => p.paid_on === date && Math.abs(p.amount - num(amount)) < 0.005);
+  const future = !!date && date > todayNow;
   // the proof goes with a transfer only (the picker is hidden for cash / cheque and its file isn't sent)
   const withProof = method === "transfer" && !!file;
   const send = async () => {
@@ -752,18 +782,24 @@ function PayDialog({ agreement: g, today, balanceDays, onClose, save, saveProof 
       open
       onOpenChange={(v) => !v && onClose()}
       title={t("addPayment")}
-      description={t("dueNow", { amount: fmt.money(sum.due) })}
+      description={<>{who}<br />{t("dueNow", { amount: fmt.money(sum.due) })}</>}
       pending={pending}
+      submitDisabled={!date || future || !(num(amount) > 0)}
       onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
     >
       <div className="field-row grid gap-4 sm:grid-cols-2">
-        <Field id="py-d" label={t("date")} error={date > today ? te("futureDate") : undefined}>
-          <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
+        <Field id="py-d" label={t("date")} error={future ? te("futureDate") : undefined}>
+          <Input type="date" value={date} max={todayNow} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field id="py-a" label={t("amount")}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
       </div>
+      {(twin || twinRef) && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-twin">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {twinRef ? t("payTwinRef", { number: ltr(twinRef.number) }) : t("payTwin", { number: ltr(twin!.number) })}
+        </p>
+      )}
       {over && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(g.status === "closed" ? "payClosedOver" : "payAhead")}
@@ -772,11 +808,6 @@ function PayDialog({ agreement: g, today, balanceDays, onClose, save, saveProof 
       {beforeBalance && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-before-balance">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(method === "cash" ? "payBeforeBox" : "payBeforeBank", { day: fmt.date(balanceDay!) })}
-        </p>
-      )}
-      {twin && (
-        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-twin">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("payTwin", { number: ltr(twin.number) })}
         </p>
       )}
       <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />

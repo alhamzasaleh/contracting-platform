@@ -10,10 +10,12 @@ export type StatementAgreement = { id: string; contract: string; client: string;
 export type StatementDue = { seq: number; event: "signing" | "stage"; stage: string | null };
 export type StatementWork = { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; due?: StatementDue | null };
 export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string };
+/** a voucher the owner cancelled: listed under its number, counted nowhere (no amount, balance unchanged) */
+export type StatementVoid = { agreement_id: string; number: string; paid_on: string; cancelled_at: string };
 
 export type StatementRow = {
   date: string;
-  kind: "work" | "payment";
+  kind: "work" | "payment" | "void";
   contract: string;
   client: string;
   scope: string;
@@ -30,12 +32,13 @@ export type StatementRow = {
   balance: number;
 };
 
-export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[]) {
+export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = []) {
   const ag = new Map(agreements.map((a) => [a.id, a]));
   const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
     ...work.filter((w) => ag.has(w.agreement_id)).map((w) => ({ date: w.work_date, order: 0, kind: "work" as const, a: base(w.agreement_id), w })),
     ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, kind: "payment" as const, a: base(p.agreement_id), p })),
+    ...voids.filter((v) => ag.has(v.agreement_id)).map((v) => ({ date: v.paid_on, order: 2, kind: "void" as const, a: base(v.agreement_id), v })),
   ].sort((x, y) => (x.date === y.date ? x.order - y.order : x.date < y.date ? -1 : 1));
   let balance = 0;
   let earned = 0;
@@ -49,7 +52,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     return {
       date: i.date, kind: i.kind, contract: i.a.contract, client: i.a.client, scope: i.a.scope,
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
-      voucher: i.kind === "payment" ? i.p.number : null, note: i.kind === "work" ? i.w.note : null,
+      voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
       earned: e, paid: p, balance,
     };

@@ -8,7 +8,7 @@ import { riyadhToday } from "@/lib/site";
  */
 const KEY = "0b7d6b1e-4c1a-4a3c-9a55-1f2e3d4c5b6a";
 const AGR = "7e0f3b1c-2d4a-4b5c-8d6e-9f0a1b2c3d4e";
-let existing: { id: string } | null = null;
+let existing: Record<string, unknown> | null = null;
 let insertError: { code?: string; message: string } | null = null;
 const inserted: Record<string, unknown>[] = [];
 
@@ -49,8 +49,20 @@ describe("addSubPayment", () => {
 
   it("sent again after a lost answer: the database refuses the same key, the payment already made counts as done", async () => {
     insertError = { code: "23505", message: 'duplicate key value violates unique constraint "subcontractor_payments_client_key"' };
-    existing = { id: "p1" };
+    existing = { agreement_id: AGR, paid_on: riyadhToday(), amount: 2400, method: "cash" };
     expect(await pay()).toEqual({ ok: true, data: undefined });
+  });
+
+  it("any refusal (the cap counts the first try too): the same payment found by its key is done, never an error", async () => {
+    insertError = { code: "22023", message: "more than the agreement" };
+    existing = { agreement_id: AGR, paid_on: riyadhToday(), amount: 2400, method: "cash" };
+    expect(await pay()).toEqual({ ok: true, data: undefined });
+  });
+
+  it("the key went with another payment (amount changed after a lost answer): said, never a second voucher", async () => {
+    insertError = { code: "23505", message: 'duplicate key value violates unique constraint "subcontractor_payments_client_key"' };
+    existing = { agreement_id: AGR, paid_on: riyadhToday(), amount: 2000, method: "cash" };
+    expect(await pay()).toEqual({ ok: false, error: "payKeyChanged" });
   });
 
   it("a refusal for another reason is still a refusal", async () => {

@@ -18,9 +18,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} 
 describe("subcontractors: the words for his money", () => {
   const strings = (m: Record<string, unknown>) => Object.values(m).filter((v): v is string => typeof v === "string");
 
-  it("«المستحق له / لك» and «المتبقي للدفع» are gone from his screens and documents, both languages", () => {
+  it("the old «المستحق له / لك» (anything but «الرصيد المستحق له», Saleh's term) and «المتبقي للدفع» are gone from his screens and documents, both languages", () => {
     for (const ns of ["subs", "subPage", "voucher"] as const) {
-      for (const s of strings(ar[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/المستحق (له|لك)|المتبقي للدفع|مستحق الحين|الباقي (له|لك)|قيمة المنجز|قيمة منجز|مصروف (له|لك) مقدما|^المصروف/);
+      for (const s of strings(ar[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/(?<!الرصيد )المستحق (له|لك)|المتبقي للدفع|مستحق الحين|الباقي (له|لك)|قيمة المنجز|قيمة منجز|مصروف (له|لك) مقدما|^المصروف/);
       for (const s of strings(en[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/Owed to (him|you)|Due now/);
     }
   });
@@ -32,7 +32,7 @@ describe("subcontractors: the words for his money", () => {
     expect(html).toContain("إجمالي المدفوع");
     expect(html).toContain("الرصيد المستحق");
     expect(html).toMatch(/الرصيد المستحق[^<]*2,400/); // the badge
-    expect(html).not.toContain("المستحق له");
+    expect(html).not.toMatch(/(?<!الرصيد )المستحق له/);
   });
 
   it("an order paid by stages: his payments due 2,775 · paid 2,775 · still owed 0 (SC-2026-003)", () => {
@@ -59,7 +59,7 @@ describe("subcontractors: the words for his money", () => {
     expect(html).toContain("إجمالي المدفوع");
     expect(html).toContain("الرصيد المستحق");
     expect(html).toContain("الموجب رصيد مستحق للمقاول، والسالب دفعات مقدمة");
-    expect(html).not.toContain("المستحق له");
+    expect(html).not.toMatch(/(?<!الرصيد )المستحق له/);
   });
 });
 
@@ -105,16 +105,16 @@ describe("a cancelled voucher (piece 1)", () => {
     const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.filter((g) => g.id === "g1"), subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s1") };
     const text = plain(render(<SubcontractorsView data={data} />));
     expect(text).toContain("SP-2026-003");
-    expect(text).toMatch(/ملغى في .*مكرر، نفس حوالة SP-2026-001/);
+    expect(text).toMatch(/أُلغي في .*مكرر، نفس حوالة SP-\u2060?2026-\u2060?001/);
     expect(text).toMatch(/إجمالي المدفوع 1,800\.00/);
-    expect(text).toMatch(/الرصيد المستحق 2,400\.00/);
+    expect(text).toMatch(/الرصيد المستحق له \u200f?2,400\.00/);
   });
 
   it("only the owner gets the cancel button", () => {
     const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.filter((g) => g.id === "g1"), subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s1") };
     const actions = { cancelPayment: async () => ({ ok: true }) } as never;
-    expect(render(<SubcontractorsView data={data} actions={actions} />)).toContain('aria-label="إلغاء السند"');
-    expect(render(<SubcontractorsView data={{ ...data, canCancel: false }} actions={actions} />)).not.toContain('aria-label="إلغاء السند"');
+    expect(render(<SubcontractorsView data={data} actions={actions} />)).toContain('data-testid="voucher-more"');
+    expect(render(<SubcontractorsView data={{ ...data, canCancel: false }} actions={actions} />)).not.toContain('data-testid="voucher-more"');
   });
 
   it("his page says it too, without counting it", () => {
@@ -125,6 +125,22 @@ describe("a cancelled voucher (piece 1)", () => {
 
   it("the printed voucher is stamped «ملغى» with the reason", () => {
     const doc = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, number: "SP-2026-003", cancelled: { on: "2026-11-23", reason: "مكرر" } } };
-    expect(plain(render(<SubVoucherDocument org={{ name: "x", legal_name: null }} data={doc} />))).toMatch(/ملغى · ملغى في .* مكرر/);
+    expect(plain(render(<SubVoucherDocument org={{ name: "x", legal_name: null }} data={doc} />))).toMatch(/سند ملغى، لا يُعتدّ به · أُلغي في .*: مكرر/);
+  });
+});
+
+describe("his copy of a cancelled voucher (integration review)", () => {
+  const plain = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/[\u200e\u200f\u2060\u2066-\u2069]/g, "").replace(/\s+/g, " ");
+  it("stamped across, the day only — never the owner's reason — and no account lines", () => {
+    const doc = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, number: "SP-2026-003", earned_then: null, paid_before: null, cancelled: { on: "2026-11-23" } } };
+    const html = render(<SubVoucherDocument org={{ name: "x", legal_name: null }} data={doc} />);
+    expect(html).toContain('data-testid="voucher-void-mark"');
+    expect(plain(html)).toMatch(/سند ملغى، لا يُعتدّ به · أُلغي في 23 نوفمبر 2026/);
+    expect(html).not.toContain('data-testid="voucher-account"');
+  });
+
+  it("a stages agreement's voucher reads «الدفعات المستحقة حتى تاريخه»", () => {
+    const doc = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, earned_then: 3000, paid_before: 1000 }, agreement: { ...SAMPLE_SUB_VOUCHER.agreement, schedule: "stages" } };
+    expect(plain(render(<SubVoucherDocument org={{ name: "x", legal_name: null }} data={doc} />))).toContain("الدفعات المستحقة حتى تاريخه");
   });
 });

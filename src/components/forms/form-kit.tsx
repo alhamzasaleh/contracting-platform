@@ -95,11 +95,13 @@ export function FormDialog({
   wide,
   footerExtra,
   submitDisabled,
+  danger,
+  cancelLabel,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   pending?: boolean;
   onSubmit: (fd: FormData) => void;
   children: React.ReactNode;
@@ -108,6 +110,10 @@ export function FormDialog({
   footerExtra?: React.ReactNode;
   /** nothing to save yet (e.g. no choice made): the button says so instead of doing nothing */
   submitDisabled?: boolean;
+  /** an action that can't be undone (delete, cancel a voucher): the confirm button in the warning colour */
+  danger?: boolean;
+  /** the dismiss button's word when «إلغاء» would read like the action itself (Sara, Dec 2026: «رجوع») */
+  cancelLabel?: string;
 }) {
   const t = useTranslations("common");
   return (
@@ -129,9 +135,9 @@ export function FormDialog({
           <DialogFooter className="items-center">
             {footerExtra && <div className="me-auto">{footerExtra}</div>}
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-              {t("cancel")}
+              {cancelLabel ?? t("cancel")}
             </Button>
-            <Button type="submit" loading={pending} disabled={submitDisabled}>
+            <Button type="submit" variant={danger ? "danger" : "primary"} loading={pending} disabled={submitDisabled}>
               {submitLabel ?? t("save")}
             </Button>
           </DialogFooter>

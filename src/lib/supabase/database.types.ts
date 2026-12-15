@@ -997,6 +997,8 @@ export type QoyodJobRow = {
   route: "bank" | "cash" | null;
   /** petty cash routed "cash": the cash account it posts to; reconcile jobs: from / to (null = the bank) */
   cash_account_id: number | null; from_account_id: number | null; to_account_id: number | null;
+  /** when the worker first claimed it (it may reach Qoyod from then on) */
+  first_claimed_at: string | null;
 };
 
 export type BookingSettingsRow = {

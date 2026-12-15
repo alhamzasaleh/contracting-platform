@@ -95,7 +95,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z",
     work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, note: null })),
     payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof })),
-    voids: (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, amount, cancelled_at, reason }) => ({ number, paid_on, amount, cancelled_at, reason })),
+    voids: (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, amount, cancelled_at }) => ({ number, paid_on, amount, cancelled_at })),
   }],
   statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), subPays),
 };

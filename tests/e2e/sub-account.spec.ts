@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 /* Subcontractor account (owner, Nov 2026): totals over all projects, statement, vouchers, his own page. */
 test("subcontractors page: his account across projects, statement, voucher numbers, his page link", async ({ page }) => {
   await page.goto("/dev/preview/purchases/subcontractors");
-  await expect(page.getByText("حسابه في كل المشاريع (1)").first()).toBeVisible();
+  // one project: its own totals are his account (no second box repeating them — Sara, Dec 2026)
+  await expect(page.getByText(/حسابه في كل المشاريع/)).toHaveCount(0);
+  await expect(page.getByTestId("sub-agreement").first().getByText("الرصيد المستحق له")).toBeVisible();
   await expect(page.getByRole("link", { name: "كشف الحساب" }).first()).toHaveAttribute("href", "/dev/preview/print/subcontractors/SC-2026-001/statement");
   await expect(page.getByRole("link", { name: "SP-2026-001" })).toHaveAttribute("href", "/dev/preview/print/sub-payments/SP-2026-001");
   // the note typed with a work entry shows under it for the team (Dec 2026), never on his own page
@@ -17,7 +19,7 @@ test("statement: every entry by date with a running balance", async ({ page }) =
   await page.goto("/dev/preview/print/subcontractors/SC-2026-001/statement");
   const doc = page.getByTestId("sub-statement");
   await expect(doc.getByText("كشف حساب مقاول باطن")).toBeVisible();
-  await expect(doc.getByText("دفعة مصروفة")).toBeVisible();
+  await expect(doc.getByText(/دفعة مدفوعة/)).toBeVisible();
   // 1800 + 2400 earned − 1800 paid = 2400 due
   await expect(doc.getByText(/2,400\.00/).first()).toBeVisible();
 });
