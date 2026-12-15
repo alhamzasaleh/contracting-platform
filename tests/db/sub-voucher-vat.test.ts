@@ -542,3 +542,52 @@ describe("Munira, round 7", () => {
     expect(await taxOf(g)).toEqual([0, 150]);
   });
 });
+
+/**
+ * Munira, round 8: cancelling the voucher that held what is kept gives that reduction again to the vouchers
+ * that existed when it was made, as if the cancelled one had never been — the same result whichever
+ * duplicate is cancelled.
+ */
+describe("Munira, round 8", () => {
+  const taxOf = (g: string) =>
+    as({ userId: fin }, async (q) => (await q<{ vat: string }>("select vat from public.subcontractor_payments where agreement_id = $1 order by paid_on, created_at", [g])).rows.map((r) => Number(r.vat)));
+  const sheet = (g: string, m2: number) =>
+    as({ userId: owner }, async (q) => {
+      await q("select set_config('app.measure_sub', 'on', true)");
+      await q("update public.subcontractor_work set quantity_m2 = $2 where agreement_id = $1", [g, m2]);
+    });
+  const cancel = (id: string) => as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'مكرر بالخطأ')", [id]));
+  const beforeReg = async (name: string) => {
+    const s = await newSub(name, null, null);
+    const g = await newAgreement(s, "per_m2", 12, 300);
+    await work(g, 120, await day(-14));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    return g;
+  };
+  it("two vouchers recorded twice, a sheet, one cancelled: 0 whichever goes", async () => {
+    for (const which of [0, 1]) {
+      const g = await beforeReg("مكرر " + which);
+      const ids = [await payId(g, 1440, await day(-3)), await payId(g, 1440, await day(-3))];
+      await sheet(g, 100);
+      await cancel(ids[which]);
+      expect(await taxOf(g)).toEqual([0]);
+    }
+  });
+  it("1,440 then 1,300, a sheet, the first cancelled: 0, not 13.04", async () => {
+    const g = await beforeReg("سندان مختلفان");
+    const a = await payId(g, 1440, await day(-5));
+    await pay(g, 1300, await day(-3));
+    await sheet(g, 100);
+    await cancel(a);
+    expect(await taxOf(g)).toEqual([0]);
+  });
+  it("a true advance recorded before the sheet keeps its 150 when the voucher that paid for the work is cancelled and recorded again", async () => {
+    const g = await beforeReg("دفعة مقدمة قبل الكشف");
+    const a = await payId(g, 1440, await day(-5));
+    await pay(g, 1150, await day(-2));
+    await sheet(g, 100);
+    await cancel(a);
+    await pay(g, 1200, await day(-5));
+    expect(await taxOf(g)).toEqual([0, 150]);
+  });
+});

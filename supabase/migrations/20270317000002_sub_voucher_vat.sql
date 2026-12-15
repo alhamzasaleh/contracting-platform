@@ -39,7 +39,15 @@ create table private.sub_vat_kept (
   payment_id uuid not null references public.subcontractor_payments(id) on delete cascade,
   work_date date not null,
   amount numeric(14, 2) not null check (amount > 0),
-  created_at timestamptz not null default clock_timestamp()
+  created_at timestamptz not null default clock_timestamp(),
+  -- the reduction it came from (Munira, round 8): cancelling the voucher that holds it gives it again to the
+  -- vouchers there at that moment, as if the cancelled one had never been
+  event_id uuid not null,
+  line_id uuid not null,
+  line_created timestamptz not null,
+  line_old numeric(14, 2) not null,
+  line_cut numeric(14, 2) not null,
+  is_real boolean not null
 );
 create index sub_vat_kept_agreement on private.sub_vat_kept (agreement_id);
 create index sub_vat_kept_payment on private.sub_vat_kept (payment_id);
@@ -79,7 +87,8 @@ revoke all on function private.sub_vat_kept_now(uuid) from public;
 -- statement's order, each covering his work dated up to its day — get a record for what they paid of it.
 -- p_real (a measurement sheet): every such voucher; else only vouchers recorded after the line was.
 create or replace function private.sub_vat_keep(p_agreement uuid, p_line uuid, p_date date, p_created timestamptz,
-                                              p_old numeric, p_cut numeric, p_real boolean)
+                                              p_old numeric, p_cut numeric, p_real boolean,
+                                              p_event uuid default null, p_made timestamptz default null, p_skip uuid default null)
 returns void
 language plpgsql
 security definer
@@ -92,12 +101,16 @@ declare
   v_from numeric;
   v_to numeric;
   v_part numeric;
+  v_event uuid := coalesce(p_event, gen_random_uuid());
+  v_made timestamptz := coalesce(p_made, clock_timestamp());
 begin
   if coalesce(p_cut, 0) <= 0 then
     return;
   end if;
+  -- the vouchers there when the reduction was made (less the one being cancelled), in the statement's order
   for p in select x.id, x.amount, x.paid_on, x.created_at from public.subcontractor_payments x
-           where x.agreement_id = p_agreement order by x.paid_on, x.created_at, x.id
+           where x.agreement_id = p_agreement and x.created_at <= v_made and x.id is distinct from p_skip
+           order by x.paid_on, x.created_at, x.id
   loop
     if p.paid_on >= p_date and (p_real or p.created_at > p_created) then
       -- where the line stood among his work dated up to this voucher's day (the line at its old amount)
@@ -108,14 +121,57 @@ begin
       v_to := least(v_paid + p.amount, v_start + p_old);
       v_part := round(greatest(0, v_to - v_from), 2);
       if v_part > 0 then
-        insert into private.sub_vat_kept (agreement_id, payment_id, work_date, amount) values (p_agreement, p.id, p_date, v_part);
+        insert into private.sub_vat_kept (agreement_id, payment_id, work_date, amount, created_at, event_id, line_id, line_created, line_old, line_cut, is_real)
+        values (p_agreement, p.id, p_date, v_part, v_made, v_event, p_line, p_created, p_old, p_cut, p_real);
       end if;
     end if;
     v_paid := v_paid + p.amount;
   end loop;
 end;
 $$;
-revoke all on function private.sub_vat_keep(uuid, uuid, date, timestamptz, numeric, numeric, boolean) from public;
+revoke all on function private.sub_vat_keep(uuid, uuid, date, timestamptz, numeric, numeric, boolean, uuid, timestamptz, uuid) from public;
+
+-- A voucher holding what is kept is cancelled: each reduction it held is given again to the vouchers there
+-- when it was made, without it — never more than was left of it (work added since may have used part)
+create or replace function private.sub_vat_kept_on_cancel()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  e record;
+  v_left numeric;
+  v_over numeric;
+  k record;
+begin
+  for e in select distinct on (x.event_id) x.event_id, x.agreement_id, x.line_id, x.work_date, x.line_created,
+                  x.line_old, x.line_cut, x.is_real, x.created_at
+           from private.sub_vat_kept x where x.payment_id = old.id order by x.event_id
+  loop
+    select coalesce(sum(x.amount), 0) into v_left from private.sub_vat_kept x where x.event_id = e.event_id;
+    delete from private.sub_vat_kept where event_id = e.event_id;
+    perform private.sub_vat_keep(e.agreement_id, e.line_id, e.work_date, e.line_created, e.line_old, e.line_cut, e.is_real,
+                                 e.event_id, e.created_at, old.id);
+    v_over := coalesce((select sum(x.amount) from private.sub_vat_kept x where x.event_id = e.event_id), 0) - v_left;
+    for k in select x.id, x.amount from private.sub_vat_kept x where x.event_id = e.event_id
+             order by x.amount, x.id
+    loop
+      exit when v_over <= 0;
+      if k.amount <= v_over then
+        delete from private.sub_vat_kept where id = k.id;
+        v_over := v_over - k.amount;
+      else
+        update private.sub_vat_kept set amount = k.amount - v_over where id = k.id;
+        v_over := 0;
+      end if;
+    end loop;
+  end loop;
+  return old;
+end;
+$$;
+create trigger subcontractor_payments_kept_on_cancel before delete on public.subcontractor_payments
+  for each row execute function private.sub_vat_kept_on_cancel();
 
 -- Work added uses what is kept first (the newest records first)
 create or replace function private.sub_vat_use(p_agreement uuid, p_added numeric)
