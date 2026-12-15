@@ -23,19 +23,24 @@ begin
   end if;
   -- the agreement row is already locked by subcontractor_payments_cap (fires first: names in order)
   perform 1 from public.subcontractor_agreements where id = new.agreement_id for update;
-  new.earned_then := (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = new.agreement_id);
-  new.paid_before := (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p where p.agreement_id = new.agreement_id);
+  -- «حتى تاريخه» = the voucher's own date (owner, 15 Dec 2026): work dated up to its day, vouchers
+  -- dated before it (same day: those entered before it). A voucher dated back never counts what came after.
+  new.earned_then := (select coalesce(sum(w.amount), 0) from public.subcontractor_work w
+                      where w.agreement_id = new.agreement_id and w.work_date <= new.paid_on);
+  new.paid_before := (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p
+                      where p.agreement_id = new.agreement_id and p.paid_on <= new.paid_on);
   return new;
 end;
 $$;
 revoke all on function private.sub_payment_snapshot() from public;
 grant execute on function private.sub_payment_snapshot() to authenticated, service_role;
 
--- vouchers recorded before: as their account stood when each was entered
+-- vouchers recorded before: by their own date, as far as was entered when each was recorded
 update public.subcontractor_payments p set
-  earned_then = (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = p.agreement_id and w.created_at <= p.created_at),
+  earned_then = (select coalesce(sum(w.amount), 0) from public.subcontractor_work w
+                 where w.agreement_id = p.agreement_id and w.work_date <= p.paid_on and w.created_at <= p.created_at),
   paid_before = (select coalesce(sum(q.amount), 0) from public.subcontractor_payments q
-                 where q.agreement_id = p.agreement_id and (q.created_at, q.id) < (p.created_at, p.id))
+                 where q.agreement_id = p.agreement_id and q.paid_on <= p.paid_on and (q.created_at, q.id) < (p.created_at, p.id))
 where p.earned_then is null;
 
 create trigger subcontractor_payments_snapshot before insert or update of earned_then, paid_before on public.subcontractor_payments

@@ -108,7 +108,9 @@ begin
   -- the vouchers recorded after it no longer count it as paid before them (Munira)
   perform set_config('app.sub_void', 'on', true);
   update public.subcontractor_payments x set paid_before = greatest(x.paid_before - p.amount, 0)
-  where x.agreement_id = p.agreement_id and x.paid_before is not null and (x.created_at, x.id) > (p.created_at, p.id);
+  -- the vouchers that counted it: dated after it, or on its day and entered after it (the voucher's date rule)
+  where x.agreement_id = p.agreement_id and x.paid_before is not null
+    and (x.paid_on > p.paid_on or (x.paid_on = p.paid_on and x.created_at > p.created_at));
   perform set_config('app.sub_void', 'off', true);
   return p.number;
 end;

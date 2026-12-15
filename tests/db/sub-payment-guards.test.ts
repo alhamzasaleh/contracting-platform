@@ -92,3 +92,27 @@ describe("the voucher says where his account on the project stood", () => {
     expect(v.map((x) => Number(x.earned_then))).toEqual([4350]);
   });
 });
+
+describe("«حتى تاريخه» is the voucher's own date (owner, 15 Dec 2026, answer 6)", () => {
+  it("a voucher dated back counts the work dated up to its day and the vouchers dated before it — not what was entered since", async () => {
+    // work of ten days ago: 20 m² × 15 = 300; everything else on this agreement is dated today
+    await as({ userId: owner }, async (q) =>
+      q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,$3,20,0)", [org, agreement, await riyadhDay(-10)]));
+    const r = await as({ userId: fin }, async (q) =>
+      (await q<{ earned_then: string; paid_before: string }>(
+        "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,$3,70,'cash') returning earned_then, paid_before",
+        [org, agreement, await riyadhDay(-5)],
+      )).rows[0]);
+    expect(Number(r.earned_then)).toBe(300);
+    expect(Number(r.paid_before)).toBe(0);
+  });
+
+  it("two vouchers on one day: the one entered first is «before» the other", async () => {
+    const day = await riyadhDay(-3);
+    await as({ userId: fin }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,$3,30,'cash')", [org, agreement, day]));
+    const r = await as({ userId: fin }, async (q) =>
+      (await q<{ paid_before: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,$3,40,'cash') returning paid_before", [org, agreement, day])).rows[0]);
+    // the voucher of five days ago (70) and the first of this day (30)
+    expect(Number(r.paid_before)).toBe(100);
+  });
+});
