@@ -59,7 +59,7 @@ export type SubAgreementView = {
   payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean;
     /** his VAT within it (database, piece 2b) and his tax invoice number */ vat?: number; invoice_number?: string | null;
     /** the VAT on his invoice (Saleh, «أ»): the voucher carries it; review = the estimate moved since («راجع فاتورته») */
-    invoice_vat?: number | null; invoice_review?: boolean;
+    invoice_vat?: number | null; invoice_review?: boolean; invoice_vat_now?: number | null;
     /** (owner) it may already be in Qoyod: it can't be cancelled here yet */ inQoyod?: boolean }[];
   /** vouchers the owner cancelled: kept with their number and reason, counted nowhere */
   voids?: SubVoid[];
@@ -99,7 +99,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
-    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
+    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
     projects(supabase, orgId, can(session, "quotes.view")),
     // the addenda an agreement must be reviewed for (chained onto the agreements)
     agreementsP.then(({ data }) => {
@@ -143,7 +143,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-      payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)) })),
+      payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
     })),

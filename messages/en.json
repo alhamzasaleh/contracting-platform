@@ -1121,7 +1121,9 @@
     "vatChoiceNeeded": "Choose whether the agreement's price includes his VAT",
     "subInvoiceSet": "The voucher has reached Qoyod; his invoice number can't change.",
     "subVatInQoyod": "Can't change: a voucher of his already in Qoyod would change its VAT, and correcting vouchers already sent to Qoyod isn't built yet.",
-    "subInvoiceVat": "More VAT than the voucher's amount can hold"
+    "subInvoiceVat": "More VAT than this voucher can carry",
+    "subInvoiceVatMax": "More than {max}, the most VAT in {amount}",
+    "subInvoiceVatNone": "It can carry no VAT: enter his VAT number and registration date from his certificate first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3383,9 +3385,16 @@
     "payVatBeforeReg": "No VAT: before his registration",
     "removeInvoiceSure": "Confirm removing {number}",
     "invoiceVat": "VAT on his invoice",
-    "invoiceVatHint": "As printed on his invoice",
-    "invoiceReview": "Check his invoice: the work behind this payment changed after it was recorded",
-    "invoiceReviewOpen": "Review the invoice"
+    "invoiceVatHint": "Our estimate {vat}; match it with his invoice",
+    "invoiceReview": "The VAT of the work this payment covers changed after his invoice",
+    "invoiceReviewOpen": "Review the VAT",
+    "invoiceVatEmpty": "Enter the VAT on his invoice (0 if none)",
+    "invoiceReviewTitle": "Review his invoice",
+    "invoiceCompare": "VAT on his invoice {invoice} · VAT of its work now {now}",
+    "invoiceReviewHow": "If they differ, ask him for a credit or debit note; otherwise keep it as it is",
+    "invoiceKeep": "Keep it as it is",
+    "invoiceDialog": "His tax invoice",
+    "payVatInvoice": "Of which VAT on his invoice {vat}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4753,7 +4762,8 @@
     "companyCr": "Unified number",
     "companyVat": "VAT number",
     "langSwitch": "العربية",
-    "langSwitchHint": "حوّل الموقع للعربية"
+    "langSwitchHint": "حوّل الموقع للعربية",
+    "dashboard": "Dashboard"
   },
   "requests": {
     "title": "Website requests",

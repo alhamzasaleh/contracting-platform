@@ -234,14 +234,14 @@ describe("Munira, round 2", () => {
     const flagged = await as({ userId: fin }, async (q) => (await q<{ invoice_review: boolean }>("select invoice_review from public.subcontractor_payments where invoice_number = 'F-9' and agreement_id = $1", [g])).rows[0].invoice_review);
     expect(flagged).toBe(true);
   });
-  it("correcting his estimated date keeps the VAT on his invoice and flags it (no Qoyod)", async () => {
+  it("his estimated date corrected to after an invoiced voucher: it may carry no VAT then — 0 and flagged (Munira, round 11)", async () => {
     const s = await newSub("مقدّر عليه فاتورة", VAT, await day(-30));
     await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
     const g = await newAgreement(s, "lump", 1150, null, true);
     await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,100,0)", [org, g, await day(-10)]));
     await as({ userId: fin }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,$3,1150,'transfer','F-1')", [org, g, await day(-9)]));
     await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-5)]));
-    expect(await vatOf(g)).toEqual([150]);
+    expect(await vatOf(g)).toEqual([0]);
     const flagged = await as({ userId: fin }, async (q) => (await q<{ invoice_review: boolean }>("select invoice_review from public.subcontractor_payments where agreement_id = $1", [g])).rows[0].invoice_review);
     expect(flagged).toBe(true);
   });
@@ -399,5 +399,84 @@ describe("his invoice's VAT (Saleh, option «أ»)", () => {
     expect((await rows(one)).map((r) => r.vat)).toEqual([0, 187.83]);
     expect((await rows(two)).map((r) => r.vat)).toEqual([0, 187.83]);
   });
+  it("no VAT on his invoice when he has no VAT number, or before his registration day (Munira, round 11)", async () => {
+    const s0 = await newSub("بدون رقم ضريبي", null, null);
+    const g0 = await newAgreement(s0, "lump", 1150, null, true);
+    await expectDenied(as({ userId: fin }, async (q) => q(
+      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number, invoice_vat) values ($1,$2,$3,1150,'transfer','F-1',150)", [org, g0, await day(-2)])), /invalid invoice vat/);
+    const a0 = await payId(g0, 1150, await day(-2));
+    await expectDenied(setInvoice(a0, "F-2", 150), /invalid invoice vat/);
+    await setInvoice(a0, "F-2", 0);
+    expect(await rows(g0)).toEqual([{ vat: 0, taxable: 0, invoice: 0, review: false }]);
+    // registered from −5: a voucher of −9 may carry none; one of −2 may
+    const s1 = await newSub("قبل التسجيل", VAT, await day(-5));
+    const g1 = await newAgreement(s1, "lump", 2300, null, true);
+    const early = await payId(g1, 1150, await day(-9));
+    await expectDenied(setInvoice(early, "F-3", 150), /invalid invoice vat/);
+    const late = await payId(g1, 1150, await day(-2));
+    await setInvoice(late, "F-4", 150);
+    expect((await rows(g1)).map((r) => r.vat)).toEqual([0, 150]);
+  });
+  it("his invoice above what it may carry stays flagged: saving it again as it is is refused", async () => {
+    const s = await newSub("مراجعة إجبارية", VAT, await day(-30));
+    await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
+    const g = await newAgreement(s, "lump", 1150, null, true);
+    const a = await payId(g, 1150, await day(-9));
+    await setInvoice(a, "F-5", 150);
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-5)]));
+    expect(await rows(g)).toEqual([{ vat: 0, taxable: 0, invoice: 150, review: true }]);
+    await expectDenied(setInvoice(a, "F-5", 150), /invalid invoice vat/);
+    await setInvoice(a, "F-5", 0);
+    expect(await rows(g)).toEqual([{ vat: 0, taxable: 0, invoice: 0, review: false }]);
+  });
+  it("in Qoyod a voucher with his invoice is judged by its invoice: a date correction that changes nothing passes (Munira, round 11)", async () => {
+    const s = await newSub("فاتورة في قيود", VAT, await day(-30));
+    await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
+    const g = await newAgreement(s, "lump", 1150, null, true);
+    await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,100,0)", [org, g, await day(-10)]));
+    const a = await payId(g, 1150, await day(-9));
+    await setInvoice(a, "F-6", 140);
+    await asAdmin((q) => q("insert into public.qoyod_sync_jobs (organization_id, kind, entity_type, entity_id, ref, status, first_claimed_at) values ($1,'bill','subcontractor_payment',$2,$3,'done',now())", [org, a, "sb:" + a]));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-25)]));
+    expect((await rows(g))[0]).toMatchObject({ vat: 140, invoice: 140 });
+    // a correction that would make it carry none is refused
+    await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
+    await expectDenied(as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-5)])), /vat change in qoyod/);
+  });
+  it("the recount now is kept for the review, and the flag clears if the work comes back to it", async () => {
+    const g = await beforeReg("رجوع الأعمال");
+    const a = await payId(g, 1440, await day(-2));
+    await setInvoice(a, "F-7", 0);
+    const now = () => as({ userId: fin }, async (q) => (await q<{ n: string | null; r: boolean }>("select invoice_vat_now as n, invoice_review as r from public.subcontractor_payments where id = $1", [a])).rows[0]);
+    expect(await now()).toEqual({ n: "0.00", r: false });
+    await sheet(g, 100);
+    expect(await now()).toEqual({ n: "31.30", r: true });
+    await sheet(g, 120);
+    expect(await now()).toEqual({ n: "0.00", r: false });
+  });
 });
 
+
+describe("Qoyod waits for his invoice (Abdulaziz on Munira's round 11)", () => {
+  it("a voucher without his invoice isn't sent until the end of the month after it; then with none of it addable here", async () => {
+    await asAdmin((q) => q("insert into public.qoyod_settings (organization_id, enabled, invoice_status) values ($1, true, 'Approved') on conflict (organization_id) do update set enabled = true, invoice_status = 'Approved'", [org]));
+    try {
+      const s = await newSub("ينتظر فاتورته", VAT, await day(-120));
+      const g = await newAgreement(s, "lump", 5000, null, true);
+      const waiting = await payId(g, 1150, await day(-1));
+      const invoiced = await payId(g, 1150, await day(-1));
+      await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-10', 150)", [invoiced]));
+      const old = await payId(g, 1150, await day(-70));
+      const claimed = await as("service_role", async (q) => (await q<{ entity_id: string; kind: string }>("select entity_id, kind from public.qoyod_claim_jobs(50)")).rows);
+      const of = (id: string) => claimed.filter((c) => c.entity_id === id).map((c) => c.kind).sort();
+      expect(of(waiting)).toEqual([]);
+      expect(of(invoiced)).toEqual(["bill", "bill_payment"]);
+      expect(of(old)).toEqual(["bill", "bill_payment"]);
+      // the waiting one can still take his invoice; the one sent without it can't
+      await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-11', 150)", [waiting]));
+      await expectDenied(as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-12', 150)", [old])), /vat change in qoyod/);
+    } finally {
+      await asAdmin((q) => q("update public.qoyod_settings set enabled = false where organization_id = $1", [org]));
+    }
+  });
+});

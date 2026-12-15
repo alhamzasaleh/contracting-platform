@@ -1121,7 +1121,9 @@
     "vatChoiceNeeded": "اختر هل سعر الاتفاقية شامل ضريبته أو قبلها",
     "subInvoiceSet": "السند وصل قيود، فرقم فاتورته ما يتغيّر.",
     "subVatInQoyod": "ما يتغيّر: فيه سند لهذا المقاول وصل قيود وتتغيّر ضريبته بهذا التعديل، وتصحيح السندات المرسلة لقيود ما انبنى بعد.",
-    "subInvoiceVat": "أكثر من الضريبة اللي يحملها مبلغ السند"
+    "subInvoiceVat": "أكثر من الضريبة اللي يحملها هذا السند",
+    "subInvoiceVatMax": "أكثر من {max}، أقصى ضريبة في مبلغ {amount}",
+    "subInvoiceVatNone": "ما يحمل ضريبة: سجّل رقمه الضريبي وتاريخ تسجيله من شهادته أولاً"
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3383,9 +3385,16 @@
     "payVatBeforeReg": "بدون ضريبة: قبل تسجيله",
     "removeInvoiceSure": "تأكيد إزالة {number}",
     "invoiceVat": "ضريبة فاتورته",
-    "invoiceVatHint": "كما هي مكتوبة في فاتورته",
-    "invoiceReview": "راجع فاتورته: تغيّرت أعمال هذي الدفعة بعد تسجيلها",
-    "invoiceReviewOpen": "مراجعة الفاتورة"
+    "invoiceVatHint": "تقديرنا {vat}، طابقه مع فاتورته",
+    "invoiceReview": "تغيّرت ضريبة الأعمال اللي تغطيها هذي الدفعة بعد فاتورته",
+    "invoiceReviewOpen": "راجع الضريبة",
+    "invoiceVatEmpty": "اكتب ضريبة فاتورته (0 إذا ما فيها ضريبة)",
+    "invoiceReviewTitle": "مراجعة فاتورته",
+    "invoiceCompare": "ضريبة فاتورته {invoice} · ضريبة أعمالها الحين {now}",
+    "invoiceReviewHow": "إذا تختلف اطلب منه إشعاراً دائناً أو مديناً، وإلا اعتمدها كما هي",
+    "invoiceKeep": "اعتمدها كما هي",
+    "invoiceDialog": "فاتورته الضريبية",
+    "payVatInvoice": "منها ضريبة فاتورته {vat}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4753,7 +4762,8 @@
     "companyCr": "الرقم الموحد",
     "companyVat": "الرقم الضريبي",
     "langSwitch": "English",
-    "langSwitchHint": "Switch the site to English"
+    "langSwitchHint": "Switch the site to English",
+    "dashboard": "لوحة التحكم"
   },
   "requests": {
     "title": "طلبات الموقع",

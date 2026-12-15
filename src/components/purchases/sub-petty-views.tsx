@@ -28,7 +28,7 @@ import { shrinkImage } from "@/lib/client/image";
 import type { PettyCashData, SubAgreementView, SubcontractorsData } from "@/lib/data/subcontractors";
 import type { ServiceKind } from "@/lib/pricing";
 import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
-import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, subSummary, valueUnder, voucherVat, invoiceText, invoiceTwin, workAmount, workRemaining } from "@/lib/subcontractors";
+import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, subSummary, valueUnder, voucherVat, invoiceText, invoiceTwin, invoiceVatCap, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { glueAmounts } from "@/lib/format";
@@ -557,15 +557,15 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   </span>
                                 )}
                                 {e.type === "pay" && e.invoice_review && (
-                                  <span className="flex flex-wrap items-center gap-x-2" data-testid="pay-invoice-review">
+                                  <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="pay-invoice-review">
                                     <span className="font-semibold text-warning">{t("invoiceReview")}</span>
-                                    {data.canPay && actions?.setInvoice && !e.inQoyod && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} label={t("invoiceReviewOpen")} />}
+                                    {data.canPay && actions?.setInvoice && !e.inQoyod && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} cap={invoiceVatCap(g.vat, e.paid_on, e.amount)} review />}
                                   </span>
                                 )}
                                 {e.type === "pay" && (e.vat ?? 0) > 0 && !e.invoice_number && (
-                                  <span className="flex flex-wrap items-center gap-x-2" data-testid="pay-no-invoice">
+                                  <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="pay-no-invoice">
                                     <span className="font-semibold text-warning">{t("payNoInvoice")}</span>
-                                    {data.canPay && actions?.setInvoice && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} />}
+                                    {data.canPay && actions?.setInvoice && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} cap={invoiceVatCap(g.vat, e.paid_on, e.amount)} />}
                                   </span>
                                 )}
 
@@ -648,7 +648,7 @@ function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgree
   return (
     <>
       <CancelVoucher entry={entry} g={g} cancel={cancel} onEditInvoice={setInvoice ? () => setEdit(true) : undefined} />
-      {setInvoice && <AddInvoice pay={entry} others={others} save={setInvoice} open={edit} onClose={() => setEdit(false)} />}
+      {setInvoice && <AddInvoice pay={entry} others={others} save={setInvoice} cap={invoiceVatCap(g.vat, entry.paid_on, entry.amount)} open={edit} onClose={() => setEdit(false)} />}
     </>
   );
 }
@@ -1119,7 +1119,7 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
 }
 
 /** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — corrected until the voucher reaches Qoyod (Sara). */
-function AddInvoice({ pay, others, save, open: openAt, onClose, label }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the button's own words («راجع فاتورته») */ label?: string }) {
+function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatCap`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const [own, setOwn] = React.useState(false);
@@ -1128,8 +1128,13 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, label }: { pay: 
   const setOpen = (v: boolean) => (controlled ? !v && onClose?.() : setOwn(v));
   const [value, setValue] = React.useState(pay.invoice_number ?? "");
   // the VAT printed on his invoice (Saleh, «أ»): filled with what the voucher carries, corrected here
-  const [vat, setVat] = React.useState(String(pay.invoice_vat ?? pay.vat ?? 0));
+  // what our recount gives (the estimate to match against his invoice)
+  const estimate = pay.invoice_vat_now ?? pay.vat ?? 0;
+  const [vat, setVat] = React.useState((pay.invoice_vat ?? Math.min(estimate, cap)).toFixed(2));
   const vatChanged = Math.abs(num(vat) - (pay.invoice_vat ?? pay.vat ?? 0)) >= 0.005;
+  const vatEmpty = vat.trim() === "";
+  const vatOver = !vatEmpty && num(vat) > cap + 0.005;
+  const te = useTranslations("errors");
   const [confirmRemove, setConfirmRemove] = React.useState(false);
   const { run, pending } = useActionRunner();
   const shown = invoiceText(value);
@@ -1138,24 +1143,28 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, label }: { pay: 
     <>
       {!controlled && (
         <button type="button" className="inline-flex items-center text-[13px] font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11" onClick={() => setOpen(true)} data-testid="add-invoice">
-          {label ?? t("addInvoice")}
+          {review ? t("invoiceReviewOpen") : t("addInvoice")}
         </button>
       )}
       {open && (
         <FormDialog
           open
           onOpenChange={(v) => !v && setOpen(false)}
-          title={pay.invoice_number ? t("editInvoice") : t("addInvoice")}
-          description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{(pay.vat ?? 0) > 0 ? <> · {t("payVat", { vat: fmt.money(pay.vat!) })}</> : null}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
+          title={review ? t("invoiceReviewTitle") : pay.invoice_number ? t("editInvoice") : t("invoiceDialog")}
+          description={review
+            ? <>{ltr(pay.number)} · {fmt.money(pay.amount)}<br /><span data-testid="invoice-compare">{t("invoiceCompare", { invoice: fmt.money(pay.invoice_vat ?? 0), now: fmt.money(estimate) })}</span><br />{t("invoiceReviewHow")}</>
+            : <>{ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
+          submitLabel={review && !vatChanged && shown === (pay.invoice_number ?? "") ? t("invoiceKeep") : undefined}
           pending={pending}
           // saving it again as it is clears «راجع فاتورته» (the accountant looked at it)
-          submitDisabled={!shown || !(num(vat) >= 0) || (shown === (pay.invoice_number ?? "") && !vatChanged && !pay.invoice_review)}
+          submitDisabled={!shown || vatEmpty || vatOver || !(num(vat) >= 0) || (shown === (pay.invoice_number ?? "") && !vatChanged && !pay.invoice_review)}
           onSubmit={() => run(() => save({ id: pay.id, number: shown, vat: num(vat) }), { onSuccess: () => setOpen(false) })}
         >
           <Field id={`inv-${pay.id}`} label={t("invoiceNumber")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
             <Input value={value} maxLength={40} dir="ltr" onChange={(e) => setValue(e.target.value)} data-testid="add-invoice-input" />
           </Field>
-          <Field id={`inv-vat-${pay.id}`} label={t("invoiceVat")} hint={t("invoiceVatHint")}>
+          <Field id={`inv-vat-${pay.id}`} label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(Math.min(estimate, cap)) })}
+            error={vatEmpty ? t("invoiceVatEmpty") : vatOver ? (cap > 0 ? te("subInvoiceVatMax", { max: fmt.money(cap), amount: fmt.money(pay.amount) }) : te("subInvoiceVatNone")) : undefined}>
             <NumberInput value={vat} onChange={(e) => setVat(e.target.value)} data-testid="add-invoice-vat" />
           </Field>
           {/* written on the wrong voucher: removed the same way it is corrected (Sara, round 3) */}
@@ -1220,8 +1229,9 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
   const vatNow = registered ? voucherVat(g, num(amount), date) : 0;
   const invoiceDup = askInvoice ? invoiceTwin(allPayments ?? g.payments, invoice) : undefined;
   const invoiceVat = invoiceNumber ? (invVat === null ? vatNow : num(invVat)) : null;
-  const vatCap = g.vat?.rate ? Math.round((num(amount) * g.vat.rate * 100) / (100 + g.vat.rate)) / 100 : 0;
-  const invoiceVatOver = invoiceVat != null && invoiceVat > vatCap + 0.005;
+  const vatCap = invoiceVatCap(g.vat, date, num(amount));
+  const invoiceVatEmpty = !!invoiceNumber && invVat !== null && invVat.trim() === "";
+  const invoiceVatOver = invoiceVat != null && !invoiceVatEmpty && invoiceVat > vatCap + 0.005;
   const send = async () => {
     if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null, invoice_number: invoiceNumber, invoice_vat: invoiceVat });
     const body = await proofBody(file!);
@@ -1244,14 +1254,14 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
       title={t("addPayment")}
       description={<>{who}<br />{sum.overpaid ? t("listAhead", { amount: fmt.money(sum.paid - sum.earned) }) : t("dueNow", { amount: fmt.money(sum.due) })}</>}
       pending={pending}
-      submitDisabled={!date || future || !(num(amount) > 0) || invoiceVatOver}
+      submitDisabled={!date || future || !(num(amount) > 0) || invoiceVatOver || invoiceVatEmpty}
       onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
     >
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id="py-d" label={t("date")} error={future ? te("futureDate") : undefined}>
           <Input type="date" value={date} max={todayNow} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field id="py-a" label={t("amount")} hint={num(amount) > 0 ? (registered ? (vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatZero")) : beforeReg ? t("payVatBeforeReg") : undefined) : undefined}>
+        <Field id="py-a" label={t("amount")} hint={num(amount) > 0 ? (registered ? (invoiceVat != null && !invoiceVatEmpty ? t("payVatInvoice", { vat: fmt.money(invoiceVat) }) : vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatZero")) : beforeReg ? t("payVatBeforeReg") : undefined) : undefined}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount" />
         </Field>
       </div>
@@ -1276,7 +1286,8 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
         </Field>
       )}
       {invoiceNumber && (
-        <Field id="py-inv-vat" label={t("invoiceVat")} hint={t("invoiceVatHint")} error={invoiceVatOver ? te("subInvoiceVat") : undefined}>
+        <Field id="py-inv-vat" label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(vatNow) })}
+          error={invoiceVatEmpty ? t("invoiceVatEmpty") : invoiceVatOver ? (vatCap > 0 ? te("subInvoiceVatMax", { max: fmt.money(vatCap), amount: fmt.money(num(amount)) }) : te("subInvoiceVatNone")) : undefined}>
           <NumberInput value={invVat ?? vatNow.toFixed(2)} onChange={(e) => setInvVat(e.target.value)} data-testid="pay-invoice-vat" />
         </Field>
       )}

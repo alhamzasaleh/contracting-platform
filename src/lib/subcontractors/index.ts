@@ -11,6 +11,13 @@ const pg2 = (x: number) => Math.sign(x) * Math.round(Number((Math.abs(x) * 100).
  * includes it, and the day his registration took effect (null = not registered).
  */
 export type AgreementVat = { rate: number; inclusive: boolean; since: string | null };
+
+/** The most VAT his invoice may carry on a voucher — the database's `private.sub_invoice_vat_cap`:
+ *  none unless he is registered on its day, else what its amount holds at the rate (Munira, round 11). */
+export function invoiceVatCap(vat: AgreementVat | undefined, day: string, amount: number): number {
+  if (!vat || !vat.since || vat.since > day || vat.rate <= 0 || !(amount > 0)) return 0;
+  return pg2((amount * vat.rate) / (100 + vat.rate));
+}
 export type Agreement = { basis: "lump" | "per_m2"; rate: number; quantity_m2: number | null; vat?: AgreementVat };
 type WorkLine = { quantity_m2: number | null; percent: number | null; amount: number };
 

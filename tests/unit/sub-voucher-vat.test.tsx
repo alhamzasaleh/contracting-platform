@@ -68,8 +68,8 @@ describe("the payment line on his card", () => {
     const sub = SAMPLE_SUB_LIST.subs.find((x) => x.number === "SC-2026-003")!;
     const html = plain(render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) }} actions={{ setInvoice: async () => ({ ok: true as const }) } as never} />));
     expect(html).toContain('data-testid="pay-invoice-review"');
-    expect(html).toContain("راجع فاتورته");
-    expect(html).toContain("مراجعة الفاتورة");
+    expect(html).toContain("تغيّرت ضريبة الأعمال اللي تغطيها هذي الدفعة بعد فاتورته");
+    expect(html).toContain("راجع الضريبة");
   });
   it("no review flag where nothing changed", () => {
     expect(page("SC-2026-005")).not.toContain('data-testid="pay-invoice-review"');

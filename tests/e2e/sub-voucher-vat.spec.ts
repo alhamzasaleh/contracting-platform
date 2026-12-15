@@ -115,20 +115,33 @@ test("his invoice's VAT: filled with the estimate once his number is typed, corr
   const vat = dialog.getByTestId("pay-invoice-vat");
   await expect(vat).toBeVisible();
   await expect(vat).not.toHaveValue("");
-  // more than 1150 can hold at 15 % (150.00): refused before sending
+  // the amount's line names his invoice's VAT, not a second estimate (Sara)
+  await vat.fill("120");
+  await expect(dialog).toContainText(/منها ضريبة فاتورته \u200f?120\.00/);
+  // empty is never taken as 0 (Sara)
+  await vat.fill("");
+  await expect(dialog).toContainText("اكتب ضريبة فاتورته (0 إذا ما فيها ضريبة)");
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
+  // more than 1150 can hold at 15 % (150.00): refused before sending, with the figure
   await vat.fill("150.01");
-  await expect(dialog).toContainText("أكثر من الضريبة اللي يحملها مبلغ السند");
+  await expect(dialog).toContainText(/أكثر من \u200f?150\.00/);
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
   await vat.fill("120");
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
 });
 
-test("work changed after his invoice: «راجع فاتورته», saving it as it is clears it", async ({ page }) => {
+test("work changed after his invoice: the review compares his invoice with its work now; keep it as it is, capped like the payment (Sara)", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-003");
   const flag = page.getByTestId("pay-invoice-review");
-  await expect(flag).toContainText("راجع فاتورته");
+  await expect(flag).toContainText("تغيّرت ضريبة الأعمال");
   await flag.getByTestId("add-invoice").click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading")).toContainText("مراجعة فاتورته");
+  await expect(dialog.getByTestId("invoice-compare")).toContainText(/361\.96.*320\.87/);
   await expect(dialog.getByTestId("add-invoice-vat")).toHaveValue(/361\.96/);
-  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "اعتمدها كما هي" })).toBeEnabled();
+  // 2,775 holds at most 361.96
+  await dialog.getByTestId("add-invoice-vat").fill("9999");
+  await expect(dialog).toContainText(/أكثر من \u200f?361\.96/);
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
 });

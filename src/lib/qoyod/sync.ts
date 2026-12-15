@@ -208,8 +208,10 @@ async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
     // the subcontracting account when chosen, else the general expense account
     const expenseAccountId = need(subcontractExpenseAccount(s), "expense_account");
     const contactId = await subcontractorVendorId(ctx, agr.subcontractor_id);
-    // his VAT as frozen on the voucher by the database (piece 2b): the taxed part + the rest without VAT
-    const amounts = subcontractorBill(Number(pay.amount), Number(pay.taxable ?? 0), await companyVatPercent(ctx));
+    // his VAT as on his invoice (piece 2b): the taxed part + the rest without VAT. Without his invoice the
+    // queue holds it until the wait is over (qoyod_claim_jobs), then it goes with no VAT — input VAT is
+    // deducted only on his tax invoice (Abdulaziz)
+    const amounts = subcontractorBill(Number(pay.amount), pay.invoice_number ? Number(pay.taxable ?? 0) : 0, await companyVatPercent(ctx));
     return {
       reference: subcontractorBillRef(pay.id), contactId, issueDate: pay.paid_on, expenseAccountId,
       // the voucher number first (SP-…) so it is found in Qoyod; the reference stays the earlier one (no duplicates for jobs already sent)

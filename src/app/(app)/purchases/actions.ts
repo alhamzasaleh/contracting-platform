@@ -626,6 +626,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
       if (rm) console.error("[subs] proof file not removed", rm.message);
     }
     if (again === "changed") return { ok: false, error: "payKeyChanged" };
+    if ((error.message ?? "").includes("invalid invoice vat")) return { ok: false, error: "subInvoiceVat", fieldErrors: { invoice_vat: "subInvoiceVat" } };
     return fail(error, "sub payment proof");
   }
   after(runBackground);

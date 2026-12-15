@@ -38,6 +38,8 @@ alter table public.subcontractor_payments add column invoice_vat numeric(14, 2) 
 -- the estimate when his invoice's VAT was taken (filled by the recompute), and the flag it raises
 alter table public.subcontractor_payments add column invoice_vat_estimate numeric(14, 2);
 alter table public.subcontractor_payments add column invoice_review boolean not null default false;
+-- what the recount gives now, so the review shows «his invoice X · its work now Y» (Sara)
+alter table public.subcontractor_payments add column invoice_vat_now numeric(14, 2);
 alter table public.subcontractor_payments add constraint subcontractor_payments_invoice_vat_number
   check (invoice_vat is null or invoice_number is not null);
 comment on column public.subcontractor_payments.taxable is 'set by the database: the part of the voucher that carries his VAT';
@@ -150,6 +152,24 @@ end;
 $$;
 revoke all on function private.sub_payment_share(uuid, numeric, date, numeric, numeric, numeric) from public;
 
+-- The most VAT his invoice may carry on a voucher (Munira, round 11): none unless he has a VAT number and
+-- was registered on the voucher's day (Saleh, 2a: before his registration nothing carries VAT); else what
+-- its amount holds at the company's rate.
+create or replace function private.sub_invoice_vat_cap(p_agreement uuid, p_day date, p_amount numeric)
+returns numeric
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when s.vat_number is not null and s.vat_since is not null and s.vat_since <= p_day and private.sub_vat_rate(g.organization_id) > 0
+              then round(p_amount * private.sub_vat_rate(g.organization_id) / (100 + private.sub_vat_rate(g.organization_id)), 2)
+              else 0 end
+  from public.subcontractor_agreements g join public.subcontractors s on s.id = g.subcontractor_id
+  where g.id = p_agreement
+$$;
+revoke all on function private.sub_invoice_vat_cap(uuid, date, numeric) from public;
+
 -- Works his vouchers on one agreement out again by date (then entry order — the statement's order:
 -- the oldest is paid first; Munira, round 2). Kept as they stand: only a voucher that may be in Qoyod.
 -- His invoice number freezes nothing (Munira, round 3: the figure kept was ours, not his invoice's, and
@@ -170,6 +190,9 @@ declare
   v_qoyod boolean;
   r record;
   v_rate numeric;
+  v_cap numeric;
+  v_eff numeric;
+  v_eff_taxable numeric;
 begin
   -- serialised with payments on the agreement, and with the Qoyod worker claiming their jobs
   perform 1 from public.subcontractor_agreements where id = p_agreement for update;
@@ -178,14 +201,24 @@ begin
   v_rate := private.sub_vat_rate((select g.organization_id from public.subcontractor_agreements g where g.id = p_agreement));
   perform set_config('app.sub_vat', 'on', true);
   for p in select x.id, x.amount, x.paid_on, x.taxable, x.vat, x.invoice_number, x.invoice_vat, x.invoice_vat_estimate,
-                  x.invoice_review from public.subcontractor_payments x
+                  x.invoice_review, x.invoice_vat_now from public.subcontractor_payments x
            where x.agreement_id = p_agreement order by x.paid_on, x.created_at, x.id
   loop
     v_paid := v_paid + p.amount;
     v_qoyod := not p_all and private.sub_payment_in_qoyod(p.id);
     select * into r from private.sub_payment_share(p_agreement, v_paid, p.paid_on, p.amount, v_taxable, v_vat);
+    -- a voucher with his invoice: its VAT = his invoice's, never above what it may carry that day
+    if p.invoice_vat is not null then
+      v_cap := private.sub_invoice_vat_cap(p_agreement, p.paid_on, p.amount);
+      v_eff := least(p.invoice_vat, v_cap);
+      v_eff_taxable := case when v_eff > 0 and v_rate > 0 then least(p.amount, round(v_eff * (100 + v_rate) / v_rate, 2)) else 0 end;
+    end if;
     if v_qoyod then
-      if p_strict and (r.vat is distinct from p.vat or r.taxable is distinct from p.taxable) then
+      -- in Qoyod a voucher with his invoice is judged by its invoice, not by our recount (Munira, round 11)
+      if p_strict and p.invoice_vat is not null and (v_eff is distinct from p.vat or v_eff_taxable is distinct from p.taxable) then
+        raise exception 'vat change in qoyod' using errcode = '55000';
+      end if;
+      if p_strict and p.invoice_vat is null and (r.vat is distinct from p.vat or r.taxable is distinct from p.taxable) then
         raise exception 'vat change in qoyod' using errcode = '55000';
       end if;
       v_taxable := v_taxable + p.taxable;
@@ -193,17 +226,21 @@ begin
       continue;
     end if;
     if p.invoice_vat is not null then
-      -- his invoice's VAT: kept; the estimate it was taken against is noted once, a later move flags it
+      -- his invoice's VAT: kept; the estimate it was taken against is noted once. Flagged «راجع فاتورته»
+      -- while the work's VAT differs from that estimate, or his invoice carries more than the voucher may
+      -- (his registration date moved after it) — then only what it may carries counts.
       if p.invoice_vat_estimate is null then
-        update public.subcontractor_payments set invoice_vat_estimate = r.vat,
-          vat = p.invoice_vat,
-          taxable = case when p.invoice_vat > 0 and v_rate > 0 then least(p.amount, round(p.invoice_vat * (100 + v_rate) / v_rate, 2)) else 0 end
+        update public.subcontractor_payments set invoice_vat_estimate = r.vat, invoice_vat_now = r.vat,
+          vat = v_eff, taxable = v_eff_taxable, invoice_review = p.invoice_vat > v_cap
         where id = p.id;
-      elsif r.vat is distinct from p.invoice_vat_estimate and not p.invoice_review then
-        update public.subcontractor_payments set invoice_review = true where id = p.id;
+      elsif r.vat is distinct from p.invoice_vat_now or v_eff is distinct from p.vat or v_eff_taxable is distinct from p.taxable
+            or (r.vat is distinct from p.invoice_vat_estimate or p.invoice_vat > v_cap) <> p.invoice_review then
+        update public.subcontractor_payments set invoice_vat_now = r.vat, vat = v_eff, taxable = v_eff_taxable,
+          invoice_review = (r.vat is distinct from p.invoice_vat_estimate or p.invoice_vat > v_cap)
+        where id = p.id;
       end if;
-      v_taxable := v_taxable + case when p.invoice_vat > 0 and v_rate > 0 then least(p.amount, round(p.invoice_vat * (100 + v_rate) / v_rate, 2)) else 0 end;
-      v_vat := v_vat + p.invoice_vat;
+      v_taxable := v_taxable + v_eff_taxable;
+      v_vat := v_vat + v_eff;
       continue;
     end if;
     -- earned_vat is frozen at insert with earned_then (the line it stands next to — Munira, round 5)
@@ -240,6 +277,7 @@ begin
       new.earned_vat := old.earned_vat;
       new.invoice_vat_estimate := old.invoice_vat_estimate;
       new.invoice_review := old.invoice_review;
+      new.invoice_vat_now := old.invoice_vat_now;
     end if;
     if coalesce(current_setting('app.sub_invoice', true), '') <> 'on' then
       new.invoice_number := old.invoice_number;
@@ -249,11 +287,12 @@ begin
   end if;
   new.invoice_number := private.sub_invoice_text(new.invoice_number);
   new.invoice_vat_estimate := null;
+  new.invoice_vat_now := null;
   new.invoice_review := false;
   if new.invoice_number is null then
     new.invoice_vat := null;
   elsif new.invoice_vat is not null
-        and new.invoice_vat > round(new.amount * private.sub_vat_rate(new.organization_id) / (100 + private.sub_vat_rate(new.organization_id)), 2) then
+        and new.invoice_vat > private.sub_invoice_vat_cap(new.agreement_id, new.paid_on, new.amount) then
     raise exception 'invalid invoice vat' using errcode = '22023';
   end if;
   select coalesce(sum(x.amount), 0), coalesce(sum(x.taxable), 0), coalesce(sum(x.vat), 0) into v_paid, v_taxable, v_vat
@@ -281,7 +320,7 @@ as $$
 $$;
 revoke all on function private.sub_invoice_text(text) from public;
 
-create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, invoice_number, invoice_vat, invoice_vat_estimate, invoice_review on public.subcontractor_payments
+create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, invoice_number, invoice_vat, invoice_vat_estimate, invoice_review, invoice_vat_now on public.subcontractor_payments
   for each row execute function private.sub_payment_zvat();
 
 -- existing vouchers, by the same rule (entry order; nothing kept: none carried VAT figures yet)
@@ -440,8 +479,13 @@ begin
   -- his invoice's VAT (Saleh, «أ»): as typed, else what the voucher carries now; never more than its amount holds
   v_rate := private.sub_vat_rate(p.organization_id);
   v_vat := case when v is null then null else round(coalesce(p_vat, p.invoice_vat, p.vat), 2) end;
-  if v_vat is not null and (v_vat < 0 or v_vat > round(p.amount * v_rate / (100 + v_rate), 2)) then
+  if v_vat is not null and (v_vat < 0 or v_vat > private.sub_invoice_vat_cap(p.agreement_id, p.paid_on, p.amount)) then
     raise exception 'invalid invoice vat' using errcode = '22023';
+  end if;
+  -- sent to Qoyod without his invoice (past the wait, no VAT there): his invoice can't be added here —
+  -- it needs a correction in Qoyod (Abdulaziz)
+  if v is not null and p.invoice_number is null and private.sub_payment_in_qoyod(p.id) then
+    raise exception 'vat change in qoyod' using errcode = '55000';
   end if;
   if v_vat is distinct from p.vat and v is not null and private.sub_payment_in_qoyod(p.id) then
     raise exception 'vat change in qoyod' using errcode = '55000';
@@ -449,7 +493,7 @@ begin
   perform set_config('app.sub_invoice', 'on', true);
   perform set_config('app.sub_vat', 'on', true);
   update public.subcontractor_payments
-  set invoice_number = v, invoice_vat = v_vat, invoice_vat_estimate = null, invoice_review = false
+  set invoice_number = v, invoice_vat = v_vat, invoice_vat_estimate = null, invoice_vat_now = null, invoice_review = false
   where id = p.id;
   perform set_config('app.sub_invoice', 'off', true);
   perform set_config('app.sub_vat', 'off', true);
@@ -597,3 +641,52 @@ end;
 $$;
 revoke all on function public.subcontractor_portal_voucher(text, text, text) from public, anon, authenticated;
 grant execute on function public.subcontractor_portal_voucher(text, text, text) to service_role;
+
+-- =============================================================================
+-- Qoyod waits for his invoice (Abdulaziz on Munira's round 11): input VAT is deducted only on a tax
+-- invoice addressed to us, so a voucher's bill (and its payment) isn't sent while it has no invoice
+-- number — until the end of the month after the voucher's (he must issue it by the 15th of the next
+-- month; two weeks to enter it — the period waits for Saleh's word). Past that it goes with no VAT
+-- (all of it an expense). Never claimed = never «in Qoyod», so his invoice can still be entered.
+-- =============================================================================
+create or replace function private.sub_invoice_deadline(p_paid_on date)
+returns date
+language sql
+immutable
+set search_path = ''
+as $$
+  select (date_trunc('month', p_paid_on) + interval '2 months' - interval '1 day')::date
+$$;
+revoke all on function private.sub_invoice_deadline(date) from public;
+
+create or replace function public.qoyod_claim_jobs(p_limit integer)
+returns setof public.qoyod_sync_jobs
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.qoyod_sync_jobs set status = 'queued'
+  where status = 'running' and updated_at < now() - interval '10 minutes';
+  return query
+  with claimed as (
+  update public.qoyod_sync_jobs j set status = 'running', attempts = j.attempts + 1
+  where j.id in (
+    select q.id from public.qoyod_sync_jobs q
+    join public.qoyod_settings s on s.organization_id = q.organization_id and s.enabled
+    where q.status = 'queued' and q.next_attempt_at <= now()
+      and (s.invoice_status = 'Approved' or q.kind not in ('invoice_payment', 'bill_payment', 'payroll', 'transfer', 'credit_allocation'))
+      and not (q.entity_type = 'subcontractor_payment' and q.kind in ('bill', 'bill_payment') and exists (
+        select 1 from public.subcontractor_payments sp
+        where sp.id = q.entity_id and sp.invoice_number is null
+          and private.sub_invoice_deadline(sp.paid_on) >= (now() at time zone 'Asia/Riyadh')::date))
+    order by case q.kind when 'customer' then 0 when 'vendor' then 0 when 'invoice' then 1 when 'bill' then 1 when 'credit_note' then 2 else 3 end, q.created_at
+    limit least(greatest(p_limit, 1), 50)
+    for update of q skip locked)
+  returning j.*)
+  select * from claimed c
+  order by case c.kind when 'customer' then 0 when 'vendor' then 0 when 'invoice' then 1 when 'bill' then 1 when 'credit_note' then 2 else 3 end, c.created_at;
+end;
+$$;
+revoke all on function public.qoyod_claim_jobs(integer) from public, anon, authenticated;
+grant execute on function public.qoyod_claim_jobs(integer) to service_role;
