@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} 
 /**
  * One word, one figure (reviews of Dec 2026: «المستحق» meant the work done on one line and what is
  * left to pay on the next; the subcontractor paid in full read «المستحق لك 2,775»). Abdulaziz's
- * words: قيمة الاتفاق · قيمة المنجز · المصروف · الباقي له الحين / مصروف له مقدماً — on his own page
+ * words: قيمة العقد · قيمة الأعمال المنفذة · إجمالي المدفوع · الرصيد المستحق / دفعات مقدمة (Saleh, 15 Dec 2026: «الرصيد المستحق» is colloquial — accounting terms) — on his own page
  * the same in the second person.
  */
 describe("subcontractors: the words for his money", () => {
@@ -20,7 +20,7 @@ describe("subcontractors: the words for his money", () => {
 
   it("«المستحق له / لك» and «المتبقي للدفع» are gone from his screens and documents, both languages", () => {
     for (const ns of ["subs", "subPage", "voucher"] as const) {
-      for (const s of strings(ar[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/المستحق (له|لك)|المتبقي للدفع|مستحق الحين/);
+      for (const s of strings(ar[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/المستحق (له|لك)|المتبقي للدفع|مستحق الحين|الباقي (له|لك)|قيمة المنجز|قيمة منجز|مصروف (له|لك) مقدما|^المصروف/);
       for (const s of strings(en[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/Owed to (him|you)|Due now/);
     }
   });
@@ -28,25 +28,25 @@ describe("subcontractors: the words for his money", () => {
   it("the owner's card: agreed 6,000 · work done 4,200 · paid 1,800 · still owed to him 2,400 (SC-2026-001)", () => {
     const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.filter((g) => g.id === "g1"), subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s1") };
     const html = render(<SubcontractorsView data={data} />);
-    expect(html).toContain("قيمة المنجز");
-    expect(html).toContain("المصروف");
-    expect(html).toContain("الباقي له الحين");
-    expect(html).toMatch(/الباقي له الحين[^<]*2,400/); // the badge
+    expect(html).toContain("قيمة الأعمال المنفذة");
+    expect(html).toContain("إجمالي المدفوع");
+    expect(html).toContain("الرصيد المستحق");
+    expect(html).toMatch(/الرصيد المستحق[^<]*2,400/); // the badge
     expect(html).not.toContain("المستحق له");
   });
 
   it("an order paid by stages: his payments due 2,775 · paid 2,775 · still owed 0 (SC-2026-003)", () => {
     const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.filter((g) => g.id === "g3"), subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s3") };
     const html = render(<SubcontractorsView data={data} />);
-    expect(html).toContain("دفعاته المستحقة");
-    expect(html).toContain("الباقي له الحين");
+    expect(html).toContain("الدفعات المستحقة");
+    expect(html).toContain("الرصيد المستحق");
   });
 
   it("his page speaks to him: your work done 4,200 · paid to you 1,800 · still owed to you 2,400", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="abcdefghijklmnop" />);
-    expect(html).toContain("قيمة منجزك");
-    expect(html).toContain("المصروف لك");
-    expect(html).toContain("الباقي لك الحين");
+    expect(html).toContain("قيمة أعمالك المنفذة");
+    expect(html).toContain("إجمالي المدفوع لك");
+    expect(html).toContain("رصيدك المستحق");
     expect(html).not.toMatch(/المستحق (له|لك)| له /);
     const stages = render(<SubPortalView data={SAMPLE_SUB_PAGE_STAGES} logoUrl={null} token="abcdefghijklmnop" />);
     expect(stages).toContain("دفعاتك المستحقة");
@@ -55,10 +55,10 @@ describe("subcontractors: the words for his money", () => {
 
   it("the statement names the same columns and its note", () => {
     const html = render(<SubStatementDocument org={{ name: "مؤسسة لاست كوت", legal_name: null, cr_number: null, city: null, logoUrl: null }} data={SAMPLE_SUB_STATEMENT} />);
-    expect(html).toContain("قيمة المنجز");
-    expect(html).toContain("المصروف");
-    expect(html).toContain("الباقي له");
-    expect(html).toContain("الموجب باقٍ للمقاول، والسالب مصروف له مقدماً");
+    expect(html).toContain("قيمة الأعمال المنفذة");
+    expect(html).toContain("إجمالي المدفوع");
+    expect(html).toContain("الرصيد المستحق");
+    expect(html).toContain("الموجب رصيد مستحق للمقاول، والسالب دفعات مقدمة");
     expect(html).not.toContain("المستحق له");
   });
 });
@@ -85,14 +85,14 @@ describe("the voucher says where his account on the project stood (piece 1)", ()
 
   it("SP-2026-001: work done 4,200 · paid before 0 · left to him after it 2,400", () => {
     const text = plain(render(<SubVoucherDocument org={org} data={SAMPLE_SUB_VOUCHER} />));
-    expect(text).toMatch(/قيمة المنجز في المشروع حتى تاريخه 4,200\.00/);
-    expect(text).toMatch(/صُرف قبل هذا السند 0\.00/);
-    expect(text).toMatch(/الباقي له بعد هذا السند 2,400\.00/);
+    expect(text).toMatch(/قيمة الأعمال المنفذة حتى تاريخه 4,200\.00/);
+    expect(text).toMatch(/المدفوع قبل هذا السند 0\.00/);
+    expect(text).toMatch(/الرصيد المستحق بعد هذا السند 2,400\.00/);
   });
 
   it("paid ahead after it says so; an old voucher with no figures prints no lines", () => {
     const ahead = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, earned_then: 1000, paid_before: 0 } };
-    expect(plain(render(<SubVoucherDocument org={org} data={ahead} />))).toMatch(/مصروف له مقدماً بعد هذا السند 800\.00/);
+    expect(plain(render(<SubVoucherDocument org={org} data={ahead} />))).toMatch(/دفعات مقدمة بعد هذا السند 800\.00/);
     const old = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, earned_then: null, paid_before: null } };
     expect(render(<SubVoucherDocument org={org} data={old} />)).not.toContain("voucher-account");
   });
@@ -106,8 +106,8 @@ describe("a cancelled voucher (piece 1)", () => {
     const text = plain(render(<SubcontractorsView data={data} />));
     expect(text).toContain("SP-2026-003");
     expect(text).toMatch(/ملغى في .*مكرر، نفس حوالة SP-2026-001/);
-    expect(text).toMatch(/المصروف 1,800\.00/);
-    expect(text).toMatch(/الباقي له الحين 2,400\.00/);
+    expect(text).toMatch(/إجمالي المدفوع 1,800\.00/);
+    expect(text).toMatch(/الرصيد المستحق 2,400\.00/);
   });
 
   it("only the owner gets the cancel button", () => {

@@ -23,7 +23,7 @@ describe("his payments by the order's stages", () => {
     expect(html).toContain("استحقت الدفعة 1 · عند الموافقة على العرض");
     expect(html).not.toContain("إنجاز 50%");
     expect(html).not.toContain('role="progressbar"');
-    expect(html).toContain("دفعاته المستحقة");
+    expect(html).toContain("الدفعات المستحقة");
   });
 
   it("his own page shows the same schedule, never the client's prices", () => {

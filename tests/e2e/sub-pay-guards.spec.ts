@@ -8,13 +8,13 @@ import { expect, test } from "@playwright/test";
 test("his card: work done, paid, still owed to him; deleting work asks first with the figures after it", async ({ page }) => {
   await page.goto("/dev/preview/purchases/subcontractors");
   const card = page.getByTestId("sub-agreement").first();
-  await expect(card.getByText("قيمة المنجز")).toBeVisible();
-  await expect(card.getByText("الباقي له الحين")).toBeVisible();
+  await expect(card.getByText("قيمة الأعمال المنفذة")).toBeVisible();
+  await expect(card.getByText("الرصيد المستحق")).toBeVisible();
   // SC-2026-001: 160 m² (2,400) on 22 Nov
   await card.getByTestId("delete-work").first().click();
   const confirm = page.getByTestId("delete-work-confirm");
   await expect(confirm).toContainText("2,400.00");
-  await expect(confirm).toContainText(/بعد الحذف: قيمة المنجز \u200f?1,800\.00/);
+  await expect(confirm).toContainText(/بعد الحذف: قيمة الأعمال المنفذة \u200f?1,800\.00/);
   // cancelling changes nothing
   await page.getByRole("button", { name: "إلغاء" }).click();
   await expect(confirm).toHaveCount(0);
@@ -25,7 +25,7 @@ test("the payment dialog names a voucher of the same amount on the same day, and
   const card = page.getByTestId("sub-agreement").first();
   await card.getByRole("button", { name: "تسجيل دفعة" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("الباقي له الحين");
+  await expect(dialog).toContainText("الرصيد المستحق");
   // SP-2026-001: 1,800 on 22 Nov
   await dialog.getByLabel("التاريخ").fill("2026-11-22");
   await dialog.getByLabel("المبلغ").fill("1800");
@@ -40,8 +40,8 @@ test("the payment dialog names a voucher of the same amount on the same day, and
 
 test("his page speaks to him", async ({ page }) => {
   await page.goto("/dev/preview/sub-page");
-  await expect(page.getByText("قيمة منجزك").first()).toBeVisible();
-  await expect(page.getByText("الباقي لك الحين").first()).toBeVisible();
+  await expect(page.getByText("قيمة أعمالك المنفذة").first()).toBeVisible();
+  await expect(page.getByText("رصيدك المستحق").first()).toBeVisible();
   await expect(page.getByText(/المستحق (له|لك)/)).toHaveCount(0);
 });
 
