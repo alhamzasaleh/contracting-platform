@@ -6,14 +6,14 @@ import en from "../../messages/en.json";
 /* Error pages (owner, Nov 2026): Arabic instead of Next's «This page couldn't load». */
 describe("error pages", () => {
   it("«الرئيسية» goes home for staff pages, never for a client's or a partner's own page", () => {
-    expect(errorHomeHref("/contracts/C-2026-001")).toBe("/");
-    expect(errorHomeHref("/")).toBe("/");
+    expect(errorHomeHref("/contracts/C-2026-001")).toBe("/dashboard");
+    expect(errorHomeHref("/")).toBe("/dashboard");
     expect(errorHomeHref("/p/C-2026-001/abc")).toBeNull();
     expect(errorHomeHref("/m/MK-2026-001/abc")).toBeNull();
     expect(errorHomeHref("/s/SC-2026-001/abc")).toBeNull();
-    expect(errorHomeHref("/schedule")).toBe("/");
-    expect(errorHomeHref("/projects")).toBe("/");
-    expect(errorHomeHref("/partners")).toBe("/");
+    expect(errorHomeHref("/schedule")).toBe("/dashboard");
+    expect(errorHomeHref("/projects")).toBe("/dashboard");
+    expect(errorHomeHref("/partners")).toBe("/dashboard");
   });
   it("retry prefers Next's retry, then reset", () => {
     const retry = vi.fn();

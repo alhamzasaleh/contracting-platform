@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { isDesignPreviewEnabled, isSupabaseConfigured } from "@/env";
 
 export default async function SetupPage() {
-  if (isSupabaseConfigured()) redirect("/");
+  if (isSupabaseConfigured()) redirect("/dashboard");
   const t = await getTranslations("setup");
   return (
     <AuthLayout>

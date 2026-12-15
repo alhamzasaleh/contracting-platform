@@ -7,6 +7,20 @@ import { META_DOMAIN_CODE, siteCompany, siteUrl, siteWhatsApp } from "@/lib/site
 import { loadSiteBooking, loadSiteProfile } from "@/lib/site-server";
 import { DEFAULT_BOOKING } from "@/lib/site";
 import { cityCenter, submitServiceRequest } from "./actions";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/env";
+
+/** A signed-in member sees «لوحة التحكم» in the header (the address itself is always the site). */
+async function memberSignedIn() {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
+    return !!data?.claims?.sub;
+  } catch {
+    return false;
+  }
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   // the brand (Last Coat) is the public name; the establishment's legal name stays on documents
@@ -26,9 +40,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** lastcoat.sa for visitors (the proxy shows this page at "/" to anyone not signed in). */
+/** lastcoat.sa: the proxy shows this page at "/" to everyone (staff have /dashboard). */
 export default async function SitePage() {
-  const [t, profile, identity] = await Promise.all([getTranslations("site"), loadSiteProfile(), publicIdentity()]);
+  const [t, profile, identity, signedIn] = await Promise.all([getTranslations("site"), loadSiteProfile(), publicIdentity(), memberSignedIn()]);
   const tApp = await getTranslations("app");
   const booking = profile ? await loadSiteBooking(profile.id) : { ...DEFAULT_BOOKING, busy: [] };
   return (
@@ -43,6 +57,7 @@ export default async function SitePage() {
       onSubmit={submitServiceRequest}
       onLanguage={updatePreferences}
       onCityCenter={cityCenter}
+      signedIn={signedIn}
     />
   );
 }

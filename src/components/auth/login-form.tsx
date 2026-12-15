@@ -47,7 +47,7 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
   const [error, setError] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
   const [countdown, setCountdown] = React.useState(0);
-  const [target, setTarget] = React.useState("/");
+  const [target, setTarget] = React.useState("/dashboard");
   const passkeys = usePasskeySupport();
   const bio = useBiometricKind();
   const BioIcon = bio === "faceid" ? ScanFace : Fingerprint;
@@ -94,11 +94,11 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
       }
       // offer biometric sign-in once per device, right after the first code sign-in
       if (passkeys && !offered()) {
-        setTarget(r.next ?? "/");
+        setTarget(r.next ?? "/dashboard");
         setStep("enroll");
         return;
       }
-      router.replace(r.next ?? "/");
+      router.replace(r.next ?? "/dashboard");
       router.refresh();
     });
   };
@@ -120,7 +120,7 @@ export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
       markOffered();
       const r = await settle(() => finishPasskeySignIn({ next }));
       if (!r.ok) return setError(errorText(r.error));
-      go(r.next ?? "/");
+      go(r.next ?? "/dashboard");
     });
   };
 

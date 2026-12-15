@@ -11,7 +11,7 @@ import { closeInputVat, confirmTransferProof, recordPayment, recordPaymentProof,
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
   const session = await getSession();
-  if (!can(session, "finance.view")) redirect(can(session, "marketers.manage") ? "/partners" : "/?denied=1");
+  if (!can(session, "finance.view")) redirect(can(session, "marketers.manage") ? "/partners" : "/dashboard?denied=1");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
   // transfer receipts the clients sent from their pages, waiting for finance (RLS: finance.view + projects)
   const [finance, proofs, inputVat] = await Promise.all([loadOwnerFinance(session, today), createClient().then((s) => loadTransferProofs(s, session.organization.id)), loadInputVat(session, today)]);

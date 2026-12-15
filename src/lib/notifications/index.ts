@@ -129,4 +129,4 @@ export function clientMessageText(kind: "receipt" | "maintenance_done", p: Recor
 }
 
 /** Only links inside the app, optionally with a #section (push notifications open them as given). */
-export const safeLink = (link: string | null) => (link && /^\/[A-Za-z0-9/_?=&%.-]*(#[A-Za-z0-9_-]+)?$/.test(link) && !link.startsWith("//") ? link : "/");
+export const safeLink = (link: string | null) => (link && /^\/[A-Za-z0-9/_?=&%.-]*(#[A-Za-z0-9_-]+)?$/.test(link) && !link.startsWith("//") ? link : "/dashboard");

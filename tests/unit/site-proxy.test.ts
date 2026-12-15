@@ -33,11 +33,26 @@ describe("the address itself", () => {
     expect(res.headers.get("x-middleware-rewrite")).toBe("https://lastcoat.sa/site");
     expect(res.headers.get("location")).toBeNull();
   });
-  it("gives signed-in staff their home", async () => {
+  it("shows the public site to signed-in staff too: the dashboard has its own address (Saleh, Dec 2026)", async () => {
     signedIn = true;
     const res = await call("/");
-    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.headers.get("x-middleware-rewrite")).toBe("https://lastcoat.sa/site");
     expect(res.headers.get("location")).toBeNull();
+  });
+  it("the dashboard is a private page: a visitor goes to sign in, staff stay", async () => {
+    signedIn = false;
+    expect((await call("/dashboard")).headers.get("location")).toBe("https://lastcoat.sa/login?next=%2Fdashboard");
+    signedIn = true;
+    const res = await call("/dashboard");
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+  it("after signing in, and for any unsafe «next», staff land on the dashboard", async () => {
+    const { safeNext } = await import("@/lib/validation/phone");
+    expect(safeNext(undefined)).toBe("/dashboard");
+    expect(safeNext("//evil.com")).toBe("/dashboard");
+    expect(safeNext("/")).toBe("/dashboard");
+    expect(safeNext("/projects")).toBe("/projects");
   });
   it("still sends a visitor of a private page to sign in", async () => {
     signedIn = false;
@@ -85,10 +100,10 @@ describe("signing in with Face ID / fingerprint (owner, Nov 2026: «ما وصل 
     expect(res.headers.get("location")).toBeNull();
   });
 
-  it("opening the sign-in page while signed in still goes home", async () => {
+  it("opening the sign-in page while signed in goes to the dashboard", async () => {
     signedIn = true;
     const res = await call("/login");
     expect(res.status).toBe(307);
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/");
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard");
   });
 });

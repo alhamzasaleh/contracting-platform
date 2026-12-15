@@ -12,7 +12,7 @@ export function SidebarNav({ data, onNavigate }: { data: ShellData; onNavigate?:
   const t = useTranslations();
   const pathname = usePathname();
   const base = data.basePath ?? "";
-  const rel = base && pathname.startsWith(base) ? pathname.slice(base.length) || "/" : pathname;
+  const rel = base && pathname.startsWith(base) ? pathname.slice(base.length) || "/dashboard" : pathname;
 
   const shown = sidebarItems(data.permissions);
 
@@ -66,7 +66,7 @@ export function SidebarNav({ data, onNavigate }: { data: ShellData; onNavigate?:
               ) : (
                 <Link
                   key={item.key}
-                  href={`${base}${item.href === "/" && base ? "" : item.href}`}
+                  href={`${base}${item.href}`}
                   className={cls}
                   aria-current={active ? "page" : undefined}
                   onClick={onNavigate}

@@ -24,5 +24,5 @@ export async function createOrganization(input: z.input<typeof schema>): Promise
   const { error } = await supabase.rpc("create_organization", { p_name: parsed.data.companyName });
   if (error) return { ok: false, error: error.message.includes("closed") ? "closed" : "error" };
 
-  redirect("/");
+  redirect("/dashboard");
 }
