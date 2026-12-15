@@ -24,6 +24,8 @@ export type SubPortalAgreement = {
   work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean }[];
+  /** vouchers the company cancelled: said «ملغى» with the reason, counted nowhere */
+  voids?: { number: string; paid_on: string; amount: number; cancelled_at: string; reason: string }[];
 };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
@@ -42,17 +44,23 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   if (rl === "limited") return { data: null, logoUrl: null, limited: true };
   if (rl !== "ok") return { data: null, logoUrl: null, limited: false, unavailable: true };
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("subcontractor_portal_view", { p_number: number, p_token: token });
+  const [{ data, error }, voidsRes] = await Promise.all([
+    admin.rpc("subcontractor_portal_view", { p_number: number, p_token: token }),
+    admin.rpc("subcontractor_portal_voids", { p_number: number, p_token: token }),
+  ]);
   if (error) {
     console.error("[sub-portal] view failed", { code: error.code }); // never the message (it may hold the token)
     return { data: null, logoUrl: null, limited: false };
   }
+  if (voidsRes.error) console.error("[sub-portal] voids failed", { code: voidsRes.error.code });
+  const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string; reason: string })[];
   const raw = data as unknown as (Omit<SubPortalData, "statement" | "org"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null } }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
   const agreements = (raw.agreements ?? []).map((g) => ({
     ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
     work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
     payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true })),
+    voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
     dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
   }));
   const statement = subStatement(

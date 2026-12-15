@@ -407,6 +407,26 @@ export async function deleteSubWork(input: unknown): Promise<ActionResult> {
   return done();
 }
 
+/**
+ * Cancelling a subcontractor's voucher (owner only, with a reason — Abdulaziz's sheet, Dec 2026):
+ * the database keeps it with its number as «ملغى» and it leaves every total; refused when it may
+ * already be in Qoyod (its reversal there isn't built).
+ */
+export async function cancelSubPayment(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (session.role !== "owner") return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, reason: z.string().trim().min(3).max(300) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_sub_payment", { p_payment: parsed.data.id, p_reason: parsed.data.reason });
+  if (error) {
+    if ((error.message ?? "").includes("sent to qoyod")) return { ok: false, error: "subPaySentQoyod" };
+    if ((error.message ?? "").includes("reason required")) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
+    return fail(error, "cancel sub payment");
+  }
+  return done();
+}
+
 /** Paying a subcontractor is a finance action. */
 export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const session = await getSession();

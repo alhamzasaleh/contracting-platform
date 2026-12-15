@@ -50,7 +50,10 @@ export type SubAgreementView = {
   review?: string | null;
   work: { id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; auto: boolean }[];
   payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean }[];
+  /** vouchers the owner cancelled: kept with their number and reason, counted nowhere */
+  voids?: SubVoid[];
 };
+export type SubVoid = { id: string; number: string; paid_on: string; amount: number; method: string; reason: string; cancelled_at: string };
 export type SubcontractorsData = {
   subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; notes: string | null; is_active: boolean }[];
   /** his page's open link (issued / valid until) — the token is shown only once (purchases.manage) */
@@ -69,13 +72,15 @@ export type SubcontractorsData = {
   rates?: { subcontractor_id: string; basis: "external_per_unit" | "external_lump"; rate: number }[];
   /** the days of the bank / box balances typed on the home page (finance.manage): a payment dated before isn't counted in them */
   balanceDays?: { bank: string | null; box: string | null };
+  /** the owner may cancel a voucher (with a reason) */
+  canCancel?: boolean;
 };
 
 export async function loadSubcontractors(session: SessionContext): Promise<SubcontractorsData> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -103,6 +108,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     can(session, "finance.manage")
       ? rows(supabase.from("finance_settings").select("cash_balance_on, box_balance_on").eq("organization_id", orgId))
       : Promise.resolve([] as { cash_balance_on: string | null; box_balance_on: string | null }[]),
+    rows(supabase.from("subcontractor_payments_void").select("id, agreement_id, number, paid_on, amount, method, reason, cancelled_at").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(1000)),
   ]);
   return {
     subs: subs ?? [],
@@ -114,11 +120,13 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       ...g, review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ ...w, amount: n(w.amount), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), proof: proof_type != null })),
+      voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
     })),
     projects: projectList,
     canManage: can(session, "purchases.manage"),
     canPay: can(session, "finance.manage"),
+    canCancel: session.role === "owner",
     balanceDays: balances[0] ? { bank: balances[0].cash_balance_on ?? null, box: balances[0].box_balance_on ?? null } : undefined,
     rates: (rates as { subcontractor_id: string; basis: "external_per_unit" | "external_lump"; rate: number }[]).map((r) => ({ ...r, rate: n(r.rate) })),
   };
@@ -220,7 +228,9 @@ export async function loadSubStatement(session: SessionContext, number: string):
 export type SubVoucherDoc = {
   voucher: { number: string; paid_on: string; amount: number; method: string; reference: string | null; note: string | null;
     /** his account on that project when it was paid (null on a voucher the database couldn't place) */
-    earned_then?: number | null; paid_before?: number | null };
+    earned_then?: number | null; paid_before?: number | null;
+    /** the owner cancelled it: printed «ملغى» with the reason, counted nowhere */
+    cancelled?: { on: string; reason: string } | null };
   sub: { number: string; name: string; iban: string | null };
   agreement: { contract: string; client: string; scope: string };
 };
@@ -228,8 +238,14 @@ export type SubVoucherDoc = {
 /** One subcontractor payment voucher (SP-) — finance.view (money documents) + RLS. */
 export async function loadSubVoucher(session: SessionContext, number: string): Promise<SubVoucherDoc> {
   const supabase = await createClient();
-  const { data: p } = await supabase.from("subcontractor_payments").select("number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before").eq("organization_id", session.organization.id).eq("number", number).maybeSingle();
+  const cols = "number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before";
+  const [{ data: live }, { data: gone }] = await Promise.all([
+    supabase.from("subcontractor_payments").select(cols).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
+    supabase.from("subcontractor_payments_void").select(`${cols}, cancelled_at, reason`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
+  ]);
+  const p = live ?? gone;
   if (!p) notFound();
+  const cancelled = !live && gone ? { on: new Date(gone.cancelled_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }), reason: gone.reason } : null;
   const { data: g } = await supabase.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope").eq("id", p.agreement_id).maybeSingle();
   const [{ data: s }, { data: c }] = await Promise.all([
     g ? supabase.from("subcontractors").select("number, name, iban").eq("id", g.subcontractor_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -238,7 +254,7 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const { data: cl } = c ? await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle() : { data: null };
   return {
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note,
-      earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before) },
+      earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before), cancelled },
     sub: { number: s?.number ?? "—", name: s?.name ?? "—", iban: s?.iban ?? null },
     agreement: { contract: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), scope: g?.scope ?? "" },
   };

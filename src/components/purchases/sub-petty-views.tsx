@@ -165,6 +165,8 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
 
 export type SubActions = {
   saveSub: Act<{ id: string }>; saveAgreement: Act; /** close / reopen an agreement paid by its schedule (it has no edit dialog) */ setAgreementStatus?: (i: { id: string; status: "active" | "closed" }) => Promise<ActionResult>; addWork: Act; deleteWork: (i: { id: string }) => Promise<ActionResult>; addPayment: Act; /** pay by transfer with the bank's proof attached */ addPaymentProof?: (fd: FormData) => Promise<ActionResult>;
+  /** the owner cancels a voucher with a reason (it stays, marked cancelled) */
+  cancelPayment?: (i: { id: string; reason: string }) => Promise<ActionResult>;
   /** his own page (purchases.manage): a new link (shown once) / revoke */
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
 };
@@ -314,9 +316,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                         </Button>
                       )}
                     </div>
-                    {(g.work.length > 0 || g.payments.length > 0) && (
+                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0) && (
                       <ul className="grid gap-1 text-[12px]">
-                        {[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on }))]
+                        {[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
                           .sort((a, b) => (a.date < b.date ? 1 : -1))
                           .slice(0, 8)
                           .map((e) => (
@@ -330,7 +332,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                     ? t("workM2", { n: fmt.number(e.quantity_m2, 1) })
                                     : t("workPct", { n: fmt.number(e.percent ?? 0, 0) })
                                   : t(`method_${e.method}` as "method_cash")}
-                                {e.type === "pay" && (data.canSeeVouchers ? (
+                                {e.type !== "work" && (data.canSeeVouchers ? (
                                   <Link href={`${base}/print/sub-payments/${e.number}`} target="_blank" className="ms-1.5 text-primary hover:underline">
                                     <DocNo>{e.number}</DocNo>
                                   </Link>
@@ -342,6 +344,12 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                     <Paperclip className="size-3" aria-hidden /> {t("proofOpen")}
                                   </a>
                                 )}
+                                {e.type === "void" && (
+                                  <>
+                                    <span className="ms-1.5 rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger" data-testid="voucher-cancelled">{t("cancelled")}</span>
+                                    <span className="block text-muted-foreground"><bdi>{t("cancelledBy", { date: fmt.date(e.cancelled_at), reason: e.reason })}</bdi></span>
+                                  </>
+                                )}
                                 {e.type === "work" && e.auto && !e.due && (
                                   <span className="ms-1.5 rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-semibold text-foreground">{t("autoEntry")}</span>
                                 )}
@@ -350,10 +358,13 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                 )}
                               </span>
                               <span className="flex flex-wrap items-center gap-1">
-                                <span className="font-latin whitespace-nowrap tabular-nums">
-                                  {e.type === "pay" ? "− " : "+ "}
+                                <span className={cn("font-latin whitespace-nowrap tabular-nums", e.type === "void" && "text-muted-foreground line-through")}>
+                                  {e.type === "work" ? "+\u00a0" : e.type === "pay" ? "−\u00a0" : ""}
                                   {fmt.money(e.amount)}
                                 </span>
+                                {e.type === "pay" && data.canCancel && actions?.cancelPayment && (
+                                  <CancelVoucher entry={e} g={g} cancel={actions.cancelPayment} />
+                                )}
                                 {e.type === "work" && data.canManage && actions && g.schedule !== "stages" && (
                                   <DeleteWork entry={e} g={g} del={actions.deleteWork} />
                                 )}
@@ -392,6 +403,50 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
       {payFor && <PayDialog agreement={payFor} today={today0} balanceDays={data.balanceDays} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
+  );
+}
+
+function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: string; paid_on: string; amount: number }; g: SubAgreementView; cancel: (i: { id: string; reason: string }) => Promise<ActionResult> }) {
+  const t = useTranslations("subs");
+  const te = useTranslations("errors");
+  const { fmt } = useFormatter();
+  const { run, pending } = useActionRunner();
+  const [ask, setAsk] = React.useState(false);
+  const [reason, setReason] = React.useState("");
+  const [err, setErr] = React.useState<string | null>(null);
+  // what his account becomes without this voucher, said before (as deleting work does)
+  const earned = g.work.reduce((a, w) => a + w.amount, 0);
+  const paid = Math.round((g.payments.reduce((a, p) => a + p.amount, 0) - entry.amount) * 100) / 100;
+  const left = Math.round((earned - paid) * 100) / 100;
+  return (
+    <>
+      <IconButton label={t("cancelVoucher")} onClick={() => setAsk(true)} data-testid="cancel-voucher">
+        <XCircle />
+      </IconButton>
+      <FormDialog
+        open={ask}
+        onOpenChange={(o) => { setAsk(o); if (!o) { setReason(""); setErr(null); } }}
+        title={t("cancelVoucherTitle", { number: ltr(entry.number) })}
+        pending={pending}
+        submitLabel={t("cancelVoucher")}
+        submitDisabled={reason.trim().length < 3}
+        onSubmit={() => run(() => cancel({ id: entry.id, reason: reason.trim() }), { onSuccess: () => setAsk(false), onFieldErrors: (e) => setErr(e.reason ? te("reasonShort") : null) })}
+      >
+        <div className="grid gap-3 text-[14px]" data-testid="cancel-voucher-confirm">
+          <p>{t("cancelVoucherWhat", { date: fmt.date(entry.paid_on), amount: fmt.money(entry.amount) })}</p>
+          <p>{t("cancelVoucherAfter", { paid: fmt.money(paid), left: fmt.money(Math.max(0, left)) })}</p>
+          {left < -0.005 && (
+            <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("cancelVoucherAhead", { amount: fmt.money(-left) })}
+            </p>
+          )}
+          <p className="text-[13px] text-muted-foreground">{t("cancelVoucherKeeps")}</p>
+          <Field id="cancel-reason" label={t("cancelReason")} error={err ?? undefined}>
+            <Textarea id="cancel-reason" value={reason} onChange={(ev) => setReason(ev.target.value)} maxLength={300} rows={2} />
+          </Field>
+        </div>
+      </FormDialog>
+    </>
   );
 }
 

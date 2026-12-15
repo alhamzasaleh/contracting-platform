@@ -18,6 +18,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   canPay: true,
   // the bank balance typed on the home page is of 25 Nov: a payment dated before it isn't counted in it
   balanceDays: { bank: "2026-11-25", box: null },
+  canCancel: true,
   canSeeVouchers: true,
   links: [{ subcontractor_id: "s1", created_at: "2026-11-20T10:00:00Z", expires_at: "2027-11-20T10:00:00Z" }],
   projects,
@@ -34,6 +35,8 @@ export const SAMPLE_SUBS: SubcontractorsData = {
         { id: "w2", work_date: "2026-11-22", quantity_m2: 160, percent: null, amount: 2400, note: "الصالة والممر، تقفيل الألواح", auto: false },
       ],
       payments: [{ id: "p1", number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", proof: true }],
+      // the same transfer entered twice by mistake: the owner cancelled the second (counted nowhere)
+      voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23" }],
     },
     { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001", work: [{ id: "w3", work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, note: "تلقائي من تقدم المشروع: 50%", auto: true }], payments: [] },
     // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, at the quote's cost 5,550 (company not VAT-registered)
@@ -92,6 +95,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z",
     work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, note: null })),
     payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof })),
+    voids: (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, amount, cancelled_at, reason }) => ({ number, paid_on, amount, cancelled_at, reason })),
   }],
   statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), subPays),
 };

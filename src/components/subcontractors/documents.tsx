@@ -51,6 +51,11 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
       <article className={ARTICLE} data-testid="sub-voucher">
       <Corner />
       <Header org={org} title={t("title")} number={v.number} date={v.paid_on} />
+      {v.cancelled && (
+        <p className="rounded-2xl border-2 border-danger px-5 py-3 text-[14px] font-bold text-danger" data-testid="voucher-cancelled-stamp">
+          {ts("cancelled")} · {ts("cancelledBy", { date: fmt.date(v.cancelled.on), reason: v.cancelled.reason })}
+        </p>
+      )}
       <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-2xl bg-gypsum px-5 py-4">
         <span className="text-doc-muted">{t("amount")}</span>
         <span className="text-[26px] font-extrabold">{fmt.money(v.amount)}</span>

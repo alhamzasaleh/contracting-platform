@@ -864,6 +864,8 @@ export type SubAgreementRow = OrgRow & Upd & {
 };
 export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; auto: boolean };
 export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null; /** the bank's transfer proof (transfer-proofs bucket), owner Dec 2026 */ proof_path?: string | null; proof_type?: "image/jpeg" | "image/png" | "application/pdf" | null; /** the payment dialog's own key: one dialog = one payment (Dec 2026) */ client_key?: string | null; /** his account on that project when paid (database only, Dec 2026) */ earned_then?: number | null; paid_before?: number | null };
+/** a voucher the owner cancelled (database only, Dec 2026): kept with its number and reason, counted nowhere */
+export type SubPaymentVoidRow = Omit<SubPaymentRow, "client_key"> & { cancelled_at: string; cancelled_by: string | null; reason: string };
 export type PettyAccountRow = OrgRow & Upd & { holder_id: string; name: string; is_active: boolean };
 export type PettyEntryRow = OrgRow & {
   account_id: string;
@@ -1107,6 +1109,7 @@ export type Database = {
       subcontractor_dues: Table<{ id: string; organization_id: string; agreement_id: string; contract_id: string; seq: number; percent: number; amount: number; event: "signing" | "stage"; stage: string | null; due_at: string | null; work_id: string | null; created_at: string; created_by: string | null }>;
       service_subcontractors: Table<{ id: string; organization_id: string; service_id: string; subcontractor_id: string; created_at: string; created_by: string | null }, { organization_id: string; service_id: string; subcontractor_id: string }>;
       subcontractor_payments: Table<SubPaymentRow>;
+      subcontractor_payments_void: Table<SubPaymentVoidRow>;
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
       petty_cash_accounts: Table<PettyAccountRow>;
       petty_cash_entries: Table<PettyEntryRow>;
@@ -1299,6 +1302,8 @@ export type Database = {
       marketer_portal_voucher: { Args: { p_number: string; p_token: string; p_voucher: string }; Returns: Json };
       delete_client: { Args: { p_client: string }; Returns: undefined };
       delete_marketer: { Args: { p_marketer: string }; Returns: undefined };
+      cancel_sub_payment: { Args: { p_payment: string; p_reason: string }; Returns: string };
+      subcontractor_portal_voids: { Args: { p_number: string; p_token: string }; Returns: Json };
       delete_survey: { Args: { p_survey: string }; Returns: undefined };
       delete_quote: { Args: { p_quote: string }; Returns: undefined };
       schedule_roster: { Args: { p_org: string }; Returns: { id: string; full_name: string; job_title: string | null }[] };

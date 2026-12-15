@@ -44,3 +44,23 @@ test("his page speaks to him", async ({ page }) => {
   await expect(page.getByText("الباقي لك الحين").first()).toBeVisible();
   await expect(page.getByText(/المستحق (له|لك)/)).toHaveCount(0);
 });
+
+test("the owner cancels a voucher only with a reason; a cancelled one stays listed and printed «ملغى»", async ({ page }) => {
+  await page.goto("/dev/preview/purchases/subcontractors");
+  const card = page.getByTestId("sub-agreement").first();
+  // SP-2026-003 was cancelled: listed with its reason, its amount struck through
+  await expect(card.getByTestId("voucher-cancelled").first()).toBeVisible();
+  await expect(card).toContainText("مكرر، نفس حوالة SP-2026-001");
+  await card.getByRole("button", { name: "إلغاء السند" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("cancel-voucher-confirm")).toContainText(/بعد الإلغاء: المصروف ‏?0\.00/);
+  const submit = dialog.getByRole("button", { name: "إلغاء السند" });
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel("سبب الإلغاء").fill("سند مكرر");
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.goto("/dev/preview/print/sub-payments/SP-2026-003");
+  await expect(page.getByTestId("voucher-cancelled-stamp")).toContainText("ملغى");
+});

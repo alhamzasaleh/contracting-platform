@@ -1103,7 +1103,9 @@
     "subInactive": "This subcontractor is stopped. Turn him on again on the subcontractors page or pick another.",
     "subPayOverEarned": "The agreement is closed: he can't be paid more than his work done",
     "agreementOrderCancelled": "The order is cancelled; its subcontractor agreement stays closed",
-    "futureDate": "The date can't be after today"
+    "futureDate": "The date can't be after today",
+    "subPaySentQoyod": "The voucher was sent to Qoyod and cancelling it there isn't built yet, so it can't be cancelled here for now.",
+    "reasonShort": "Write the reason (3 letters at least)"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3263,6 +3265,15 @@
     "dueOwn": "Still owed to you",
     "paidAheadOwn": "Paid to you in advance",
     "payTwin": "Voucher {number} has the same amount on the same day: make sure this is another payment.",
+    "cancelVoucher": "Cancel voucher",
+    "cancelVoucherTitle": "Cancel voucher {number}?",
+    "cancelVoucherWhat": "{date} · {amount}",
+    "cancelVoucherAfter": "After cancelling: paid {paid}, left to him {left}.",
+    "cancelVoucherAhead": "Paid to him ahead {amount} remains.",
+    "cancelVoucherKeeps": "The voucher keeps its number, marked «Cancelled» with the reason, and counts in no total.",
+    "cancelReason": "Reason",
+    "cancelled": "Cancelled",
+    "cancelledBy": "Cancelled on {date}: {reason}",
     "payBeforeBank": "The payment is dated before the day of the bank balance you entered ({day}), so it isn't taken off the computed bank balance.",
     "payBeforeBox": "The payment is dated before the day of the box balance you entered ({day}), so it isn't taken off the computed box balance.",
     "deleteWorkTitle": "Delete this work done?",

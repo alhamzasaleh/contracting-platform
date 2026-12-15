@@ -1103,7 +1103,9 @@
     "subInactive": "المقاول موقوف. فعّله من صفحة مقاولي الباطن أو اختر غيره.",
     "subPayOverEarned": "الاتفاق مغلق، وما ينصرف له أكثر من قيمة المنجز",
     "agreementOrderCancelled": "الطلب ملغي، واتفاقية مقاوله تبقى مغلقة",
-    "futureDate": "التاريخ ما يكون بعد اليوم"
+    "futureDate": "التاريخ ما يكون بعد اليوم",
+    "subPaySentQoyod": "السند انرسل لقيود، وإلغاؤه هناك ما انبنى بعد. ما ينلغى من هنا الحين.",
+    "reasonShort": "اكتب السبب (3 أحرف على الأقل)"
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3263,6 +3265,15 @@
     "dueOwn": "الباقي لك الحين",
     "paidAheadOwn": "مصروف لك مقدماً",
     "payTwin": "فيه سند {number} بنفس المبلغ في نفس اليوم، تأكد إنها دفعة ثانية.",
+    "cancelVoucher": "إلغاء السند",
+    "cancelVoucherTitle": "إلغاء السند {number}؟",
+    "cancelVoucherWhat": "{date} · {amount}",
+    "cancelVoucherAfter": "بعد الإلغاء: المصروف {paid}، الباقي له {left}.",
+    "cancelVoucherAhead": "ويبقى مصروف له مقدماً {amount}.",
+    "cancelVoucherKeeps": "السند يبقى برقمه ومكتوب عليه «ملغى» مع السبب، وما ينحسب في أي مجموع.",
+    "cancelReason": "سبب الإلغاء",
+    "cancelled": "ملغى",
+    "cancelledBy": "ملغى في {date}: {reason}",
     "payBeforeBank": "تاريخ الدفعة قبل يوم رصيد البنك اللي أدخلته ({day})، فما تنخصم من رصيد البنك المحسوب.",
     "payBeforeBox": "تاريخ الدفعة قبل يوم رصيد الصندوق اللي أدخلته ({day})، فما تنخصم من رصيد الصندوق المحسوب.",
     "deleteWorkTitle": "حذف العمل المنجز؟",

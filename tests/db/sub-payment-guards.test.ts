@@ -82,8 +82,9 @@ describe("the voucher says where his account on the project stood", () => {
   });
 
   it("a user can't change them afterwards (no user edits a voucher at all; the trigger keeps them for the database too)", async () => {
+    // refused outright (no UPDATE grant) or no row touched (no UPDATE policy) — never changed
     const r = await as({ userId: owner }, async (q) =>
-      (await q("update public.subcontractor_payments set earned_then = 1, paid_before = 1 where agreement_id = $1 and amount = 500 returning id", [agreement])).rows);
+      (await q("update public.subcontractor_payments set earned_then = 1, paid_before = 1 where agreement_id = $1 and amount = 500 returning id", [agreement])).rows).catch((e: { code?: string }) => (e.code === "42501" ? [] : Promise.reject(e)));
     expect(r).toEqual([]);
     await asAdmin((q) => q("update public.subcontractor_payments set earned_then = 1, paid_before = 1 where agreement_id = $1 and amount = 500", [agreement]));
     const v = await as({ userId: fin }, async (q) =>

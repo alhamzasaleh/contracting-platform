@@ -70,15 +70,21 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                     <Stat label={earned - paid < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(earned - paid))} strong />
                   </div>
                   {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} own />}
-                  {(g.work.length > 0 || g.payments.length > 0) && (
+                  {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0) && (
                     <ul className="grid gap-1 text-[12px]">
-                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p }))]
+                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p })), ...(g.voids ?? []).map((v) => ({ key: v.number, date: v.paid_on, kind: "void" as const, v }))]
                         .sort((a, b) => (a.date < b.date ? 1 : -1))
                         .map((e) => (
                           <li key={e.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                             <span>
                               {fmt.date(e.date)} ·{" "}
-                              {e.kind === "work" ? (
+                              {e.kind === "void" ? (
+                                <>
+                                  <DocNo>{e.v.number}</DocNo>{" "}
+                                  <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger" data-testid="voucher-cancelled">{ts("cancelled")}</span>
+                                  <span className="block text-muted-foreground"><bdi>{ts("cancelledBy", { date: fmt.date(e.v.cancelled_at), reason: e.v.reason })}</bdi></span>
+                                </>
+                              ) : e.kind === "work" ? (
                                 e.due ? ts("dueWork", { seq: e.due.seq, when: dueWhen(e.due) }) : e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, 1) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })
                               ) : (
                                 <>
@@ -97,9 +103,9 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                                 </>
                               )}
                             </span>
-                            <span className="shrink-0 font-latin whitespace-nowrap tabular-nums">
-                              {e.kind === "pay" ? "− " : "+ "}
-                              {fmt.money(e.kind === "pay" ? e.p.amount : e.w.amount)}
+                            <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", e.kind === "void" && "text-muted-foreground line-through")}>
+                              {e.kind === "pay" ? "−\u00a0" : e.kind === "work" ? "+\u00a0" : ""}
+                              {fmt.money(e.kind === "pay" ? e.p.amount : e.kind === "void" ? e.v.amount : e.w.amount)}
                             </span>
                           </li>
                         ))}

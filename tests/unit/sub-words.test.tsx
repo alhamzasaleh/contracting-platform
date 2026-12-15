@@ -97,3 +97,34 @@ describe("the voucher says where his account on the project stood (piece 1)", ()
     expect(render(<SubVoucherDocument org={org} data={old} />)).not.toContain("voucher-account");
   });
 });
+
+describe("a cancelled voucher (piece 1)", () => {
+  const plain = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/[‎‏⁠⁦-⁩]/g, "").replace(/\s+/g, " ");
+
+  it("the owner's card lists SP-2026-003 «ملغى» with its reason, and his totals don't count it", () => {
+    const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.filter((g) => g.id === "g1"), subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s1") };
+    const text = plain(render(<SubcontractorsView data={data} />));
+    expect(text).toContain("SP-2026-003");
+    expect(text).toMatch(/ملغى في .*مكرر، نفس حوالة SP-2026-001/);
+    expect(text).toMatch(/المصروف 1,800\.00/);
+    expect(text).toMatch(/الباقي له الحين 2,400\.00/);
+  });
+
+  it("only the owner gets the cancel button", () => {
+    const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.filter((g) => g.id === "g1"), subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s1") };
+    const actions = { cancelPayment: async () => ({ ok: true }) } as never;
+    expect(render(<SubcontractorsView data={data} actions={actions} />)).toContain('aria-label="إلغاء السند"');
+    expect(render(<SubcontractorsView data={{ ...data, canCancel: false }} actions={actions} />)).not.toContain('aria-label="إلغاء السند"');
+  });
+
+  it("his page says it too, without counting it", () => {
+    const text = plain(render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="abcdefghijklmnop" />));
+    expect(text).toContain("SP-2026-003");
+    expect(text).toContain("ملغى");
+  });
+
+  it("the printed voucher is stamped «ملغى» with the reason", () => {
+    const doc = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, number: "SP-2026-003", cancelled: { on: "2026-11-23", reason: "مكرر" } } };
+    expect(plain(render(<SubVoucherDocument org={{ name: "x", legal_name: null }} data={doc} />))).toMatch(/ملغى · ملغى في .* مكرر/);
+  });
+});
