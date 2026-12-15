@@ -81,7 +81,7 @@ describe("his payment terms → the order's stages", () => {
   });
 });
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { clientAdvanceOf } from "@/lib/items/subcontractor";
 import { SUB_PAY_ERRORS, subPayError } from "@/lib/subcontractors/pay-errors";
 
@@ -96,7 +96,7 @@ describe("Munira's small notes (Dec 2026)", () => {
   });
 
   it("every refusal the screen names is raised by the migration word for word", () => {
-    const sql = readFileSync("supabase/migrations/20270314000002_items_subcontractor.sql", "utf8");
+    const sql = readdirSync("supabase/migrations").map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).join("\n");
     for (const m of Object.keys(SUB_PAY_ERRORS)) expect(sql).toContain(`raise exception '${m}'`);
     expect(subPayError("more than he earned on a closed agreement")).toBe("subPayOverEarned");
     expect(subPayError("something else")).toBeNull();

@@ -3,6 +3,7 @@ export const SUB_PAY_ERRORS = {
   "more than the agreement": "subPayOverAgreement",
   "more than he earned on a closed agreement": "subPayOverEarned",
   "order cancelled: its subcontractor agreement stays closed": "agreementOrderCancelled",
+  "future date": "futureDate",
 } as const;
 
 export function subPayError(message: string): (typeof SUB_PAY_ERRORS)[keyof typeof SUB_PAY_ERRORS] | null {

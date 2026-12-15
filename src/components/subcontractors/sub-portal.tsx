@@ -28,9 +28,9 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
       <div className="relative z-10 mx-auto -mt-6 grid max-w-[880px] gap-4 px-4 [&>*]:min-w-0">
         <section className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 rounded-3xl border border-border bg-surface p-5 shadow-sm">
           <Stat label={t("projects")} value={fmt.number(data.agreements.length)} />
-          <Stat label={ts("earnedDueOwn")} value={fmt.money(tot.earned)} />
-          <Stat label={ts("paid")} value={fmt.money(tot.paid)} />
-          <Stat label={tot.balance < 0 ? ts("paidAhead") : ts("due")} value={fmt.money(Math.abs(tot.balance))} strong />
+          <Stat label={ts(data.agreements.length > 0 && data.agreements.every((g) => g.schedule === "stages") ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(tot.earned)} />
+          <Stat label={ts("paidOwn")} value={fmt.money(tot.paid)} />
+          <Stat label={tot.balance < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
         </section>
         <div className="flex flex-wrap justify-center gap-4 print:hidden">
           <Link href={`${base}/statement`} target="_blank" className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline pointer-coarse:min-h-11">
@@ -65,9 +65,9 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                   </p>
                   <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
                     <Stat label={ts("agreed")} value={fmt.money(agreed)} />
-                    <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earned")} value={fmt.money(earned)} />
-                    <Stat label={ts("paid")} value={fmt.money(paid)} />
-                    <Stat label={earned - paid < 0 ? ts("paidAhead") : ts("due")} value={fmt.money(Math.abs(earned - paid))} strong />
+                    <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
+                    <Stat label={ts("paidOwn")} value={fmt.money(paid)} />
+                    <Stat label={earned - paid < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(earned - paid))} strong />
                   </div>
                   {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} own />}
                   {(g.work.length > 0 || g.payments.length > 0) && (

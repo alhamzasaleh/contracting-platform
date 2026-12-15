@@ -27,6 +27,12 @@ export function subSummary(g: Agreement, earned: number, paid: number) {
 export const workAmount = (g: Agreement, input: { quantity_m2?: number | null; percent?: number | null }) =>
   r2(g.basis === "per_m2" ? (input.quantity_m2 ?? 0) * g.rate : (g.rate * (input.percent ?? 0)) / 100);
 
+/** His account on an agreement once one work entry is deleted: said before deleting (left < 0 = paid ahead). */
+export function afterWorkDeleted(work: { id: string; amount: number }[], paid: number, id: string) {
+  const earned = r2(work.reduce((s, w) => s + (w.id === id ? 0 : w.amount), 0));
+  return { earned, paid: r2(paid), left: r2(earned - paid) };
+}
+
 /** What is still left to record on an agreement: area (per m²) or share of the job in % (lump sum). The database refuses more. */
 export function workRemaining(g: Agreement, work: { quantity_m2: number | null; percent: number | null }[]): number {
   const done = work.reduce((s, w) => s + (g.basis === "per_m2" ? (w.quantity_m2 ?? 0) : (w.percent ?? 0)), 0);
@@ -34,8 +40,9 @@ export function workRemaining(g: Agreement, work: { quantity_m2: number | null; 
 }
 
 /** A refused work entry (price_subcontractor_work) → a message key for the person. */
-export function subWorkError(message: string | null | undefined): "subWorkOver" | "agreementClosed" | null {
+export function subWorkError(message: string | null | undefined): "subWorkOver" | "agreementClosed" | "futureDate" | null {
   if (!message) return null;
+  if (message === "future date") return "futureDate";
   if (/more than the agreement/.test(message)) return "subWorkOver";
   if (/agreement is closed/.test(message)) return "agreementClosed";
   return null;

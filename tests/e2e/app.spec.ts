@@ -246,7 +246,7 @@ test.describe("additional works, subcontractors, petty cash (design preview)", (
 
   test("subcontractors show earned, paid and due; petty cash shows balance", async ({ page }) => {
     await page.goto("/dev/preview/purchases/subcontractors");
-    await expect(page.getByText(/مستحق الحين/).first()).toBeVisible();
+    await expect(page.getByText(/الباقي له الحين/).first()).toBeVisible();
     await page.goto("/dev/preview/purchases/petty-cash");
     await expect(page.getByText("الرصيد")).toBeVisible();
     await expect(page.getByText("675.00").first()).toBeVisible();

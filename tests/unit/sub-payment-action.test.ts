@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { riyadhToday } from "@/lib/site";
+
+/**
+ * Paying a subcontractor without a proof (reviews of Dec 2026): the dialog's key goes with the
+ * payment, so «حفظ» pressed again after a lost answer finds the payment already made (one voucher,
+ * one Qoyod job, one WhatsApp); a day after today is refused before anything is written.
+ */
+const KEY = "0b7d6b1e-4c1a-4a3c-9a55-1f2e3d4c5b6a";
+const AGR = "7e0f3b1c-2d4a-4b5c-8d6e-9f0a1b2c3d4e";
+let existing: { id: string } | null = null;
+let insertError: { code?: string; message: string } | null = null;
+const inserted: Record<string, unknown>[] = [];
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => undefined }));
+vi.mock("@/lib/background", () => ({ runBackground: async () => undefined }));
+vi.mock("@/lib/auth/session", () => ({ getSession: async () => ({ organization: { id: "org-1" } }), can: () => true }));
+const chain = (result: unknown) => {
+  const c: Record<string, unknown> = {};
+  for (const m of ["select", "eq"]) c[m] = () => c;
+  c.maybeSingle = async () => result;
+  return c;
+};
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    from: () => ({ ...chain({ data: existing }), insert: async (row: Record<string, unknown>) => (inserted.push(row), { error: insertError }) }),
+  }),
+}));
+
+const pay = async (over: Record<string, unknown> = {}) => {
+  const { addSubPayment } = await import("@/app/(app)/purchases/actions");
+  return addSubPayment({ key: KEY, agreement_id: AGR, paid_on: riyadhToday(), amount: 2400, method: "cash", reference: null, note: null, ...over });
+};
+
+beforeEach(() => {
+  existing = null;
+  insertError = null;
+  inserted.length = 0;
+});
+
+describe("addSubPayment", () => {
+  it("records the payment with the dialog's key", async () => {
+    expect(await pay()).toEqual({ ok: true, data: undefined });
+    expect(inserted[0]).toMatchObject({ client_key: KEY, amount: 2400, organization_id: "org-1" });
+    expect(inserted[0]).not.toHaveProperty("key");
+  });
+
+  it("sent again after a lost answer: the database refuses the same key, the payment already made counts as done", async () => {
+    insertError = { code: "23505", message: 'duplicate key value violates unique constraint "subcontractor_payments_client_key"' };
+    existing = { id: "p1" };
+    expect(await pay()).toEqual({ ok: true, data: undefined });
+  });
+
+  it("a refusal for another reason is still a refusal", async () => {
+    insertError = { code: "22023", message: "more than the agreement" };
+    expect(await pay()).toEqual({ ok: false, error: "subPayOverAgreement" });
+  });
+
+  it("a day after today (Riyadh) is refused before anything is written", async () => {
+    const tomorrow = new Date(Date.parse(`${riyadhToday()}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const r = await pay({ paid_on: tomorrow });
+    expect(r).toMatchObject({ ok: false, error: "futureDate" });
+    expect(inserted).toHaveLength(0);
+  });
+});

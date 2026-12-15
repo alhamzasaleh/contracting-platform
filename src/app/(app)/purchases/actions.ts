@@ -23,6 +23,7 @@ import { subWorkError } from "@/lib/subcontractors";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { transferFile, transferFileExt } from "@/lib/transfer-file";
+import { riyadhToday } from "@/lib/site";
 
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -386,6 +387,7 @@ export async function addSubWork(input: unknown): Promise<ActionResult> {
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.work_date > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { work_date: "futureDate" } };
   const { error } = await ctx.supabase.from("subcontractor_work").insert({ ...parsed.data, organization_id: ctx.orgId, amount: 0 });
   if (error) {
     const why = error.code === "22023" ? subWorkError(error.message) : null;
@@ -410,13 +412,21 @@ export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const parsed = z
-    .object({ agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash", "cheque"]), reference: optText(80), note: optText(500) })
+    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash", "cheque"]), reference: optText(80), note: optText(500) })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.paid_on > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { paid_on: "futureDate" } };
+  const orgId = session.organization.id;
+  // the dialog's own key goes with the payment (unique per organization): «حفظ» again after a lost
+  // answer finds the payment already made — one voucher, one Qoyod job, one WhatsApp (Dec 2026)
+  const { key, ...payment } = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.from("subcontractor_payments").insert({ ...parsed.data, organization_id: session.organization.id });
-  if (error) return fail(error, "sub payment");
+  const { error } = await supabase.from("subcontractor_payments").insert({ ...payment, client_key: key, organization_id: orgId });
+  if (error) {
+    if (error.code === "23505" && (await supabase.from("subcontractor_payments").select("id").eq("organization_id", orgId).eq("client_key", key).maybeSingle()).data) return done();
+    return fail(error, "sub payment");
+  }
   after(runBackground);
   return done();
 }
@@ -442,6 +452,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
       reference: (fd.get("reference") as string | null) || null,
     });
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.paid_on > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { paid_on: "futureDate" } };
   const file = await transferFile(fd.get("file"));
   if (!file.ok) return file;
   const orgId = session.organization.id;
@@ -468,7 +479,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   }
   const { error } = await supabase
     .from("subcontractor_payments")
-    .insert({ ...payment, method: "transfer", note: null, proof_path: path, proof_type: file.type, organization_id: orgId });
+    .insert({ ...payment, method: "transfer", note: null, proof_path: path, proof_type: file.type, client_key: key, organization_id: orgId });
   if (error) {
     // a second try of a payment already made (the database refuses a file used twice): never remove its file
     if (await recorded()) return done();

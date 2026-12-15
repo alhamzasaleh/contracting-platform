@@ -25,7 +25,7 @@ import { shrinkImage } from "@/lib/client/image";
 import type { PettyCashData, SubAgreementView, SubcontractorsData } from "@/lib/data/subcontractors";
 import type { ServiceKind } from "@/lib/pricing";
 import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
-import { pettyBalance, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
+import { afterWorkDeleted, pettyBalance, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { SubDues, useSubDueWhen, type SubDue } from "@/components/subcontractors/sub-dues";
@@ -250,7 +250,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                 const fromDue = dueSeq.map((q) => (q == null ? null : g.dues!.find((d) => d.seq === q) ?? null));
                 const p = project.get(g.contract_id);
                 return (
-                  <div key={g.id} className="grid gap-3 rounded-2xl bg-surface-sunken/50 p-4">
+                  <div key={g.id} className="grid gap-3 rounded-2xl bg-surface-sunken/50 p-4" data-testid="sub-agreement">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-bold">
                         {p ? (
@@ -355,7 +355,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                                   {fmt.money(e.amount)}
                                 </span>
                                 {e.type === "work" && data.canManage && actions && g.schedule !== "stages" && (
-                                  <DeleteWork id={e.id} del={actions.deleteWork} />
+                                  <DeleteWork entry={e} g={g} del={actions.deleteWork} />
                                 )}
                                 {e.type === "pay" && (
                                   <WhatsAppButton
@@ -390,18 +390,46 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
         <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
-      {payFor && <PayDialog agreement={payFor} today={today0} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
+      {payFor && <PayDialog agreement={payFor} today={today0} balanceDays={data.balanceDays} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
 }
 
-function DeleteWork({ id, del }: { id: string; del: (i: { id: string }) => Promise<ActionResult> }) {
+function DeleteWork({ entry, g, del }: { entry: { id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; auto: boolean }; g: SubAgreementView; del: (i: { id: string }) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
+  const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
+  const [ask, setAsk] = React.useState(false);
+  // never at one tap (Sara / Abdulaziz, Dec 2026): what goes and what his account becomes, first
+  const after = afterWorkDeleted(g.work, g.payments.reduce((a, p) => a + p.amount, 0), entry.id);
+  const what = entry.quantity_m2 != null ? t("workM2", { n: fmt.number(entry.quantity_m2, 1) }) : t("workPct", { n: fmt.number(entry.percent ?? 0, 0) });
   return (
-    <Button size="icon-sm" variant="ghost" aria-label={t("deleteWork")} loading={pending} onClick={() => run(() => del({ id }))}>
-      <Trash2 />
-    </Button>
+    <>
+      <IconButton label={t("deleteWork")} onClick={() => setAsk(true)} data-testid="delete-work">
+        <Trash2 />
+      </IconButton>
+      <FormDialog
+        open={ask}
+        onOpenChange={setAsk}
+        title={t("deleteWorkTitle")}
+        pending={pending}
+        submitLabel={t("deleteWork")}
+        onSubmit={() => run(() => del({ id: entry.id }), { onSuccess: () => setAsk(false) })}
+      >
+        <div className="grid gap-2 text-[14px]" data-testid="delete-work-confirm">
+          <p>
+            {fmt.date(entry.work_date)} · {what} · <span className="font-latin whitespace-nowrap tabular-nums">{fmt.money(entry.amount)}</span>
+          </p>
+          <p>{t("deleteWorkAfter", { earned: fmt.money(after.earned), paid: fmt.money(after.paid), left: fmt.money(Math.max(0, after.left)) })}</p>
+          {after.left < -0.005 && (
+            <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("deleteWorkAhead", { amount: fmt.money(-after.left) })}
+            </p>
+          )}
+          {entry.auto && <p className="text-[13px] text-muted-foreground">{t("deleteWorkAuto")}</p>}
+        </div>
+      </FormDialog>
+    </>
   );
 }
 
@@ -589,6 +617,7 @@ function AgreementDialog({
 
 function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgreementView; today: string; onClose: () => void; save?: Act }) {
   const t = useTranslations("subs");
+  const te = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [date, setDate] = React.useState(today);
@@ -608,8 +637,8 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
         run(save && (() => save({ agreement_id: g.id, work_date: date, quantity_m2: g.basis === "per_m2" ? num(val) : null, percent: g.basis === "lump" ? num(val) : null, note: note || null })), { onSuccess: onClose })
       }
     >
-      <Field id="wk-d" label={t("date")}>
-        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <Field id="wk-d" label={t("date")} error={date > today ? te("futureDate") : undefined}>
+        <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
       </Field>
       <Field
         id="wk-v"
@@ -629,8 +658,9 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
   );
 }
 
-function PayDialog({ agreement: g, today, onClose, save, saveProof }: { agreement: SubAgreementView; today: string; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
+function PayDialog({ agreement: g, today, balanceDays, onClose, save, saveProof }: { agreement: SubAgreementView; today: string; balanceDays?: SubcontractorsData["balanceDays"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
+  const te = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const sum = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0));
@@ -642,10 +672,15 @@ function PayDialog({ agreement: g, today, onClose, save, saveProof }: { agreemen
   // one key per dialog: sending again after a lost answer is recognised as the same payment
   const [key] = React.useState(() => crypto.randomUUID());
   const over = num(amount) > sum.due + 0.005;
+  // a voucher of the same amount on the same day: said, never refused (two real payments happen)
+  // cash leaves the box, the rest the bank: a day before that balance's own day isn't counted in it
+  const balanceDay = method === "cash" ? balanceDays?.box : balanceDays?.bank;
+  const beforeBalance = !!balanceDay && !!date && date < balanceDay;
+  const twin = g.payments.find((p) => p.paid_on === date && Math.abs(p.amount - num(amount)) < 0.005);
   // the proof goes with a transfer only (the picker is hidden for cash / cheque and its file isn't sent)
   const withProof = method === "transfer" && !!file;
   const send = async () => {
-    if (!withProof) return save!({ agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null });
+    if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null });
     const body = await proofBody(file!);
     if (!(body instanceof Blob)) return body;
     const fd = new FormData();
@@ -667,8 +702,8 @@ function PayDialog({ agreement: g, today, onClose, save, saveProof }: { agreemen
       onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
     >
       <div className="field-row grid gap-4 sm:grid-cols-2">
-        <Field id="py-d" label={t("date")}>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <Field id="py-d" label={t("date")} error={date > today ? te("futureDate") : undefined}>
+          <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field id="py-a" label={t("amount")}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -677,6 +712,16 @@ function PayDialog({ agreement: g, today, onClose, save, saveProof }: { agreemen
       {over && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(g.status === "closed" ? "payClosedOver" : "payAhead")}
+        </p>
+      )}
+      {beforeBalance && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-before-balance">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(method === "cash" ? "payBeforeBox" : "payBeforeBank", { day: fmt.date(balanceDay!) })}
+        </p>
+      )}
+      {twin && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-twin">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("payTwin", { number: ltr(twin.number) })}
         </p>
       )}
       <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />

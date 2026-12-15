@@ -16,6 +16,8 @@ const projects = [
 export const SAMPLE_SUBS: SubcontractorsData = {
   canManage: true,
   canPay: true,
+  // the bank balance typed on the home page is of 25 Nov: a payment dated before it isn't counted in it
+  balanceDays: { bank: "2026-11-25", box: null },
   canSeeVouchers: true,
   links: [{ subcontractor_id: "s1", created_at: "2026-11-20T10:00:00Z", expires_at: "2027-11-20T10:00:00Z" }],
   projects,
@@ -74,7 +76,9 @@ export const SAMPLE_SUB_STATEMENT: SubStatementDoc = {
 };
 
 export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
-  voucher: { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "TRX-7781", note: null },
+  // his account on C-2026-003 when it was paid: the work recorded up to that day, nothing paid before
+  voucher: { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "TRX-7781", note: null,
+    earned_then: subWork.filter((w) => w.work_date <= "2026-11-22").reduce((s, w) => s + w.amount, 0), paid_before: 0 },
   sub: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", iban: "SA0380000000608010167519" },
   agreement: { contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" },
 };

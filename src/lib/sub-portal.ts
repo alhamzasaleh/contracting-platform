@@ -86,7 +86,8 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
   return {
     brand,
     org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
-    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount) }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
+    doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount),
+      earned_then: raw.voucher.earned_then == null ? null : n(raw.voucher.earned_then), paid_before: raw.voucher.paid_before == null ? null : n(raw.voucher.paid_before) }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
   };
 }
 
