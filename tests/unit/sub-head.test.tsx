@@ -35,11 +35,21 @@ describe("his page", () => {
     expect(html).toContain("كشف الحساب");
     // still owed for work of 28 Nov, said in the head as on the list
     expect(html).toMatch(/data-testid="sub-head-late"[^>]*>مستحق له من 17 يوماً/);
+    // what he is owed on his closed agreement is paid from the head (Munira)
+    expect(next(html)).toContain("تسجيل دفعة");
   });
   it("paid ahead reads «لنا عنده», in another colour than what we owe him", () => {
     const html = page("SC-2026-005");
     expect(html).toContain("لنا عنده (دفعات مقدمة)");
     expect(html).toMatch(/data-testid="sub-head-amount"[^>]*class="[^"]*text-sand|class="[^"]*text-sand[^"]*"[^>]*data-testid="sub-head-amount"/);
     expect(page("SC-2026-001")).not.toContain("text-sand");
+  });
+  it("owed on one project but paid ahead more on another: «لنا عنده», no pay button in the head (Munira)", () => {
+    const g5 = SAMPLE_SUB_LIST.agreements.find((g) => g.id === "g5")!;
+    const owing = { ...g5, id: "g5b", contract_id: "k0", work: [{ ...g5.work[0], id: "w9", amount: 500 }], payments: [] };
+    const sub = SAMPLE_SUB_LIST.subs.find((x) => x.number === "SC-2026-005")!;
+    const html = render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, subs: [sub], agreements: [g5, owing] }} />);
+    expect(html).toContain("لنا عنده (دفعات مقدمة)");
+    expect(next(html)).toBe(null);
   });
 });

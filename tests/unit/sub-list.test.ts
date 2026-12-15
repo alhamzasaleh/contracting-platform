@@ -132,6 +132,9 @@ describe("the subcontractors list", () => {
       expect(r).toMatchObject({ flag: null, balance: -4000 });
       expect(subListFilter([r], "review", "")).toEqual([]);
     });
+    it("a weekly work 8 days old is late even behind a by-progress work only 10 days old (Munira)", () => {
+      expect(one([ag("p", "progress", [["2026-12-05", 1000]], []), ag("w", "weekly", [["2026-12-07", 500]], [])])).toMatchObject({ flag: "late", lateDays: 8 });
+    });
     it("a closed agreement still owing him counts", () => {
       expect(one([ag("g", "weekly", [["2026-10-01", 1000]], [], { status: "closed" })])).toMatchObject({ flag: "late", lateDays: 75 });
     });

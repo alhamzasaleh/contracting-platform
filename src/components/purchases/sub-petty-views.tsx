@@ -87,8 +87,8 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
   // the list's own rule: a stage payment due / work waiting unpaid (Sara: the list said «late», his page didn't)
   const row = subListRows({ subs: [s], agreements: own, allProjects: all }, today)[0];
   const review = canManage ? running.find((g) => g.review && g.schedule !== "stages") : undefined;
-  // pay the agreement he is owed most on
-  const owed = running
+  // pay the agreement he is owed most on (a closed one still owing him too) — only while he is owed overall (Munira)
+  const owed = (x.due > 0.005 ? own : [])
     .map((g) => ({ g, left: g.work.reduce((a, w) => a + w.amount, 0) - g.payments.reduce((a, p) => a + p.amount, 0) }))
     .filter((r) => r.left > 0.005)
     .sort((a, b) => b.left - a.left)[0];

@@ -120,6 +120,23 @@ describe("cancelling a voucher", () => {
     const after = await as({ userId: fin }, async (q) => Number((await q<{ v: string }>("select paid_before as v from public.subcontractor_payments where id = $1", [b.id])).rows[0].v));
     expect(after).toBe(before - 110);
   });
+
+  it("cancelling a voucher dated back lowers only the vouchers that counted it: dated on or after it AND entered after it (Munira)", async () => {
+    const day = (offset: number) => as({ userId: owner }, async (q) => (await q<{ d: string }>("select (((now() at time zone 'Asia/Riyadh')::date) + $1::int)::text as d", [offset])).rows[0].d);
+    const at = (amount: number, d: string) =>
+      as({ userId: fin }, async (q) =>
+        (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,$3,$4,'cash') returning id", [org, agreement, d, amount])).rows[0]);
+    const pb = (id: string) => as({ userId: fin }, async (q) => Number((await q<{ v: string }>("select paid_before as v from public.subcontractor_payments where id = $1", [id])).rows[0].v));
+    // entered first, dated today: it never counted the one dated back entered after it
+    const early = await at(25, await day(0));
+    const back = await at(70, await day(-5));
+    // entered after it, dated today: counts it
+    const late = await at(35, await day(0));
+    const [e0, l0] = [await pb(early.id), await pb(late.id)];
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'تاريخ غلط')", [back.id]));
+    expect(await pb(early.id)).toBe(e0);
+    expect(await pb(late.id)).toBe(l0 - 70);
+  });
 });
 
 describe("an agreement keeps its project once it has a cancelled voucher (bug-hunter)", () => {

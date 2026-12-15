@@ -73,14 +73,15 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
       const work = plain
         .flatMap((g) => g.work.map((w) => ({ day: w.work_date, amount: w.amount, after: LATE_AFTER[g.schedule as keyof typeof LATE_AFTER] })))
         .sort((a, b) => a.day.localeCompare(b.day));
+      // every work not covered counts: a by-progress one under 14 days never hides a weekly one past 7 (Munira)
       for (const w of work) {
         if (paid >= w.amount - 0.005) {
           paid -= w.amount;
           continue;
         }
+        paid = 0;
         const days = daysBetween(w.day, today);
-        if (days >= w.after) lateDays = days;
-        break;
+        if (days >= w.after && (lateDays == null || days > lateDays)) lateDays = days;
       }
     }
     // a member limited to some projects: «no agreements» would be wrong — none in HIS projects
