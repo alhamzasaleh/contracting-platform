@@ -6,7 +6,7 @@ import { qoyodAutoSetup } from "./setup";
 import { effectiveVatPercent } from "@/lib/costing";
 import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
 import ar from "../../../messages/ar.json";
-import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, simpleBillBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subcontractorBill, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
+import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, billJobBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subcontractorBill, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Ctx = { admin: Admin; key: string; s: QoyodSettingsRow };
@@ -186,7 +186,7 @@ async function marketerVendorId(ctx: Ctx, marketerId: string): Promise<number> {
  * expense; VAT-inclusive when both sides are VAT-registered) or a petty-cash expense (expense
  * account; petty-cash entries record no VAT, so none is claimed).
  */
-type BillSource = { reference: string; contactId: number; issueDate: string; expenseAccountId: number; description: string; subtotal: number; vat: number; total: number };
+type BillSource = { reference: string; contactId: number; issueDate: string; expenseAccountId: number; description: string; subtotal: number; vat: number; total: number; /** a subcontractor voucher's part without VAT */ exempt?: number };
 
 /** The company's VAT % — 0 without a VAT number (§3.3). */
 async function companyVatPercent(ctx: Ctx): Promise<number> {
@@ -406,10 +406,7 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
     case "bill": {
       const inventoryId = need(s.inventory_id, "inventory");
       const b = await billSource(ctx, job);
-      const body = simpleBillBody({
-        contactId: b.contactId, reference: b.reference, issueDate: b.issueDate, status: s.invoice_status, inventoryId, expenseAccountId: b.expenseAccountId,
-        description: b.description, subtotal: b.subtotal, vat: b.vat, total: b.total,
-      });
+      const body = billJobBody(b, { invoice_status: s.invoice_status, inventoryId });
       return createOrFind(ctx, "/simple_bills", "simple_bills", b.reference, body, (r) => (r.simple_bill as { id?: number } | undefined)?.id);
     }
     case "bill_payment": {

@@ -215,6 +215,17 @@ export function simpleBillBody(b: {
   };
 }
 
+/**
+ * A "bill" job's body from what billSource read — every amount passed through, the part without VAT
+ * (a subcontractor's voucher) included (Munira: it was dropped, so the bill fell short of the payment).
+ */
+export function billJobBody(
+  b: { reference: string; contactId: number; issueDate: string; expenseAccountId: number; description: string; subtotal: number; vat: number; total: number; exempt?: number },
+  s: { invoice_status: "Draft" | "Approved"; inventoryId: number },
+) {
+  return simpleBillBody({ ...b, status: s.invoice_status, inventoryId: s.inventoryId });
+}
+
 export function simpleBillPaymentBody(p: { reference: string; billId: number; accountId: number; date: string; amount: number; description: string }) {
   return { simple_bill_payment: { reference: p.reference, description: p.description, simple_bill_id: String(p.billId), account_id: String(p.accountId), date: p.date, amount: r2(p.amount).toFixed(2) } };
 }

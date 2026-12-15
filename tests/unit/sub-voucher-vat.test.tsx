@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
 import { SubVoucherDocument } from "@/components/subcontractors/documents";
-import { SAMPLE_SUB_LIST, SAMPLE_SUB_VOUCHER, SAMPLE_SUB_VOUCHER_VAT } from "@/app/dev/preview/sample-subs";
-import { voucherVat } from "@/lib/subcontractors";
+import { SAMPLE_SUB_LIST, SAMPLE_SUB_VOUCHER, SAMPLE_SUB_VOUCHER_PART, SAMPLE_SUB_VOUCHER_VAT } from "@/app/dev/preview/sample-subs";
+import { invoiceText, invoiceTwin, voucherVat } from "@/lib/subcontractors";
 import { render } from "./helpers/render";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
@@ -26,14 +26,20 @@ describe("a registered subcontractor's voucher", () => {
     expect(html).toContain("310123456700003");
     expect(html).toContain("F-4471");
   });
-  it("part of it taxable: the rate isn't printed, «على جزء منه» is", () => {
-    const html = plain(render(<SubVoucherDocument org={ORG} data={{ ...SAMPLE_SUB_VOUCHER_VAT, voucher: { ...SAMPLE_SUB_VOUCHER_VAT.voucher, taxable: 1000 } }} />));
-    expect(html).toContain("ضريبة القيمة المضافة (على جزء منه)");
+  it("part of it taxable: what isn't taxable, the taxable part before VAT and the VAT, adding up (Sara)", () => {
+    const html = plain(render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER_PART} />));
+    expect(html).toContain("غير خاضع للضريبة");
+    expect(html).toContain("2,000.00");
+    expect(html).toContain("الخاضع للضريبة غير شامل الضريبة");
+    expect(html).toContain("869.57");
+    expect(html).toContain("130.43");
   });
   it("a cancelled voucher prints no VAT lines (Sara / Munira)", () => {
     const html = render(<SubVoucherDocument org={ORG} data={{ ...SAMPLE_SUB_VOUCHER_VAT, voucher: { ...SAMPLE_SUB_VOUCHER_VAT.voucher, cancelled: { on: "2026-12-13", reason: "مكرر" } } }} />);
     expect(html).not.toContain('data-testid="voucher-vat"');
     expect(html).not.toContain("الرقم الضريبي للمقاول");
+    // nor his invoice number: an invoice tied to a void voucher would be counted twice (Sara)
+    expect(html).not.toContain("F-4471");
   });
   it("a voucher without VAT prints neither the split nor his VAT number", () => {
     const html = render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER} />);
@@ -76,5 +82,16 @@ describe("the payment dialog's VAT estimate (the database's rule on the card's f
   });
   it("an advance before his registration: no VAT", () => {
     expect(voucherVat({ vat, work: [], payments: [] }, 1000, "2026-11-20")).toBe(0);
+  });
+});
+
+describe("his invoice number as kept", () => {
+  it("Arabic digits written in Latin, trimmed", () => {
+    expect(invoiceText(" ف-١٢٣٤ ")).toBe("ف-1234");
+  });
+  it("the same number on another voucher of his is found, whatever the digits", () => {
+    const pays = [{ id: "a", number: "SP-1", invoice_number: "F-1234" }, { id: "b", number: "SP-2", invoice_number: null }];
+    expect(invoiceTwin(pays, "f-١٢٣٤")?.number).toBe("SP-1");
+    expect(invoiceTwin(pays, "F-1234", "a")).toBeUndefined();
   });
 });

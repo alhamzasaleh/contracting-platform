@@ -26,7 +26,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   subs: [
     { id: "s1", number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", phone: "966551112222", services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: true },
     { id: "s2", number: "SC-2026-002", name: "ورشة الألوان", phone: "966553334444", services: ["exterior"], iban: null, vat_number: "300456789100003", vat_since: "2026-12-01", notes: null, is_active: true },
-    { id: "s3", number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", phone: "966554445555", services: [], iban: "SA0380000000608010167519", vat_number: "310123456700003", vat_since: "2026-01-01", notes: null, is_active: true },
+    { id: "s3", number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", phone: "966554445555", services: [], iban: "SA4420000001234567891234", vat_number: "310123456700003", vat_since: "2026-01-01", notes: null, is_active: true },
   ],
   agreements: [
     {
@@ -138,8 +138,16 @@ export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
 export const SAMPLE_SUB_VOUCHER_VAT: SubVoucherDoc = {
   voucher: { number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", note: null,
     earned_then: 2775, paid_before: 0, vat: 361.96, taxable: 2775, rate: 15, invoice_number: "F-4471" },
-  sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", iban: "SA0380000000608010167519", vat_number: "310123456700003" },
+  sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", iban: "SA4420000001234567891234", vat_number: "310123456700003" },
   agreement: { contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية", schedule: "stages" },
+};
+
+// part of it taxable (Sara, round 2): 2,000 of work before his registration + 1,000 paid ahead after it
+export const SAMPLE_SUB_VOUCHER_PART: SubVoucherDoc = {
+  voucher: { number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null, note: null,
+    earned_then: 2000, paid_before: 0, vat: 130.43, taxable: 1000, rate: 15, invoice_number: null },
+  sub: { number: "SC-2026-005", name: "ورشة الدقة للدهانات", iban: null, vat_number: "300765432100003" },
+  agreement: { contract: "C-2026-005", client: "فيلا الياسمين", scope: "دهان داخلي للمجلس" },
 };
 
 export const SAMPLE_SUB_PAGE: SubPortalData = {

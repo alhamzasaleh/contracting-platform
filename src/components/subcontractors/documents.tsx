@@ -7,6 +7,9 @@ import { useListSep } from "@/components/forms/form-kit";
 import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import { amountInWords } from "@/lib/tafqeet";
 import { cn } from "@/lib/utils";
+import { formatIban } from "@/lib/validation/iban";
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
 import { useSubDueWhen } from "@/components/subcontractors/sub-dues";
 
 export type DocOrg = { name: string; legal_name: string | null; cr_number?: string | null; city?: string | null; address?: string | null; signatory_name?: string | null; signatory_title?: string | null; logoUrl?: string | null };
@@ -49,9 +52,14 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
   const v = data.voucher;
   // his VAT in it — never on a cancelled copy (Sara / Munira: a void voucher shows no VAT as if it stood)
   const withVat = !v.cancelled && (v.vat ?? 0) > 0;
+  const vat = v.vat ?? 0;
+  // the part carrying VAT (older loaders without it: the whole amount)
+  const taxable = v.taxable && v.taxable > 0 ? v.taxable : v.amount;
+  const partTaxable = withVat && taxable < v.amount - 0.005;
   return (
     <Paper>
-      <article className={ARTICLE} data-testid="sub-voucher">
+      {/* one A4 sheet with its signatures, VAT lines included (Sara, round 2) */}
+      <article className={cn(ARTICLE, "print:gap-4 print:pt-4")} data-testid="sub-voucher">
       <Corner />
       <Header org={org} title={t("title")} number={v.number} date={v.paid_on} />
       {v.cancelled && (
@@ -73,25 +81,29 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         <span className="text-doc-muted">{withVat ? t("amountWithVat") : t("amount")}</span>
         <span className={cn("text-[26px] font-extrabold", v.cancelled && "text-doc-muted line-through")}>{fmt.money(v.amount)}</span>
         <span className="w-full text-[13px] font-semibold">{amountInWords(v.amount, locale)}</span>
+        {withVat && (
+          // inside the amount's box: what it is made of (whole taxable → net + VAT; part of it → the rest apart)
+          <dl className="grid w-full gap-0.5 border-t border-sand pt-2 text-[13px]" data-testid="voucher-vat">
+            {partTaxable && (
+              <div className="flex justify-between gap-3"><dt className="text-doc-muted">{t("notTaxable")}</dt><dd className="tabular-nums">{fmt.money(r2(v.amount - taxable))}</dd></div>
+            )}
+            <div className="flex justify-between gap-3"><dt className="text-doc-muted">{partTaxable ? t("taxableNet") : t("beforeVat")}</dt><dd className="tabular-nums">{fmt.money(r2(taxable - vat))}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-doc-muted">{v.rate ? t("vatIn", { rate: fmt.number(v.rate) }) : t("vatInPart")}</dt><dd className="tabular-nums">{fmt.money(vat)}</dd></div>
+          </dl>
+        )}
       </div>
-      {withVat && (
-        <dl className="grid gap-1 rounded-2xl border border-sand px-5 py-3 text-[13px]" data-testid="voucher-vat">
-          <Row label={t("beforeVat")}><span className="block text-end tabular-nums">{fmt.money(Math.round((v.amount - (v.vat ?? 0)) * 100) / 100)}</span></Row>
-          <Row label={v.taxable != null && Math.abs(v.taxable - v.amount) < 0.005 && v.rate ? t("vatIn", { rate: fmt.number(v.rate) }) : t("vatInPart")}><span className="block text-end tabular-nums">{fmt.money(v.vat ?? 0)}</span></Row>
-        </dl>
-      )}
       <dl>
         <Row label={t("paidTo")}>
           {data.sub.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.sub.number}</bdi>
         </Row>
         {withVat && data.sub.vat_number && <Row label={t("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
-        {v.invoice_number && <Row label={t("subInvoice")}><bdi dir="ltr" className="font-latin">{v.invoice_number}</bdi></Row>}
+        {!v.cancelled && v.invoice_number && <Row label={t("subInvoice")}><bdi dir="ltr" className="font-latin">{v.invoice_number}</bdi></Row>}
         <Row label={t("for")}>
           {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
         </Row>
         <Row label={t("method")}>{t(`m_${v.method}` as "m_cash")}</Row>
         {v.reference && <Row label={t("reference")}><bdi dir="ltr" className="font-latin">{v.reference}</bdi></Row>}
-        {data.sub.iban && <Row label={t("iban")}><bdi dir="ltr" className="font-latin break-all">{data.sub.iban}</bdi></Row>}
+        {data.sub.iban && <Row label={t("iban")}><bdi dir="ltr" className="font-latin">{formatIban(data.sub.iban)}</bdi></Row>}
         {v.note && <Row label={t("note")}>{v.note}</Row>}
       </dl>
       {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} stages={data.agreement.schedule === "stages"} withVat={withVat} />}
@@ -236,7 +248,7 @@ function Total({ label, value, strong }: { label: string; value: string; strong?
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-3 border-b border-sand/70 py-2.5 last:border-0">
+    <div className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-3 border-b border-sand/70 py-2.5 last:border-0 print:py-1.5">
       <dt className="text-doc-muted">{label}</dt>
       <dd className="font-semibold">{children}</dd>
     </div>

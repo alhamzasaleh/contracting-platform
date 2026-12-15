@@ -1119,7 +1119,8 @@
     "subVatSinceVouchers": "This date would change vouchers already issued to him: it can only change once they are cancelled",
     "vatAnswered": "This agreement's VAT question was already answered",
     "vatChoiceNeeded": "Choose whether the agreement's price includes his VAT",
-    "subInvoiceSet": "His invoice number is already written and can't be changed."
+    "subInvoiceSet": "The voucher has reached Qoyod; his invoice number can't change.",
+    "subVatInQoyod": "A voucher of his already in Qoyod would change its VAT. Correct it in Qoyod first."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3367,14 +3368,18 @@
     "payVat": "incl. VAT {vat}",
     "payInvoice": "his invoice {number}",
     "invoiceNumber": "His tax invoice number",
-    "invoiceNumberHint": "From his invoice; without it this payment's VAT can't be recovered",
+    "invoiceNumberHint": "The number on his invoice; without it this payment's VAT can't be recovered",
     "payVatEstimate": "About {vat} of it is VAT",
-    "payVatNone": "No VAT",
     "transferRef": "Transfer or cheque number",
     "payNoInvoice": "No tax invoice",
     "addInvoice": "Add his invoice number",
     "addInvoiceTitle": "His tax invoice number",
-    "addInvoiceNote": "Written once; it can't be changed afterwards."
+    "addInvoiceNote": "It can be corrected until the voucher reaches Qoyod.",
+    "payVatZero": "No VAT: it covers work before his registration",
+    "invoiceField": "Invoice number",
+    "invoiceSaved": "Saved as: {number}",
+    "invoiceTwice": "The same invoice number is on voucher {voucher}",
+    "editInvoice": "Edit his invoice number"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4324,7 +4329,7 @@
     "m_transfer": "Bank transfer",
     "m_cash": "Cash",
     "m_cheque": "Cheque",
-    "reference": "Reference",
+    "reference": "Transfer or cheque number",
     "iban": "IBAN",
     "note": "Note",
     "payer": "Paid by",
@@ -4344,7 +4349,9 @@
     "subInvoice": "Subcontractor's tax invoice number",
     "amountWithVat": "Amount (VAT included)",
     "vatInPart": "VAT (on part of it)",
-    "withVat": "VAT included"
+    "withVat": "VAT included",
+    "notTaxable": "Not subject to VAT",
+    "taxableNet": "Taxable part excluding VAT"
   },
   "partnerPage": {
     "intro": "Every client who came through you: where they are, and your reward ({percent}%)",

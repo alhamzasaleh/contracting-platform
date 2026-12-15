@@ -174,3 +174,13 @@ export function voucherVat(
   if (advance > 0 && g.vat?.since && g.vat.since <= day) vat += (advance * rate) / (100 + rate);
   return Math.min(Math.max(pg2(vat) - before, 0), pg2((amount * rate) / (100 + rate)));
 }
+
+/** His invoice number as the database keeps it (`private.sub_invoice_text`): trimmed, Arabic / Persian digits in Latin. */
+export const invoiceText = (v: string) =>
+  v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).trim();
+
+/** Another live voucher of his (any agreement given) carrying the same invoice number — said, never refused (Sara). */
+export const invoiceTwin = (payments: { id: string; number: string; invoice_number?: string | null }[], value: string, except?: string) => {
+  const key = invoiceText(value).toLowerCase();
+  return key ? payments.find((p) => p.id !== except && (p.invoice_number ?? "").toLowerCase() === key) : undefined;
+};

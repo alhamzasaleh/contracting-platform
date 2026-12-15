@@ -48,6 +48,7 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   // his VAT (piece 2a): the basis is fixed once paid; a registration day that would change a voucher
   if (m.includes("vat basis locked")) return { ok: false, error: "subVatLocked" };
   if (m.includes("vat date has vouchers")) return { ok: false, error: "subVatSinceVouchers" };
+  if (m.includes("vat change in qoyod")) return { ok: false, error: "subVatInQoyod" };
   if (m === "future date") return { ok: false, error: "futureDate" };
   const subPay = subPayError(m);
   if (subPay) return { ok: false, error: subPay };

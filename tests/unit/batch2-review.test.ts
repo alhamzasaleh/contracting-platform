@@ -5,7 +5,7 @@ import { issueBlockers } from "@/lib/quotes";
 import { itemsToLink, markBought, mergeRows, type ListLine } from "@/lib/purchases";
 import { deliveryDate, deliveryWithAddenda, portalLinkState } from "@/lib/contracts";
 import { anyTeamFree, spanOf, suggestStart } from "@/lib/schedule";
-import { autoSetupDue, pettyTag, pettyTransferBody, simpleBillBody, subcontractExpenseAccount, subcontractorBill, TAX, waitsForApproved } from "@/lib/qoyod/payloads";
+import { autoSetupDue, pettyTag, pettyTransferBody, simpleBillBody, subcontractExpenseAccount, subcontractorBill, billJobBody, TAX, waitsForApproved } from "@/lib/qoyod/payloads";
 
 /** Review of batch 2 (Nov 2026): fixes found by the second review. */
 
@@ -205,5 +205,16 @@ describe("a subcontractor's bill from his frozen voucher (piece 2b, Abdulaziz's 
     const { subcontractorBill } = await import("@/lib/qoyod/payloads");
     expect(subcontractorBill(750, 0, 15)).toEqual({ subtotal: 750, vat: 0, total: 750, exempt: 0 });
     expect(subcontractorBill(1150, 1150, 0)).toEqual({ subtotal: 1150, vat: 0, total: 1150, exempt: 0 });
+  });
+});
+
+describe("a subcontractor voucher's bill keeps its part without VAT (Munira, round 2)", () => {
+  it("2,000 with 560 taxable: two lines adding up to the payment", () => {
+    const b = { reference: "sb:x", contactId: 1, issueDate: "2026-12-10", expenseAccountId: 6, description: "SP-1", ...subcontractorBill(2000, 560, 15) };
+    const lines = billJobBody(b, { invoice_status: "Draft", inventoryId: 1 }).simple_bill.simple_bill_items_attributes;
+    expect(lines).toHaveLength(2);
+    const total = lines.reduce((a, l) => a + l.total_amount * (l.tax_id === TAX.vat15 ? 1.15 : 1), 0);
+    expect(Math.round(total * 100) / 100).toBeCloseTo(2000, 1);
+    expect(lines[1]).toMatchObject({ total_amount: 1440, tax_id: TAX.zero });
   });
 });

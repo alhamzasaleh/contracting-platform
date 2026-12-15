@@ -28,7 +28,7 @@ import { shrinkImage } from "@/lib/client/image";
 import type { PettyCashData, SubAgreementView, SubcontractorsData } from "@/lib/data/subcontractors";
 import type { ServiceKind } from "@/lib/pricing";
 import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
-import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, subSummary, valueUnder, voucherVat, workAmount, workRemaining } from "@/lib/subcontractors";
+import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, subSummary, valueUnder, voucherVat, invoiceText, invoiceTwin, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { glueAmounts } from "@/lib/format";
@@ -344,6 +344,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
         data.subs.map((s) => {
           // running agreements first, closed ones after (Abdulaziz's sheet, piece 3)
           const own = data.agreements.filter((g) => g.subcontractor_id === s.id).sort((a, b) => Number(a.status === "closed") - Number(b.status === "closed"));
+          // his vouchers on every agreement: the same invoice number twice is said (Sara)
+          const hisPayments = own.flatMap((g) => g.payments);
           // one rule everywhere (card, statement, his page, forecast): what he earned less what he received, all projects together
           const due = Math.max(0, subTotals(own).due);
           return (
@@ -557,8 +559,11 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 {e.type === "pay" && (e.vat ?? 0) > 0 && !e.invoice_number && (
                                   <span className="flex flex-wrap items-center gap-x-2" data-testid="pay-no-invoice">
                                     <span className="font-semibold text-warning">{t("payNoInvoice")}</span>
-                                    {data.canPay && actions?.setInvoice && <AddInvoice id={e.id} save={actions.setInvoice} />}
+                                    {data.canPay && actions?.setInvoice && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} />}
                                   </span>
+                                )}
+                                {e.type === "pay" && e.invoice_number && !e.inQoyod && data.canPay && actions?.setInvoice && (
+                                  <span className="block"><AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} /></span>
                                 )}
                                 {e.type === "work" && !e.due && g.vat?.since && e.date < g.vat.since && (
                                   <span className="block text-muted-foreground" data-testid="work-no-vat">{t("workBeforeReg")}</span>
@@ -621,7 +626,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
         <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} vatRate={subVatRate(data, editAgreement.subcontractor_id)} reviewDoc={reviewDocHref(editAgreement.review, data, base)} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
-      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
+      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => g.payments)} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
 }
@@ -1084,37 +1089,45 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
   );
 }
 
-/** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — written once (Sara / Munira). */
-function AddInvoice({ id, save }: { id: string; save: (i: { id: string; number: string }) => Promise<ActionResult> }) {
+/** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — corrected until the voucher reaches Qoyod (Sara). */
+function AddInvoice({ pay, others, save }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string }) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
+  const { fmt } = useFormatter();
   const [open, setOpen] = React.useState(false);
-  const [value, setValue] = React.useState("");
+  const [value, setValue] = React.useState(pay.invoice_number ?? "");
   const { run, pending } = useActionRunner();
+  const shown = invoiceText(value);
+  const twin = invoiceTwin(others, value, pay.id);
   return (
     <>
-      <button type="button" className="inline-flex items-center text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11" onClick={() => setOpen(true)} data-testid="add-invoice">
-        {t("addInvoice")}
+      <button type="button" className="inline-flex items-center text-[13px] font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11" onClick={() => setOpen(true)} data-testid="add-invoice">
+        {pay.invoice_number ? t("editInvoice") : t("addInvoice")}
       </button>
       {open && (
         <FormDialog
           open
           onOpenChange={(v) => !v && setOpen(false)}
           title={t("addInvoiceTitle")}
-          description={t("addInvoiceNote")}
+          description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{(pay.vat ?? 0) > 0 ? <> · {t("payVat", { vat: fmt.money(pay.vat!) })}</> : null}<br />{t("addInvoiceNote")}</>}
           pending={pending}
-          submitDisabled={!value.trim()}
-          onSubmit={() => run(() => save({ id, number: value.trim() }), { onSuccess: () => setOpen(false) })}
+          submitDisabled={!shown || shown === (pay.invoice_number ?? "")}
+          onSubmit={() => run(() => save({ id: pay.id, number: shown }), { onSuccess: () => setOpen(false) })}
         >
-          <Field id={`inv-${id}`} label={t("invoiceNumber")}>
+          <Field id={`inv-${pay.id}`} label={t("invoiceField")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
             <Input value={value} maxLength={40} dir="ltr" onChange={(e) => setValue(e.target.value)} data-testid="add-invoice-input" />
           </Field>
+          {twin && (
+            <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="invoice-twin">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("invoiceTwice", { voucher: ltr(twin.number) })}
+            </p>
+          )}
         </FormDialog>
       )}
     </>
   );
 }
 
-function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; balanceDays?: SubcontractorsData["balanceDays"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
+function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; balanceDays?: SubcontractorsData["balanceDays"]; /** his vouchers on every agreement (the same invoice number twice is said) */ allPayments?: SubAgreementView["payments"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
@@ -1149,6 +1162,7 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
   const invoiceNumber = registered ? invoice.trim() || null : null;
   // what the database will put in it (an estimate: the card's figures)
   const vatNow = registered ? voucherVat(g, num(amount), date) : 0;
+  const invoiceDup = registered ? invoiceTwin(allPayments ?? g.payments, invoice) : undefined;
   const send = async () => {
     if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null, invoice_number: invoiceNumber });
     const body = await proofBody(file!);
@@ -1177,15 +1191,10 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
         <Field id="py-d" label={t("date")} error={future ? te("futureDate") : undefined}>
           <Input type="date" value={date} max={todayNow} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field id="py-a" label={t("amount")} hint={registered ? (vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatNone")) : undefined}>
+        <Field id="py-a" label={t("amount")} hint={registered && num(amount) > 0 ? (vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatZero")) : undefined}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount" />
         </Field>
       </div>
-      {registered && (
-        <Field id="py-inv" label={t("invoiceNumber")} optional={t("optional")} hint={t("invoiceNumberHint")}>
-          <Input value={invoice} maxLength={40} dir="ltr" onChange={(e) => setInvoice(e.target.value)} data-testid="pay-invoice" />
-        </Field>
-      )}
       {(twin || twinRef) && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-twin">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {twinRef ? t("payTwinRef", { number: ltr(twinRef.number) }) : t("payTwin", { number: ltr(twin!.number) })}
@@ -1199,6 +1208,16 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
       {beforeBalance && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-before-balance">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(boxDay ? "payBeforeBox" : "payBeforeBank", { day: fmt.date(balanceDay!) })}
+        </p>
+      )}
+      {registered && (
+        <Field id="py-inv" label={t("invoiceNumber")} optional={t("optional")} hint={t("invoiceNumberHint")}>
+          <Input value={invoice} maxLength={40} dir="ltr" onChange={(e) => setInvoice(e.target.value)} data-testid="pay-invoice" />
+        </Field>
+      )}
+      {invoiceDup && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="invoice-twin">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("invoiceTwice", { voucher: ltr(invoiceDup.number) })}
         </p>
       )}
       <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />
