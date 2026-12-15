@@ -72,10 +72,18 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         <span className={cn("text-[26px] font-extrabold", v.cancelled && "text-doc-muted line-through")}>{fmt.money(v.amount)}</span>
         <span className="w-full text-[13px] font-semibold">{amountInWords(v.amount, locale)}</span>
       </div>
+      {(v.vat ?? 0) > 0 && (
+        <dl className="grid gap-1 rounded-2xl border border-sand px-5 py-3 text-[13px]" data-testid="voucher-vat">
+          <Row label={t("beforeVat")}><span className="block text-end tabular-nums">{fmt.money(Math.round((v.amount - (v.vat ?? 0)) * 100) / 100)}</span></Row>
+          <Row label={t("vatIn")}><span className="block text-end tabular-nums">{fmt.money(v.vat ?? 0)}</span></Row>
+        </dl>
+      )}
       <dl>
         <Row label={t("paidTo")}>
           {data.sub.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.sub.number}</bdi>
         </Row>
+        {(v.vat ?? 0) > 0 && data.sub.vat_number && <Row label={t("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
+        {v.invoice_number && <Row label={t("subInvoice")}><bdi dir="ltr" className="font-latin">{v.invoice_number}</bdi></Row>}
         <Row label={t("for")}>
           {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
         </Row>

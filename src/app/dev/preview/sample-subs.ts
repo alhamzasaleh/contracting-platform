@@ -42,12 +42,12 @@ export const SAMPLE_SUBS: SubcontractorsData = {
     { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001",
       // registered in December, after this work: his work before it carries no VAT; the price's basis waits for the owner
       vat: { rate: 15, inclusive: true, since: "2026-12-01" }, vat_review: true, work: [{ id: "w3", work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, note: "تلقائي من تقدم المشروع: 50%", auto: true }], payments: [] },
-    // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, at the quote's cost 5,550 (company not VAT-registered)
+    // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, at the quote's cost 5,550 (his VAT within it)
     { id: "g3", subcontractor_id: "s3", contract_id: "k3", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       // his payment of 2,775 including his VAT: 2,413.04 + 361.96
       work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
-      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true }],
+      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "INV-2026-118" }],
       dues: STAGE_DUES },
   ],
 };
@@ -131,6 +131,14 @@ export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
     earned_then: subWork.filter((w) => w.work_date <= "2026-11-22").reduce((s, w) => s + w.amount, 0), paid_before: 0 },
   sub: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", iban: "SA0380000000608010167519" },
   agreement: { contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" },
+};
+
+// a voucher of a VAT-registered subcontractor: his VAT within it and his tax invoice number (piece 2b)
+export const SAMPLE_SUB_VOUCHER_VAT: SubVoucherDoc = {
+  voucher: { number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", note: null,
+    earned_then: 2775, paid_before: 0, vat: 361.96, invoice_number: "INV-2026-118" },
+  sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", iban: null, vat_number: "310123456700003" },
+  agreement: { contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية", schedule: "stages" },
 };
 
 export const SAMPLE_SUB_PAGE: SubPortalData = {

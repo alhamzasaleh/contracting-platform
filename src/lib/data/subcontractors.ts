@@ -57,6 +57,7 @@ export type SubAgreementView = {
   /** amount = the total (his balance counts it); net + vat its split */
   work: { id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; net?: number; vat?: number; note: string | null; auto: boolean }[];
   payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean;
+    /** his VAT within it (database, piece 2b) and his tax invoice number */ vat?: number; invoice_number?: string | null;
     /** (owner) it may already be in Qoyod: it can't be cancelled here yet */ inQoyod?: boolean }[];
   /** vouchers the owner cancelled: kept with their number and reason, counted nowhere */
   voids?: SubVoid[];
@@ -96,7 +97,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
-    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
+    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
     projects(supabase, orgId, can(session, "quotes.view")),
     // the addenda an agreement must be reviewed for (chained onto the agreements)
     agreementsP.then(({ data }) => {
@@ -140,7 +141,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-      payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)) })),
+      payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
     })),
@@ -261,16 +262,18 @@ export type SubVoucherDoc = {
   voucher: { number: string; paid_on: string; amount: number; method: string; reference: string | null; note: string | null;
     /** his account on that project when it was paid (null on a voucher the database couldn't place) */
     earned_then?: number | null; paid_before?: number | null;
+    /** his VAT within the amount (piece 2b) and his tax invoice number */
+    vat?: number; invoice_number?: string | null;
     /** the owner cancelled it: printed «ملغى» with the reason, counted nowhere */
     cancelled?: { on: string; /** staff copy only — his copy never carries the owner's reason */ reason?: string } | null };
-  sub: { number: string; name: string; iban: string | null };
+  sub: { number: string; name: string; iban: string | null; vat_number?: string | null };
   agreement: { contract: string; client: string; scope: string; /** stages: his account line reads «الدفعات المستحقة» */ schedule?: string };
 };
 
 /** One subcontractor payment voucher (SP-) — finance.view (money documents) + RLS. */
 export async function loadSubVoucher(session: SessionContext, number: string): Promise<SubVoucherDoc> {
   const supabase = await createClient();
-  const cols = "number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before";
+  const cols = "number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before, vat, invoice_number";
   const [{ data: live }, { data: gone }] = await Promise.all([
     supabase.from("subcontractor_payments").select(cols).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
     supabase.from("subcontractor_payments_void").select(`${cols}, cancelled_at, reason`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
@@ -280,14 +283,15 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const cancelled = !live && gone ? { on: new Date(gone.cancelled_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }), reason: gone.reason } : null;
   const { data: g } = await supabase.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope, schedule").eq("id", p.agreement_id).maybeSingle();
   const [{ data: s }, { data: c }] = await Promise.all([
-    g ? supabase.from("subcontractors").select("number, name, iban").eq("id", g.subcontractor_id).maybeSingle() : Promise.resolve({ data: null }),
+    g ? supabase.from("subcontractors").select("number, name, iban, vat_number").eq("id", g.subcontractor_id).maybeSingle() : Promise.resolve({ data: null }),
     g ? supabase.from("contracts").select("number, client_id, title").eq("id", g.contract_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const { data: cl } = c ? await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle() : { data: null };
   return {
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note,
-      earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before), cancelled },
-    sub: { number: s?.number ?? "—", name: s?.name ?? "—", iban: s?.iban ?? null },
+      earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before), cancelled,
+      vat: n(p.vat ?? 0), invoice_number: p.invoice_number ?? null },
+    sub: { number: s?.number ?? "—", name: s?.name ?? "—", iban: s?.iban ?? null, vat_number: s?.vat_number ?? null },
     agreement: { contract: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), scope: g?.scope ?? "", schedule: g?.schedule },
   };
 }

@@ -547,6 +547,11 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 {e.type === "work" && (e.vat ?? 0) > 0 && (
                                   <span className="block text-muted-foreground" data-testid="work-vat">{t("workVat", { vat: fmt.money(e.vat!) })}</span>
                                 )}
+                                {e.type === "pay" && ((e.vat ?? 0) > 0 || e.invoice_number) && (
+                                  <span className="block text-muted-foreground" data-testid="pay-vat">
+                                    {[(e.vat ?? 0) > 0 ? t("payVat", { vat: fmt.money(e.vat!) }) : null, e.invoice_number ? t("payInvoice", { number: ltr(e.invoice_number) }) : null].filter(Boolean).join(" · ")}
+                                  </span>
+                                )}
                                 {e.type === "work" && !e.due && g.vat?.since && e.date < g.vat.since && (
                                   <span className="block text-muted-foreground" data-testid="work-no-vat">{t("workBeforeReg")}</span>
                                 )}
@@ -1083,6 +1088,7 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
   const [amount, setAmount] = React.useState(String(sum.due || ""));
   const [method, setMethod] = React.useState<"transfer" | "cash" | "cheque">("transfer");
   const [ref, setRef] = React.useState("");
+  const [invoice, setInvoice] = React.useState("");
   const [file, setFile] = React.useState<File | null>(null);
   // one key per dialog: sending again after a lost answer is recognised as the same payment
   const [key] = React.useState(() => crypto.randomUUID());
@@ -1100,8 +1106,11 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
   const future = !!date && date > todayNow;
   // the proof goes with a transfer only (the picker is hidden for cash / cheque and its file isn't sent)
   const withProof = method === "transfer" && !!file;
+  // his tax invoice number: asked only while he is registered for VAT on the voucher's day (piece 2b)
+  const registered = !!g.vat?.since && !!date && date >= g.vat.since;
+  const invoiceNumber = registered ? invoice.trim() || null : null;
   const send = async () => {
-    if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null });
+    if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null, invoice_number: invoiceNumber });
     const body = await proofBody(file!);
     if (!(body instanceof Blob)) return body;
     const fd = new FormData();
@@ -1110,6 +1119,7 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
     fd.set("paid_on", date);
     fd.set("amount", String(num(amount)));
     fd.set("reference", ref);
+    if (invoiceNumber) fd.set("invoice_number", invoiceNumber);
     fd.set("file", body);
     return saveProof!(fd);
   };
@@ -1150,6 +1160,11 @@ function PayDialog({ agreement: g, who, balanceDays, onClose, save, saveProof }:
       <Field id="py-r" label={t("reference")} optional={t("optional")}>
         <Input value={ref} onChange={(e) => setRef(e.target.value)} />
       </Field>
+      {registered && (
+        <Field id="py-inv" label={t("invoiceNumber")} hint={t("invoiceNumberHint")}>
+          <Input value={invoice} maxLength={40} dir="ltr" onChange={(e) => setInvoice(e.target.value)} data-testid="pay-invoice" />
+        </Field>
+      )}
       {saveProof && method === "transfer" && <ProofPicker id="py-f" file={file} onChange={setFile} />}
     </FormDialog>
   );

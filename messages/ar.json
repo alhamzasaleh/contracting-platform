@@ -3362,7 +3362,11 @@
     "perM2In": "{rate} للمتر شامل الضريبة",
     "perM2Ex": "{rate} للمتر قبل الضريبة",
     "vatSplitInPart": "{price} شامل الضريبة: {net} قبل الضريبة و{vat} ضريبة على أعماله بعد تسجيله",
-    "vatIncludedDue": "شامل الضريبة المستحقة"
+    "vatIncludedDue": "شامل الضريبة المستحقة",
+    "payVat": "منها ضريبة {vat}",
+    "payInvoice": "فاتورته {number}",
+    "invoiceNumber": "رقم فاتورته الضريبية (اختياري)",
+    "invoiceNumberHint": "يُطلب منه عشان تُسترد الضريبة"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4325,7 +4329,11 @@
     "earnedThenStages": "الدفعات المستحقة حتى تاريخه",
     "voidStamp": "ملغى",
     "voidNotValid": "سند ملغى، لا يُعتدّ به",
-    "voidWhen": "أُلغي في {date}"
+    "voidWhen": "أُلغي في {date}",
+    "beforeVat": "المبلغ قبل الضريبة",
+    "vatIn": "ضريبة القيمة المضافة",
+    "subVatNumber": "رقمه الضريبي",
+    "subInvoice": "رقم فاتورته الضريبية"
   },
   "partnerPage": {
     "intro": "هنا كل عميل جاء عن طريقك: وين وصل، ومكافأتك منه ({percent}%)",

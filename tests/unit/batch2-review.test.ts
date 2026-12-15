@@ -182,3 +182,33 @@ describe("#13 assistant links: only pages the asker can open, only numbers from 
     expect(assistantLinks(links, all, facts).map((l) => l.href)).toEqual(["/reports", "/purchases/costs", "/quotations/Q-2026-010", "/contracts/C-2026-001", "/projects/C-2026-002", "/team/payroll", "/maintenance", "/schedule"]);
   });
 });
+
+describe("a subcontractor's bill from his frozen voucher (piece 2b, Abdulaziz's C3)", () => {
+  it("2,000 of which 560 carries VAT: 1,440 without VAT + 486.96 with 15 % = 2,000.00 exactly", async () => {
+    const { subcontractorBill } = await import("@/lib/qoyod/payloads");
+    const b = subcontractorBill(2000, 560, 15);
+    expect(b).toEqual({ subtotal: 486.96, vat: 73.04, total: 2000, exempt: 1440 });
+    const body = simpleBillBody({ contactId: 1, reference: "SUB-X", issueDate: "2026-12-10", status: "Draft", inventoryId: 1, expenseAccountId: 6, description: "x", ...b });
+    expect(body.simple_bill.simple_bill_items_attributes).toEqual([
+      expect.objectContaining({ total_amount: 486.96, tax_id: TAX.vat15 }),
+      expect.objectContaining({ total_amount: 1440, tax_id: TAX.zero }),
+    ]);
+  });
+  it("Qoyod's own 15 % on the net line + the rest without VAT = the voucher, whatever the amount", async () => {
+    const { subcontractorBill } = await import("@/lib/qoyod/payloads");
+    const halfUp = (x: number) => Math.round(Number((x * 100).toFixed(6))) / 100;
+    for (const t of [1, 3000, 3900, 999.99, 1234.56, 6900, 0.07, 573.43, 100.01]) {
+      const b = subcontractorBill(t, t, 15);
+      // Qoyod's own VAT on the net line + the line without VAT = the voucher, to the halala
+      expect(b.vat).toBe(halfUp(b.subtotal * 0.15));
+      expect(halfUp(b.subtotal + b.vat + b.exempt)).toBe(t);
+      // at most two halalas without VAT
+      expect(b.exempt).toBeLessThanOrEqual(0.02);
+    }
+  });
+  it("no VAT in the voucher, or the company not registered: one line without VAT", async () => {
+    const { subcontractorBill } = await import("@/lib/qoyod/payloads");
+    expect(subcontractorBill(750, 0, 15)).toEqual({ subtotal: 750, vat: 0, total: 750, exempt: 0 });
+    expect(subcontractorBill(1150, 1150, 0)).toEqual({ subtotal: 1150, vat: 0, total: 1150, exempt: 0 });
+  });
+});

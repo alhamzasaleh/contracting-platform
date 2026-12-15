@@ -194,9 +194,12 @@ export function invoicePaymentBody(p: { reference: string; invoiceId: number; ac
 export function simpleBillBody(b: {
   contactId: number; reference: string; issueDate: string; status: "Draft" | "Approved"; inventoryId: number; expenseAccountId: number;
   description: string; subtotal: number; vat: number; total: number;
+  /** a subcontractor's voucher: the part without VAT, its own line (piece 2b) */
+  exempt?: number;
 }) {
   // with VAT on the supplier invoice: net amount + 15 %; without: the whole amount, no VAT
   const withVat = b.vat > 0;
+  const exempt = withVat ? r2(b.exempt ?? 0) : 0;
   return {
     simple_bill: {
       contact_id: b.contactId,
@@ -206,6 +209,7 @@ export function simpleBillBody(b: {
       inventory_id: b.inventoryId,
       simple_bill_items_attributes: [
         { expense_category_id: b.expenseAccountId, description: b.description, total_amount: r2(withVat ? b.subtotal : b.total), tax_id: withVat ? TAX.vat15 : TAX.zero },
+        ...(exempt > 0 ? [{ expense_category_id: b.expenseAccountId, description: b.description, total_amount: exempt, tax_id: TAX.zero }] : []),
       ],
     },
   };
@@ -348,6 +352,29 @@ export function commissionExpenseAccount(s: { commission_account_id?: number | n
  * VAT on a payment to a subcontractor: only when the company is VAT-registered (its VAT %
  * is > 0) and the subcontractor has a VAT number — the amount paid is then VAT-inclusive.
  */
+/**
+ * A subcontractor's bill from his frozen voucher (piece 2b): the part that carries his VAT (`taxable`,
+ * set by the database) as a line Qoyod taxes at 15 %, the rest a line without VAT — the bill's total is
+ * the voucher's exactly. The net is the one whose own 15 % (rounded as Qoyod does) gives the taxed part
+ * back to the halala. A company not VAT-registered books it all as cost, without VAT.
+ */
+export function subcontractorBill(amount: number, taxable: number, companyVatPercent: number) {
+  const total = r2(amount);
+  const t = r2(Math.min(taxable, total));
+  if (!(companyVatPercent > 0) || !(t > 0)) return { subtotal: total, vat: 0, total, exempt: 0 };
+  const rate = companyVatPercent / 100;
+  // Qoyod taxes the net line itself (half up to the halala): the largest net whose taxed total doesn't
+  // pass the taxed part; a halala or two left over goes on the line without VAT, so the total is exact
+  const tax = (n: number) => halfUp(n * rate);
+  let net = halfUp(t / (1 + rate));
+  while (net > 0 && halfUp(net + tax(net)) > t) net = halfUp(net - 0.01);
+  const vat = tax(net);
+  return { subtotal: net, vat, total, exempt: halfUp(total - net - vat) };
+}
+
+/** Half up to the halala, without the float error of 391.305 → 391.30. */
+const halfUp = (x: number) => Math.sign(x) * Math.round(Number((Math.abs(x) * 100).toFixed(6))) / 100;
+
 export function subcontractorBillAmounts(amount: number, companyVatPercent: number, subcontractorVat: string | null | undefined) {
   const total = r2(amount);
   if (!(companyVatPercent > 0) || !subcontractorVat?.trim()) return { subtotal: total, vat: 0, total };

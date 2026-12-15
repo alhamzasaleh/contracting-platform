@@ -3362,7 +3362,11 @@
     "perM2In": "{rate} per m² including VAT",
     "perM2Ex": "{rate} per m² before VAT",
     "vatSplitInPart": "{price} including VAT: {net} before VAT and {vat} VAT on his work after his registration",
-    "vatIncludedDue": "including the VAT due"
+    "vatIncludedDue": "including the VAT due",
+    "payVat": "incl. VAT {vat}",
+    "payInvoice": "his invoice {number}",
+    "invoiceNumber": "His tax invoice number (optional)",
+    "invoiceNumberHint": "Ask him for it so the VAT can be recovered"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4325,7 +4329,11 @@
     "earnedThenStages": "Payments due to date",
     "voidStamp": "CANCELLED",
     "voidNotValid": "Cancelled voucher, not valid",
-    "voidWhen": "Cancelled on {date}"
+    "voidWhen": "Cancelled on {date}",
+    "beforeVat": "Amount before VAT",
+    "vatIn": "VAT",
+    "subVatNumber": "His VAT number",
+    "subInvoice": "His tax invoice number"
   },
   "partnerPage": {
     "intro": "Every client who came through you: where they are, and your reward ({percent}%)",

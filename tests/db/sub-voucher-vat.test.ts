@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
+
+/**
+ * His VAT on each voucher (piece 2b, Abdulaziz's sheet rules 5–6 on Saleh's answers, Dec 2026): a voucher
+ * covers his work in date order from where earlier vouchers stopped; its VAT is the share of the VAT of the
+ * lines it covers; beyond the recorded work (an advance) it carries rate/(100+rate) only if he was registered
+ * on the voucher's day (an advance before his registration stays VAT-free — Saleh). Frozen at insert.
+ * The agreement's value (recorded + what is left at today's VAT) caps all his vouchers.
+ */
+let owner: string, fin: string, org: string, contract: string;
+const VAT = "300000000000003";
+const day = (offset: number) =>
+  as({ userId: owner }, async (q) => (await q<{ d: string }>("select (((now() at time zone 'Asia/Riyadh')::date) + $1::int)::text as d", [offset])).rows[0].d);
+
+beforeAll(async () => {
+  await resetDatabase();
+  owner = await createUser("966500007401");
+  fin = await createUser("966500007402");
+  org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org voucher VAT') as id")).rows[0].id);
+  await as({ userId: owner }, async (q) => {
+    await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'finance')", [org, fin]);
+    const client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number) values ($1,'أبو فهد','966511117981','1099999998') returning id", [org])).rows[0].id;
+    const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
+    await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',50000,50000)", [org, quote]);
+    await q("select public.issue_quote($1, null)", [quote]);
+    contract = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date - 30,60,50000,'sent') returning id", [org, quote, client])).rows[0].id;
+    await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'كامل',100,50000,'custom')", [org, contract]);
+  });
+  await asAdmin((q) => q("update public.contracts set status = 'accepted', accepted_at = now() - interval '30 days' where id = $1", [contract]));
+});
+afterAll(closePool);
+
+const newSub = (name: string, vat: string | null, since: string | null) =>
+  as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,$2,$3,$4) returning id", [org, name, vat, since])).rows[0].id);
+const newAgreement = (sub: string, basis: "per_m2" | "lump", rate: number, qty: number | null, inclusive = false) =>
+  as({ userId: owner }, async (q) =>
+    (await q<{ id: string }>(
+      "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'أسقف',$4,$5,$6,'weekly',false,$7) returning id",
+      [org, sub, contract, basis, rate, qty, inclusive],
+    )).rows[0].id);
+const work = (agreement: string, m2: number, on: string) =>
+  as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,$3,$4,0)", [org, agreement, on, m2]));
+const pay = (agreement: string, amount: number, on: string, invoice: string | null = null) =>
+  as({ userId: fin }, async (q) => {
+    const r = (await q<{ vat: string; taxable: string; invoice_number: string | null }>(
+      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,$3,$4,'transfer',$5) returning vat, taxable, invoice_number",
+      [org, agreement, on, amount, invoice],
+    )).rows[0];
+    return { vat: Number(r.vat), taxable: Number(r.taxable), invoice: r.invoice_number };
+  });
+
+describe("A. per m², registered, 400 m² × 15 before VAT", () => {
+  let g = "";
+  it("a voucher of 3,000 after 250 m² (4,312.50): VAT 391.30 (A3)", async () => {
+    const s = await newSub("مؤسسة الإتقان", VAT, await day(-30));
+    g = await newAgreement(s, "per_m2", 15, 400);
+    await work(g, 150, await day(-10));
+    await work(g, 100, await day(-8));
+    expect(await pay(g, 3000, await day(-7), "INV-7781")).toEqual({ vat: 391.3, taxable: 3000, invoice: "INV-7781" });
+  });
+  it("after 400 m², a voucher of 3,900: VAT 508.70 — 900 in all (A4)", async () => {
+    await work(g, 150, await day(-5));
+    expect(await pay(g, 3900, await day(-4))).toEqual({ vat: 508.7, taxable: 3900, invoice: null });
+  });
+  it("100 more after 6,900 paid is refused: the agreement's value with his VAT (A5)", async () => {
+    await expectDenied(pay(g, 100, await day(-3)), /more than the agreement/);
+  });
+  it("an advance: 6,900 after 250 m² is allowed, its unworked part carries VAT too (900)", async () => {
+    const s = await newSub("مقاول مقدّم", VAT, await day(-30));
+    const g2 = await newAgreement(s, "per_m2", 15, 400);
+    await work(g2, 250, await day(-6));
+    expect(await pay(g2, 6900, await day(-5))).toEqual({ vat: 900, taxable: 6900, invoice: null });
+  });
+  it("users never set a voucher's VAT: the database computes it", async () => {
+    const s = await newSub("مقاول تلاعب", VAT, await day(-30));
+    const g2 = await newAgreement(s, "per_m2", 10, 100);
+    await work(g2, 10, await day(-2));
+    const r = await as({ userId: fin }, async (q) =>
+      (await q<{ vat: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, vat, taxable) values ($1,$2,$3,115,'cash',0,0) returning vat", [org, g2, await day(-1)])).rows[0]);
+    expect(Number(r.vat)).toBe(15);
+  });
+});
+
+describe("C. registered half way (300 m² × 12 before VAT)", () => {
+  it("a voucher of 2,000 covers 1,440 without VAT and 560 of a line with VAT: 73.04 on 560 (C3)", async () => {
+    const s = await newSub("ورشة المنتصف", null, null);
+    const g = await newAgreement(s, "per_m2", 12, 300);
+    await work(g, 120, await day(-14));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    await work(g, 100, await day(-6));
+    expect(await pay(g, 2000, await day(-5))).toEqual({ vat: 73.04, taxable: 560, invoice: null });
+  });
+  it("an advance before his registration stays VAT-free (Saleh)", async () => {
+    const s = await newSub("مقاول مقدّم قبل التسجيل", null, null);
+    const g = await newAgreement(s, "lump", 10000, null);
+    expect(await pay(g, 3000, await day(-10))).toEqual({ vat: 0, taxable: 0, invoice: null });
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-9)]));
+    // and stays so (frozen)
+    const v = await as({ userId: fin }, async (q) => Number((await q<{ v: string }>("select vat as v from public.subcontractor_payments where agreement_id = $1", [g])).rows[0].v));
+    expect(v).toBe(0);
+  });
+  it("a subcontractor without a VAT number: no VAT on any voucher", async () => {
+    const s = await newSub("عمالة بالمتر", null, null);
+    const g = await newAgreement(s, "per_m2", 15, 100);
+    await work(g, 50, await day(-3));
+    expect(await pay(g, 750, await day(-2))).toEqual({ vat: 0, taxable: 0, invoice: null });
+  });
+});

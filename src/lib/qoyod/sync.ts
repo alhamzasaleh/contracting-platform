@@ -6,7 +6,7 @@ import { qoyodAutoSetup } from "./setup";
 import { effectiveVatPercent } from "@/lib/costing";
 import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
 import ar from "../../../messages/ar.json";
-import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, simpleBillBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subcontractorBillAmounts, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
+import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, simpleBillBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subcontractorBill, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Ctx = { admin: Admin; key: string; s: QoyodSettingsRow };
@@ -200,7 +200,7 @@ async function companyVatPercent(ctx: Ctx): Promise<number> {
 async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
   const { admin, s } = ctx;
   if (job.entity_type === "subcontractor_payment") {
-    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, reference, note").eq("id", job.entity_id).single();
+    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, taxable, reference, note").eq("id", job.entity_id).single();
     const pay = need(p, "subcontractor_payment");
     const { data: g } = await admin.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope").eq("id", pay.agreement_id).single();
     const agr = need(g, "agreement");
@@ -208,12 +208,8 @@ async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
     // the subcontracting account when chosen, else the general expense account
     const expenseAccountId = need(subcontractExpenseAccount(s), "expense_account");
     const contactId = await subcontractorVendorId(ctx, agr.subcontractor_id);
-    const [{ data: sub }, vatPercent] = await Promise.all([
-      admin.from("subcontractors").select("vat_number").eq("id", agr.subcontractor_id).maybeSingle(),
-      companyVatPercent(ctx),
-    ]);
-    // VAT-registered company + subcontractor with a VAT number: the amount paid includes VAT
-    const amounts = subcontractorBillAmounts(Number(pay.amount), vatPercent, sub?.vat_number);
+    // his VAT as frozen on the voucher by the database (piece 2b): the taxed part + the rest without VAT
+    const amounts = subcontractorBill(Number(pay.amount), Number(pay.taxable ?? 0), await companyVatPercent(ctx));
     return {
       reference: subcontractorBillRef(pay.id), contactId, issueDate: pay.paid_on, expenseAccountId,
       // the voucher number first (SP-…) so it is found in Qoyod; the reference stays the earlier one (no duplicates for jobs already sent)

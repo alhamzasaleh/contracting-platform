@@ -508,7 +508,7 @@ export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const parsed = z
-    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash", "cheque"]), reference: optText(80), note: optText(500) })
+    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash", "cheque"]), reference: optText(80), note: optText(500), /** his tax invoice's number (optional — Saleh) */ invoice_number: optText(40).optional() })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
@@ -542,7 +542,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const parsed = z
-    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), reference: optText(80) })
+    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), reference: optText(80), invoice_number: optText(40) })
     .strict()
     .safeParse({
       key: fd.get("key"),
@@ -550,6 +550,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
       paid_on: fd.get("paid_on"),
       amount: Number(fd.get("amount")),
       reference: (fd.get("reference") as string | null) || null,
+      invoice_number: (fd.get("invoice_number") as string | null) || null,
     });
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   if (parsed.data.paid_on > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { paid_on: "futureDate" } };
