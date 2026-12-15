@@ -53,8 +53,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
 }
 const done = <T,>(data?: T): ActionResult<T> => {
   revalidatePath("/purchases", "layout");
-  // subcontractors live under «المشاريع» (piece 3, Dec 2026)
-  revalidatePath("/projects/subcontractors", "layout");
+  // subcontractors live under «المشاريع» (piece 3, Dec 2026); the project file lists its subcontractors too
+  revalidatePath("/projects", "layout");
   return { ok: true, data };
 };
 
@@ -642,6 +642,7 @@ export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: 
   const h = await headers();
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   revalidatePath("/purchases", "layout");
+  revalidatePath("/projects/subcontractors", "layout");
   const autoSent = await autoWhatsApp(session, s.phone, "lcp_sub_account", [s.name], { suffix: `${s.number}/${token}` });
   return { ok: true, data: { url: `${base}/s/${s.number}/${token}`, autoSent } };
 }
@@ -658,6 +659,7 @@ export async function revokeSubLinks(input: unknown): Promise<ActionResult> {
     return { ok: false, error: error.code === "42501" ? "noAccess" : "error" };
   }
   revalidatePath("/purchases", "layout");
+  revalidatePath("/projects/subcontractors", "layout");
   return { ok: true };
 }
 

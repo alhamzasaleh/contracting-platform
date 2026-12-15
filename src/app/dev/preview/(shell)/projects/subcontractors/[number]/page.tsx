@@ -1,17 +1,15 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
 import { PageHeader } from "@/components/shell/app-shell";
 import { previewNoop, previewSubLink } from "../../../../preview-actions";
-import { SAMPLE_SUBS } from "../../../../sample-subs";
+import { SAMPLE_SUB_LIST as SAMPLE_SUBS } from "../../../../sample-subs";
 
-/** A subcontractor's page with the sample data (any SC- number of the sample; SC-2026-001 by default). */
+/** A subcontractor's page with the sample data (any SC- number of the sample; any other number shows the first — the layout check opens it with a sample number). */
 export default async function P({ params }: { params: Promise<{ number: string }> }) {
   const { number } = await params;
-  const sub = SAMPLE_SUBS.subs.find((s) => s.number === number) ?? (number === "[number]" ? SAMPLE_SUBS.subs[0] : null);
-  if (!sub) notFound();
+  const sub = SAMPLE_SUBS.subs.find((s) => s.number === number) ?? SAMPLE_SUBS.subs[0];
   const t = await getTranslations("subs");
   return (
     <div className="min-w-0">

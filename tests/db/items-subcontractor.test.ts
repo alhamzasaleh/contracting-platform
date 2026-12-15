@@ -206,7 +206,7 @@ describe("the client accepts → his agreement and schedule (company and subcont
     expect(await earned(contract.id)).toBe("3191.25");
     const n = await asAdmin((q) => q<{ n: number; link: string }>("select count(*)::int as n, min(link) as link from public.notifications where kind = 'subcontractor_due' and organization_id = $1 and params ->> 'number' = $2", [org, contract.number]));
     expect(n.rows[0].n).toBe(1);
-    expect(n.rows[0].link).toMatch(/^\/purchases\/subcontractors\?s=SC-/);
+    expect(n.rows[0].link).toMatch(/^\/projects\/subcontractors\/SC-/);
   });
 
   it("a stage's payment falls due when the client receives that stage; progress alone earns nothing", async () => {

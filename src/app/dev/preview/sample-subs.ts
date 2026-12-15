@@ -47,6 +47,43 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   ],
 };
 
+/**
+ * The list's preview (Sara, Dec 2026): more than six subcontractors, one stage payment fell due,
+ * one paid ahead, one stopped still owed money, one stopped and settled, one with no agreement yet;
+ * read on 15 Dec, so the weekly / by-progress ones with no payment for a while read «late».
+ */
+export const SAMPLE_SUB_LIST: SubcontractorsData = {
+  ...SAMPLE_SUBS,
+  today: "2026-12-15",
+  allProjects: true,
+  projectLinks: { contracts: true, projects: true },
+  subs: [
+    ...SAMPLE_SUBS.subs,
+    { id: "s4", number: "SC-2026-004", name: "مؤسسة البناء السريع", phone: "966556667777", services: ["gypsum"], iban: "SA0380000000608010167519", vat_number: null, notes: null, is_active: false },
+    { id: "s5", number: "SC-2026-005", name: "ورشة الدقة للدهانات", phone: "966557778888", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
+    { id: "s6", number: "SC-2026-006", name: "مؤسسة الزخرفة الحديثة", phone: "966558889999", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
+    { id: "s7", number: "SC-2026-007", name: "شركة الأمان للأنظمة", phone: "966559990000", services: [], iban: null, vat_number: "310987654300003", notes: null, is_active: true },
+    { id: "s8", number: "SC-2026-008", name: "مقاول الجبس القديم", phone: null, services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: false },
+  ],
+  agreements: [
+    ...SAMPLE_SUBS.agreements,
+    { id: "g4", subcontractor_id: "s4", contract_id: "k0", scope: "تركيب قواطع الدور الأول", basis: "lump", rate: 3000, quantity_m2: null, schedule: "weekly", status: "active", auto_progress: false,
+      work: [{ id: "w5", work_date: "2026-11-28", quantity_m2: null, percent: 40, amount: 1200, note: null, auto: false }], payments: [] },
+    { id: "g5", subcontractor_id: "s5", contract_id: "k2", scope: "دهان داخلي للمجلس", basis: "per_m2", rate: 10, quantity_m2: 300, schedule: "weekly", status: "active", auto_progress: false,
+      work: [{ id: "w6", work_date: "2026-12-10", quantity_m2: 200, percent: null, amount: 2000, note: null, auto: false }],
+      payments: [{ id: "p3", number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null }] },
+    { id: "g7", subcontractor_id: "s7", contract_id: "k3", scope: "إنتركم وبوابة", basis: "lump", rate: 4000, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
+      work: [{ id: "w7", work_date: "2026-12-08", quantity_m2: null, percent: 30, amount: 1200, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }], payments: [],
+      dues: [
+        { seq: 1, percent: 30, amount: 1200, event: "signing" as const, stage: null, due_at: "2026-12-08T09:00:00Z" },
+        { seq: 2, percent: 70, amount: 2800, event: "stage" as const, stage: "التسليم", due_at: null },
+      ] },
+    { id: "g8", subcontractor_id: "s8", contract_id: "k0", scope: "تشطيب أسقف المستودع", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
+      work: [{ id: "w8", work_date: "2026-10-01", quantity_m2: null, percent: 100, amount: 2500, note: null, auto: false }],
+      payments: [{ id: "p4", number: "SP-2026-000", paid_on: "2026-10-05", amount: 2500, method: "transfer", reference: "FT-70001" }] },
+  ],
+};
+
 export const SAMPLE_PETTY: PettyCashData = {
   userId: "u1",
   canFinance: true,

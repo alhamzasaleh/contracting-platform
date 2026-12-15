@@ -83,6 +83,22 @@ export function CardsPageSkeleton() {
   );
 }
 
+/** A subcontractor's page: back link, his name, his account card, then his agreements one under another. */
+export function SubPageSkeleton() {
+  return (
+    <div aria-busy="true">
+      <Skeleton className="mb-2 h-5 w-32 rounded-lg" />
+      <Header actions={false} description={false} />
+      <div className="grid gap-4">
+        <Skeleton className="h-36 w-full rounded-3xl" />
+        <Skeleton className="h-11 w-72 max-w-full rounded-full" />
+        <Skeleton className="h-64 w-full rounded-3xl" />
+        <Skeleton className="h-48 w-full rounded-3xl" />
+      </div>
+    </div>
+  );
+}
+
 /** A page that is a big map under its header (the projects map). */
 export function MapPageSkeleton() {
   return (

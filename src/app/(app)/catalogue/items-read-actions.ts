@@ -149,6 +149,8 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
     }
     if (!lines.length) {
       revalidatePath("/catalogue", "layout");
+      // a subcontractor added from his quote joins the list under «المشاريع»
+      if (issuer) revalidatePath("/projects/subcontractors", "layout");
       return { ok: true, data: { added: 0, updated: 0 } };
     }
     const ops = plan.flatMap((p): Record<string, unknown>[] =>
@@ -160,6 +162,8 @@ export async function applyServiceItems(input: unknown): Promise<ActionResult<{ 
     if (error?.code === "40001" && attempt === 0) continue;
     if (error) return fail(error);
     revalidatePath("/catalogue", "layout");
+    // a subcontractor added from his quote joins the list under «المشاريع»
+    if (issuer) revalidatePath("/projects/subcontractors", "layout");
     return { ok: true, data: { added: data?.added ?? 0, updated: data?.updated ?? 0 } };
   }
   return { ok: false, error: "error" };

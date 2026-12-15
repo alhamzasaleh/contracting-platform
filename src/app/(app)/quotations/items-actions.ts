@@ -167,6 +167,8 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   }
   revalidatePath("/quotations", "layout");
   revalidatePath("/clients", "layout");
+  // a subcontractor matched / added from his quote (save_items_quote)
+  revalidatePath("/projects/subcontractors", "layout");
   return { ok: true, data: { number, status: waiting ? "pending_approval" : "draft" } };
 }
 

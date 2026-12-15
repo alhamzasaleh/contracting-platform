@@ -3,7 +3,7 @@ import { ProjectsTabs } from "@/components/projects/project-views";
 import { PageHeader } from "@/components/shell/app-shell";
 import { SubList } from "@/components/subcontractors/sub-list";
 import { previewNoop } from "../../../preview-actions";
-import { SAMPLE_SUBS } from "../../../sample-subs";
+import { SAMPLE_SUB_LIST as SAMPLE_SUBS } from "../../../sample-subs";
 
 export default async function P() {
   const t = await getTranslations("subs");

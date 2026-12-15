@@ -70,6 +70,9 @@ describe("loading skeletons", () => {
       "projects/[number]": "<DetailPageSkeleton />",
       // the projects map: a header and a big map
       "projects/map": "<MapPageSkeleton />",
+      // the subcontractors list, then one subcontractor's page (his account card, then his agreements)
+      "projects/subcontractors": "<ListPageSkeleton actions={false} />",
+      "projects/subcontractors/[number]": "<SubPageSkeleton />",
       "invoices/[number]": "<DocumentPageSkeleton />",
       // a document inside a section that already draws its header and tabs (purchases)
       "purchases/[number]": "<PurchaseViewSkeleton />",

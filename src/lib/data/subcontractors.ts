@@ -76,6 +76,8 @@ export type SubcontractorsData = {
   balanceDays?: { bank: string | null; box: string | null };
   /** the owner may cancel a voucher (with a reason) */
   canCancel?: boolean;
+  /** the Riyadh day the page was read (the list's «late» flag) */
+  today?: string;
 };
 
 export async function loadSubcontractors(session: SessionContext): Promise<SubcontractorsData> {
@@ -133,6 +135,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     canManage: can(session, "purchases.manage"),
     canPay: can(session, "finance.manage"),
     canCancel: session.role === "owner",
+    today: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }),
     balanceDays: balances[0] ? { bank: balances[0].cash_balance_on ?? null, box: balances[0].box_balance_on ?? null } : undefined,
     rates: (rates as { subcontractor_id: string; basis: "external_per_unit" | "external_lump"; rate: number }[]).map((r) => ({ ...r, rate: n(r.rate) })),
   };

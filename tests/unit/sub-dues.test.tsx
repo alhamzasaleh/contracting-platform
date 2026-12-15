@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} 
 describe("his payments by the order's stages", () => {
   it("his card lists each payment with its share, amount and whether it fell due; no work is typed by hand", () => {
     const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.filter((g) => g.id === "g3"), subs: SAMPLE_SUBS.subs.filter((s) => s.id === "s3") };
-    const html = render(<SubcontractorsView data={data} highlight="SC-2026-003" />);
+    const html = render(<SubcontractorsView data={data} />);
     expect(html).toContain("دفعاته حسب مراحل المشروع");
     expect(html).toContain("دفع حسب مراحل المشروع");
     expect(html).toContain("عند الموافقة على العرض");

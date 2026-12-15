@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { subListRows, subListTotals, subListFilter } from "@/lib/subcontractors/list";
-import { SAMPLE_SUBS } from "@/app/dev/preview/sample-subs";
+import { subListRows as rowsOn, subListTotals, subListFilter } from "@/lib/subcontractors/list";
+import { SAMPLE_SUB_LIST, SAMPLE_SUBS } from "@/app/dev/preview/sample-subs";
+
+// read on 23 Nov (a day after the last payment, 13 days after the by-progress work): nothing is late yet
+const subListRows = (d: Parameters<typeof rowsOn>[0]) => rowsOn(d, "2026-11-23");
 
 /* Piece 3 (Abdulaziz's sheet, Dec 2026): one short line per subcontractor, the ones needing action first. */
 describe("the subcontractors list", () => {
@@ -69,5 +72,34 @@ describe("the subcontractors list", () => {
     const data = { ...SAMPLE_SUBS, allProjects: false, agreements: SAMPLE_SUBS.agreements.filter((g) => g.subcontractor_id !== "s2") };
     expect(subListRows(data).find((r) => r.number === "SC-2026-002")!.flag).toBe("noneHere");
   });
-});
 
+  it("weekly (7 days) / by-progress (14 days) owing him with no payment since read «late» — money before a review (Sara)", () => {
+    // SC-2026-001: weekly, last paid 22 Nov · SC-2026-002: by progress, work of 10 Nov, never paid
+    const on28 = rowsOn(SAMPLE_SUBS, "2026-11-28");
+    expect(on28.find((r) => r.number === "SC-2026-001")!.flag).toBe(null);
+    const on29 = rowsOn(SAMPLE_SUBS, "2026-11-29");
+    expect(on29.find((r) => r.number === "SC-2026-001")).toMatchObject({ flag: "late", lateDays: 7 });
+    // the one to review is late too: the money comes first, the review still under «يحتاج إجراء»
+    expect(on29.find((r) => r.number === "SC-2026-002")).toMatchObject({ flag: "late", lateDays: 19, review: "AD-2026-001" });
+    expect(subListFilter(on29, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001"]);
+    // paid ahead / settled is never late
+    const paidUp = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.map((g) => (g.id === "g1" ? { ...g, payments: [...g.payments, { id: "p9", number: "SP-2026-009", paid_on: "2026-11-23", amount: 2400, method: "cash", reference: null }] } : g)) };
+    expect(rowsOn(paidUp, "2026-12-30").find((r) => r.number === "SC-2026-001")!.flag).toBe(null);
+  });
+
+  it("the list's preview: a stage payment due first, then the late ones, a stopped one still owed among them, the settled one last", () => {
+    const rows = rowsOn(SAMPLE_SUB_LIST, SAMPLE_SUB_LIST.today);
+    expect(rows.map((r) => [r.number, r.flag])).toEqual([
+      ["SC-2026-007", "due"],
+      ["SC-2026-002", "late"],
+      ["SC-2026-001", "late"],
+      ["SC-2026-004", "stopped"],
+      ["SC-2026-006", "none"],
+      ["SC-2026-003", null],
+      ["SC-2026-005", null],
+      ["SC-2026-008", "stopped"],
+    ]);
+    expect(rows.find((r) => r.number === "SC-2026-005")!.balance).toBe(-1000);
+    expect(subListTotals(rows).owed).toBe(4500 + 2400 + 1200 + 1200);
+  });
+});

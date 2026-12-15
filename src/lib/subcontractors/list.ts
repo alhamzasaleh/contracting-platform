@@ -10,8 +10,14 @@ import { foldCity } from "@/lib/saudi-cities";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { subTotals } from "@/lib/subcontractors/statement";
 
-/** review = an addendum / measurement sheet changed his work · due = a stage payment fell due unpaid */
-export type SubListFlag = "review" | "due" | "stopped" | "none" | "noneHere" | null;
+/**
+ * review = an addendum / measurement sheet changed his work · due = a stage payment fell due unpaid ·
+ * late = a weekly (7 days) / by-progress (14 days) agreement owes him with no payment since (Sara, Dec 2026)
+ */
+export type SubListFlag = "review" | "due" | "late" | "stopped" | "none" | "noneHere" | null;
+
+/** days without a payment before a weekly / by-progress agreement that owes him reads «late» */
+export const LATE_AFTER = { weekly: 7, progress: 14 } as const;
 
 export type SubListRow = {
   id: string;
@@ -30,12 +36,18 @@ export type SubListRow = {
   review: string | null;
   /** the oldest stage payment due and not paid: the day it fell due */
   dueSince: string | null;
+  /** late: days since his last payment on that agreement (else its first work) */
+  lateDays: number | null;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const RANK: Record<string, number> = { review: 0, due: 1 };
+// money owed late first, then what changed his work (Sara, Dec 2026)
+const RANK: Record<string, number> = { due: 0, late: 1, review: 2 };
+const DAY = 86_400_000;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 
-export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements" | "allProjects">): SubListRow[] {
+/** `today` = the Riyadh day (yyyy-mm-dd) */
+export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements" | "allProjects">, today: string = riyadhDay(new Date().toISOString())): SubListRow[] {
   const rows = data.subs.map((s): SubListRow => {
     const own = data.agreements.filter((g) => g.subcontractor_id === s.id);
     const t = subTotals(own);
@@ -51,12 +63,32 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
         if (st === "due" && at && (!dueSince || at < dueSince)) dueSince = at;
       });
     }
+    let lateDays: number | null = null;
+    for (const g of own) {
+      if (g.status !== "active" || g.schedule === "stages") continue;
+      const left = g.work.reduce((a, w) => a + w.amount, 0) - g.payments.reduce((a, p) => a + p.amount, 0);
+      if (left <= 0.005) continue;
+      const since = g.payments.length ? g.payments.reduce((m, p) => (p.paid_on > m ? p.paid_on : m), "") : g.work.reduce((m, w) => (!m || w.work_date < m ? w.work_date : m), "");
+      if (!since) continue;
+      const days = daysBetween(since, today);
+      if (days >= LATE_AFTER[g.schedule] && (lateDays == null || days > lateDays)) lateDays = days;
+    }
     // a member limited to some projects: «no agreements» would be wrong — none in HIS projects
-    const flag: SubListFlag = !s.is_active ? "stopped" : review ? "review" : dueSince ? "due" : own.length === 0 ? (data.allProjects === false ? "noneHere" : "none") : null;
+    const flag: SubListFlag = !s.is_active
+      ? "stopped"
+      : dueSince
+        ? "due"
+        : lateDays != null
+          ? "late"
+          : review
+            ? "review"
+            : own.length === 0
+              ? (data.allProjects === false ? "noneHere" : "none")
+              : null;
     return {
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
-      earned: t.earned, paid: t.paid, balance: t.due, flag, review, dueSince,
+      earned: t.earned, paid: t.paid, balance: t.due, flag, review, dueSince, lateDays,
     };
   });
   // stopped and settled go last; a stopped one still owed money stays among the others (Munira)
@@ -96,7 +128,7 @@ export function subListFilter(rows: SubListRow[], view: SubListView, q: string) 
     // what we still owe a stopped subcontractor is never hidden
     if (view === "owed") return r.balance > 0.005;
     if (!r.active) return r.balance > 0.005 && view === "all";
-    if (view === "review") return r.flag === "review" || r.flag === "due";
+    if (view === "review") return r.flag === "review" || r.flag === "due" || r.flag === "late" || (r.active && r.review != null);
     return true;
   });
 }

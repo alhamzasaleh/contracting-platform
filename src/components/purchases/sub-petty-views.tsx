@@ -1,7 +1,8 @@
 "use client";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { phoneForInput } from "@/lib/validation/client-phone";
-import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
+import { formatIban } from "@/lib/validation/iban";
+import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
@@ -55,6 +56,109 @@ function SubAccount({ own, all }: { own: SubAgreementView[]; all: boolean }) {
         <Stat label={t("paid")} value={fmt.money(x.paid)} />
         <Stat label={x.due < 0 ? t("paidAhead") : t("due")} value={fmt.money(Math.abs(x.due))} strong />
       </div>
+    </div>
+  );
+}
+
+/**
+ * His page's head (Sara, Dec 2026): what he is owed (or was paid ahead) first, as on the list; his phone and
+ * IBAN to pay him; ONE clay button = the next step (review an agreement, else pay what he is owed).
+ */
+function SubHead({ s, own, all, base, canManage, canPay, noProjects, onEdit, onAgreement, onPay, onReview }: {
+  s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; canManage: boolean; canPay: boolean; noProjects: boolean;
+  onEdit: () => void; onAgreement: () => void; onPay: (g: SubAgreementView) => void; onReview: (g: SubAgreementView) => void;
+}) {
+  const t = useTranslations("subs");
+  const tp = useTranslations("pricing");
+  const sep = useListSep();
+  const { fmt } = useFormatter();
+  const [copied, setCopied] = React.useState(false);
+  const x = subTotals(own);
+  const running = own.filter((g) => g.status === "active");
+  const review = canManage ? running.find((g) => g.review && g.schedule !== "stages") : undefined;
+  // pay the agreement he is owed most on
+  const owed = running
+    .map((g) => ({ g, left: g.work.reduce((a, w) => a + w.amount, 0) - g.payments.reduce((a, p) => a + p.amount, 0) }))
+    .filter((r) => r.left > 0.005)
+    .sort((a, b) => b.left - a.left)[0];
+  return (
+    <div className="grid gap-3" data-testid="sub-head">
+      <section className="@container grid gap-1 rounded-3xl bg-basalt p-5 text-gypsum">
+        <p className="text-[13px] opacity-80">{x.due < -0.005 ? t("paidAhead") : t("due")}</p>
+        <p className="font-latin text-[max(22px,min(8cqi,32px))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(Math.abs(x.due))}</p>
+        <p className="text-[12px] opacity-80">{t("listEarnedPaid", { earned: fmt.money(x.earned), paid: fmt.money(x.paid) })}</p>
+        <p className="text-[12px] opacity-80">
+          {t("listProjects", { n: running.length })}
+          {!all && <> · {t("accountTitleSeenShort")}</>}
+        </p>
+      </section>
+      <div className="grid gap-1 text-[13px]">
+        <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+          <DocNo>{s.number}</DocNo>
+          {s.services.length > 0 && <span>· {s.services.map((k) => tp(`kind_${k}`)).join(sep)}</span>}
+          {s.phone && (
+            <a href={`tel:+${s.phone}`} className="inline-flex min-h-11 items-center gap-1 text-foreground underline-offset-2 hover:underline" dir="ltr" data-testid="sub-phone">
+              <Phone className="size-3.5" aria-hidden /> {phoneForInput(s.phone)}
+            </a>
+          )}
+          {!s.is_active && <Badge tone="neutral">{t("flag_stopped")}</Badge>}
+        </p>
+        {s.iban ? (
+          <p className="flex flex-wrap items-center gap-2" data-testid="sub-iban">
+            <span className="text-muted-foreground">{t("iban")}</span>
+            <bdi dir="ltr" className="font-latin tabular-nums">{formatIban(s.iban)}</bdi>
+            <Button size="icon-sm" variant="ghost" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")}
+              onClick={async () => {
+                await navigator.clipboard.writeText(s.iban!);
+                setCopied(true);
+              }}
+            >
+              {copied ? <Check /> : <Copy />}
+            </Button>
+          </p>
+        ) : canManage ? (
+          <button type="button" onClick={onEdit} className="inline-flex min-h-11 items-center gap-1 justify-self-start text-warning underline" data-testid="sub-iban-missing">
+            <AlertTriangle className="size-3.5" aria-hidden /> {t("ibanNone")}
+          </button>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {review ? (
+          <Button onClick={() => onReview(review)} data-testid="sub-next">{t("reviewAgreement")}</Button>
+        ) : canPay && owed ? (
+          <Button onClick={() => onPay(owed.g)} data-testid="sub-next"><Banknote /> {t("addPayment")}</Button>
+        ) : null}
+        <Button asChild variant="secondary">
+          <Link href={`${base}/print/subcontractors/${s.number}/statement`} target="_blank">
+            <FileText /> {t("statement")}
+          </Link>
+        </Button>
+        {canManage && (
+          <>
+            <Button variant="secondary" onClick={onEdit}>{t("edit")}</Button>
+            <Button variant="secondary" disabled={noProjects} onClick={onAgreement}><Plus /> {t("newAgreement")}</Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** An agreement's movements: the latest three, the rest folded (Sara, Dec 2026: months of them filled screens). */
+function Movements({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("subs");
+  const items = React.Children.toArray(children);
+  return (
+    <div className="grid gap-1 text-[12px]">
+      <ul className="grid gap-1">{items.slice(0, 3)}</ul>
+      {items.length > 3 && (
+        <details className="group" data-testid="sub-moves-more">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-semibold text-primary [&::-webkit-details-marker]:hidden">
+            {t("movesAll", { n: items.length })}
+          </summary>
+          <ul className="grid gap-1">{items.slice(3)}</ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -137,7 +241,7 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
         <Button
           size="sm"
           loading={pending}
-          variant={link ? "secondary" : "primary"}
+          variant="secondary"
           onClick={() =>
             run(actions?.issueLink && (() => actions.issueLink!({ id: s.id })), {
               silent: true,
@@ -172,11 +276,10 @@ export type SubActions = {
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
 };
 
-export function SubcontractorsView({ data, actions, base = "", orgName = "", highlight = null, single = false }: {
+export function SubcontractorsView({ data, actions, base = "", orgName = "", single = false }: {
   data: SubcontractorsData; actions?: SubActions; base?: string; orgName?: string;
   /** SC- number from a link: that card is marked */
-  highlight?: string | null;
-  /** his own page (/projects/subcontractors/<SC> — piece 3, Dec 2026): his card only, no «new subcontractor» */
+  /** his own page (/projects/subcontractors/<SC> — piece 3, Dec 2026): an account header, then his agreements */
   single?: boolean;
 }) {
   const sep = useListSep();
@@ -208,7 +311,23 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
           // one rule everywhere (card, statement, his page, forecast): what he earned less what he received, all projects together
           const due = Math.max(0, subTotals(own).due);
           return (
-            <section key={s.id} id={s.number} className={cn("grid scroll-mt-4 gap-3 rounded-3xl border bg-surface p-5", highlight === s.number ? "border-primary" : "border-border", !s.is_active && "opacity-60")}>
+            <section key={s.id} id={s.number} className={single ? "grid gap-4" : cn("grid scroll-mt-4 gap-3 rounded-3xl border bg-surface p-5", "border-border", !s.is_active && "opacity-60")}>
+              {single && (
+                <SubHead
+                  s={s}
+                  own={own}
+                  all={data.allProjects !== false}
+                  base={base}
+                  canManage={data.canManage}
+                  canPay={data.canPay}
+                  noProjects={!data.projects.length}
+                  onEdit={() => setSubDialog(s)}
+                  onAgreement={() => setAgreementFor(s.id)}
+                  onPay={(g) => setPayFor(g)}
+                  onReview={(g) => setEditAgreement(g)}
+                />
+              )}
+              {!single && (
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="flex flex-wrap items-center gap-2 text-[16px] font-bold">
@@ -234,21 +353,24 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                       <Button size="sm" variant="secondary" onClick={() => setSubDialog(s)}>
                         {t("edit")}
                       </Button>
-                      <Button size="sm" variant="soft" disabled={!data.projects.length} onClick={() => setAgreementFor(s.id)}>
+                      <Button size="sm" variant="secondary" disabled={!data.projects.length} onClick={() => setAgreementFor(s.id)}>
                         <Plus /> {t("newAgreement")}
                       </Button>
                     </>
                   )}
                 </div>
               </div>
-              {own.length > 1 && <SubAccount own={own} all={data.allProjects !== false} />}
-              <div className="flex flex-wrap gap-2">
-                <Button asChild size="sm" variant="secondary">
-                  <Link href={`${base}/print/subcontractors/${s.number}/statement`} target="_blank">
-                    <FileText /> {t("statement")}
-                  </Link>
-                </Button>
-              </div>
+              )}
+              {!single && own.length > 1 && <SubAccount own={own} all={data.allProjects !== false} />}
+              {!single && (
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href={`${base}/print/subcontractors/${s.number}/statement`} target="_blank">
+                      <FileText /> {t("statement")}
+                    </Link>
+                  </Button>
+                </div>
+              )}
               {data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} />}
               {own.length === 0 && <p className="text-[13px] text-muted-foreground">{t("noAgreements")}</p>}
               {own.map((g) => {
@@ -275,9 +397,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge>{g.basis === "per_m2" ? t("perM2", { rate: fmt.money(g.rate) }) : t("lump")}</Badge>
                         <Badge tone="info">{t(`sched_${g.schedule}`)}</Badge>
-                        {g.schedule === "progress" && g.auto_progress && g.status === "active" && <Badge tone="primary">{t("autoFollows")}</Badge>}
+                        {g.schedule === "progress" && g.auto_progress && g.status === "active" && <Badge>{t("autoFollows")}</Badge>}
                         {g.status === "closed" && <Badge tone="neutral">{t("closed")}</Badge>}
-                        {g.review && g.status === "active" && <Badge tone="warning">{t(g.review.startsWith("MS-") ? "reviewMeasurement" : "reviewAddendum", { number: ltr(g.review) })}</Badge>}
                         {data.canManage && g.schedule !== "stages" && (
                           <Button size="sm" variant="ghost" onClick={() => setEditAgreement(g)}>
                             {t("edit")}
@@ -289,6 +410,24 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                         )}
                       </div>
                     </div>
+                    {g.review && g.status === "active" && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="agreement-review">
+                        <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                        <span className="min-w-0 flex-1">{t(g.review.startsWith("MS-") ? "reviewMeasurement" : "reviewAddendum", { number: ltr(g.review) })}</span>
+                        <Link
+                          href={`${base}/print/${g.review.startsWith("MS-") ? "measurements" : "addenda"}/${g.review}`}
+                          target="_blank"
+                          className="inline-flex min-h-11 items-center text-[13px] font-semibold underline"
+                        >
+                          {t(g.review.startsWith("MS-") ? "reviewOpenSheet" : "reviewOpenAddendum")}
+                        </Link>
+                        {data.canManage && g.schedule !== "stages" && (
+                          <Button size="sm" variant="secondary" onClick={() => setEditAgreement(g)} data-testid="agreement-review-open">
+                            {t("reviewAgreement")}
+                          </Button>
+                        )}
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
                       <Stat label={t("agreed")} value={fmt.money(sum.total)} />
                       <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
@@ -324,16 +463,15 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                         </Button>
                       )}
                       {data.canPay && (
-                        <Button size="sm" variant="soft" onClick={() => setPayFor(g)}>
+                        <Button size="sm" variant="secondary" onClick={() => setPayFor(g)}>
                           <Banknote /> {t("addPayment")}
                         </Button>
                       )}
                     </div>
                     {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0) && (
-                      <ul className="grid gap-1 text-[12px]">
+                      <Movements>
                         {[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
                           .sort((a, b) => (a.date < b.date ? 1 : -1))
-                          .slice(0, 8)
                           .map((e) => (
                             <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                               <span>
@@ -398,7 +536,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
                               </span>
                             </li>
                           ))}
-                      </ul>
+                      </Movements>
                     )}
                   </div>
                 );

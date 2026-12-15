@@ -22,7 +22,7 @@ import { cn, ltr } from "@/lib/utils";
 export function SubList({ data, base = "", actions }: { data: SubcontractorsData; base?: string; actions?: Pick<SubActions, "saveSub"> }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
-  const rows = React.useMemo(() => subListRows(data), [data]);
+  const rows = React.useMemo(() => subListRows(data, data.today), [data]);
   const totals = subListTotals(rows);
   const [view, setView] = React.useState<SubListView>("all");
   const [q, setQ] = React.useState("");
@@ -90,22 +90,26 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
                   <span className="text-[13px] text-muted-foreground">{t("listProjects", { n: r.projects })}</span>
                 </span>
                 {r.flag && (
-                  <Badge tone={r.flag === "review" ? "warning" : r.flag === "due" ? "danger" : "neutral"} data-testid="sub-flag">
+                  <Badge tone={r.flag === "review" ? "warning" : r.flag === "due" || r.flag === "late" ? "danger" : "neutral"} data-testid="sub-flag">
                     {r.flag === "review"
                       ? t("flag_review", { number: ltr(r.review ?? "") })
                       : r.flag === "due"
                         ? t("flag_due", { date: fmt.date(r.dueSince!) })
-                        : t(`flag_${r.flag}`)}
+                        : r.flag === "late"
+                          ? t("flag_late", { n: r.lateDays! })
+                          : t(`flag_${r.flag}`)}
                   </Badge>
                 )}
                 <span className="ms-auto flex items-center gap-2 text-end">
                   <span className="grid">
                     {r.balance < -0.005 ? (
                       <span className="font-latin text-[14px] font-bold whitespace-nowrap tabular-nums text-info">{t("listAhead", { amount: fmt.money(-r.balance) })}</span>
+                    ) : r.balance <= 0.005 ? (
+                      <span className="text-[13px] text-muted-foreground" data-testid="sub-nothing">{t("listNothing")}</span>
                     ) : (
                       <>
                         <span className="text-[12px] text-muted-foreground">{t("due")}</span>
-                        <span className={cn("font-latin text-[16px] font-extrabold whitespace-nowrap tabular-nums", r.balance <= 0.005 && "text-muted-foreground")}>{fmt.money(Math.max(0, r.balance))}</span>
+                        <span className="font-latin text-[16px] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(r.balance)}</span>
                       </>
                     )}
                   </span>
