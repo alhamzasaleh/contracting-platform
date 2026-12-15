@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
 import { SubVoucherDocument } from "@/components/subcontractors/documents";
 import { SAMPLE_SUB_LIST, SAMPLE_SUB_VOUCHER, SAMPLE_SUB_VOUCHER_VAT } from "@/app/dev/preview/sample-subs";
+import { voucherVat } from "@/lib/subcontractors";
 import { render } from "./helpers/render";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
@@ -14,11 +15,25 @@ describe("a registered subcontractor's voucher", () => {
   it("prints the amount before VAT, the VAT, his VAT number and his tax invoice number", () => {
     const html = plain(render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER_VAT} />));
     expect(html).toContain('data-testid="voucher-vat"');
-    expect(html).toContain("المبلغ قبل الضريبة");
+    // the accounting wording (Sara): the amount says it includes VAT, the rate when all of it is taxable
+    expect(html).toContain("المبلغ (شامل ضريبة القيمة المضافة)");
+    expect(html).toContain("المبلغ غير شامل الضريبة");
+    expect(html).toContain("ضريبة القيمة المضافة 15%");
+    expect(html).toContain("الرقم الضريبي للمقاول");
+    expect(html).toContain("رقم فاتورة المقاول الضريبية");
     expect(html).toContain("2,413.04");
     expect(html).toContain("361.96");
     expect(html).toContain("310123456700003");
-    expect(html).toContain("INV-2026-118");
+    expect(html).toContain("F-4471");
+  });
+  it("part of it taxable: the rate isn't printed, «على جزء منه» is", () => {
+    const html = plain(render(<SubVoucherDocument org={ORG} data={{ ...SAMPLE_SUB_VOUCHER_VAT, voucher: { ...SAMPLE_SUB_VOUCHER_VAT.voucher, taxable: 1000 } }} />));
+    expect(html).toContain("ضريبة القيمة المضافة (على جزء منه)");
+  });
+  it("a cancelled voucher prints no VAT lines (Sara / Munira)", () => {
+    const html = render(<SubVoucherDocument org={ORG} data={{ ...SAMPLE_SUB_VOUCHER_VAT, voucher: { ...SAMPLE_SUB_VOUCHER_VAT.voucher, cancelled: { on: "2026-12-13", reason: "مكرر" } } }} />);
+    expect(html).not.toContain('data-testid="voucher-vat"');
+    expect(html).not.toContain("الرقم الضريبي للمقاول");
   });
   it("a voucher without VAT prints neither the split nor his VAT number", () => {
     const html = render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER} />);
@@ -34,9 +49,32 @@ describe("the payment line on his card", () => {
   };
   it("says the VAT within it and his invoice number", () => {
     const html = page("SC-2026-003");
-    expect(html).toMatch(/data-testid="pay-vat"[^>]*>منها ضريبة 361\.96[\s\u00a0]ر\.س\.? · فاتورته \u2066?INV-2026-118/);
+    expect(html).toMatch(/data-testid="pay-vat"[^>]*>منها ضريبة 361\.96[\s\u00a0]ر\.س\.? · فاتورته \u2066?F-4471/);
+  });
+  it("VAT without his invoice: said in the warning colour, with «إضافة رقم فاتورته» for finance", () => {
+    const sub = SAMPLE_SUB_LIST.subs.find((x) => x.number === "SC-2026-005")!;
+    const html = render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) }} actions={{ setInvoice: async () => ({ ok: true as const }) } as never} />);
+    expect(html).toContain('data-testid="pay-no-invoice"');
+    expect(html).toContain("بدون فاتورة ضريبية");
+    expect(html).toContain('data-testid="add-invoice"');
   });
   it("a payment carrying no VAT says nothing", () => {
     expect(page("SC-2026-001")).not.toContain('data-testid="pay-vat"');
+  });
+});
+
+describe("the payment dialog's VAT estimate (the database's rule on the card's figures)", () => {
+  const vat = { rate: 15, inclusive: true, since: "2026-12-01" };
+  it("covers the work line's own VAT, then an advance at 15/115", () => {
+    const g = { vat, work: [{ work_date: "2026-12-05", amount: 1150, vat: 150 }], payments: [] };
+    expect(voucherVat(g, 1150, "2026-12-10")).toBe(150);
+    expect(voucherVat(g, 2300, "2026-12-10")).toBe(300);
+  });
+  it("less what earlier vouchers already carry", () => {
+    const g = { vat, work: [{ work_date: "2026-12-05", amount: 1150, vat: 150 }], payments: [{ amount: 575, vat: 75 }] };
+    expect(voucherVat(g, 575, "2026-12-10")).toBe(75);
+  });
+  it("an advance before his registration: no VAT", () => {
+    expect(voucherVat({ vat, work: [], payments: [] }, 1000, "2026-11-20")).toBe(0);
   });
 });

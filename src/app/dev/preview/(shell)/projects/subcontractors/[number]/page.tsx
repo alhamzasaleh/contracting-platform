@@ -22,7 +22,7 @@ export default async function P({ params }: { params: Promise<{ number: string }
         data={{ ...SAMPLE_SUBS, subs: [sub], agreements: SAMPLE_SUBS.agreements.filter((g) => g.subcontractor_id === sub.id), links: (SAMPLE_SUBS.links ?? []).filter((l) => l.subcontractor_id === sub.id) }}
         base="/dev/preview"
         orgName="مؤسسة لاست كوت"
-        actions={{ saveSub: previewNoop as never, saveAgreement: previewNoop, answerVat: previewNoop, setAgreementStatus: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, addPaymentProof: previewNoop, cancelPayment: previewNoop, issueLink: previewSubLink, revokeLinks: previewNoop }}
+        actions={{ saveSub: previewNoop as never, saveAgreement: previewNoop, answerVat: previewNoop, setAgreementStatus: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, addPaymentProof: previewNoop, cancelPayment: previewNoop, setInvoice: previewNoop, issueLink: previewSubLink, revokeLinks: previewNoop }}
       />
     </div>
   );

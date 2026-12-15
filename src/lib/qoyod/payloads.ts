@@ -375,13 +375,6 @@ export function subcontractorBill(amount: number, taxable: number, companyVatPer
 /** Half up to the halala, without the float error of 391.305 → 391.30. */
 const halfUp = (x: number) => Math.sign(x) * Math.round(Number((Math.abs(x) * 100).toFixed(6))) / 100;
 
-export function subcontractorBillAmounts(amount: number, companyVatPercent: number, subcontractorVat: string | null | undefined) {
-  const total = r2(amount);
-  if (!(companyVatPercent > 0) || !subcontractorVat?.trim()) return { subtotal: total, vat: 0, total };
-  const subtotal = netOf(total, companyVatPercent);
-  return { subtotal, vat: r2(total - subtotal), total };
-}
-
 type SetupState = {
   inventory_id: number | null; receive_account_id: number | null; expense_account_id: number | null; addendum_product_id: number | null;
   salary_account_id: number | null; cash_account_id: number | null; subcontract_account_id: number | null;

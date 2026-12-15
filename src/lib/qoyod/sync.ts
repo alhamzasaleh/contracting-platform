@@ -200,7 +200,7 @@ async function companyVatPercent(ctx: Ctx): Promise<number> {
 async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
   const { admin, s } = ctx;
   if (job.entity_type === "subcontractor_payment") {
-    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, taxable, reference, note").eq("id", job.entity_id).single();
+    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, taxable, reference, note, invoice_number").eq("id", job.entity_id).single();
     const pay = need(p, "subcontractor_payment");
     const { data: g } = await admin.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope").eq("id", pay.agreement_id).single();
     const agr = need(g, "agreement");
@@ -213,7 +213,8 @@ async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
     return {
       reference: subcontractorBillRef(pay.id), contactId, issueDate: pay.paid_on, expenseAccountId,
       // the voucher number first (SP-…) so it is found in Qoyod; the reference stays the earlier one (no duplicates for jobs already sent)
-      description: [pay.number, c?.number, agr.scope, pay.reference].filter(Boolean).join(" — ").slice(0, 250), ...amounts,
+      // his tax invoice number when written by the time it is sent (Munira)
+      description: [pay.number, c?.number, agr.scope, pay.reference, pay.invoice_number].filter(Boolean).join(" — ").slice(0, 250), ...amounts,
     };
   }
   if (job.entity_type === "commission_payment") {

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shell/app-shell";
 import { can, requirePermission } from "@/lib/auth/session";
 import { loadSubcontractors } from "@/lib/data/subcontractors";
 import { SUB_NUMBER_RE } from "@/lib/subcontractors/statement";
-import { addSubPayment, addSubPaymentProof, cancelSubPayment, addSubWork, deleteSubWork, issueSubLink, revokeSubLinks, saveAgreement, answerAgreementVat, saveSubcontractor, setAgreementStatus } from "../../../purchases/actions";
+import { addSubPayment, addSubPaymentProof, cancelSubPayment, setSubInvoice, addSubWork, deleteSubWork, issueSubLink, revokeSubLinks, saveAgreement, answerAgreementVat, saveSubcontractor, setAgreementStatus } from "../../../purchases/actions";
 
 /** One subcontractor's page (piece 3, Dec 2026): his account, agreements by project, vouchers, his link. */
 export default async function SubcontractorPage({ params }: { params: Promise<{ number: string }> }) {
@@ -29,7 +29,7 @@ export default async function SubcontractorPage({ params }: { params: Promise<{ 
         single
         data={{ ...data, subs: [sub], agreements: data.agreements.filter((g) => g.subcontractor_id === sub.id), links: (data.links ?? []).filter((l) => l.subcontractor_id === sub.id) }}
         orgName={session.organization.name}
-        actions={{ saveSub: saveSubcontractor, saveAgreement, answerVat: answerAgreementVat, setAgreementStatus, addWork: addSubWork, deleteWork: deleteSubWork, addPayment: addSubPayment, addPaymentProof: addSubPaymentProof, cancelPayment: cancelSubPayment, issueLink: issueSubLink, revokeLinks: revokeSubLinks }}
+        actions={{ saveSub: saveSubcontractor, saveAgreement, answerVat: answerAgreementVat, setAgreementStatus, addWork: addSubWork, deleteWork: deleteSubWork, addPayment: addSubPayment, addPaymentProof: addSubPaymentProof, cancelPayment: cancelSubPayment, setInvoice: setSubInvoice, issueLink: issueSubLink, revokeLinks: revokeSubLinks }}
       />
     </div>
   );

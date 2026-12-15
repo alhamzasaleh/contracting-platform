@@ -149,3 +149,28 @@ export const pettyBalance = (entries: PettyEntry[]) => r2(entries.reduce((s, e) 
 export function voucherInQoyod(jobs: { status: string; first_claimed_at: string | null; last_error: string | null }[]) {
   return jobs.some((j) => !((j.status === "queued" && !j.first_claimed_at) || (j.status === "failed" && (j.last_error ?? "").startsWith("missing:"))));
 }
+
+/**
+ * The VAT a new voucher would carry — the database's `private.sub_payment_share` on what the card holds
+ * (work lines in date order, live vouchers' own VAT): an estimate for the payment dialog («تقريباً»).
+ */
+export function voucherVat(
+  g: { vat?: AgreementVat; work: { work_date: string; amount: number; vat?: number }[]; payments: { amount: number; vat?: number }[] },
+  amount: number,
+  day: string,
+): number {
+  const rate = g.vat?.rate ?? 0;
+  if (!(amount > 0) || rate <= 0) return 0;
+  const paid = g.payments.reduce((a, p) => a + p.amount, 0) + amount;
+  const before = g.payments.reduce((a, p) => a + (p.vat ?? 0), 0);
+  let cum = 0;
+  let vat = 0;
+  for (const w of [...g.work].filter((w) => w.work_date <= day).sort((a, b) => (a.work_date < b.work_date ? -1 : a.work_date > b.work_date ? 1 : 0))) {
+    const part = Math.max(0, Math.min(cum + w.amount, paid) - cum);
+    if (part > 0 && (w.vat ?? 0) > 0 && w.amount > 0) vat += ((w.vat ?? 0) * part) / w.amount;
+    cum += w.amount;
+  }
+  const advance = Math.max(0, paid - cum);
+  if (advance > 0 && g.vat?.since && g.vat.since <= day) vat += (advance * rate) / (100 + rate);
+  return Math.min(Math.max(pg2(vat) - before, 0), pg2((amount * rate) / (100 + rate)));
+}

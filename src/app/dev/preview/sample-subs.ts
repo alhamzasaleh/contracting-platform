@@ -26,7 +26,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   subs: [
     { id: "s1", number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", phone: "966551112222", services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: true },
     { id: "s2", number: "SC-2026-002", name: "ورشة الألوان", phone: "966553334444", services: ["exterior"], iban: null, vat_number: "300456789100003", vat_since: "2026-12-01", notes: null, is_active: true },
-    { id: "s3", number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", phone: "966554445555", services: [], iban: null, vat_number: "310123456700003", vat_since: "2026-01-01", notes: null, is_active: true },
+    { id: "s3", number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", phone: "966554445555", services: [], iban: "SA0380000000608010167519", vat_number: "310123456700003", vat_since: "2026-01-01", notes: null, is_active: true },
   ],
   agreements: [
     {
@@ -47,7 +47,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       // his payment of 2,775 including his VAT: 2,413.04 + 361.96
       work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
-      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "INV-2026-118" }],
+      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "F-4471" }],
       dues: STAGE_DUES },
   ],
 };
@@ -78,7 +78,8 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       // registered on 11 Dec, after this work; per m² before VAT, fixed by his voucher of 12 Dec
       vat: { rate: 15, inclusive: false, since: "2026-12-11" },
       work: [{ id: "w6", work_date: "2026-12-10", quantity_m2: 200, percent: null, amount: 2000, note: null, auto: false }],
-      payments: [{ id: "p3", number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null }] },
+      // 2,000 of work before his registration + 1,000 paid ahead after it: 130.43 VAT, his invoice not in yet
+      payments: [{ id: "p3", number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null, vat: 130.43, invoice_number: null }] },
     { id: "g7", subcontractor_id: "s7", contract_id: "k3", scope: "إنتركم وبوابة", basis: "lump", rate: 4000, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       work: [{ id: "w7", work_date: "2026-12-08", quantity_m2: null, percent: 30, amount: 1200, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }], payments: [],
@@ -136,8 +137,8 @@ export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
 // a voucher of a VAT-registered subcontractor: his VAT within it and his tax invoice number (piece 2b)
 export const SAMPLE_SUB_VOUCHER_VAT: SubVoucherDoc = {
   voucher: { number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", note: null,
-    earned_then: 2775, paid_before: 0, vat: 361.96, invoice_number: "INV-2026-118" },
-  sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", iban: null, vat_number: "310123456700003" },
+    earned_then: 2775, paid_before: 0, vat: 361.96, taxable: 2775, rate: 15, invoice_number: "F-4471" },
+  sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", iban: "SA0380000000608010167519", vat_number: "310123456700003" },
   agreement: { contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية", schedule: "stages" },
 };
 

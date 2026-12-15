@@ -5,7 +5,7 @@ import { issueBlockers } from "@/lib/quotes";
 import { itemsToLink, markBought, mergeRows, type ListLine } from "@/lib/purchases";
 import { deliveryDate, deliveryWithAddenda, portalLinkState } from "@/lib/contracts";
 import { anyTeamFree, spanOf, suggestStart } from "@/lib/schedule";
-import { autoSetupDue, pettyTag, pettyTransferBody, simpleBillBody, subcontractExpenseAccount, subcontractorBillAmounts, TAX, waitsForApproved } from "@/lib/qoyod/payloads";
+import { autoSetupDue, pettyTag, pettyTransferBody, simpleBillBody, subcontractExpenseAccount, subcontractorBill, TAX, waitsForApproved } from "@/lib/qoyod/payloads";
 
 /** Review of batch 2 (Nov 2026): fixes found by the second review. */
 
@@ -75,20 +75,15 @@ describe("#5 petty-cash top-ups and returns reach Qoyod as bank ↔ cash journal
   });
 });
 
-describe("#6 VAT on subcontractor bills", () => {
-  it("VAT-registered company + subcontractor with a VAT number: the amount is VAT-inclusive", () => {
-    expect(subcontractorBillAmounts(1150, 15, "300000000000003")).toEqual({ subtotal: 1000, vat: 150, total: 1150 });
-    const odd = subcontractorBillAmounts(1000, 15, "300000000000003");
-    expect(odd.subtotal + odd.vat).toBeCloseTo(1000, 2);
-    expect(odd).toMatchObject({ subtotal: 869.57, vat: 130.43, total: 1000 });
+describe("#6 VAT on subcontractor bills (now by the voucher's own taxable part — piece 2b)", () => {
+  it("a voucher wholly taxable: net + 15 % VAT = the amount", () => {
+    expect(subcontractorBill(1150, 1150, 15)).toMatchObject({ subtotal: 1000, vat: 150, total: 1150, exempt: 0 });
   });
-  it("otherwise no VAT", () => {
-    expect(subcontractorBillAmounts(1150, 0, "300000000000003")).toEqual({ subtotal: 1150, vat: 0, total: 1150 });
-    expect(subcontractorBillAmounts(1150, 15, null)).toEqual({ subtotal: 1150, vat: 0, total: 1150 });
-    expect(subcontractorBillAmounts(1150, 15, "  ")).toEqual({ subtotal: 1150, vat: 0, total: 1150 });
+  it("no taxable part (not registered): no VAT", () => {
+    expect(subcontractorBill(1150, 0, 15)).toMatchObject({ vat: 0, total: 1150 });
   });
   it("the bill sends the net amount with 15 % VAT when there is VAT", () => {
-    const a = subcontractorBillAmounts(1150, 15, "300000000000003");
+    const a = subcontractorBill(1150, 1150, 15);
     const body = simpleBillBody({ contactId: 1, reference: "SUB-X", issueDate: "2026-11-20", status: "Draft", inventoryId: 1, expenseAccountId: 6, description: "x", ...a });
     expect(body.simple_bill.simple_bill_items_attributes[0]).toMatchObject({ total_amount: 1000, tax_id: TAX.vat15 });
   });

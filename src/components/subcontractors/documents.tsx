@@ -47,6 +47,8 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
   const locale = useLocale() as "ar" | "en";
   const { fmt } = useFormatter();
   const v = data.voucher;
+  // his VAT in it — never on a cancelled copy (Sara / Munira: a void voucher shows no VAT as if it stood)
+  const withVat = !v.cancelled && (v.vat ?? 0) > 0;
   return (
     <Paper>
       <article className={ARTICLE} data-testid="sub-voucher">
@@ -68,21 +70,21 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         </>
       )}
       <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-2xl bg-gypsum px-5 py-4">
-        <span className="text-doc-muted">{t("amount")}</span>
+        <span className="text-doc-muted">{withVat ? t("amountWithVat") : t("amount")}</span>
         <span className={cn("text-[26px] font-extrabold", v.cancelled && "text-doc-muted line-through")}>{fmt.money(v.amount)}</span>
         <span className="w-full text-[13px] font-semibold">{amountInWords(v.amount, locale)}</span>
       </div>
-      {(v.vat ?? 0) > 0 && (
+      {withVat && (
         <dl className="grid gap-1 rounded-2xl border border-sand px-5 py-3 text-[13px]" data-testid="voucher-vat">
           <Row label={t("beforeVat")}><span className="block text-end tabular-nums">{fmt.money(Math.round((v.amount - (v.vat ?? 0)) * 100) / 100)}</span></Row>
-          <Row label={t("vatIn")}><span className="block text-end tabular-nums">{fmt.money(v.vat ?? 0)}</span></Row>
+          <Row label={v.taxable != null && Math.abs(v.taxable - v.amount) < 0.005 && v.rate ? t("vatIn", { rate: fmt.number(v.rate) }) : t("vatInPart")}><span className="block text-end tabular-nums">{fmt.money(v.vat ?? 0)}</span></Row>
         </dl>
       )}
       <dl>
         <Row label={t("paidTo")}>
           {data.sub.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.sub.number}</bdi>
         </Row>
-        {(v.vat ?? 0) > 0 && data.sub.vat_number && <Row label={t("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
+        {withVat && data.sub.vat_number && <Row label={t("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
         {v.invoice_number && <Row label={t("subInvoice")}><bdi dir="ltr" className="font-latin">{v.invoice_number}</bdi></Row>}
         <Row label={t("for")}>
           {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
@@ -92,7 +94,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         {data.sub.iban && <Row label={t("iban")}><bdi dir="ltr" className="font-latin break-all">{data.sub.iban}</bdi></Row>}
         {v.note && <Row label={t("note")}>{v.note}</Row>}
       </dl>
-      {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} stages={data.agreement.schedule === "stages"} />}
+      {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} stages={data.agreement.schedule === "stages"} withVat={withVat} />}
       <footer className="grid gap-6 border-t border-sand pt-5 print:break-inside-avoid grid-cols-2">
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("payer")}</p>
@@ -115,13 +117,13 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
 }
 
 /** Where his account on that project stood when the voucher was paid (fixed by the database). */
-function VoucherAccount({ earned, before, amount, stages }: { earned: number; before: number; amount: number; stages: boolean }) {
+function VoucherAccount({ earned, before, amount, stages, withVat }: { earned: number; before: number; amount: number; stages: boolean; withVat: boolean }) {
   const t = useTranslations("voucher");
   const { fmt } = useFormatter();
   const left = Math.round((earned - before - amount) * 100) / 100;
   return (
     <dl className="grid gap-1 rounded-2xl border border-sand px-5 py-3 text-[13px]" data-testid="voucher-account">
-      <Row label={stages ? t("earnedThenStages") : t("earnedThen")}><span className="block text-end tabular-nums">{fmt.money(earned)}</span></Row>
+      <Row label={`${stages ? t("earnedThenStages") : t("earnedThen")}${withVat ? ` (${t("withVat")})` : ""}`}><span className="block text-end tabular-nums">{fmt.money(earned)}</span></Row>
       <Row label={t("paidBefore")}><span className="block text-end tabular-nums">{fmt.money(before)}</span></Row>
       <Row label={left < 0 ? t("aheadAfter") : t("leftAfter")}><strong className="block text-end tabular-nums">{fmt.money(Math.abs(left))}</strong></Row>
     </dl>
@@ -234,7 +236,7 @@ function Total({ label, value, strong }: { label: string; value: string; strong?
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-3 border-b border-sand/70 py-2.5 last:border-0">
+    <div className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-3 border-b border-sand/70 py-2.5 last:border-0">
       <dt className="text-doc-muted">{label}</dt>
       <dd className="font-semibold">{children}</dd>
     </div>

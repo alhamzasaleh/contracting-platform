@@ -478,6 +478,22 @@ export async function cancelSubPayment(input: unknown): Promise<ActionResult> {
   return done();
 }
 
+/** His tax invoice number after the voucher (Sara / Munira): once, while empty — finance.manage, in the database too. */
+export async function setSubInvoice(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, number: z.string().trim().min(1).max(40) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_sub_invoice_number", { p_payment: parsed.data.id, p_number: parsed.data.number });
+  if (error) {
+    if ((error.message ?? "").includes("invoice already set")) return { ok: false, error: "subInvoiceSet" };
+    if ((error.message ?? "").includes("invalid invoice number")) return { ok: false, error: "invalid", fieldErrors: { number: "required" } };
+    return fail(error, "set sub invoice");
+  }
+  return done();
+}
+
 /**
  * After a refused insert: was this dialog's payment already made (a second «حفظ» after a lost
  * answer)? Found by its key whatever the error — the same payment → done; the key used for a

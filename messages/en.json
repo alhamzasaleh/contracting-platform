@@ -1118,7 +1118,8 @@
     "subVatLocked": "He was paid on this agreement, so whether its price includes VAT can't change",
     "subVatSinceVouchers": "This date would change vouchers already issued to him: it can only change once they are cancelled",
     "vatAnswered": "This agreement's VAT question was already answered",
-    "vatChoiceNeeded": "Choose whether the agreement's price includes his VAT"
+    "vatChoiceNeeded": "Choose whether the agreement's price includes his VAT",
+    "subInvoiceSet": "His invoice number is already written and can't be changed."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3365,8 +3366,15 @@
     "vatIncludedDue": "including the VAT due",
     "payVat": "incl. VAT {vat}",
     "payInvoice": "his invoice {number}",
-    "invoiceNumber": "His tax invoice number (optional)",
-    "invoiceNumberHint": "Ask him for it so the VAT can be recovered"
+    "invoiceNumber": "His tax invoice number",
+    "invoiceNumberHint": "From his invoice; without it this payment's VAT can't be recovered",
+    "payVatEstimate": "About {vat} of it is VAT",
+    "payVatNone": "No VAT",
+    "transferRef": "Transfer or cheque number",
+    "payNoInvoice": "No tax invoice",
+    "addInvoice": "Add his invoice number",
+    "addInvoiceTitle": "His tax invoice number",
+    "addInvoiceNote": "Written once; it can't be changed afterwards."
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4330,10 +4338,13 @@
     "voidStamp": "CANCELLED",
     "voidNotValid": "Cancelled voucher, not valid",
     "voidWhen": "Cancelled on {date}",
-    "beforeVat": "Amount before VAT",
-    "vatIn": "VAT",
-    "subVatNumber": "His VAT number",
-    "subInvoice": "His tax invoice number"
+    "beforeVat": "Amount excluding VAT",
+    "vatIn": "VAT {rate}%",
+    "subVatNumber": "Subcontractor's VAT number",
+    "subInvoice": "Subcontractor's tax invoice number",
+    "amountWithVat": "Amount (VAT included)",
+    "vatInPart": "VAT (on part of it)",
+    "withVat": "VAT included"
   },
   "partnerPage": {
     "intro": "Every client who came through you: where they are, and your reward ({percent}%)",
