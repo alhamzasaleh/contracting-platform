@@ -9,6 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: ar.app.tagline,
     lang: "ar",
     dir: "rtl",
+    // a fixed identity: an app installed when it started at "/" stays the same app (Android)
+    id: "/",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

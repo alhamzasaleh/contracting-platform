@@ -3,7 +3,10 @@
  * partner's or a subcontractor's own page (/p/…, /m/…, /s/…) → nowhere (home is the staff sign-in, not for them).
  */
 export function errorHomeHref(pathname: string | null | undefined): string | null {
-  return pathname && /^\/(p|m|s)(\/|$)/.test(pathname) ? null : "/dashboard";
+  if (pathname && /^\/(p|m|s)(\/|$)/.test(pathname)) return null;
+  // the public site and the sign-in page: back to the site (the dashboard would ask a visitor to sign in)
+  if (!pathname || /^\/(site|login)?\/?$/.test(pathname)) return "/";
+  return "/dashboard";
 }
 
 /** The retry an error boundary got (Next 16.2+: retry re-fetches; older: reset re-renders). */

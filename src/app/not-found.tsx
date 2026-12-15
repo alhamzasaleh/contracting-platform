@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Button } from "@/components/ui/button";
+import { NotFoundHome } from "@/components/shell/not-found-home";
 
 export default async function NotFound() {
   const t = await getTranslations("errorPage");
@@ -10,9 +9,7 @@ export default async function NotFound() {
         <p className="font-latin text-[40px] font-extrabold text-primary">404</p>
         <p className="text-[20px] font-bold">{t("notFound")}</p>
         <p className="text-[14px] text-muted-foreground">{t("notFoundBody")}</p>
-        <Button asChild>
-          <Link href="/">{t("home")}</Link>
-        </Button>
+        <NotFoundHome label={t("home")} />
       </div>
     </main>
   );
