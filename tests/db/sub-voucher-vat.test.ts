@@ -507,6 +507,20 @@ describe("Qoyod waits only for a voucher that may carry his VAT (Munira, round 1
       await disable();
     }
   });
+  it("a voucher after one sent with no VAT keeps its own share: the lost VAT never moves onto it (Munira, round 13)", async () => {
+    await enable();
+    try {
+      const s = await newSub("سلسلة بعد صفر", VAT, await day(-120));
+      const g = await newAgreement(s, "lump", 4600, null, true);
+      await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,100,0)", [org, g, await day(-80)]));
+      const a = await payId(g, 1150, await day(-70));
+      expect((await claim()).filter((c) => c.entity_id === a).length).toBe(2);
+      await payId(g, 1150, await day(-1));
+      expect((await rows(g)).map((x) => x.vat)).toEqual([0, 150]);
+    } finally {
+      await disable();
+    }
+  });
   it("sent without his invoice: correcting his estimated registration date isn't refused (Qoyod has no VAT on it)", async () => {
     await enable();
     try {
