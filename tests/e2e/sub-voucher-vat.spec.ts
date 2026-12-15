@@ -118,13 +118,14 @@ test("his invoice's VAT: filled with the estimate once his number is typed, corr
   // the amount's line names his invoice's VAT, not a second estimate (Sara)
   await vat.fill("120");
   await expect(dialog).toContainText(/منها ضريبة فاتورته \u200f?120\.00/);
+  // until edited the field holds our estimate: the amount's line says so (Sara, round 12)
   // empty is never taken as 0 (Sara)
   await vat.fill("");
   await expect(dialog).toContainText("اكتب ضريبة فاتورته (0 إذا ما فيها ضريبة)");
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
   // more than 1150 can hold at 15 % (150.00): refused before sending, with the figure
   await vat.fill("150.01");
-  await expect(dialog).toContainText(/أكثر من \u200f?150\.00/);
+  await expect(dialog).toContainText(/تتجاوز أقصى ضريبة يحملها مبلغ السند \(\u200f?150\.00/);
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
   await vat.fill("120");
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
@@ -138,10 +139,13 @@ test("work changed after his invoice: the review compares his invoice with its w
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading")).toContainText("مراجعة فاتورته");
   await expect(dialog.getByTestId("invoice-compare")).toContainText(/361\.96.*320\.87/);
+  // his invoice above the work's VAT now: a credit note for the difference; no field takes the focus (Sara, round 12)
+  await expect(dialog.getByTestId("invoice-diff")).toContainText(/41\.09.*إشعاراً دائناً/);
+  await expect(dialog.getByTestId("add-invoice-input")).not.toBeFocused();
   await expect(dialog.getByTestId("add-invoice-vat")).toHaveValue(/361\.96/);
   await expect(dialog.getByRole("button", { name: "اعتمدها كما هي" })).toBeEnabled();
   // 2,775 holds at most 361.96
   await dialog.getByTestId("add-invoice-vat").fill("9999");
-  await expect(dialog).toContainText(/أكثر من \u200f?361\.96/);
+  await expect(dialog).toContainText(/تتجاوز أقصى ضريبة يحملها مبلغ السند \(\u200f?361\.96/);
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
 });

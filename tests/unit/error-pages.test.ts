@@ -7,7 +7,7 @@ import en from "../../messages/en.json";
 describe("error pages", () => {
   it("«الرئيسية» goes home for staff pages, never for a client's or a partner's own page", () => {
     expect(errorHomeHref("/contracts/C-2026-001")).toBe("/dashboard");
-    expect(errorHomeHref("/")).toBe("/dashboard");
+    expect(errorHomeHref("/")).toBe("/");
     expect(errorHomeHref("/p/C-2026-001/abc")).toBeNull();
     expect(errorHomeHref("/m/MK-2026-001/abc")).toBeNull();
     expect(errorHomeHref("/s/SC-2026-001/abc")).toBeNull();

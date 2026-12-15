@@ -17,7 +17,7 @@ function fail(error: { code?: string } | null, what: string): ActionResult<never
 }
 const done = (): ActionResult => {
   revalidatePath("/team", "layout");
-  revalidatePath("/");
+  revalidatePath("/dashboard");
   return { ok: true };
 };
 

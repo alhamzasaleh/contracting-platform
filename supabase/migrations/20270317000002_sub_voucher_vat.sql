@@ -218,8 +218,15 @@ begin
       if p_strict and p.invoice_vat is not null and (v_eff is distinct from p.vat or v_eff_taxable is distinct from p.taxable) then
         raise exception 'vat change in qoyod' using errcode = '55000';
       end if;
-      if p_strict and p.invoice_vat is null and (r.vat is distinct from p.vat or r.taxable is distinct from p.taxable) then
-        raise exception 'vat change in qoyod' using errcode = '55000';
+      if p.invoice_vat is null then
+        -- sent without his invoice: Qoyod has it with no VAT (billSource), so ours says 0 too and nothing
+        -- in our recount can change Qoyod (Munira, round 12); the chain still counts what it covers
+        if p.vat <> 0 or p.taxable <> 0 then
+          update public.subcontractor_payments set vat = 0, taxable = 0 where id = p.id;
+        end if;
+        v_taxable := v_taxable + r.taxable;
+        v_vat := v_vat + r.vat;
+        continue;
       end if;
       v_taxable := v_taxable + p.taxable;
       v_vat := v_vat + p.vat;
@@ -460,6 +467,8 @@ begin
   -- the agreement first, then the voucher — the order every other path takes
   select x.agreement_id into v_agreement from public.subcontractor_payments x where x.id = p_payment;
   perform 1 from public.subcontractor_agreements where id = v_agreement for update;
+  -- its Qoyod jobs too, so the worker can't claim it between the check and the update (Munira, round 12)
+  perform 1 from public.qoyod_sync_jobs j where j.entity_id = p_payment for update;
   select * into p from public.subcontractor_payments where id = p_payment for update;
   if p.id is null or not private.has_permission(p.organization_id, 'finance.manage')
      or not private.can_access_contract(p.organization_id, private.agreement_contract(p.agreement_id)) then
@@ -679,6 +688,8 @@ begin
       and not (q.entity_type = 'subcontractor_payment' and q.kind in ('bill', 'bill_payment') and exists (
         select 1 from public.subcontractor_payments sp
         where sp.id = q.entity_id and sp.invoice_number is null
+          -- only a voucher that may carry his VAT waits (no VAT number / before his registration: at once — Munira, round 12)
+          and private.sub_invoice_vat_cap(sp.agreement_id, sp.paid_on, sp.amount) > 0
           and private.sub_invoice_deadline(sp.paid_on) >= (now() at time zone 'Asia/Riyadh')::date))
     order by case q.kind when 'customer' then 0 when 'vendor' then 0 when 'invoice' then 1 when 'bill' then 1 when 'credit_note' then 2 else 3 end, q.created_at
     limit least(greatest(p_limit, 1), 50)
@@ -686,6 +697,13 @@ begin
   returning j.*)
   select * from claimed c
   order by case c.kind when 'customer' then 0 when 'vendor' then 0 when 'invoice' then 1 when 'bill' then 1 when 'credit_note' then 2 else 3 end, c.created_at;
+  -- a voucher's bill sent without his invoice goes with no VAT: ours says the same from that moment
+  perform set_config('app.sub_vat', 'on', true);
+  update public.subcontractor_payments sp set vat = 0, taxable = 0
+  where sp.invoice_number is null and (sp.vat <> 0 or sp.taxable <> 0)
+    and exists (select 1 from public.qoyod_sync_jobs j
+                where j.entity_id = sp.id and j.entity_type = 'subcontractor_payment' and j.kind = 'bill' and j.first_claimed_at is not null);
+  perform set_config('app.sub_vat', 'off', true);
 end;
 $$;
 revoke all on function public.qoyod_claim_jobs(integer) from public, anon, authenticated;

@@ -97,6 +97,7 @@ export function FormDialog({
   submitDisabled,
   danger,
   cancelLabel,
+  noAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -114,11 +115,13 @@ export function FormDialog({
   danger?: boolean;
   /** the dismiss button's word when «إلغاء» would read like the action itself (Sara, Dec 2026: «رجوع») */
   cancelLabel?: string;
+  /** a decision, not typing (e.g. a review): no field takes the focus — the phone's keyboard stays down (Sara) */
+  noAutoFocus?: boolean;
 }) {
   const t = useTranslations("common");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={t("close")} className={cn("flex max-h-[92dvh] flex-col", wide && "max-w-2xl")}>
+      <DialogContent closeLabel={t("close")} className={cn("flex max-h-[92dvh] flex-col", wide && "max-w-2xl")} onOpenAutoFocus={noAutoFocus ? (e) => e.preventDefault() : undefined}>
         <form
           className="flex min-h-0 flex-1 flex-col"
           noValidate

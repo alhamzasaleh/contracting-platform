@@ -19,6 +19,14 @@ const notifyWith = async (link: string, key: string) => {
   return (await asAdmin((q) => q<{ link: string }>("select link from public.notifications where dedupe_key = $1", [key]))).rows[0].link;
 };
 
+describe("the bare address is the public site (Saleh, Dec 2026)", () => {
+  it("a notification linking «/» (e.g. an approval whose item was deleted) opens the dashboard", async () => {
+    expect(await notifyWith("/", "h1")).toBe("/dashboard");
+    expect(await notifyWith("/?denied=1", "h2")).toBe("/dashboard");
+    expect(await notifyWith("/contracts/C-2026-001#payments", "h3")).toBe("/contracts/C-2026-001#payments");
+  });
+});
+
 describe("subcontractor notification links", () => {
   it("one subcontractor → his page; all of them → the list", async () => {
     expect(await notifyWith("/purchases/subcontractors?s=SC-2026-004", "l1")).toBe("/projects/subcontractors/SC-2026-004");

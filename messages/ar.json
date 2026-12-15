@@ -1122,7 +1122,7 @@
     "subInvoiceSet": "السند وصل قيود، فرقم فاتورته ما يتغيّر.",
     "subVatInQoyod": "ما يتغيّر: فيه سند لهذا المقاول وصل قيود وتتغيّر ضريبته بهذا التعديل، وتصحيح السندات المرسلة لقيود ما انبنى بعد.",
     "subInvoiceVat": "أكثر من الضريبة اللي يحملها هذا السند",
-    "subInvoiceVatMax": "أكثر من {max}، أقصى ضريبة في مبلغ {amount}",
+    "subInvoiceVatMax": "تتجاوز أقصى ضريبة يحملها مبلغ السند ({max})",
     "subInvoiceVatNone": "ما يحمل ضريبة: سجّل رقمه الضريبي وتاريخ تسجيله من شهادته أولاً"
   },
   "engine": {
@@ -3385,16 +3385,19 @@
     "payVatBeforeReg": "بدون ضريبة: قبل تسجيله",
     "removeInvoiceSure": "تأكيد إزالة {number}",
     "invoiceVat": "ضريبة فاتورته",
-    "invoiceVatHint": "تقديرنا {vat}، طابقه مع فاتورته",
+    "invoiceVatHint": "طابق تقديرنا ({vat}) مع فاتورته",
     "invoiceReview": "تغيّرت ضريبة الأعمال اللي تغطيها هذي الدفعة بعد فاتورته",
     "invoiceReviewOpen": "راجع الضريبة",
-    "invoiceVatEmpty": "اكتب ضريبة فاتورته (0 إذا ما فيها ضريبة)",
+    "invoiceVatEmpty": "اكتب ضريبة فاتورته (0 إذا ما فيها ضريبة)، تقديرنا ({vat})",
     "invoiceReviewTitle": "مراجعة فاتورته",
-    "invoiceCompare": "ضريبة فاتورته {invoice} · ضريبة أعمالها الحين {now}",
-    "invoiceReviewHow": "إذا تختلف اطلب منه إشعاراً دائناً أو مديناً، وإلا اعتمدها كما هي",
     "invoiceKeep": "اعتمدها كما هي",
     "invoiceDialog": "فاتورته الضريبية",
-    "payVatInvoice": "منها ضريبة فاتورته {vat}"
+    "payVatInvoice": "منها ضريبة فاتورته {vat}",
+    "invoiceCompareInvoice": "في فاتورته {vat}",
+    "invoiceCompareNow": "على أعمالها الحين {vat}",
+    "invoiceDiffCredit": "الفرق ({diff}): اطلب منه إشعاراً دائناً بالفرق، وإلا اعتمدها كما هي",
+    "invoiceDiffDebit": "الفرق ({diff}): اطلب منه إشعاراً مديناً بالفرق، وإلا اعتمدها كما هي",
+    "invoiceSame": "ما فيه فرق، اعتمدها كما هي"
   },
   "petty": {
     "newAccount": "عهدة جديدة",

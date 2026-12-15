@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Rights } from "@/components/rights";
+import { StandaloneHome } from "@/components/site/standalone-home";
 import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutDashboard, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { SiteMotion } from "./site-motion";
@@ -111,6 +112,7 @@ export function SiteView({
 
   return (
     <div className="min-h-dvh bg-background pb-[calc(var(--site-bar,5rem)+1rem)] text-foreground md:pb-0">
+      {signedIn && <StandaloneHome href={`${base}/dashboard`} />}
       {/* Top bar */}
       <header data-site-header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">

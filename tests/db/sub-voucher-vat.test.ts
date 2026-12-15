@@ -50,6 +50,11 @@ const pay = (agreement: string, amount: number, on: string, invoice: string | nu
     return { vat: Number(r.vat), taxable: Number(r.taxable), invoice: r.invoice_number };
   });
 
+const rows = (g: string) =>
+  as({ userId: fin }, async (q) => (await q<{ vat: string; taxable: string; invoice_vat: string | null; invoice_review: boolean }>(
+    "select vat, taxable, invoice_vat, invoice_review from public.subcontractor_payments where agreement_id = $1 order by paid_on, created_at", [g])).rows
+    .map((r) => ({ vat: Number(r.vat), taxable: Number(r.taxable), invoice: r.invoice_vat == null ? null : Number(r.invoice_vat), review: r.invoice_review })));
+
 describe("A. per m², registered, 400 m² × 15 before VAT", () => {
   let g = "";
   it("a voucher of 3,000 after 250 m² (4,312.50): VAT 391.30 (A3)", async () => {
@@ -260,6 +265,8 @@ describe("Munira, round 2", () => {
     const g = await newAgreement(s, "lump", 1150, null, true);
     await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,50,0)", [org, g, await day(-10)]));
     const p = await payId(g, 575, await day(-9));
+    // with his invoice (a voucher sent without one has no VAT in Qoyod — round 12)
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-20', 75)", [p]));
     await asAdmin((q) => q("insert into public.qoyod_sync_jobs (organization_id, kind, entity_type, entity_id, ref, status, first_claimed_at) values ($1,'bill','subcontractor_payment',$2,$3,'done',now())", [org, p, "sb:" + p]));
     await expectDenied(as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-5)])), /vat change in qoyod/);
   });
@@ -308,10 +315,6 @@ describe("Munira, round 4", () => {
  * flags it «راجع فاتورته». Without his invoice it shows the estimate (not recovered — 2c). No memory of work.
  */
 describe("his invoice's VAT (Saleh, option «أ»)", () => {
-  const rows = (g: string) =>
-    as({ userId: fin }, async (q) => (await q<{ vat: string; taxable: string; invoice_vat: string | null; invoice_review: boolean }>(
-      "select vat, taxable, invoice_vat, invoice_review from public.subcontractor_payments where agreement_id = $1 order by paid_on, created_at", [g])).rows
-      .map((r) => ({ vat: Number(r.vat), taxable: Number(r.taxable), invoice: r.invoice_vat == null ? null : Number(r.invoice_vat), review: r.invoice_review })));
   const sheet = (g: string, m2: number) =>
     as({ userId: owner }, async (q) => {
       await q("select set_config('app.measure_sub', 'on', true)");
@@ -475,8 +478,52 @@ describe("Qoyod waits for his invoice (Abdulaziz on Munira's round 11)", () => {
       // the waiting one can still take his invoice; the one sent without it can't
       await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-11', 150)", [waiting]));
       await expectDenied(as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-12', 150)", [old])), /vat change in qoyod/);
+      // sent without his invoice: Qoyod has no VAT on it, ours says the same
+      expect((await rows(g)).find((x, i) => i === 0)).toMatchObject({ vat: 0, taxable: 0, invoice: null });
     } finally {
       await asAdmin((q) => q("update public.qoyod_settings set enabled = false where organization_id = $1", [org]));
+    }
+  });
+});
+
+describe("Qoyod waits only for a voucher that may carry his VAT (Munira, round 12)", () => {
+  const enable = () => asAdmin((q) => q("insert into public.qoyod_settings (organization_id, enabled, invoice_status) values ($1, true, 'Approved') on conflict (organization_id) do update set enabled = true, invoice_status = 'Approved'", [org]));
+  const disable = () => asAdmin((q) => q("update public.qoyod_settings set enabled = false where organization_id = $1", [org]));
+  const claim = async () => (await as("service_role", async (q) => (await q<{ entity_id: string; kind: string }>("select entity_id, kind from public.qoyod_claim_jobs(50)")).rows));
+  it("no VAT number, or before his registration: sent at once", async () => {
+    await enable();
+    try {
+      const s0 = await newSub("عمالة بدون سجل", null, null);
+      const g0 = await newAgreement(s0, "per_m2", 10, 300);
+      await work(g0, 100, await day(-3));
+      const a = await payId(g0, 1000, await day(-1));
+      const s1 = await newSub("قبل تسجيله", VAT, await day(-2));
+      const g1 = await newAgreement(s1, "lump", 2000, null, true);
+      const b = await payId(g1, 1000, await day(-5));
+      const claimed = await claim();
+      expect(claimed.filter((c) => c.entity_id === a).map((c) => c.kind).sort()).toEqual(["bill", "bill_payment"]);
+      expect(claimed.filter((c) => c.entity_id === b).map((c) => c.kind).sort()).toEqual(["bill", "bill_payment"]);
+    } finally {
+      await disable();
+    }
+  });
+  it("sent without his invoice: correcting his estimated registration date isn't refused (Qoyod has no VAT on it)", async () => {
+    await enable();
+    try {
+      const s = await newSub("مقدّر بدون فاتورة", VAT, await day(-120));
+      await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
+      const g = await newAgreement(s, "lump", 2300, null, true);
+      await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,100,0)", [org, g, await day(-80)]));
+      const a = await payId(g, 1150, await day(-70));
+      expect((await claim()).filter((c) => c.entity_id === a).length).toBe(2);
+      expect((await rows(g))[0]).toMatchObject({ vat: 0, taxable: 0 });
+      await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-60)]));
+      expect((await rows(g))[0]).toMatchObject({ vat: 0, taxable: 0 });
+      // his work (−80) is now before his registration (−60): the next voucher carries none either
+      await payId(g, 1150, await day(-1));
+      expect((await rows(g)).map((x) => x.vat)).toEqual([0, 0]);
+    } finally {
+      await disable();
     }
   });
 });

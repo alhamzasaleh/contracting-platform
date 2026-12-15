@@ -1122,7 +1122,7 @@
     "subInvoiceSet": "The voucher has reached Qoyod; his invoice number can't change.",
     "subVatInQoyod": "Can't change: a voucher of his already in Qoyod would change its VAT, and correcting vouchers already sent to Qoyod isn't built yet.",
     "subInvoiceVat": "More VAT than this voucher can carry",
-    "subInvoiceVatMax": "More than {max}, the most VAT in {amount}",
+    "subInvoiceVatMax": "More than the most VAT this voucher's amount can carry ({max})",
     "subInvoiceVatNone": "It can carry no VAT: enter his VAT number and registration date from his certificate first"
   },
   "engine": {
@@ -3385,16 +3385,19 @@
     "payVatBeforeReg": "No VAT: before his registration",
     "removeInvoiceSure": "Confirm removing {number}",
     "invoiceVat": "VAT on his invoice",
-    "invoiceVatHint": "Our estimate {vat}; match it with his invoice",
+    "invoiceVatHint": "Match our estimate ({vat}) with his invoice",
     "invoiceReview": "The VAT of the work this payment covers changed after his invoice",
     "invoiceReviewOpen": "Review the VAT",
-    "invoiceVatEmpty": "Enter the VAT on his invoice (0 if none)",
+    "invoiceVatEmpty": "Enter the VAT on his invoice (0 if none); our estimate ({vat})",
     "invoiceReviewTitle": "Review his invoice",
-    "invoiceCompare": "VAT on his invoice {invoice} · VAT of its work now {now}",
-    "invoiceReviewHow": "If they differ, ask him for a credit or debit note; otherwise keep it as it is",
     "invoiceKeep": "Keep it as it is",
     "invoiceDialog": "His tax invoice",
-    "payVatInvoice": "Of which VAT on his invoice {vat}"
+    "payVatInvoice": "Of which VAT on his invoice {vat}",
+    "invoiceCompareInvoice": "On his invoice {vat}",
+    "invoiceCompareNow": "On its work now {vat}",
+    "invoiceDiffCredit": "Difference ({diff}): ask him for a credit note, otherwise keep it as it is",
+    "invoiceDiffDebit": "Difference ({diff}): ask him for a debit note, otherwise keep it as it is",
+    "invoiceSame": "No difference; keep it as it is"
   },
   "petty": {
     "newAccount": "New petty cash account",

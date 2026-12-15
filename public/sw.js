@@ -4,7 +4,7 @@
  * files (hashed, immutable) and a small offline page. Offline site updates are
  * kept by the page itself (IndexedDB outbox) and sent when the connection returns.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC = `static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 
@@ -58,7 +58,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/";
+  const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/dashboard";
   event.waitUntil(
     self.registration.showNotification(data.title || "", {
       body: data.body || "",
@@ -74,7 +74,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data && event.notification.data.url ? event.notification.data.url : "/", self.location.origin);
+  const url = new URL(event.notification.data && event.notification.data.url ? event.notification.data.url : "/dashboard", self.location.origin);
   if (url.origin !== self.location.origin) return;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {

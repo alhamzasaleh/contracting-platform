@@ -1152,9 +1152,21 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
           onOpenChange={(v) => !v && setOpen(false)}
           title={review ? t("invoiceReviewTitle") : pay.invoice_number ? t("editInvoice") : t("invoiceDialog")}
           description={review
-            ? <>{ltr(pay.number)} · {fmt.money(pay.amount)}<br /><span data-testid="invoice-compare">{t("invoiceCompare", { invoice: fmt.money(pay.invoice_vat ?? 0), now: fmt.money(estimate) })}</span><br />{t("invoiceReviewHow")}</>
+            ? <>
+                {ltr(pay.number)} · {fmt.money(pay.amount)}
+                <span className="mt-2 grid gap-0.5 text-[15px] font-semibold text-foreground" data-testid="invoice-compare">
+                  <span>{t("invoiceCompareInvoice", { vat: fmt.money(pay.invoice_vat ?? 0) })}</span>
+                  <span>{t("invoiceCompareNow", { vat: fmt.money(estimate) })}</span>
+                </span>
+                <span className="mt-1 block" data-testid="invoice-diff">
+                  {Math.abs((pay.invoice_vat ?? 0) - estimate) < 0.005
+                    ? t("invoiceSame")
+                    : t((pay.invoice_vat ?? 0) > estimate ? "invoiceDiffCredit" : "invoiceDiffDebit", { diff: fmt.money(Math.abs((pay.invoice_vat ?? 0) - estimate)) })}
+                </span>
+              </>
             : <>{ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
           submitLabel={review && !vatChanged && shown === (pay.invoice_number ?? "") ? t("invoiceKeep") : undefined}
+          noAutoFocus={review}
           pending={pending}
           // saving it again as it is clears «راجع فاتورته» (the accountant looked at it)
           submitDisabled={!shown || vatEmpty || vatOver || !(num(vat) >= 0) || (shown === (pay.invoice_number ?? "") && !vatChanged && !pay.invoice_review)}
@@ -1164,7 +1176,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
             <Input value={value} maxLength={40} dir="ltr" onChange={(e) => setValue(e.target.value)} data-testid="add-invoice-input" />
           </Field>
           <Field id={`inv-vat-${pay.id}`} label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(Math.min(estimate, cap)) })}
-            error={vatEmpty ? t("invoiceVatEmpty") : vatOver ? (cap > 0 ? te("subInvoiceVatMax", { max: fmt.money(cap), amount: fmt.money(pay.amount) }) : te("subInvoiceVatNone")) : undefined}>
+            error={vatEmpty ? t("invoiceVatEmpty", { vat: fmt.money(Math.min(estimate, cap)) }) : vatOver ? (cap > 0 ? te("subInvoiceVatMax", { max: fmt.money(cap) }) : te("subInvoiceVatNone")) : undefined}>
             <NumberInput value={vat} onChange={(e) => setVat(e.target.value)} data-testid="add-invoice-vat" />
           </Field>
           {/* written on the wrong voucher: removed the same way it is corrected (Sara, round 3) */}
@@ -1261,7 +1273,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
         <Field id="py-d" label={t("date")} error={future ? te("futureDate") : undefined}>
           <Input type="date" value={date} max={todayNow} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field id="py-a" label={t("amount")} hint={num(amount) > 0 ? (registered ? (invoiceVat != null && !invoiceVatEmpty ? t("payVatInvoice", { vat: fmt.money(invoiceVat) }) : vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatZero")) : beforeReg ? t("payVatBeforeReg") : undefined) : undefined}>
+        <Field id="py-a" label={t("amount")} hint={num(amount) > 0 ? (registered ? (invoiceVat != null && invVat !== null && !invoiceVatEmpty ? t("payVatInvoice", { vat: fmt.money(invoiceVat) }) : vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatZero")) : beforeReg ? t("payVatBeforeReg") : undefined) : undefined}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount" />
         </Field>
       </div>
@@ -1287,7 +1299,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
       )}
       {invoiceNumber && (
         <Field id="py-inv-vat" label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(vatNow) })}
-          error={invoiceVatEmpty ? t("invoiceVatEmpty") : invoiceVatOver ? (vatCap > 0 ? te("subInvoiceVatMax", { max: fmt.money(vatCap), amount: fmt.money(num(amount)) }) : te("subInvoiceVatNone")) : undefined}>
+          error={invoiceVatEmpty ? t("invoiceVatEmpty", { vat: fmt.money(vatNow) }) : invoiceVatOver ? (vatCap > 0 ? te("subInvoiceVatMax", { max: fmt.money(vatCap) }) : te("subInvoiceVatNone")) : undefined}>
           <NumberInput value={invVat ?? vatNow.toFixed(2)} onChange={(e) => setInvVat(e.target.value)} data-testid="pay-invoice-vat" />
         </Field>
       )}
