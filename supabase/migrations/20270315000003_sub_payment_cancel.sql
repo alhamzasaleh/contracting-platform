@@ -19,6 +19,8 @@ create table public.subcontractor_payments_void (
   proof_type text,
   earned_then numeric(14,2),
   paid_before numeric(14,2),
+  -- the dialog's key goes with it: «حفظ» again from that dialog never records it anew (Munira)
+  client_key uuid,
   created_at timestamptz not null,
   created_by uuid references auth.users (id) on delete set null,
   cancelled_at timestamptz not null default now(),
@@ -99,9 +101,9 @@ begin
   where organization_id = p.organization_id and dedupe_key = 'sp:' || p.id and status = 'queued'
     and (claimed_until is null or claimed_until < now());
   insert into public.subcontractor_payments_void (id, organization_id, agreement_id, number, paid_on, amount, method, reference, note,
-                                                  proof_path, proof_type, earned_then, paid_before, created_at, created_by, cancelled_by, reason)
+                                                  proof_path, proof_type, earned_then, paid_before, client_key, created_at, created_by, cancelled_by, reason)
   values (p.id, p.organization_id, p.agreement_id, p.number, p.paid_on, p.amount, p.method, p.reference, p.note,
-          p.proof_path, p.proof_type, p.earned_then, p.paid_before, p.created_at, p.created_by, auth.uid(), btrim(p_reason));
+          p.proof_path, p.proof_type, p.earned_then, p.paid_before, p.client_key, p.created_at, p.created_by, auth.uid(), btrim(p_reason));
   delete from public.subcontractor_payments where id = p.id;
   -- the vouchers recorded after it no longer count it as paid before them (Munira)
   perform set_config('app.sub_void', 'on', true);
@@ -342,3 +344,28 @@ end;
 $$;
 revoke all on function public.subcontractor_portal_voucher(text, text, text) from public, anon, authenticated;
 grant execute on function public.subcontractor_portal_voucher(text, text, text) to service_role;
+
+-- A payment dialog whose voucher was cancelled while its answer was lost: «حفظ» again must not record
+-- it a second time (Munira, Dec 2026). The key of a cancelled voucher is refused.
+create unique index subcontractor_payments_void_key on public.subcontractor_payments_void (organization_id, client_key) where client_key is not null;
+
+create or replace function private.sub_payment_key_cancelled()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.client_key is not null and exists (
+    select 1 from public.subcontractor_payments_void v where v.organization_id = new.organization_id and v.client_key = new.client_key
+  ) then
+    raise exception 'payment cancelled' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.sub_payment_key_cancelled() from public, anon, authenticated;
+
+create trigger subcontractor_payments_key_cancelled
+  before insert on public.subcontractor_payments
+  for each row execute function private.sub_payment_key_cancelled();

@@ -7,7 +7,7 @@ import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDataba
  * the owner only, with a reason; the voucher keeps its SP number and leaves every total (his
  * account, the cap, cash movements); Qoyod jobs not sent are withdrawn; a WhatsApp still queued is dropped.
  */
-let stranger: string, owner: string, fin: string, field: string, scoped: string, org: string, agreement: string, sub: string, subNumber: string, otherSub: string;
+let stranger: string, owner: string, fin: string, field: string, scoped: string, org: string, agreement: string, sub: string, subNumber: string, otherSub: string, otherVoid: string;
 const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
 const tok = (c: string) => `tok_${c.repeat(20)}`;
 const svc = <T extends Record<string, unknown>>(sql: string, params: unknown[]) => as("service_role", (q) => q<T>(sql, params));
@@ -41,7 +41,7 @@ beforeAll(async () => {
   // the other subcontractor on the same project, with a cancelled voucher of his own
   const otherAgreement = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'دهان','per_m2',10,100,'weekly',false) returning id", [org, otherSub, contract])).rows[0].id);
   const op = await as({ userId: fin }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, amount, method) values ($1,$2,90,'cash') returning id", [org, otherAgreement])).rows[0].id);
-  await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'سند لورشة ثانية')", [op]));
+  otherVoid = await as({ userId: owner }, async (q) => (await q<{ n: string }>("select public.cancel_sub_payment($1, 'سند لورشة ثانية') as n", [op])).rows[0].n);
   agreement = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب أسقف','per_m2',15,400,'weekly',false) returning id", [org, sub, contract])).rows[0].id);
   await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, quantity_m2, amount) values ($1,$2,280,0)", [org, agreement]));
 });
@@ -154,6 +154,8 @@ describe("who reads the cancelled vouchers", () => {
     const v = await svc<{ v: { number: string; reason?: string }[] }>("select public.subcontractor_portal_voids($1,$2) as v", [subNumber, tok("v")]);
     expect(v.rows[0].v.length).toBeGreaterThan(0);
     expect(JSON.stringify(v.rows[0].v)).not.toMatch(/ورشة ثانية|reason|مكرر|ما انصرف/);
+    // never another subcontractor's voucher, by its number (Munira: the reason alone proved nothing)
+    expect(v.rows[0].v.map((x) => x.number)).not.toContain(otherVoid);
   });
 
   it("the link he holds to a cancelled voucher opens it stamped, with its day and never the reason", async () => {
@@ -169,6 +171,19 @@ describe("who reads the cancelled vouchers", () => {
     // a wrong token still opens nothing
     const bad = await svc<{ d: unknown }>("select public.subcontractor_portal_voucher($1,$2,$3) as d", [subNumber, tok("zz"), number]);
     expect(bad.rows[0].d).toBeNull();
+    // nor his link opening the other subcontractor's cancelled voucher
+    const other = await svc<{ d: unknown }>("select public.subcontractor_portal_voucher($1,$2,$3) as d", [subNumber, tok("v"), otherVoid]);
+    expect(other.rows[0].d).toBeNull();
+  });
+
+  it("«حفظ» again from a dialog whose voucher was cancelled meanwhile records nothing (Munira)", async () => {
+    const key = "7d6f1c2a-0b3e-4f5a-9c8d-112233445566";
+    const p = await as({ userId: fin }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, amount, method, client_key) values ($1,$2,40,'cash',$3) returning id", [org, agreement, key])).rows[0].id);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'تجربة مفتاح')", [p]));
+    await expectDenied(
+      as({ userId: fin }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount, method, client_key) values ($1,$2,40,'cash',$3)", [org, agreement, key])),
+      /payment cancelled/,
+    );
   });
 });
 

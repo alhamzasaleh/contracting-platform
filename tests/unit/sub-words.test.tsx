@@ -23,6 +23,8 @@ describe("subcontractors: the words for his money", () => {
       for (const s of strings(ar[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/(?<!الرصيد )المستحق (له|لك)|المتبقي للدفع|مستحق الحين|الباقي (له|لك)|قيمة المنجز|قيمة منجز|مصروف (له|لك) مقدما|^المصروف/);
       for (const s of strings(en[ns])) expect(s, `${ns}: ${s}`).not.toMatch(/Owed to (him|you)|Due now/);
     }
+    // the project file's subcontractors card speaks the same words (Munira, Dec 2026)
+    for (const [k, s] of Object.entries(ar.projects).filter(([k]) => k.startsWith("subs"))) expect(s, `projects.${k}`).not.toMatch(/(?<!الرصيد )المستحق (له|لك)|المتبقي للدفع|الباقي (له|لك)|قيمة المنجز|^المصروف/);
   });
 
   it("the owner's card: agreed 6,000 · work done 4,200 · paid 1,800 · still owed to him 2,400 (SC-2026-001)", () => {
@@ -142,5 +144,21 @@ describe("his copy of a cancelled voucher (integration review)", () => {
   it("a stages agreement's voucher reads «الدفعات المستحقة حتى تاريخه»", () => {
     const doc = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, earned_then: 3000, paid_before: 1000 }, agreement: { ...SAMPLE_SUB_VOUCHER.agreement, schedule: "stages" } };
     expect(plain(render(<SubVoucherDocument org={{ name: "x", legal_name: null }} data={doc} />))).toContain("الدفعات المستحقة حتى تاريخه");
+  });
+});
+
+describe("the project file's subcontractors card (Munira, Dec 2026: the new labels dropped their amounts)", () => {
+  it("every label keeps its amount, in the approved words, both languages", async () => {
+    const { ProjectView } = await import("@/components/projects/project-views");
+    const { SAMPLE_PROJECT } = await import("@/app/dev/preview/sample-projects");
+    const text = render(<ProjectView data={SAMPLE_PROJECT} />).replace(/<[^>]+>/g, " ").replace(/[‎‏⁠⁦-⁩]/g, "").replace(/\s+/g, " ");
+    expect(text).toMatch(/قيمة عقد الباطن:? 6,000\.00/);
+    expect(text).toMatch(/قيمة الأعمال المنفذة:? 4,200\.00/);
+    expect(text).toMatch(/إجمالي المدفوع:? 1,800\.00/);
+    for (const k of ["subsAgreed", "subsEarned", "subsPaid"] as const) {
+      expect(ar.projects[k], k).toContain("{v}");
+      expect(en.projects[k], k).toContain("{v}");
+      expect(ar.projects[k], k).not.toMatch(/^المصروف/);
+    }
   });
 });

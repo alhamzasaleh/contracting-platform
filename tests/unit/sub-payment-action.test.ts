@@ -77,3 +77,10 @@ describe("addSubPayment", () => {
     expect(inserted).toHaveLength(0);
   });
 });
+
+describe("addSubPayment after its voucher was cancelled", () => {
+  it("«حفظ» again is told the voucher was cancelled, nothing recorded", async () => {
+    insertError = { code: "22023", message: "payment cancelled" };
+    expect(await pay()).toEqual({ ok: false, error: "subPayAlreadyCancelled" });
+  });
+});

@@ -467,6 +467,8 @@ export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("subcontractor_payments").insert({ ...payment, client_key: key, organization_id: orgId });
   if (error) {
+    // its voucher was cancelled meanwhile: nothing recorded again
+    if ((error.message ?? "").includes("payment cancelled")) return { ok: false, error: "subPayAlreadyCancelled" };
     const again = await samePayment(supabase, orgId, key, payment);
     if (again === "same") return done();
     if (again === "changed") return { ok: false, error: "payKeyChanged" };
@@ -533,6 +535,8 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   if (error) {
     // a second try of a payment already made (the database refuses a file used twice): never remove its file
     const again = await recorded();
+    // its voucher was cancelled meanwhile: the file under this key is that voucher's proof — kept
+    if ((error.message ?? "").includes("payment cancelled")) return { ok: false, error: "subPayAlreadyCancelled" };
     if (again === "same") return done();
     // not this file's payment (the key went with another one, or the database refused): the file is unused
     if (again === "changed" || error.code) {
