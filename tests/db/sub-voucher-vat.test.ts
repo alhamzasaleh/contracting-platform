@@ -340,7 +340,11 @@ describe("work reduced after a voucher for work before his registration (Abdulaz
     expect(await taxOf(g)).toEqual([[187.83, 1440]]);
     await work(g, 120, await day(-14));
     expect(await taxOf(g)).toEqual([[0, 0]]);
-    await setWork(g, 100);
+    // a measurement sheet (the database's own path: app.measure_sub) — a real reduction, whatever the entry order
+    await as({ userId: owner }, async (q) => {
+      await q("select set_config('app.measure_sub', 'on', true)");
+      await q("update public.subcontractor_work set quantity_m2 = 100 where agreement_id = $1", [g]);
+    });
     expect(await taxOf(g)).toEqual([[0, 0]]);
   });
   it("6. work carrying VAT reduced: unchanged, 150 (120 on the work, 30 on the 230 paid ahead)", async () => {
@@ -485,5 +489,56 @@ describe("Munira, round 6", () => {
     expect(await taxOf(g)).toEqual([0]);
     await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-8)]));
     expect(await taxOf(g)).toEqual([0]);
+  });
+});
+
+/**
+ * Munira, round 7: what is kept is a record tied to the voucher that paid for the work and to that work's
+ * date — gone with the voucher, counted only while that date is before his registration, made only by a
+ * real reduction (a measurement sheet, or work that was there before the voucher), never by a line added
+ * after the vouchers and deleted.
+ */
+describe("Munira, round 7", () => {
+  const taxOf = (g: string) =>
+    as({ userId: fin }, async (q) => (await q<{ vat: string }>("select vat from public.subcontractor_payments where agreement_id = $1 order by paid_on, created_at", [g])).rows.map((r) => Number(r.vat)));
+  const setWork = (g: string, m2: number) =>
+    as({ userId: owner }, (q) => q("update public.subcontractor_work set quantity_m2 = $2 where agreement_id = $1", [g, m2]));
+  const beforeReg = async (name: string, m2: number) => {
+    const s = await newSub(name, null, null);
+    const g = await newAgreement(s, "per_m2", 12, 300);
+    await work(g, m2, await day(-14));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    return { s, g };
+  };
+  it("1. the voucher that paid for it cancelled: the part kept goes with it (0, 150)", async () => {
+    const { g } = await beforeReg("إلغاء بعد الحفظ", 120);
+    const a = await payId(g, 1440, await day(-3));
+    await setWork(g, 100);
+    expect(await taxOf(g)).toEqual([0]);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'تصحيح')", [a]));
+    await pay(g, 1200, await day(-3));
+    await pay(g, 1150, await day(-1));
+    expect(await taxOf(g)).toEqual([0, 150]);
+  });
+  it("2. sheet then registration date corrected, or the other way round: 187.83 both ways", async () => {
+    for (const first of ["sheet", "date"] as const) {
+      const { s, g } = await beforeReg("ترتيب التصحيح " + first, 120);
+      await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
+      await pay(g, 1440, await day(-2));
+      const fixDate = () => as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, day20]));
+      const day20 = await day(-20);
+      if (first === "sheet") { await setWork(g, 100); await fixDate(); } else { await fixDate(); await setWork(g, 100); }
+      expect(await taxOf(g)).toEqual([187.83]);
+    }
+  });
+  it("3. a VAT-free line added by mistake after the vouchers and deleted: the true advance keeps its 150", async () => {
+    const { g } = await beforeReg("سطر بالغلط", 120);
+    await pay(g, 1440, await day(-5));
+    await pay(g, 1150, await day(-2), "F-77");
+    expect(await taxOf(g)).toEqual([0, 150]);
+    await work(g, 120, await day(-13));
+    expect(await taxOf(g)).toEqual([0, 0]);
+    await as({ userId: owner }, async (q) => q("delete from public.subcontractor_work where agreement_id = $1 and work_date = $2", [g, await day(-13)]));
+    expect(await taxOf(g)).toEqual([0, 150]);
   });
 });
