@@ -483,10 +483,11 @@ export async function cancelSubPayment(input: unknown): Promise<ActionResult> {
 export async function setSubInvoice(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
-  const parsed = z.object({ id, number: z.string().trim().min(1).max(40) }).strict().safeParse(input);
+  // null = remove it (written on the wrong voucher — Sara, round 3)
+  const parsed = z.object({ id, number: z.string().trim().min(1).max(40).nullable() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_sub_invoice_number", { p_payment: parsed.data.id, p_number: parsed.data.number });
+  const { error } = await supabase.rpc("set_sub_invoice_number", { p_payment: parsed.data.id, p_number: parsed.data.number ?? "" });
   if (error) {
     if ((error.message ?? "").includes("invoice already set")) return { ok: false, error: "subInvoiceSet" };
     if ((error.message ?? "").includes("invalid invoice number")) return { ok: false, error: "invalid", fieldErrors: { number: "required" } };

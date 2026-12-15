@@ -306,7 +306,7 @@ export type SubActions = {
   /** the owner cancels a voucher with a reason (it stays, marked cancelled) */
   cancelPayment?: (i: { id: string; reason: string }) => Promise<ActionResult>;
   /** his tax invoice number after the voucher, once (finance.manage) */
-  setInvoice?: (i: { id: string; number: string }) => Promise<ActionResult>;
+  setInvoice?: (i: { id: string; number: string | null }) => Promise<ActionResult>;
   /** his own page (purchases.manage): a new link (shown once) / revoke */
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
 };
@@ -562,9 +562,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                     {data.canPay && actions?.setInvoice && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} />}
                                   </span>
                                 )}
-                                {e.type === "pay" && e.invoice_number && !e.inQoyod && data.canPay && actions?.setInvoice && (
-                                  <span className="block"><AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} /></span>
-                                )}
+
                                 {e.type === "work" && !e.due && g.vat?.since && e.date < g.vat.since && (
                                   <span className="block text-muted-foreground" data-testid="work-no-vat">{t("workBeforeReg")}</span>
                                 )}
@@ -577,8 +575,14 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   {e.type === "work" ? "+\u00a0" : e.type === "pay" ? "−\u00a0" : ""}
                                   {fmt.money(e.amount)}
                                 </span>
-                                {e.type === "pay" && data.canCancel && actions?.cancelPayment && (
-                                  <CancelVoucher entry={e} g={g} cancel={actions.cancelPayment} />
+                                {e.type === "pay" && (
+                                  <PayLineMenu
+                                    entry={e}
+                                    g={g}
+                                    others={hisPayments}
+                                    cancel={data.canCancel ? actions?.cancelPayment : undefined}
+                                    setInvoice={data.canPay && e.invoice_number && !e.inQoyod ? actions?.setInvoice : undefined}
+                                  />
                                 )}
                                 {e.type === "void" && (
                                   <WhatsAppButton
@@ -631,7 +635,19 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
   );
 }
 
-function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean }; g: SubAgreementView; cancel: (i: { id: string; reason: string }) => Promise<ActionResult> }) {
+/** A voucher's «⋯»: correct his invoice number (finance, until Qoyod) and cancel it (the owner). */
+function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgreementView["payments"][number]; g: SubAgreementView; others: SubAgreementView["payments"]; cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; setInvoice?: (i: { id: string; number: string | null }) => Promise<ActionResult> }) {
+  const [edit, setEdit] = React.useState(false);
+  if (!cancel && !setInvoice) return null;
+  return (
+    <>
+      <CancelVoucher entry={entry} g={g} cancel={cancel} onEditInvoice={setInvoice ? () => setEdit(true) : undefined} />
+      {setInvoice && <AddInvoice pay={entry} others={others} save={setInvoice} open={edit} onClose={() => setEdit(false)} />}
+    </>
+  );
+}
+
+function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
   const t = useTranslations("subs");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -652,10 +668,17 @@ function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: stri
           <IconButton label={t("voucherMore")} data-testid="voucher-more"><MoreHorizontal /></IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem destructive disabled={entry.inQoyod} onSelect={() => setAsk(true)} data-testid="cancel-voucher">
-            <XCircle /> {t("cancelVoucher")}
-          </DropdownMenuItem>
-          {entry.inQoyod && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground">{t("cancelInQoyod")}</p>}
+          {onEditInvoice && (
+            <DropdownMenuItem onSelect={onEditInvoice} data-testid="edit-invoice">
+              <FileText /> {t("editInvoice")}
+            </DropdownMenuItem>
+          )}
+          {cancel && (
+            <DropdownMenuItem destructive disabled={entry.inQoyod} onSelect={() => setAsk(true)} data-testid="cancel-voucher">
+              <XCircle /> {t("cancelVoucher")}
+            </DropdownMenuItem>
+          )}
+          {cancel && entry.inQoyod && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground">{t("cancelInQoyod")}</p>}
         </DropdownMenuContent>
       </DropdownMenu>
       <FormDialog
@@ -667,7 +690,7 @@ function CancelVoucher({ entry, g, cancel }: { entry: { id: string; number: stri
         cancelLabel={tc("back")}
         submitLabel={t("cancelVoucher")}
         submitDisabled={reason.trim().length < 3}
-        onSubmit={() => run(() => cancel({ id: entry.id, reason: reason.trim() }), { onSuccess: () => setAsk(false), onFieldErrors: (e) => setErr(e.reason ? te("reasonShort") : null) })}
+        onSubmit={() => run(() => cancel!({ id: entry.id, reason: reason.trim() }), { onSuccess: () => setAsk(false), onFieldErrors: (e) => setErr(e.reason ? te("reasonShort") : null) })}
       >
         <div className="grid gap-3 text-[14px]" data-testid="cancel-voucher-confirm">
           <p>{t("cancelVoucherWhat", { date: fmt.date(entry.paid_on), amount: fmt.money(entry.amount) })}</p>
@@ -1090,32 +1113,43 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
 }
 
 /** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — corrected until the voucher reaches Qoyod (Sara). */
-function AddInvoice({ pay, others, save }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string }) => Promise<ActionResult> }) {
+function AddInvoice({ pay, others, save, open: openAt, onClose }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
-  const [open, setOpen] = React.useState(false);
+  const [own, setOwn] = React.useState(false);
+  const controlled = openAt !== undefined;
+  const open = controlled ? openAt : own;
+  const setOpen = (v: boolean) => (controlled ? !v && onClose?.() : setOwn(v));
   const [value, setValue] = React.useState(pay.invoice_number ?? "");
   const { run, pending } = useActionRunner();
   const shown = invoiceText(value);
   const twin = invoiceTwin(others, value, pay.id);
   return (
     <>
-      <button type="button" className="inline-flex items-center text-[13px] font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11" onClick={() => setOpen(true)} data-testid="add-invoice">
-        {pay.invoice_number ? t("editInvoice") : t("addInvoice")}
-      </button>
+      {!controlled && (
+        <button type="button" className="inline-flex items-center text-[13px] font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11" onClick={() => setOpen(true)} data-testid="add-invoice">
+          {t("addInvoice")}
+        </button>
+      )}
       {open && (
         <FormDialog
           open
           onOpenChange={(v) => !v && setOpen(false)}
           title={t("addInvoiceTitle")}
-          description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{(pay.vat ?? 0) > 0 ? <> · {t("payVat", { vat: fmt.money(pay.vat!) })}</> : null}<br />{t("addInvoiceNote")}</>}
+          description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{(pay.vat ?? 0) > 0 ? <> · {t("payVat", { vat: fmt.money(pay.vat!) })}</> : null}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
           pending={pending}
           submitDisabled={!shown || shown === (pay.invoice_number ?? "")}
           onSubmit={() => run(() => save({ id: pay.id, number: shown }), { onSuccess: () => setOpen(false) })}
         >
-          <Field id={`inv-${pay.id}`} label={t("invoiceField")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
+          <Field id={`inv-${pay.id}`} label={t("invoiceNumber")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
             <Input value={value} maxLength={40} dir="ltr" onChange={(e) => setValue(e.target.value)} data-testid="add-invoice-input" />
           </Field>
+          {/* written on the wrong voucher: removed the same way it is corrected (Sara, round 3) */}
+          {pay.invoice_number && (
+            <Button type="button" variant="secondary" size="sm" className="justify-self-start" disabled={pending} onClick={() => run(() => save({ id: pay.id, number: null }), { onSuccess: () => setOpen(false) })} data-testid="remove-invoice">
+              {t("removeInvoice")}
+            </Button>
+          )}
           {twin && (
             <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="invoice-twin">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("invoiceTwice", { voucher: ltr(twin.number) })}
@@ -1159,6 +1193,8 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
   const withProof = method === "transfer" && !!file;
   // his tax invoice number: asked only while he is registered for VAT on the voucher's day (piece 2b)
   const registered = !!g.vat?.since && !!date && date >= g.vat.since;
+  // a registered subcontractor, the voucher dated before his registration: said, the field hidden (Sara, round 3)
+  const beforeReg = !!g.vat?.since && !!date && date < g.vat.since;
   const invoiceNumber = registered ? invoice.trim() || null : null;
   // what the database will put in it (an estimate: the card's figures)
   const vatNow = registered ? voucherVat(g, num(amount), date) : 0;
@@ -1191,7 +1227,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
         <Field id="py-d" label={t("date")} error={future ? te("futureDate") : undefined}>
           <Input type="date" value={date} max={todayNow} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field id="py-a" label={t("amount")} hint={registered && num(amount) > 0 ? (vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatZero")) : undefined}>
+        <Field id="py-a" label={t("amount")} hint={num(amount) > 0 ? (registered ? (vatNow > 0 ? t("payVatEstimate", { vat: fmt.money(vatNow) }) : t("payVatZero")) : beforeReg ? t("payVatBeforeReg") : undefined) : undefined}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount" />
         </Field>
       </div>
@@ -1211,7 +1247,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
         </p>
       )}
       {registered && (
-        <Field id="py-inv" label={t("invoiceNumber")} optional={t("optional")} hint={t("invoiceNumberHint")}>
+        <Field id="py-inv" label={t("invoiceNumber")} optional={t("optional")} hint={invoice.trim() && invoiceText(invoice) !== invoice.trim() ? t("invoiceSaved", { number: ltr(invoiceText(invoice)) }) : t("invoiceNumberHint")}>
           <Input value={invoice} maxLength={40} dir="ltr" onChange={(e) => setInvoice(e.target.value)} data-testid="pay-invoice" />
         </Field>
       )}

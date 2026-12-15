@@ -59,7 +59,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
   return (
     <Paper>
       {/* one A4 sheet with its signatures, VAT lines included (Sara, round 2) */}
-      <article className={cn(ARTICLE, "print:gap-4 print:pt-4")} data-testid="sub-voucher">
+      <article className={cn(ARTICLE, "print:gap-3 print:pt-2 print:leading-6")} data-testid="sub-voucher">
       <Corner />
       <Header org={org} title={t("title")} number={v.number} date={v.paid_on} />
       {v.cancelled && (
@@ -77,7 +77,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
           </p>
         </>
       )}
-      <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-2xl bg-gypsum px-5 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-2xl bg-gypsum px-5 py-4 print:gap-2 print:py-2.5">
         <span className="text-doc-muted">{withVat ? t("amountWithVat") : t("amount")}</span>
         <span className={cn("text-[26px] font-extrabold", v.cancelled && "text-doc-muted line-through")}>{fmt.money(v.amount)}</span>
         <span className="w-full text-[13px] font-semibold">{amountInWords(v.amount, locale)}</span>
@@ -106,8 +106,10 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         {data.sub.iban && <Row label={t("iban")}><bdi dir="ltr" className="font-latin">{formatIban(data.sub.iban)}</bdi></Row>}
         {v.note && <Row label={t("note")}>{v.note}</Row>}
       </dl>
-      {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} stages={data.agreement.schedule === "stages"} withVat={withVat} />}
-      <footer className="grid gap-6 border-t border-sand pt-5 print:break-inside-avoid grid-cols-2">
+      {/* his account and the signatures move to a page together — never the signatures alone (Sara, round 3) */}
+      <div className="grid gap-6 print:gap-3 print:break-inside-avoid">
+      {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} stages={data.agreement.schedule === "stages"} withVat={withVat && v.earned_vat !== false} />}
+      <footer className="grid gap-6 border-t border-sand pt-5 print:pt-3 print:break-inside-avoid grid-cols-2">
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("payer")}</p>
           <p className="text-[13px]">{org.legal_name ?? org.name}</p>
@@ -119,10 +121,11 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
           {v.cancelled ? (
             <p className="mt-6 text-[12px] font-bold text-danger">{t("voidNotValid")}</p>
           ) : (
-            <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted">{t("signature")}</p>
+            <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted print:mt-4">{t("signature")}</p>
           )}
         </div>
       </footer>
+      </div>
     </article>
     </Paper>
   );
@@ -248,7 +251,7 @@ function Total({ label, value, strong }: { label: string; value: string; strong?
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-3 border-b border-sand/70 py-2.5 last:border-0 print:py-1.5">
+    <div className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-3 border-b border-sand/70 py-2.5 last:border-0 print:py-1">
       <dt className="text-doc-muted">{label}</dt>
       <dd className="font-semibold">{children}</dd>
     </div>

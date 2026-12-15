@@ -342,12 +342,16 @@ begin
      or not private.can_access_contract(p.organization_id, private.agreement_contract(p.agreement_id)) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  if v is null or char_length(v) > 40 then
+  -- empty = remove it (written on the wrong voucher — Sara, round 3), under the same condition
+  if char_length(coalesce(v, '')) > 40 then
     raise exception 'invalid invoice number' using errcode = '22023';
   end if;
   -- a typo is corrected until the voucher may be in Qoyod (Sara); then it stays
   if p.invoice_number is not null and private.sub_payment_in_qoyod(p.id) then
     raise exception 'invoice already set' using errcode = '22023';
+  end if;
+  if v is null and p.invoice_number is null then
+    raise exception 'invalid invoice number' using errcode = '22023';
   end if;
   perform set_config('app.sub_invoice', 'on', true);
   update public.subcontractor_payments set invoice_number = v where id = p.id;
@@ -480,7 +484,8 @@ begin
     'voucher', case when p.id is not null then
         jsonb_build_object('number', p.number, 'paid_on', p.paid_on, 'amount', p.amount, 'method', p.method, 'reference', p.reference, 'note', p.note,
                            'earned_then', p.earned_then, 'paid_before', p.paid_before, 'cancelled', null,
-                           'vat', p.vat, 'taxable', p.taxable, 'rate', private.sub_vat_rate(o.id), 'invoice_number', p.invoice_number)
+                           'vat', p.vat, 'taxable', p.taxable, 'rate', private.sub_vat_rate(o.id), 'invoice_number', p.invoice_number,
+                           'earned_vat', exists (select 1 from public.subcontractor_work w where w.agreement_id = p.agreement_id and w.work_date <= p.paid_on and w.vat > 0))
       else
         jsonb_build_object('number', v.number, 'paid_on', v.paid_on, 'amount', v.amount, 'method', v.method, 'reference', v.reference, 'note', v.note,
                            'earned_then', null, 'paid_before', null, 'vat', v.vat, 'taxable', v.taxable, 'invoice_number', v.invoice_number,

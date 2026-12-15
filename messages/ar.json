@@ -3379,7 +3379,9 @@
     "invoiceField": "رقم الفاتورة",
     "invoiceSaved": "ينحفظ: {number}",
     "invoiceTwice": "نفس رقم الفاتورة على السند {voucher}",
-    "editInvoice": "تعديل رقم فاتورته"
+    "editInvoice": "تعديل رقم فاتورته",
+    "removeInvoice": "إزالة الرقم",
+    "payVatBeforeReg": "بدون ضريبة: قبل تسجيله"
   },
   "petty": {
     "newAccount": "عهدة جديدة",

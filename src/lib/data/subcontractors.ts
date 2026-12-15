@@ -264,6 +264,8 @@ export type SubVoucherDoc = {
     earned_then?: number | null; paid_before?: number | null;
     /** his VAT within the amount (piece 2b), the part carrying it, the company's rate and his tax invoice number */
     vat?: number; taxable?: number; rate?: number; invoice_number?: string | null;
+    /** the work done to its day carries VAT: «(شامل الضريبة)» on that line only then (Sara, round 3) */
+    earned_vat?: boolean;
     /** the owner cancelled it: printed «ملغى» with the reason, counted nowhere */
     cancelled?: { on: string; /** staff copy only — his copy never carries the owner's reason */ reason?: string } | null };
   sub: { number: string; name: string; iban: string | null; vat_number?: string | null };
@@ -281,7 +283,10 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const p = live ?? gone;
   if (!p) notFound();
   const cancelled = !live && gone ? { on: new Date(gone.cancelled_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }), reason: gone.reason } : null;
-  const { data: g } = await supabase.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope, schedule").eq("id", p.agreement_id).maybeSingle();
+  const [{ data: g }, workVat] = await Promise.all([
+    supabase.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope, schedule").eq("id", p.agreement_id).maybeSingle(),
+    rows(supabase.from("subcontractor_work").select("vat").eq("agreement_id", p.agreement_id).lte("work_date", p.paid_on).gt("vat", 0).limit(1)),
+  ]);
   const [{ data: s }, { data: c }] = await Promise.all([
     g ? supabase.from("subcontractors").select("number, name, iban, vat_number").eq("id", g.subcontractor_id).maybeSingle() : Promise.resolve({ data: null }),
     g ? supabase.from("contracts").select("number, client_id, title").eq("id", g.contract_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -290,7 +295,7 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   return {
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note,
       earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before), cancelled,
-      vat: n(p.vat ?? 0), taxable: n(p.taxable ?? 0), rate: await loadVatRate(supabase, session.organization.id), invoice_number: p.invoice_number ?? null },
+      vat: n(p.vat ?? 0), taxable: n(p.taxable ?? 0), rate: await loadVatRate(supabase, session.organization.id), invoice_number: p.invoice_number ?? null, earned_vat: workVat.length > 0 },
     sub: { number: s?.number ?? "—", name: s?.name ?? "—", iban: s?.iban ?? null, vat_number: s?.vat_number ?? null },
     agreement: { contract: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), scope: g?.scope ?? "", schedule: g?.schedule },
   };

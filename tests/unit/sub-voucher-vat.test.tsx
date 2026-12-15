@@ -95,3 +95,13 @@ describe("his invoice number as kept", () => {
     expect(invoiceTwin(pays, "F-1234", "a")).toBeUndefined();
   });
 });
+
+describe("the voucher's account box (Sara, round 3)", () => {
+  it("«(شامل الضريبة)» only when the work done carries VAT", () => {
+    const part = render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER_PART} />);
+    const box = part.match(/data-testid="voucher-account"[\s\S]*?<\/dl>/)?.[0] ?? "";
+    expect(box).not.toContain("شامل الضريبة");
+    const whole = render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER_VAT} />);
+    expect(whole.match(/data-testid="voucher-account"[\s\S]*?<\/dl>/)?.[0] ?? "").toContain("شامل الضريبة");
+  });
+});

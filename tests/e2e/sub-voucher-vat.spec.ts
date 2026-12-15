@@ -51,19 +51,43 @@ test("a cancelled voucher prints no VAT lines", async ({ page }) => {
   await expect(page.getByTestId("voucher-vat")).toHaveCount(0);
 });
 
-test("a voucher with VAT prints on one A4 page with its signatures (Sara, round 2)", async ({ page }) => {
-  for (const n of ["SP-2026-002", "SP-2026-004"]) {
-    await page.setViewportSize({ width: 718, height: 1032 });
+test("a voucher with VAT prints on one A4 page with its signatures, iPad margins too (Sara, rounds 2–3)", async ({ page }) => {
+  // A4 with 15 mm margins each side: 180 × 267 mm ≈ 680 × 1009 px
+  for (const n of ["SP-2026-002", "SP-2026-004", "SP-2026-008"]) {
+    await page.setViewportSize({ width: 680, height: 1009 });
     await page.goto(`/dev/preview/print/sub-payments/${n}`);
     await page.emulateMedia({ media: "print" });
     const h = await page.getByTestId("sub-voucher").evaluate((a) => a.getBoundingClientRect().height);
-    expect(h).toBeLessThanOrEqual(1032);
+    expect(h, n).toBeLessThanOrEqual(1009);
   }
 });
-
 test("part of a voucher taxable: the rest is printed apart", async ({ page }) => {
   await page.goto("/dev/preview/print/sub-payments/SP-2026-004");
   const vat = page.getByTestId("voucher-vat");
   await expect(vat).toContainText("غير خاضع للضريبة");
   await expect(vat).toContainText(/869\.57/);
+});
+
+test("«(شامل الضريبة)» only when the work done carries VAT (Sara, round 3)", async ({ page }) => {
+  await page.goto("/dev/preview/print/sub-payments/SP-2026-004");
+  await expect(page.getByTestId("voucher-account")).not.toContainText("شامل الضريبة");
+  await page.goto("/dev/preview/print/sub-payments/SP-2026-002");
+  await expect(page.getByTestId("voucher-account")).toContainText("شامل الضريبة");
+});
+
+test("his invoice number is corrected or removed from the voucher's «⋯» (Sara, round 3)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-003");
+  await page.getByTestId("voucher-more").first().click();
+  await page.getByTestId("edit-invoice").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("add-invoice-input")).toHaveValue("F-4471");
+  await expect(dialog.getByTestId("remove-invoice")).toBeVisible();
+});
+
+test("a registered subcontractor's payment covering his work before registration says why it has no VAT", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-002");
+  await page.getByRole("button", { name: "تسجيل دفعة" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("pay-amount").fill("500");
+  await expect(dialog.getByText("بدون ضريبة: يغطي أعمالاً قبل تسجيله")).toBeVisible();
 });

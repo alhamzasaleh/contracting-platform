@@ -5,7 +5,7 @@ import { SubVoucherDocument } from "@/components/subcontractors/documents";
 import { isDesignPreviewEnabled } from "@/env";
 import { SAMPLE_ORG as BRAND } from "../../../sample";
 import { SAMPLE_LOGO } from "../../../sample-logo";
-import { SAMPLE_SUBS, SAMPLE_SUB_VOUCHER, SAMPLE_SUB_VOUCHER_PART, SAMPLE_SUB_VOUCHER_VAT } from "../../../sample-subs";
+import { SAMPLE_SUBS, SAMPLE_SUB_VOUCHER, SAMPLE_SUB_VOUCHER_HEAVY, SAMPLE_SUB_VOUCHER_PART, SAMPLE_SUB_VOUCHER_VAT } from "../../../sample-subs";
 
 /** A subcontractor payment voucher with sample data (same page as /print/sub-payments/<SP>). */
 export default async function PreviewSubVoucher({ params }: { params: Promise<{ number: string }> }) {
@@ -17,6 +17,8 @@ export default async function PreviewSubVoucher({ params }: { params: Promise<{ 
     ? { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, number: v.number, reference: null, earned_then: null, paid_before: null, cancelled: { on: v.cancelled_at, reason: v.reason } } }
     : number === SAMPLE_SUB_VOUCHER_VAT.voucher.number
     ? SAMPLE_SUB_VOUCHER_VAT
+    : number === SAMPLE_SUB_VOUCHER_HEAVY.voucher.number
+    ? SAMPLE_SUB_VOUCHER_HEAVY
     : number === SAMPLE_SUB_VOUCHER_PART.voucher.number
     ? SAMPLE_SUB_VOUCHER_PART
     : number === "SP-2026-006"

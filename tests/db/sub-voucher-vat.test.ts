@@ -192,6 +192,12 @@ describe("his invoice number after the voucher (Sara / Munira)", () => {
     const r = await as({ userId: fin }, async (q) => (await q<{ invoice_number: string }>("select invoice_number from public.subcontractor_payments where id = $1", [id])).rows[0]);
     expect(r.invoice_number).toBe("F-1235");
   });
+  it("written on the wrong voucher: removed the same way (Sara, round 3)", async () => {
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, null)", [id]));
+    const r = await as({ userId: fin }, async (q) => (await q<{ invoice_number: string | null }>("select invoice_number from public.subcontractor_payments where id = $1", [id])).rows[0]);
+    expect(r.invoice_number).toBeNull();
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-1235')", [id]));
+  });
   it("never replaced once the voucher may be in Qoyod", async () => {
     await asAdmin((q) => q("insert into public.qoyod_sync_jobs (organization_id, kind, entity_type, entity_id, ref, status, first_claimed_at) values ($1,'bill','subcontractor_payment',$2,$3,'done',now())", [org, id, "sb:" + id]));
     await expectDenied(as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1, 'F-9')", [id])), /invoice already set/);

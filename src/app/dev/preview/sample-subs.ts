@@ -64,7 +64,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
   projectLinks: { contracts: true, projects: true },
   subs: [
     ...SAMPLE_SUBS.subs,
-    { id: "s4", number: "SC-2026-004", name: "مؤسسة البناء السريع", phone: "966556667777", services: ["gypsum"], iban: "SA0380000000608010167519", vat_number: null, notes: null, is_active: false },
+    { id: "s4", number: "SC-2026-004", name: "مؤسسة البناء السريع", phone: "966556667777", services: ["gypsum"], iban: "SA4710000009876543210987", vat_number: null, notes: null, is_active: false },
     { id: "s5", number: "SC-2026-005", name: "ورشة الدقة للدهانات", phone: "966557778888", services: ["interior"], iban: null, vat_number: "300765432100003", vat_since: "2026-12-11", notes: null, is_active: true },
     { id: "s6", number: "SC-2026-006", name: "مؤسسة الزخرفة الحديثة", phone: "966558889999", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
     { id: "s7", number: "SC-2026-007", name: "شركة الأمان للأنظمة", phone: "966559990000", services: [], iban: null, vat_number: "310987654300003", vat_since: "2026-01-01", notes: null, is_active: true },
@@ -89,7 +89,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       ] },
     { id: "g8", subcontractor_id: "s8", contract_id: "k0", scope: "تشطيب أسقف المستودع", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
       work: [{ id: "w8", work_date: "2026-10-01", quantity_m2: null, percent: 100, amount: 2500, note: null, auto: false }],
-      payments: [{ id: "p4", number: "SP-2026-000", paid_on: "2026-10-05", amount: 2500, method: "transfer", reference: "FT-70001" }] },
+      payments: [{ id: "p4", number: "SP-2026-007", paid_on: "2026-10-05", amount: 2500, method: "transfer", reference: "FT-70001" }] },
   ],
 };
 
@@ -137,7 +137,7 @@ export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
 // a voucher of a VAT-registered subcontractor: his VAT within it and his tax invoice number (piece 2b)
 export const SAMPLE_SUB_VOUCHER_VAT: SubVoucherDoc = {
   voucher: { number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", note: null,
-    earned_then: 2775, paid_before: 0, vat: 361.96, taxable: 2775, rate: 15, invoice_number: "F-4471" },
+    earned_then: 2775, paid_before: 0, vat: 361.96, taxable: 2775, rate: 15, invoice_number: "F-4471", earned_vat: true },
   sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", iban: "SA4420000001234567891234", vat_number: "310123456700003" },
   agreement: { contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية", schedule: "stages" },
 };
@@ -145,9 +145,18 @@ export const SAMPLE_SUB_VOUCHER_VAT: SubVoucherDoc = {
 // part of it taxable (Sara, round 2): 2,000 of work before his registration + 1,000 paid ahead after it
 export const SAMPLE_SUB_VOUCHER_PART: SubVoucherDoc = {
   voucher: { number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null, note: null,
-    earned_then: 2000, paid_before: 0, vat: 130.43, taxable: 1000, rate: 15, invoice_number: null },
+    earned_then: 2000, paid_before: 0, vat: 130.43, taxable: 1000, rate: 15, invoice_number: null, earned_vat: false },
   sub: { number: "SC-2026-005", name: "ورشة الدقة للدهانات", iban: null, vat_number: "300765432100003" },
-  agreement: { contract: "C-2026-005", client: "فيلا الياسمين", scope: "دهان داخلي للمجلس" },
+  agreement: { contract: "C-2026-005", client: "أبو خالد · فيلا الياسمين", scope: "دهان داخلي للمجلس" },
+};
+
+// the heaviest voucher to print (Sara, round 3): part taxable, a transfer, his invoice, his IBAN, a two-line note
+export const SAMPLE_SUB_VOUCHER_HEAVY: SubVoucherDoc = {
+  voucher: { number: "SP-2026-008", paid_on: "2026-12-14", amount: 12500, method: "transfer", reference: "FT-99120-4471-RJHI",
+    note: "دفعة عن أعمال الأسقف والجدران في الدور الأرضي والدور الأول، تشمل تركيب الإضاءة المخفية والمعالجات حول فتحات التكييف حسب المتفق عليه",
+    earned_then: 14000, paid_before: 1500, vat: 978.26, taxable: 7500, rate: 15, invoice_number: "INV/2026/00418-B", earned_vat: true },
+  sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية للتجارة والمقاولات", iban: "SA4420000001234567891234", vat_number: "310123456700003" },
+  agreement: { contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية مع التمديدات والبرمجة" },
 };
 
 export const SAMPLE_SUB_PAGE: SubPortalData = {

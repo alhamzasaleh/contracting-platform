@@ -3379,7 +3379,9 @@
     "invoiceField": "Invoice number",
     "invoiceSaved": "Saved as: {number}",
     "invoiceTwice": "The same invoice number is on voucher {voucher}",
-    "editInvoice": "Edit his invoice number"
+    "editInvoice": "Edit his invoice number",
+    "removeInvoice": "Remove the number",
+    "payVatBeforeReg": "No VAT: before his registration"
   },
   "petty": {
     "newAccount": "New petty cash account",

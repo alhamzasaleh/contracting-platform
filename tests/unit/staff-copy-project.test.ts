@@ -12,7 +12,7 @@ let TABLES: Record<string, unknown[]> = {};
 const selects: Record<string, string[]> = {};
 function builder(table: string) {
   const b: Record<string, unknown> = {};
-  for (const op of ["eq", "neq", "in", "is", "order", "limit"]) b[op] = () => b;
+  for (const op of ["eq", "neq", "in", "is", "order", "limit", "lte", "gt"]) b[op] = () => b;
   b.select = (cols: string) => { (selects[table] ??= []).push(cols); return b; };
   b.maybeSingle = () => Promise.resolve({ data: (TABLES[table] ?? [])[0] ?? null, error: null });
   b.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve({ data: TABLES[table] ?? [], error: null }).then(res, rej);
