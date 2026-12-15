@@ -3342,9 +3342,9 @@
     "vatInclusive": "شامل الضريبة",
     "vatBasisLocked": "انصرف له على هذي الاتفاقية، فما يتغيّر",
     "vatIncluded": "شامل الضريبة",
-    "vatQuestion": "سعر هذي الاتفاقية {price}: هل يشمل ضريبته؟",
-    "vatAnswerIn": "{price} شامل ضريبته",
-    "vatAnswerEx": "{price} + {vat} ضريبة",
+    "vatQuestion": "سعر هذي الاتفاقية {price}، هل يشمل ضريبته؟",
+    "vatAnswerIn": "شامل ضريبته: يبقى {total}",
+    "vatAnswerEx": "قبل الضريبة: يصير {total} (ضريبة {vat})",
     "workVat": "منها ضريبة {vat}",
     "vatLockedIn": "السعر شامل الضريبة",
     "vatLockedEx": "السعر قبل الضريبة",
@@ -3356,7 +3356,10 @@
     "workBeforeReg": "قبل تسجيله في الضريبة، بدون ضريبة",
     "vatSinceEstimated": "مقدّر من أول تعامل معه، صحّحه من شهادته",
     "vatRegisteredSince": "مسجّل ضريبياً من {date}",
-    "vatRegisteredEstimated": "مسجّل ضريبياً من {date} (مقدّر)"
+    "vatRegisteredEstimated": "مسجّل ضريبياً من {date} (مقدّر)",
+    "vatSplitExPart": "{price} + {vat} ضريبة على أعماله بعد تسجيله = {total}",
+    "perM2In": "{rate} للمتر شامل الضريبة",
+    "perM2Ex": "{rate} للمتر قبل الضريبة"
   },
   "petty": {
     "newAccount": "عهدة جديدة",

@@ -66,6 +66,25 @@ const share = (g: Agreement & { work?: WorkLine[] }): number | null => {
   return Math.min(100, Math.round(g.work.reduce((a, w) => a + (w.percent ?? 0), 0)));
 };
 
+/**
+ * The agreement's value were its price including VAT or not (the card's two answers, the dialog's figure):
+ * each recorded line priced again from its base on its own day — the database's reprice — + what is left at today's VAT.
+ */
+export function valueUnder(
+  g: Agreement & { work?: (WorkLine & { work_date: string; net?: number; vat?: number })[] },
+  inclusive: boolean,
+  today: string = todayRiyadh(),
+): number {
+  if (!g.vat) return agreementTotal(g, g.work ?? [], today);
+  const vat = { ...g.vat, inclusive };
+  const work = (g.work ?? []).map((w) => {
+    // the line's base: what the agreement priced it at (inclusive → its total, before VAT → its net)
+    const base = g.vat!.inclusive || w.net == null ? w.amount : w.net;
+    return { ...w, amount: splitLine(base, vat, w.work_date).amount };
+  });
+  return agreementTotal({ ...g, vat }, work, today);
+}
+
 /** Earned so far vs paid (no retention): what's due now, what's left on the agreement, and warnings. */
 export function subSummary(g: Agreement & { work?: WorkLine[] }, earned: number, paid: number) {
   const total = agreementTotal(g, g.work ?? []);

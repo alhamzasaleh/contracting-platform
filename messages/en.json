@@ -3342,9 +3342,9 @@
     "vatInclusive": "Including VAT",
     "vatBasisLocked": "he was paid on this agreement, so it can't change",
     "vatIncluded": "including VAT",
-    "vatQuestion": "This agreement's price is {price}: does it include his VAT?",
-    "vatAnswerIn": "{price} including his VAT",
-    "vatAnswerEx": "{price} + {vat} VAT",
+    "vatQuestion": "This agreement's price is {price}, does it include his VAT?",
+    "vatAnswerIn": "Including his VAT: stays {total}",
+    "vatAnswerEx": "Before VAT: becomes {total} (VAT {vat})",
     "workVat": "of which VAT {vat}",
     "vatLockedIn": "Price includes VAT",
     "vatLockedEx": "Price before VAT",
@@ -3356,7 +3356,10 @@
     "workBeforeReg": "Before his VAT registration, no VAT",
     "vatSinceEstimated": "Estimated from his first work with us; correct it from his certificate",
     "vatRegisteredSince": "VAT-registered since {date}",
-    "vatRegisteredEstimated": "VAT-registered since {date} (estimated)"
+    "vatRegisteredEstimated": "VAT-registered since {date} (estimated)",
+    "vatSplitExPart": "{price} + {vat} VAT on his work after his registration = {total}",
+    "perM2In": "{rate} per m² including VAT",
+    "perM2Ex": "{rate} per m² before VAT"
   },
   "petty": {
     "newAccount": "New petty cash account",

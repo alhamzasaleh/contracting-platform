@@ -28,7 +28,7 @@ import { shrinkImage } from "@/lib/client/image";
 import type { PettyCashData, SubAgreementView, SubcontractorsData } from "@/lib/data/subcontractors";
 import type { ServiceKind } from "@/lib/pricing";
 import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
-import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
+import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, subSummary, valueUnder, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { glueAmounts } from "@/lib/format";
@@ -329,7 +329,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
   const [today0] = React.useState(today);
 
   return (
-    <div className="grid gap-4 [&>*]:min-w-0">
+    // his page: the floating assistant steps aside up to 1150 px, as on the list (Sara)
+    <div className="grid gap-4 [&>*]:min-w-0" data-editor={single ? "" : undefined}>
       {data.canManage && !single && (
         <Button className="justify-self-start" onClick={() => setSubDialog({ services: [], is_active: true })}>
           <Plus /> {t("newSub")}
@@ -429,7 +430,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         · {g.scope}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge>{g.basis === "per_m2" ? t("perM2", { rate: fmt.money(g.rate) }) : t("lump")}</Badge>
+                        <Badge>{g.basis === "per_m2" ? (g.vat?.since && g.schedule !== "stages" ? t(g.vat.inclusive ? "perM2In" : "perM2Ex", { rate: fmt.money(g.rate) }) : t("perM2", { rate: fmt.money(g.rate) })) : t("lump")}</Badge>
                         <Badge tone="info">{t(`sched_${g.schedule}`)}</Badge>
                         {g.schedule === "progress" && g.auto_progress && g.status === "active" && <Badge>{t("autoFollows")}</Badge>}
                         {g.status === "closed" && <Badge tone="neutral">{t("closed")}</Badge>}
@@ -468,7 +469,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     {/* his agreement priced before the VAT question existed: answered here, with the figures (Sara) */}
                     {g.vat_review && g.status === "active" && <VatQuestion g={g} canAnswer={data.canManage && !!actions?.answerVat} answer={actions?.answerVat} />}
                     <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
-                      <Stat label={t("agreed")} value={fmt.money(sum.total)} note={g.vat?.since && g.vat.since <= today0 && g.schedule !== "stages" ? t("vatIncluded") : undefined} />
+                      <Stat label={t("agreed")} value={fmt.money(sum.total)} note={g.vat?.since && g.vat.since <= today0 && !g.vat_review ? t("vatIncluded") : undefined} />
                       <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
                       <Stat label={t("paid")} value={fmt.money(sum.paid)} />
                       {/* paid beyond the work: said as an advance, never «owed 0» (Abdulaziz's match, Dec 2026) */}
@@ -545,6 +546,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 )}
                                 {e.type === "work" && (e.vat ?? 0) > 0 && (
                                   <span className="block text-muted-foreground" data-testid="work-vat">{t("workVat", { vat: fmt.money(e.vat!) })}</span>
+                                )}
+                                {e.type === "work" && !e.due && g.vat?.since && e.date < g.vat.since && (
+                                  <span className="block text-muted-foreground" data-testid="work-no-vat">{t("workBeforeReg")}</span>
                                 )}
                                 {e.type === "work" && e.note && (!e.auto || /MS-\d/.test(e.note)) && (
                                   <span className="block text-muted-foreground" data-testid="work-note"><bdi>{e.note}</bdi></span>
@@ -723,8 +727,9 @@ function VatQuestion({ g, canAnswer, answer }: { g: SubAgreementView; canAnswer:
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const price = g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0);
-  const rate = g.vat?.rate ?? 15;
-  const ex = splitLine(price, { rate, inclusive: false, since: "0000-01-01" }, "9999-12-31");
+  // what each answer makes of it: work before his registration stays without VAT (Sara, round 2)
+  const inc = valueUnder(g, true);
+  const ex = valueUnder(g, false);
   const pick = (inc: boolean) => run(answer && (() => answer({ id: g.id, price_includes_vat: inc })));
   return (
     <div className="grid gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="agreement-vat-review">
@@ -735,10 +740,10 @@ function VatQuestion({ g, canAnswer, answer }: { g: SubAgreementView; canAnswer:
       {canAnswer && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" disabled={pending} onClick={() => pick(true)} data-testid="vat-answer-in">
-            {t("vatAnswerIn", { price: fmt.money(price) })}
+            {t("vatAnswerIn", { total: fmt.money(inc) })}
           </Button>
           <Button size="sm" variant="secondary" disabled={pending} onClick={() => pick(false)} data-testid="vat-answer-ex">
-            {t("vatAnswerEx", { price: fmt.money(price), vat: fmt.money(ex.vat) })}
+            {t("vatAnswerEx", { total: fmt.money(ex), vat: fmt.money(Math.max(0, ex - inc)) })}
           </Button>
         </div>
       )}
@@ -799,7 +804,7 @@ export function SubDialog({ initial, onClose, save }: { initial: Partial<Subcont
             id="sb-vat-since"
             label={t("vatSince")}
             hint={initial.vat_since_estimated && vatSince === (initial.vat_since ?? "") ? t("vatSinceEstimated") : t("vatSinceHint")}
-            error={vatSince > todayDay() ? t("vatSinceFuture") : fieldText(errors.vat_since)}
+            error={!vatSince ? t("required") : vatSince > todayDay() ? t("vatSinceFuture") : fieldText(errors.vat_since)}
           >
             <Input type="date" value={vatSince} max={todayDay()} onChange={(e) => setVatSince(e.target.value)} data-testid="sub-vat-since" />
           </Field>
@@ -863,7 +868,8 @@ function AgreementDialog({
   // a stages agreement is priced with VAT
   const vatLocked = !!initial && (initial.schedule === "stages" || (initial.payments.length > 0 && !initial.vat_review));
   const showVat = vatRate != null && vatRate > 0;
-  const needsVat = showVat && !vatLocked && inclusive === null && (!initial || basis === "lump");
+  // a new agreement needs the answer; an existing one may be saved and keep its question open (Sara ج6)
+  const needsVat = showVat && !vatLocked && inclusive === null && !initial;
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const pickProject = (id: string) => {
     setContract(id);
@@ -876,8 +882,9 @@ function AgreementDialog({
   const price = basis === "lump" ? num(rate) : num(rate) * num(qty);
   // the agreement's VAT now: his own registration day, the basis chosen (open = as recorded until answered)
   const vatNow = initial?.vat ? { ...initial.vat, inclusive: inclusive ?? initial.vat.inclusive } : showVat ? { rate: vatRate!, inclusive: inclusive ?? false, since: "0000-01-01" } : undefined;
-  // one value with his card's: work recorded as recorded + what is left at today's VAT (Sara ح3)
-  const total = agreementTotal({ basis, rate: num(rate), quantity_m2: basis === "per_m2" ? num(qty) : null, vat: vatNow }, initial?.work ?? []);
+  // one value with his card's and the card's answers (Sara ح3 / ج1): each recorded line on its own day
+  const draft = { basis, rate: num(rate), quantity_m2: basis === "per_m2" ? num(qty) : null, vat: initial?.vat ?? vatNow, work: initial?.work ?? [] };
+  const total = vatNow ? valueUnder(draft, vatNow.inclusive) : agreementTotal(draft, draft.work);
   const split = showVat && inclusive !== null ? splitLine(price, { rate: vatRate!, inclusive, since: "0000-01-01" }, "9999-12-31") : null;
   const submit = () =>
         run(
@@ -938,7 +945,15 @@ function AgreementDialog({
       <Field id="ag-s" label={t("scope")} error={fieldText(errors.scope)}>
         <Input value={scope} onChange={(e) => setScope(e.target.value)} placeholder={t("scopeHint")} />
       </Field>
-      <Segmented name={t("basis")} value={basis} onChange={setBasis} options={[{ value: "per_m2", label: t("basis_per_m2") }, { value: "lump", label: t("basis_lump") }]} />
+      <Segmented
+        name={t("basis")}
+        value={basis}
+        onChange={(v) => {
+          setBasis(v);
+          // a new lump sum is as his quote says: asked again, never kept from per m² (Sara ج3)
+          if (!initial) setInclusive(v === "lump" ? null : false);
+        }}
+        options={[{ value: "per_m2", label: t("basis_per_m2") }, { value: "lump", label: t("basis_lump") }]} />
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id="ag-r" label={basis === "lump" ? t("lumpAmount") : t("rate")}>
           <NumberInput value={rate} onChange={(e) => setRate(e.target.value)} />
@@ -967,7 +982,7 @@ function AgreementDialog({
               />
               {split ? (
                 <p className="text-[12px]" data-testid="agreement-vat-split">
-                  {inclusive ? t("vatSplitIn", { price: fmt.money(price), net: fmt.money(split.net), vat: fmt.money(split.vat) }) : t("vatSplitEx", { price: fmt.money(price), vat: fmt.money(split.vat), total: fmt.money(split.amount) })}
+                  {inclusive ? t("vatSplitIn", { price: fmt.money(price), net: fmt.money(split.net), vat: fmt.money(split.vat) }) : t(total - price > split.vat + 0.005 || total - price < split.vat - 0.005 ? "vatSplitExPart" : "vatSplitEx", { price: fmt.money(price), vat: fmt.money(Math.max(0, total - price)), total: fmt.money(total) })}
                 </p>
               ) : (
                 <p className="text-[12px] text-warning" data-testid="agreement-vat-pick">{t("vatPick")}</p>
@@ -993,7 +1008,7 @@ function AgreementDialog({
         </label>
       )}
       <p className="text-[13px]">
-        {t("agreed")}: <span className="font-latin font-bold tabular-nums">{fmt.money(split ? split.amount : total)}</span> · {t("noRetention")}
+        {t("agreed")}: <span className="font-latin font-bold tabular-nums">{fmt.money(total)}</span> · {t("noRetention")}
       </p>
 
     </FormDialog>

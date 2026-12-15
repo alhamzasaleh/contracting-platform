@@ -59,3 +59,26 @@ describe("his progress is the share of the job, not of the money", () => {
     expect(subSummary(g, 4500, 0).progress).toBe(50);
   });
 });
+
+describe("the agreement's value under a basis (one figure for card, dialog and answers — Sara, round 2)", () => {
+  it("9,000 lump, 50 % recorded before his registration (1 Dec): inclusive 9,000; before VAT 4,500 + 4,500 × 1.15 = 9,675", async () => {
+    const { valueUnder } = await import("@/lib/subcontractors");
+    const g = { basis: "lump" as const, rate: 9000, quantity_m2: null, vat: { rate: 15, inclusive: true, since: "2026-12-01" },
+      work: [{ work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, net: 4500, vat: 0 }] };
+    expect(valueUnder(g, true, "2026-12-15")).toBe(9000);
+    expect(valueUnder(g, false, "2026-12-15")).toBe(9675);
+  });
+  it("a line recorded after his registration is priced again under the other basis (inclusive 1,150 → before VAT 1,322.50)", async () => {
+    const { valueUnder } = await import("@/lib/subcontractors");
+    const g = { basis: "lump" as const, rate: 11500, quantity_m2: null, vat: { rate: 15, inclusive: true, since: "2026-12-01" },
+      work: [{ work_date: "2026-12-05", quantity_m2: null, percent: 10, amount: 1150, net: 1000, vat: 150 }] };
+    expect(valueUnder(g, false, "2026-12-15")).toBe(13225);
+    expect(valueUnder(g, true, "2026-12-15")).toBe(11500);
+  });
+  it("per m² 300 × 10, 200 m² before his registration on 11 Dec: 2,000 + 100 × 10 × 1.15 = 3,150", async () => {
+    const { valueUnder } = await import("@/lib/subcontractors");
+    const g = { basis: "per_m2" as const, rate: 10, quantity_m2: 300, vat: { rate: 15, inclusive: false, since: "2026-12-11" },
+      work: [{ work_date: "2026-12-10", quantity_m2: 200, percent: null, amount: 2000, net: 2000, vat: 0 }] };
+    expect(valueUnder(g, false, "2026-12-15")).toBe(3150);
+  });
+});

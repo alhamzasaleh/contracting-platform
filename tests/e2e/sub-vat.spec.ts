@@ -7,13 +7,17 @@ test("an older lump sum asks on its card, with both answers; nothing chosen for 
   const q = page.getByTestId("agreement-vat-review");
   await expect(q).toContainText("هل يشمل ضريبته؟");
   await expect(q.getByTestId("vat-answer-in")).toContainText(/9,000\.00/);
-  await expect(q.getByTestId("vat-answer-ex")).toContainText(/1,350\.00/);
+  // half the job was before his registration: 9,675, not 10,350 (Sara, round 2)
+  await expect(q.getByTestId("vat-answer-ex")).toContainText(/9,675\.00/);
   await page.getByTestId("agreement-edit").first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByTestId("agreement-vat-pick")).toBeVisible();
   await expect(dialog.getByTestId("agreement-vat").getByRole("radio", { checked: true })).toHaveCount(0);
+  // an existing agreement may be saved with its question still open
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
   await dialog.getByRole("radio", { name: "قبل الضريبة" }).click();
-  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/10,350\.00/);
+  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/9,675\.00/);
+  await expect(dialog.getByText(/قيمة عقد الباطن/)).toContainText(/9,675\.00/);
   await dialog.getByRole("radio", { name: "شامل الضريبة" }).click();
   await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/7,826\.09/);
   await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/1,173\.91/);
@@ -50,4 +54,17 @@ test("his registration date is required once a VAT number is typed, next to it",
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
   await dialog.getByTestId("sub-vat-since").fill("2026-12-01");
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
+});
+
+test("one value in the card and the dialog; a new lump sum is asked, never kept from per m² (Sara, round 2)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-005");
+  await expect(page.getByTestId("sub-head").getByText(/للمتر قبل الضريبة/).or(page.getByText(/للمتر قبل الضريبة/)).first()).toBeVisible();
+  await page.getByTestId("agreement-edit").first().click();
+  await expect(page.getByRole("dialog").getByText(/قيمة عقد الباطن/)).toContainText(/3,150\.00/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "اتفاقية على مشروع" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "مقطوعية" }).click();
+  await expect(dialog.getByTestId("agreement-vat-pick")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
 });

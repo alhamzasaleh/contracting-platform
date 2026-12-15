@@ -18,8 +18,11 @@ describe("his VAT on the agreement card", () => {
     const html = page("SC-2026-002", {}, true).replace(/\u2060/g, "");
     expect(html).toContain('data-testid="agreement-vat-review"');
     const answer = (id: string) => html.match(new RegExp(`data-testid="${id}"[^>]*>([\\s\\S]*?)</button>`))?.[1].replace(/<[^>]+>/g, "") ?? "";
-    expect(answer("vat-answer-in")).toMatch(/9,000\.00.*شامل ضريبته/);
-    expect(answer("vat-answer-ex")).toMatch(/9,000\.00.*\+.*1,350\.00.*ضريبة/);
+    // the real results: half the job was done before his registration (Sara, round 2)
+    expect(answer("vat-answer-in")).toMatch(/شامل ضريبته: يبقى \u200f?9,000\.00/);
+    expect(answer("vat-answer-ex")).toMatch(/قبل الضريبة: يصير \u200f?9,675\.00.*ضريبة \u200f?675\.00/);
+    // and the value doesn't answer it before him
+    expect(html).not.toContain('data-testid="stat-note"');
   });
   it("without the right to manage, the question shows without its answers", () => {
     const html = page("SC-2026-002", { canManage: false }, true);
@@ -37,6 +40,14 @@ describe("his VAT on the agreement card", () => {
     expect(html).toContain("3,150.00");
     expect(html).toContain('data-testid="stat-note"');
     expect(html).toMatch(/data-testid="sub-vat-badge"[^>]*>مسجّل ضريبياً من/);
+  });
+  it("a per-m² price says it is before VAT; a line recorded before his registration says it carries none", () => {
+    const html = page("SC-2026-005");
+    expect(html).toContain("للمتر قبل الضريبة");
+    expect(html).toContain('data-testid="work-no-vat"');
+  });
+  it("a stages agreement of a registered subcontractor says its value includes VAT", () => {
+    expect(page("SC-2026-003")).toContain('data-testid="stat-note"');
   });
   it("a subcontractor without a VAT number: no badge, no note", () => {
     const html = page("SC-2026-001");
