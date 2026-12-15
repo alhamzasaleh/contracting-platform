@@ -3373,15 +3373,14 @@
     "transferRef": "Transfer or cheque number",
     "payNoInvoice": "No tax invoice",
     "addInvoice": "Add his invoice number",
-    "addInvoiceTitle": "His tax invoice number",
     "addInvoiceNote": "It can be corrected until the voucher reaches Qoyod.",
     "payVatZero": "No VAT: it covers work before his registration",
-    "invoiceField": "Invoice number",
     "invoiceSaved": "Saved as: {number}",
     "invoiceTwice": "The same invoice number is on voucher {voucher}",
     "editInvoice": "Edit his invoice number",
     "removeInvoice": "Remove the number",
-    "payVatBeforeReg": "No VAT: before his registration"
+    "payVatBeforeReg": "No VAT: before his registration",
+    "removeInvoiceSure": "Confirm removing {number}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4345,7 +4344,7 @@
     "voidStamp": "CANCELLED",
     "voidNotValid": "Cancelled voucher, not valid",
     "voidWhen": "Cancelled on {date}",
-    "beforeVat": "Amount excluding VAT",
+    "beforeVat": "Amount (before VAT)",
     "vatIn": "VAT {rate}%",
     "subVatNumber": "Subcontractor's VAT number",
     "subInvoice": "Subcontractor's tax invoice number",
@@ -4353,7 +4352,8 @@
     "vatInPart": "VAT (on part of it)",
     "withVat": "VAT included",
     "notTaxable": "Not subject to VAT",
-    "taxableNet": "Taxable part excluding VAT"
+    "taxableNet": "Taxable part (before VAT)",
+    "signatureStamp": "Signature and stamp"
   },
   "partnerPage": {
     "intro": "Every client who came through you: where they are, and your reward ({percent}%)",

@@ -1121,6 +1121,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose }: { pay: SubAgre
   const open = controlled ? openAt : own;
   const setOpen = (v: boolean) => (controlled ? !v && onClose?.() : setOwn(v));
   const [value, setValue] = React.useState(pay.invoice_number ?? "");
+  const [confirmRemove, setConfirmRemove] = React.useState(false);
   const { run, pending } = useActionRunner();
   const shown = invoiceText(value);
   const twin = invoiceTwin(others, value, pay.id);
@@ -1135,7 +1136,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose }: { pay: SubAgre
         <FormDialog
           open
           onOpenChange={(v) => !v && setOpen(false)}
-          title={t("addInvoiceTitle")}
+          title={pay.invoice_number ? t("editInvoice") : t("addInvoice")}
           description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{(pay.vat ?? 0) > 0 ? <> · {t("payVat", { vat: fmt.money(pay.vat!) })}</> : null}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
           pending={pending}
           submitDisabled={!shown || shown === (pay.invoice_number ?? "")}
@@ -1146,8 +1147,10 @@ function AddInvoice({ pay, others, save, open: openAt, onClose }: { pay: SubAgre
           </Field>
           {/* written on the wrong voucher: removed the same way it is corrected (Sara, round 3) */}
           {pay.invoice_number && (
-            <Button type="button" variant="secondary" size="sm" className="justify-self-start" disabled={pending} onClick={() => run(() => save({ id: pay.id, number: null }), { onSuccess: () => setOpen(false) })} data-testid="remove-invoice">
-              {t("removeInvoice")}
+            // asked once more before it goes (Sara, round 4: a slip on a phone)
+            <Button type="button" variant={confirmRemove ? "danger" : "secondary"} size="sm" className="justify-self-start" disabled={pending}
+              onClick={() => (confirmRemove ? run(() => save({ id: pay.id, number: null }), { onSuccess: () => setOpen(false) }) : setConfirmRemove(true))} data-testid="remove-invoice">
+              {confirmRemove ? t("removeInvoiceSure", { number: ltr(pay.invoice_number) }) : t("removeInvoice")}
             </Button>
           )}
           {twin && (
@@ -1195,10 +1198,12 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
   const registered = !!g.vat?.since && !!date && date >= g.vat.since;
   // a registered subcontractor, the voucher dated before his registration: said, the field hidden (Sara, round 3)
   const beforeReg = !!g.vat?.since && !!date && date < g.vat.since;
-  const invoiceNumber = registered ? invoice.trim() || null : null;
+  // asked only when this payment carries VAT (Sara, round 4: «no VAT» then «its VAT can't be recovered without it»)
+  const askInvoice = registered && num(amount) > 0 && voucherVat(g, num(amount), date) > 0;
+  const invoiceNumber = askInvoice ? invoice.trim() || null : null;
   // what the database will put in it (an estimate: the card's figures)
   const vatNow = registered ? voucherVat(g, num(amount), date) : 0;
-  const invoiceDup = registered ? invoiceTwin(allPayments ?? g.payments, invoice) : undefined;
+  const invoiceDup = askInvoice ? invoiceTwin(allPayments ?? g.payments, invoice) : undefined;
   const send = async () => {
     if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null, invoice_number: invoiceNumber });
     const body = await proofBody(file!);
@@ -1246,7 +1251,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(boxDay ? "payBeforeBox" : "payBeforeBank", { day: fmt.date(balanceDay!) })}
         </p>
       )}
-      {registered && (
+      {askInvoice && (
         <Field id="py-inv" label={t("invoiceNumber")} optional={t("optional")} hint={invoice.trim() && invoiceText(invoice) !== invoice.trim() ? t("invoiceSaved", { number: ltr(invoiceText(invoice)) }) : t("invoiceNumberHint")}>
           <Input value={invoice} maxLength={40} dir="ltr" onChange={(e) => setInvoice(e.target.value)} data-testid="pay-invoice" />
         </Field>

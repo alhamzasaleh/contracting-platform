@@ -17,7 +17,7 @@ describe("a registered subcontractor's voucher", () => {
     expect(html).toContain('data-testid="voucher-vat"');
     // the accounting wording (Sara): the amount says it includes VAT, the rate when all of it is taxable
     expect(html).toContain("المبلغ (شامل ضريبة القيمة المضافة)");
-    expect(html).toContain("المبلغ غير شامل الضريبة");
+    expect(html).toContain("المبلغ (قبل الضريبة)");
     expect(html).toContain("ضريبة القيمة المضافة 15%");
     expect(html).toContain("الرقم الضريبي للمقاول");
     expect(html).toContain("رقم فاتورة المقاول الضريبية");
@@ -30,7 +30,7 @@ describe("a registered subcontractor's voucher", () => {
     const html = plain(render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER_PART} />));
     expect(html).toContain("غير خاضع للضريبة");
     expect(html).toContain("2,000.00");
-    expect(html).toContain("الخاضع للضريبة غير شامل الضريبة");
+    expect(html).toContain("الخاضع للضريبة (قبل الضريبة)");
     expect(html).toContain("869.57");
     expect(html).toContain("130.43");
   });

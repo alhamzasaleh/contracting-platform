@@ -261,10 +261,23 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  a uuid;
 begin
-  if exists (select 1 from public.subcontractor_payments x where x.agreement_id = coalesce(new.agreement_id, old.agreement_id)) then
-    perform private.sub_vat_recompute(coalesce(new.agreement_id, old.agreement_id));
-  end if;
+  -- a line moved to another agreement: both agreements' vouchers are worked out again (Munira, round 4),
+  -- in id order so two moves at once never lock them the other way round
+  for a in
+    select distinct x.id from unnest(array[
+      case when tg_op <> 'INSERT' then old.agreement_id end,
+      case when tg_op <> 'DELETE' then new.agreement_id end
+    ]) as x(id)
+    where x.id is not null
+    order by x.id
+  loop
+    if exists (select 1 from public.subcontractor_payments p where p.agreement_id = a) then
+      perform private.sub_vat_recompute(a);
+    end if;
+  end loop;
   return null;
 end;
 $$;

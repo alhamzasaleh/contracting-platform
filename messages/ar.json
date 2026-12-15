@@ -3372,16 +3372,15 @@
     "transferRef": "رقم الحوالة أو الشيك",
     "payNoInvoice": "بدون فاتورة ضريبية",
     "addInvoice": "إضافة رقم فاتورته",
-    "addInvoiceTitle": "رقم فاتورته الضريبية",
     "addInvoiceNote": "يُصحَّح لين ما يوصل السند لقيود.",
     "invoiceNumberHint": "الرقم المكتوب على فاتورته؛ بدونه ما تُسترد ضريبة هذي الدفعة",
     "payVatZero": "بدون ضريبة: يغطي أعمالاً قبل تسجيله",
-    "invoiceField": "رقم الفاتورة",
     "invoiceSaved": "ينحفظ: {number}",
     "invoiceTwice": "نفس رقم الفاتورة على السند {voucher}",
     "editInvoice": "تعديل رقم فاتورته",
     "removeInvoice": "إزالة الرقم",
-    "payVatBeforeReg": "بدون ضريبة: قبل تسجيله"
+    "payVatBeforeReg": "بدون ضريبة: قبل تسجيله",
+    "removeInvoiceSure": "تأكيد إزالة {number}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4345,7 +4344,7 @@
     "voidStamp": "ملغى",
     "voidNotValid": "سند ملغى، لا يُعتدّ به",
     "voidWhen": "أُلغي في {date}",
-    "beforeVat": "المبلغ غير شامل الضريبة",
+    "beforeVat": "المبلغ (قبل الضريبة)",
     "vatIn": "ضريبة القيمة المضافة {rate}%",
     "subVatNumber": "الرقم الضريبي للمقاول",
     "subInvoice": "رقم فاتورة المقاول الضريبية",
@@ -4353,7 +4352,8 @@
     "vatInPart": "ضريبة القيمة المضافة (على جزء منه)",
     "withVat": "شامل الضريبة",
     "notTaxable": "غير خاضع للضريبة",
-    "taxableNet": "الخاضع للضريبة غير شامل الضريبة"
+    "taxableNet": "الخاضع للضريبة (قبل الضريبة)",
+    "signatureStamp": "التوقيع والختم"
   },
   "partnerPage": {
     "intro": "هنا كل عميل جاء عن طريقك: وين وصل، ومكافأتك منه ({percent}%)",

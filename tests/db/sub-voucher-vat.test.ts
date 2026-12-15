@@ -259,3 +259,17 @@ describe("Munira, round 2", () => {
     await expectDenied(as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-5)])), /vat change in qoyod/);
   });
 });
+
+describe("Munira, round 4", () => {
+  it("a work line moved to another agreement works out both agreements' vouchers (130.43, not 0)", async () => {
+    const s = await newSub("نقل سطر", null, null);
+    const a = await newAgreement(s, "per_m2", 10, 300);
+    const b = await newAgreement(s, "per_m2", 10, 300);
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    await work(a, 100, await day(-10));
+    await pay(a, 1000, await day(-5));
+    expect(await vatOf(a)).toEqual([0]);
+    await as({ userId: owner }, async (q) => q("update public.subcontractor_work set agreement_id = $2 where agreement_id = $1", [a, b]));
+    expect(await vatOf(a)).toEqual([130.43]);
+  });
+});

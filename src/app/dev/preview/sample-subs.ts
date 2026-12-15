@@ -152,11 +152,12 @@ export const SAMPLE_SUB_VOUCHER_PART: SubVoucherDoc = {
 
 // the heaviest voucher to print (Sara, round 3): part taxable, a transfer, his invoice, his IBAN, a two-line note
 export const SAMPLE_SUB_VOUCHER_HEAVY: SubVoucherDoc = {
+  // its own subcontractor and project (Sara, round 4): registered half way, so 5,000 of the work carries no VAT
   voucher: { number: "SP-2026-008", paid_on: "2026-12-14", amount: 12500, method: "transfer", reference: "FT-99120-4471-RJHI",
     note: "دفعة عن أعمال الأسقف والجدران في الدور الأرضي والدور الأول، تشمل تركيب الإضاءة المخفية والمعالجات حول فتحات التكييف حسب المتفق عليه",
     earned_then: 14000, paid_before: 1500, vat: 978.26, taxable: 7500, rate: 15, invoice_number: "INV/2026/00418-B", earned_vat: true },
-  sub: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية للتجارة والمقاولات", iban: "SA4420000001234567891234", vat_number: "310123456700003" },
-  agreement: { contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية مع التمديدات والبرمجة" },
+  sub: { number: "SC-2026-009", name: "مؤسسة الإتقان المتكاملة للتجارة والمقاولات العامة", iban: "SA4710000009876543210987", vat_number: "311234567800003" },
+  agreement: { contract: "C-2026-014", client: "أبو سلطان القحطاني · فيلا الملقا", scope: "أسقف جبس وإضاءة مخفية للدورين" },
 };
 
 export const SAMPLE_SUB_PAGE: SubPortalData = {

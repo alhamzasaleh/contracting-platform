@@ -30,7 +30,7 @@ function Header({ org, title, number, date }: { org: DocOrg; title: string; numb
         </div>
       </div>
       <div className="text-end">
-        <p className="font-extrabold text-primary text-[24px]">{title}</p>
+        <p className="font-extrabold text-primary text-[24px]" data-testid="doc-title">{title}</p>
         <p className="font-latin text-[13px]">
           <bdi dir="ltr" className="whitespace-nowrap">{number}</bdi>
         </p>
@@ -59,7 +59,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
   return (
     <Paper>
       {/* one A4 sheet with its signatures, VAT lines included (Sara, round 2) */}
-      <article className={cn(ARTICLE, "print:gap-3 print:pt-2 print:leading-6")} data-testid="sub-voucher">
+      <article className={cn(ARTICLE, "print:gap-3 print:leading-6")} data-testid="sub-voucher">
       <Corner />
       <Header org={org} title={t("title")} number={v.number} date={v.paid_on} />
       {v.cancelled && (
@@ -114,6 +114,8 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
           <p className="font-bold">{t("payer")}</p>
           <p className="text-[13px]">{org.legal_name ?? org.name}</p>
           {org.signatory_name && <p className="text-[13px] text-doc-muted">{[org.signatory_name, org.signatory_title].filter(Boolean).join(" · ")}</p>}
+          {/* the payer signs too (Sara, round 4) */}
+          {!v.cancelled && <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted print:mt-4">{t("signatureStamp")}</p>}
         </div>
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("receiver")}</p>

@@ -5,10 +5,14 @@ test("a registered subcontractor's payment asks for his tax invoice number; one 
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-003");
   await expect(page.getByTestId("pay-vat")).toContainText("F-4471");
   await page.getByRole("button", { name: "تسجيل دفعة" }).first().click();
+  // asked once an amount carrying his VAT is typed (Sara, round 4)
+  await expect(page.getByRole("dialog").getByTestId("pay-invoice")).toHaveCount(0);
+  await page.getByRole("dialog").getByTestId("pay-amount").fill("1150");
   await expect(page.getByRole("dialog").getByTestId("pay-invoice")).toBeVisible();
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
   await page.getByRole("button", { name: "تسجيل دفعة" }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByTestId("pay-amount").fill("1150");
   await expect(page.getByRole("dialog").getByTestId("pay-invoice")).toHaveCount(0);
 });
 
@@ -59,6 +63,13 @@ test("a voucher with VAT prints on one A4 page with its signatures, iPad margins
     await page.emulateMedia({ media: "print" });
     const h = await page.getByTestId("sub-voucher").evaluate((a) => a.getBoundingClientRect().height);
     expect(h, n).toBeLessThanOrEqual(1009);
+    // the clay corner never covers the title (Sara, round 4)
+    const overlap = await page.getByTestId("sub-voucher").evaluate((a) => {
+      const c = a.querySelector("span[aria-hidden].bg-clay")!.getBoundingClientRect();
+      const title = a.querySelector("[data-testid=doc-title]")!.getBoundingClientRect();
+      return !(c.right <= title.left || c.left >= title.right || c.bottom <= title.top || c.top >= title.bottom);
+    });
+    expect(overlap, n).toBe(false);
   }
 });
 test("part of a voucher taxable: the rest is printed apart", async ({ page }) => {
@@ -90,4 +101,6 @@ test("a registered subcontractor's payment covering his work before registration
   const dialog = page.getByRole("dialog");
   await dialog.getByTestId("pay-amount").fill("500");
   await expect(dialog.getByText("بدون ضريبة: يغطي أعمالاً قبل تسجيله")).toBeVisible();
+  // and no tax invoice asked for a payment without VAT (Sara, round 4)
+  await expect(dialog.getByTestId("pay-invoice")).toHaveCount(0);
 });
