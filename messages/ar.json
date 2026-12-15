@@ -3297,7 +3297,24 @@
     "cancelInQoyod": "انرسل لقيود، وإلغاؤه هناك ما انبنى بعد",
     "payTwinRef": "فيه سند {number} بنفس رقم المرجع، تأكد إنها حوالة ثانية",
     "payFor": "{name} · {project}",
-    "voucherMore": "خيارات السند"
+    "voucherMore": "خيارات السند",
+    "listTitle": "مقاولو الباطن",
+    "listSub": "حساب كل مقاول على المشاريع، والأحق بالمتابعة أولاً",
+    "listOwed": "الرصيد المستحق للمقاولين",
+    "listEarnedPaid": "قيمة الأعمال المنفذة {earned} · إجمالي المدفوع {paid}",
+    "view_all": "الكل",
+    "view_owed": "له رصيد",
+    "view_review": "يحتاج إجراء",
+    "view_stopped": "موقوفون",
+    "flag_review": "راجع الكمية · {number}",
+    "flag_due": "دفعة مستحقة من {date}",
+    "flag_stopped": "موقوف",
+    "flag_none": "بدون اتفاقيات",
+    "listProjects": "{n, plural, =0 {بدون مشاريع شغالة} one {مشروع شغال} two {مشروعين شغالين} few {# مشاريع شغالة} many {# مشروعاً شغالاً} other {# مشروع شغال}}",
+    "listAhead": "دفعات مقدمة {amount}",
+    "listSearch": "ابحث بالاسم أو الرقم أو الجوال",
+    "listEmptyFilter": "ما فيه مقاولين هنا",
+    "backToList": "كل المقاولين"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4997,7 +5014,8 @@
     "need_addendumBeforeVat": "{count, plural, one {ملحق بدون ضريبة يحتاج تعديل أو إلغاء} two {ملحقان بدون ضريبة يحتاجان تعديل أو إلغاء} other {# ملاحق بدون ضريبة تحتاج تعديل أو إلغاء}}",
     "need_linkSub": "العرض انقبل بدون مقاول التوريد والتركيب",
     "do_linkSub": "اربط المقاول",
-    "do_addendumBeforeVat": "تعديل الملحق"
+    "do_addendumBeforeVat": "تعديل الملحق",
+    "list_subs": "مقاولو الباطن"
   },
   "items": {
     "qty": "الكمية",

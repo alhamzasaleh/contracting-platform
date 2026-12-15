@@ -3297,7 +3297,24 @@
     "cancelInQoyod": "Sent to Qoyod; cancelling it there isn't built yet",
     "payTwinRef": "Voucher {number} has the same reference: make sure it's another transfer",
     "payFor": "{name} · {project}",
-    "voucherMore": "Voucher options"
+    "voucherMore": "Voucher options",
+    "listTitle": "Subcontractors",
+    "listSub": "Each subcontractor's account across projects, the ones needing action first",
+    "listOwed": "Balance owed to subcontractors",
+    "listEarnedPaid": "Work executed {earned} · Total paid {paid}",
+    "view_all": "All",
+    "view_owed": "Owed",
+    "view_review": "Needs action",
+    "view_stopped": "Stopped",
+    "flag_review": "Review quantity · {number}",
+    "flag_due": "Payment due since {date}",
+    "flag_stopped": "Stopped",
+    "flag_none": "No agreements",
+    "listProjects": "{n, plural, =0 {No running projects} one {# running project} other {# running projects}}",
+    "listAhead": "Advance payments {amount}",
+    "listSearch": "Search by name, number or mobile",
+    "listEmptyFilter": "No subcontractors here",
+    "backToList": "All subcontractors"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4997,7 +5014,8 @@
     "need_addendumBeforeVat": "{count, plural, one {An additional work without VAT needs editing or cancelling} other {# additional works without VAT need editing or cancelling}}",
     "need_linkSub": "The quote was accepted with no supply & install subcontractor",
     "do_linkSub": "Link the subcontractor",
-    "do_addendumBeforeVat": "Fix the addendum"
+    "do_addendumBeforeVat": "Fix the addendum",
+    "list_subs": "Subcontractors"
   },
   "items": {
     "qty": "Qty",

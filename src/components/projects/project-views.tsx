@@ -190,15 +190,21 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
 }
 
 /** «المشاريع / الخريطة / الصيانة»: one place for projects (owner, Dec 2026). */
-export function ProjectsTabs({ base = "", maintenance = true }: { base?: string; maintenance?: boolean }) {
+export function ProjectsTabs({ base = "", maintenance = true, projects = true, subs = false }: {
+  base?: string; maintenance?: boolean;
+  /** the list and the map need projects.view */
+  projects?: boolean;
+  /** «مقاولو الباطن» (purchases.view + costs.view — piece 3, Dec 2026: they work on the projects) */
+  subs?: boolean;
+}) {
   const tf = useTranslations("projectFile");
   return (
     <SectionTabs
       basePath={base}
       tabs={[
-        { href: "/projects", label: tf("list_projects"), exact: true },
-        { href: "/projects/map", label: tf("list_map") },
+        ...(projects ? [{ href: "/projects", label: tf("list_projects"), exact: true }, { href: "/projects/map", label: tf("list_map") }] : []),
         ...(maintenance ? [{ href: "/maintenance", label: tf("list_maintenance") }] : []),
+        ...(subs ? [{ href: "/projects/subcontractors", label: tf("list_subs") }] : []),
       ]}
     />
   );
@@ -702,7 +708,7 @@ function SubsCard({ data, base }: { data: ProjectDetail; base: string }) {
       {data.subcontractors!.map((x) => (
         <div key={`${x.number}-${x.scope}`} className="grid gap-1 border-t border-border/60 pt-2">
           {money ? (
-            <Link href={`${base}/purchases/subcontractors?s=${x.number}#${x.number}`} className="font-bold hover:text-primary hover:underline">
+            <Link href={`${base}/projects/subcontractors/${x.number}`} className="font-bold hover:text-primary hover:underline">
               {x.name} · <DocNo>{x.number}</DocNo>
             </Link>
           ) : (

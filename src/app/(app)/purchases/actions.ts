@@ -53,6 +53,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
 }
 const done = <T,>(data?: T): ActionResult<T> => {
   revalidatePath("/purchases", "layout");
+  // subcontractors live under «المشاريع» (piece 3, Dec 2026)
+  revalidatePath("/projects/subcontractors", "layout");
   return { ok: true, data };
 };
 

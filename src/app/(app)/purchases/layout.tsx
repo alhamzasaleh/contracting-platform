@@ -9,7 +9,6 @@ export default async function PurchasesLayout({ children }: { children: React.Re
   const tabs = [
     { href: "/purchases", label: t("tabPurchases"), exact: true },
     { href: "/purchases/inventory", label: t("tabInventory") },
-    ...(can(session, "costs.view") ? [{ href: "/purchases/subcontractors", label: t("tabSubs") }] : []),
     { href: "/purchases/petty-cash", label: t("tabPetty") },
     ...(can(session, "costs.view") ? [{ href: "/purchases/costs", label: t("tabCosts") }] : []),
   ];

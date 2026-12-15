@@ -158,7 +158,8 @@ describe("#12 additional works: estimated cost and subcontractor agreements", ()
     // purchasing / finance staff are told to review it (once each), with a link to the subcontractors page
     const told = await asAdmin((q) => q<{ user_id: string; link: string; params: { number: string; addendum: string; count: number } }>("select user_id, link, params from public.notifications where kind = 'agreement_review' and dedupe_key = $1 order by user_id", ["agreement_review:" + ad]));
     expect(told.rows.map((r) => r.user_id).sort()).toEqual([owner, sup, fin].sort());
-    expect(told.rows[0].link).toBe("/purchases/subcontractors");
+    // subcontractors live under «المشاريع» (piece 3, Dec 2026)
+    expect(told.rows[0].link).toBe("/projects/subcontractors");
     expect(told.rows[0].params).toMatchObject({ number: c.number, count: 1 });
     expect(told.rows.some((r) => r.user_id === viewer || r.user_id === restricted)).toBe(false);
     await as({ userId: owner }, (q) => q("update public.subcontractor_agreements set quantity_m2 = 120 where id = $1", [g]));

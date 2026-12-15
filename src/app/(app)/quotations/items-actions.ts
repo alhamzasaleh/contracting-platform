@@ -257,6 +257,6 @@ export async function linkOrderSubcontractor(input: unknown): Promise<ActionResu
   after(runBackground);
   revalidatePath(`/quotations/${q.number}`);
   revalidatePath("/projects", "layout");
-  revalidatePath("/purchases/subcontractors");
+  revalidatePath("/projects/subcontractors", "layout");
   return { ok: true };
 }

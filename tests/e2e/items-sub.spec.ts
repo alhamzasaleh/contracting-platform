@@ -81,7 +81,7 @@ test("an offer sent and not answered: its subcontractor is changed internally, f
 });
 
 test("closing a stages agreement asks first, with what stops falling due", async ({ page }) => {
-  await page.goto("/dev/preview/purchases/subcontractors?s=SC-2026-003");
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-003");
   const card = page.locator("#SC-2026-003");
   await expect(async () => {
     await card.getByTestId("agreement-more").click();

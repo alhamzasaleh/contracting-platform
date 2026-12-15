@@ -172,7 +172,13 @@ export type SubActions = {
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
 };
 
-export function SubcontractorsView({ data, actions, base = "", orgName = "", highlight = null }: { data: SubcontractorsData; actions?: SubActions; base?: string; orgName?: string; /** SC- number from a link (/purchases/subcontractors?s=SC-…): that card is marked */ highlight?: string | null }) {
+export function SubcontractorsView({ data, actions, base = "", orgName = "", highlight = null, single = false }: {
+  data: SubcontractorsData; actions?: SubActions; base?: string; orgName?: string;
+  /** SC- number from a link: that card is marked */
+  highlight?: string | null;
+  /** his own page (/projects/subcontractors/<SC> — piece 3, Dec 2026): his card only, no «new subcontractor» */
+  single?: boolean;
+}) {
   const sep = useListSep();
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
@@ -188,7 +194,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
 
   return (
     <div className="grid gap-4 [&>*]:min-w-0">
-      {data.canManage && (
+      {data.canManage && !single && (
         <Button className="justify-self-start" onClick={() => setSubDialog({ services: [], is_active: true })}>
           <Plus /> {t("newSub")}
         </Button>
@@ -197,7 +203,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", hig
         <EmptyState icon={<HardHat />} title={t("emptyTitle")} description={t("emptyBody")} />
       ) : (
         data.subs.map((s) => {
-          const own = data.agreements.filter((g) => g.subcontractor_id === s.id);
+          // running agreements first, closed ones after (Abdulaziz's sheet, piece 3)
+          const own = data.agreements.filter((g) => g.subcontractor_id === s.id).sort((a, b) => Number(a.status === "closed") - Number(b.status === "closed"));
           // one rule everywhere (card, statement, his page, forecast): what he earned less what he received, all projects together
           const due = Math.max(0, subTotals(own).due);
           return (
@@ -521,7 +528,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
-function SubDialog({ initial, onClose, save }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }> }) {
+export function SubDialog({ initial, onClose, save }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }> }) {
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
   const { run, pending, fieldText } = useActionRunner();

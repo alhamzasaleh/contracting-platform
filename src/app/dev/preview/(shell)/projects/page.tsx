@@ -17,7 +17,7 @@ export default async function P() {
   return (
     <>
       <PageHeader title={t("title")} description={t("subtitle")} />
-      <ProjectsTabs base="/dev/preview" />
+      <ProjectsTabs base="/dev/preview" subs />
       <ProjectsList projects={LIST} base="/dev/preview" />
     </>
   );

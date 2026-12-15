@@ -32,7 +32,7 @@ export default async function PreviewMaintenance({ searchParams }: { searchParam
   return (
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
-      <ProjectsTabs base="/dev/preview" />
+      <ProjectsTabs base="/dev/preview" subs />
       <MaintenanceView data={DATA} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop }} />
     </div>
   );

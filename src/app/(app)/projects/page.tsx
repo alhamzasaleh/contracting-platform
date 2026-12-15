@@ -12,7 +12,7 @@ export default async function ProjectsPage() {
   return (
     <div className="min-w-0">
       <PageHeader title={t("title")} description={t("subtitle")} />
-      {field && <ProjectsTabs />}
+      {(field || (can(session, "purchases.view") && can(session, "costs.view"))) && <ProjectsTabs projects={field} maintenance={field} subs={can(session, "purchases.view") && can(session, "costs.view")} />}
       <ProjectsList projects={await loadProjects(session, { all: can(session, "quotes.view") })} />
     </div>
   );

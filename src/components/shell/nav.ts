@@ -117,7 +117,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { key: "profit", href: "/reports?tab=profit", icon: TrendingUp, all: ["finance.view"] },
   { key: "vat", href: "/reports?tab=vat", icon: Percent, all: ["finance.view", "purchases.view"] },
   { key: "inventory", href: "/purchases/inventory", icon: Boxes, all: ["purchases.view"] },
-  { key: "subcontractors", href: "/purchases/subcontractors", icon: Hat, all: ["purchases.view", "costs.view"] },
+  { key: "subcontractors", href: "/projects/subcontractors", icon: Hat, all: ["purchases.view", "costs.view"] },
   { key: "pettyCash", href: "/purchases/petty-cash", icon: Wallet, all: ["purchases.view"] },
   { key: "projectCosts", href: "/purchases/costs", icon: Coins, all: ["purchases.view", "costs.view"] },
   { key: "products", href: "/catalogue/products", icon: Package, all: ["catalogue.view"] },

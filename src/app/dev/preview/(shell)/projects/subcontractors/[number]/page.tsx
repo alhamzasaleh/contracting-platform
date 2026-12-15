@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
+import { PageHeader } from "@/components/shell/app-shell";
+import { previewNoop, previewSubLink } from "../../../../preview-actions";
+import { SAMPLE_SUBS } from "../../../../sample-subs";
+
+/** A subcontractor's page with the sample data (any SC- number of the sample; SC-2026-001 by default). */
+export default async function P({ params }: { params: Promise<{ number: string }> }) {
+  const { number } = await params;
+  const sub = SAMPLE_SUBS.subs.find((s) => s.number === number) ?? (number === "[number]" ? SAMPLE_SUBS.subs[0] : null);
+  if (!sub) notFound();
+  const t = await getTranslations("subs");
+  return (
+    <div className="min-w-0">
+      <Link href="/dev/preview/projects/subcontractors" className="mb-2 inline-flex min-h-11 items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground" data-testid="sub-back">
+        <ChevronRight className="size-4 ltr:rotate-180" aria-hidden /> {t("backToList")}
+      </Link>
+      <PageHeader title={sub.name} />
+      <SubcontractorsView
+        single
+        data={{ ...SAMPLE_SUBS, subs: [sub], agreements: SAMPLE_SUBS.agreements.filter((g) => g.subcontractor_id === sub.id), links: (SAMPLE_SUBS.links ?? []).filter((l) => l.subcontractor_id === sub.id) }}
+        base="/dev/preview"
+        orgName="مؤسسة لاست كوت"
+        actions={{ saveSub: previewNoop as never, saveAgreement: previewNoop, setAgreementStatus: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, addPaymentProof: previewNoop, cancelPayment: previewNoop, issueLink: previewSubLink, revokeLinks: previewNoop }}
+      />
+    </div>
+  );
+}

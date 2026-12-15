@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
  * a day after today is said in the dialog, and a voucher of the same amount on the same day is named.
  */
 test("his card: work done, paid, still owed to him; deleting work asks first with the figures after it", async ({ page }) => {
-  await page.goto("/dev/preview/purchases/subcontractors");
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
   const card = page.getByTestId("sub-agreement").first();
   await expect(card.getByText("قيمة الأعمال المنفذة")).toBeVisible();
   await expect(card.getByText("الرصيد المستحق")).toBeVisible();
@@ -21,7 +21,7 @@ test("his card: work done, paid, still owed to him; deleting work asks first wit
 });
 
 test("the payment dialog names a voucher of the same amount on the same day, and refuses a day after today", async ({ page }) => {
-  await page.goto("/dev/preview/purchases/subcontractors");
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
   const card = page.getByTestId("sub-agreement").first();
   await card.getByRole("button", { name: "تسجيل دفعة" }).click();
   const dialog = page.getByRole("dialog");
@@ -46,7 +46,7 @@ test("his page speaks to him", async ({ page }) => {
 });
 
 test("the owner cancels a voucher only with a reason; a cancelled one stays listed and printed «ملغى»", async ({ page }) => {
-  await page.goto("/dev/preview/purchases/subcontractors");
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
   const card = page.getByTestId("sub-agreement").first();
   // SP-2026-003 was cancelled: listed with its reason, its amount struck through
   await expect(card.getByTestId("voucher-cancelled").first()).toBeVisible();

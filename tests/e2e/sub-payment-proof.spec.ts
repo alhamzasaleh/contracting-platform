@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /** Owner, Dec 2026: the bank's transfer proof is attached when paying a subcontractor. */
 test("a subcontractor payment by transfer takes the bank's proof; cash doesn't", async ({ page }) => {
-  await page.goto("/dev/preview/purchases/subcontractors");
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
   // a payment recorded with its proof opens it
   await expect(page.getByTestId("sub-proof").first()).toHaveAttribute("href", "/api/sub-payments/p1");
   await page.getByRole("button", { name: "تسجيل دفعة" }).first().click();

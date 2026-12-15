@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /* Subcontractor account (owner, Nov 2026): totals over all projects, statement, vouchers, his own page. */
 test("subcontractors page: his account across projects, statement, voucher numbers, his page link", async ({ page }) => {
-  await page.goto("/dev/preview/purchases/subcontractors");
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
   // one project: its own totals are his account (no second box repeating them — Sara, Dec 2026)
   await expect(page.getByText(/حسابه في كل المشاريع/)).toHaveCount(0);
   await expect(page.getByTestId("sub-agreement").first().getByText("الرصيد المستحق له")).toBeVisible();
@@ -44,5 +44,5 @@ test("payment voucher document", async ({ page }) => {
 test("project page: its subcontractors, linked to their card", async ({ page }) => {
   await page.goto("/dev/preview/projects/detail");
   const box = page.getByTestId("project-subs");
-  await expect(box.getByRole("link", { name: /مؤسسة الإتقان للجبس/ })).toHaveAttribute("href", "/dev/preview/purchases/subcontractors?s=SC-2026-001#SC-2026-001");
+  await expect(box.getByRole("link", { name: /مؤسسة الإتقان للجبس/ })).toHaveAttribute("href", "/dev/preview/projects/subcontractors/SC-2026-001");
 });

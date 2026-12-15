@@ -9,7 +9,7 @@ export default async function P() {
   return (
     <>
       <PageHeader title={t("projectsMap")} description={t("projectsMapSub")} />
-      <ProjectsTabs base="/dev/preview" />
+      <ProjectsTabs base="/dev/preview" subs />
       <ProjectsMapView projects={SAMPLE_PROJECTS} base="/dev/preview" canSetSite />
     </>
   );

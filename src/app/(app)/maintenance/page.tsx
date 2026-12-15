@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { MaintenanceView } from "@/components/projects/maintenance-view";
 import { ProjectsTabs } from "@/components/projects/project-views";
 import { PageHeader } from "@/components/shell/app-shell";
-import { requirePermission } from "@/lib/auth/session";
+import { can, requirePermission } from "@/lib/auth/session";
 import { loadMaintenance } from "@/lib/data/maintenance";
 import { createMaintenance, updateMaintenance } from "./actions";
 
@@ -13,7 +13,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   return (
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
-      <ProjectsTabs />
+      <ProjectsTabs subs={can(session, "purchases.view") && can(session, "costs.view")} />
       <MaintenanceView data={await loadMaintenance(session)} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} actions={{ update: updateMaintenance, create: createMaintenance }} />
     </div>
   );
