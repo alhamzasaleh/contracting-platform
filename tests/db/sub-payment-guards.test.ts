@@ -115,4 +115,13 @@ describe("«حتى تاريخه» is the voucher's own date (owner, 15 Dec 2026,
     // the voucher of five days ago (70) and the first of this day (30)
     expect(Number(r.paid_before)).toBe(100);
   });
+
+  it("a voucher's entry time is the database's own: a typed created_at is ignored (it orders «paid before» — Munira)", async () => {
+    const r = await as({ userId: fin }, async (q) =>
+      (await q<{ old: boolean }>(
+        "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, created_at) values ($1,$2,$3,10,'cash','2020-01-01') returning created_at < now() - interval '1 day' as old",
+        [org, agreement, await riyadhDay(0)],
+      )).rows[0]);
+    expect(r.old).toBe(false);
+  });
 });

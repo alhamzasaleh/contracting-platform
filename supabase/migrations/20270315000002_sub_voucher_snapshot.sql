@@ -21,6 +21,8 @@ begin
     end if;
     return new;
   end if;
+  -- the entry time is the database's own: it orders «paid before» and the cancellation's correction (Munira)
+  new.created_at := now();
   -- the agreement row is already locked by subcontractor_payments_cap (fires first: names in order)
   perform 1 from public.subcontractor_agreements where id = new.agreement_id for update;
   -- «حتى تاريخه» = the voucher's own date (owner, 15 Dec 2026): work dated up to its day, vouchers
