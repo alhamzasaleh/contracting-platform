@@ -24,6 +24,10 @@ alter table public.subcontractor_payments add column invoice_number text check (
 -- the work done up to the voucher's day carries his VAT («(شامل الضريبة)» on its account box): kept with the
 -- voucher so finance reads it without the work lines' costs.view (Munira, round 4)
 alter table public.subcontractor_payments add column earned_vat boolean not null default false;
+-- the largest part of the voucher his work carrying no VAT ever covered (database only; Abdulaziz on
+-- Munira's round 4): it stays VAT-free when that work is reduced or deleted — paid ahead to us, never a
+-- new advance with VAT. Only grows; worked out from scratch when his registration or the basis is corrected.
+alter table public.subcontractor_payments add column zero_covered numeric(14, 2) not null default 0 check (zero_covered >= 0);
 comment on column public.subcontractor_payments.taxable is 'set by the database: the part of the voucher that carries his VAT';
 comment on column public.subcontractor_payments.vat is 'set by the database: his VAT in this voucher (cumulative; kept once it may be in Qoyod)';
 comment on column public.subcontractor_payments.invoice_number is 'his tax invoice number (optional)';
@@ -38,7 +42,8 @@ alter table public.subcontractor_payments_void add column if not exists invoice_
 -- p_day in date order, each line's own VAT on the part covered; beyond the recorded work (an advance)
 -- rate/(100+rate) only if he was registered on p_day (an advance before his registration stays VAT-free).
 -- ---------------------------------------------------------------------------
-create or replace function private.sub_vat_covered(p_agreement uuid, p_paid numeric, p_day date, out taxable numeric, out vat numeric)
+create or replace function private.sub_vat_covered(p_agreement uuid, p_paid numeric, p_day date, p_kept numeric default 0,
+                                                  out taxable numeric, out vat numeric, out zero numeric)
 language plpgsql
 stable
 security definer
@@ -56,6 +61,7 @@ declare
 begin
   taxable := 0;
   vat := 0;
+  zero := 0;
   select * into g from public.subcontractor_agreements where id = p_agreement;
   for w in
     select x.amount, x.vat from public.subcontractor_work x
@@ -66,10 +72,13 @@ begin
     if v_part > 0 and w.vat > 0 and w.amount > 0 then
       taxable := taxable + v_part;
       vat := vat + w.vat * v_part / w.amount;
+    elsif v_part > 0 then
+      zero := zero + v_part;
     end if;
     v_cum := v_cum + w.amount;
   end loop;
-  v_advance := greatest(0, p_paid - v_cum);
+  -- p_kept: what VAT-free work once covered and no longer does — paid ahead to us, no VAT on it
+  v_advance := greatest(0, p_paid - v_cum - p_kept);
   if v_advance > 0 then
     select x.vat_number, x.vat_since into v_number, v_since from public.subcontractors x where x.id = g.subcontractor_id;
     v_rate := private.sub_vat_rate(g.organization_id);
@@ -82,7 +91,7 @@ begin
   vat := round(vat, 2);
 end;
 $$;
-revoke all on function private.sub_vat_covered(uuid, numeric, date) from public;
+revoke all on function private.sub_vat_covered(uuid, numeric, date, numeric) from public;
 
 create or replace function private.sub_vat_rate(p_org uuid)
 returns numeric
@@ -114,7 +123,8 @@ revoke all on function private.sub_payment_in_qoyod(uuid) from public;
 -- never below 0, never more VAT than its own amount can hold. Rounded once on the running total, so
 -- the vouchers' VAT always adds up to the work's (no stray halala).
 create or replace function private.sub_payment_share(p_agreement uuid, p_paid numeric, p_day date, p_amount numeric,
-                                                    p_before_taxable numeric, p_before_vat numeric, out taxable numeric, out vat numeric)
+                                                    p_before_taxable numeric, p_before_vat numeric, p_kept numeric default 0,
+                                                    out taxable numeric, out vat numeric)
 language plpgsql
 stable
 security definer
@@ -124,13 +134,13 @@ declare
   c record;
   v_rate numeric;
 begin
-  select * into c from private.sub_vat_covered(p_agreement, p_paid, p_day);
+  select * into c from private.sub_vat_covered(p_agreement, p_paid, p_day, p_kept);
   v_rate := private.sub_vat_rate((select g.organization_id from public.subcontractor_agreements g where g.id = p_agreement));
   vat := least(greatest(c.vat - p_before_vat, 0), round(p_amount * v_rate / (100 + v_rate), 2));
   taxable := case when vat > 0 then least(greatest(c.taxable - p_before_taxable, round(vat * (100 + v_rate) / v_rate, 2)), p_amount) else 0 end;
 end;
 $$;
-revoke all on function private.sub_payment_share(uuid, numeric, date, numeric, numeric, numeric) from public;
+revoke all on function private.sub_payment_share(uuid, numeric, date, numeric, numeric, numeric, numeric) from public;
 
 -- Works his vouchers on one agreement out again by date (then entry order — the statement's order:
 -- the oldest is paid first; Munira, round 2). Kept as they stand: only a voucher that may be in Qoyod.
@@ -152,18 +162,27 @@ declare
   v_qoyod boolean;
   r record;
   v_earned boolean;
+  v_reset boolean := p_all or p_strict;
+  v_zero numeric;
+  v_hold numeric;
+  v_kept numeric := 0;
 begin
   -- serialised with payments on the agreement, and with the Qoyod worker claiming their jobs
   perform 1 from public.subcontractor_agreements where id = p_agreement for update;
   perform 1 from public.qoyod_sync_jobs j
   where j.entity_id in (select x.id from public.subcontractor_payments x where x.agreement_id = p_agreement) for update;
   perform set_config('app.sub_vat', 'on', true);
-  for p in select x.id, x.amount, x.paid_on, x.taxable, x.vat, x.earned_vat, x.invoice_number from public.subcontractor_payments x
+  for p in select x.id, x.amount, x.paid_on, x.taxable, x.vat, x.earned_vat, x.zero_covered, x.invoice_number from public.subcontractor_payments x
            where x.agreement_id = p_agreement order by x.paid_on, x.created_at, x.id
   loop
+    -- the part of this voucher his VAT-free work covers now, and the most it ever covered (Abdulaziz)
+    v_zero := greatest(0, (select c.zero from private.sub_vat_covered(p_agreement, v_paid + p.amount, p.paid_on) c)
+                        - (select c.zero from private.sub_vat_covered(p_agreement, v_paid, p.paid_on) c));
+    v_hold := least(p.amount, greatest(case when v_reset then 0 else p.zero_covered end, v_zero));
+    v_kept := v_kept + (v_hold - v_zero);
     v_paid := v_paid + p.amount;
     v_qoyod := not p_all and private.sub_payment_in_qoyod(p.id);
-    select * into r from private.sub_payment_share(p_agreement, v_paid, p.paid_on, p.amount, v_taxable, v_vat);
+    select * into r from private.sub_payment_share(p_agreement, v_paid, p.paid_on, p.amount, v_taxable, v_vat, v_kept);
     if v_qoyod then
       if v_qoyod and p_strict and (r.vat is distinct from p.vat or r.taxable is distinct from p.taxable) then
         raise exception 'vat change in qoyod' using errcode = '55000';
@@ -173,8 +192,9 @@ begin
       continue;
     end if;
     v_earned := exists (select 1 from public.subcontractor_work w where w.agreement_id = p_agreement and w.work_date <= p.paid_on and w.vat > 0);
-    if r.taxable is distinct from p.taxable or r.vat is distinct from p.vat or v_earned is distinct from p.earned_vat then
-      update public.subcontractor_payments set taxable = r.taxable, vat = r.vat, earned_vat = v_earned where id = p.id;
+    if r.taxable is distinct from p.taxable or r.vat is distinct from p.vat or v_earned is distinct from p.earned_vat
+       or v_hold is distinct from p.zero_covered then
+      update public.subcontractor_payments set taxable = r.taxable, vat = r.vat, earned_vat = v_earned, zero_covered = v_hold where id = p.id;
     end if;
     v_taxable := v_taxable + r.taxable;
     v_vat := v_vat + r.vat;
@@ -204,6 +224,7 @@ begin
       new.taxable := old.taxable;
       new.vat := old.vat;
       new.earned_vat := old.earned_vat;
+      new.zero_covered := old.zero_covered;
     end if;
     if coalesce(current_setting('app.sub_invoice', true), '') <> 'on' then
       new.invoice_number := old.invoice_number;
@@ -217,6 +238,7 @@ begin
   new.taxable := s.taxable;
   new.vat := s.vat;
   new.earned_vat := exists (select 1 from public.subcontractor_work w where w.agreement_id = new.agreement_id and w.work_date <= new.paid_on and w.vat > 0);
+  new.zero_covered := 0;  -- set by the recompute right after the insert
   return new;
 end;
 $$;
@@ -232,7 +254,7 @@ as $$
 $$;
 revoke all on function private.sub_invoice_text(text) from public;
 
-create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, invoice_number on public.subcontractor_payments
+create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, zero_covered, invoice_number on public.subcontractor_payments
   for each row execute function private.sub_payment_zvat();
 
 -- existing vouchers, by the same rule (entry order; nothing kept: none carried VAT figures yet)
