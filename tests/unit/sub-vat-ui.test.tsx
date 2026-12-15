@@ -6,30 +6,41 @@ import { render } from "./helpers/render";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 /** His VAT on the staff screens (piece 2a, Dec 2026). */
-const page = (number: string, over: Partial<typeof SAMPLE_SUB_LIST> = {}) => {
+const page = (number: string, over: Partial<typeof SAMPLE_SUB_LIST> = {}, answer = false) => {
   const sub = SAMPLE_SUB_LIST.subs.find((s) => s.number === number)!;
   const data = { ...SAMPLE_SUB_LIST, ...over, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
-  return render(<SubcontractorsView single data={data} />);
+  const noop = async () => ({ ok: true as const });
+  return render(<SubcontractorsView single data={data} actions={answer ? ({ answerVat: noop } as never) : undefined} />);
 };
 
 describe("his VAT on the agreement card", () => {
-  it("an agreement the database marked for review asks whether its price includes VAT", () => {
-    const html = page("SC-2026-002");
+  it("an agreement the database marked asks, on its card, with both answers and their figures (Sara)", () => {
+    const html = page("SC-2026-002", {}, true).replace(/\u2060/g, "");
     expect(html).toContain('data-testid="agreement-vat-review"');
-    expect(html).toContain("راجع: هل السعر شامل الضريبة؟");
-    expect(html).toContain('data-testid="agreement-vat-review-open"');
+    const answer = (id: string) => html.match(new RegExp(`data-testid="${id}"[^>]*>([\\s\\S]*?)</button>`))?.[1].replace(/<[^>]+>/g, "") ?? "";
+    expect(answer("vat-answer-in")).toMatch(/9,000\.00.*شامل ضريبته/);
+    expect(answer("vat-answer-ex")).toMatch(/9,000\.00.*\+.*1,350\.00.*ضريبة/);
   });
-  it("without the right to manage, the question shows without its button", () => {
-    const html = page("SC-2026-002", { canManage: false });
+  it("without the right to manage, the question shows without its answers", () => {
+    const html = page("SC-2026-002", { canManage: false }, true);
     expect(html).toContain('data-testid="agreement-vat-review"');
-    expect(html).not.toContain('data-testid="agreement-vat-review-open"');
+    expect(html).not.toContain('data-testid="vat-answer-in"');
   });
   it("an agreement not marked shows no question", () => {
     expect(page("SC-2026-001")).not.toContain('data-testid="agreement-vat-review"');
   });
-  it("the agreed value counts the VAT left on the price before VAT (work before his registration stays without it)", () => {
-    // 9,000 before VAT, 50 % recorded in November (before 1 Dec: 4,500 without VAT) + 4,500 × 1.15
-    const html = page("SC-2026-002").replace(/⁠/g, "");
-    expect(html).toContain("9,675");
+  it("until answered, the figures stay as they were: 9,000", () => {
+    expect(page("SC-2026-002").replace(/\u2060/g, "")).toContain("9,000.00");
+  });
+  it("a registered per-m² agreement: its value counts the VAT left (2,000 recorded before his registration + 100 m² × 10 × 1.15 = 3,150), «شامل الضريبة» under it, his registration in the head", () => {
+    const html = page("SC-2026-005").replace(/\u2060/g, "");
+    expect(html).toContain("3,150.00");
+    expect(html).toContain('data-testid="stat-note"');
+    expect(html).toMatch(/data-testid="sub-vat-badge"[^>]*>مسجّل ضريبياً من/);
+  });
+  it("a subcontractor without a VAT number: no badge, no note", () => {
+    const html = page("SC-2026-001");
+    expect(html).not.toContain('data-testid="sub-vat-badge"');
+    expect(html).not.toContain('data-testid="stat-note"');
   });
 });

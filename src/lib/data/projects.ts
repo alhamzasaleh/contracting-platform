@@ -1,3 +1,5 @@
+import { agreementTotal } from "@/lib/subcontractors";
+import { agreementVat, loadVatRate } from "@/lib/data/subcontractors";
 import "server-only";
 import { loadQuoteFacts } from "@/lib/data/quote-facts";
 import { autoConfirmStages } from "@/lib/background";
@@ -373,20 +375,25 @@ async function loadFieldSubs(supabase: Awaited<ReturnType<typeof createClient>>,
 }
 
 async function loadProjectSubs(supabase: Awaited<ReturnType<typeof createClient>>, contractId: string) {
-  const { data: ags } = await supabase.from("subcontractor_agreements").select("id, subcontractor_id, scope, basis, rate, quantity_m2").eq("contract_id", contractId);
+  const { data: ags } = await supabase.from("subcontractor_agreements").select("id, subcontractor_id, organization_id, scope, basis, rate, quantity_m2, price_includes_vat").eq("contract_id", contractId);
   const ids = (ags ?? []).map((g) => g.id);
   if (!ids.length) return [];
-  const [{ data: subs }, { data: work }, { data: pays }] = await Promise.all([
-    supabase.from("subcontractors").select("id, number, name").in("id", [...new Set((ags ?? []).map((g) => g.subcontractor_id))]),
-    supabase.from("subcontractor_work").select("agreement_id, amount").in("agreement_id", ids),
+  const [{ data: subs }, { data: work }, { data: pays }, vatRate] = await Promise.all([
+    supabase.from("subcontractors").select("id, number, name, vat_number, vat_since").in("id", [...new Set((ags ?? []).map((g) => g.subcontractor_id))]),
+    supabase.from("subcontractor_work").select("agreement_id, amount, quantity_m2, percent").in("agreement_id", ids),
     supabase.from("subcontractor_payments").select("agreement_id, amount").in("agreement_id", ids),
+    loadVatRate(supabase, ags![0].organization_id),
   ]);
   const r2 = (x: number) => Math.round(x * 100) / 100;
   return (ags ?? []).map((g) => {
     const sub = (subs ?? []).find((x) => x.id === g.subcontractor_id);
     return {
       number: sub?.number ?? "", name: sub?.name ?? "—", scope: g.scope,
-      agreed: r2(g.basis === "lump" ? Number(g.rate) : Number(g.rate) * Number(g.quantity_m2 ?? 0)),
+      // his card's value: recorded work as recorded + what is left at today's VAT
+      agreed: agreementTotal(
+        { basis: g.basis, rate: Number(g.rate), quantity_m2: g.quantity_m2 == null ? null : Number(g.quantity_m2), vat: agreementVat(sub, g, vatRate) },
+        (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ amount: Number(w.amount), quantity_m2: w.quantity_m2 == null ? null : Number(w.quantity_m2), percent: w.percent == null ? null : Number(w.percent) })),
+      ),
       earned: r2((work ?? []).filter((w) => w.agreement_id === g.id).reduce((a, w) => a + Number(w.amount), 0)),
       paid: r2((pays ?? []).filter((x) => x.agreement_id === g.id).reduce((a, x) => a + Number(x.amount), 0)),
     };

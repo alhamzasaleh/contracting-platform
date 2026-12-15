@@ -1,32 +1,53 @@
 import { expect, test } from "@playwright/test";
 
-/* Piece 2a (Saleh, Dec 2026): a priced-with-VAT subcontractor's price is inclusive or before VAT; VAT only after his registration day. */
-test("his agreement asks whether its price includes VAT, and shows the split", async ({ page }) => {
+/* Piece 2a (Saleh, Dec 2026): a registered subcontractor's price includes VAT or not; VAT only after his registration day.
+ * Sara / Munira's review: the question is answered on the card, nothing chosen for him, one value everywhere. */
+test("an older lump sum asks on its card, with both answers; nothing chosen for him in the dialog", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-002");
-  await expect(page.getByTestId("agreement-vat-review")).toContainText("هل السعر شامل الضريبة؟");
-  await page.getByTestId("agreement-vat-review-open").click();
+  const q = page.getByTestId("agreement-vat-review");
+  await expect(q).toContainText("هل يشمل ضريبته؟");
+  await expect(q.getByTestId("vat-answer-in")).toContainText(/9,000\.00/);
+  await expect(q.getByTestId("vat-answer-ex")).toContainText(/1,350\.00/);
+  await page.getByTestId("agreement-edit").first().click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByTestId("agreement-vat")).toBeVisible();
-  // before VAT: 9,000 + 15 % = 10,350
-  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/9,000\.00/);
-  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/1,350\.00/);
+  await expect(dialog.getByTestId("agreement-vat-pick")).toBeVisible();
+  await expect(dialog.getByTestId("agreement-vat").getByRole("radio", { checked: true })).toHaveCount(0);
+  await dialog.getByRole("radio", { name: "قبل الضريبة" }).click();
+  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/10,350\.00/);
   await dialog.getByRole("radio", { name: "شامل الضريبة" }).click();
-  // inclusive: 9,000 = 7,826.09 + 1,173.91
   await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/7,826\.09/);
   await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/1,173\.91/);
 });
 
+test("a registered per-m² agreement he was paid on: its basis is said, not offered; his work shows its VAT", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-005");
+  await expect(page.getByTestId("sub-vat-badge")).toContainText("مسجّل ضريبياً من");
+  await page.getByTestId("agreement-edit").first().click();
+  await expect(page.getByRole("dialog").getByTestId("agreement-vat-locked")).toContainText("السعر قبل الضريبة");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "تسجيل أعمال منفذة" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("المساحة المنفذة").fill("10");
+  await expect(dialog.getByTestId("work-vat-split")).toContainText(/100\.00.*15\.00/);
+  await dialog.getByLabel("التاريخ").fill("2026-12-01");
+  await expect(dialog.getByTestId("work-before-reg")).toBeVisible();
+});
+
 test("a subcontractor without a VAT number is asked nothing about VAT", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
+  await expect(page.getByTestId("sub-vat-badge")).toHaveCount(0);
   await page.getByTestId("agreement-edit").first().click();
   await expect(page.getByRole("dialog").getByTestId("agreement-vat")).toHaveCount(0);
 });
 
-test("his registration date is asked once a VAT number is typed", async ({ page }) => {
+test("his registration date is required once a VAT number is typed, next to it", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
   await page.getByTestId("sub-edit").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByTestId("sub-vat-since")).toHaveCount(0);
   await dialog.getByLabel("الرقم الضريبي").fill("300456789100003");
   await expect(dialog.getByTestId("sub-vat-since")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
+  await dialog.getByTestId("sub-vat-since").fill("2026-12-01");
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
 });

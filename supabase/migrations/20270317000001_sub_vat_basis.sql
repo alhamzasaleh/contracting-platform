@@ -4,23 +4,30 @@
 -- Per-m² work was priced before VAT while every voucher was booked VAT-inclusive, so a
 -- registered subcontractor's balance read 15 % short. Now:
 --   * subcontractors.vat_since — the day his VAT registration took effect (with his number;
---     never in the future; cleared with the number; a date that would change a voucher
---     already recorded is refused).
+--     never in the future; cleared with the number; a date typed over a voucher already
+--     recorded is refused — except the database's own estimate for existing subcontractors
+--     (vat_since_estimated), corrected once from his certificate, and today set by itself when
+--     a number comes without a date).
 --   * subcontractor_agreements.price_includes_vat — whether the agreed price includes his
 --     VAT (answer 1: a quote that shows VAT = inclusive, per m² = before VAT). Fixed once a
 --     voucher exists; an items order's stage agreement (rate already with his VAT) is inclusive.
---     vat_review marks the lump sums of registered subcontractors to confirm (database only;
---     any staff save of the agreement clears it).
+--     vat_review marks the lump sums of registered subcontractors to confirm (database only):
+--     their figures stay as they were (taken as inclusive) until the owner answers, which he may
+--     do once even after a voucher; only his explicit answer (vat_review = false) clears it.
+--     A subcontractor registered later gets the same question on his running lump sums.
 --   * subcontractor_work.base / net / vat — every line keeps the price side (base = what the
 --     agreement priced: m² × rate, share × rate, or the stage payment), before VAT, VAT and the
 --     total (amount, what his balance counts): not registered on the work's date → no VAT;
 --     registered and before VAT → + rate %; registered and inclusive → VAT taken out. Rounded
 --     per line, half away from zero. Rate = pricing_settings.vat_percent (15 by default).
--- Non-destructive: new columns; existing work lines get their split (a registered per-m² /
--- lump subcontractor's lines rise by his VAT — the owner sees the list before production).
+-- Non-destructive: new columns; existing work lines get their split (a registered per-m²
+-- subcontractor's lines rise by his VAT from his estimated date — the owner sees the list before
+-- production; lump sums keep their figures until answered).
+-- The project's cost counts his work before VAT while the company is registered (it recovers it).
 -- =============================================================================
 
 alter table public.subcontractors add column vat_since date;
+alter table public.subcontractors add column vat_since_estimated boolean not null default false;
 alter table public.subcontractors add constraint subcontractors_vat_since_number check (vat_since is null or vat_number is not null);
 alter table public.subcontractor_agreements add column price_includes_vat boolean not null default false;
 alter table public.subcontractor_agreements add column vat_review boolean not null default false;
@@ -29,6 +36,7 @@ alter table public.subcontractor_work add column net numeric(14, 2);
 alter table public.subcontractor_work add column vat numeric(14, 2) not null default 0 check (vat >= 0);
 
 comment on column public.subcontractors.vat_since is 'the day his VAT registration took effect (with his VAT number)';
+comment on column public.subcontractors.vat_since_estimated is 'set by the database: vat_since was estimated for an existing subcontractor, to confirm from his certificate';
 comment on column public.subcontractor_agreements.price_includes_vat is 'the agreed price includes his VAT (fixed once a voucher exists)';
 comment on column public.subcontractor_agreements.vat_review is 'set by the database: confirm whether the price includes VAT';
 comment on column public.subcontractor_work.base is 'the price side: m² × rate, share × rate or the stage payment';
@@ -39,14 +47,14 @@ comment on column public.subcontractor_work.vat is 'his VAT on this line';
 -- Backfill (before the new rules): registered = from his first day with us;
 -- an items order's agreement includes his VAT; lump sums of registered ones to review.
 -- ---------------------------------------------------------------------------
-update public.subcontractors s set vat_since = least(
+update public.subcontractors s set vat_since_estimated = true, vat_since = least(
   (s.created_at at time zone 'Asia/Riyadh')::date,
   coalesce((select min(w.work_date) from public.subcontractor_work w join public.subcontractor_agreements a on a.id = w.agreement_id where a.subcontractor_id = s.id), 'infinity'::date),
   coalesce((select min(p.paid_on) from public.subcontractor_payments p join public.subcontractor_agreements a on a.id = p.agreement_id where a.subcontractor_id = s.id), 'infinity'::date))
 where s.vat_number is not null;
 
 update public.subcontractor_agreements set price_includes_vat = true where schedule = 'stages';
-update public.subcontractor_agreements a set vat_review = true
+update public.subcontractor_agreements a set vat_review = true, price_includes_vat = true
 where a.status = 'active' and a.basis = 'lump' and a.schedule <> 'stages'
   and exists (select 1 from public.subcontractors s where s.id = a.subcontractor_id and s.vat_number is not null);
 
@@ -209,16 +217,32 @@ as $$
 declare
   v_today date := (now() at time zone 'Asia/Riyadh')::date;
   v_from date;
+  v_defaulted boolean := false;
+  v_estimated boolean := tg_op = 'UPDATE' and old.vat_since_estimated;
 begin
+  -- a signed-in user (this trigger runs as its owner: current_user can't tell)
+  if auth.uid() is not null then
+    if new.vat_since_estimated and (tg_op = 'INSERT' or not old.vat_since_estimated) then
+      raise exception 'the estimate flag is set by the database' using errcode = '42501';
+    end if;
+    -- any date a user gives (or keeps while changing it) is his certificate's
+    if tg_op = 'UPDATE' and new.vat_since is distinct from old.vat_since then
+      new.vat_since_estimated := false;
+    end if;
+  end if;
   if new.vat_number is null then
     new.vat_since := null;
+    new.vat_since_estimated := false;
   elsif new.vat_since is null then
     new.vat_since := v_today;
+    v_defaulted := true;
   end if;
   if new.vat_since > v_today then
     raise exception 'future date' using errcode = '22023';
   end if;
-  if tg_op = 'UPDATE' and new.vat_since is distinct from old.vat_since then
+  -- a date typed over a voucher would change what it covered; not the database's own estimate
+  -- (corrected once from his certificate) nor today set by itself (a number read from his quote)
+  if tg_op = 'UPDATE' and new.vat_since is distinct from old.vat_since and not v_estimated and not v_defaulted then
     -- a voucher on or after the earlier of the two days would read another VAT (it may cover work in between)
     v_from := least(coalesce(old.vat_since, 'infinity'::date), coalesce(new.vat_since, 'infinity'::date));
     if exists (select 1 from public.subcontractor_payments p join public.subcontractor_agreements a on a.id = p.agreement_id
@@ -229,7 +253,7 @@ begin
   return new;
 end;
 $$;
-create trigger subcontractors_vat_since before insert or update of vat_number, vat_since on public.subcontractors
+create trigger subcontractors_vat_since before insert or update of vat_number, vat_since, vat_since_estimated on public.subcontractors
   for each row execute function private.sub_vat_since();
 
 create or replace function private.sub_vat_since_reprice()
@@ -239,6 +263,12 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- registered now: his running lump sums keep their figures and are asked about (per m² = before VAT)
+  if old.vat_number is null and new.vat_number is not null then
+    update public.subcontractor_agreements a set price_includes_vat = true, vat_review = true
+    where a.subcontractor_id = new.id and a.status = 'active' and a.basis = 'lump' and a.schedule <> 'stages'
+      and not a.price_includes_vat;
+  end if;
   if new.vat_since is distinct from old.vat_since then
     perform private.sub_reprice(null, new.id);
   end if;
@@ -263,7 +293,7 @@ begin
   end if;
   if tg_table_name = 'subcontractors' then
     if (tg_op = 'INSERT' and (new.iban is not null or new.vat_number is not null or new.vat_since is not null))
-       or (tg_op = 'UPDATE' and (new.iban is distinct from old.iban or new.vat_number is distinct from old.vat_number or new.vat_since is distinct from old.vat_since)) then
+       or (tg_op = 'UPDATE' and (new.iban is distinct from old.iban or new.vat_number is distinct from old.vat_number or new.vat_since is distinct from old.vat_since or new.vat_since_estimated is distinct from old.vat_since_estimated)) then
       raise exception 'payee numbers need costs.view' using errcode = '42501';
     end if;
   elsif tg_op = 'UPDATE' and old.vat_number is not null and new.vat_number is distinct from old.vat_number then
@@ -297,15 +327,15 @@ begin
     if new.vat_review and not old.vat_review then
       raise exception 'the review flag is set by the database' using errcode = '42501';
     end if;
-    -- any staff save of the agreement is the owner's word on its price
-    new.vat_review := false;
-  end if;
-  if tg_op = 'UPDATE' and new.price_includes_vat is distinct from old.price_includes_vat then
-    if old.schedule = 'stages' then
-      raise exception 'the agreement is paid by its schedule' using errcode = '22023';
-    end if;
-    if exists (select 1 from public.subcontractor_payments p where p.agreement_id = new.id) then
-      raise exception 'vat basis locked' using errcode = '22023';
+    -- only the owner's explicit answer (vat_review = false) clears the question, never another save
+    if tg_op = 'UPDATE' and new.price_includes_vat is distinct from old.price_includes_vat then
+      if old.schedule = 'stages' then
+        raise exception 'the agreement is paid by its schedule' using errcode = '22023';
+      end if;
+      -- fixed once he was paid on it, except the one answer to the database's question
+      if not old.vat_review and exists (select 1 from public.subcontractor_payments p where p.agreement_id = new.id) then
+        raise exception 'vat basis locked' using errcode = '22023';
+      end if;
     end if;
   end if;
   return new;
@@ -329,3 +359,32 @@ end;
 $$;
 create trigger subcontractor_agreements_vat_reprice after update of price_includes_vat on public.subcontractor_agreements
   for each row execute function private.agreement_vat_reprice();
+
+-- ---------------------------------------------------------------------------
+-- The project's cost: his work before VAT while the company is VAT-registered on the work's
+-- day (it recovers his VAT — rule 9); the total when it isn't. Otherwise as 20270215000001.
+-- ---------------------------------------------------------------------------
+create or replace function private.project_actuals(p_contract uuid)
+returns table (materials numeric, subcontractors numeric, labour numeric, maintenance numeric, commission numeric)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    coalesce((select sum(m.quantity * m.unit_cost) from public.inventory_movements m where m.contract_id = p_contract), 0)
+    + coalesce((select sum(l.amount * case when not coalesce(p.vat_in_cost, false) or p.subtotal = 0 then 1 else p.total / p.subtotal end)
+                from public.purchases p
+                join public.purchase_lines l on l.purchase_id = p.id and l.kind = 'expense'
+                where p.contract_id = p_contract and p.status = 'recorded'), 0)
+    + coalesce((select sum(e.amount) from public.petty_cash_entries e where e.contract_id = p_contract and e.kind = 'expense'), 0)
+    - private.contract_vat_recovered(p_contract),
+    coalesce((select sum(w.net + case when o.vat_since is not null and (o.vat_since at time zone 'Asia/Riyadh')::date <= w.work_date then 0 else w.vat end)
+              from public.subcontractor_work w
+              join public.subcontractor_agreements g on g.id = w.agreement_id
+              join public.organizations o on o.id = g.organization_id
+              where g.contract_id = p_contract), 0),
+    private.project_labour(p_contract),
+    coalesce((select sum(r.cost) from public.maintenance_requests r where r.contract_id = p_contract and r.covered), 0),
+    coalesce((select sum(k.amount) from public.commission_payments k where k.contract_id = p_contract), 0)
+$$;

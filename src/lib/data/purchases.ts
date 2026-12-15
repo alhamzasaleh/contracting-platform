@@ -1,3 +1,4 @@
+import { subWorkCost, type SubWorkCostRow } from "@/lib/subcontractors";
 import { getTranslations } from "next-intl/server";
 import { projectLabel } from "@/lib/project-label";
 import "server-only";
@@ -440,9 +441,9 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
     only
       ? agreementsP.then(async ({ data }) => {
           const ids = (data ?? []).map((g) => g.id);
-          return ids.length ? supabase.from("subcontractor_work").select("agreement_id, amount").in("agreement_id", ids).limit(20000) : { data: [] as { agreement_id: string; amount: number }[] };
+          return ids.length ? supabase.from("subcontractor_work").select("agreement_id, amount, net, vat, work_date").in("agreement_id", ids).limit(20000) : { data: [] as SubWorkCostRow[] };
         })
-      : supabase.from("subcontractor_work").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
+      : supabase.from("subcontractor_work").select("agreement_id, amount, net, vat, work_date").eq("organization_id", orgId).limit(20000),
     agreementsP,
     pettyQ.limit(20000),
     repairsQ.limit(20000),
@@ -488,7 +489,7 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
     : null;
   const vatRecovered = new Map(((vatRows ?? []) as { contract_id: string; amount: number }[]).map((v) => [v.contract_id, Number(v.amount)]));
   return projectCostRows({
-    contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: subWork ?? [], agreements: subAgreements ?? [],
+    contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: (subWork ?? []).map((w) => ({ agreement_id: w.agreement_id, amount: subWorkCost(w, session.organization.vat_since ?? null) })), agreements: subAgreements ?? [],
     petty: petty ?? [], repairs: repairs ?? [], labour: labourRows ?? null, expenseLines: expenseLines ?? [], estimates, vatRegistered: !!session.organization.vat_number, vatRecovered,
     commissions: rewards ?? [],
   }).map((r) => (revenue ? { ...r, revenue: revenue.get(r.id) ?? null, handedOver: !!handed?.has(r.id) } : r));

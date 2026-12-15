@@ -843,6 +843,7 @@ export type SubcontractorRow = OrgRow & Upd & {
   vat_number: string | null;
   /** the day his VAT registration took effect (with vat_number; never in the future) */
   vat_since?: string | null;
+  vat_since_estimated?: boolean;
   /** the unified number (10 digits) */
   cr_number?: string | null;
   iban: string | null;

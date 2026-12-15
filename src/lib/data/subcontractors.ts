@@ -1,4 +1,4 @@
-import type { AgreementVat } from "@/lib/subcontractors";
+import { agreementTotal, type AgreementVat } from "@/lib/subcontractors";
 import { dueOfWork } from "@/lib/items/subcontractor";
 import "server-only";
 import type { SubDue } from "@/components/subcontractors/sub-dues";
@@ -63,7 +63,7 @@ export type SubAgreementView = {
 };
 export type SubVoid = { id: string; number: string; paid_on: string; amount: number; method: string; reason: string; cancelled_at: string; /** its transfer proof stays reachable */ proof?: boolean };
 export type SubcontractorsData = {
-  subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; /** the day his VAT registration took effect */ vat_since?: string | null; notes: string | null; is_active: boolean }[];
+  subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; /** the day his VAT registration took effect */ vat_since?: string | null; /** estimated by the database for an existing subcontractor: to confirm from his certificate */ vat_since_estimated?: boolean; notes: string | null; is_active: boolean }[];
   /** his page's open link (issued / valid until) — the token is shown only once (purchases.manage) */
   links?: { subcontractor_id: string; created_at: string; expires_at: string }[];
   /** finance.view: opens the payment vouchers */
@@ -93,7 +93,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review").eq("organization_id", orgId).order("created_at", { ascending: false }));
   const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate] = await Promise.all([
-    supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, notes, is_active").eq("organization_id", orgId).order("name"),
+    supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
     supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
@@ -126,7 +126,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       ? rows(supabase.from("qoyod_sync_jobs").select("entity_id, status, first_claimed_at, last_error").eq("organization_id", orgId).eq("entity_type", "subcontractor_payment").limit(20000))
       : Promise.resolve([] as { entity_id: string; status: string; first_claimed_at: string | null; last_error: string | null }[]),
     // his VAT rate (the database's split uses the same; 15 by default)
-    rows(supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId)).then((r) => (r[0] ? n(r[0].vat_percent) : 15)),
+    loadVatRate(supabase, orgId),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -137,7 +137,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     canSeeVouchers: can(session, "finance.view"),
     agreements: (agreements ?? []).map(({ review_addendum_id, review_measurement_id, price_includes_vat, ...g }) => ({
       ...g,
-      vat: { rate: vatRate, inclusive: !!price_includes_vat, since: subOf.get(g.subcontractor_id)?.vat_number ? (subOf.get(g.subcontractor_id)?.vat_since ?? null) : null },
+      vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)) })),
@@ -203,9 +203,12 @@ export type SubStatementDoc = {
 export async function loadSubStatement(session: SessionContext, number: string): Promise<SubStatementDoc> {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const { data: s } = await supabase.from("subcontractors").select("id, number, name, phone, iban, vat_number").eq("organization_id", orgId).eq("number", number).maybeSingle();
+  const { data: s } = await supabase.from("subcontractors").select("id, number, name, phone, iban, vat_number, vat_since").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!s) notFound();
-  const { data: ags } = await supabase.from("subcontractor_agreements").select("id, contract_id, scope, basis, rate, quantity_m2, schedule").eq("subcontractor_id", s.id).order("created_at");
+  const [{ data: ags }, vatRate] = await Promise.all([
+    supabase.from("subcontractor_agreements").select("id, contract_id, scope, basis, rate, quantity_m2, schedule, price_includes_vat").eq("subcontractor_id", s.id).order("created_at"),
+    loadVatRate(supabase, orgId),
+  ]);
   const ids = (ags ?? []).map((g) => g.id);
   const cids = [...new Set((ags ?? []).map((g) => g.contract_id))];
   const [{ data: work }, { data: pays }, { data: cons }, dues, voided] = await Promise.all([
@@ -242,7 +245,11 @@ export async function loadSubStatement(session: SessionContext, number: string):
     statement: subStatement(refs, w, p, voided),
     agreements: (ags ?? []).map((g, i) => ({
       contract: refs[i].contract, client: refs[i].client, scope: g.scope,
-      agreed: Math.round((g.basis === "lump" ? n(g.rate) : n(g.rate) * n(g.quantity_m2)) * 100) / 100,
+      // the same value as his card: recorded work as recorded + what is left at today's VAT
+      agreed: agreementTotal(
+        { basis: g.basis, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2), vat: agreementVat(s, g, vatRate) },
+        w.filter((x) => x.agreement_id === g.id),
+      ),
       earned: Math.round(w.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
       paid: Math.round(p.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
     })),
@@ -284,3 +291,14 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
     agreement: { contract: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), scope: g?.scope ?? "", schedule: g?.schedule },
   };
 }
+
+/** The company's VAT % (pricing settings, 15 by default): his work carries it from his registration day. */
+export const loadVatRate = (supabase: Awaited<ReturnType<typeof createClient>>, orgId: string) =>
+  rows(supabase.from("pricing_settings").select("vat_percent").eq("organization_id", orgId)).then((r) => (r[0] ? n(r[0].vat_percent) : 15));
+
+/** An agreement's VAT for the screen rules (= private.sub_work_split): none before his registration. */
+export const agreementVat = (
+  sub: { vat_number: string | null; vat_since?: string | null } | undefined,
+  g: { price_includes_vat?: boolean | null },
+  rate: number,
+): AgreementVat => ({ rate, inclusive: !!g.price_includes_vat, since: sub?.vat_number ? (sub.vat_since ?? null) : null });

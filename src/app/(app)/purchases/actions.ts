@@ -329,7 +329,7 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
       services: z.array(z.enum(["gypsum", "interior", "exterior"])).max(3),
       vat_number: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") || null : v), z.string().regex(/^3\d{13}3$/, "vatInvalid").nullable()),
       // the day his VAT registration took effect (from his certificate); none = today, the database's default
-      vat_since: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()).optional(),
+      vat_since: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(realDay, "invalid").nullable()).optional(),
       iban: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "").toUpperCase() || null : v), z.string().regex(/^SA\d{22}$/, "ibanInvalid").nullable()),
       notes: optText(1000),
       is_active: z.boolean(),
@@ -362,6 +362,8 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
       auto_progress: z.boolean().optional(),
       /** the agreed price includes his VAT (only meaningful when he is registered) */
       price_includes_vat: z.boolean().optional(),
+      /** the owner answered the database's question on this agreement's price (only ever cleared) */
+      vat_review: z.literal(false).optional(),
     })
     .strict()
     .refine((g) => g.basis === "lump" || g.quantity_m2 != null, { message: "required", path: ["quantity_m2"] })
@@ -371,6 +373,7 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
   const clean = { ...row, quantity_m2: row.basis === "lump" ? null : row.quantity_m2 };
   if (clean.auto_progress === undefined) delete clean.auto_progress;
   if (clean.price_includes_vat === undefined) delete clean.price_includes_vat;
+  if (clean.vat_review === undefined) delete clean.vat_review;
   const { error } = agreementId
     ? await ctx.supabase.from("subcontractor_agreements").update(clean).eq("id", agreementId).eq("organization_id", ctx.orgId)
     : await ctx.supabase.from("subcontractor_agreements").insert({ ...clean, organization_id: ctx.orgId });
@@ -386,6 +389,29 @@ export async function setAgreementStatus(input: unknown): Promise<ActionResult> 
   if (!parsed.success) return { ok: false, error: "invalid" };
   const { error } = await ctx.supabase.from("subcontractor_agreements").update({ status: parsed.data.status }).eq("id", parsed.data.id).eq("organization_id", ctx.orgId);
   if (error) return fail(error, "agreement status");
+  return done();
+}
+
+/** A real calendar day (2026-02-30 isn't one). */
+const realDay = (d: string) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+};
+
+/** The owner answers whether an agreement's price includes his VAT (the card's question): once, even after a voucher. */
+export async function answerAgreementVat(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize();
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ id, price_includes_vat: z.boolean() }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { data, error } = await ctx.supabase
+    .from("subcontractor_agreements")
+    .update({ price_includes_vat: parsed.data.price_includes_vat, vat_review: false })
+    .eq("id", parsed.data.id)
+    .eq("organization_id", ctx.orgId)
+    .select("id");
+  if (error) return fail(error, "agreement vat");
+  if (!data?.length) return { ok: false, error: "noAccess" };
   return done();
 }
 

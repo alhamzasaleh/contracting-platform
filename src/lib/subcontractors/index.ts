@@ -26,6 +26,19 @@ export function splitLine(base: number, vat: AgreementVat | undefined, day: stri
   return { net: b, vat: v, amount: pg2(b + v) };
 }
 
+export type SubWorkCostRow = { agreement_id: string; amount: number | string; net?: number | string | null; vat?: number | string | null; work_date?: string | null };
+
+/**
+ * A work line as the project's cost (rule 9, = private.project_actuals): before VAT while the company was
+ * VAT-registered on the work's day (it recovers his VAT), else the total. Older rows without a split: the total.
+ */
+export function subWorkCost(w: SubWorkCostRow, orgVatSince: string | null): number {
+  if (w.net == null) return Number(w.amount);
+  const since = orgVatSince ? new Date(orgVatSince).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) : null;
+  const recovered = !!since && !!w.work_date && since <= w.work_date;
+  return pg2(Number(w.net) + (recovered ? 0 : Number(w.vat ?? 0)));
+}
+
 const todayRiyadh = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 
 /**
@@ -43,6 +56,16 @@ export function agreementTotal(g: Agreement, work: WorkLine[] = [], today: strin
   return r2(recorded + splitLine(leftShare, g.vat, today).amount);
 }
 
+const share = (g: Agreement & { work?: WorkLine[] }): number | null => {
+  if (!g.work?.length) return null;
+  if (g.basis === "per_m2") {
+    if (!g.quantity_m2 || g.work.some((w) => w.quantity_m2 == null)) return null;
+    return Math.min(100, Math.round((g.work.reduce((a, w) => a + (w.quantity_m2 ?? 0), 0) / g.quantity_m2) * 100));
+  }
+  if (g.work.some((w) => w.percent == null)) return null;
+  return Math.min(100, Math.round(g.work.reduce((a, w) => a + (w.percent ?? 0), 0)));
+};
+
 /** Earned so far vs paid (no retention): what's due now, what's left on the agreement, and warnings. */
 export function subSummary(g: Agreement & { work?: WorkLine[] }, earned: number, paid: number) {
   const total = agreementTotal(g, g.work ?? []);
@@ -54,7 +77,8 @@ export function subSummary(g: Agreement & { work?: WorkLine[] }, earned: number,
     remaining: r2(total - paid),
     overpaid: paid > earned + 0.005, // paid ahead of the work done (warn, don't block)
     overEarned: earned > total + 0.005, // more work recorded than agreed (variation?)
-    progress: total > 0 ? Math.min(100, Math.round((earned / total) * 100)) : 0,
+    // the share of the job done (m² or %), not of the money: his VAT starts part way (Sara, Dec 2026)
+    progress: share(g) ?? (total > 0 ? Math.min(100, Math.round((earned / total) * 100)) : 0),
   };
 }
 

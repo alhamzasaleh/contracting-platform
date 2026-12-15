@@ -40,3 +40,22 @@ describe("the agreement's value (rule 4): recorded work as recorded + the rest a
     expect(agreementTotal({ basis: "lump", rate: 11500, quantity_m2: null }, [], "2026-12-15")).toBe(11500);
   });
 });
+
+describe("a work line as the project's cost (rule 9)", () => {
+  it("before VAT while the company is registered on its day; the total before that; old rows the total", async () => {
+    const { subWorkCost } = await import("@/lib/subcontractors");
+    const line = { agreement_id: "g", amount: 6900, net: 6000, vat: 900, work_date: "2026-12-10" };
+    expect(subWorkCost(line, "2026-10-01T09:00:00Z")).toBe(6000);
+    expect(subWorkCost(line, "2026-12-11T09:00:00Z")).toBe(6900);
+    expect(subWorkCost(line, null)).toBe(6900);
+    expect(subWorkCost({ agreement_id: "g", amount: 500 }, "2026-01-01T00:00:00Z")).toBe(500);
+  });
+});
+
+describe("his progress is the share of the job, not of the money", () => {
+  it("50 % recorded before his registration reads 50 %, not 47 %", async () => {
+    const { subSummary } = await import("@/lib/subcontractors");
+    const g = { basis: "lump" as const, rate: 9000, quantity_m2: null, vat: { rate: 15, inclusive: false, since: "2026-12-01" }, work: [{ quantity_m2: null, percent: 50, amount: 4500 }] };
+    expect(subSummary(g, 4500, 0).progress).toBe(50);
+  });
+});
