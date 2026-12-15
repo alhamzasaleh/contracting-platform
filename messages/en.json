@@ -1122,6 +1122,7 @@
     "subInvoiceSet": "The voucher has reached Qoyod; his invoice number can't change.",
     "subVatInQoyod": "Can't change: a voucher of his already in Qoyod would change its VAT, and correcting vouchers already sent to Qoyod isn't built yet.",
     "subInvoiceVat": "More VAT than this voucher can carry",
+    "subInvoiceDate": "His invoice can't be dated after today",
     "subInvoiceVatMax": "More than the most VAT this voucher's amount can carry ({max})",
     "subInvoiceVatNone": "It can carry no VAT: enter his VAT number and registration date from his certificate first"
   },
@@ -3385,6 +3386,7 @@
     "payVatBeforeReg": "No VAT: before his registration",
     "removeInvoiceSure": "Confirm removing {number}",
     "invoiceVat": "VAT on his invoice",
+    "invoiceDate": "His invoice's date",
     "invoiceVatHint": "Match our estimate ({vat}) with his invoice",
     "invoiceReview": "The VAT of the work this payment covers changed after his invoice",
     "invoiceReviewOpen": "Review the VAT",
@@ -4365,6 +4367,7 @@
     "vatIn": "VAT {rate}%",
     "subVatNumber": "Subcontractor's VAT number",
     "subInvoice": "Subcontractor's tax invoice number",
+    "subInvoiceDate": "Subcontractor's invoice date",
     "amountWithVat": "Amount (VAT included)",
     "vatInPart": "VAT (on part of it)",
     "vatEstimated": "{label} (estimated)",

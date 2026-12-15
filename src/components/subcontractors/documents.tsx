@@ -103,6 +103,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         </Row>
         {withVat && data.sub.vat_number && <Row label={t("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
         {!v.cancelled && v.invoice_number && <Row label={t("subInvoice")}><bdi dir="ltr" className="font-latin">{v.invoice_number}</bdi></Row>}
+        {!v.cancelled && v.invoice_number && v.invoice_date && <Row label={t("subInvoiceDate")}>{fmt.date(v.invoice_date)}</Row>}
         <Row label={t("for")}>
           {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
         </Row>

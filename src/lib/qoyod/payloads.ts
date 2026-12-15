@@ -369,6 +369,12 @@ export function commissionExpenseAccount(s: { commission_account_id?: number | n
  * the voucher's exactly. The net is the one whose own 15 % (rounded as Qoyod does) gives the taxed part
  * back to the halala. A company not VAT-registered books it all as cost, without VAT.
  */
+/** A subcontractor voucher's bill is dated by his tax invoice (Saleh, Dec 2026, Abdulaziz: input VAT
+ * belongs to the invoice's date); without his invoice, by the payment. */
+export function subBillDate(pay: { paid_on: string; invoice_number?: string | null; invoice_date?: string | null }): string {
+  return pay.invoice_number && pay.invoice_date ? pay.invoice_date : pay.paid_on;
+}
+
 export function subcontractorBill(amount: number, taxable: number, companyVatPercent: number) {
   const total = r2(amount);
   const t = r2(Math.min(taxable, total));

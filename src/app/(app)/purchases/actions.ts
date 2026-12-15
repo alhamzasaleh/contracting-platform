@@ -485,13 +485,15 @@ export async function setSubInvoice(input: unknown): Promise<ActionResult> {
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   // null = remove it (written on the wrong voucher — Sara, round 3)
   // vat = the VAT printed on his invoice (Saleh, option «أ»); null keeps what the voucher carries
-  const parsed = z.object({ id, number: z.string().trim().min(1).max(40).nullable(), vat: z.number().min(0).max(100_000_000).nullable().optional() }).strict().safeParse(input);
+  const parsed = z.object({ id, number: z.string().trim().min(1).max(40).nullable(), vat: z.number().min(0).max(100_000_000).nullable().optional(), /** his invoice's own date (null keeps the one kept / the payment day) */ date: day.nullable().optional() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.date && parsed.data.date > riyadhToday()) return { ok: false, error: "subInvoiceDate", fieldErrors: { date: "subInvoiceDate" } };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_sub_invoice_number", { p_payment: parsed.data.id, p_number: parsed.data.number ?? "", p_vat: parsed.data.vat ?? null });
+  const { error } = await supabase.rpc("set_sub_invoice_number", { p_payment: parsed.data.id, p_number: parsed.data.number ?? "", p_vat: parsed.data.vat ?? null, p_date: parsed.data.date ?? null });
   if (error) {
     if ((error.message ?? "").includes("invoice already set")) return { ok: false, error: "subInvoiceSet" };
     if ((error.message ?? "").includes("invalid invoice vat")) return { ok: false, error: "subInvoiceVat", fieldErrors: { vat: "subInvoiceVat" } };
+    if ((error.message ?? "").includes("invalid invoice date")) return { ok: false, error: "subInvoiceDate", fieldErrors: { date: "subInvoiceDate" } };
     if ((error.message ?? "").includes("vat change in qoyod")) return { ok: false, error: "subVatInQoyod" };
     if ((error.message ?? "").includes("invalid invoice number")) return { ok: false, error: "invalid", fieldErrors: { number: "required" } };
     return fail(error, "set sub invoice");
@@ -529,7 +531,7 @@ export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const parsed = z
-    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash", "cheque"]), reference: optText(80), note: optText(500), /** his tax invoice's number (optional — Saleh) */ invoice_number: optText(40).optional(), /** the VAT printed on it (option «أ») */ invoice_vat: z.number().min(0).max(100_000_000).nullable().optional() })
+    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash", "cheque"]), reference: optText(80), note: optText(500), /** his tax invoice's number (optional — Saleh) */ invoice_number: optText(40).optional(), /** the VAT printed on it (option «أ») */ invoice_vat: z.number().min(0).max(100_000_000).nullable().optional(), /** its own date (Saleh, Dec 2026) */ invoice_date: day.nullable().optional() })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
@@ -537,13 +539,15 @@ export async function addSubPayment(input: unknown): Promise<ActionResult> {
   const orgId = session.organization.id;
   // the dialog's own key goes with the payment (unique per organization): «حفظ» again after a lost
   // answer finds the payment already made — one voucher, one Qoyod job, one WhatsApp (Dec 2026)
-  const { key, invoice_vat, ...payment } = parsed.data;
+  const { key, invoice_vat, invoice_date, ...payment } = parsed.data;
+  if (payment.invoice_number && invoice_date && invoice_date > riyadhToday()) return { ok: false, error: "subInvoiceDate", fieldErrors: { invoice_date: "subInvoiceDate" } };
   const supabase = await createClient();
-  const { error } = await supabase.from("subcontractor_payments").insert({ ...payment, invoice_vat: payment.invoice_number ? (invoice_vat ?? null) : null, client_key: key, organization_id: orgId });
+  const { error } = await supabase.from("subcontractor_payments").insert({ ...payment, invoice_vat: payment.invoice_number ? (invoice_vat ?? null) : null, invoice_date: payment.invoice_number ? (invoice_date ?? null) : null, client_key: key, organization_id: orgId });
   if (error) {
     // its voucher was cancelled meanwhile: nothing recorded again
     if ((error.message ?? "").includes("payment cancelled")) return { ok: false, error: "subPayAlreadyCancelled" };
     if ((error.message ?? "").includes("invalid invoice vat")) return { ok: false, error: "subInvoiceVat", fieldErrors: { invoice_vat: "subInvoiceVat" } };
+    if ((error.message ?? "").includes("invalid invoice date")) return { ok: false, error: "subInvoiceDate", fieldErrors: { invoice_date: "subInvoiceDate" } };
     const again = await samePayment(supabase, orgId, key, payment);
     if (again === "same") return done();
     if (again === "changed") return { ok: false, error: "payKeyChanged" };
@@ -564,7 +568,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const parsed = z
-    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), reference: optText(80), invoice_number: optText(40), invoice_vat: z.number().min(0).max(100_000_000).nullable() })
+    .object({ key: id, agreement_id: id, paid_on: day, amount: z.number().positive().max(100_000_000), reference: optText(80), invoice_number: optText(40), invoice_vat: z.number().min(0).max(100_000_000).nullable(), invoice_date: day.nullable() })
     .strict()
     .safeParse({
       key: fd.get("key"),
@@ -574,9 +578,11 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
       reference: (fd.get("reference") as string | null) || null,
       invoice_number: (fd.get("invoice_number") as string | null) || null,
       invoice_vat: fd.get("invoice_vat") ? Number(fd.get("invoice_vat")) : null,
+      invoice_date: (fd.get("invoice_date") as string | null) || null,
     });
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   if (parsed.data.paid_on > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { paid_on: "futureDate" } };
+  if (parsed.data.invoice_number && parsed.data.invoice_date && parsed.data.invoice_date > riyadhToday()) return { ok: false, error: "subInvoiceDate", fieldErrors: { invoice_date: "subInvoiceDate" } };
   const file = await transferFile(fd.get("file"));
   if (!file.ok) return file;
   const orgId = session.organization.id;
@@ -627,6 +633,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
     }
     if (again === "changed") return { ok: false, error: "payKeyChanged" };
     if ((error.message ?? "").includes("invalid invoice vat")) return { ok: false, error: "subInvoiceVat", fieldErrors: { invoice_vat: "subInvoiceVat" } };
+    if ((error.message ?? "").includes("invalid invoice date")) return { ok: false, error: "subInvoiceDate", fieldErrors: { invoice_date: "subInvoiceDate" } };
     return fail(error, "sub payment proof");
   }
   after(runBackground);

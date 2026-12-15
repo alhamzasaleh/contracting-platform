@@ -550,3 +550,41 @@ describe("Qoyod waits only for a voucher that may carry his VAT (Munira, round 1
     }
   });
 });
+
+describe("his invoice's own date (Saleh, Dec 2026 — the Qoyod bill carries it, Abdulaziz)", () => {
+  const dateOf = (id: string) =>
+    as({ userId: fin }, async (q) => (await q<{ invoice_date: string | null }>("select invoice_date::text from public.subcontractor_payments where id = $1", [id])).rows[0].invoice_date);
+  let g = "";
+  it("with his invoice number at payment: the date typed, else the payment day", async () => {
+    const s = await newSub("حالة تاريخ الفاتورة", VAT, await day(-30));
+    g = await newAgreement(s, "lump", 2300, null, true);
+    await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,100,0)", [org, g, await day(-10)]));
+    const a = await as({ userId: fin }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number, invoice_date) values ($1,$2,$3,1150,'transfer','F-31',$4) returning id", [org, g, await day(-8), await day(-12)])).rows[0].id);
+    expect(await dateOf(a)).toBe(await day(-12));
+    const b = await as({ userId: fin }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,$3,575,'transfer','F-32') returning id", [org, g, await day(-7)])).rows[0].id);
+    expect(await dateOf(b)).toBe(await day(-7));
+  });
+  it("no invoice number: no date; a date after today is refused", async () => {
+    const c = await as({ userId: fin }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_date) values ($1,$2,$3,100,'transfer',$4) returning id", [org, g, await day(-6), await day(-6)])).rows[0].id);
+    expect(await dateOf(c)).toBeNull();
+    await expectDenied(as({ userId: fin }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number, invoice_date) values ($1,$2,$3,100,'transfer','F-33',$4)", [org, g, await day(-6), await day(1)])), /invalid invoice date/);
+  });
+  it("added or corrected later with his number; removing the number removes it; users never write it directly", async () => {
+    const c = await as({ userId: fin }, async (q) => (await q<{ id: string }>("select id from public.subcontractor_payments where agreement_id = $1 and invoice_number is null", [g])).rows[0].id);
+    await as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, 'F-34', null, $2)", [c, await day(-3)]));
+    expect(await dateOf(c)).toBe(await day(-3));
+    await as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, 'F-34')", [c]));
+    expect(await dateOf(c)).toBe(await day(-3));
+    await expectDenied(as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, 'F-34', null, $2)", [c, await day(2)])), /invalid invoice date/);
+    await as({ userId: fin }, async (q) => q("update public.subcontractor_payments set invoice_date = $2 where id = $1", [c, await day(-20)]));
+    expect(await dateOf(c)).toBe(await day(-3));
+    await as({ userId: fin }, async (q) => q("select public.set_sub_invoice_number($1, null)", [c]));
+    expect(await dateOf(c)).toBeNull();
+  });
+  it("the cancelled copy keeps it", async () => {
+    const a = await as({ userId: fin }, async (q) => (await q<{ id: string }>("select id from public.subcontractor_payments where agreement_id = $1 and invoice_number = 'F-31'", [g])).rows[0].id);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'مكرر')", [a]));
+    const v = await as({ userId: fin }, async (q) => (await q<{ invoice_date: string | null }>("select invoice_date::text from public.subcontractor_payments_void where id = $1", [a])).rows[0].invoice_date);
+    expect(v).toBe(await day(-12));
+  });
+});

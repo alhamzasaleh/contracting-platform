@@ -59,7 +59,7 @@ export type SubAgreementView = {
   payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean;
     /** his VAT within it (database, piece 2b) and his tax invoice number */ vat?: number; invoice_number?: string | null;
     /** the VAT on his invoice (Saleh, «أ»): the voucher carries it; review = the estimate moved since («راجع فاتورته») */
-    invoice_vat?: number | null; invoice_review?: boolean; invoice_vat_now?: number | null;
+    invoice_vat?: number | null; invoice_review?: boolean; invoice_vat_now?: number | null; /** his invoice's own date */ invoice_date?: string | null;
     /** (owner) it may already be in Qoyod: it can't be cancelled here yet */ inQoyod?: boolean }[];
   /** vouchers the owner cancelled: kept with their number and reason, counted nowhere */
   voids?: SubVoid[];
@@ -99,7 +99,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
-    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
+    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now, invoice_date").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
     projects(supabase, orgId, can(session, "quotes.view")),
     // the addenda an agreement must be reviewed for (chained onto the agreements)
     agreementsP.then(({ data }) => {
@@ -265,7 +265,7 @@ export type SubVoucherDoc = {
     /** his account on that project when it was paid (null on a voucher the database couldn't place) */
     earned_then?: number | null; paid_before?: number | null;
     /** his VAT within the amount (piece 2b), the part carrying it, the company's rate and his tax invoice number */
-    vat?: number; taxable?: number; rate?: number; invoice_number?: string | null;
+    vat?: number; taxable?: number; rate?: number; invoice_number?: string | null; invoice_date?: string | null;
     /** the work done to its day carries VAT: «(شامل الضريبة)» on that line only then (Sara, round 3) */
     earned_vat?: boolean;
     /** the owner cancelled it: printed «ملغى» with the reason, counted nowhere */
@@ -277,7 +277,7 @@ export type SubVoucherDoc = {
 /** One subcontractor payment voucher (SP-) — finance.view (money documents) + RLS. */
 export async function loadSubVoucher(session: SessionContext, number: string): Promise<SubVoucherDoc> {
   const supabase = await createClient();
-  const cols = "number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before, vat, taxable, invoice_number";
+  const cols = "number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before, vat, taxable, invoice_number, invoice_date";
   const [{ data: live }, { data: gone }] = await Promise.all([
     supabase.from("subcontractor_payments").select(`${cols}, earned_vat`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
     supabase.from("subcontractor_payments_void").select(`${cols}, cancelled_at, reason`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
@@ -294,7 +294,7 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   return {
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note,
       earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before), cancelled,
-      vat: n(p.vat ?? 0), taxable: n(p.taxable ?? 0), rate: await loadVatRate(supabase, session.organization.id), invoice_number: p.invoice_number ?? null, earned_vat: !cancelled && !!(live as { earned_vat?: boolean } | null)?.earned_vat },
+      vat: n(p.vat ?? 0), taxable: n(p.taxable ?? 0), rate: await loadVatRate(supabase, session.organization.id), invoice_number: p.invoice_number ?? null, invoice_date: (p as { invoice_date?: string | null }).invoice_date ?? null, earned_vat: !cancelled && !!(live as { earned_vat?: boolean } | null)?.earned_vat },
     sub: { number: s?.number ?? "—", name: s?.name ?? "—", iban: s?.iban ?? null, vat_number: s?.vat_number ?? null },
     agreement: { contract: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), scope: g?.scope ?? "", schedule: g?.schedule },
   };

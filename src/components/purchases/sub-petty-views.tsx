@@ -306,7 +306,7 @@ export type SubActions = {
   /** the owner cancels a voucher with a reason (it stays, marked cancelled) */
   cancelPayment?: (i: { id: string; reason: string }) => Promise<ActionResult>;
   /** his tax invoice number after the voucher, once (finance.manage) */
-  setInvoice?: (i: { id: string; number: string | null; vat?: number | null }) => Promise<ActionResult>;
+  setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>;
   /** his own page (purchases.manage): a new link (shown once) / revoke */
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
 };
@@ -642,7 +642,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
 }
 
 /** A voucher's «⋯»: correct his invoice number (finance, until Qoyod) and cancel it (the owner). */
-function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgreementView["payments"][number]; g: SubAgreementView; others: SubAgreementView["payments"]; cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; setInvoice?: (i: { id: string; number: string | null; vat?: number | null }) => Promise<ActionResult> }) {
+function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgreementView["payments"][number]; g: SubAgreementView; others: SubAgreementView["payments"]; cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult> }) {
   const [edit, setEdit] = React.useState(false);
   if (!cancel && !setInvoice) return null;
   return (
@@ -1119,7 +1119,7 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
 }
 
 /** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — corrected until the voucher reaches Qoyod (Sara). */
-function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatCap`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
+function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatCap`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const [own, setOwn] = React.useState(false);
@@ -1127,6 +1127,10 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
   const open = controlled ? openAt : own;
   const setOpen = (v: boolean) => (controlled ? !v && onClose?.() : setOwn(v));
   const [value, setValue] = React.useState(pay.invoice_number ?? "");
+  // his invoice's own date (Saleh, Dec 2026): the Qoyod bill is dated by it — the payment day until typed
+  const [invDate, setInvDate] = React.useState(pay.invoice_date ?? pay.paid_on);
+  const dateChanged = invDate !== (pay.invoice_date ?? pay.paid_on);
+  const dateFuture = !!invDate && invDate > today();
   // the VAT printed on his invoice (Saleh, «أ»): filled with what the voucher carries, corrected here
   // what our recount gives (the estimate to match against his invoice)
   const estimate = pay.invoice_vat_now ?? pay.vat ?? 0;
@@ -1165,12 +1169,12 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
                 </span>
               </>
             : <>{ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
-          submitLabel={review && !vatChanged && shown === (pay.invoice_number ?? "") ? t("invoiceKeep") : undefined}
+          submitLabel={review && !vatChanged && !dateChanged && shown === (pay.invoice_number ?? "") ? t("invoiceKeep") : undefined}
           noAutoFocus={review}
           pending={pending}
           // saving it again as it is clears «راجع فاتورته» (the accountant looked at it)
-          submitDisabled={!shown || vatEmpty || vatOver || !(num(vat) >= 0) || (shown === (pay.invoice_number ?? "") && !vatChanged && !pay.invoice_review)}
-          onSubmit={() => run(() => save({ id: pay.id, number: shown, vat: num(vat) }), { onSuccess: () => setOpen(false) })}
+          submitDisabled={!shown || vatEmpty || vatOver || !invDate || dateFuture || !(num(vat) >= 0) || (shown === (pay.invoice_number ?? "") && !vatChanged && !dateChanged && !pay.invoice_review)}
+          onSubmit={() => run(() => save({ id: pay.id, number: shown, vat: num(vat), date: invDate }), { onSuccess: () => setOpen(false) })}
         >
           <Field id={`inv-${pay.id}`} label={t("invoiceNumber")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
             <Input value={value} maxLength={40} dir="ltr" onChange={(e) => setValue(e.target.value)} data-testid="add-invoice-input" />
@@ -1178,6 +1182,9 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
           <Field id={`inv-vat-${pay.id}`} label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(Math.min(estimate, cap)) })}
             error={vatEmpty ? t("invoiceVatEmpty", { vat: fmt.money(Math.min(estimate, cap)) }) : vatOver ? (cap > 0 ? te("subInvoiceVatMax", { max: fmt.money(cap) }) : te("subInvoiceVatNone")) : undefined}>
             <NumberInput value={vat} onChange={(e) => setVat(e.target.value)} data-testid="add-invoice-vat" />
+          </Field>
+          <Field id={`inv-date-${pay.id}`} label={t("invoiceDate")} error={dateFuture ? te("subInvoiceDate") : undefined}>
+            <Input type="date" value={invDate} max={today()} onChange={(e) => setInvDate(e.target.value)} data-testid="add-invoice-date" />
           </Field>
           {/* written on the wrong voucher: removed the same way it is corrected (Sara, round 3) */}
           {pay.invoice_number && (
@@ -1213,6 +1220,8 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
   const [invoice, setInvoice] = React.useState("");
   // the VAT printed on his invoice (Saleh, «أ»): null follows the estimate until typed
   const [invVat, setInvVat] = React.useState<string | null>(null);
+  // his invoice's own date (Saleh, Dec 2026): the payment day until typed
+  const [invDate, setInvDate] = React.useState<string | null>(null);
   const [file, setFile] = React.useState<File | null>(null);
   // one key per dialog: sending again after a lost answer is recognised as the same payment
   const [key] = React.useState(() => crypto.randomUUID());
@@ -1244,8 +1253,10 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
   const vatCap = invoiceVatCap(g.vat, date, num(amount));
   const invoiceVatEmpty = !!invoiceNumber && invVat !== null && invVat.trim() === "";
   const invoiceVatOver = invoiceVat != null && !invoiceVatEmpty && invoiceVat > vatCap + 0.005;
+  const invoiceDate = invoiceNumber ? (invDate ?? date) : null;
+  const invoiceDateFuture = !!invoiceDate && invoiceDate > todayNow;
   const send = async () => {
-    if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null, invoice_number: invoiceNumber, invoice_vat: invoiceVat });
+    if (!withProof) return save!({ key, agreement_id: g.id, paid_on: date, amount: num(amount), method, reference: ref || null, note: null, invoice_number: invoiceNumber, invoice_vat: invoiceVat, invoice_date: invoiceDate });
     const body = await proofBody(file!);
     if (!(body instanceof Blob)) return body;
     const fd = new FormData();
@@ -1256,6 +1267,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
     fd.set("reference", ref);
     if (invoiceNumber) fd.set("invoice_number", invoiceNumber);
     if (invoiceNumber && invoiceVat != null) fd.set("invoice_vat", String(invoiceVat));
+    if (invoiceDate) fd.set("invoice_date", invoiceDate);
     fd.set("file", body);
     return saveProof!(fd);
   };
@@ -1266,7 +1278,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
       title={t("addPayment")}
       description={<>{who}<br />{sum.overpaid ? t("listAhead", { amount: fmt.money(sum.paid - sum.earned) }) : t("dueNow", { amount: fmt.money(sum.due) })}</>}
       pending={pending}
-      submitDisabled={!date || future || !(num(amount) > 0) || invoiceVatOver || invoiceVatEmpty}
+      submitDisabled={!date || future || !(num(amount) > 0) || invoiceVatOver || invoiceVatEmpty || (!!invoiceNumber && !invoiceDate) || invoiceDateFuture}
       onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
     >
       <div className="field-row grid gap-4 sm:grid-cols-2">
@@ -1298,10 +1310,15 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
         </Field>
       )}
       {invoiceNumber && (
-        <Field id="py-inv-vat" label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(vatNow) })}
-          error={invoiceVatEmpty ? t("invoiceVatEmpty", { vat: fmt.money(vatNow) }) : invoiceVatOver ? (vatCap > 0 ? te("subInvoiceVatMax", { max: fmt.money(vatCap) }) : te("subInvoiceVatNone")) : undefined}>
-          <NumberInput value={invVat ?? vatNow.toFixed(2)} onChange={(e) => setInvVat(e.target.value)} data-testid="pay-invoice-vat" />
-        </Field>
+        <div className="field-row grid gap-4 sm:grid-cols-2">
+          <Field id="py-inv-vat" label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(vatNow) })}
+            error={invoiceVatEmpty ? t("invoiceVatEmpty", { vat: fmt.money(vatNow) }) : invoiceVatOver ? (vatCap > 0 ? te("subInvoiceVatMax", { max: fmt.money(vatCap) }) : te("subInvoiceVatNone")) : undefined}>
+            <NumberInput value={invVat ?? vatNow.toFixed(2)} onChange={(e) => setInvVat(e.target.value)} data-testid="pay-invoice-vat" />
+          </Field>
+          <Field id="py-inv-date" label={t("invoiceDate")} error={invoiceDateFuture ? te("subInvoiceDate") : undefined}>
+            <Input type="date" value={invoiceDate ?? ""} max={todayNow} onChange={(e) => setInvDate(e.target.value)} data-testid="pay-invoice-date" />
+          </Field>
+        </div>
       )}
       {invoiceDup && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="invoice-twin">

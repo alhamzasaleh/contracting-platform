@@ -36,6 +36,26 @@ test("a payment with VAT and no invoice is flagged and takes his invoice number 
   await dialog.getByTestId("add-invoice-input").fill("F-٤٤٨٠");
   await expect(dialog).toContainText(/ينحفظ: \u2066?F-4480/);
   await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
+  // his invoice's own date (Saleh, Dec 2026): the payment day until typed
+  await expect(dialog.getByTestId("add-invoice-date")).toHaveValue("2026-12-12");
+});
+
+test("paying with his invoice number asks its date too, the payment day until changed (Saleh, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-003");
+  await page.getByRole("button", { name: "تسجيل دفعة" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("pay-amount").fill("1150");
+  await expect(dialog.getByTestId("pay-invoice-date")).toHaveCount(0);
+  await dialog.getByTestId("pay-invoice").fill("F-77");
+  const date = dialog.getByTestId("pay-invoice-date");
+  await expect(date).toBeVisible();
+  const paid = await dialog.locator('input[type="date"]').first().inputValue();
+  await expect(date).toHaveValue(paid);
+});
+
+test("the voucher prints his invoice's date", async ({ page }) => {
+  await page.goto("/dev/preview/print/sub-payments/SP-2026-008");
+  await expect(page.getByText("تاريخ فاتورة المقاول")).toBeVisible();
 });
 
 test("the payment dialog says the VAT in it as the amount is typed, his invoice number right under it", async ({ page }) => {

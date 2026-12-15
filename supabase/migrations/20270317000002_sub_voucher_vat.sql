@@ -12,7 +12,7 @@
 --     its figures (a change that would move them is refused: 'vat change in qoyod' — a reversing entry).
 --   * His own tax invoice decides (Saleh, option «أ», 15 Dec 2026): a voucher with his invoice number
 --     carries invoice_vat = the VAT printed on his invoice (filled with the database's estimate, corrected
---     by finance — public.set_sub_invoice_number(payment, number, vat)), and from then on its vat /
+--     by finance — public.set_sub_invoice_number(payment, number, vat, date)), with his invoice's own date,, and from then on its vat /
 --     taxable follow that figure, never a recount. If his work changes so that the recount differs from
 --     the estimate the invoice was entered on, invoice_review = true («راجع فاتورته») until finance saves
 --     the invoice again. A voucher without his invoice keeps the estimate and is never counted as
@@ -45,11 +45,17 @@ alter table public.subcontractor_payments add constraint subcontractor_payments_
 comment on column public.subcontractor_payments.taxable is 'set by the database: the part of the voucher that carries his VAT';
 comment on column public.subcontractor_payments.vat is 'set by the database: his VAT in this voucher (cumulative; kept once it may be in Qoyod)';
 comment on column public.subcontractor_payments.invoice_number is 'his tax invoice number (optional)';
+-- his invoice's own date (Saleh, Dec 2026, Abdulaziz): the Qoyod bill is dated by it; with his number only
+alter table public.subcontractor_payments add column invoice_date date;
+alter table public.subcontractor_payments add constraint subcontractor_payments_invoice_date_number
+  check (invoice_date is null or invoice_number is not null);
+comment on column public.subcontractor_payments.invoice_date is 'his tax invoice''s date (with its number; else none)';
 
 -- the voided copy keeps them too (a cancelled voucher's print)
 alter table public.subcontractor_payments_void add column if not exists taxable numeric(14, 2) not null default 0;
 alter table public.subcontractor_payments_void add column if not exists vat numeric(14, 2) not null default 0;
 alter table public.subcontractor_payments_void add column if not exists invoice_number text;
+alter table public.subcontractor_payments_void add column if not exists invoice_date date;
 
 -- ---------------------------------------------------------------------------
 -- What his first p_paid riyals on an agreement carry (one rule, Munira's review): his work dated up to
@@ -296,6 +302,7 @@ begin
     if coalesce(current_setting('app.sub_invoice', true), '') <> 'on' then
       new.invoice_number := old.invoice_number;
       new.invoice_vat := old.invoice_vat;
+      new.invoice_date := old.invoice_date;
     end if;
     return new;
   end if;
@@ -303,6 +310,15 @@ begin
   new.invoice_vat_estimate := null;
   new.invoice_vat_now := null;
   new.invoice_review := false;
+  -- his invoice's date: with his number only, the payment day when not typed, never after today
+  if new.invoice_number is null then
+    new.invoice_date := null;
+  else
+    new.invoice_date := coalesce(new.invoice_date, new.paid_on);
+    if new.invoice_date > (now() at time zone 'Asia/Riyadh')::date then
+      raise exception 'invalid invoice date' using errcode = '22023';
+    end if;
+  end if;
   if new.invoice_number is null then
     new.invoice_vat := null;
   elsif new.invoice_vat is not null
@@ -334,7 +350,7 @@ as $$
 $$;
 revoke all on function private.sub_invoice_text(text) from public;
 
-create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, invoice_number, invoice_vat, invoice_vat_estimate, invoice_review, invoice_vat_now on public.subcontractor_payments
+create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, invoice_number, invoice_vat, invoice_date, invoice_vat_estimate, invoice_review, invoice_vat_now on public.subcontractor_payments
   for each row execute function private.sub_payment_zvat();
 
 -- existing vouchers, by the same rule (entry order; nothing kept: none carried VAT figures yet)
@@ -458,7 +474,7 @@ create trigger subcontractor_agreements_zz_voucher_vat after update of price_inc
 -- His tax invoice number after the voucher (Sara / Munira): his invoice usually comes after the transfer.
 -- Finance (finance.manage, the project in reach) writes or corrects it until the voucher may be in Qoyod;
 -- audited with the voucher.
-create or replace function public.set_sub_invoice_number(p_payment uuid, p_number text, p_vat numeric default null)
+create or replace function public.set_sub_invoice_number(p_payment uuid, p_number text, p_vat numeric default null, p_date date default null)
 returns text
 language plpgsql
 security definer
@@ -470,6 +486,7 @@ declare
   v_agreement uuid;
   v_vat numeric;
   v_rate numeric;
+  v_date date;
 begin
   -- the agreement first, then the voucher — the order every other path takes
   select x.agreement_id into v_agreement from public.subcontractor_payments x where x.id = p_payment;
@@ -506,10 +523,15 @@ begin
   if v_vat is distinct from p.vat and v is not null and private.sub_payment_in_qoyod(p.id) then
     raise exception 'vat change in qoyod' using errcode = '55000';
   end if;
+  -- his invoice's date: as typed, else the one kept, else the payment day; never after today
+  v_date := case when v is null then null else coalesce(p_date, p.invoice_date, p.paid_on) end;
+  if v_date > (now() at time zone 'Asia/Riyadh')::date then
+    raise exception 'invalid invoice date' using errcode = '22023';
+  end if;
   perform set_config('app.sub_invoice', 'on', true);
   perform set_config('app.sub_vat', 'on', true);
   update public.subcontractor_payments
-  set invoice_number = v, invoice_vat = v_vat, invoice_vat_estimate = null, invoice_vat_now = null, invoice_review = false
+  set invoice_number = v, invoice_vat = v_vat, invoice_date = v_date, invoice_vat_estimate = null, invoice_vat_now = null, invoice_review = false
   where id = p.id;
   perform set_config('app.sub_invoice', 'off', true);
   perform set_config('app.sub_vat', 'off', true);
@@ -518,8 +540,8 @@ begin
   return v;
 end;
 $$;
-revoke all on function public.set_sub_invoice_number(uuid, text, numeric) from public, anon;
-grant execute on function public.set_sub_invoice_number(uuid, text, numeric) to authenticated;
+revoke all on function public.set_sub_invoice_number(uuid, text, numeric, date) from public, anon;
+grant execute on function public.set_sub_invoice_number(uuid, text, numeric, date) to authenticated;
 
 -- the cancellation keeps them on the voided copy
 do $$
@@ -538,7 +560,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  select p.taxable, p.vat, p.invoice_number into new.taxable, new.vat, new.invoice_number
+  select p.taxable, p.vat, p.invoice_number, p.invoice_date into new.taxable, new.vat, new.invoice_number, new.invoice_date
   from public.subcontractor_payments p where p.id = new.id;
   return new;
 end;
@@ -643,11 +665,11 @@ begin
     'voucher', case when p.id is not null then
         jsonb_build_object('number', p.number, 'paid_on', p.paid_on, 'amount', p.amount, 'method', p.method, 'reference', p.reference, 'note', p.note,
                            'earned_then', p.earned_then, 'paid_before', p.paid_before, 'cancelled', null,
-                           'vat', p.vat, 'taxable', p.taxable, 'rate', private.sub_vat_rate(o.id), 'invoice_number', p.invoice_number,
+                           'vat', p.vat, 'taxable', p.taxable, 'rate', private.sub_vat_rate(o.id), 'invoice_number', p.invoice_number, 'invoice_date', p.invoice_date,
                            'earned_vat', p.earned_vat)
       else
         jsonb_build_object('number', v.number, 'paid_on', v.paid_on, 'amount', v.amount, 'method', v.method, 'reference', v.reference, 'note', v.note,
-                           'earned_then', null, 'paid_before', null, 'vat', v.vat, 'taxable', v.taxable, 'invoice_number', v.invoice_number,
+                           'earned_then', null, 'paid_before', null, 'vat', v.vat, 'taxable', v.taxable, 'invoice_number', v.invoice_number, 'invoice_date', v.invoice_date,
                            'cancelled', jsonb_build_object('on', (v.cancelled_at at time zone 'Asia/Riyadh')::date))
       end,
     'subcontractor', (select jsonb_build_object('number', s.number, 'name', s.name, 'iban', s.iban, 'vat_number', s.vat_number) from public.subcontractors s where s.id = g.subcontractor_id),

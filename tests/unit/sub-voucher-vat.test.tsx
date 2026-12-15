@@ -122,3 +122,16 @@ describe("the voucher's account box (Sara, round 3)", () => {
     expect(whole.match(/data-testid="voucher-account"[\s\S]*?<\/dl>/)?.[0] ?? "").toContain("شامل الضريبة");
   });
 });
+
+describe("his invoice's own date (Saleh, Dec 2026)", () => {
+  it("the Qoyod bill is dated by his invoice; without it, by the payment", async () => {
+    const { subBillDate } = await import("@/lib/qoyod/payloads");
+    expect(subBillDate({ paid_on: "2026-12-05", invoice_number: "F-1", invoice_date: "2026-12-01" })).toBe("2026-12-01");
+    expect(subBillDate({ paid_on: "2026-12-05", invoice_number: "F-1", invoice_date: null })).toBe("2026-12-05");
+    expect(subBillDate({ paid_on: "2026-12-05", invoice_number: null, invoice_date: "2026-12-01" })).toBe("2026-12-05");
+  });
+  it("the voucher prints it under his invoice number", () => {
+    const html = plain(render(<SubVoucherDocument org={ORG} data={{ ...SAMPLE_SUB_VOUCHER_VAT, voucher: { ...SAMPLE_SUB_VOUCHER_VAT.voucher, invoice_date: "2026-12-10" } }} />));
+    expect(html).toContain("تاريخ فاتورة المقاول");
+  });
+});
