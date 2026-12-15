@@ -24,10 +24,59 @@ alter table public.subcontractor_payments add column invoice_number text check (
 -- the work done up to the voucher's day carries his VAT («(شامل الضريبة)» on its account box): kept with the
 -- voucher so finance reads it without the work lines' costs.view (Munira, round 4)
 alter table public.subcontractor_payments add column earned_vat boolean not null default false;
--- the largest part of the voucher his work carrying no VAT ever covered (database only; Abdulaziz on
--- Munira's round 4): it stays VAT-free when that work is reduced or deleted — paid ahead to us, never a
--- new advance with VAT. Only grows; worked out from scratch when his registration or the basis is corrected.
-alter table public.subcontractor_payments add column zero_covered numeric(14, 2) not null default 0 check (zero_covered >= 0);
+-- Paid ahead without VAT (Abdulaziz on Munira's round 4; kept per agreement from the work side — Munira,
+-- round 6): his work carrying no VAT (before his registration) that was already paid for and then reduced
+-- or deleted stays VAT-free — paid ahead to us, never a new advance with VAT. It rises only when such work
+-- is reduced / deleted (by the part already paid), work added uses it first, and it never passes what is
+-- paid beyond the work now. A line moved to another agreement or a corrected date is a correction (an
+-- amount going up uses it; nothing raises it). Never per voucher, so entry order can't move it.
+-- Internal: no user reads or writes it.
+create table private.sub_vat_ahead (
+  agreement_id uuid primary key references public.subcontractor_agreements(id) on delete cascade,
+  amount numeric(14, 2) not null default 0 check (amount >= 0)
+);
+revoke all on private.sub_vat_ahead from public;
+
+-- what is paid beyond his work on the agreement now (all live vouchers, all work)
+create or replace function private.sub_paid_ahead(p_agreement uuid)
+returns numeric
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select greatest(0, coalesce((select sum(x.amount) from public.subcontractor_payments x where x.agreement_id = p_agreement), 0)
+                   - coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = p_agreement), 0));
+$$;
+revoke all on function private.sub_paid_ahead(uuid) from public;
+
+-- p_delta < 0: work added (uses the part kept first); p_delta > 0: VAT-free work already paid for reduced
+create or replace function private.sub_vat_ahead_move(p_agreement uuid, p_delta numeric)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v numeric;
+begin
+  if p_agreement is null or coalesce(p_delta, 0) = 0 then
+    return;
+  end if;
+  -- the agreement first, as every other path on it (then its Qoyod jobs)
+  perform 1 from public.subcontractor_agreements where id = p_agreement for update;
+  select a.amount into v from private.sub_vat_ahead a where a.agreement_id = p_agreement for update;
+  v := coalesce(v, 0);
+  if p_delta < 0 then
+    v := greatest(0, v + p_delta);
+  else
+    v := least(v + p_delta, private.sub_paid_ahead(p_agreement));
+  end if;
+  insert into private.sub_vat_ahead as a (agreement_id, amount) values (p_agreement, v)
+  on conflict (agreement_id) do update set amount = excluded.amount;
+end;
+$$;
+revoke all on function private.sub_vat_ahead_move(uuid, numeric) from public;
 comment on column public.subcontractor_payments.taxable is 'set by the database: the part of the voucher that carries his VAT';
 comment on column public.subcontractor_payments.vat is 'set by the database: his VAT in this voucher (cumulative; kept once it may be in Qoyod)';
 comment on column public.subcontractor_payments.invoice_number is 'his tax invoice number (optional)';
@@ -43,7 +92,6 @@ alter table public.subcontractor_payments_void add column if not exists invoice_
 -- rate/(100+rate) only if he was registered on p_day (an advance before his registration stays VAT-free).
 -- ---------------------------------------------------------------------------
 create or replace function private.sub_vat_covered(p_agreement uuid, p_paid numeric, p_day date, p_kept numeric default 0,
-                                                  p_exclude uuid default null,
                                                   out taxable numeric, out vat numeric, out zero numeric)
 language plpgsql
 stable
@@ -66,7 +114,7 @@ begin
   select * into g from public.subcontractor_agreements where id = p_agreement;
   for w in
     select x.amount, x.vat from public.subcontractor_work x
-    where x.agreement_id = p_agreement and x.work_date <= p_day and x.id is distinct from p_exclude
+    where x.agreement_id = p_agreement and x.work_date <= p_day
     order by x.work_date, x.created_at, x.id
   loop
     v_part := greatest(0, least(v_cum + w.amount, p_paid) - v_cum);
@@ -92,7 +140,7 @@ begin
   vat := round(vat, 2);
 end;
 $$;
-revoke all on function private.sub_vat_covered(uuid, numeric, date, numeric, uuid) from public;
+revoke all on function private.sub_vat_covered(uuid, numeric, date, numeric) from public;
 
 create or replace function private.sub_vat_rate(p_org uuid)
 returns numeric
@@ -147,15 +195,9 @@ revoke all on function private.sub_payment_share(uuid, numeric, date, numeric, n
 -- the oldest is paid first; Munira, round 2). Kept as they stand: only a voucher that may be in Qoyod.
 -- His invoice number freezes nothing (Munira, round 3: the figure kept was ours, not his invoice's, and
 -- freezing it lost VAT next to vouchers dated back).
--- «Once covered by VAT-free work» (zero_covered, Abdulaziz) grows only at two moments (Munira, round 5):
--- p_free = the voucher just recorded (what VAT-free work covers of it then), p_work = a VAT-free line just
--- added (each voucher by what that line itself adds to its cover). Cancellations, corrected dates or
--- amounts and moved lines never grow it. p_reset (his registration date or the basis corrected; the
--- backfill): taken again from what covers each voucher now.
--- p_strict (his registration or the agreement's basis changed): refused when a voucher in Qoyod would
--- change — its reversal there isn't built (the same rule as cancelling it).
-create or replace function private.sub_vat_recompute(p_agreement uuid, p_all boolean default false, p_strict boolean default false, p_free uuid default null,
-                                                    p_work uuid default null, p_reset boolean default null)
+-- What was paid ahead for VAT-free work later reduced (private.sub_vat_ahead, never above what is paid
+-- beyond the work now) comes off the advance before its VAT, the same for every voucher by date.
+create or replace function private.sub_vat_recompute(p_agreement uuid, p_all boolean default false, p_strict boolean default false, p_free uuid default null)
 returns void
 language plpgsql
 security definer
@@ -168,38 +210,18 @@ declare
   v_vat numeric := 0;
   v_qoyod boolean;
   r record;
-  v_reset boolean := coalesce(p_reset, p_all);
-  v_added numeric;
-  v_zero numeric;
-  v_hold numeric;
-  v_kept numeric := 0;
+  v_kept numeric;
 begin
   -- serialised with payments on the agreement, and with the Qoyod worker claiming their jobs
   perform 1 from public.subcontractor_agreements where id = p_agreement for update;
   perform 1 from public.qoyod_sync_jobs j
   where j.entity_id in (select x.id from public.subcontractor_payments x where x.agreement_id = p_agreement) for update;
+  v_kept := least(coalesce((select a.amount from private.sub_vat_ahead a where a.agreement_id = p_agreement), 0),
+                  private.sub_paid_ahead(p_agreement));
   perform set_config('app.sub_vat', 'on', true);
-  for p in select x.id, x.amount, x.paid_on, x.taxable, x.vat, x.zero_covered, x.invoice_number from public.subcontractor_payments x
+  for p in select x.id, x.amount, x.paid_on, x.taxable, x.vat, x.invoice_number from public.subcontractor_payments x
            where x.agreement_id = p_agreement order by x.paid_on, x.created_at, x.id
   loop
-    -- the part of this voucher his VAT-free work covers now, and the most it ever covered (Abdulaziz)
-    v_zero := greatest(0, (select c.zero from private.sub_vat_covered(p_agreement, v_paid + p.amount, p.paid_on) c)
-                        - (select c.zero from private.sub_vat_covered(p_agreement, v_paid, p.paid_on) c));
-    if v_reset then
-      v_hold := v_zero;
-    else
-      v_hold := p.zero_covered;
-      if p.id = p_free then
-        v_hold := greatest(v_hold, v_zero);
-      end if;
-      if p_work is not null then
-        v_added := v_zero - greatest(0, (select c.zero from private.sub_vat_covered(p_agreement, v_paid + p.amount, p.paid_on, 0, p_work) c)
-                                      - (select c.zero from private.sub_vat_covered(p_agreement, v_paid, p.paid_on, 0, p_work) c));
-        v_hold := v_hold + greatest(0, v_added);
-      end if;
-    end if;
-    v_hold := least(p.amount, v_hold);
-    v_kept := v_kept + greatest(0, v_hold - v_zero);
     v_paid := v_paid + p.amount;
     v_qoyod := not p_all and private.sub_payment_in_qoyod(p.id);
     select * into r from private.sub_payment_share(p_agreement, v_paid, p.paid_on, p.amount, v_taxable, v_vat, v_kept);
@@ -212,8 +234,8 @@ begin
       continue;
     end if;
     -- earned_vat is frozen at insert with earned_then (the line it stands next to — Munira, round 5)
-    if r.taxable is distinct from p.taxable or r.vat is distinct from p.vat or v_hold is distinct from p.zero_covered then
-      update public.subcontractor_payments set taxable = r.taxable, vat = r.vat, zero_covered = v_hold where id = p.id;
+    if r.taxable is distinct from p.taxable or r.vat is distinct from p.vat then
+      update public.subcontractor_payments set taxable = r.taxable, vat = r.vat where id = p.id;
     end if;
     v_taxable := v_taxable + r.taxable;
     v_vat := v_vat + r.vat;
@@ -221,7 +243,7 @@ begin
   perform set_config('app.sub_vat', 'off', true);
 end;
 $$;
-revoke all on function private.sub_vat_recompute(uuid, boolean, boolean, uuid, uuid, boolean) from public;
+revoke all on function private.sub_vat_recompute(uuid, boolean, boolean, uuid) from public;
 
 -- After the snapshot (paid_before) — triggers fire in name order. On insert: a new voucher comes last in
 -- entry order, so its share follows the vouchers already there as they stand.
@@ -243,7 +265,6 @@ begin
       new.taxable := old.taxable;
       new.vat := old.vat;
       new.earned_vat := old.earned_vat;
-      new.zero_covered := old.zero_covered;
     end if;
     if coalesce(current_setting('app.sub_invoice', true), '') <> 'on' then
       new.invoice_number := old.invoice_number;
@@ -257,7 +278,6 @@ begin
   new.taxable := s.taxable;
   new.vat := s.vat;
   new.earned_vat := exists (select 1 from public.subcontractor_work w where w.agreement_id = new.agreement_id and w.work_date <= new.paid_on and w.vat > 0);
-  new.zero_covered := 0;  -- set by the recompute right after the insert
   return new;
 end;
 $$;
@@ -273,7 +293,7 @@ as $$
 $$;
 revoke all on function private.sub_invoice_text(text) from public;
 
-create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, zero_covered, invoice_number on public.subcontractor_payments
+create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, invoice_number on public.subcontractor_payments
   for each row execute function private.sub_payment_zvat();
 
 -- existing vouchers, by the same rule (entry order; nothing kept: none carried VAT figures yet)
@@ -317,6 +337,23 @@ as $$
 declare
   a uuid;
 begin
+  -- paid ahead without VAT (Abdulaziz / Munira, round 6): work added uses it first; VAT-free work already
+  -- paid for and reduced / deleted raises it; a move or a line going up is a correction (uses it only)
+  if tg_op = 'INSERT' then
+    perform private.sub_vat_ahead_move(new.agreement_id, -new.amount);
+  elsif tg_op = 'DELETE' then
+    if coalesce(old.vat, 0) = 0 then
+      perform private.sub_vat_ahead_move(old.agreement_id, old.amount);
+    end if;
+  elsif new.agreement_id is distinct from old.agreement_id then
+    perform private.sub_vat_ahead_move(new.agreement_id, -new.amount);
+  elsif new.amount < old.amount then
+    if coalesce(old.vat, 0) = 0 then
+      perform private.sub_vat_ahead_move(new.agreement_id, old.amount - new.amount);
+    end if;
+  elsif new.amount > old.amount then
+    perform private.sub_vat_ahead_move(new.agreement_id, old.amount - new.amount);
+  end if;
   -- a line moved to another agreement: both agreements' vouchers are worked out again (Munira, round 4),
   -- in id order so two moves at once never lock them the other way round
   for a in
@@ -328,9 +365,7 @@ begin
     order by x.id
   loop
     if exists (select 1 from public.subcontractor_payments p where p.agreement_id = a) then
-      -- a VAT-free line just added: the cover it gives each voucher is kept (Abdulaziz / Munira, round 5)
-      perform private.sub_vat_recompute(a, false, false, null,
-        case when tg_op = 'INSERT' and coalesce(new.vat, 0) = 0 then new.id end);
+      perform private.sub_vat_recompute(a);
     end if;
   end loop;
   return null;
@@ -368,10 +403,7 @@ begin
     return null;
   end if;
   for a in select g.id from public.subcontractor_agreements g where g.subcontractor_id = new.id loop
-    -- the kept part is taken again only when the facts change — his registration date, or registered /
-    -- not; a corrected VAT number alone keeps it (Munira, round 5)
-    perform private.sub_vat_recompute(a, false, true, null, null,
-      new.vat_since is distinct from old.vat_since or (new.vat_number is null) <> (old.vat_number is null));
+    perform private.sub_vat_recompute(a, false, true);
   end loop;
   return null;
 end;
@@ -387,7 +419,7 @@ set search_path = ''
 as $$
 begin
   if new.price_includes_vat is distinct from old.price_includes_vat then
-    perform private.sub_vat_recompute(new.id, false, true, null, null, true);
+    perform private.sub_vat_recompute(new.id, false, true);
   end if;
   return null;
 end;
