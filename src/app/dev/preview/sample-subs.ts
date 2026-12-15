@@ -19,13 +19,14 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   // the bank balance typed on the home page is of 25 Nov: a payment dated before it isn't counted in it
   balanceDays: { bank: "2026-11-25", box: null },
   canCancel: true,
+  vatRate: 15,
   canSeeVouchers: true,
   links: [{ subcontractor_id: "s1", created_at: "2026-11-20T10:00:00Z", expires_at: "2027-11-20T10:00:00Z" }],
   projects,
   subs: [
     { id: "s1", number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", phone: "966551112222", services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: true },
-    { id: "s2", number: "SC-2026-002", name: "ورشة الألوان", phone: "966553334444", services: ["exterior"], iban: null, vat_number: null, notes: null, is_active: true },
-    { id: "s3", number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", phone: "966554445555", services: [], iban: null, vat_number: "310123456700003", notes: null, is_active: true },
+    { id: "s2", number: "SC-2026-002", name: "ورشة الألوان", phone: "966553334444", services: ["exterior"], iban: null, vat_number: "300456789100003", vat_since: "2026-12-01", notes: null, is_active: true },
+    { id: "s3", number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", phone: "966554445555", services: [], iban: null, vat_number: "310123456700003", vat_since: "2026-01-01", notes: null, is_active: true },
   ],
   agreements: [
     {
@@ -38,9 +39,12 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       // the same transfer entered twice by mistake: the owner cancelled the second (counted nowhere)
       voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23" }],
     },
-    { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001", work: [{ id: "w3", work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, note: "تلقائي من تقدم المشروع: 50%", auto: true }], payments: [] },
+    { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001",
+      // registered in December, after this work: his work before it carries no VAT; the price's basis waits for the owner
+      vat: { rate: 15, inclusive: false, since: "2026-12-01" }, vat_review: true, work: [{ id: "w3", work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, note: "تلقائي من تقدم المشروع: 50%", auto: true }], payments: [] },
     // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, at the quote's cost 5,550 (company not VAT-registered)
     { id: "g3", subcontractor_id: "s3", contract_id: "k3", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
+      vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
       payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true }],
       dues: STAGE_DUES },
@@ -62,7 +66,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
     { id: "s4", number: "SC-2026-004", name: "مؤسسة البناء السريع", phone: "966556667777", services: ["gypsum"], iban: "SA0380000000608010167519", vat_number: null, notes: null, is_active: false },
     { id: "s5", number: "SC-2026-005", name: "ورشة الدقة للدهانات", phone: "966557778888", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
     { id: "s6", number: "SC-2026-006", name: "مؤسسة الزخرفة الحديثة", phone: "966558889999", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
-    { id: "s7", number: "SC-2026-007", name: "شركة الأمان للأنظمة", phone: "966559990000", services: [], iban: null, vat_number: "310987654300003", notes: null, is_active: true },
+    { id: "s7", number: "SC-2026-007", name: "شركة الأمان للأنظمة", phone: "966559990000", services: [], iban: null, vat_number: "310987654300003", vat_since: "2026-01-01", notes: null, is_active: true },
     { id: "s8", number: "SC-2026-008", name: "مقاول الجبس القديم", phone: null, services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: false },
   ],
   agreements: [
@@ -73,6 +77,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       work: [{ id: "w6", work_date: "2026-12-10", quantity_m2: 200, percent: null, amount: 2000, note: null, auto: false }],
       payments: [{ id: "p3", number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null }] },
     { id: "g7", subcontractor_id: "s7", contract_id: "k3", scope: "إنتركم وبوابة", basis: "lump", rate: 4000, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
+      vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       work: [{ id: "w7", work_date: "2026-12-08", quantity_m2: null, percent: 30, amount: 1200, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }], payments: [],
       dues: [
         { seq: 1, percent: 30, amount: 1200, event: "signing" as const, stage: null, due_at: "2026-12-08T09:00:00Z" },

@@ -45,6 +45,10 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (m.includes("stays on its project")) return { ok: false, error: "projectSpecific" };
   if (m.includes("add up")) return { ok: false, error: "totalsMismatch" };
   if (m.includes("agreement has records")) return { ok: false, error: "agreementHasRecords" };
+  // his VAT (piece 2a): the basis is fixed once paid; a registration day that would change a voucher
+  if (m.includes("vat basis locked")) return { ok: false, error: "subVatLocked" };
+  if (m.includes("vat date has vouchers")) return { ok: false, error: "subVatSinceVouchers" };
+  if (m === "future date") return { ok: false, error: "futureDate" };
   const subPay = subPayError(m);
   if (subPay) return { ok: false, error: subPay };
   if (m.includes("paid by its schedule") || m.includes("set by its schedule")) return { ok: false, error: "agreementScheduled" };
@@ -324,6 +328,8 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
       phone,
       services: z.array(z.enum(["gypsum", "interior", "exterior"])).max(3),
       vat_number: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") || null : v), z.string().regex(/^3\d{13}3$/, "vatInvalid").nullable()),
+      // the day his VAT registration took effect (from his certificate); none = today, the database's default
+      vat_since: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()).optional(),
       iban: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "").toUpperCase() || null : v), z.string().regex(/^SA\d{22}$/, "ibanInvalid").nullable()),
       notes: optText(1000),
       is_active: z.boolean(),
@@ -354,6 +360,8 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
       schedule: z.enum(["weekly", "progress"]),
       status: z.enum(["active", "closed"]),
       auto_progress: z.boolean().optional(),
+      /** the agreed price includes his VAT (only meaningful when he is registered) */
+      price_includes_vat: z.boolean().optional(),
     })
     .strict()
     .refine((g) => g.basis === "lump" || g.quantity_m2 != null, { message: "required", path: ["quantity_m2"] })
@@ -362,6 +370,7 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
   const { id: agreementId, ...row } = parsed.data;
   const clean = { ...row, quantity_m2: row.basis === "lump" ? null : row.quantity_m2 };
   if (clean.auto_progress === undefined) delete clean.auto_progress;
+  if (clean.price_includes_vat === undefined) delete clean.price_includes_vat;
   const { error } = agreementId
     ? await ctx.supabase.from("subcontractor_agreements").update(clean).eq("id", agreementId).eq("organization_id", ctx.orgId)
     : await ctx.supabase.from("subcontractor_agreements").insert({ ...clean, organization_id: ctx.orgId });

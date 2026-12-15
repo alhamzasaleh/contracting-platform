@@ -1114,7 +1114,9 @@
     "subPaySentQoyod": "The voucher was sent to Qoyod and cancelling it there isn't built yet, so it can't be cancelled here for now.",
     "reasonShort": "Write the reason (3 letters at least)",
     "subPayAlreadyCancelled": "The voucher was already cancelled",
-    "payKeyChanged": "This dialog already recorded the voucher with another amount. Close it and check the voucher"
+    "payKeyChanged": "This dialog already recorded the voucher with another amount. Close it and check the voucher",
+    "subVatLocked": "The VAT basis can't change once he was paid on this agreement",
+    "subVatSinceVouchers": "This registration date would change vouchers already issued to him"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3331,7 +3333,18 @@
     "reviewKeep": "No change, approve",
     "subsEarnedShort": "Executed {v}",
     "subsPaidShort": "Paid {v}",
-    "progressLabel": "{n}% of the subcontract value"
+    "progressLabel": "{n}% of the subcontract value",
+    "vatSince": "VAT registration date",
+    "vatSinceHint": "From his certificate. VAT is counted on his work from this day",
+    "vatSinceFuture": "The date can't be after today",
+    "vatBasis": "Agreement price",
+    "vatExclusive": "Before VAT",
+    "vatInclusive": "Including VAT",
+    "vatBasisHint": "He is VAT-registered: {rate}% is added to a price before VAT",
+    "vatBasisLocked": "Can't change once he was paid on this agreement",
+    "vatSplit": "{net} before VAT and {vat} VAT",
+    "vatIncluded": "including VAT",
+    "vatReview": "Check: does the price include VAT?"
   },
   "petty": {
     "newAccount": "New petty cash account",

@@ -3,14 +3,49 @@
  */
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export type Agreement = { basis: "lump" | "per_m2"; rate: number; quantity_m2: number | null };
+/** Postgres round(x, 2): half a halala away from zero (74.925 → 74.93), never float-wise down. */
+const pg2 = (x: number) => Math.sign(x) * Math.round(Number((Math.abs(x) * 100).toFixed(6))) / 100;
 
-/** Agreed total: lump sum, or rate × agreed area. */
-export const agreementTotal = (g: Agreement) => r2(g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0));
+/**
+ * His VAT on an agreement (piece 2a, Dec 2026): the rate (pricing settings), whether the agreed price
+ * includes it, and the day his registration took effect (null = not registered).
+ */
+export type AgreementVat = { rate: number; inclusive: boolean; since: string | null };
+export type Agreement = { basis: "lump" | "per_m2"; rate: number; quantity_m2: number | null; vat?: AgreementVat };
+type WorkLine = { quantity_m2: number | null; percent: number | null; amount: number };
+
+/** One work line's split — the database's `private.sub_work_split`: not registered on its day → no VAT. */
+export function splitLine(base: number, vat: AgreementVat | undefined, day: string) {
+  const b = pg2(base);
+  if (!vat || !vat.since || vat.since > day || vat.rate <= 0) return { net: b, vat: 0, amount: b };
+  if (vat.inclusive) {
+    const net = pg2(b / (1 + vat.rate / 100));
+    return { net, vat: pg2(b - net), amount: b };
+  }
+  const v = pg2((b * vat.rate) / 100);
+  return { net: b, vat: v, amount: pg2(b + v) };
+}
+
+const todayRiyadh = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+
+/**
+ * The agreement's value: the work recorded as recorded + what is left at today's VAT (Abdulaziz's rule 4).
+ * Without work lines, the whole price at today's VAT.
+ */
+export function agreementTotal(g: Agreement, work: WorkLine[] = [], today: string = todayRiyadh()) {
+  const price = g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0);
+  const done = work.reduce((s, w) => s + (g.basis === "per_m2" ? (w.quantity_m2 ?? 0) : (w.percent ?? 0)), 0);
+  const leftShare = g.basis === "per_m2" ? Math.max(0, (g.quantity_m2 ?? 0) - done) * g.rate : (g.rate * Math.max(0, 100 - done)) / 100;
+  const recorded = work.reduce((s, w) => s + w.amount, 0);
+  // no VAT known (older callers): the price as agreed
+  if (!g.vat) return r2(price);
+  if (!work.length) return r2(splitLine(price, g.vat, today).amount);
+  return r2(recorded + splitLine(leftShare, g.vat, today).amount);
+}
 
 /** Earned so far vs paid (no retention): what's due now, what's left on the agreement, and warnings. */
-export function subSummary(g: Agreement, earned: number, paid: number) {
-  const total = agreementTotal(g);
+export function subSummary(g: Agreement & { work?: WorkLine[] }, earned: number, paid: number) {
+  const total = agreementTotal(g, g.work ?? []);
   return {
     total,
     earned: r2(earned),
@@ -24,8 +59,8 @@ export function subSummary(g: Agreement, earned: number, paid: number) {
 }
 
 /** What a work entry earns (the database computes the same; shown before saving). */
-export const workAmount = (g: Agreement, input: { quantity_m2?: number | null; percent?: number | null }) =>
-  r2(g.basis === "per_m2" ? (input.quantity_m2 ?? 0) * g.rate : (g.rate * (input.percent ?? 0)) / 100);
+export const workAmount = (g: Agreement, input: { quantity_m2?: number | null; percent?: number | null }, day: string = todayRiyadh()) =>
+  splitLine(g.basis === "per_m2" ? (input.quantity_m2 ?? 0) * g.rate : (g.rate * (input.percent ?? 0)) / 100, g.vat, day).amount;
 
 /** His account on an agreement once one work entry is deleted: said before deleting (left < 0 = paid ahead). */
 export function afterWorkDeleted(work: { id: string; amount: number }[], paid: number, id: string) {

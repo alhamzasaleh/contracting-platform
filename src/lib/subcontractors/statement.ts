@@ -3,6 +3,8 @@
  * payment (what he received), oldest first, with a running balance = earned − paid (positive = we owe him).
  * Pure — the same rows feed the staff statement, its print / PDF and his own page.
  */
+import { agreementTotal, type Agreement } from "@/lib/subcontractors";
+
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export type StatementAgreement = { id: string; contract: string; client: string; scope: string; /** paid by the order's stages: a work line is a payment falling due */ stages?: boolean };
@@ -61,12 +63,13 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
 }
 
 /** One subcontractor's totals over all his projects (agreed, earned, paid, due now). */
-export function subTotals(agreements: { basis: "lump" | "per_m2"; rate: number; quantity_m2: number | null; work: { amount: number }[]; payments: { amount: number }[] }[]) {
+export function subTotals(agreements: (Agreement & { work: { quantity_m2?: number | null; percent?: number | null; amount: number }[]; payments: { amount: number }[] })[]) {
   let agreed = 0;
   let earned = 0;
   let paid = 0;
   for (const g of agreements) {
-    agreed += g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0);
+    // with his VAT when he is registered (piece 2a): recorded work as recorded, the rest at today's VAT
+    agreed += agreementTotal(g, g.work.map((w) => ({ quantity_m2: w.quantity_m2 ?? null, percent: w.percent ?? null, amount: w.amount })));
     earned += g.work.reduce((a, w) => a + w.amount, 0);
     paid += g.payments.reduce((a, p) => a + p.amount, 0);
   }

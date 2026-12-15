@@ -841,6 +841,8 @@ export type SubcontractorRow = OrgRow & Upd & {
   phone: string | null;
   services: ("gypsum" | "interior" | "exterior")[];
   vat_number: string | null;
+  /** the day his VAT registration took effect (with vat_number; never in the future) */
+  vat_since?: string | null;
   /** the unified number (10 digits) */
   cr_number?: string | null;
   iban: string | null;
@@ -861,8 +863,13 @@ export type SubAgreementRow = OrgRow & Upd & {
   schedule: "weekly" | "progress" | "stages";
   status: "active" | "closed";
   auto_progress: boolean;
+  /** the agreed price includes his VAT (fixed once a voucher exists; stage agreements always) */
+  price_includes_vat?: boolean;
+  /** set by the database: confirm whether the price includes VAT (any staff save clears it) */
+  vat_review?: boolean;
 };
-export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; auto: boolean };
+/** amount = the total his balance counts; base = the price side; net + vat its split (database only) */
+export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; base?: number; net?: number; vat?: number; note: string | null; auto: boolean };
 export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null; /** the bank's transfer proof (transfer-proofs bucket), owner Dec 2026 */ proof_path?: string | null; proof_type?: "image/jpeg" | "image/png" | "application/pdf" | null; /** the payment dialog's own key: one dialog = one payment (Dec 2026) */ client_key?: string | null; /** his account on that project when paid (database only, Dec 2026) */ earned_then?: number | null; paid_before?: number | null };
 /** a voucher the owner cancelled (database only, Dec 2026): kept with its number and reason, counted nowhere */
 export type SubPaymentVoidRow = SubPaymentRow & { cancelled_at: string; cancelled_by: string | null; reason: string };

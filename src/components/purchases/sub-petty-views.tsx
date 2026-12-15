@@ -28,7 +28,7 @@ import { shrinkImage } from "@/lib/client/image";
 import type { PettyCashData, SubAgreementView, SubcontractorsData } from "@/lib/data/subcontractors";
 import type { ServiceKind } from "@/lib/pricing";
 import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
-import { afterWorkDeleted, pettyBalance, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
+import { afterWorkDeleted, pettyBalance, splitLine, subSummary, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { glueAmounts } from "@/lib/format";
@@ -41,6 +41,9 @@ import { settle } from "@/lib/client/action";
 type Act<T = undefined> = (i: Record<string, unknown>) => Promise<ActionResult<T>>;
 const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
 const today = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
+const todayDay = today;
+/** his VAT % when he is registered (agreement dialog): none → his work carries no VAT */
+const subVatRate = (data: SubcontractorsData, subId: string) => (data.subs.find((x) => x.id === subId)?.vat_number ? (data.vatRate ?? 15) : null);
 
 // --- Subcontractors -----------------------------------------------------------------
 
@@ -160,7 +163,7 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
         </Button>
         {canManage && (
           <>
-            <Button variant="secondary" onClick={onEdit}>{t("edit")}</Button>
+            <Button variant="secondary" onClick={onEdit} data-testid="sub-edit">{t("edit")}</Button>
             {s.is_active && <Button variant="secondary" disabled={noProjects} onClick={onAgreement}><Plus /> {t("newAgreement")}</Button>}
           </>
         )}
@@ -426,7 +429,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         {g.schedule === "progress" && g.auto_progress && g.status === "active" && <Badge>{t("autoFollows")}</Badge>}
                         {g.status === "closed" && <Badge tone="neutral">{t("closed")}</Badge>}
                         {data.canManage && g.schedule !== "stages" && (
-                          <Button size="sm" variant="ghost" onClick={() => setEditAgreement(g)}>
+                          <Button size="sm" variant="ghost" onClick={() => setEditAgreement(g)} data-testid="agreement-edit">
                             {t("edit")}
                           </Button>
                         )}
@@ -452,6 +455,18 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         )}
                         {data.canManage && g.schedule !== "stages" && (
                           <Button size="sm" variant="secondary" onClick={() => setEditAgreement(g)} data-testid="agreement-review-open">
+                            {t("reviewAgreement")}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {/* his agreement priced before the VAT question existed: the owner says whether it includes it */}
+                    {g.vat_review && g.status === "active" && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="agreement-vat-review">
+                        <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                        <span className="min-w-0 flex-1">{t("vatReview")}</span>
+                        {data.canManage && (
+                          <Button size="sm" variant="secondary" onClick={() => setEditAgreement(g)} data-testid="agreement-vat-review-open">
                             {t("reviewAgreement")}
                           </Button>
                         )}
@@ -582,12 +597,13 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
           subId={agreementFor}
           projects={data.projects}
           rate={(data.rates ?? []).find((r) => r.subcontractor_id === agreementFor)}
+          vatRate={subVatRate(data, agreementFor)}
           onClose={() => setAgreementFor(null)}
           save={actions?.saveAgreement}
         />
       )}
       {editAgreement && (
-        <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} reviewDoc={reviewDocHref(editAgreement.review, data, base)} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
+        <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} vatRate={subVatRate(data, editAgreement.subcontractor_id)} reviewDoc={reviewDocHref(editAgreement.review, data, base)} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
       {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
@@ -710,6 +726,7 @@ export function SubDialog({ initial, onClose, save }: { initial: Partial<Subcont
   const [phone, setPhone] = React.useState(phoneForInput(initial.phone));
   const [services, setServices] = React.useState<ServiceKind[]>(initial.services ?? []);
   const [vat, setVat] = React.useState(initial.vat_number ?? "");
+  const [vatSince, setVatSince] = React.useState(initial.vat_since ?? "");
   const [iban, setIban] = React.useState(initial.iban ?? "");
   const [notes, setNotes] = React.useState(initial.notes ?? "");
   const [active, setActive] = React.useState(initial.is_active ?? true);
@@ -721,7 +738,7 @@ export function SubDialog({ initial, onClose, save }: { initial: Partial<Subcont
       title={initial.id ? t("edit") : t("newSub")}
       pending={pending}
       onSubmit={() =>
-        run(save && (() => save({ ...(initial.id ? { id: initial.id } : {}), name, phone, services, vat_number: vat, iban, notes, is_active: active })), { onFieldErrors: setErrors, onSuccess: onClose })
+        run(save && (() => save({ ...(initial.id ? { id: initial.id } : {}), name, phone, services, vat_number: vat, vat_since: vat.trim() ? vatSince || null : null, iban, notes, is_active: active })), { onFieldErrors: setErrors, onSuccess: onClose })
       }
     >
       <Field id="sb-name" label={t("name")} error={fieldText(errors.name)}>
@@ -751,6 +768,12 @@ export function SubDialog({ initial, onClose, save }: { initial: Partial<Subcont
           <Input value={iban} onChange={(e) => setIban(e.target.value)} dir="ltr" className="font-latin rtl:text-right" placeholder="SA…" />
         </Field>
       </div>
+      {/* his registration's effective day: VAT is counted only on work after it (Saleh, Dec 2026) */}
+      {vat.trim() && (
+        <Field id="sb-vat-since" label={t("vatSince")} hint={t("vatSinceHint")} error={vatSince > todayDay() ? t("vatSinceFuture") : fieldText(errors.vat_since)}>
+          <Input type="date" value={vatSince} max={todayDay()} onChange={(e) => setVatSince(e.target.value)} data-testid="sub-vat-since" />
+        </Field>
+      )}
       <Field id="sb-notes" label={t("notes")} optional={t("optional")}>
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
       </Field>
@@ -770,8 +793,11 @@ function AgreementDialog({
   onClose,
   save,
   reviewDoc,
+  vatRate,
 }: {
   subId: string;
+  /** his VAT % today: set only when he is registered (null: no VAT on his work) */
+  vatRate?: number | null;
   projects: SubcontractorsData["projects"];
   /** the review's document (null: no permission to open it) */
   reviewDoc?: string | null;
@@ -794,6 +820,10 @@ function AgreementDialog({
   const [schedule, setSchedule] = React.useState<"weekly" | "progress">(initial?.schedule === "weekly" ? "weekly" : "progress");
   const [active, setActive] = React.useState(initial ? initial.status === "active" : true);
   const [auto, setAuto] = React.useState(initial ? initial.auto_progress : true);
+  const [inclusive, setInclusive] = React.useState(initial?.vat?.inclusive ?? false);
+  // fixed once he was paid on it (the database refuses: «vat basis locked»); a stages agreement is priced with VAT
+  const vatLocked = !!initial && (initial.payments.length > 0 || initial.schedule === "stages");
+  const showVat = vatRate != null && vatRate > 0;
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const pickProject = (id: string) => {
     setContract(id);
@@ -804,6 +834,7 @@ function AgreementDialog({
     }
   };
   const total = basis === "lump" ? num(rate) : num(rate) * num(qty);
+  const split = showVat ? splitLine(total, { rate: vatRate!, inclusive, since: "0000-01-01" }, "9999-12-31") : null;
   const submit = () =>
         run(
           save &&
@@ -819,6 +850,7 @@ function AgreementDialog({
                 schedule,
                 status: active ? "active" : "closed",
                 auto_progress: schedule === "progress" ? auto : false,
+                ...(showVat && !vatLocked ? { price_includes_vat: inclusive } : {}),
               })),
           {
           onFieldErrors: setErrors,
@@ -872,6 +904,17 @@ function AgreementDialog({
           </Field>
         )}
       </div>
+      {showVat && (
+        <div className="grid gap-1" data-testid="agreement-vat">
+          <Segmented
+            name={t("vatBasis")}
+            value={inclusive ? "in" : "ex"}
+            onChange={(v) => !vatLocked && setInclusive(v === "in")}
+            options={[{ value: "ex", label: t("vatExclusive") }, { value: "in", label: t("vatInclusive") }]}
+          />
+          <p className="text-[12px] text-muted-foreground">{vatLocked ? t("vatBasisLocked") : t("vatBasisHint", { rate: vatRate! })}</p>
+        </div>
+      )}
       <Segmented name={t("schedule")} value={schedule} onChange={setSchedule} options={[{ value: "weekly", label: t("sched_weekly") }, { value: "progress", label: t("sched_progress") }]} />
       {schedule === "progress" && (
         <label className="flex items-center justify-between gap-3 text-[14px]">
@@ -889,8 +932,13 @@ function AgreementDialog({
         </label>
       )}
       <p className="text-[13px]">
-        {t("agreed")}: <span className="font-latin font-bold tabular-nums">{fmt.money(total)}</span> · {t("noRetention")}
+        {t("agreed")}: <span className="font-latin font-bold tabular-nums">{fmt.money(split ? split.amount : total)}</span> · {t("noRetention")}
       </p>
+      {split && split.vat > 0 && (
+        <p className="text-[12px] text-muted-foreground" data-testid="agreement-vat-split">
+          {t("vatSplit", { net: fmt.money(split.net), vat: fmt.money(split.vat) })}
+        </p>
+      )}
     </FormDialog>
   );
 }
@@ -903,7 +951,8 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
   const [date, setDate] = React.useState(today);
   const [val, setVal] = React.useState("");
   const [note, setNote] = React.useState("");
-  const amount = workAmount(g, g.basis === "per_m2" ? { quantity_m2: num(val) } : { percent: num(val) });
+  const amount = workAmount(g, g.basis === "per_m2" ? { quantity_m2: num(val) } : { percent: num(val) }, date || today);
+  const withVat = !!g.vat?.since && g.vat.since <= (date || today) && g.vat.rate > 0;
   // the database refuses more than what is left on the agreement (0.01 tolerance)
   const left = workRemaining(g, g.work);
   const over = num(val) > left + 0.01;
@@ -930,6 +979,7 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
       </Field>
       <p className="text-[13px]">
         {t("earnsNow")}: <span className="font-latin font-bold tabular-nums">{fmt.money(amount)}</span>
+        {withVat && <span className="text-muted-foreground"> · {t("vatIncluded")}</span>}
       </p>
       <Field id="wk-n" label={t("notes")} optional={t("optional")}>
         <Input value={note} onChange={(e) => setNote(e.target.value)} />
