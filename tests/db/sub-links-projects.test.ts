@@ -23,6 +23,8 @@ describe("subcontractor notification links", () => {
   it("one subcontractor → his page; all of them → the list", async () => {
     expect(await notifyWith("/purchases/subcontractors?s=SC-2026-004", "l1")).toBe("/projects/subcontractors/SC-2026-004");
     expect(await notifyWith("/purchases/subcontractors", "l2")).toBe("/projects/subcontractors");
+    // a section after the number still opens his page
+    expect(await notifyWith("/purchases/subcontractors?s=SC-2026-004#SC-2026-004", "l5")).toBe("/projects/subcontractors/SC-2026-004");
   });
 
   it("other links stay as they were", async () => {

@@ -3314,7 +3314,8 @@
     "listAhead": "دفعات مقدمة {amount}",
     "listSearch": "ابحث بالاسم أو الرقم أو الجوال",
     "listEmptyFilter": "ما فيه مقاولين هنا",
-    "backToList": "كل المقاولين"
+    "backToList": "كل المقاولين",
+    "flag_noneHere": "بدون اتفاقيات في مشاريعك"
   },
   "petty": {
     "newAccount": "عهدة جديدة",

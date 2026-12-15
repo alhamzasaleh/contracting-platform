@@ -3314,7 +3314,8 @@
     "listAhead": "Advance payments {amount}",
     "listSearch": "Search by name, number or mobile",
     "listEmptyFilter": "No subcontractors here",
-    "backToList": "All subcontractors"
+    "backToList": "All subcontractors",
+    "flag_noneHere": "No agreements on your projects"
   },
   "petty": {
     "newAccount": "New petty cash account",

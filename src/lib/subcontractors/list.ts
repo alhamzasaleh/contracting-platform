@@ -5,12 +5,13 @@
  */
 import type { SubcontractorsData } from "@/lib/data/subcontractors";
 import { dueStates } from "@/lib/items/subcontractor";
+import { riyadhDay } from "@/lib/inbox";
 import { foldCity } from "@/lib/saudi-cities";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { subTotals } from "@/lib/subcontractors/statement";
 
 /** review = an addendum / measurement sheet changed his work · due = a stage payment fell due unpaid */
-export type SubListFlag = "review" | "due" | "stopped" | "none" | null;
+export type SubListFlag = "review" | "due" | "stopped" | "none" | "noneHere" | null;
 
 export type SubListRow = {
   id: string;
@@ -34,7 +35,7 @@ export type SubListRow = {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const RANK: Record<string, number> = { review: 0, due: 1 };
 
-export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements">): SubListRow[] {
+export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements" | "allProjects">): SubListRow[] {
   const rows = data.subs.map((s): SubListRow => {
     const own = data.agreements.filter((g) => g.subcontractor_id === s.id);
     const t = subTotals(own);
@@ -44,20 +45,25 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
       if (g.schedule !== "stages" || !g.dues?.length) continue;
       const paid = g.payments.reduce((a, p) => a + p.amount, 0);
       dueStates(g.dues, paid).forEach((st, i) => {
-        const at = g.dues![i].due_at?.slice(0, 10) ?? null;
+        // the Riyadh day it fell due (a due at 01:30 Riyadh is that day, not UTC's day before — Munira)
+        const due = g.dues![i].due_at;
+        const at = due ? riyadhDay(due) : null;
         if (st === "due" && at && (!dueSince || at < dueSince)) dueSince = at;
       });
     }
-    const flag: SubListFlag = !s.is_active ? "stopped" : review ? "review" : dueSince ? "due" : own.length === 0 ? "none" : null;
+    // a member limited to some projects: «no agreements» would be wrong — none in HIS projects
+    const flag: SubListFlag = !s.is_active ? "stopped" : review ? "review" : dueSince ? "due" : own.length === 0 ? (data.allProjects === false ? "noneHere" : "none") : null;
     return {
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
       earned: t.earned, paid: t.paid, balance: t.due, flag, review, dueSince,
     };
   });
+  // stopped and settled go last; a stopped one still owed money stays among the others (Munira)
+  const settledStop = (r: SubListRow) => Number(!r.active && r.balance <= 0.005);
   return rows.sort(
     (a, b) =>
-      Number(!a.active) - Number(!b.active) ||
+      settledStop(a) - settledStop(b) ||
       (RANK[a.flag ?? ""] ?? 9) - (RANK[b.flag ?? ""] ?? 9) ||
       b.balance - a.balance ||
       a.name.localeCompare(b.name, "ar"),
@@ -87,8 +93,9 @@ export function subListFilter(rows: SubListRow[], view: SubListView, q: string) 
   return rows.filter((r) => {
     if (!subListMatches(r, q)) return false;
     if (view === "stopped") return !r.active;
-    if (!r.active) return false;
+    // what we still owe a stopped subcontractor is never hidden
     if (view === "owed") return r.balance > 0.005;
+    if (!r.active) return r.balance > 0.005 && view === "all";
     if (view === "review") return r.flag === "review" || r.flag === "due";
     return true;
   });

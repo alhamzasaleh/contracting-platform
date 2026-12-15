@@ -190,10 +190,11 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
 }
 
 /** «المشاريع / الخريطة / الصيانة»: one place for projects (owner, Dec 2026). */
-export function ProjectsTabs({ base = "", maintenance = true, projects = true, subs = false }: {
+export function ProjectsTabs({ base = "", maintenance = true, projects = true, map = projects, subs = false }: {
   base?: string; maintenance?: boolean;
-  /** the list and the map need projects.view */
+  /** the list opens with projects.view or quotes.view; the map with projects.view */
   projects?: boolean;
+  map?: boolean;
   /** «مقاولو الباطن» (purchases.view + costs.view — piece 3, Dec 2026: they work on the projects) */
   subs?: boolean;
 }) {
@@ -202,7 +203,8 @@ export function ProjectsTabs({ base = "", maintenance = true, projects = true, s
     <SectionTabs
       basePath={base}
       tabs={[
-        ...(projects ? [{ href: "/projects", label: tf("list_projects"), exact: true }, { href: "/projects/map", label: tf("list_map") }] : []),
+        ...(projects ? [{ href: "/projects", label: tf("list_projects"), exact: true }] : []),
+        ...(map ? [{ href: "/projects/map", label: tf("list_map") }] : []),
         ...(maintenance ? [{ href: "/maintenance", label: tf("list_maintenance") }] : []),
         ...(subs ? [{ href: "/projects/subcontractors", label: tf("list_subs") }] : []),
       ]}

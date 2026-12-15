@@ -45,4 +45,29 @@ describe("the subcontractors list", () => {
     expect(subListFilter(rows, "all", "2026-003").map((r) => r.number)).toEqual(["SC-2026-003"]);
     expect(subListFilter(rows, "all", "٠٥٥١١١٢٢٢٢").map((r) => r.number)).toEqual(["SC-2026-001"]);
   });
+
+  it("a stopped subcontractor still owed money stays in «الكل» and «له رصيد», flagged stopped (Munira)", () => {
+    const data = { ...SAMPLE_SUBS, subs: SAMPLE_SUBS.subs.map((s) => (s.number === "SC-2026-001" ? { ...s, is_active: false } : s)) };
+    const all = subListRows(data);
+    const r = all.find((x) => x.number === "SC-2026-001")!;
+    expect(r.flag).toBe("stopped");
+    expect(subListFilter(all, "all", "").map((x) => x.number)).toContain("SC-2026-001");
+    expect(subListFilter(all, "owed", "").map((x) => x.number)).toEqual(["SC-2026-002", "SC-2026-001"]);
+    expect(subListFilter(all, "stopped", "").map((x) => x.number)).toEqual(["SC-2026-001"]);
+    // what we owe him is still in the header
+    expect(subListTotals(all).owed).toBe(6900);
+  });
+
+  it("«دفعة مستحقة من …» is the Riyadh day: due at 01:30 Riyadh on 15 Dec reads 15 Dec (Munira)", () => {
+    const g3 = SAMPLE_SUBS.agreements.find((g) => g.schedule === "stages")!;
+    const dues = [{ ...g3.dues![0], due_at: "2026-12-14T22:30:00+00:00" }, ...g3.dues!.slice(1)];
+    const data = { ...SAMPLE_SUBS, agreements: SAMPLE_SUBS.agreements.map((g) => (g.id === g3.id ? { ...g, dues, payments: [] } : g)) };
+    expect(subListRows(data).find((r) => r.number === "SC-2026-003")!.dueSince).toBe("2026-12-15");
+  });
+
+  it("a member limited to some projects reads «no agreements on your projects», never «no agreements» (Munira)", () => {
+    const data = { ...SAMPLE_SUBS, allProjects: false, agreements: SAMPLE_SUBS.agreements.filter((g) => g.subcontractor_id !== "s2") };
+    expect(subListRows(data).find((r) => r.number === "SC-2026-002")!.flag).toBe("noneHere");
+  });
 });
+

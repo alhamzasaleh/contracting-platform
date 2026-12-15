@@ -19,7 +19,7 @@ export default async function SubcontractorsListPage() {
   return (
     <div className="min-w-0">
       <PageHeader title={t("listTitle")} description={t("listSub")} />
-      <ProjectsTabs projects={can(session, "projects.view")} maintenance={can(session, "projects.view")} subs />
+      <ProjectsTabs projects={can(session, "projects.view") || can(session, "quotes.view")} map={can(session, "projects.view")} maintenance={can(session, "projects.view")} subs />
       <SubList data={await loadSubcontractors(session)} actions={{ saveSub: saveSubcontractor }} />
     </div>
   );

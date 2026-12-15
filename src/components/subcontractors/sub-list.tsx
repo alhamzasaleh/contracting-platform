@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { SubDialog, type SubActions } from "@/components/purchases/sub-petty-views";
 import type { SubcontractorsData } from "@/lib/data/subcontractors";
 import { subListFilter, subListRows, subListTotals, type SubListView } from "@/lib/subcontractors/list";
-import { cn } from "@/lib/utils";
+import { cn, ltr } from "@/lib/utils";
 
 /**
  * «مقاولو الباطن» under «المشاريع» (owner, Dec 2026 — piece 3, Abdulaziz's sheet): one short line per
@@ -92,7 +92,7 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
                 {r.flag && (
                   <Badge tone={r.flag === "review" ? "warning" : r.flag === "due" ? "danger" : "neutral"} data-testid="sub-flag">
                     {r.flag === "review"
-                      ? t("flag_review", { number: r.review ?? "" })
+                      ? t("flag_review", { number: ltr(r.review ?? "") })
                       : r.flag === "due"
                         ? t("flag_due", { date: fmt.date(r.dueSince!) })
                         : t(`flag_${r.flag}`)}
