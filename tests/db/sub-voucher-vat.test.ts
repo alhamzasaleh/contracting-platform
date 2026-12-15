@@ -262,17 +262,19 @@ describe("Munira, round 2", () => {
 
 describe("Munira, round 4", () => {
   it("a work line moved to another agreement works out both agreements' vouchers", async () => {
-    const s = await newSub("نقل سطر", VAT, await day(-30));
+    const s = await newSub("نقل سطر", null, null);
     const a = await newAgreement(s, "per_m2", 10, 300);
     const b = await newAgreement(s, "per_m2", 10, 300);
-    await work(a, 100, await day(-10));
-    await pay(a, 1150, await day(-5));
-    const flag = () => as({ userId: fin }, async (q) => (await q<{ earned_vat: boolean }>("select earned_vat from public.subcontractor_payments where agreement_id = $1", [a])).rows[0].earned_vat);
-    expect(await flag()).toBe(true);
+    await work(b, 100, await day(-10));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    await pay(a, 1000, await day(-5));
+    expect(await vatOf(a)).toEqual([130.43]);
+    // put on A by mistake: A's voucher now covers it (VAT-free)…
+    await as({ userId: owner }, async (q) => q("update public.subcontractor_work set agreement_id = $2 where agreement_id = $1", [b, a]));
+    expect(await vatOf(a)).toEqual([0]);
+    // …and moved back: A is worked out again, a true advance once more
     await as({ userId: owner }, async (q) => q("update public.subcontractor_work set agreement_id = $2 where agreement_id = $1", [a, b]));
-    // the old agreement's voucher is worked out again: no work left under it, a true advance (150)
-    expect(await flag()).toBe(false);
-    expect(await vatOf(a)).toEqual([150]);
+    expect(await vatOf(a)).toEqual([130.43]);
   });
   it("each voucher keeps whether the work to its day carries his VAT, readable with the voucher itself", async () => {
     const s = await newSub("شامل الضريبة", null, null);
@@ -364,6 +366,53 @@ describe("work reduced after a voucher for work before his registration (Abdulaz
     expect(await taxOf(g)).toEqual([[0, 0]]);
     await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-20)]));
     await setWork(g, 100);
-    expect((await taxOf(g))[0][0]).toBeGreaterThan(0);
+    expect(await taxOf(g)).toEqual([[187.83, 1440]]);
+  });
+});
+
+/** Munira, round 5: «once covered» grows only when a voucher is recorded or VAT-free work is added. */
+describe("Munira, round 5", () => {
+  const taxOf = (g: string) =>
+    as({ userId: fin }, async (q) => (await q<{ vat: string }>("select vat from public.subcontractor_payments where agreement_id = $1 order by paid_on, created_at", [g])).rows.map((r) => Number(r.vat)));
+  const beforeReg = async (name: string, m2: number) => {
+    const s = await newSub(name, null, null);
+    const g = await newAgreement(s, "per_m2", 12, 300);
+    await work(g, m2, await day(-14));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    return { s, g };
+  };
+  it("1. cancelling a voucher and recording it again keeps the true advance after it at 150", async () => {
+    const { g } = await beforeReg("إلغاء وإعادة", 120);
+    const a = await payId(g, 1440, await day(-5));
+    await pay(g, 1150, await day(-3));
+    expect(await taxOf(g)).toEqual([0, 150]);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'تصحيح المبلغ')", [a]));
+    await pay(g, 1440, await day(-5));
+    expect(await taxOf(g)).toEqual([0, 150]);
+  });
+  it("2. correcting only his VAT number keeps the part kept: 0, not 31.30", async () => {
+    const { s, g } = await beforeReg("تصحيح الرقم", 120);
+    await pay(g, 1440, await day(-2));
+    await as({ userId: owner }, (q) => q("update public.subcontractor_work set quantity_m2 = 100 where agreement_id = $1", [g]));
+    expect(await taxOf(g)).toEqual([0]);
+    await as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '300000000000013' where id = $1", [s]));
+    expect(await taxOf(g)).toEqual([0]);
+  });
+  it("3. a work date typed before his registration and corrected back: 300 again", async () => {
+    const s = await newSub("تاريخ بالغلط", VAT, await day(-30));
+    const g = await newAgreement(s, "per_m2", 10, 300);
+    await work(g, 100, await day(-10));
+    await pay(g, 2300, await day(-5));
+    expect(await taxOf(g)).toEqual([300]);
+    await as({ userId: owner }, async (q) => q("update public.subcontractor_work set work_date = $2 where agreement_id = $1", [g, await day(-40)]));
+    await as({ userId: owner }, async (q) => q("update public.subcontractor_work set work_date = $2 where agreement_id = $1", [g, await day(-10)]));
+    expect(await taxOf(g)).toEqual([300]);
+  });
+  it("4. «(شامل الضريبة)» is frozen with the work total it stands next to", async () => {
+    const { g } = await beforeReg("ثابت مع المنفذ", 120);
+    await pay(g, 1440, await day(-2));
+    await work(g, 10, await day(-4));
+    const r = await as({ userId: fin }, async (q) => (await q<{ earned_vat: boolean; earned_then: string }>("select earned_vat, earned_then from public.subcontractor_payments where agreement_id = $1", [g])).rows[0]);
+    expect(r).toEqual({ earned_vat: false, earned_then: "1440.00" });
   });
 });
