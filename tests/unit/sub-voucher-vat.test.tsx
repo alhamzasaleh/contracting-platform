@@ -64,6 +64,16 @@ describe("the payment line on his card", () => {
     expect(html).toContain("بدون فاتورة ضريبية");
     expect(html).toContain('data-testid="add-invoice"');
   });
+  it("work changed after his invoice was entered: «راجع فاتورته» with the way to review it (Saleh, «أ»)", () => {
+    const sub = SAMPLE_SUB_LIST.subs.find((x) => x.number === "SC-2026-003")!;
+    const html = plain(render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) }} actions={{ setInvoice: async () => ({ ok: true as const }) } as never} />));
+    expect(html).toContain('data-testid="pay-invoice-review"');
+    expect(html).toContain("راجع فاتورته");
+    expect(html).toContain("مراجعة الفاتورة");
+  });
+  it("no review flag where nothing changed", () => {
+    expect(page("SC-2026-005")).not.toContain('data-testid="pay-invoice-review"');
+  });
   it("a payment carrying no VAT says nothing", () => {
     expect(page("SC-2026-001")).not.toContain('data-testid="pay-vat"');
   });

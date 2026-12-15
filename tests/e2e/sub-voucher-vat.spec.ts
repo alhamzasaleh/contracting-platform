@@ -104,3 +104,31 @@ test("a registered subcontractor's payment covering his work before registration
   // and no tax invoice asked for a payment without VAT (Sara, round 4)
   await expect(dialog.getByTestId("pay-invoice")).toHaveCount(0);
 });
+
+test("his invoice's VAT: filled with the estimate once his number is typed, corrected by hand, capped (Saleh, «أ»)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-003");
+  await page.getByRole("button", { name: "تسجيل دفعة" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("pay-amount").fill("1150");
+  await expect(dialog.getByTestId("pay-invoice-vat")).toHaveCount(0);
+  await dialog.getByTestId("pay-invoice").fill("F-5001");
+  const vat = dialog.getByTestId("pay-invoice-vat");
+  await expect(vat).toBeVisible();
+  await expect(vat).not.toHaveValue("");
+  // more than 1150 can hold at 15 % (150.00): refused before sending
+  await vat.fill("150.01");
+  await expect(dialog).toContainText("أكثر من الضريبة اللي يحملها مبلغ السند");
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeDisabled();
+  await vat.fill("120");
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
+});
+
+test("work changed after his invoice: «راجع فاتورته», saving it as it is clears it", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-003");
+  const flag = page.getByTestId("pay-invoice-review");
+  await expect(flag).toContainText("راجع فاتورته");
+  await flag.getByTestId("add-invoice").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("add-invoice-vat")).toHaveValue(/361\.96/);
+  await expect(dialog.getByRole("button", { name: "حفظ" })).toBeEnabled();
+});

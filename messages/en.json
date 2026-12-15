@@ -1120,7 +1120,8 @@
     "vatAnswered": "This agreement's VAT question was already answered",
     "vatChoiceNeeded": "Choose whether the agreement's price includes his VAT",
     "subInvoiceSet": "The voucher has reached Qoyod; his invoice number can't change.",
-    "subVatInQoyod": "Can't change: a voucher of his already in Qoyod would change its VAT, and correcting vouchers already sent to Qoyod isn't built yet."
+    "subVatInQoyod": "Can't change: a voucher of his already in Qoyod would change its VAT, and correcting vouchers already sent to Qoyod isn't built yet.",
+    "subInvoiceVat": "More VAT than the voucher's amount can hold"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3380,7 +3381,11 @@
     "editInvoice": "Edit his invoice number",
     "removeInvoice": "Remove the number",
     "payVatBeforeReg": "No VAT: before his registration",
-    "removeInvoiceSure": "Confirm removing {number}"
+    "removeInvoiceSure": "Confirm removing {number}",
+    "invoiceVat": "VAT on his invoice",
+    "invoiceVatHint": "As printed on his invoice",
+    "invoiceReview": "Check his invoice: the work behind this payment changed after it was recorded",
+    "invoiceReviewOpen": "Review the invoice"
   },
   "petty": {
     "newAccount": "New petty cash account",
