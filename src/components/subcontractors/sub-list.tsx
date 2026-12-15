@@ -31,15 +31,17 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
   const views = (["all", "owed", "review", "stopped"] as const).filter((v) => v === "all" || count(v) > 0);
   const shown = subListFilter(rows, view, q);
   return (
-    <div className="grid gap-4 [&>*]:min-w-0">
+    // data-editor: the floating assistant steps aside up to 1150 px — it covered the first row's amount (Sara)
+    <div className="grid gap-4 [&>*]:min-w-0" data-editor>
       <section className="@container grid gap-1 rounded-3xl bg-basalt p-5 text-gypsum" data-testid="sub-list-totals">
         <p className="text-[13px] opacity-80">{t("listOwed")}</p>
         <p className="font-latin text-[max(22px,min(8cqi,32px))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(totals.owed)}</p>
-        <p className="text-[12px] opacity-80">{t("listEarnedPaid", { earned: fmt.money(totals.earned), paid: fmt.money(totals.paid) })}</p>
+        {/* only what adds up (Sara, Dec 2026): what we owe, and apart what they hold of ours in advance */}
+        {totals.ahead > 0.005 && <p className="text-[12px] opacity-80" data-testid="sub-list-ahead">{t("listAheadAll", { amount: fmt.money(totals.ahead) })}</p>}
       </section>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {views.length > 1 ? (
-          <div role="radiogroup" aria-label={t("listTitle")} className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+          <div role="radiogroup" aria-label={t("listTitle")} className="flex flex-wrap gap-2">
             {views.map((v) => (
               <button
                 key={v}
@@ -80,7 +82,7 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
             <li key={r.id}>
               <Link
                 href={`${base}/projects/subcontractors/${r.number}`}
-                className={cn("@container flex flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl border border-border bg-surface px-5 py-4 transition-colors hover:border-primary/40", !r.active && "opacity-70")}
+                className="@container flex flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl border border-border bg-surface px-5 py-4 transition-colors hover:border-primary/40"
                 data-testid="sub-row"
               >
                 <span className="grid min-w-0 flex-1 basis-[12rem] gap-0.5">
@@ -100,6 +102,11 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
                           : t(`flag_${r.flag}`)}
                   </Badge>
                 )}
+                {/* money comes first, but a review behind it is never hidden (Sara) */}
+                {r.review && r.flag !== "review" && r.active && (
+                  <Badge tone="warning" data-testid="sub-flag-review">{t("flag_alsoReview", { number: ltr(r.review) })}</Badge>
+                )}
+                {!r.active && r.flag !== "stopped" && <Badge tone="neutral">{t("flag_stopped")}</Badge>}
                 <span className="ms-auto flex items-center gap-2 text-end">
                   <span className="grid">
                     {r.balance < -0.005 ? (

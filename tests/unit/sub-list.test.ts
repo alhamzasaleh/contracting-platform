@@ -20,9 +20,11 @@ describe("the subcontractors list", () => {
   });
 
   it("the header sums only what we owe (an advance to one never lowers what another is owed)", () => {
-    expect(subListTotals(rows)).toEqual({ owed: 6900, earned: 11475, paid: 4575 });
+    expect(subListTotals(rows)).toEqual({ owed: 6900, ahead: 0, earned: 11475, paid: 4575 });
     const ahead = rows.map((r) => (r.number === "SC-2026-003" ? { ...r, paid: r.paid + 2220, balance: -2220 } : r));
     expect(subListTotals(ahead).owed).toBe(6900);
+    // what he holds of ours is said apart, never netted (Sara: the header has to add up)
+    expect(subListTotals(ahead).ahead).toBe(2220);
   });
 
   it("a stopped subcontractor goes last and shows only under «موقوفون»; one without agreements says so", () => {
@@ -73,8 +75,8 @@ describe("the subcontractors list", () => {
     expect(subListRows(data).find((r) => r.number === "SC-2026-002")!.flag).toBe("noneHere");
   });
 
-  it("weekly (7 days) / by-progress (14 days) owing him with no payment since read «late» — money before a review (Sara)", () => {
-    // SC-2026-001: weekly, last paid 22 Nov · SC-2026-002: by progress, work of 10 Nov, never paid
+  it("weekly (7 days) / by-progress (14 days): his oldest unpaid work reads «late» — money before a review (Sara)", () => {
+    // SC-2026-001: weekly, the payment covers the work of 21 Nov, the work of 22 Nov waits · SC-2026-002: by progress, work of 10 Nov, never paid
     const on28 = rowsOn(SAMPLE_SUBS, "2026-11-28");
     expect(on28.find((r) => r.number === "SC-2026-001")!.flag).toBe(null);
     const on29 = rowsOn(SAMPLE_SUBS, "2026-11-29");
@@ -93,13 +95,51 @@ describe("the subcontractors list", () => {
       ["SC-2026-007", "due"],
       ["SC-2026-002", "late"],
       ["SC-2026-001", "late"],
-      ["SC-2026-004", "stopped"],
+      // stopped, and still owed for work of 28 Nov: the money shows, not «موقوف» (Munira)
+      ["SC-2026-004", "late"],
       ["SC-2026-006", "none"],
       ["SC-2026-003", null],
       ["SC-2026-005", null],
       ["SC-2026-008", "stopped"],
     ]);
     expect(rows.find((r) => r.number === "SC-2026-005")!.balance).toBe(-1000);
+    expect(subListFilter(rows, "review", "").map((r) => r.number)).toEqual(["SC-2026-007", "SC-2026-002", "SC-2026-001", "SC-2026-004"]);
     expect(subListTotals(rows).owed).toBe(4500 + 2400 + 1200 + 1200);
+  });
+
+  describe("«late» counts his oldest work the payments haven't covered, only while he is owed (Munira's scenarios)", () => {
+    type Ag = (typeof SAMPLE_SUBS.agreements)[number];
+    const sub = (id: string, active = true) => ({ id, number: `SC-2026-0${id}`, name: id, phone: null, services: [], iban: null, vat_number: null, notes: null, is_active: active });
+    const ag = (id: string, schedule: Ag["schedule"], work: [string, number][], pays: [string, number][], extra: Partial<Ag> = {}): Ag => ({
+      id, subcontractor_id: "90", contract_id: "k0", scope: "", basis: "lump", rate: 0, quantity_m2: null, schedule, status: "active", auto_progress: false,
+      work: work.map(([d, a], i) => ({ id: `${id}w${i}`, work_date: d, quantity_m2: null, percent: null, amount: a, note: null, auto: false })),
+      payments: pays.map(([d, a], i) => ({ id: `${id}p${i}`, number: "SP-2026-099", paid_on: d, amount: a, method: "cash", reference: null })),
+      ...extra,
+    });
+    const one = (agreements: Ag[], active = true) => rowsOn({ subs: [sub("90", active)], agreements, allProjects: true }, "2026-12-15")[0];
+
+    it("new work after an old payment in full is one day old, never late", () => {
+      expect(one([ag("g", "weekly", [["2026-12-01", 1000], ["2026-12-14", 500]], [["2026-12-03", 1000]])]).flag).toBe(null);
+    });
+    it("old work with a token payment yesterday is still late (44 days)", () => {
+      expect(one([ag("g", "progress", [["2026-11-01", 9000]], [["2026-12-14", 100]])])).toMatchObject({ flag: "late", lateDays: 44 });
+    });
+    it("paid yesterday on one agreement, owed since 25 Nov on another: 20 days", () => {
+      expect(one([ag("a", "weekly", [["2026-12-13", 500]], [["2026-12-14", 500]]), ag("b", "weekly", [["2026-11-25", 1000]], [])])).toMatchObject({ flag: "late", lateDays: 20 });
+    });
+    it("paid ahead overall is never late, nor under «يحتاج إجراء»", () => {
+      const r = one([ag("a", "weekly", [["2026-11-01", 1000]], [["2026-11-02", 6000]]), ag("b", "weekly", [["2026-11-20", 1000]], [])]);
+      expect(r).toMatchObject({ flag: null, balance: -4000 });
+      expect(subListFilter([r], "review", "")).toEqual([]);
+    });
+    it("a closed agreement still owing him counts", () => {
+      expect(one([ag("g", "weekly", [["2026-10-01", 1000]], [], { status: "closed" })])).toMatchObject({ flag: "late", lateDays: 75 });
+    });
+    it("a stopped subcontractor with a stage payment due shows the money and is under «يحتاج إجراء»", () => {
+      const r = one([ag("g", "stages", [["2026-12-01", 1000]], [], { dues: [{ seq: 1, percent: 100, amount: 1000, event: "signing", stage: null, due_at: "2026-12-01T10:00:00Z" }] })], false);
+      expect(r).toMatchObject({ flag: "due", dueSince: "2026-12-01", active: false });
+      expect(subListFilter([r], "review", "")).toHaveLength(1);
+      expect(subListFilter([r], "all", "")).toHaveLength(1);
+    });
   });
 });

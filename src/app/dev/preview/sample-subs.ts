@@ -67,7 +67,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
   ],
   agreements: [
     ...SAMPLE_SUBS.agreements,
-    { id: "g4", subcontractor_id: "s4", contract_id: "k0", scope: "تركيب قواطع الدور الأول", basis: "lump", rate: 3000, quantity_m2: null, schedule: "weekly", status: "active", auto_progress: false,
+    { id: "g4", subcontractor_id: "s4", contract_id: "k0", scope: "تركيب قواطع الدور الأول", basis: "lump", rate: 3000, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
       work: [{ id: "w5", work_date: "2026-11-28", quantity_m2: null, percent: 40, amount: 1200, note: null, auto: false }], payments: [] },
     { id: "g5", subcontractor_id: "s5", contract_id: "k2", scope: "دهان داخلي للمجلس", basis: "per_m2", rate: 10, quantity_m2: 300, schedule: "weekly", status: "active", auto_progress: false,
       work: [{ id: "w6", work_date: "2026-12-10", quantity_m2: 200, percent: null, amount: 2000, note: null, auto: false }],

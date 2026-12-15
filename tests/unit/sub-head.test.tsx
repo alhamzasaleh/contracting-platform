@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from "vitest";
+import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
+import { SAMPLE_SUB_LIST } from "@/app/dev/preview/sample-subs";
+import { render } from "./helpers/render";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+
+/** His page under «المشاريع» (piece 3, Sara / Munira, Dec 2026). */
+const page = (number: string, over: Partial<typeof SAMPLE_SUB_LIST> = {}) => {
+  const sub = SAMPLE_SUB_LIST.subs.find((s) => s.number === number)!;
+  const data = { ...SAMPLE_SUB_LIST, ...over, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
+  return render(<SubcontractorsView single data={data} />);
+};
+const next = (html: string) => html.match(/data-testid="sub-next"[^>]*>([\s\S]*?)<\/button>/)?.[1] ?? null;
+
+describe("his page", () => {
+  it("one clay button: review an agreement flagged by an addendum before anything else", () => {
+    expect(next(page("SC-2026-002"))).toContain("راجع الاتفاقية");
+  });
+  it("else pay what he is owed; nothing owed, no clay button", () => {
+    expect(next(page("SC-2026-001"))).toContain("تسجيل دفعة");
+    expect(next(page("SC-2026-005"))).toBe(null);
+  });
+  it("the addendum's document is linked only with its page's permission (quotes.view)", () => {
+    expect(page("SC-2026-002", { projectLinks: { contracts: true, projects: true } })).toContain('data-testid="agreement-review-doc"');
+    const without = page("SC-2026-002", { projectLinks: { contracts: false, projects: true } });
+    expect(without).toContain('data-testid="agreement-review"');
+    expect(without).not.toContain('data-testid="agreement-review-doc"');
+  });
+  it("a stopped subcontractor: «موقوف» in the head, no new agreement nor new work; payment and statement stay", () => {
+    const html = page("SC-2026-004");
+    expect(html).toContain('data-testid="sub-head-stopped"');
+    expect(html).not.toContain("اتفاقية على مشروع");
+    expect(html).not.toContain("تسجيل أعمال منفذة");
+    expect(html).toContain("كشف الحساب");
+    // still owed for work of 28 Nov, said in the head as on the list
+    expect(html).toMatch(/data-testid="sub-head-late"[^>]*>مستحق له من 17 يوماً/);
+  });
+  it("paid ahead reads «لنا عنده», in another colour than what we owe him", () => {
+    const html = page("SC-2026-005");
+    expect(html).toContain("لنا عنده (دفعات مقدمة)");
+    expect(html).toMatch(/data-testid="sub-head-amount"[^>]*class="[^"]*text-sand|class="[^"]*text-sand[^"]*"[^>]*data-testid="sub-head-amount"/);
+    expect(page("SC-2026-001")).not.toContain("text-sand");
+  });
+});

@@ -7,13 +7,15 @@ test("the short list: money due first, then late, each opens his page", async ({
   // the header sums what we owe: 4,500 + 2,400 + 1,200 (stopped, still owed) + 1,200 (a stage payment due);
   // the cancelled SP-2026-003 counts nowhere and the advance to «ورشة الدقة» lowers no one
   await expect(page.getByTestId("sub-list-totals")).toContainText(/9,300\.00/);
+  // what they hold of ours is said apart, so the header adds up (Sara)
+  await expect(page.getByTestId("sub-list-ahead")).toContainText(/1,000\.00/);
   const rows = page.getByTestId("sub-row");
   // the settled stopped one is only under «موقوفون»
   await expect(rows).toHaveCount(7);
   await expect(rows.nth(0)).toContainText("شركة الأمان للأنظمة");
   await expect(rows.nth(0).getByTestId("sub-flag")).toContainText(/مستحقة منذ/);
   await expect(rows.nth(1)).toContainText("ورشة الألوان");
-  await expect(rows.nth(1).getByTestId("sub-flag")).toContainText(/آخر دفعة قبل 35 يوماً/);
+  await expect(rows.nth(1).getByTestId("sub-flag")).toContainText(/مستحق له من 35 يوماً/);
   await expect(rows.nth(2)).toContainText("مؤسسة الإتقان للجبس");
   await expect(rows.nth(2)).toContainText(/2,400\.00/);
   await expect(page.getByText(/دفعات مقدمة/).first()).toBeVisible();
@@ -22,9 +24,9 @@ test("the short list: money due first, then late, each opens his page", async ({
   await page.getByTestId("sub-search").fill("الدقة");
   await expect(rows).toHaveCount(1);
   await page.getByTestId("sub-search").fill("");
-  // «يحتاج إجراء»: the one due, the late ones (one of them also to review)
+  // «يحتاج إجراء»: the one due, the late ones (one of them also to review, one stopped)
   await page.getByTestId("sub-view-review").click();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   await page.getByTestId("sub-view-all").click();
   await rows.nth(2).click();
   await expect(page).toHaveURL(/\/dev\/preview\/projects\/subcontractors\/SC-2026-001$/);
@@ -47,7 +49,11 @@ test("old links go to the new pages; purchases no longer has the tab", async ({ 
 test("a subcontractor to review: the clay button opens his agreement, its document is linked", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-002");
   await expect(page.getByTestId("sub-next")).toHaveText(/راجع الاتفاقية/);
-  await expect(page.getByTestId("agreement-review")).toContainText("AD-2026-001");
+  // the number is glued (word joiners) so it never breaks across lines on a phone
+  await expect(page.getByTestId("agreement-review")).toContainText(/AD\u2060?-\u2060?2026\u2060?-\u2060?001/);
   await page.getByTestId("sub-next").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  // the dialog says what is reviewed and closes the review without a change
+  await expect(page.getByTestId("agreement-review-dialog")).toContainText("AD-2026-001");
+  await expect(page.getByTestId("agreement-review-keep")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("combobox").first()).toBeDisabled();
 });

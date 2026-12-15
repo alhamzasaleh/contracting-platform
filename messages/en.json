@@ -3321,8 +3321,18 @@
     "ibanNone": "No IBAN, add it",
     "movesAll": "All movements ({n})",
     "accountTitleSeenShort": "on the projects you see",
-    "flag_late": "{n, plural, one {Last paid # day ago} other {Last paid # days ago}}",
-    "listNothing": "Nothing owed"
+    "flag_late": "{n, plural, one {Owed for # day} other {Owed for # days}}",
+    "listNothing": "Nothing owed",
+    "listAheadAll": "Paid ahead to them: {amount}",
+    "flag_alsoReview": "Review {number} too",
+    "headAhead": "He holds ours (paid ahead)",
+    "headStopped": "Stopped",
+    "reviewDialogAddendum": "Addendum {number} changed the project's work. Review the quantity and price here; if nothing changes, keep the agreement as it is.",
+    "reviewDialogSheet": "Measurement sheet {number} changed the project's m². Review the quantity and price here; if nothing changes, keep the agreement as it is.",
+    "reviewKeep": "No change, approve",
+    "subsEarnedShort": "Executed {v}",
+    "subsPaidShort": "Paid {v}",
+    "progressLabel": "{n}% of the subcontract value"
   },
   "petty": {
     "newAccount": "New petty cash account",

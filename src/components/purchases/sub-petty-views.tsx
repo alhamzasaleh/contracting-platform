@@ -2,6 +2,8 @@
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { formatIban } from "@/lib/validation/iban";
+import { displayPhone } from "@/lib/phone-display";
+import { subListRows } from "@/lib/subcontractors/list";
 import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
@@ -60,12 +62,19 @@ function SubAccount({ own, all }: { own: SubAgreementView[]; all: boolean }) {
   );
 }
 
+/** the document an agreement's review points at, only with its page's permission: a sheet projects.view, an addendum quotes.view (Munira) */
+function reviewDocHref(review: string | null | undefined, data: SubcontractorsData, base: string) {
+  if (!review) return null;
+  const sheet = review.startsWith("MS-");
+  return (sheet ? data.projectLinks?.projects : data.projectLinks?.contracts) ? `${base}/print/${sheet ? "measurements" : "addenda"}/${review}` : null;
+}
+
 /**
  * His page's head (Sara, Dec 2026): what he is owed (or was paid ahead) first, as on the list; his phone and
  * IBAN to pay him; ONE clay button = the next step (review an agreement, else pay what he is owed).
  */
-function SubHead({ s, own, all, base, canManage, canPay, noProjects, onEdit, onAgreement, onPay, onReview }: {
-  s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; canManage: boolean; canPay: boolean; noProjects: boolean;
+function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEdit, onAgreement, onPay, onReview }: {
+  s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; today?: string; canManage: boolean; canPay: boolean; noProjects: boolean;
   onEdit: () => void; onAgreement: () => void; onPay: (g: SubAgreementView) => void; onReview: (g: SubAgreementView) => void;
 }) {
   const t = useTranslations("subs");
@@ -75,6 +84,8 @@ function SubHead({ s, own, all, base, canManage, canPay, noProjects, onEdit, onA
   const [copied, setCopied] = React.useState(false);
   const x = subTotals(own);
   const running = own.filter((g) => g.status === "active");
+  // the list's own rule: a stage payment due / work waiting unpaid (Sara: the list said «late», his page didn't)
+  const row = subListRows({ subs: [s], agreements: own, allProjects: all }, today)[0];
   const review = canManage ? running.find((g) => g.review && g.schedule !== "stages") : undefined;
   // pay the agreement he is owed most on
   const owed = running
@@ -84,9 +95,23 @@ function SubHead({ s, own, all, base, canManage, canPay, noProjects, onEdit, onA
   return (
     <div className="grid gap-3" data-testid="sub-head">
       <section className="@container grid gap-1 rounded-3xl bg-basalt p-5 text-gypsum">
-        <p className="text-[13px] opacity-80">{x.due < -0.005 ? t("paidAhead") : t("due")}</p>
-        <p className="font-latin text-[max(22px,min(8cqi,32px))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(Math.abs(x.due))}</p>
-        <p className="text-[12px] opacity-80">{t("listEarnedPaid", { earned: fmt.money(x.earned), paid: fmt.money(x.paid) })}</p>
+        <p className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="opacity-80">{x.due < -0.005 ? t("headAhead") : t("due")}</span>
+          {!s.is_active && <span className="rounded-full bg-gypsum px-2 py-0.5 text-[12px] font-bold text-basalt" data-testid="sub-head-stopped">{t("headStopped")}</span>}
+        </p>
+        {/* paid ahead = ours with him: sand, never the white of what we owe him (Sara) */}
+        <p className={cn("font-latin text-[max(22px,min(8cqi,32px))] font-extrabold whitespace-nowrap tabular-nums", x.due < -0.005 && "text-sand")} data-testid="sub-head-amount">
+          {fmt.money(Math.abs(x.due))}
+        </p>
+        {row?.flag === "due" || row?.flag === "late" ? (
+          <p className="text-[13px] font-bold" data-testid="sub-head-late">
+            {row.flag === "due" ? t("flag_due", { date: fmt.date(row.dueSince!) }) : t("flag_late", { n: row.lateDays! })}
+          </p>
+        ) : null}
+        <p className="flex flex-wrap gap-x-3 text-[12px] opacity-80">
+          <span>{t("subsEarnedShort", { v: fmt.money(x.earned) })}</span>
+          <span>{t("subsPaidShort", { v: fmt.money(x.paid) })}</span>
+        </p>
         <p className="text-[12px] opacity-80">
           {t("listProjects", { n: running.length })}
           {!all && <> · {t("accountTitleSeenShort")}</>}
@@ -98,7 +123,7 @@ function SubHead({ s, own, all, base, canManage, canPay, noProjects, onEdit, onA
           {s.services.length > 0 && <span>· {s.services.map((k) => tp(`kind_${k}`)).join(sep)}</span>}
           {s.phone && (
             <a href={`tel:+${s.phone}`} className="inline-flex min-h-11 items-center gap-1 text-foreground underline-offset-2 hover:underline" dir="ltr" data-testid="sub-phone">
-              <Phone className="size-3.5" aria-hidden /> {phoneForInput(s.phone)}
+              <Phone className="size-3.5" aria-hidden /> {displayPhone(s.phone)}
             </a>
           )}
           {!s.is_active && <Badge tone="neutral">{t("flag_stopped")}</Badge>}
@@ -136,7 +161,7 @@ function SubHead({ s, own, all, base, canManage, canPay, noProjects, onEdit, onA
         {canManage && (
           <>
             <Button variant="secondary" onClick={onEdit}>{t("edit")}</Button>
-            <Button variant="secondary" disabled={noProjects} onClick={onAgreement}><Plus /> {t("newAgreement")}</Button>
+            {s.is_active && <Button variant="secondary" disabled={noProjects} onClick={onAgreement}><Plus /> {t("newAgreement")}</Button>}
           </>
         )}
       </div>
@@ -323,6 +348,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   noProjects={!data.projects.length}
                   onEdit={() => setSubDialog(s)}
                   onAgreement={() => setAgreementFor(s.id)}
+                  today={data.today}
                   onPay={(g) => setPayFor(g)}
                   onReview={(g) => setEditAgreement(g)}
                 />
@@ -353,7 +379,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                       <Button size="sm" variant="secondary" onClick={() => setSubDialog(s)}>
                         {t("edit")}
                       </Button>
-                      <Button size="sm" variant="secondary" disabled={!data.projects.length} onClick={() => setAgreementFor(s.id)}>
+                      <Button size="sm" variant="secondary" disabled={!data.projects.length || !s.is_active} onClick={() => setAgreementFor(s.id)}>
                         <Plus /> {t("newAgreement")}
                       </Button>
                     </>
@@ -371,7 +397,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   </Button>
                 </div>
               )}
-              {data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} />}
+              {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} />}
               {own.length === 0 && <p className="text-[13px] text-muted-foreground">{t("noAgreements")}</p>}
               {own.map((g) => {
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
@@ -389,7 +415,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                           (() => {
                             const href = data.projectLinks ? projectHref(p.number, data.projectLinks) : null;
                             const label = <>{p.client} · <DocNo>{p.number}</DocNo></>;
-                            return href ? <Link href={`${base}${href}`} className="hover:text-primary hover:underline">{label}</Link> : label;
+                            return href ? <Link href={`${base}${href}`} className="inline-flex items-center hover:text-primary hover:underline pointer-coarse:min-h-11">{label}</Link> : label;
                           })()
                         ) : "—"}{" "}
                         · {g.scope}
@@ -413,14 +439,17 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     {g.review && g.status === "active" && (
                       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="agreement-review">
                         <AlertTriangle className="size-4 shrink-0" aria-hidden />
-                        <span className="min-w-0 flex-1">{t(g.review.startsWith("MS-") ? "reviewMeasurement" : "reviewAddendum", { number: ltr(g.review) })}</span>
-                        <Link
-                          href={`${base}/print/${g.review.startsWith("MS-") ? "measurements" : "addenda"}/${g.review}`}
-                          target="_blank"
-                          className="inline-flex min-h-11 items-center text-[13px] font-semibold underline"
-                        >
-                          {t(g.review.startsWith("MS-") ? "reviewOpenSheet" : "reviewOpenAddendum")}
-                        </Link>
+                        <span className="min-w-0 flex-1 basis-[calc(100%-2rem)]">{glueAmounts(t(g.review.startsWith("MS-") ? "reviewMeasurement" : "reviewAddendum", { number: ltr(g.review) }))}</span>
+                        {reviewDocHref(g.review, data, base) && (
+                          <Link
+                            href={reviewDocHref(g.review, data, base)!}
+                            target="_blank"
+                            className="inline-flex min-h-11 items-center text-[13px] font-semibold underline"
+                            data-testid="agreement-review-doc"
+                          >
+                            {t(g.review.startsWith("MS-") ? "reviewOpenSheet" : "reviewOpenAddendum")}
+                          </Link>
+                        )}
                         {data.canManage && g.schedule !== "stages" && (
                           <Button size="sm" variant="secondary" onClick={() => setEditAgreement(g)} data-testid="agreement-review-open">
                             {t("reviewAgreement")}
@@ -441,7 +470,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     </div>
                     {/* paid by stages: his payments say how far it is, never a bar of «work done» (Sara, Dec 2026) */}
                     {g.schedule !== "stages" && (
-                      <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuenow={sum.progress} aria-valuemin={0} aria-valuemax={100}>
+                      <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label={t("progressLabel", { n: Math.round(sum.progress) })} aria-valuenow={sum.progress} aria-valuemin={0} aria-valuemax={100}>
                         <div className="h-full rounded-full bg-primary" style={{ width: `${sum.progress}%` }} />
                       </div>
                     )}
@@ -457,7 +486,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     )}
                     {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid} />}
                     <div className="flex flex-wrap gap-2">
-                      {data.canManage && g.status === "active" && g.schedule !== "stages" && (
+                      {data.canManage && s.is_active && g.status === "active" && g.schedule !== "stages" && (
                         <Button size="sm" variant="secondary" onClick={() => setWorkFor(g)}>
                           <Plus /> {t("addWork")}
                         </Button>
@@ -541,6 +570,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   </div>
                 );
               })}
+              {/* his page's link: a rare tool, after his agreements (Sara) */}
+              {single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} />}
             </section>
           );
         })
@@ -556,7 +587,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
         />
       )}
       {editAgreement && (
-        <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
+        <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} reviewDoc={reviewDocHref(editAgreement.review, data, base)} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
       {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
@@ -738,9 +769,12 @@ function AgreementDialog({
   rate: known,
   onClose,
   save,
+  reviewDoc,
 }: {
   subId: string;
   projects: SubcontractorsData["projects"];
+  /** the review's document (null: no permission to open it) */
+  reviewDoc?: string | null;
   /** editing an existing agreement */
   initial?: SubAgreementView;
   /** his saved price (pricing «العمالة والمصاريف») pre-fills a new agreement */
@@ -770,13 +804,7 @@ function AgreementDialog({
     }
   };
   const total = basis === "lump" ? num(rate) : num(rate) * num(qty);
-  return (
-    <FormDialog
-      open
-      onOpenChange={(v) => !v && onClose()}
-      title={initial ? t("editAgreement") : t("newAgreement")}
-      pending={pending}
-      onSubmit={() =>
+  const submit = () =>
         run(
           save &&
             (() =>
@@ -795,9 +823,32 @@ function AgreementDialog({
           {
           onFieldErrors: setErrors,
           onSuccess: onClose,
-        })
-      }
+        });
+  const review = initial?.status === "active" ? initial.review : null;
+  return (
+    <FormDialog
+      open
+      onOpenChange={(v) => !v && onClose()}
+      title={initial ? t("editAgreement") : t("newAgreement")}
+      pending={pending}
+      onSubmit={submit}
     >
+      {/* what is reviewed, and how to close the review when nothing changes (Sara, Dec 2026) */}
+      {review && (
+        <div className="grid gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="agreement-review-dialog">
+          <p>{t(review.startsWith("MS-") ? "reviewDialogSheet" : "reviewDialogAddendum", { number: ltr(review) })}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {reviewDoc && (
+              <Link href={reviewDoc} target="_blank" className="inline-flex min-h-11 items-center font-semibold underline">
+                {t(review.startsWith("MS-") ? "reviewOpenSheet" : "reviewOpenAddendum")}
+              </Link>
+            )}
+            <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={submit} data-testid="agreement-review-keep">
+              {t("reviewKeep")}
+            </Button>
+          </div>
+        </div>
+      )}
       <Field id="ag-p" label={t("project")}>
         <NativeSelect value={contract} onChange={(e) => pickProject(e.target.value)} disabled={!!initial}>
           {projects.map((p) => (
