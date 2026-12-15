@@ -124,14 +124,15 @@ begin
   select * into c from private.sub_vat_covered(p_agreement, p_paid, p_day);
   v_rate := private.sub_vat_rate((select g.organization_id from public.subcontractor_agreements g where g.id = p_agreement));
   vat := least(greatest(c.vat - p_before_vat, 0), round(p_amount * v_rate / (100 + v_rate), 2));
-  taxable := case when vat > 0 then least(greatest(c.taxable - p_before_taxable, 0), p_amount) else 0 end;
+  taxable := case when vat > 0 then least(greatest(c.taxable - p_before_taxable, round(vat * (100 + v_rate) / v_rate, 2)), p_amount) else 0 end;
 end;
 $$;
 revoke all on function private.sub_payment_share(uuid, numeric, date, numeric, numeric, numeric) from public;
 
 -- Works his vouchers on one agreement out again by date (then entry order — the statement's order:
--- the oldest is paid first; Munira, round 2). Kept as they stand: a voucher that may be in Qoyod, and one
--- carrying his tax invoice number (his invoice states its VAT) — except p_free (a voucher just inserted).
+-- the oldest is paid first; Munira, round 2). Kept as they stand: only a voucher that may be in Qoyod.
+-- His invoice number freezes nothing (Munira, round 3: the figure kept was ours, not his invoice's, and
+-- freezing it lost VAT next to vouchers dated back). p_free: kept for callers, unused.
 -- p_strict (his registration or the agreement's basis changed): refused when a voucher in Qoyod would
 -- change — its reversal there isn't built (the same rule as cancelling it).
 create or replace function private.sub_vat_recompute(p_agreement uuid, p_all boolean default false, p_strict boolean default false, p_free uuid default null)
@@ -159,7 +160,7 @@ begin
     v_paid := v_paid + p.amount;
     v_qoyod := not p_all and private.sub_payment_in_qoyod(p.id);
     select * into r from private.sub_payment_share(p_agreement, v_paid, p.paid_on, p.amount, v_taxable, v_vat);
-    if v_qoyod or (not p_all and p.invoice_number is not null and p.id is distinct from p_free) then
+    if v_qoyod then
       if v_qoyod and p_strict and (r.vat is distinct from p.vat or r.taxable is distinct from p.taxable) then
         raise exception 'vat change in qoyod' using errcode = '55000';
       end if;
@@ -252,6 +253,24 @@ $$;
 create trigger subcontractor_payments_zz_vat_insert after insert on public.subcontractor_payments
   for each row execute function private.sub_vat_after_insert();
 
+-- Work recorded, corrected or deleted after a voucher (a supervisor often records the m² after paying):
+-- worked out again, so the order they were entered in never changes the VAT (Munira, round 3)
+create or replace function private.sub_vat_after_work()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.subcontractor_payments x where x.agreement_id = coalesce(new.agreement_id, old.agreement_id)) then
+    perform private.sub_vat_recompute(coalesce(new.agreement_id, old.agreement_id));
+  end if;
+  return null;
+end;
+$$;
+create trigger subcontractor_work_zz_voucher_vat after insert or update or delete on public.subcontractor_work
+  for each row execute function private.sub_vat_after_work();
+
 -- Worked out again when a voucher goes (its cancellation), when his registration changes, and when the
 -- agreement's basis changes (his work is split again first — those triggers fire before these)
 create or replace function private.sub_vat_after_cancel()
@@ -307,7 +326,7 @@ create trigger subcontractor_agreements_zz_voucher_vat after update of price_inc
 
 -- His tax invoice number after the voucher (Sara / Munira): his invoice usually comes after the transfer.
 -- Finance (finance.manage, the project in reach) writes or corrects it until the voucher may be in Qoyod;
--- audited with the voucher. A voucher carrying it keeps its VAT (his invoice states it).
+-- audited with the voucher.
 create or replace function public.set_sub_invoice_number(p_payment uuid, p_number text)
 returns text
 language plpgsql

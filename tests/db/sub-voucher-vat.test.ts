@@ -218,13 +218,30 @@ describe("Munira, round 2", () => {
     const v = await vatOf(g);
     expect(Math.round(v.reduce((a, b) => a + b, 0) * 100) / 100).toBe(180);
   });
-  it("a voucher carrying his invoice number keeps its VAT when another is cancelled (his invoice says it)", async () => {
-    const { g } = await halfway("فاتورة ثابتة");
-    const a = await payId(g, 2000, await day(-5));
-    const b = await as({ userId: fin }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,$3,1000,'transfer','F-77') returning id", [org, g, await day(-4)])).rows[0].id);
-    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'مكرر بالخطأ')", [a]));
-    const r = await as({ userId: fin }, async (q) => Number((await q<{ vat: string }>("select vat from public.subcontractor_payments where id = $1", [b])).rows[0].vat));
-    expect(r).toBe(130.43);
+  it("his invoice number freezes nothing: a voucher dated back next to one with an invoice still gets its VAT (Munira, round 3)", async () => {
+    const { g } = await halfway("فاتورة وتاريخ سابق");
+    await as({ userId: fin }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,$3,1440,'transfer','F-9')", [org, g, await day(-2)]));
+    await pay(g, 1380, await day(-5));
+    const v = await vatOf(g);
+    expect(Math.round(v.reduce((a, b) => a + b, 0) * 100) / 100).toBe(180);
+  });
+  it("correcting his estimated date moves a voucher with his invoice number too (no Qoyod)", async () => {
+    const s = await newSub("مقدّر عليه فاتورة", VAT, await day(-30));
+    await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
+    const g = await newAgreement(s, "lump", 1150, null, true);
+    await as({ userId: owner }, async (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,$3,100,0)", [org, g, await day(-10)]));
+    await as({ userId: fin }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,$3,1150,'transfer','F-1')", [org, g, await day(-9)]));
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-5)]));
+    expect(await vatOf(g)).toEqual([0]);
+  });
+  it("work recorded after a voucher works it out again: the same VAT whichever came first", async () => {
+    const s = await newSub("أعمال بعد السند", null, null);
+    const g = await newAgreement(s, "per_m2", 10, 300);
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    await pay(g, 1000, await day(-3));
+    expect(await vatOf(g)).toEqual([130.43]);
+    await work(g, 100, await day(-12));
+    expect(await vatOf(g)).toEqual([0]);
   });
   it("correcting his registration date is refused when it would change a voucher already in Qoyod", async () => {
     const s = await newSub("مقدّر وصل قيود", VAT, await day(-30));

@@ -1120,7 +1120,7 @@
     "vatAnswered": "This agreement's VAT question was already answered",
     "vatChoiceNeeded": "Choose whether the agreement's price includes his VAT",
     "subInvoiceSet": "The voucher has reached Qoyod; his invoice number can't change.",
-    "subVatInQoyod": "A voucher of his already in Qoyod would change its VAT. Correct it in Qoyod first."
+    "subVatInQoyod": "Can't change: a voucher of his already in Qoyod would change its VAT, and correcting vouchers already sent to Qoyod isn't built yet."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
