@@ -49,6 +49,11 @@ describe("the subcontractors list", () => {
     expect(subListFilter(rows, "all", "الاتقان").map((r) => r.number)).toEqual(["SC-2026-001"]);
     expect(subListFilter(rows, "all", "2026-003").map((r) => r.number)).toEqual(["SC-2026-003"]);
     expect(subListFilter(rows, "all", "٠٥٥١١١٢٢٢٢").map((r) => r.number)).toEqual(["SC-2026-001"]);
+    expect(subListFilter(rows, "all", "055 111 2222").map((r) => r.number)).toEqual(["SC-2026-001"]);
+    // a search looks through every subcontractor whatever the chip: a stopped, settled one too (Abdulaziz)
+    const list = rowsOn(SAMPLE_SUB_LIST, SAMPLE_SUB_LIST.today);
+    expect(subListFilter(list, "all", "SC-2026-008").map((r) => r.number)).toEqual(["SC-2026-008"]);
+    expect(subListFilter(list, "owed", "مقاول الجبس").map((r) => r.number)).toEqual(["SC-2026-008"]);
   });
 
   it("a stopped subcontractor still owed money stays in «الكل» and «له رصيد», flagged stopped (Munira)", () => {

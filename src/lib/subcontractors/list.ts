@@ -130,14 +130,17 @@ export type SubListView = "all" | "owed" | "review" | "stopped";
 const digits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
 
 export function subListMatches(r: SubListRow, q: string) {
-  const query = foldCity(digits(q));
+  // «055 333 4444» finds 0553334444: spaces are dropped from a number typed (Abdulaziz)
+  const typed = digits(q).trim();
+  const query = foldCity(/^[\d\s+-]+$/.test(typed) ? typed.replace(/\s/g, "") : typed);
   return !query || foldCity([r.name, r.number, r.phone ?? "", phoneForInput(r.phone)].join(" ")).includes(query);
 }
 
 /** chips: all (active) · owed something · to review · stopped */
 export function subListFilter(rows: SubListRow[], view: SubListView, q: string) {
+  // a search looks through every subcontractor, whatever the chip (Abdulaziz)
+  if (q.trim()) return rows.filter((r) => subListMatches(r, q));
   return rows.filter((r) => {
-    if (!subListMatches(r, q)) return false;
     if (view === "stopped") return !r.active;
     // what we still owe a stopped subcontractor is never hidden
     if (view === "owed") return r.balance > 0.005;

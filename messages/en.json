@@ -3300,7 +3300,6 @@
     "listTitle": "Subcontractors",
     "listSub": "Who is owed, and who needs a review",
     "listOwed": "Balance owed to all subcontractors",
-    "listEarnedPaid": "Work executed {earned} · Total paid {paid}",
     "view_all": "All",
     "view_owed": "Owed",
     "view_review": "Needs action",
