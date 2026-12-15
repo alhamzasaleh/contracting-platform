@@ -19,7 +19,7 @@ export default async function OnboardingPage() {
     .select("id", { count: "exact", head: true })
     .eq("user_id", auth.user.id)
     .eq("status", "active");
-  if ((count ?? 0) > 0) redirect("/");
+  if ((count ?? 0) > 0) redirect("/dashboard");
 
   const [{ data: canCreate }, { data: profile }] = await Promise.all([
     supabase.rpc("can_create_organization"),

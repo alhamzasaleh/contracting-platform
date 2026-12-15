@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: ar.app.tagline,
     lang: "ar",
     dir: "rtl",
-    start_url: "/",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
     orientation: "any",

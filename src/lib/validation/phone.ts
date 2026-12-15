@@ -34,7 +34,8 @@ export const otpSchema = z.string().regex(/^\d{6}$/, "codeInvalid");
 
 /** Only allow same-origin relative redirects (prevents open redirects). */
 export function safeNext(next: unknown): string {
-  if (typeof next !== "string") return "/";
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
+  // the address itself is the public site: staff land on their dashboard
+  if (typeof next !== "string" || next === "/") return "/dashboard";
+  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/dashboard";
   return next;
 }

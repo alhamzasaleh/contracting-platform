@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Rights } from "@/components/rights";
-import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
+import { BrickWall, CalendarCheck, Palette, Sparkles, FileSignature, Grid3x3, Hammer, LayoutDashboard, LayoutPanelTop, LogIn, MessageCircle, PaintRoller, Ruler, ShieldCheck, Smartphone, Wallet, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { SiteMotion } from "./site-motion";
 import { SiteLanguage } from "./site-language";
@@ -54,6 +54,7 @@ export function SiteView({
   onLanguage,
   company = null,
   base = "",
+  signedIn = false,
 }: {
   /** «English / العربية» in the header (the same language cookie as the system) */
   onLanguage?: (input: { locale: "ar" | "en" }) => Promise<ActionResult>;
@@ -71,6 +72,8 @@ export function SiteView({
   onSubmit?: (input: ServiceRequestInput) => Promise<ActionResult<{ number: string }>>;
   /** /dev/preview prefix for links */
   base?: string;
+  /** a member of the company is signed in: «لوحة التحكم» instead of «دخول الموظفين» */
+  signedIn?: boolean;
 }) {
   const t = useTranslations("site");
   const locale = useLocale();
@@ -126,8 +129,9 @@ export function SiteView({
           <div className="flex items-center gap-1">
             {onLanguage && <SiteLanguage onSwitch={onLanguage} />}
             <Button asChild variant="ghost" size="sm">
-              <Link href={`${base}/login`}>
-                <LogIn /> <span className="max-sm:sr-only">{t("staffLogin")}</span>
+              {/* the address itself is always the site: a signed-in member goes to his dashboard (Saleh, Dec 2026) */}
+              <Link href={`${base}${signedIn ? "/dashboard" : "/login"}`} data-testid="site-staff">
+                {signedIn ? <LayoutDashboard /> : <LogIn />} <span className="max-sm:sr-only">{t(signedIn ? "dashboard" : "staffLogin")}</span>
               </Link>
             </Button>
             <Button asChild size="sm" className="max-md:hidden">
@@ -327,8 +331,8 @@ export function SiteView({
                 {t("ctaFollow")}
               </a>
             )}
-            <Link href={`${base}/login`} className="text-gypsum hover:underline">
-              {t("staffLogin")}
+            <Link href={`${base}${signedIn ? "/dashboard" : "/login"}`} className="text-gypsum hover:underline">
+              {t(signedIn ? "dashboard" : "staffLogin")}
             </Link>
           </div>
         </div>

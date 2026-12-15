@@ -89,9 +89,9 @@ describe("push notification links", () => {
   it("open an in-app page with its #section; anything else opens home", () => {
     expect(safeLink("/contracts/C-2026-001#payments")).toBe("/contracts/C-2026-001#payments");
     expect(safeLink("/reports")).toBe("/reports");
-    expect(safeLink("//evil.example")).toBe("/");
-    expect(safeLink("https://evil.example")).toBe("/");
-    expect(safeLink("/x#<script>")).toBe("/");
+    expect(safeLink("//evil.example")).toBe("/dashboard");
+    expect(safeLink("https://evil.example")).toBe("/dashboard");
+    expect(safeLink("/x#<script>")).toBe("/dashboard");
   });
 });
 describe("unpaid supplier invoices in the cash flow", () => {

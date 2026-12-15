@@ -10,7 +10,7 @@ import { deleteMarketer, issueMarketerLink, payCommission, revokeMarketerLinks, 
 export default async function PartnersPage({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
   const { k } = await searchParams;
   const session = await getSession();
-  if (!can(session, "marketers.manage") && !can(session, "finance.view")) redirect("/?denied=1");
+  if (!can(session, "marketers.manage") && !can(session, "finance.view")) redirect("/dashboard?denied=1");
   const t = await getTranslations("marketers");
   return (
     <div>

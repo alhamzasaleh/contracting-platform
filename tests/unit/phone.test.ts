@@ -18,6 +18,6 @@ describe("Saudi mobile normalisation", () => {
 describe("safe redirect", () => {
   it("keeps same-origin paths", () => expect(safeNext("/settings?x=1")).toBe("/settings?x=1"));
   it.each(["https://evil.com", "//evil.com", "/\\evil.com", undefined, 42])("blocks %s", (v) =>
-    expect(safeNext(v)).toBe("/"),
+    expect(safeNext(v)).toBe("/dashboard"),
   );
 });

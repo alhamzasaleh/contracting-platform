@@ -75,13 +75,13 @@ export function can(session: Pick<SessionContext, "permissions">, permission: Pe
 /** For pages open to any of several permissions (e.g. the project file: projects.view or quotes.view). */
 export async function requireAnyPermission(permissions: Permission[]) {
   const session = await getSession();
-  if (!permissions.some((p) => can(session, p))) redirect("/?denied=1");
+  if (!permissions.some((p) => can(session, p))) redirect("/dashboard?denied=1");
   return session;
 }
 
 /** For pages: 404-style refusal if the permission is missing. */
 export async function requirePermission(permission: Permission) {
   const session = await getSession();
-  if (!can(session, permission)) redirect("/?denied=1");
+  if (!can(session, permission)) redirect("/dashboard?denied=1");
   return session;
 }

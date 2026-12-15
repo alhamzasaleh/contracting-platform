@@ -16,7 +16,7 @@ export default function AppError({ reset }: { error: Error & { digest?: string }
           <RefreshCw /> {t("retry")}
         </Button>
         <Button variant="secondary" asChild>
-          <Link href="/">{t("home")}</Link>
+          <Link href="/dashboard">{t("home")}</Link>
         </Button>
       </div>
     </div>

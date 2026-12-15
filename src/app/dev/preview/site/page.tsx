@@ -7,7 +7,9 @@ import { SAMPLE_BOOKING, SAMPLE_SITE_SERVICES } from "../sample-requests";
 import { SAMPLE_LOGO } from "../sample-logo";
 
 /** The public site at lastcoat.sa with sample services (preview). */
-export default async function PreviewSite() {
+export default async function PreviewSite({ searchParams }: { searchParams: Promise<{ member?: string }> }) {
+  // ?member=1: as a signed-in member sees it («لوحة التحكم» in the header)
+  const { member } = await searchParams;
   const t = await getTranslations("site");
   return (
     <SiteView
@@ -22,6 +24,7 @@ export default async function PreviewSite() {
       onSubmit={previewSiteRequest}
       onLanguage={updatePreferences}
       onCityCenter={previewCityCenter}
+      signedIn={member === "1"}
     />
   );
 }

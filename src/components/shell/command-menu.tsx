@@ -39,7 +39,7 @@ export function CommandMenu({ data, open, onOpenChange }: { data: ShellData; ope
 
   const items = commandItems(data.permissions);
   const pages = searchPages(data.permissions);
-  const go = (href: string) => run(() => router.push(`${base}${href === "/" && base ? "" : href}`));
+  const go = (href: string) => run(() => router.push(`${base}${href}`));
   /** other words for a page (singular / plural, without «ال», English), so «فاتورة» finds «الفواتير» */
   const words = (key: string) => (t.has(`navSearch.kw_${key}`) ? t(`navSearch.kw_${key}`).split(" ") : undefined);
 

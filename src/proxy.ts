@@ -7,7 +7,8 @@ import { TILE_HOSTS, VECTOR_HOSTS } from "@/components/maps/tiles";
  * Runs before every page request:
  *  1. Generates a per-request CSP nonce (strict script policy).
  *  2. Refreshes the Supabase session cookie.
- *  3. Shows the public site (/site) at "/" to anyone not signed in, and sends signed-out
+ *  3. Shows the public site (/site) at "/" to everyone — staff too: their home is /dashboard
+ *     (Saleh, Dec 2026: one address for both «غير منطقي») — and sends signed-out
  *     visitors of any other private page to /login (pages still re-check on the server).
  */
 
@@ -81,8 +82,8 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
 
-  // lastcoat.sa: visitors see the company's site at the address itself; staff get their home
-  if (!signedIn && pathname === "/") {
+  // lastcoat.sa: the address itself is always the company's site; staff have /dashboard
+  if (pathname === "/") {
     const rewrite = NextResponse.rewrite(new URL(`/site${search}`, request.url), { request: { headers: requestHeaders } });
     for (const c of response.cookies.getAll()) rewrite.cookies.set(c);
     return finalize(rewrite);
@@ -100,7 +101,7 @@ export async function proxy(request: NextRequest) {
   // right after Face ID / fingerprint the browser already holds the session and the form calls
   // finishPasskeySignIn on /login; redirecting that POST cut it off («ما وصل الطلب»)
   if (signedIn && pathname === "/login" && request.method === "GET") {
-    const redirect = NextResponse.redirect(new URL("/", request.url));
+    const redirect = NextResponse.redirect(new URL("/dashboard", request.url));
     for (const c of response.cookies.getAll()) redirect.cookies.set(c);
     return finalize(redirect);
   }

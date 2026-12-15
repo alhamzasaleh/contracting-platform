@@ -36,7 +36,7 @@ export type NavItem = {
 export type NavGroup = { key: string | null; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
-  { key: null, items: [{ key: "home", href: "/", icon: LayoutDashboard }] },
+  { key: null, items: [{ key: "home", href: "/dashboard", icon: LayoutDashboard }] },
   {
     key: "work",
     items: [
@@ -139,6 +139,5 @@ export function searchPages(permissions: readonly string[]): { key: string; href
 }
 
 export function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
   return [href, ...(UNDER[href] ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`));
 }

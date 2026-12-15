@@ -7,7 +7,7 @@ import { loadUpcomingSurveys } from "@/lib/data/clients";
 import { loadProjects } from "@/lib/data/projects";
 import { todayProjects } from "@/lib/project-file";
 import { teamSetupStep } from "@/lib/hr/access";
-import { decideFromDashboard, saveCashSettings } from "./reports/actions";
+import { decideFromDashboard, saveCashSettings } from "../reports/actions";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function HomePage() {

@@ -284,3 +284,15 @@ for (const lang of ["ar", "en"] as const) {
     });
   }
 }
+
+test("the address is always the site; a signed-in member goes to his dashboard from it (Saleh, Dec 2026)", async ({ page }) => {
+  await page.goto("/dev/preview/site");
+  await expect(page.getByTestId("site-staff")).toHaveAttribute("href", "/dev/preview/login");
+  await page.goto("/dev/preview/site?member=1");
+  const staff = page.getByTestId("site-staff");
+  await expect(staff).toHaveAttribute("href", "/dev/preview/dashboard");
+  await staff.click();
+  await expect(page).toHaveURL(/\/dev\/preview\/dashboard$/);
+  // the side menu's home is the dashboard
+  await expect(page.locator('a[href="/dev/preview/dashboard"]').first()).toBeAttached();
+});
