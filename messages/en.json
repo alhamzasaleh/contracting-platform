@@ -4367,6 +4367,8 @@
     "subInvoice": "Subcontractor's tax invoice number",
     "amountWithVat": "Amount (VAT included)",
     "vatInPart": "VAT (on part of it)",
+    "vatEstimated": "{label} (estimated)",
+    "vatEstimatedNote": "Estimated until the subcontractor's tax invoice arrives",
     "withVat": "VAT included",
     "notTaxable": "Not subject to VAT",
     "taxableNet": "Taxable part (before VAT)",

@@ -77,6 +77,9 @@ test("part of a voucher taxable: the rest is printed apart", async ({ page }) =>
   const vat = page.getByTestId("voucher-vat");
   await expect(vat).toContainText("غير خاضع للضريبة");
   await expect(vat).toContainText(/869\.57/);
+  // no tax invoice of his yet: the VAT is marked estimated (Saleh, Dec 2026)
+  await expect(page.getByTestId("voucher-vat-estimated")).toBeVisible();
+  await expect(vat).toContainText("(تقديرية)");
 });
 
 test("«(شامل الضريبة)» only when the work done carries VAT (Sara, round 3)", async ({ page }) => {

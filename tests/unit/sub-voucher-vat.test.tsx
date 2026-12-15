@@ -34,6 +34,13 @@ describe("a registered subcontractor's voucher", () => {
     expect(html).toContain("869.57");
     expect(html).toContain("130.43");
   });
+  it("before his tax invoice arrives, the VAT is marked «تقديرية» (Saleh, Dec 2026, Abdulaziz Q3)", () => {
+    const html = plain(render(<SubVoucherDocument org={ORG} data={{ ...SAMPLE_SUB_VOUCHER_VAT, voucher: { ...SAMPLE_SUB_VOUCHER_VAT.voucher, invoice_number: null } }} />));
+    expect(html).toContain("ضريبة القيمة المضافة 15% (تقديرية)");
+    expect(html).toContain("تقديرية حتى تصل فاتورة المقاول الضريبية");
+    const done = plain(render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER_VAT} />));
+    expect(done).not.toContain("تقديرية");
+  });
   it("a cancelled voucher prints no VAT lines (Sara / Munira)", () => {
     const html = render(<SubVoucherDocument org={ORG} data={{ ...SAMPLE_SUB_VOUCHER_VAT, voucher: { ...SAMPLE_SUB_VOUCHER_VAT.voucher, cancelled: { on: "2026-12-13", reason: "مكرر" } } }} />);
     expect(html).not.toContain('data-testid="voucher-vat"');

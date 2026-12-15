@@ -56,6 +56,9 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
   // the part carrying VAT (older loaders without it: the whole amount)
   const taxable = v.taxable && v.taxable > 0 ? v.taxable : v.amount;
   const partTaxable = withVat && taxable < v.amount - 0.005;
+  const vatLabel = v.rate ? t("vatIn", { rate: fmt.number(v.rate) }) : t("vatInPart");
+  // no tax invoice of his yet: the VAT printed is our estimate
+  const estimated = withVat && !v.invoice_number;
   return (
     <Paper>
       {/* one A4 sheet with its signatures, VAT lines included (Sara, round 2) */}
@@ -88,7 +91,9 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
               <div className="flex justify-between gap-3"><dt className="text-doc-muted">{t("notTaxable")}</dt><dd className="tabular-nums">{fmt.money(r2(v.amount - taxable))}</dd></div>
             )}
             <div className="flex justify-between gap-3"><dt className="text-doc-muted">{partTaxable ? t("taxableNet") : t("beforeVat")}</dt><dd className="tabular-nums">{fmt.money(r2(taxable - vat))}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-doc-muted">{v.rate ? t("vatIn", { rate: fmt.number(v.rate) }) : t("vatInPart")}</dt><dd className="tabular-nums">{fmt.money(vat)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-doc-muted">{estimated ? t("vatEstimated", { label: vatLabel }) : vatLabel}</dt><dd className="tabular-nums">{fmt.money(vat)}</dd></div>
+            {/* before his tax invoice arrives the VAT is our estimate (Saleh, Dec 2026, Abdulaziz Q3) */}
+            {estimated && <p className="text-[12px] text-doc-muted" data-testid="voucher-vat-estimated">{t("vatEstimatedNote")}</p>}
           </dl>
         )}
       </div>
