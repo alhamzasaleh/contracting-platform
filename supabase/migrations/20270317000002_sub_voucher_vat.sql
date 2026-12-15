@@ -218,6 +218,13 @@ begin
       if p_strict and p.invoice_vat is not null and (v_eff is distinct from p.vat or v_eff_taxable is distinct from p.taxable) then
         raise exception 'vat change in qoyod' using errcode = '55000';
       end if;
+      -- in Qoyod its VAT stays as on his invoice, but a change of its work still asks for his note
+      -- («راجع فاتورته» — Abdulaziz's match: the case that most needs a credit / debit note)
+      if p.invoice_vat is not null and p.invoice_vat_estimate is not null
+         and (r.vat is distinct from p.invoice_vat_now or (r.vat is distinct from p.invoice_vat_estimate) <> p.invoice_review) then
+        update public.subcontractor_payments set invoice_vat_now = r.vat, invoice_review = (r.vat is distinct from p.invoice_vat_estimate)
+        where id = p.id;
+      end if;
       if p.invoice_vat is null then
         -- sent without his invoice: Qoyod has it with no VAT (billSource), so ours says 0 too and nothing
         -- in our recount can change Qoyod (Munira, round 12); the chain still counts what it covers

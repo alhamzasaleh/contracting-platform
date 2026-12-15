@@ -446,6 +446,15 @@ describe("his invoice's VAT (Saleh, option «أ»)", () => {
     await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [s]));
     await expectDenied(as({ userId: owner }, async (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [s, await day(-5)])), /vat change in qoyod/);
   });
+  it("in Qoyod, a change of its work after his invoice still flags it; its VAT stays his invoice's (Abdulaziz's match)", async () => {
+    const g = await beforeReg("في قيود وتغيّر");
+    const a = await payId(g, 1440, await day(-2));
+    await setInvoice(a, "INV-1", 0);
+    await asAdmin((q) => q("insert into public.qoyod_sync_jobs (organization_id, kind, entity_type, entity_id, ref, status, first_claimed_at) values ($1,'bill','subcontractor_payment',$2,$3,'done',now())", [org, a, "sb:" + a]));
+    await sheet(g, 100);
+    const r = await as({ userId: fin }, async (q) => (await q<{ vat: string; n: string; review: boolean }>("select vat, invoice_vat_now as n, invoice_review as review from public.subcontractor_payments where id = $1", [a])).rows[0]);
+    expect(r).toEqual({ vat: "0.00", n: "31.30", review: true });
+  });
   it("the recount now is kept for the review, and the flag clears if the work comes back to it", async () => {
     const g = await beforeReg("رجوع الأعمال");
     const a = await payId(g, 1440, await day(-2));
