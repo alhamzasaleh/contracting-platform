@@ -82,3 +82,13 @@ describe("the agreement's value under a basis (one figure for card, dialog and a
     expect(valueUnder(g, false, "2026-12-15")).toBe(3150);
   });
 });
+
+describe("the split under a basis (Abdulaziz's match: work before his registration keeps zero VAT)", () => {
+  it("9,000 including VAT, half recorded before 1 Dec: 4,500 + 3,913.04 + 586.96 → VAT 586.96, not 1,173.91", async () => {
+    const { splitUnder } = await import("@/lib/subcontractors");
+    const g = { basis: "lump" as const, rate: 9000, quantity_m2: null, vat: { rate: 15, inclusive: true, since: "2026-12-01" },
+      work: [{ work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, net: 4500, vat: 0 }] };
+    expect(splitUnder(g, true, "2026-12-15")).toEqual({ total: 9000, vat: 586.96 });
+    expect(splitUnder(g, false, "2026-12-15")).toEqual({ total: 9675, vat: 675 });
+  });
+});

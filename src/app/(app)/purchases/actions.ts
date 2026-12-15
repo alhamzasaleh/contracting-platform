@@ -372,6 +372,11 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const { id: agreementId, ...row } = parsed.data;
+  // a new lump sum for a registered subcontractor says whether its price includes his VAT (his quote decides — Saleh)
+  if (!agreementId && row.basis === "lump" && row.price_includes_vat === undefined) {
+    const { data: sub } = await ctx.supabase.from("subcontractors").select("vat_number").eq("id", row.subcontractor_id).eq("organization_id", ctx.orgId).maybeSingle();
+    if (sub?.vat_number) return { ok: false, error: "vatChoiceNeeded" };
+  }
   const clean = { ...row, quantity_m2: row.basis === "lump" ? null : row.quantity_m2 };
   if (clean.auto_progress === undefined) delete clean.auto_progress;
   if (clean.price_includes_vat === undefined) delete clean.price_includes_vat;

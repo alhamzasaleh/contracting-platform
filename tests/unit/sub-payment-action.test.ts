@@ -123,3 +123,19 @@ describe("answerAgreementVat: pressed twice (Munira, round 3)", () => {
     expect(await answerAgreementVat({ id: AGR, price_includes_vat: true })).toMatchObject({ ok: false, error: "noAccess" });
   });
 });
+
+describe("saveAgreement: a new lump sum for a registered subcontractor needs the VAT choice (Abdulaziz's match)", () => {
+  it("refused without it, before anything is written", async () => {
+    existing = { vat_number: "300000000000003" };
+    const { saveAgreement } = await import("@/app/(app)/purchases/actions");
+    const r = await saveAgreement({ subcontractor_id: AGR, contract_id: AGR, scope: "أسقف", basis: "lump", rate: 8000, quantity_m2: null, schedule: "weekly", status: "active", auto_progress: false });
+    expect(r).toMatchObject({ ok: false, error: "vatChoiceNeeded" });
+    expect(inserted).toHaveLength(0);
+  });
+  it("a subcontractor without a VAT number isn't asked", async () => {
+    existing = { vat_number: null };
+    const { saveAgreement } = await import("@/app/(app)/purchases/actions");
+    await saveAgreement({ subcontractor_id: AGR, contract_id: AGR, scope: "أسقف", basis: "lump", rate: 8000, quantity_m2: null, schedule: "weekly", status: "active", auto_progress: false });
+    expect(inserted).toHaveLength(1);
+  });
+});

@@ -19,8 +19,9 @@ test("an older lump sum asks on its card, with both answers; nothing chosen for 
   await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/9,675\.00/);
   await expect(dialog.getByText(/قيمة عقد الباطن/)).toContainText(/9,675\.00/);
   await dialog.getByRole("radio", { name: "شامل الضريبة" }).click();
-  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/7,826\.09/);
-  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/1,173\.91/);
+  // half the job was before his registration: 4,500 + 3,913.04 + 586.96 (Abdulaziz's match)
+  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/8,413\.04/);
+  await expect(dialog.getByTestId("agreement-vat-split")).toContainText(/586\.96/);
 });
 
 test("a registered per-m² agreement he was paid on: its basis is said, not offered; his work shows its VAT", async ({ page }) => {

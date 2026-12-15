@@ -28,7 +28,7 @@ import { shrinkImage } from "@/lib/client/image";
 import type { PettyCashData, SubAgreementView, SubcontractorsData } from "@/lib/data/subcontractors";
 import type { ServiceKind } from "@/lib/pricing";
 import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
-import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, subSummary, valueUnder, workAmount, workRemaining } from "@/lib/subcontractors";
+import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, subSummary, valueUnder, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { glueAmounts } from "@/lib/format";
@@ -469,7 +469,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     {/* his agreement priced before the VAT question existed: answered here, with the figures (Sara) */}
                     {g.vat_review && g.status === "active" && <VatQuestion g={g} canAnswer={data.canManage && !!actions?.answerVat} answer={actions?.answerVat} />}
                     <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
-                      <Stat label={t("agreed")} value={fmt.money(sum.total)} note={g.vat?.since && g.vat.since <= today0 && !g.vat_review ? t("vatIncluded") : undefined} />
+                      <Stat label={t("agreed")} value={fmt.money(sum.total)} note={g.vat?.since && g.vat.since <= today0 && !g.vat_review ? t("vatIncludedDue") : undefined} />
                       <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
                       <Stat label={t("paid")} value={fmt.money(sum.paid)} />
                       {/* paid beyond the work: said as an advance, never «owed 0» (Abdulaziz's match, Dec 2026) */}
@@ -887,8 +887,10 @@ function AgreementDialog({
   const vatNow = initial?.vat ? { ...initial.vat, inclusive: inclusive ?? initial.vat.inclusive } : showVat && inclusive !== null ? { rate: vatRate!, inclusive, since: "0000-01-01" } : undefined;
   // one value with his card's and the card's answers (Sara ح3 / ج1): each recorded line on its own day
   const draft = { basis, rate: num(rate), quantity_m2: basis === "per_m2" ? num(qty) : null, vat: initial?.vat ?? vatNow, work: initial?.work ?? [] };
-  const total = vatNow ? valueUnder(draft, vatNow.inclusive) : agreementTotal(draft, draft.work);
-  const split = showVat && inclusive !== null ? splitLine(price, { rate: vatRate!, inclusive, since: "0000-01-01" }, "9999-12-31") : null;
+  const under = vatNow ? splitUnder(draft, vatNow.inclusive) : null;
+  const total = under ? under.total : agreementTotal(draft, draft.work);
+  // the split shown = the agreement's own: work before his registration keeps zero VAT (Abdulaziz's match)
+  const split = showVat && inclusive !== null && under ? { net: Math.round((under.total - under.vat) * 100) / 100, vat: under.vat, whole: splitLine(price, { rate: vatRate!, inclusive, since: "0000-01-01" }, "9999-12-31").vat } : null;
   const submit = () =>
         run(
           save &&
@@ -985,7 +987,10 @@ function AgreementDialog({
               />
               {split && price > 0 ? (
                 <p className="text-[12px]" data-testid="agreement-vat-split">
-                  {inclusive ? t("vatSplitIn", { price: fmt.money(price), net: fmt.money(split.net), vat: fmt.money(split.vat) }) : t(total - price > split.vat + 0.005 || total - price < split.vat - 0.005 ? "vatSplitExPart" : "vatSplitEx", { price: fmt.money(price), vat: fmt.money(Math.max(0, total - price)), total: fmt.money(total) })}
+                  {t(
+                    inclusive ? (Math.abs(split.vat - split.whole) > 0.005 ? "vatSplitInPart" : "vatSplitIn") : Math.abs(split.vat - split.whole) > 0.005 ? "vatSplitExPart" : "vatSplitEx",
+                    inclusive ? { price: fmt.money(total), net: fmt.money(split.net), vat: fmt.money(split.vat) } : { price: fmt.money(price), vat: fmt.money(split.vat), total: fmt.money(total) },
+                  )}
                 </p>
               ) : inclusive === null ? (
                 <p className="text-[12px] text-warning" data-testid="agreement-vat-pick">{t("vatPick")}</p>

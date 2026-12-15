@@ -45,7 +45,8 @@ export const SAMPLE_SUBS: SubcontractorsData = {
     // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, at the quote's cost 5,550 (company not VAT-registered)
     { id: "g3", subcontractor_id: "s3", contract_id: "k3", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
-      work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
+      // his payment of 2,775 including his VAT: 2,413.04 + 361.96
+      work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
       payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true }],
       dues: STAGE_DUES },
   ],

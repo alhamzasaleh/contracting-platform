@@ -67,23 +67,33 @@ const share = (g: Agreement & { work?: WorkLine[] }): number | null => {
 };
 
 /**
- * The agreement's value were its price including VAT or not (the card's two answers, the dialog's figure):
+ * The agreement's value and its VAT were its price including VAT or not (the card's two answers, the dialog):
  * each recorded line priced again from its base on its own day — the database's reprice — + what is left at today's VAT.
+ * Work before his registration keeps zero VAT (Saleh, Dec 2026).
  */
-export function valueUnder(
+export function splitUnder(
   g: Agreement & { work?: (WorkLine & { work_date: string; net?: number; vat?: number })[] },
   inclusive: boolean,
   today: string = todayRiyadh(),
-): number {
-  if (!g.vat) return agreementTotal(g, g.work ?? [], today);
+): { total: number; vat: number } {
+  if (!g.vat) return { total: agreementTotal(g, g.work ?? [], today), vat: 0 };
   const vat = { ...g.vat, inclusive };
-  const work = (g.work ?? []).map((w) => {
-    // the line's base: what the agreement priced it at (inclusive → its total, before VAT → its net)
-    const base = g.vat!.inclusive || w.net == null ? w.amount : w.net;
-    return { ...w, amount: splitLine(base, vat, w.work_date).amount };
-  });
-  return agreementTotal({ ...g, vat }, work, today);
+  const price = g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0);
+  const work = g.work ?? [];
+  if (!work.length) {
+    const s = splitLine(price, vat, today);
+    return { total: r2(s.amount), vat: r2(s.vat) };
+  }
+  // the line's base: what the agreement priced it at (inclusive → its total, before VAT → its net)
+  const lines = work.map((w) => splitLine(g.vat!.inclusive || w.net == null ? w.amount : w.net, vat, w.work_date));
+  const done = work.reduce((a, w) => a + (g.basis === "per_m2" ? (w.quantity_m2 ?? 0) : (w.percent ?? 0)), 0);
+  const leftShare = g.basis === "per_m2" ? Math.max(0, (g.quantity_m2 ?? 0) - done) * g.rate : (g.rate * Math.max(0, 100 - done)) / 100;
+  const left = splitLine(leftShare, vat, today);
+  return { total: r2(lines.reduce((a, l) => a + l.amount, 0) + left.amount), vat: r2(lines.reduce((a, l) => a + l.vat, 0) + left.vat) };
 }
+
+/** The agreement's value were its price including VAT or not (= splitUnder().total). */
+export const valueUnder = (g: Parameters<typeof splitUnder>[0], inclusive: boolean, today?: string) => splitUnder(g, inclusive, today).total;
 
 /** Earned so far vs paid (no retention): what's due now, what's left on the agreement, and warnings. */
 export function subSummary(g: Agreement & { work?: WorkLine[] }, earned: number, paid: number) {

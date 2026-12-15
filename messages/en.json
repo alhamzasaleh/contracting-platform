@@ -1117,7 +1117,8 @@
     "payKeyChanged": "This dialog already recorded the voucher with another amount. Close it and check the voucher",
     "subVatLocked": "He was paid on this agreement, so whether its price includes VAT can't change",
     "subVatSinceVouchers": "This date would change vouchers already issued to him: it can only change once they are cancelled",
-    "vatAnswered": "This agreement's VAT question was already answered"
+    "vatAnswered": "This agreement's VAT question was already answered",
+    "vatChoiceNeeded": "Choose whether the agreement's price includes his VAT"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3342,7 +3343,6 @@
     "vatExclusive": "Before VAT",
     "vatInclusive": "Including VAT",
     "vatBasisLocked": "he was paid on this agreement, so it can't change",
-    "vatIncluded": "including VAT",
     "vatQuestion": "Does this agreement's price ({price}) include his VAT?",
     "vatAnswerIn": "Including his VAT: stays {total}",
     "vatAnswerEx": "Before VAT: becomes {total} (VAT {vat})",
@@ -3360,7 +3360,9 @@
     "vatRegisteredEstimated": "VAT-registered since {date} (estimated)",
     "vatSplitExPart": "{price} + {vat} VAT on his work after his registration = {total}",
     "perM2In": "{rate} per m² including VAT",
-    "perM2Ex": "{rate} per m² before VAT"
+    "perM2Ex": "{rate} per m² before VAT",
+    "vatSplitInPart": "{price} including VAT: {net} before VAT and {vat} VAT on his work after his registration",
+    "vatIncludedDue": "including the VAT due"
   },
   "petty": {
     "newAccount": "New petty cash account",
