@@ -272,4 +272,22 @@ describe("Munira, round 4", () => {
     await as({ userId: owner }, async (q) => q("update public.subcontractor_work set agreement_id = $2 where agreement_id = $1", [a, b]));
     expect(await vatOf(a)).toEqual([130.43]);
   });
+  it("each voucher keeps whether the work to its day carries his VAT, readable with the voucher itself", async () => {
+    const s = await newSub("شامل الضريبة", null, null);
+    const g = await newAgreement(s, "per_m2", 10, 300);
+    await as({ userId: owner }, async (q) => q("update public.subcontractors set vat_number = $2, vat_since = $3 where id = $1", [s, VAT, await day(-7)]));
+    await work(g, 50, await day(-10));
+    await pay(g, 500, await day(-8));
+    await work(g, 50, await day(-4));
+    await pay(g, 575, await day(-2));
+    const flags = await as({ userId: fin }, async (q) =>
+      (await q<{ earned_vat: boolean }>("select earned_vat from public.subcontractor_payments where agreement_id = $1 order by paid_on", [g])).rows.map((r) => r.earned_vat));
+    expect(flags).toEqual([false, true]);
+    await expectDenied(as({ userId: fin }, async (q) => {
+      await q("update public.subcontractor_payments set earned_vat = false where agreement_id = $1 and earned_vat", [g]);
+      const left = (await q<{ n: string }>("select count(*)::text as n from public.subcontractor_payments where agreement_id = $1 and earned_vat", [g])).rows[0].n;
+      if (left !== "1") throw new Error("changed");
+      throw new Error("permission denied: kept");
+    }), /permission denied|kept/);
+  });
 });

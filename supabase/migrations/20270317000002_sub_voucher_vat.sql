@@ -21,6 +21,9 @@
 alter table public.subcontractor_payments add column taxable numeric(14, 2) not null default 0 check (taxable >= 0);
 alter table public.subcontractor_payments add column vat numeric(14, 2) not null default 0 check (vat >= 0);
 alter table public.subcontractor_payments add column invoice_number text check (invoice_number is null or char_length(btrim(invoice_number)) between 1 and 40);
+-- the work done up to the voucher's day carries his VAT («(شامل الضريبة)» on its account box): kept with the
+-- voucher so finance reads it without the work lines' costs.view (Munira, round 4)
+alter table public.subcontractor_payments add column earned_vat boolean not null default false;
 comment on column public.subcontractor_payments.taxable is 'set by the database: the part of the voucher that carries his VAT';
 comment on column public.subcontractor_payments.vat is 'set by the database: his VAT in this voucher (cumulative; kept once it may be in Qoyod)';
 comment on column public.subcontractor_payments.invoice_number is 'his tax invoice number (optional)';
@@ -148,13 +151,14 @@ declare
   v_vat numeric := 0;
   v_qoyod boolean;
   r record;
+  v_earned boolean;
 begin
   -- serialised with payments on the agreement, and with the Qoyod worker claiming their jobs
   perform 1 from public.subcontractor_agreements where id = p_agreement for update;
   perform 1 from public.qoyod_sync_jobs j
   where j.entity_id in (select x.id from public.subcontractor_payments x where x.agreement_id = p_agreement) for update;
   perform set_config('app.sub_vat', 'on', true);
-  for p in select x.id, x.amount, x.paid_on, x.taxable, x.vat, x.invoice_number from public.subcontractor_payments x
+  for p in select x.id, x.amount, x.paid_on, x.taxable, x.vat, x.earned_vat, x.invoice_number from public.subcontractor_payments x
            where x.agreement_id = p_agreement order by x.paid_on, x.created_at, x.id
   loop
     v_paid := v_paid + p.amount;
@@ -168,8 +172,9 @@ begin
       v_vat := v_vat + p.vat;
       continue;
     end if;
-    if r.taxable is distinct from p.taxable or r.vat is distinct from p.vat then
-      update public.subcontractor_payments set taxable = r.taxable, vat = r.vat where id = p.id;
+    v_earned := exists (select 1 from public.subcontractor_work w where w.agreement_id = p_agreement and w.work_date <= p.paid_on and w.vat > 0);
+    if r.taxable is distinct from p.taxable or r.vat is distinct from p.vat or v_earned is distinct from p.earned_vat then
+      update public.subcontractor_payments set taxable = r.taxable, vat = r.vat, earned_vat = v_earned where id = p.id;
     end if;
     v_taxable := v_taxable + r.taxable;
     v_vat := v_vat + r.vat;
@@ -198,6 +203,7 @@ begin
     if coalesce(current_setting('app.sub_vat', true), '') <> 'on' then
       new.taxable := old.taxable;
       new.vat := old.vat;
+      new.earned_vat := old.earned_vat;
     end if;
     if coalesce(current_setting('app.sub_invoice', true), '') <> 'on' then
       new.invoice_number := old.invoice_number;
@@ -210,6 +216,7 @@ begin
   select * into s from private.sub_payment_share(new.agreement_id, v_paid + new.amount, new.paid_on, new.amount, v_taxable, v_vat);
   new.taxable := s.taxable;
   new.vat := s.vat;
+  new.earned_vat := exists (select 1 from public.subcontractor_work w where w.agreement_id = new.agreement_id and w.work_date <= new.paid_on and w.vat > 0);
   return new;
 end;
 $$;
@@ -225,7 +232,7 @@ as $$
 $$;
 revoke all on function private.sub_invoice_text(text) from public;
 
-create trigger subcontractor_payments_zvat before insert or update of taxable, vat, invoice_number on public.subcontractor_payments
+create trigger subcontractor_payments_zvat before insert or update of taxable, vat, earned_vat, invoice_number on public.subcontractor_payments
   for each row execute function private.sub_payment_zvat();
 
 -- existing vouchers, by the same rule (entry order; nothing kept: none carried VAT figures yet)
@@ -498,7 +505,7 @@ begin
         jsonb_build_object('number', p.number, 'paid_on', p.paid_on, 'amount', p.amount, 'method', p.method, 'reference', p.reference, 'note', p.note,
                            'earned_then', p.earned_then, 'paid_before', p.paid_before, 'cancelled', null,
                            'vat', p.vat, 'taxable', p.taxable, 'rate', private.sub_vat_rate(o.id), 'invoice_number', p.invoice_number,
-                           'earned_vat', exists (select 1 from public.subcontractor_work w where w.agreement_id = p.agreement_id and w.work_date <= p.paid_on and w.vat > 0))
+                           'earned_vat', p.earned_vat)
       else
         jsonb_build_object('number', v.number, 'paid_on', v.paid_on, 'amount', v.amount, 'method', v.method, 'reference', v.reference, 'note', v.note,
                            'earned_then', null, 'paid_before', null, 'vat', v.vat, 'taxable', v.taxable, 'invoice_number', v.invoice_number,
