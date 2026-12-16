@@ -23,7 +23,7 @@ beforeAll(async () => {
     const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
     await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',50000,50000)", [org, quote]);
     await q("select public.issue_quote($1, null)", [quote]);
-    contract = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date - 30,60,50000,'sent') returning id", [org, quote, client])).rows[0].id;
+    contract = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',((now() at time zone 'Asia/Riyadh')::date) - 30,60,50000,'sent') returning id", [org, quote, client])).rows[0].id;
     await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'كامل',100,50000,'custom')", [org, contract]);
   });
   await asAdmin((q) => q("update public.contracts set status = 'accepted', accepted_at = now() - interval '30 days' where id = $1", [contract]));
@@ -43,7 +43,7 @@ type Line = { base: string; net: string; vat: string; amount: string };
 const work = (agreement: string, values: { m2?: number; percent?: number; on?: string }) =>
   as({ userId: owner }, async (q) => {
     const r = (await q<Line>(
-      "insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, percent, amount) values ($1,$2,coalesce($3::date, current_date),$4,$5,0) returning base, net, vat, amount",
+      "insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, percent, amount) values ($1,$2,coalesce($3::date, ((now() at time zone 'Asia/Riyadh')::date)),$4,$5,0) returning base, net, vat, amount",
       [org, agreement, values.on ?? null, values.m2 ?? null, values.percent ?? null],
     )).rows[0];
     return { net: Number(r.net), vat: Number(r.vat), amount: Number(r.amount) };
@@ -249,7 +249,7 @@ describe("the project's cost counts his work before VAT (the company recovers it
       const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
       await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',50000,50000)", [org, quote]);
       await q("select public.issue_quote($1, null)", [quote]);
-      const c = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date - 30,60,50000,'sent') returning id", [org, quote, client])).rows[0].id;
+      const c = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',((now() at time zone 'Asia/Riyadh')::date) - 30,60,50000,'sent') returning id", [org, quote, client])).rows[0].id;
       await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'كامل',100,50000,'custom')", [org, c]);
       return c;
     });

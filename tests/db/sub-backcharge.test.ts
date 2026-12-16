@@ -33,7 +33,7 @@ async function project(opts: { cost?: number; vat?: boolean; covered?: boolean; 
     const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'interior') returning id", [org, client])).rows[0].id;
     await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',5000,5000)", [org, quote]);
     await q("select public.issue_quote($1, null)", [quote]);
-    const contract = (await q<{ id: string; number: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status, warranty_months) values ($1,$2,1,$3,'interior',current_date - 60,10,5000,'sent',$4) returning id, number", [org, quote, client, opts.months ?? 6])).rows[0];
+    const contract = (await q<{ id: string; number: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status, warranty_months) values ($1,$2,1,$3,'interior',((now() at time zone 'Asia/Riyadh')::date) - 60,10,5000,'sent',$4) returning id, number", [org, quote, client, opts.months ?? 6])).rows[0];
     await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'كامل',100,5000,'custom')", [org, contract.id]);
     const sub = (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone, vat_number, vat_since) values ($1,$2,$3,$4,$5) returning id, number",
       [org, `مؤسسة الإتقان ${k}`, `96655410${String(k).padStart(3, "0")}`, opts.vat ? "310123456700003" : null, opts.vat ? "2026-01-01" : null])).rows[0];
@@ -42,7 +42,7 @@ async function project(opts: { cost?: number; vat?: boolean; covered?: boolean; 
   await asAdmin((q) => q("update public.contracts set status = 'accepted', accepted_at = now() - interval '60 days' where id = $1", [ids.contract.id]));
   const agreement = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'دهان','per_m2',20,300,'weekly',false) returning id", [org, ids.sub.id, ids.contract.id]))).rows[0].id;
   // 3,000.00 of work, ten days ago
-  await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 10,150,0)", [org, agreement]));
+  await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date) - 10,150,0)", [org, agreement]));
   await asAdmin((q) => q("update public.project_stages set status = 'confirmed', progress = 100, confirmed_at = now() - interval '30 days' where contract_id = $1", [ids.contract.id]));
   const request = (await asAdmin((q) => q<{ id: string; number: string }>("insert into public.maintenance_requests (organization_id, contract_id, body, source, covered) values ($1,$2,'تشققات في سقف المجلس','client',$3) returning id, number", [org, ids.contract.id, opts.covered ?? true]))).rows[0];
   const link = token();
@@ -55,7 +55,7 @@ const decline = (p: P) => svc("select public.subcontractor_portal_answer_mainten
 const repaired = (p: P, cost = 480, status = "resolved") => asAdmin((q) => q("update public.maintenance_requests set status = $2, cost = $3 where id = $1", [p.request.id, status, cost]));
 const record = (user: string, p: P, amount = 480, note: string | null = "أيام عامل 2 × 180 + مواد 120") =>
   as({ userId: user }, async (q) => (await q<{ id: string }>("select public.record_sub_backcharge($1,$2,$3,$4) as id", [p.request.id, p.sub.id, amount, note])).rows[0].id);
-const due = async (p: P, day = "current_date") =>
+const due = async (p: P, day = "((now() at time zone 'Asia/Riyadh')::date)") =>
   (await asAdmin((q) => q<{ due: string; late: string }>(`select due::text, late::text from private.sub_pay_due($1, 4, ${day} + 7)`, [p.sub.id]))).rows[0];
 const row = async (id: string) => (await asAdmin((q) => q<{ status: string; auto: boolean; decided_by: string | null; amount: string }>("select status, auto, decided_by, amount::text from public.subcontractor_backcharges where id = $1", [id]))).rows[0];
 const ready = async (opts: Parameters<typeof project>[0] = {}) => { const p = await project(opts); await decline(p); await repaired(p, opts.cost ?? 480); return p; };
@@ -104,7 +104,7 @@ describe("recording a repair deduction", () => {
     const p = await ready({ cost: 3480 });
     await record(owner, p, 3480);
     expect(await due(p)).toMatchObject({ due: "0" });
-    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date,60,0)", [org, p.agreement]));
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date),60,0)", [org, p.agreement]));
     // 1,200.00 of new work − 480.00 ours with him
     expect(await due(p)).toMatchObject({ due: "720.00" });
   });
@@ -116,7 +116,7 @@ describe("recording a repair deduction", () => {
     await expect(record(owner, p, 100)).rejects.toThrow(/already deducted/);
     // accepted (not declined): no deduction
     const q2 = await project();
-    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',current_date,null,$4)", [q2.sub.number, q2.link, q2.fwd, []]);
+    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',((now() at time zone 'Asia/Riyadh')::date),null,$4)", [q2.sub.number, q2.link, q2.fwd, []]);
     await repaired(q2);
     await expect(record(owner, q2)).rejects.toThrow(/did not decline/);
     // the repair not done yet
@@ -155,8 +155,8 @@ describe("recording a repair deduction", () => {
     const p = await ready();
     await record(owner, p);
     // the agreement is 300 m² × 20 = 6,000.00; 480.00 taken: at most 5,520.00 more may be paid
-    await expect(as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,5600,'transfer')", [org, p.agreement]))).rejects.toThrow(/more than the agreement/);
-    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,5520,'transfer')", [org, p.agreement]));
+    await expect(as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date),5600,'transfer')", [org, p.agreement]))).rejects.toThrow(/more than the agreement/);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date),5520,'transfer')", [org, p.agreement]));
   });
 
   it("a request charged to the client has no deduction (a contract with no warranty takes no request at all)", async () => {
@@ -210,7 +210,7 @@ describe("bug-hunter's review", () => {
     const p = await project();
     await decline(p);
     const again = (await as({ userId: owner }, (q) => q<{ id: string }>("select public.forward_maintenance($1,$2,$3,$4) as id", [p.request.id, p.sub.id, "تشققات في سقف المجلس", []]))).rows[0].id;
-    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',current_date + 1,null,$4)", [p.sub.number, p.link, again, []]);
+    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',((now() at time zone 'Asia/Riyadh')::date) + 1,null,$4)", [p.sub.number, p.link, again, []]);
     await repaired(p);
     await expectDenied(record(finance, p), /did not decline/);
   });
@@ -237,7 +237,7 @@ describe("bug-hunter's review", () => {
     // 3,000 done, 2,600 paid, 480 taken off; a sheet trims his work to 2,800 → 2,600 + 480 − 2,800 = 280 over
     const p = await ready();
     await record(owner, p);
-    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,2520,'cash')", [org, p.agreement]));
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date),2520,'cash')", [org, p.agreement]));
     const over = (await asAdmin((q) => q<{ v: string }>(
       "select (select coalesce(sum(amount),0) from public.subcontractor_payments where agreement_id = $1) + (select coalesce(sum(amount),0) from public.subcontractor_backcharges where agreement_id = $1 and status = 'approved') - 2800 as v", [p.agreement]))).rows[0].v;
     expect(Number(over)).toBe(200);
@@ -249,7 +249,7 @@ describe("bug-hunter's review", () => {
     const p = await ready();
     await record(owner, p);
     const v = (await as({ userId: finance }, (q) => q<{ number: string; earned_then: string; paid_before: string; taken_then: string }>(
-      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,2520,'cash') returning number, earned_then::text, paid_before::text, taken_then::text", [org, p.agreement]))).rows[0];
+      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date),2520,'cash') returning number, earned_then::text, paid_before::text, taken_then::text", [org, p.agreement]))).rows[0];
     expect(v).toMatchObject({ earned_then: "3000.00", paid_before: "0.00", taken_then: "480.00" });
     // users never write it: refused (no column grant) or kept by the trigger
     await as({ userId: owner }, (q) => q("update public.subcontractor_payments set taken_then = 0 where number = $1", [v.number])).catch((e: Error) => expect(e.message).toMatch(/permission denied/));
@@ -268,7 +268,7 @@ describe("Munira's review", () => {
     const again = (await as({ userId: owner }, (q) => q<{ id: string }>("select public.forward_maintenance($1,$2,$3,$4) as id", [p.request.id, p.sub.id, "تشققات في سقف المجلس", []]))).rows[0].id;
     await expect(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id]))).rejects.toThrow(/repair not done/);
     // he took it and the repair is done again (Munira, second round: the test must reach the second rule)
-    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',current_date,null,$4)", [p.sub.number, p.link, again, []]);
+    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',((now() at time zone 'Asia/Riyadh')::date),null,$4)", [p.sub.number, p.link, again, []]);
     await repaired(p);
     await expect(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id]))).rejects.toThrow(/he did not decline it/);
     // rejecting it stays possible
@@ -279,7 +279,7 @@ describe("Munira's review", () => {
     const p = await ready();
     const id = await record(owner, p);
     const v = (await as({ userId: finance }, (q) => q<{ number: string }>(
-      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,1000,'cash') returning number", [org, p.agreement]))).rows[0];
+      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date),1000,'cash') returning number", [org, p.agreement]))).rows[0];
     await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1, 'خصم بالخطأ')", [id]));
     const t = (await asAdmin((q) => q<{ t: string }>("select taken_then::text as t from public.subcontractor_payments where number = $1", [v.number]))).rows[0].t;
     expect(t).toBe("0.00");
