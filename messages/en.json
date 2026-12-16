@@ -3947,7 +3947,10 @@
     "bcDeclined": "declined: {reason}",
     "ap_sub_backcharge": "Repair cost to deduct from a subcontractor",
     "csvKindSubCredit": "Subcontractor credit note",
-    "proofHintReceipt": "A photo or PDF from the bank, kept with the receipt"
+    "proofHintReceipt": "A photo or PDF from the bank, kept with the receipt",
+    "vatCreditsPart": "of which subcontractors' credit notes −{amount}",
+    "vatCloseCredits": "Subcontractors' credit notes expected and not in: VAT {amount} ({names}). You can close the quarter; a note lowers the quarter of its own date.",
+    "vatNameSep": ", "
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",

@@ -92,6 +92,8 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
     { id: "s9", number: "SC-2026-009", name: "ورشة اللمسة للدهانات", phone: "966550001199", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
     // paid in full, then a repair he declined cost more than was left: he owes us back (Sara, 4هـ-2: «لنا عنده»)
     { id: "s10", number: "SC-2026-010", name: "مؤسسة الواجهة للدهانات", phone: "966550001288", services: ["exterior"], iban: null, vat_number: null, notes: null, is_active: true },
+    // piece 5ج-2 (Abdulaziz's example A): his agreement closed with an advance carrying VAT; he gave it back, his credit note is expected
+    { id: "s14", number: "SC-2026-014", name: "مؤسسة الجبس الحديث", phone: "966550001414", services: ["gypsum"], iban: null, vat_number: "300000000000003", vat_since: "2026-10-01", notes: null, is_active: true },
   ],
   agreements: [
     ...SAMPLE_SUBS.agreements,
@@ -137,6 +139,16 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
         // entered twice by mistake, cancelled the next day
         { id: "r11", number: "SR-2026-002", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", status: "cancelled", cancel_reason: "سُجّل مرتين", cancelled_on: "2026-12-11", proof: false, created_at: "2026-12-10T09:25:00Z" },
       ] },
+    // 400 m² × 15 before VAT; a measurement sheet cut it to 380 m² after his voucher of 6,900.00 (F-1207, VAT 900.00):
+    // 5,700 + 855 = 6,555 earned, closed, he gave back 345.00 → his credit note for 45.00 is expected (300 + 45)
+    { id: "g14", subcontractor_id: "s14", contract_id: "k2", scope: "أسقف جبس للمجلس", basis: "per_m2", rate: 15, quantity_m2: 380, schedule: "weekly", status: "closed", auto_progress: false,
+      vat: { rate: 15, inclusive: false, since: "2026-10-01" },
+      work: [{ id: "w14", work_date: "2026-11-24", quantity_m2: 380, percent: null, amount: 6555, net: 5700, vat: 855, note: null, auto: false }],
+      payments: [{ id: "p14", number: "SP-2026-012", paid_on: "2026-12-02", amount: 6900, method: "transfer", reference: "FT-88120", vat: 900, invoice_number: "F-1207", invoice_vat: 900, invoice_date: "2026-12-02", created_at: "2026-12-02T08:00:00Z" }],
+      receipts: [{ id: "r14", number: "SR-2026-003", received_on: "2026-12-14", amount: 345, method: "transfer", reference: "FT-91240", about: "refund", status: "live", cancel_reason: null, cancelled_on: null, proof: true, created_at: "2026-12-14T10:00:00Z" }],
+      credit_due: { vat: 45, net: 300, payment_id: "p14", invoice_number: "F-1207", invoice_date: "2026-12-02" },
+      // recorded with a wrong number and removed the same day: the expected note stands
+      credit_notes: [{ id: "cn1", payment_id: "p14", number: "CN-0041", date: "2026-12-15", net: 300, vat: 45, file: true, invoice_number: "F-1207", removed: true, removed_on: "2026-12-15", removed_reason: "رقم الإشعار غلط", closedQuarter: null }] },
     // a finished project handed over in October: his warranty runs; the repair on C-2026-002 names him (maintenance preview)
     { id: "g8", subcontractor_id: "s8", contract_id: "k1", scope: "أسقف جبس المجلس", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
       warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
@@ -514,5 +526,47 @@ export const SAMPLE_SUB_STATEMENT_REFUND: SubStatementDoc = {
   sub: { number: FACADE_SUB.number, name: FACADE_SUB.name, phone: "966550001288", iban: null, vat_number: null },
   statement: SAMPLE_SUB_PAGE_REFUND.statement,
   agreements: [{ contract: FENCE.contract, client: FENCE.client, scope: FENCE.scope, agreed: 1200, earned: 1200, paid: 1200, back: 100, taken: 180 }],
+  today: "2026-12-16",
+};
+
+/**
+ * Piece 5ج-2 (Abdulaziz's example A): «مؤسسة الجبس الحديث», SC-2026-014 — 400 m² × 15 before VAT cut to 380 m²
+ * after his voucher of 6,900.00 (his invoice F-1207, VAT 900.00); closed, he gave back 345.00 (SR-2026-003): his
+ * credit note for 300.00 + 45.00 is expected. `recorded` = after we recorded his note CN-0042.
+ */
+const GYPSUM_SUB = { number: "SC-2026-014", name: "مؤسسة الجبس الحديث", vat_number: "300000000000003", vat_since: "2026-10-01", vat_since_estimated: false };
+const creditAgreement = (recorded: boolean) => onPage({
+  id: "g14", contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", city: "الرياض", district: "الملقا", scope: "أسقف جبس للمجلس", basis: "per_m2" as const, rate: 15, quantity_m2: 380,
+  schedule: "weekly" as const, status: "closed" as const, created_at: "2026-11-20T10:00:00Z", price_includes_vat: false, vat_review: false,
+  work: [{ work_date: "2026-11-24", quantity_m2: 380, percent: null, amount: 6555, net: 5700, vat: 855, note: null }],
+  payments: [{ number: "SP-2026-012", paid_on: "2026-12-02", amount: 6900, method: "transfer", proof: false, vat: 900, taxable: 6900, invoice_number: "F-1207", invoice_date: "2026-12-02", estimated: false }],
+  voids: [],
+  receipts: [{ number: "SR-2026-003", received_on: "2026-12-14", amount: 345, method: "transfer" as const, about: "refund" as const, status: "live" as const, cancelled_on: null, at: "2026-12-14T10:00:00Z" }],
+  credit_notes: recorded ? [{ number: "CN-0042", date: "2026-12-16", net: 300, vat: 45, invoice_number: "F-1207" }] : [],
+  credit_expected: recorded ? null : { vat: 45, net: 300, invoice_number: "F-1207" },
+}, GYPSUM_SUB);
+export function sampleSubPageCredit(recorded: boolean): SubPortalData {
+  const g = creditAgreement(recorded);
+  return {
+    ...SAMPLE_SUB_PAGE,
+    subcontractor: GYPSUM_SUB,
+    buyer: BUYER,
+    agreements: [g],
+    statement: subStatement(
+      [{ id: g.id, contract: g.contract, client: g.client, scope: g.scope, stages: false }],
+      g.work.map((w) => ({ ...w, agreement_id: g.id })),
+      g.payments.map((x) => ({ ...x, agreement_id: g.id })),
+      [],
+      [],
+      g.receipts!.map((r) => ({ agreement_id: g.id, number: r.number, on: r.received_on, amount: r.amount, status: r.status, at: r.at, method: r.method })),
+      (g.credit_notes ?? []).map((c) => ({ agreement_id: g.id, number: c.number, on: c.date, vat: c.vat, invoice_number: c.invoice_number })),
+    ),
+  };
+}
+/** the same story's statement once his note is in (staff copy, `/print/subcontractors/SC-2026-014/statement`) */
+export const SAMPLE_SUB_STATEMENT_CREDIT: SubStatementDoc = {
+  sub: { number: GYPSUM_SUB.number, name: GYPSUM_SUB.name, phone: "966550001414", iban: null, vat_number: GYPSUM_SUB.vat_number },
+  statement: sampleSubPageCredit(true).statement,
+  agreements: [{ contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: "أسقف جبس للمجلس", agreed: 6555, earned: 6555, paid: 6900, back: 345, vat: "inc" }],
   today: "2026-12-16",
 };

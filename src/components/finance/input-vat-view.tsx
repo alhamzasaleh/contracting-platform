@@ -93,6 +93,7 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
                   <span className="ms-2 text-[13px] text-muted-foreground">{t("vatClosedLine", { amount: fmt.money(p.closed.recovered), date: fmt.date(p.closed.recovered_on) })}</span>
                 ) : null}
                 {p.subs > 0 && <span className="block text-[12px] text-muted-foreground" data-testid="vat-subs-part">{t("vatSubsPart", { amount: fmt.money(p.subs) })}</span>}
+                {p.credits < 0 && <span className="block text-[12px] text-muted-foreground" data-testid="vat-credits-part">{t("vatCreditsPart", { amount: fmt.money(-p.credits) })}</span>}
                 {p.review > 0 && (
                   <span className="block text-[12px]" data-testid="vat-review">
                     <span className="font-semibold text-warning">{t("vatReviewLine", { count: p.review })}</span>{" "}
@@ -193,12 +194,12 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
           {null}
         </FormDialog>
       )}
-      {closing && actions?.close && <CloseDialog period={closing} label={quarter(closing.period)} today={data.today} onClose={() => setClosing(null)} submit={actions.close} />}
+      {closing && actions?.close && <CloseDialog period={closing} label={quarter(closing.period)} today={data.today} creditsDue={data.creditsDue} onClose={() => setClosing(null)} submit={actions.close} />}
     </div>
   );
 }
 
-function CloseDialog({ period, label, today, onClose, submit }: { period: VatSummaryPeriod; label: string; today: string; onClose: () => void; submit: NonNullable<InputVatActions["close"]> }) {
+function CloseDialog({ period, label, today, creditsDue, onClose, submit }: { period: VatSummaryPeriod; label: string; today: string; /** subcontractors' credit notes expected and not in (piece 5ج-2): warned, never blocking */ creditsDue?: InputVatData["creditsDue"]; onClose: () => void; submit: NonNullable<InputVatActions["close"]> }) {
   const t = useTranslations("finance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -236,6 +237,11 @@ function CloseDialog({ period, label, today, onClose, submit }: { period: VatSum
       </div>
       {period.subs > 0 && <p className="text-[13px] text-muted-foreground" data-testid="vat-close-locks">{t("vatCloseLocks", { amount: fmt.money(period.subs) })}</p>}
       {period.review > 0 && <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="vat-close-review">{t("vatCloseReview", { count: period.review })}</p>}
+      {creditsDue && creditsDue.vat > 0.005 && (
+        <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="vat-close-credits">
+          {t("vatCloseCredits", { amount: fmt.money(creditsDue.vat), names: creditsDue.subs.join(t("vatNameSep")) })}
+        </p>
+      )}
       <Field id="vat-n" label={t("vatNote")} optional={t("optional")}>
         <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </Field>

@@ -1,0 +1,72 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Piece 5ج-2 (Abdulaziz's sheet, Dec 2026): his credit note. Sample: «مؤسسة الجبس الحديث» (SC-2026-014),
+ * example A — 380 m² × 15 before VAT after his voucher of 6,900.00 (F-1207, VAT 900.00); closed, he gave back
+ * 345.00: his note for 300.00 + 45.00 is expected. A note with a wrong number was removed.
+ */
+test("staff: the expected note on his card, the record dialog checks the VAT, the removed one stays", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-014");
+  const due = page.getByTestId("credit-due");
+  await expect(due).toContainText("ينتظر إشعاره الدائن");
+  await expect(due).toContainText("F-1207");
+  await expect(due).toContainText("45.00");
+  const removed = page.getByTestId("credit-line").filter({ hasText: "CN-0041" });
+  await expect(removed.getByTestId("credit-removed")).toBeVisible();
+  await expect(removed).toContainText("رقم الإشعار غلط");
+
+  await due.getByTestId("credit-record").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("credit-net")).toHaveValue("300.00");
+  await expect(dialog.getByTestId("credit-vat")).toHaveValue("45.00");
+  await expect(dialog.getByTestId("credit-total")).toContainText("345.00");
+  const save = dialog.getByRole("button", { name: "تسجيل الإشعار" });
+  // no number yet
+  await expect(save).toBeDisabled();
+  await dialog.getByTestId("credit-number").fill("CN-0042");
+  await expect(save).toBeEnabled();
+  // more than expected (criterion 22)
+  await dialog.getByTestId("credit-vat").fill("46");
+  await expect(dialog).toContainText("أكثر من الضريبة المتوقعة");
+  await expect(save).toBeDisabled();
+  // the rate doesn't match the amount
+  await dialog.getByTestId("credit-vat").fill("40");
+  await expect(dialog).toContainText("ما تطابق 15%");
+  await expect(save).toBeDisabled();
+  await dialog.getByTestId("credit-vat").fill("45");
+  // before his invoice's date (criterion 23)
+  await dialog.getByTestId("credit-date").fill("2026-11-30");
+  await expect(dialog).toContainText("قبل تاريخ فاتورته");
+  await expect(save).toBeDisabled();
+});
+
+test("the list says it needs action", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors");
+  const row = page.getByRole("listitem").filter({ hasText: "مؤسسة الجبس الحديث" });
+  await expect(row.getByTestId("sub-flag-credit")).toContainText("ينتظر إشعاره الدائن");
+});
+
+test("his page: the note we wait for with what to write, then the one recorded; his statement", async ({ page }) => {
+  await page.goto("/dev/preview/sub-page/credit");
+  const wait = page.getByTestId("sub-credit-expected");
+  await expect(wait).toContainText("ننتظر منك إشعاراً دائناً على فاتورتك F-1207");
+  await expect(wait).toContainText("300.00");
+  await expect(wait).toContainText("345.00");
+  await page.goto("/dev/preview/sub-page/credit?recorded=1");
+  await expect(page.getByTestId("sub-credit-expected")).toHaveCount(0);
+  await expect(page.getByTestId("sub-credit-recorded")).toContainText("CN-0042");
+  await page.goto("/dev/preview/print/subcontractors/SC-2026-014/statement?credit=1");
+  const doc = page.getByTestId("sub-statement");
+  await expect(doc.getByTestId("statement-credit")).toContainText("F-1207");
+  await expect(doc).toContainText("CN-0042");
+});
+
+test("purchase VAT: his notes said under the quarter; closing warns of notes expected", async ({ page }) => {
+  await page.goto("/dev/preview/reports/vat");
+  const tab = page.getByTestId("input-vat");
+  await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 4، 2026" }).getByTestId("vat-credits-part")).toContainText("45.00");
+  await tab.getByTestId("vat-close").click();
+  const warn = page.getByRole("dialog").getByTestId("vat-close-credits");
+  await expect(warn).toContainText("مؤسسة الجبس الحديث");
+  await expect(warn).toContainText("45.00");
+});

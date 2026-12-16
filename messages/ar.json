@@ -3947,7 +3947,10 @@
     "bcDeclined": "اعتذر: {reason}",
     "ap_sub_backcharge": "خصم تكلفة إصلاح من مستحق مقاول باطن",
     "csvKindSubCredit": "إشعار دائن من مقاول",
-    "proofHintReceipt": "صورة أو PDF من البنك، ينحفظ مع السند"
+    "proofHintReceipt": "صورة أو PDF من البنك، ينحفظ مع السند",
+    "vatCreditsPart": "منها إشعارات دائنة من مقاولين −{amount}",
+    "vatCloseCredits": "إشعارات دائنة متوقعة من مقاولين ما وصلت: ضريبة {amount} ({names}). تقدر تقفل الربع، وإشعاره ينقص الربع اللي فيه تاريخه.",
+    "vatNameSep": "، "
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
