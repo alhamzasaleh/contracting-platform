@@ -13,6 +13,8 @@ import { portalAgreementValue, portalVatShown, portalVatWords } from "@/lib/subc
 import { dueOfWork } from "@/lib/items/subcontractor";
 import type { SubDue } from "@/components/subcontractors/sub-dues";
 import type { DocOrg } from "@/components/subcontractors/documents";
+import { SUB_AGREEMENT_RE, type AgreementTerms, type TermChange } from "@/lib/subcontractors/agreement";
+import type { PortalSign } from "@/components/subcontractors/agreement-portal";
 
 /**
  * The subcontractor's own page (/s/<SC-…>/<token>). Read by the server only: rate limited per IP, then the
@@ -28,6 +30,13 @@ export type SubPortalAgreement = {
   agreed: number; words: ReturnType<typeof portalVatWords>;
   /** his schedule tied to the order's stages (stages agreements) */
   dues?: SubDue[];
+  /** the agreement's number and where its signature stands (piece 5ب): null = never sent to him */
+  number?: string | null;
+  sign?: PortalSign;
+  /** what staff changed after he signed */
+  changed?: TermChange[];
+  /** his warranty, only once he signed it */
+  warranty?: SubWarrantyRow | null;
   /** recorded = the Riyadh day it was entered (piece 4d: due from the later of the two) */
   work: { work_date: string; recorded?: string | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
@@ -181,4 +190,38 @@ export async function loadSubPortalProof(number: string, token: string, voucher:
     return { path: null, limited: false };
   }
   return { path: typeof data === "string" ? data : null, limited: false };
+}
+
+/** his agreement as his page shows it: the version waiting for him, else the one he signed (never a draft) — piece 5ب */
+export type SubPortalAgreementDoc = {
+  terms: AgreementTerms;
+  version: number;
+  status: "sent" | "signed";
+  sent_at: string;
+  signed_at: string | null;
+  signed_name: string | null;
+  signature: string | null;
+  remark: string | null;
+  remark_at: string | null;
+  /** his ID / iqama is asked on signing (no unified number, never given on an earlier signature) */
+  id_needed: boolean;
+  /** what staff changed after he signed */
+  changed: TermChange[];
+};
+
+export async function loadSubPortalAgreement(number: string, token: string, agreement: string): Promise<{ doc: SubPortalAgreementDoc | null; logoUrl: string | null; brand: Brand | null }> {
+  const none = { doc: null, logoUrl: null, brand: null };
+  if (!SUB_NUMBER_RE.test(number) || !TOKEN_RE.test(token) || !SUB_AGREEMENT_RE.test(agreement)) return none;
+  if ((await rateLimit(`sub:view:${await clientIp()}`, 30, 60)) !== "ok") return none;
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("subcontractor_portal_agreement", { p_number: number, p_token: token, p_agreement: agreement });
+  if (error) {
+    // «not found» is his answer for someone else's / a draft agreement: no detail
+    if (!/agreement not found/.test(error.message)) console.error("[sub-portal] agreement failed", { code: error.code });
+    return none;
+  }
+  const raw = data as unknown as (SubPortalAgreementDoc & { org: { id: string; logo_path: string | null; brand: Brand } }) | null;
+  if (!raw) return none;
+  const { org, ...doc } = raw;
+  return { doc, brand: org.brand, logoUrl: await portalLogo(admin, org.id, org.logo_path) };
 }

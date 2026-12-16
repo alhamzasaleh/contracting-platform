@@ -16,7 +16,7 @@ import { useSubDueWhen } from "@/components/subcontractors/sub-dues";
 
 export type DocOrg = { name: string; legal_name: string | null; cr_number?: string | null; vat_number?: string | null; city?: string | null; address?: string | null; signatory_name?: string | null; signatory_title?: string | null; logoUrl?: string | null };
 
-function Header({ org, title, number, date }: { org: DocOrg; title: string; number: string; date?: string }) {
+export function Header({ org, title, number, date }: { org: DocOrg; title: string; number: string; date?: string }) {
   const sep = useListSep();
   const t = useTranslations("voucher");
   const { fmt } = useFormatter();
@@ -43,8 +43,8 @@ function Header({ org, title, number, date }: { org: DocOrg; title: string; numb
   );
 }
 
-const Corner = () => <span aria-hidden className="absolute end-0 top-0 size-10 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] print:size-8" />;
-const ARTICLE = "relative mx-auto grid min-w-0 max-w-[820px] gap-6 overflow-hidden rounded-3xl border border-border bg-white text-[14px] leading-7 text-basalt print:rounded-none print:border-0 print:px-0 print:pb-0 print:pt-10 p-10";
+export const Corner = () => <span aria-hidden className="absolute end-0 top-0 size-10 bg-clay [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] print:size-8" />;
+export const ARTICLE = "relative mx-auto grid min-w-0 max-w-[820px] gap-6 overflow-hidden rounded-3xl border border-border bg-white text-[14px] leading-7 text-basalt print:rounded-none print:border-0 print:px-0 print:pb-0 print:pt-10 p-10";
 
 /** سند صرف — a payment to a subcontractor (SP-), signed by him on receipt. */
 export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVoucherDoc }) {
@@ -338,7 +338,7 @@ function Total({ label, value, strong, note }: { label: string; value: string; s
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-3 border-b border-sand/70 py-2.5 last:border-0 print:py-1">
       <dt className="text-doc-muted">{label}</dt>

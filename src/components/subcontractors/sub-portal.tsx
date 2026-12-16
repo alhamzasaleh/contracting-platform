@@ -20,6 +20,8 @@ import { awaitedInvoices, invoiceToWrite, portalPay, portalRegistered, portalVou
 import { DEFAULT_SUB_PAYDAY, nextPayday } from "@/lib/subcontractors/payday";
 import type { SubPortalData } from "@/lib/sub-portal";
 import { cn, iso, ltr } from "@/lib/utils";
+import { AgreementPortalLine } from "@/components/subcontractors/agreement-portal";
+import { SubWarrantyLine } from "@/components/subcontractors/sub-warranty";
 
 /** The subcontractor's own page: his projects, the work recorded for him, his payments and his balance. */
 export function SubPortalView({ data, logoUrl, token, maintenanceActions, receiptAction }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions; receiptAction?: SubReceiptAction }) {
@@ -92,7 +94,9 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
           <p className="rounded-3xl border border-border bg-surface p-5 text-[14px] text-muted-foreground">{t("empty")}</p>
         ) : (
           <ul className="grid gap-3">
-            {data.agreements.map((g) => {
+            {data.agreements.map((g, _i, all) => {
+              // the first agreement waiting for his signature carries the clay button
+              const firstToSign = all.find((x) => x.sign?.status === "sent" && !x.sign.remarked)?.id;
               const agreed = g.agreed;
               const earned = g.work.reduce((a, w) => a + w.amount, 0);
               const paid = g.payments.reduce((a, p) => a + p.amount, 0);
@@ -119,6 +123,9 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                         ? t(g.words.rate === "ex" ? "lumpEx" : "lumpInc")
                         : ts("lump")}
                   </p>
+                  {/* his agreement to sign, or signed (piece 5ب); his warranty only once he signed it */}
+                  <AgreementPortalLine number={g.number} sign={g.sign} changed={g.changed} base={base} primary={g.id === firstToSign} />
+                  <SubWarrantyLine w={g.warranty} today={data.today} own />
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3 text-[13px]">
                     <Stat label={t("agreedOwn")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "mixed" ? "valueVatMixed" : "valueVatInc") : undefined} testId="sub-agreed" />
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />

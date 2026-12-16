@@ -202,7 +202,7 @@ export const WA_TEMPLATES = {
   },
   // piece 5ب: his agreement sent for his signature (no button: the token is never stored); sent only with a live link
   lcp_sub_agreement_sign: {
-    body: "أهلاً {{1}}، اتفاقية عملك في مشروع «{{2}}» جاهزة وبانتظار توقيعك. بنودها في صفحة حسابك، ورابطها صالح حتى {{3}}.",
+    body: "أهلاً {{1}}، اتفاقية عملك في مشروع «{{2}}» جاهزة وبانتظار توقيعك، ورابط صفحة حسابك صالح حتى {{3}}. افتح الصفحة لقراءة البنود والتوقيع عليها.",
     examples: ["أبو فهد", "خالد العتيبي · فلة حي النرجس", "الثلاثاء، 16 مارس 2027"],
   },
   lcp_sub_warranty_until: {

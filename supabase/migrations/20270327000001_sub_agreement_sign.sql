@@ -559,6 +559,8 @@ begin
     raise exception 'agreement not found' using errcode = '22023';
   end if;
   return jsonb_build_object('terms', v.terms, 'version', v.version, 'status', v.status, 'sent_at', v.sent_at,
+    -- the page's logo and colours only (the document's company details are in the frozen terms)
+    'org', (select jsonb_build_object('id', o.id, 'logo_path', o.logo_path, 'brand', o.brand) from public.organizations o where o.id = g.organization_id),
     'signed_at', v.signed_at, 'signed_name', v.signed_name, 'signature', v.signature,
     'remark', v.remark, 'remark_at', v.remark_at,
     'id_needed', v.status = 'sent' and private.sub_needs_id(g.subcontractor_id),

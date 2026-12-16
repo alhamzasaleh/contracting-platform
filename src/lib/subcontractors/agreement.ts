@@ -41,6 +41,9 @@ export type AgreementVersion = {
   withdrawn_reason: "replaced" | "edited" | "staff" | "cancelled" | null;
 };
 
+/** an agreement's number (SA-2026-001) */
+export const SUB_AGREEMENT_RE = /^SA-\d{4}-\d{3,6}$/;
+
 /** the terms compared after he signed (the same list as the database's trigger) */
 export const SIGNED_TERMS = ["scope", "basis", "rate", "quantity_m2", "price_includes_vat", "schedule", "supplies", "starts_on", "ends_on"] as const;
 export type SignedTerm = (typeof SIGNED_TERMS)[number];

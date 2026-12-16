@@ -1,5 +1,6 @@
 import type { PettyCashData, SubcontractorsData } from "@/lib/data/subcontractors";
 import { portalAgreementValue, portalVatWords } from "@/lib/subcontractors/portal";
+import { SAMPLE_AGREEMENT_VERSIONS } from "./sample-sub-agreement";
 
 /** the cameras subcontractor's schedule: 5,550 including his VAT, paid 50 / 40 / 10 % on the order's stages */
 const STAGE_DUES = [
@@ -33,6 +34,8 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   agreements: [
     {
       id: "g1", subcontractor_id: "s1", contract_id: "k0", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400, schedule: "weekly", status: "active", auto_progress: false,
+      // signed on his page (piece 5ب)
+      number: "SA-2026-001", supplies: "us", starts_on: "2026-11-20", ends_on: "2026-12-20", created_at: "2026-11-19T08:00:00Z", versions: SAMPLE_AGREEMENT_VERSIONS.g1, changed: [],
       // his warranty follows the project's (piece 4c): running project, not handed over yet (as on his page)
       warranty: { months: 6, handover_on: null, ends_on: null },
       work: [
@@ -47,10 +50,14 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23", received_at: "2026-11-22T18:00:00Z" }],
     },
     { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001",
+      // his remark instead of signing (piece 5ب)
+      number: "SA-2026-002", supplies: "sub", starts_on: "2026-12-01", ends_on: "2026-12-31", created_at: "2026-12-14T08:00:00Z", versions: SAMPLE_AGREEMENT_VERSIONS.g2, changed: [],
       // registered in December, after this work: his work before it carries no VAT; the price's basis waits for the owner
       vat: { rate: 15, inclusive: true, since: "2026-12-01" }, vat_review: true, work: [{ id: "w3", work_date: "2026-11-10", quantity_m2: null, percent: 50, amount: 4500, note: "تلقائي من تقدم المشروع: 50%", auto: true }], payments: [] },
     // an items order (cameras): his quote's terms 50 / 40 / 10 on the order's stages, at the quote's cost 5,550 (his VAT within it)
     { id: "g3", subcontractor_id: "s3", contract_id: "k3", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
+      // sent, waiting for his signature (piece 5ب)
+      number: "SA-2026-003", supplies: "sub", starts_on: "2026-12-11", ends_on: "2026-12-25", created_at: "2026-12-11T08:00:00Z", versions: SAMPLE_AGREEMENT_VERSIONS.g3, changed: [],
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       // his payment of 2,775 including his VAT: 2,413.04 + 361.96
       work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
@@ -216,6 +223,8 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
   agreements: [onPage({
     id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z", price_includes_vat: false, vat_review: false,
+    // his agreement waits for his signature (piece 5ب): no warranty line until he signs it
+    number: "SA-2026-001", sign: { status: "sent", version: 1, sent_at: "2026-12-15T10:00:00Z", signed_at: null, signed_name: null, remarked: false }, changed: [], warranty: null,
     work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, net: amount, vat: 0, note: null })),
     payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false })),
     voids: (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, amount, cancelled_at }) => ({ number, paid_on, amount, cancelled_at })),
@@ -231,6 +240,8 @@ export const SAMPLE_SUB_PAGE_STAGES: SubPortalData = {
   agreements: [onPage({
     id: "g3", contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", city: "الرياض", district: "النرجس", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null,
     schedule: "stages", status: "active", created_at: "2026-12-11T09:00:00Z", price_includes_vat: true, vat_review: false,
+    // signed (piece 5ب): his warranty line comes back, with the months he signed
+    number: "SA-2026-003", sign: { status: "signed", version: 1, sent_at: "2026-12-11T10:00:00Z", signed_at: "2026-12-11T18:30:00Z", signed_name: "فهد العتيبي", remarked: false }, changed: [], warranty: { months: 12, handover_on: null, ends_on: null },
     work: [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: null }],
     payments: [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", proof: true, vat: 361.96, taxable: 2775, invoice_number: "F-4471", invoice_date: "2026-12-12", estimated: false }],
     dues: STAGE_DUES,

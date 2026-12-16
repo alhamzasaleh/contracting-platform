@@ -112,8 +112,9 @@ describe("the subcontractors list", () => {
       ["SC-2026-005", null],
       // the advance of Sunday 13 Dec: paid on Thursday 17
       ["SC-2026-007", "due"],
-      ["SC-2026-006", "none"],
+      // an agreement waiting for his signature (piece 5ب) comes before one with no agreement at all
       ["SC-2026-003", null],
+      ["SC-2026-006", "none"],
       // paid in full, then a repair deduction: he owes us 180.00 (Sara, 4هـ-2)
       ["SC-2026-010", null],
       ["SC-2026-008", "stopped"],

@@ -11,6 +11,7 @@ import { TOKEN_RE } from "@/lib/portal-token";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
 import { receiptError } from "@/lib/subcontractors/receipt";
+import { agreementError, SUB_AGREEMENT_RE } from "@/lib/subcontractors/agreement";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -141,4 +142,50 @@ export async function answerSubPayment(input: unknown): Promise<ActionResult<Sub
   if (!data) return { ok: false, error: "linkInvalid" };
   after(runBackground);
   return { ok: true, data: data as unknown as SubReceipt };
+}
+
+const agreementSchema = z
+  .object({
+    number: z.string().regex(SUB_NUMBER_RE),
+    token: z.string().regex(TOKEN_RE),
+    agreement: z.string().regex(SUB_AGREEMENT_RE),
+    version: z.number().int().min(1).max(9999),
+    action: z.enum(["sign", "remark"]),
+    name: z.string().trim().max(160).nullable().optional(),
+    signature: z.string().regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/).max(200_000).nullable().optional(),
+    id_number: z.string().regex(/^\d{10}$/).nullable().optional(),
+    remark: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict();
+
+export type SubAgreementAnswer = { status: "sent" | "signed"; signed_at: string | null; signed_name: string | null; remark?: string | null; remark_at?: string | null };
+
+/**
+ * He signs his agreement (name, drawn signature, his ID only when asked) or writes a remark instead (piece 5ب, ق7).
+ * The version he read is named: a version staff withdrew meanwhile is refused («تغيّرت الاتفاقية»). Rate limited per IP.
+ */
+export async function signSubAgreementPortal(input: unknown): Promise<ActionResult<SubAgreementAnswer>> {
+  const parsed = agreementSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  if (v.action === "sign") {
+    if ((v.name?.length ?? 0) < 2) return { ok: false, error: "subAgreementName" };
+    if (!v.signature) return { ok: false, error: "subAgreementSignature" };
+  } else if ((v.remark?.length ?? 0) < 3) return { ok: false, error: "subAgreementRemark" };
+  const ip = await clientIp();
+  if ((await rateLimit(`sub:agreement:${ip}`, 10, 600)) !== "ok") return { ok: false, error: "rateLimited" };
+  const agent = (await headers()).get("user-agent")?.slice(0, 500) ?? null;
+  const sign = v.action === "sign";
+  const { data, error } = await createAdminClient().rpc("subcontractor_portal_sign_agreement", {
+    p_number: v.number, p_token: v.token, p_agreement: v.agreement, p_version: v.version, p_action: v.action,
+    p_name: sign ? (v.name ?? null) : null, p_signature: sign ? (v.signature ?? null) : null, p_id_number: sign ? (v.id_number ?? null) : null,
+    p_remark: sign ? null : (v.remark ?? null), p_ip: ip === "unknown" ? null : ip.slice(0, 64), p_user_agent: agent,
+  });
+  if (error) {
+    console.error("[sub-portal] agreement answer failed", { code: error.code }); // never the message
+    return { ok: false, error: agreementError(error.message) };
+  }
+  if (!data) return { ok: false, error: "linkInvalid" };
+  after(runBackground);
+  return { ok: true, data: data as unknown as SubAgreementAnswer };
 }
