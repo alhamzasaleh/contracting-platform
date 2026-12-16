@@ -220,12 +220,12 @@ export const SAMPLE_SUB_PAGE_VAT: SubPortalData = {
   ...SAMPLE_SUB_PAGE,
   subcontractor: PLASTER,
   agreements: [onPage({
-    id: "g7", contract: "C-2026-003", client: "شركة البناء المتقن · مجلس السهلي", city: "الرياض", district: "النرجس", scope: "أسقف جبس للمجلس", basis: "per_m2", rate: 15, quantity_m2: 400,
+    id: "g7", contract: "C-2026-008", client: "أبو سلطان القحطاني · فيلا الملقا", city: "الرياض", district: "الملقا", scope: "أسقف جبس للدورين", basis: "per_m2", rate: 15, quantity_m2: 400,
     schedule: "weekly", status: "active", created_at: "2026-11-24T09:00:00Z", price_includes_vat: false, vat_review: false,
     work: vatWork, payments: vatPays,
   }, PLASTER)],
   statement: subStatement(
-    [{ id: "g7", contract: "C-2026-003", client: "شركة البناء المتقن · مجلس السهلي", scope: "أسقف جبس للمجلس" }],
+    [{ id: "g7", contract: "C-2026-008", client: "أبو سلطان القحطاني · فيلا الملقا", scope: "أسقف جبس للدورين" }],
     vatWork.map((w) => ({ ...w, agreement_id: "g7" })),
     vatPays.map((p) => ({ ...p, agreement_id: "g7" })),
   ),
@@ -255,6 +255,17 @@ export const SAMPLE_SUB_STATEMENT_VAT: SubStatementDoc = {
   sub: { number: PLASTER.number, name: PLASTER.name, phone: "966552223333", iban: null, vat_number: PLASTER.vat_number },
   statement: SAMPLE_SUB_PAGE_VAT.statement,
   agreements: SAMPLE_SUB_PAGE_VAT.agreements.map((g) => ({
+    contract: g.contract, client: g.client, scope: g.scope, agreed: g.agreed, vat: g.words.value,
+    earned: g.work.reduce((a, w) => a + w.amount, 0), paid: g.payments.reduce((a, p) => a + p.amount, 0),
+  })),
+  today: "2026-12-16",
+};
+
+/** the statement of the one registered after part of his work (example B) */
+export const SAMPLE_SUB_STATEMENT_BEFORE_REG: SubStatementDoc = {
+  sub: { number: PAINTER.number, name: PAINTER.name, phone: "966557778888", iban: null, vat_number: PAINTER.vat_number },
+  statement: SAMPLE_SUB_PAGE_BEFORE_REG.statement,
+  agreements: SAMPLE_SUB_PAGE_BEFORE_REG.agreements.map((g) => ({
     contract: g.contract, client: g.client, scope: g.scope, agreed: g.agreed, vat: g.words.value,
     earned: g.work.reduce((a, w) => a + w.amount, 0), paid: g.payments.reduce((a, p) => a + p.amount, 0),
   })),

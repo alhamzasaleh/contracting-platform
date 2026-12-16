@@ -45,9 +45,9 @@ describe("the words beside the price and the value", () => {
   it("not registered: no word on VAT", () => {
     expect(portalVatWords(perM2, none, today)).toEqual({ rate: null, value: null });
   });
-  it("registered, per m² before VAT: «قبل الضريبة» + «شامل الضريبة المستحقة»", () => {
-    expect(portalVatWords(perM2, reg, today)).toEqual({ rate: "ex", value: "due" });
-    expect(portalVatWords({ ...perM2, price_includes_vat: true }, reg, today)).toEqual({ rate: "inc", value: "due" });
+  it("registered, per m² before VAT: «قبل الضريبة» + «شامل الضريبة»", () => {
+    expect(portalVatWords(perM2, reg, today)).toEqual({ rate: "ex", value: "inc" });
+    expect(portalVatWords({ ...perM2, price_includes_vat: true }, reg, today)).toEqual({ rate: "inc", value: "inc" });
   });
   it("a stages order: «شامل الضريبة»", () => {
     expect(portalVatWords({ basis: "lump", schedule: "stages", price_includes_vat: true, vat_review: false }, reg, today)).toEqual({ rate: "inc", value: "inc" });
@@ -157,5 +157,26 @@ describe("a voucher only part of which carries VAT (integration review, 2d)", ()
       .toEqual({ kind: "estimated", vat: 130.43, taxable: 1000 });
     expect(portalVoucherVat({ vat: 391.3, invoice_number: "INV-7781", invoice_date: "2026-12-02", estimated: false, amount: 3000, taxable: 3000 }))
       .toEqual({ kind: "invoice", vat: 391.3, number: "INV-7781", date: "2026-12-02", taxable: null });
+  });
+});
+
+import { invoiceToWrite } from "@/lib/subcontractors/portal";
+
+describe("what he writes on his invoice — the voucher's own breakdown (Sara, 2d ح1–ح2)", () => {
+  it("a fully taxable voucher: before VAT 3,391.30 + VAT 508.70 = 3,900", () => {
+    expect(invoiceToWrite({ amount: 3900, taxable: 3900, vat: 508.7 })).toEqual({ untaxed: 0, net: 3391.3, vat: 508.7, total: 3900 });
+  });
+  it("partly taxable (example B): not taxable 2,000, before VAT 869.57, VAT 130.43, total 3,000", () => {
+    expect(invoiceToWrite({ amount: 3000, taxable: 1000, vat: 130.43 })).toEqual({ untaxed: 2000, net: 869.57, vat: 130.43, total: 3000 });
+  });
+});
+
+describe("the words under the value say «شامل الضريبة» unless part of the work was before his registration (Sara, 2d م6)", () => {
+  const perM2 = { basis: "per_m2" as const, schedule: "weekly" as const, price_includes_vat: false, vat_review: false };
+  it("all work after his registration: «شامل الضريبة»", () => {
+    expect(portalVatWords({ ...perM2, work: [{ work_date: "2026-11-26" }] }, reg, today).value).toBe("inc");
+  });
+  it("part before it: «شامل الضريبة على أعمالك بعد تسجيلك»", () => {
+    expect(portalVatWords({ ...perM2, work: [{ work_date: "2026-12-10" }] }, { vat_number: reg.vat_number, vat_since: "2026-12-11" }, today).value).toBe("mixed");
   });
 });

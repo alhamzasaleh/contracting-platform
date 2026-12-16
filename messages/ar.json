@@ -3257,7 +3257,7 @@
     "entry": "البيان",
     "balance": "الرصيد",
     "statementEmpty": "ما فيه حركات بعد.",
-    "paymentLine": "دفعة مدفوعة",
+    "paymentLine": "سند صرف",
     "statementNote": "الرصيد = قيمة الأعمال المنفذة ناقص إجمالي المدفوع. الموجب رصيد مستحق للمقاول، والسالب دفعات مقدمة.",
     "accountTitleSeen": "حسابه في المشاريع اللي تشوفها ({n})",
     "waPaidButton": "أبلغه بالدفعة",
@@ -3407,11 +3407,15 @@
     "cancelClosedQuarter": "ضمن {quarter} (مقفل): ألغِ إقفال الربع من ضريبة المشتريات أولاً.",
     "payClosedQuarter": "ضمن {quarter} في ضريبة المشتريات (مقفل): للإلغاء أو تعديل فاتورته ألغِ إقفال الربع",
     "openPurchaseVat": "افتح ضريبة المشتريات",
-    "vatCol": "منها الضريبة",
     "ofVat": "منها ضريبة {vat}",
     "ofEstimated": "منها تقديرية {vat}",
     "estimatedNote": "* ضريبة تقديرية حتى تصل الفاتورة الضريبية من المقاول",
-    "vatIncluded": "شامل الضريبة"
+    "vatIncluded": "شامل الضريبة",
+    "vatUnder": "ضريبة {vat}",
+    "statementInvoice": "فاتورته {n}",
+    "statementAwaiting": "بانتظار فاتورته الضريبية",
+    "subVatOf": "الرقم الضريبي للمقاول {n}",
+    "vatIncludedMixed": "شامل الضريبة على الأعمال بعد تسجيله"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4400,7 +4404,8 @@
     "withVat": "شامل الضريبة",
     "notTaxable": "غير خاضع للضريبة",
     "taxableNet": "الخاضع للضريبة (قبل الضريبة)",
-    "signatureStamp": "التوقيع والختم"
+    "signatureStamp": "التوقيع والختم",
+    "orgVat": "الرقم الضريبي {n}"
   },
   "partnerPage": {
     "intro": "هنا كل عميل جاء عن طريقك: وين وصل، ومكافأتك منه ({percent}%)",
@@ -4670,16 +4675,13 @@
     "validUntil": "الرابط صالح حتى {date}",
     "lumpEx": "مقطوعية قبل الضريبة",
     "lumpInc": "مقطوعية شاملة الضريبة",
-    "valueVatDue": "شامل الضريبة المستحقة",
     "valueVatInc": "شامل الضريبة",
     "workVat": "منها ضريبة {vat}",
     "workBeforeReg": "بدون ضريبة، قبل تسجيلك في الضريبة",
     "payInvoice": "منها ضريبة {vat} · فاتورتك {number}",
     "payInvoiceDated": "منها ضريبة {vat} · فاتورتك {number} بتاريخ {date}",
-    "payEstimated": "منها ضريبة {vat} (تقديرية) · بانتظار فاتورتك الضريبية",
+    "payEstimated": "منها ضريبة {vat} · بانتظار فاتورتك الضريبية",
     "invoiceTitle": "بيانات فاتورتك الضريبية لنا",
-    "vatSince": "مسجّل ضريبياً من {date}",
-    "vatSinceEstimated": "حسب سجلاتنا أنت مسجّل ضريبياً من {date}، وإذا غير صحيح أرسل لنا شهادة التسجيل",
     "buyerName": "الاسم",
     "buyerVat": "الرقم الضريبي",
     "buyerCr": "الرقم الموحد",
@@ -4687,10 +4689,14 @@
     "placeSep": "، ",
     "copyDetails": "نسخ البيانات",
     "copied": "انسخت",
-    "waitingTitle": "دفعات ننتظر فاتورتك عليها",
-    "waitingVat": "{amount} · منها ضريبة {vat}",
-    "taxablePart": "الخاضع للضريبة {amount}",
-    "waitingVatPart": "{amount} · الخاضع للضريبة {taxable} · منها ضريبة {vat}"
+    "waitingTitle": "دفعات ننتظر فاتورتك الضريبية عليها",
+    "taxablePart": "الخاضع للضريبة قبل الضريبة {amount}",
+    "yourVat": "أنت مسجّل عندنا ضريبياً: رقمك {number} من {date}",
+    "yourVatEstimated": "حسب سجلاتنا أنت مسجّل ضريبياً: رقمك {number} من {date}، وإذا غير صحيح أرسل لنا شهادة التسجيل",
+    "writeFor": "اكتب في فاتورتك عن السند",
+    "writeTotal": "الإجمالي",
+    "valueVatMixed": "شامل الضريبة على أعمالك بعد تسجيلك",
+    "agreedOwn": "قيمة اتفاقيتك"
   },
   "addendumDoc": {
     "cr": "س.ت {n}",

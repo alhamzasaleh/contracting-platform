@@ -20,7 +20,7 @@ export default async function PrintSubStatementPage({ params }: { params: Promis
       <div className="mx-auto mb-4 flex max-w-[820px] justify-end px-4 print:hidden">
         <PrintButton pdfHref={`/api/pdf/subcontractors/${encodeURIComponent(n)}/statement`} />
       </div>
-      <SubStatementDocument org={{ name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, city: o.city, address: o.address, logoUrl }} data={doc} />
+      <SubStatementDocument org={{ name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, vat_number: o.vat_number, city: o.city, address: o.address, logoUrl }} data={doc} />
     </main>
   );
 }

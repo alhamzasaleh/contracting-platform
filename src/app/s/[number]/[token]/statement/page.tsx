@@ -28,8 +28,8 @@ export default async function SubStatementPage({ params }: { params: Promise<{ n
         <PrintButton pdfHref={`/s/${encodeURIComponent(n)}/${token}/pdf/statement`} />
       </div>
       <SubStatementDocument
-        org={{ name: data.org.name, legal_name: data.org.legal_name, logoUrl }}
-        data={{ sub: { ...data.subcontractor, phone: null, iban: null, vat_number: null }, statement: data.statement, agreements, today: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) }}
+        org={{ name: data.org.name, legal_name: data.buyer.legal_name ?? data.org.legal_name, cr_number: data.buyer.cr_number, vat_number: data.buyer.vat_number, city: data.buyer.city, address: data.buyer.address, logoUrl }}
+        data={{ sub: { number: data.subcontractor.number, name: data.subcontractor.name, phone: null, iban: null, vat_number: data.subcontractor.vat_number }, statement: data.statement, agreements, today: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) }}
       />
     </main>
   );

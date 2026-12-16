@@ -10,10 +10,11 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[⁠‏‎
 const agreed = (html: string) => text(html.match(/data-testid="sub-agreed"[\s\S]*?<\/div>/)?.[0] ?? "");
 
 describe("his page shows the agreement's value with his VAT (piece 2d-1)", () => {
-  it("A: registered, 400 m² × 15 before VAT → 6,900 «شامل الضريبة المستحقة», the price «قبل الضريبة»", () => {
+  it("A: registered, 400 m² × 15 before VAT → 6,900 «شامل الضريبة», the price «قبل الضريبة»", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" />);
     expect(agreed(html)).toMatch(/6,900\.00/);
-    expect(agreed(html)).toContain("شامل الضريبة المستحقة");
+    expect(agreed(html)).toContain("شامل الضريبة");
+    expect(agreed(html)).toContain("قيمة اتفاقيتك");
     expect(text(html)).toMatch(/15\.00 ر\.س\.? للمتر قبل الضريبة/);
   });
 
@@ -46,7 +47,9 @@ describe("his page shows each line's VAT (piece 2d-2)", () => {
     expect(html.match(/منها ضريبة 337\.50/g)?.length).toBe(2);
     expect(html).toMatch(/منها ضريبة 225\.00/);
     expect(html).toMatch(/منها ضريبة 391\.30 ر\.س\.? · فاتورتك INV-7781 بتاريخ/);
-    expect(html).toMatch(/منها ضريبة 508\.70 ر\.س\.? \(تقديرية\) · بانتظار فاتورتك الضريبية/);
+    expect(html).toMatch(/منها ضريبة 508\.70 ر\.س\.? · بانتظار فاتورتك الضريبية/);
+    // his page never says «تقديرية» (Sara, 2d ح2)
+    expect(html).not.toContain("تقديرية");
   });
 
   it("C: the stages voucher shows his invoice's VAT, never our recount nor «راجع» (criterion 12)", () => {
@@ -68,7 +71,7 @@ describe("registered after part of his work (example B, criteria 6–9)", () => 
     const { SAMPLE_SUB_PAGE_BEFORE_REG } = await import("@/app/dev/preview/sample-subs");
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_BEFORE_REG} logoUrl={null} token="abcdefghijklmnop" />);
     expect(text(html)).toContain("بدون ضريبة، قبل تسجيلك في الضريبة");
-    expect(text(html)).toMatch(/منها ضريبة 130\.43 ر\.س\.? \(تقديرية\)/);
+    expect(text(html)).toMatch(/منها ضريبة 130\.43 ر\.س\.? · بانتظار فاتورتك/);
     expect(agreed(html)).toMatch(/3,150\.00/);
     expect(text(html)).toMatch(/1,000\.00/);
   });
@@ -81,11 +84,16 @@ describe("his statement with VAT (piece 2d-3)", () => {
     const page = render(<SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" />);
     const block = (id: string) => text(page.match(new RegExp(`data-testid="${id}"[\\s\\S]*?</div>`))?.[0] ?? "");
     expect(block("sub-total-earned")).toMatch(/6,900\.00[\s\S]*منها ضريبة 900\.00/);
-    expect(block("sub-total-paid")).toMatch(/منها ضريبة 900\.00 ر\.س\.? · منها تقديرية 508\.70/);
+    expect(block("sub-total-paid")).toMatch(/منها ضريبة 900\.00/);
+    expect(block("sub-total-paid")).not.toContain("تقديرية");
     const org = { name: "x", legal_name: null, cr_number: null, city: null, logoUrl: null };
     const doc = render(<SubStatementDocument org={org} data={SAMPLE_SUB_STATEMENT_VAT} />);
     const vats = [...doc.matchAll(/data-testid="statement-vat"[^>]*>([\s\S]*?)<\/td>/g)].map((m) => text(m[1]).trim());
-    expect(vats).toEqual(["337.50 ر.س.", "225.00 ر.س.", "391.30 ر.س.", "337.50 ر.س.", "508.70 ر.س.*"].map((v) => v));
+    expect(vats).toEqual(["ضريبة 337.50 ر.س.", "ضريبة 225.00 ر.س.", "ضريبة 391.30 ر.س.", "ضريبة 337.50 ر.س.", "ضريبة 508.70 ر.س.*"]);
+    // his invoice under its voucher, the one awaited said so (Sara, 2d م4)
+    expect(text(doc)).toContain("فاتورته INV-7781");
+    expect(text(doc)).toContain("بانتظار فاتورته الضريبية");
+    expect(text(doc)).toContain("الرقم الضريبي للمقاول 300000000000003");
     expect(doc).toContain('data-testid="statement-estimated"');
     // the agreement's value with his VAT, the same as his page
     expect(text(doc)).toMatch(/6,900\.00/);
@@ -100,11 +108,13 @@ describe("the details his invoice needs (piece 2d-4)", () => {
   it("registered: our legal name, VAT and unified numbers, address; the voucher awaiting his invoice", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" />);
     const card = text(html.match(/data-testid="sub-invoice-details"[\s\S]*?<\/section>/)?.[0] ?? "");
-    expect(card).toContain("مسجّل ضريبياً من");
+    expect(card).toContain("أنت مسجّل عندنا ضريبياً: رقمك");
+    expect(card).toContain("300000000000003");
     expect(card).toContain("311111111111113");
     expect(card).toContain("7012345678");
     expect(card).toContain("حي النرجس، طريق الملك فهد، الرياض");
-    expect(card).toMatch(/SP-2026-011[\s\S]*3,900\.00 ر\.س\.? · منها ضريبة 508\.70/);
+    // what to write on his invoice: before VAT 3,391.30 · VAT 508.70 · total 3,900 (Sara, 2d ح2)
+    expect(card).toMatch(/SP-2026-011[\s\S]*المبلغ \(قبل الضريبة\) 3,391\.30[\s\S]*ضريبة القيمة المضافة 15% 508\.70[\s\S]*الإجمالي 3,900\.00/);
     expect(card).not.toContain("SP-2026-010");
   });
   it("an estimated registration day asks for his certificate", () => {
@@ -134,7 +144,10 @@ describe("integration review fixes (2d)", () => {
   it("B: the voucher awaiting his invoice names its taxable part (1,000 of 3,000)", async () => {
     const { SAMPLE_SUB_PAGE_BEFORE_REG } = await import("@/app/dev/preview/sample-subs");
     const html = text(render(<SubPortalView data={SAMPLE_SUB_PAGE_BEFORE_REG} logoUrl={null} token="abcdefghijklmnop" />));
-    expect(html.match(/الخاضع للضريبة 1,000\.00/g)?.length).toBe(2); // its line and the waiting list
+    // the voucher's own breakdown (Sara, 2d ح1): never «taxable 1,000» for a figure with VAT
+    expect(html).not.toMatch(/الخاضع للضريبة[^0-9]*1,000\.00/);
+    expect(html).toContain("الخاضع للضريبة قبل الضريبة 869.57");
+    expect(html).toMatch(/غير خاضع للضريبة 2,000\.00[\s\S]*الخاضع للضريبة \(قبل الضريبة\) 869\.57[\s\S]*130\.43[\s\S]*الإجمالي 3,000\.00/);
   });
   it("his invoice number is isolated left-to-right in the Arabic sentence", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_STAGES} logoUrl={null} token="abcdefghijklmnop" />);
@@ -144,11 +157,13 @@ describe("integration review fixes (2d)", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_STAGES} logoUrl={null} token="abcdefghijklmnop" />);
     expect(text(html.match(/data-testid="sub-total-earned"[\s\S]*?<\/div>/)?.[0] ?? "")).toMatch(/منها ضريبة 361\.96/);
   });
-  it("the statement's projects table says the value includes the VAT due", async () => {
+  it("the statement's projects table says the value includes VAT", async () => {
     const { SAMPLE_SUB_STATEMENT_VAT } = await import("@/app/dev/preview/sample-subs");
     const { SubStatementDocument } = await import("@/components/subcontractors/documents");
     const org = { name: "x", legal_name: null, cr_number: null, city: null, logoUrl: null };
-    expect(text(render(<SubStatementDocument org={org} data={SAMPLE_SUB_STATEMENT_VAT} />))).toContain("شامل الضريبة المستحقة");
+    expect(text(render(<SubStatementDocument org={org} data={SAMPLE_SUB_STATEMENT_VAT} />))).toContain("شامل الضريبة");
+    const { SAMPLE_SUB_STATEMENT_BEFORE_REG } = await import("@/app/dev/preview/sample-subs");
+    expect(text(render(<SubStatementDocument org={org} data={SAMPLE_SUB_STATEMENT_BEFORE_REG} />))).toContain("شامل الضريبة على الأعمال بعد تسجيله");
   });
 });
 
@@ -164,11 +179,12 @@ describe("his page in English (integration review, 2d)", () => {
         <FormatterProvider locale="en" numerals="latn"><SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" /></FormatterProvider>
       </NextIntlClientProvider>,
     ));
-    expect(html).toContain("Including the VAT due");
+    expect(html).toContain("Including VAT");
     expect(html).toContain("per m² before VAT");
     expect(html).toMatch(/Of which VAT .*337\.50/);
-    expect(html).toContain("(estimated) · awaiting your tax invoice");
-    expect(html).toContain("Your tax invoice to us");
+    expect(html).toContain("· awaiting your tax invoice");
+    expect(html).not.toContain("estimated");
+    expect(html).toContain("You are VAT-registered with us");
     expect(html).not.toMatch(/منها|ضريبة|بانتظار/);
   });
 });

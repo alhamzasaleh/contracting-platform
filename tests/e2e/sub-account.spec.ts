@@ -19,7 +19,8 @@ test("statement: every entry by date with a running balance", async ({ page }) =
   await page.goto("/dev/preview/print/subcontractors/SC-2026-001/statement");
   const doc = page.getByTestId("sub-statement");
   await expect(doc.getByText("كشف حساب مقاول باطن")).toBeVisible();
-  await expect(doc.getByText(/دفعة مدفوعة/)).toBeVisible();
+  // «سند صرف SP-…» (Sara, 2d: «دفعة مدفوعة» repeated itself)
+  await expect(doc.getByText(/سند صرف/).first()).toBeVisible();
   // 1800 + 2400 earned − 1800 paid = 2400 due
   await expect(doc.getByText(/2,400\.00/).first()).toBeVisible();
 });

@@ -1,4 +1,5 @@
 "use client";
+import { m2Digits } from "@/lib/subcontractors/portal";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { formatIban } from "@/lib/validation/iban";
@@ -525,7 +526,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   ? e.due
                                     ? t("dueWork", { seq: e.due.seq, when: dueWhen(e.due) })
                                     : e.quantity_m2 != null
-                                    ? t("workM2", { n: fmt.number(e.quantity_m2, 1) })
+                                    ? t("workM2", { n: fmt.number(e.quantity_m2, m2Digits(e.quantity_m2)) })
                                     : t("workPct", { n: fmt.number(e.percent ?? 0, 0) })
                                   : t(`method_${e.method}` as "method_cash")}
                                 {e.type !== "work" && (data.canSeeVouchers ? (
@@ -746,7 +747,7 @@ function DeleteWork({ entry, g, del }: { entry: { id: string; work_date: string;
   const [ask, setAsk] = React.useState(false);
   // never at one tap (Sara / Abdulaziz, Dec 2026): what goes and what his account becomes, first
   const after = afterWorkDeleted(g.work, g.payments.reduce((a, p) => a + p.amount, 0), entry.id);
-  const what = entry.quantity_m2 != null ? t("workM2", { n: fmt.number(entry.quantity_m2, 1) }) : t("workPct", { n: fmt.number(entry.percent ?? 0, 0) });
+  const what = entry.quantity_m2 != null ? t("workM2", { n: fmt.number(entry.quantity_m2, m2Digits(entry.quantity_m2)) }) : t("workPct", { n: fmt.number(entry.percent ?? 0, 0) });
   return (
     <>
       <IconButton label={t("deleteWork")} onClick={() => setAsk(true)} data-testid="delete-work">

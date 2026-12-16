@@ -1,4 +1,5 @@
 "use client";
+import { m2Digits } from "@/lib/subcontractors/portal";
 import { Paper } from "@/components/documents/paper";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
@@ -6,13 +7,13 @@ import { useFormatter } from "@/components/formatter-provider";
 import { useListSep } from "@/components/forms/form-kit";
 import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import { amountInWords } from "@/lib/tafqeet";
-import { cn } from "@/lib/utils";
+import { cn, ltr } from "@/lib/utils";
 import { formatIban } from "@/lib/validation/iban";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 import { useSubDueWhen } from "@/components/subcontractors/sub-dues";
 
-export type DocOrg = { name: string; legal_name: string | null; cr_number?: string | null; city?: string | null; address?: string | null; signatory_name?: string | null; signatory_title?: string | null; logoUrl?: string | null };
+export type DocOrg = { name: string; legal_name: string | null; cr_number?: string | null; vat_number?: string | null; city?: string | null; address?: string | null; signatory_name?: string | null; signatory_title?: string | null; logoUrl?: string | null };
 
 function Header({ org, title, number, date }: { org: DocOrg; title: string; number: string; date?: string }) {
   const sep = useListSep();
@@ -26,6 +27,7 @@ function Header({ org, title, number, date }: { org: DocOrg; title: string; numb
         <div className="text-[12px] leading-6 text-doc-muted">
           <p className="text-[14px] font-extrabold text-basalt">{name}</p>
           {org.cr_number && <p>{t("cr", { n: org.cr_number })}</p>}
+          {org.vat_number && <p>{t("orgVat", { n: org.vat_number })}</p>}
           {(org.city || org.address) && <p>{[org.address, org.city].filter(Boolean).join(sep)}</p>}
         </div>
       </div>
@@ -169,6 +171,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
       <Header org={org} title={t("statementTitle")} number={data.sub.number} date={data.today} />
       <p className="font-bold">
         {data.sub.name}
+        {data.sub.vat_number && (
+          <span className="block text-[12px] font-normal text-doc-muted" data-testid="statement-sub-vat">
+            {t("subVatOf", { n: ltr(data.sub.vat_number) })}
+          </span>
+        )}
       </p>
       <div className="grid gap-3 rounded-2xl bg-gypsum p-4 text-[13px] grid-cols-3">
         <Total label={t("earned")} value={fmt.money(totals.earned)} note={withVat ? t("ofVat", { vat: fmt.money(totals.earnedVat ?? 0) }) : undefined} />
@@ -194,11 +201,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
               {data.agreements.map((a, i) => (
                 <tr key={`${a.contract}-${i}`} className="border-b border-sand/60">
                   <td className={`${cell} font-sans`}>
-                    <bdi dir="ltr">{a.contract}</bdi> · {a.client} · {a.scope}
+                    <bdi dir="ltr" className="whitespace-nowrap">{a.contract}</bdi> · {a.client} · {a.scope}
                   </td>
                   <td className={`${cell} text-end`}>
                     {fmt.money(a.agreed)}
-                    {a.vat && <span className="block font-sans text-[11px] text-doc-muted">{t(a.vat === "due" ? "vatIncludedDue" : "vatIncluded")}</span>}
+                    {a.vat && <span className="block font-sans text-[11px] text-doc-muted">{t(a.vat === "mixed" ? "vatIncludedMixed" : "vatIncluded")}</span>}
                   </td>
                   <td className={`${cell} text-end`}>{fmt.money(a.earned)}</td>
                   <td className={`${cell} text-end`}>{fmt.money(a.paid)}</td>
@@ -216,14 +223,13 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
               <th className={`${cell} text-start font-semibold`}>{t("entry")}</th>
               <th className={`${cell} text-end font-semibold`}>{t("earned")}</th>
               <th className={`${cell} text-end font-semibold`}>{t("paid")}</th>
-              {withVat && <th className={`${cell} text-end font-semibold`}>{t("vatCol")}</th>}
               <th className={`${cell} text-end font-semibold`}>{t("balance")}</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={withVat ? 6 : 5} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
+                <td colSpan={5} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
               </tr>
             )}
             {rows.map((r, i) => (
@@ -236,22 +242,28 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                       : r.stages
                         ? t("dueShare", { n: fmt.number(r.percent ?? 0, Number.isInteger(r.percent ?? 0) ? 0 : 2) })
                         : r.quantity_m2 != null
-                      ? t("workM2", { n: fmt.number(r.quantity_m2, 1) })
+                      ? t("workM2", { n: fmt.number(r.quantity_m2, m2Digits(r.quantity_m2)) })
                       : t("workPct", { n: fmt.number(r.percent ?? 0, 0) })
                     : r.kind === "void"
                       ? t("voidLine")
                       : t("paymentLine")}
-                  {r.voucher && <> · <bdi dir="ltr" className="font-latin">{r.voucher}</bdi></>}
-                  <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin">{r.contract}</bdi> · {r.scope}</span>
+                  {r.voucher && <> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.voucher}</bdi></>}
+                  {/* one project: its number and scope are in the table above (Sara, 2d) */}
+                  {data.agreements.length > 1 && <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.contract}</bdi> · {r.scope}</span>}
+                  {r.kind === "payment" && withVat && (r.invoice || r.estimated) && (
+                    <span className="block text-doc-muted" data-testid="statement-invoice">
+                      {r.invoice ? t("statementInvoice", { n: ltr(r.invoice) }) : t("statementAwaiting")}
+                    </span>
+                  )}
                 </td>
-                <td className={`${cell} text-end font-latin`}>{r.earned ? fmt.money(r.earned) : ""}</td>
-                <td className={`${cell} text-end font-latin`}>{r.paid ? fmt.money(r.paid) : ""}</td>
-                {withVat && (
-                  <td className={`${cell} text-end font-latin whitespace-nowrap text-doc-muted`} data-testid="statement-vat">
-                    {r.vat > 0 ? fmt.money(r.vat) : ""}
-                    {r.estimated && "*"}
-                  </td>
-                )}
+                <td className={`${cell} text-end font-latin`}>
+                  {r.earned ? fmt.money(r.earned) : ""}
+                  {r.kind === "work" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} />}
+                </td>
+                <td className={`${cell} text-end font-latin`}>
+                  {r.paid ? fmt.money(r.paid) : ""}
+                  {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
+                </td>
                 <td className={`${cell} text-end font-latin font-bold`}>{fmt.money(r.balance)}</td>
               </tr>
             ))}
@@ -262,6 +274,17 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
       {rows.some((r) => r.estimated) && <p className="text-[12px] text-doc-muted" data-testid="statement-estimated">{t("estimatedNote")}</p>}
     </article>
     </Paper>
+  );
+}
+
+/** the VAT within an amount, under it in its own column — work's under earned, a voucher's under paid (Sara, 2d) */
+function VatUnder({ vat, estimated }: { vat: string; estimated?: boolean }) {
+  const t = useTranslations("subs");
+  return (
+    <span className="block whitespace-nowrap text-[11px] text-doc-muted" data-testid="statement-vat">
+      {t("vatUnder", { vat })}
+      {estimated && "*"}
+    </span>
   );
 }
 

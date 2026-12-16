@@ -208,7 +208,7 @@ export type SubStatementDoc = {
   sub: { number: string; name: string; phone: string | null; iban: string | null; vat_number: string | null };
   statement: ReturnType<typeof subStatement>;
   /** vat = the words under the agreed value for a registered subcontractor (portalVatWords' value) */
-  agreements: { contract: string; client: string; scope: string; agreed: number; earned: number; paid: number; vat?: "due" | "inc" | null }[];
+  agreements: { contract: string; client: string; scope: string; agreed: number; earned: number; paid: number; vat?: "inc" | "mixed" | null }[];
   today: string;
 };
 
@@ -256,7 +256,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   }
   const w = w0.map((x) => ({ ...x, due: dueOf.get(x) ?? null }));
   // his VAT as stored (piece 2d): estimated while his tax invoice isn't in
-  const p = (pays ?? []).map(({ invoice_number, ...x }) => ({ ...x, amount: n(x.amount), ...portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "payment", vat: n(x.vat ?? 0), invoice_number: invoice_number ?? null }) }));
+  const p = (pays ?? []).map(({ invoice_number, ...x }) => ({ ...x, invoice_number: invoice_number ?? null, amount: n(x.amount), ...portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "payment", vat: n(x.vat ?? 0), invoice_number: invoice_number ?? null }) }));
   return {
     sub: { number: s.number, name: s.name, phone: s.phone, iban: s.iban, vat_number: s.vat_number },
     statement: subStatement(refs, w, p, voided),
@@ -269,7 +269,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
       ),
       earned: Math.round(w.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
       paid: Math.round(p.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
-      vat: portalVatWords({ basis: g.basis, schedule: g.schedule, price_includes_vat: !!g.price_includes_vat, vat_review: !!g.vat_review }, { vat_number: s.vat_number, vat_since: s.vat_since ?? null }, today).value,
+      vat: portalVatWords({ basis: g.basis, schedule: g.schedule, price_includes_vat: !!g.price_includes_vat, vat_review: !!g.vat_review, work: w.filter((x) => x.agreement_id === g.id) }, { vat_number: s.vat_number, vat_since: s.vat_since ?? null }, today).value,
     })),
     today,
   };

@@ -29,13 +29,15 @@ export function portalAgreementValue(
  * on a lump sum whose question (does its price include VAT?) is still open — it is the owner's to answer.
  */
 export function portalVatWords(
-  g: { basis: "lump" | "per_m2"; schedule: string; price_includes_vat: boolean; vat_review: boolean },
+  g: { basis: "lump" | "per_m2"; schedule: string; price_includes_vat: boolean; vat_review: boolean; work?: { work_date: string }[] },
   sub: PortalSub,
   today: string,
-): { rate: "ex" | "inc" | null; value: "due" | "inc" | null } {
+): { rate: "ex" | "inc" | null; value: "inc" | "mixed" | null } {
   if (!registeredOn(sub, today) || g.vat_review) return { rate: null, value: null };
   if (g.schedule === "stages") return { rate: "inc", value: "inc" };
-  return { rate: g.price_includes_vat ? "inc" : "ex", value: "due" };
+  // «شامل الضريبة» reads as all of it; part of his work before his registration carries none (Sara, 2d)
+  const mixed = (g.work ?? []).some((w) => w.work_date < sub.vat_since!);
+  return { rate: g.price_includes_vat ? "inc" : "ex", value: mixed ? "mixed" : "inc" };
 }
 
 /**
@@ -86,3 +88,15 @@ export function portalVatShown(
   if (g.vat_review && !invoiced) return { vat: 0, estimated: false };
   return { vat: line.vat, estimated: line.kind === "payment" && !invoiced && line.vat > 0 };
 }
+
+/**
+ * What his tax invoice for a voucher carries — the printed voucher's own breakdown (Sara, 2d): the part not
+ * taxable, the taxable part before VAT, the VAT and the total. «Taxable» is never a figure including VAT.
+ */
+export function invoiceToWrite(p: { amount: number; taxable: number; vat: number }) {
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  return { untaxed: r2(p.amount - p.taxable), net: r2(p.taxable - p.vat), vat: p.vat, total: p.amount };
+}
+
+/** Decimals for an area: «150 م²», «122.5 م²», «123.48 م²» — never «150.0» (Sara, 2d). */
+export const m2Digits = (x: number) => (Number.isInteger(x) ? 0 : Number.isInteger(Math.round(x * 1000) / 100) ? 1 : 2);

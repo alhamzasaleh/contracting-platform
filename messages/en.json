@@ -3257,7 +3257,7 @@
     "entry": "Entry",
     "balance": "Balance",
     "statementEmpty": "No entries yet.",
-    "paymentLine": "Payment made",
+    "paymentLine": "Payment voucher",
     "statementNote": "Balance = value of work executed less total paid. Positive is a balance due to the subcontractor, negative is advance payments.",
     "accountTitleSeen": "His account in the projects you can see ({n})",
     "waPaidButton": "Tell him of the payment",
@@ -3407,11 +3407,15 @@
     "cancelClosedQuarter": "In {quarter} (closed): reopen the quarter in Purchase VAT first.",
     "payClosedQuarter": "In {quarter} of Purchase VAT (closed): to cancel it or change the invoice, reopen the quarter",
     "openPurchaseVat": "Open Purchase VAT",
-    "vatCol": "Of which VAT",
     "ofVat": "Of which VAT {vat}",
     "ofEstimated": "estimated {vat}",
     "estimatedNote": "* Estimated VAT until the subcontractor's tax invoice arrives",
-    "vatIncluded": "Including VAT"
+    "vatIncluded": "Including VAT",
+    "vatUnder": "VAT {vat}",
+    "statementInvoice": "His invoice {n}",
+    "statementAwaiting": "Awaiting his tax invoice",
+    "subVatOf": "Subcontractor's VAT number {n}",
+    "vatIncludedMixed": "Including VAT on the work after his registration"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4400,7 +4404,8 @@
     "withVat": "VAT included",
     "notTaxable": "Not subject to VAT",
     "taxableNet": "Taxable part (before VAT)",
-    "signatureStamp": "Signature and stamp"
+    "signatureStamp": "Signature and stamp",
+    "orgVat": "VAT No. {n}"
   },
   "partnerPage": {
     "intro": "Every client who came through you: where they are, and your reward ({percent}%)",
@@ -4670,16 +4675,13 @@
     "validUntil": "The link is valid until {date}",
     "lumpEx": "Lump sum before VAT",
     "lumpInc": "Lump sum including VAT",
-    "valueVatDue": "Including the VAT due",
     "valueVatInc": "Including VAT",
     "workVat": "Of which VAT {vat}",
     "workBeforeReg": "No VAT, before your VAT registration",
     "payInvoice": "Of which VAT {vat} · your invoice {number}",
     "payInvoiceDated": "Of which VAT {vat} · your invoice {number} dated {date}",
-    "payEstimated": "Of which VAT {vat} (estimated) · awaiting your tax invoice",
+    "payEstimated": "Of which VAT {vat} · awaiting your tax invoice",
     "invoiceTitle": "Your tax invoice to us",
-    "vatSince": "VAT-registered since {date}",
-    "vatSinceEstimated": "Our records say you are VAT-registered since {date}; if not, send us your registration certificate",
     "buyerName": "Name",
     "buyerVat": "VAT number",
     "buyerCr": "Unified number",
@@ -4687,10 +4689,14 @@
     "placeSep": ", ",
     "copyDetails": "Copy the details",
     "copied": "Copied",
-    "waitingTitle": "Payments awaiting your invoice",
-    "waitingVat": "{amount} · of which VAT {vat}",
-    "taxablePart": "Taxable part {amount}",
-    "waitingVatPart": "{amount} · taxable part {taxable} · of which VAT {vat}"
+    "waitingTitle": "Payments awaiting your tax invoice",
+    "taxablePart": "Taxable part before VAT {amount}",
+    "yourVat": "You are VAT-registered with us: your number {number} since {date}",
+    "yourVatEstimated": "Our records say you are VAT-registered: your number {number} since {date}; if not, send us your registration certificate",
+    "writeFor": "Write on your invoice for voucher",
+    "writeTotal": "Total",
+    "valueVatMixed": "Including VAT on your work after your registration",
+    "agreedOwn": "Your agreement value"
   },
   "addendumDoc": {
     "cr": "CR {n}",

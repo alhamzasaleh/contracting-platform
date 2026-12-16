@@ -1,4 +1,5 @@
 "use client";
+import { m2Digits } from "@/lib/subcontractors/portal";
 import { Rights } from "@/components/rights";
 import { Check, Copy, Download } from "lucide-react";
 import { useState } from "react";
@@ -11,7 +12,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { PortalHero } from "@/components/portal/portal-view";
 import { Badge } from "@/components/ui/badge";
 import { lastValidDay } from "@/lib/contracts";
-import { awaitedInvoices, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
+import { awaitedInvoices, invoiceToWrite, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
 import type { SubPortalData } from "@/lib/sub-portal";
 import { cn, ltr } from "@/lib/utils";
 
@@ -35,7 +36,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
     if (!v) return null;
     return (
       <span className="block text-muted-foreground" data-testid="voucher-vat">
-        {v.taxable != null && <>{t("taxablePart", { amount: fmt.money(v.taxable) })} · </>}
+        {v.taxable != null && <>{t("taxablePart", { amount: fmt.money(Math.round((v.taxable - v.vat) * 100) / 100) })} · </>}
         {v.kind === "invoice"
           ? t(v.date ? "payInvoiceDated" : "payInvoice", { vat: fmt.money(v.vat), number: ltr(v.number), date: v.date ? fmt.date(v.date) : "" })
           : t("payEstimated", { vat: fmt.money(v.vat) })}
@@ -52,7 +53,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
           <Stat
             label={ts("paidOwn")}
             value={fmt.money(tot.paid)}
-            note={tot.paidVat > 0 ? [ts("ofVat", { vat: fmt.money(tot.paidVat) }), tot.estimatedVat > 0 ? ts("ofEstimated", { vat: fmt.money(tot.estimatedVat) }) : null].filter(Boolean).join(" · ") : undefined}
+            note={tot.paidVat > 0 ? ts("ofVat", { vat: fmt.money(tot.paidVat) }) : undefined}
             testId="sub-total-paid"
           />
           <Stat label={tot.balance < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
@@ -65,7 +66,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
             <Download className="size-4" /> {t("statementPdf")}
           </a>
         </div>
-        {portalRegistered(data.subcontractor, data.today) && <InvoiceDetails data={data} />}
+        {portalRegistered(data.subcontractor, data.today) && <InvoiceDetails data={data} token={token} />}
         {data.agreements.length === 0 ? (
           <p className="rounded-3xl border border-border bg-surface p-5 text-[14px] text-muted-foreground">{t("empty")}</p>
         ) : (
@@ -95,8 +96,8 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                         ? t(g.words.rate === "ex" ? "lumpEx" : "lumpInc")
                         : ts("lump")}
                   </p>
-                  <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
-                    <Stat label={ts("agreed")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "due" ? "valueVatDue" : "valueVatInc") : undefined} testId="sub-agreed" />
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3 text-[13px]">
+                    <Stat label={t("agreedOwn")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "mixed" ? "valueVatMixed" : "valueVatInc") : undefined} testId="sub-agreed" />
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
                     <Stat label={ts("paidOwn")} value={fmt.money(paid)} />
                     <Stat label={bal < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
@@ -118,7 +119,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                                 </>
                               ) : e.kind === "work" ? (
                                 <>
-                                  {e.due ? ts("dueWork", { seq: e.due.seq, when: dueWhen(e.due) }) : e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, 1) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })}
+                                  {e.due ? ts("dueWork", { seq: e.due.seq, when: dueWhen(e.due) }) : e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, m2Digits(e.w.quantity_m2)) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })}
                                   {workVat(e.w)}
                                 </>
                               ) : (
@@ -171,12 +172,13 @@ function Stat({ label, value, strong, note, testId }: { label: string; value: st
 }
 
 /**
- * What his tax invoice to us must carry, with one copy button, and the vouchers still awaiting it
- * (piece 2d-4) — shown only to a subcontractor registered for VAT. His registration day says whether
- * it is ours estimated (then: send us your certificate).
+ * What his tax invoice to us must carry (piece 2d-4; Sara's review): his own registration as we hold it, our
+ * details with one copy button, and per voucher awaiting his invoice exactly what to write — the printed
+ * voucher's own breakdown (not taxable, before VAT, VAT, total), never «taxable» for a figure with VAT.
  */
-function InvoiceDetails({ data }: { data: SubPortalData }) {
+function InvoiceDetails({ data, token }: { data: SubPortalData; token: string }) {
   const t = useTranslations("subPage");
+  const tv = useTranslations("voucher");
   const { fmt } = useFormatter();
   const [copied, setCopied] = useState(false);
   const b = data.buyer;
@@ -190,16 +192,17 @@ function InvoiceDetails({ data }: { data: SubPortalData }) {
   ];
   const waiting = awaitedInvoices(data.agreements);
   const since = data.subcontractor.vat_since!;
+  const base = `/s/${encodeURIComponent(data.subcontractor.number)}`;
   return (
     <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="sub-invoice-details">
-      <h2 className="text-[15px] font-bold">{t("invoiceTitle")}</h2>
       <p className="text-[13px] text-muted-foreground" data-testid="sub-vat-since">
-        {data.subcontractor.vat_since_estimated ? t("vatSinceEstimated", { date: fmt.date(since) }) : t("vatSince", { date: fmt.date(since) })}
+        {t(data.subcontractor.vat_since_estimated ? "yourVatEstimated" : "yourVat", { number: ltr(data.subcontractor.vat_number), date: fmt.date(since) })}
       </p>
+      <h2 className="text-[15px] font-bold">{t("invoiceTitle")}</h2>
       <dl className="grid gap-1.5">
         {lines.map(([label, value, latin]) => (
           <div key={label} className="flex flex-wrap gap-x-3">
-            <dt className="min-w-[6.5rem] text-muted-foreground">{label}</dt>
+            <dt className="w-[6.5rem] shrink-0 text-muted-foreground">{label}</dt>
             <dd className={cn("min-w-0 font-semibold", latin && "font-latin tabular-nums")}>{latin ? <bdi dir="ltr">{value}</bdi> : value}</dd>
           </div>
         ))}
@@ -222,22 +225,39 @@ function InvoiceDetails({ data }: { data: SubPortalData }) {
         {copied ? t("copied") : t("copyDetails")}
       </button>
       {waiting.length > 0 && (
-        <div className="grid gap-1 border-t border-border pt-3 text-[13px]" data-testid="sub-invoice-waiting">
+        <div className="grid gap-3 border-t border-border pt-3 text-[13px]" data-testid="sub-invoice-waiting">
           <p className="font-semibold">{t("waitingTitle")}</p>
-          <ul className="grid gap-1">
-            {waiting.map((p) => (
-              <li key={p.number} className="flex flex-wrap justify-between gap-x-3">
-                <span>
-                  <DocNo>{p.number}</DocNo> · {fmt.date(p.paid_on)} · <DocNo>{p.contract}</DocNo>
-                </span>
-                <span className="tabular-nums text-muted-foreground">
-                  {p.taxable < p.amount ? t("waitingVatPart", { amount: fmt.money(p.amount), taxable: fmt.money(p.taxable), vat: fmt.money(p.vat) }) : t("waitingVat", { amount: fmt.money(p.amount), vat: fmt.money(p.vat) })}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {waiting.map((p) => {
+            const w = invoiceToWrite(p);
+            return (
+              <div key={p.number} className="grid gap-1 rounded-2xl bg-background p-3" data-testid="sub-invoice-write">
+                <p>
+                  {t("writeFor")}{" "}
+                  <Link href={`${base}/${token}/voucher/${encodeURIComponent(p.number)}`} target="_blank" className="font-semibold text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                    <DocNo>{p.number}</DocNo>
+                  </Link>{" "}
+                  · {fmt.date(p.paid_on)}
+                </p>
+                <dl className="grid gap-0.5">
+                  {w.untaxed > 0 && <Amount label={tv("notTaxable")} value={fmt.money(w.untaxed)} />}
+                  <Amount label={w.untaxed > 0 ? tv("taxableNet") : tv("beforeVat")} value={fmt.money(w.net)} />
+                  <Amount label={tv("vatIn", { rate: fmt.number(data.vat_rate) })} value={fmt.money(w.vat)} />
+                  <Amount label={t("writeTotal")} value={fmt.money(w.total)} strong />
+                </dl>
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
+  );
+}
+
+function Amount({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={cn("font-latin whitespace-nowrap tabular-nums", strong && "font-bold")}>{value}</dd>
+    </div>
   );
 }
