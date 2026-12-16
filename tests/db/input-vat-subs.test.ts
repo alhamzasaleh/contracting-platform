@@ -265,3 +265,23 @@ describe("the field supervisor never reads them (Munira)", () => {
     await expectDenied(as({ userId: field }, (q) => q("select * from public.sub_vouchers_closed($1)", [org])), /not allowed/);
   });
 });
+
+describe("Abdulaziz's match: zero VAT and a member limited to some projects", () => {
+  it("a voucher of a subcontractor without a VAT number (VAT 0) shows nowhere", async () => {
+    const s = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'عمالة بالمتر') returning id", [org])).rows[0].id);
+    const g = await newAgreement(s, 10, 50);
+    await work(g, 50, plus(Q, 60));
+    const before = await expected(Q);
+    const p = await pay(g, 500, plus(Q, 61));
+    expect(Number((await voucher(p)).vat)).toBe(0);
+    expect(await expected(Q)).toBe(before);
+    const ids = await as({ userId: fin }, (q) => q<{ id: string }>("select id from public.input_vat_vouchers($1)", [org])).then((r) => r.rows.map((x) => x.id));
+    expect(ids).not.toContain(p);
+  });
+  it("a member limited to other projects reads none of these vouchers", async () => {
+    const limited = await createUser("966500007505");
+    await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role, project_scope) values ($1,$2,'finance','assigned')", [org, limited]));
+    const rows = await as({ userId: limited }, (q) => q("select * from public.input_vat_vouchers($1)", [org])).then((r) => r.rows);
+    expect(rows).toEqual([]);
+  });
+});
