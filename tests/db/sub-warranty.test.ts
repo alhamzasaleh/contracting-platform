@@ -43,12 +43,22 @@ async function project(months: number) {
   );
   const t = token();
   await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [ids.sub.id, hash(t)]));
-  const view = async () => (await as("service_role", async (q) => (await q<{ v: { agreements: { warranty: unknown }[] } }>("select public.subcontractor_portal_view($1,$2) as v", [ids.sub.number, t])).rows[0].v)).agreements[0].warranty;
+  // staff read it (his page no longer says it — Saleh, 16 Dec 2026: not in the agreement he signed yet)
+  const view = async () => {
+    const r = await as({ userId: owner }, async (q) => (await q<{ months: number; handover_on: string | null; ends_on: string | null }>("select months, handover_on::text, ends_on::text from public.sub_agreement_warranties($1) where agreement_id = $2", [org, agreement])).rows);
+    return r[0] ?? null;
+  };
+  const page = async () => (await as("service_role", async (q) => (await q<{ v: { agreements: Record<string, unknown>[] } }>("select public.subcontractor_portal_view($1,$2) as v", [ids.sub.number, t])).rows[0].v)).agreements[0];
   const handOver = (at: string) => asAdmin((q) => q("update public.project_stages set status = 'confirmed', confirmed_at = $2 where contract_id = $1 and is_final", [ids.contract, at]));
-  return { ...ids, agreement, view, handOver };
+  return { ...ids, agreement, view, page, handOver };
 }
 
 describe("his warranty follows the project's", () => {
+  it("his own page never says the months (Saleh, 16 Dec 2026: kept for staff until it is written in his agreement)", async () => {
+    const p = await project(6);
+    await p.handOver("2027-01-14T10:00:00+03:00");
+    expect(p.page ? Object.keys(await p.page()) : []).not.toContain("warranty");
+  });
   it("before the handover: the months only; after it: from the handover to the client's own end", async () => {
     const p = await project(6);
     expect(await p.view()).toEqual({ months: 6, handover_on: null, ends_on: null });

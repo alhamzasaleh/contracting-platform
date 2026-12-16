@@ -104,12 +104,8 @@ begin
         'id', g.id, 'contract', c.number, 'client', cl.name, 'title', c.title, 'city', coalesce(c.site_city, cl.city), 'district', coalesce(c.site_district, cl.district),
         'scope', g.scope, 'basis', g.basis, 'rate', g.rate, 'quantity_m2', g.quantity_m2, 'schedule', g.schedule, 'status', g.status, 'created_at', g.created_at,
         'price_includes_vat', g.price_includes_vat, 'vat_review', g.vat_review,
-        -- his warranty follows the project's (piece 4c): the contract's months, from the final handover
-        -- to the client's own end; none on a contract without a warranty or cancelled
-        'warranty', case when c.warranty_months > 0 and c.status <> 'cancelled' then jsonb_build_object(
-          'months', c.warranty_months,
-          'handover_on', (private.handover_at(c.id) at time zone 'Asia/Riyadh')::date,
-          'ends_on', private.warranty_end(c.id)) end,
+        -- no warranty months on his own page (Saleh, 16 Dec 2026): a commitment he hasn't signed yet; staff
+        -- keep reading it through sub_agreement_warranties
         'work', coalesce((select jsonb_agg(jsonb_build_object('work_date', w.work_date, 'quantity_m2', w.quantity_m2, 'percent', w.percent, 'amount', w.amount, 'net', coalesce(w.net, w.amount), 'vat', coalesce(w.vat, 0),
                                                         'recorded', (w.created_at at time zone 'Asia/Riyadh')::date) order by w.work_date, w.created_at)
                           from public.subcontractor_work w where w.agreement_id = g.id), '[]'::jsonb),

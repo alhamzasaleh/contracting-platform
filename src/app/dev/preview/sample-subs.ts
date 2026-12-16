@@ -197,8 +197,6 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
   agreements: [onPage({
     id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z", price_includes_vat: false, vat_review: false,
-    // his warranty follows the project's (piece 4c): 6 months from the handover, not yet handed over
-    warranty: { months: 6, handover_on: null, ends_on: null },
     work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, net: amount, vat: 0, note: null })),
     payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false })),
     voids: (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, amount, cancelled_at }) => ({ number, paid_on, amount, cancelled_at })),
@@ -356,7 +354,6 @@ const mph = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg x
 const YASMIN = onPage({
   id: "g9", contract: "C-2026-005", client: "فيلا الياسمين", city: "الرياض", district: "الياسمين", scope: "أسقف جبس المجلس والصالة", basis: "per_m2" as const, rate: 15, quantity_m2: 300,
   schedule: "weekly" as const, status: "closed" as const, created_at: "2026-09-20T10:00:00Z", price_includes_vat: false, vat_review: false,
-  warranty: { months: 6, handover_on: "2026-11-01", ends_on: "2027-05-01" },
   work: [{ work_date: "2026-10-10", quantity_m2: 300, percent: null, amount: 4500, net: 4500, vat: 0, note: null }],
   payments: [{ number: "SP-2026-009", paid_on: "2026-10-15", amount: 4000, method: "transfer", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false }],
   voids: [],

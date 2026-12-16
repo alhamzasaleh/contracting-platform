@@ -27,8 +27,6 @@ export type SubPortalAgreement = {
   agreed: number; words: ReturnType<typeof portalVatWords>;
   /** his schedule tied to the order's stages (stages agreements) */
   dues?: SubDue[];
-  /** his warranty follows the project's (piece 4c); null = the contract has none */
-  warranty?: SubWarrantyRow | null;
   /** recorded = the Riyadh day it was entered (piece 4d: due from the later of the two) */
   work: { work_date: string; recorded?: string | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */

@@ -1,6 +1,5 @@
 "use client";
 import { takenOf } from "@/lib/subcontractors/statement";
-import { SubWarrantyLine } from "@/components/subcontractors/sub-warranty";
 import { SubMaintenanceSection, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
 import { m2Digits } from "@/lib/subcontractors/portal";
 import { Rights } from "@/components/rights";
@@ -115,7 +114,6 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                         ? t(g.words.rate === "ex" ? "lumpEx" : "lumpInc")
                         : ts("lump")}
                   </p>
-                  <SubWarrantyLine w={g.warranty} today={data.today} own />
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3 text-[13px]">
                     <Stat label={t("agreedOwn")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "mixed" ? "valueVatMixed" : "valueVatInc") : undefined} testId="sub-agreed" />
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
