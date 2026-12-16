@@ -14,13 +14,21 @@ export const SUB_RECEIPT_CUTOFF = "2026-12-17T00:00:00+03:00";
 export function receiptState(createdAt: string | null | undefined, ack: ReceiptAck | null | undefined): "received" | "reported" | "awaiting" | null {
   if (ack?.status === "received") return "received";
   if (ack?.status === "reported") return "reported";
-  if (createdAt && new Date(createdAt).getTime() >= new Date(SUB_RECEIPT_CUTOFF).getTime()) return "awaiting";
+  if (receiptAsked(createdAt)) return "awaiting";
   return null;
 }
 
-/** The newest voucher he hasn't answered gets the one clay «استلمتها» on his page; the others are outline. */
+/** Issued after the piece was published: his page asks him with two buttons; older ones get a small link (no pressing — Sara). */
+export function receiptAsked(at: string | null | undefined): boolean {
+  return !!at && new Date(at).getTime() >= new Date(SUB_RECEIPT_CUTOFF).getTime();
+}
+
+/**
+ * The newest voucher he hasn't answered at all gets the one clay «استلمتها» on his page (never one he said
+ * didn't reach him — Sara), among those he is asked about; the others are outline.
+ */
 export function newestUnanswered(payments: { number: string; paid_on: string; at?: string | null; ack?: ReceiptAck | null }[]): string | null {
-  const open = payments.filter((p) => p.ack?.status !== "received");
+  const open = payments.filter((p) => !p.ack && receiptAsked(p.at));
   if (!open.length) return null;
   return [...open].sort((a, b) => (a.paid_on === b.paid_on ? String(b.at ?? b.number).localeCompare(String(a.at ?? a.number)) : a.paid_on < b.paid_on ? 1 : -1))[0].number;
 }
@@ -33,3 +41,6 @@ export function receiptError(message: string): string {
   if (message.includes("payment not found")) return "subReceiptNotFound";
   return "error";
 }
+
+/** «6:05 م» never splits from its time on a large font (Sara): a no-break space before the day-half mark. */
+export const keepTime = (s: string) => s.replace(/\s+(?=(?:ص|م|AM|PM|am|pm)(?:$|[\s,،]))/g, "\u00a0");

@@ -177,7 +177,6 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                                       </a>
                                     </>
                                   )}
-                                  <SubReceipt number={data.subcontractor.number} token={token} voucher={e.p.number} amount={e.p.amount} ack={e.p.ack} primary={firstToConfirm === e.p.number} action={receiptAction} />
                                 </>
                               )}
                             </span>
@@ -185,6 +184,12 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                               {e.kind === "pay" || (e.kind === "bc" && e.b.status === "approved") ? "−\u00a0" : e.kind === "work" ? "+\u00a0" : ""}
                               {fmt.money(e.kind === "pay" ? e.p.amount : e.kind === "void" ? e.v.amount : e.kind === "bc" ? e.b.amount : e.w.amount)}
                             </span>
+                            {/* his answer on the voucher: a row of its own under the amount, so he reads the amount first (Sara) */}
+                            {e.kind === "pay" && (
+                              <span className="basis-full">
+                                <SubReceipt number={data.subcontractor.number} token={token} voucher={e.p.number} amount={e.p.amount} method={e.p.method} paidOn={e.p.paid_on} at={e.p.at} ack={e.p.ack} primary={firstToConfirm === e.p.number} action={receiptAction} />
+                              </span>
+                            )}
                           </li>
                         ))}
                     </ul>

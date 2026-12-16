@@ -41,9 +41,9 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       ],
       // he confirmed it from his page (piece 5أ)
       payments: [{ id: "p1", number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", proof: true,
-        ack: { status: "received", received_at: "2026-11-22T18:14:00Z", reported_at: null, note: null, user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" } }],
-      // the same transfer entered twice by mistake: the owner cancelled the second (counted nowhere); he had confirmed it too
-      voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23", received_at: "2026-11-22T18:20:00Z" }],
+        ack: { status: "received", received_at: "2026-12-17T18:14:00Z", reported_at: null, note: null, user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" } }],
+      // the same transfer entered twice by mistake: the owner cancelled the second (counted nowhere)
+      voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23" }],
     },
     { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001",
       // registered in December, after this work: his work before it carries no VAT; the price's basis waits for the owner
@@ -53,7 +53,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       // his payment of 2,775 including his VAT: 2,413.04 + 361.96
       work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
-      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "F-4471", invoice_vat: 361.96, invoice_review: true, invoice_vat_now: 320.87, created_at: "2026-12-17T09:00:00+03:00" }],
+      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "F-4471", invoice_vat: 361.96, invoice_review: true, invoice_vat_now: 320.87 }],
       dues: STAGE_DUES },
   ],
 };
@@ -150,7 +150,7 @@ import { subStatement } from "@/lib/subcontractors/statement";
 
 const subAgreements = [{ id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" }];
 const subWork = SAMPLE_SUBS.agreements[0].work.map((w) => ({ ...w, agreement_id: "g1" }));
-const subPays = SAMPLE_SUBS.agreements[0].payments.map((p) => ({ ...p, agreement_id: "g1" }));
+const subPays = SAMPLE_SUBS.agreements[0].payments.map(({ ack, ...p }) => ({ ...p, agreement_id: "g1", received_at: ack?.status === "received" ? ack.received_at : null }));
 // the cancelled SP-2026-003: a line that moves nothing, like the real statement and page
 const subVoids = (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, cancelled_at }) => ({ agreement_id: "g1", number, paid_on, cancelled_at }));
 
@@ -164,7 +164,9 @@ export const SAMPLE_SUB_STATEMENT: SubStatementDoc = {
 export const SAMPLE_SUB_VOUCHER: SubVoucherDoc = {
   // his account on C-2026-003 when it was paid: the work recorded up to that day, nothing paid before
   voucher: { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", note: null,
-    earned_then: subWork.filter((w) => w.work_date <= "2026-11-22").reduce((s, w) => s + w.amount, 0), paid_before: 0 },
+    earned_then: subWork.filter((w) => w.work_date <= "2026-11-22").reduce((s, w) => s + w.amount, 0), paid_before: 0,
+    // he confirmed it from his page (piece 5أ): printed in his box above his signature line
+    received_at: "2026-12-17T18:14:00Z" },
   sub: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", iban: "SA0380000000608010167519" },
   agreement: { contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" },
 };
@@ -436,16 +438,18 @@ export const SAMPLE_SUB_STATEMENT_BACKCHARGE: SubStatementDoc = {
   today: "2026-12-16",
 };
 
-/** his page with his answers on his vouchers (piece 5أ): one confirmed, one reported short, the newest waiting */
+/** his page with his answers on his vouchers (piece 5أ): an older voucher (a quiet link), one confirmed, one reported short, the newest waiting */
 const RECEIPT_PAYS = [
-  { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", proof: true, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false,
-    ack: { status: "received" as const, received_at: "2026-11-22T18:14:00Z", reported_at: null, note: null } },
-  { number: "SP-2026-010", paid_on: "2026-12-14", amount: 1200, method: "cash", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false,
-    ack: { status: "reported" as const, received_at: null, reported_at: "2026-12-14T15:05:00Z", note: "المبلغ ناقص 200" } },
-  { number: "SP-2026-011", paid_on: "2026-12-16", amount: 1000, method: "transfer", proof: true, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false, ack: null },
+  { number: "SP-2026-001", paid_on: "2026-11-22", at: "2026-11-22T09:00:00Z", amount: 1800, method: "transfer", proof: true, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false, ack: null },
+  { number: "SP-2026-009", paid_on: "2026-12-17", at: "2026-12-17T08:00:00Z", amount: 200, method: "transfer", proof: true, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false,
+    ack: { status: "received" as const, received_at: "2026-12-17T18:14:00Z", reported_at: null, note: null } },
+  { number: "SP-2026-010", paid_on: "2026-12-18", at: "2026-12-18T09:30:00Z", amount: 1200, method: "cash", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false,
+    ack: { status: "reported" as const, received_at: null, reported_at: "2026-12-18T15:05:00Z", note: "المبلغ ناقص 200" } },
+  { number: "SP-2026-011", paid_on: "2026-12-19", at: "2026-12-19T08:10:00Z", amount: 1000, method: "transfer", proof: true, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false, ack: null },
 ];
 export const SAMPLE_SUB_PAGE_RECEIPTS: SubPortalData = {
   ...SAMPLE_SUB_PAGE,
+  today: "2026-12-20",
   agreements: [{ ...SAMPLE_SUB_PAGE.agreements[0], payments: RECEIPT_PAYS, voids: [] }],
   statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), RECEIPT_PAYS.map((x) => ({ ...x, agreement_id: "g1", received_at: x.ack?.status === "received" ? x.ack.received_at : null })), []),
 };

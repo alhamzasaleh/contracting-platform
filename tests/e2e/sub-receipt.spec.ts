@@ -10,6 +10,8 @@ test("he confirms the newest voucher; a reported one can still be confirmed; the
   await expect(page.getByTestId("sub-receipt-reported")).toContainText("المبلغ ناقص 200");
   const yes = page.getByTestId("sub-receipt-yes");
   await expect(yes).toHaveCount(2);
+  // an older voucher: a quiet link, not two buttons
+  await expect(page.getByTestId("sub-receipt-link")).toHaveCount(1);
   // touch-friendly: 44 px at least
   const box = await yes.first().boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(43.5);

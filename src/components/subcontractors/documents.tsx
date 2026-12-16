@@ -2,6 +2,7 @@
 import { m2Digits } from "@/lib/subcontractors/portal";
 import { Paper } from "@/components/documents/paper";
 import { useLocale, useTranslations } from "next-intl";
+import { keepTime } from "@/lib/subcontractors/receipt";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
 import { useListSep } from "@/components/forms/form-kit";
@@ -131,12 +132,14 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
           {v.cancelled ? (
             <p className="mt-6 text-[12px] font-bold text-danger">{t("voidNotValid")}</p>
           ) : (
-            <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted print:mt-4">{t("signature")}</p>
+            <>
+              {/* he confirmed it from his page (piece 5أ): his own testimony, in his box above his signature line (Sara) */}
+              {v.received_at && <p className="mt-2 text-[12px] text-doc-muted" data-testid="voucher-received">{t("receivedOnline", { date: keepTime(fmt.dateTime(v.received_at)) })}</p>}
+              <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted print:mt-4">{t("signature")}</p>
+            </>
           )}
         </div>
       </footer>
-      {/* he confirmed it from his page (piece 5أ); his signature line stays */}
-      {!v.cancelled && v.received_at && <p className="text-[12px] text-doc-muted" data-testid="voucher-received">{t("receivedOnline", { date: fmt.dateTime(v.received_at) })}</p>}
       </div>
     </article>
     </Paper>

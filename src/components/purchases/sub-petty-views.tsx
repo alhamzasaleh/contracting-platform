@@ -8,7 +8,7 @@ import { waPhone } from "@/lib/whatsapp-link";
 import { SubPhoneNotes, useSubPhone, type FindSubPhone } from "@/components/subcontractors/sub-phone-field";
 import { subListRows } from "@/lib/subcontractors/list";
 import { subLinkAtMax, subLinkExpiry, subLinkState } from "@/lib/subcontractors/link";
-import { receiptState, type ReceiptAck } from "@/lib/subcontractors/receipt";
+import { keepTime, receiptState, type ReceiptAck } from "@/lib/subcontractors/receipt";
 import { deviceLabel } from "@/lib/device-label";
 import { AlertTriangle, Banknote, CalendarClock, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
@@ -221,16 +221,20 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
 /** An agreement's movements: the latest three, the rest folded (Sara, Dec 2026: months of them filled screens). */
 function Movements({ children }: { children: React.ReactNode }) {
   const t = useTranslations("subs");
-  const items = React.Children.toArray(children);
+  const all = React.Children.toArray(children);
+  // a voucher he says never reached him stays in view whatever its age (piece 5أ, Sara): never folded away
+  const pinned = (c: React.ReactNode) => React.isValidElement<{ "data-pin"?: boolean }>(c) && !!c.props["data-pin"];
+  const top = all.filter((c, i) => i < 3 || pinned(c));
+  const rest = all.filter((c, i) => i >= 3 && !pinned(c));
   return (
     <div className="grid gap-1 text-[12px]">
-      <ul className="grid gap-1">{items.slice(0, 3)}</ul>
-      {items.length > 3 && (
+      <ul className="grid gap-1">{top}</ul>
+      {rest.length > 0 && (
         <details className="group" data-testid="sub-moves-more">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-semibold text-primary [&::-webkit-details-marker]:hidden">
-            {t("movesAll", { n: items.length })}
+            {t("movesAll", { n: all.length })}
           </summary>
-          <ul className="grid gap-1">{items.slice(3)}</ul>
+          <ul className="grid gap-1">{rest}</ul>
         </details>
       )}
     </div>
@@ -643,7 +647,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} /> })),
                           ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
                           .map((e) => ({ date: e.date, el: (
-                            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
+                            <li key={e.id} data-pin={e.type === "pay" && e.ack?.status === "reported" ? true : undefined} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                               <span>
                                 {fmt.date(e.date)} ·{" "}
                                 {e.type === "work"
@@ -671,6 +675,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                     <span className="block text-muted-foreground"><bdi>{t("cancelledBy", { date: fmt.date(e.cancelled_at), reason: glueAmounts(e.reason) })}</bdi></span>
                                   </>
                                 )}
+                                {e.type === "pay" && <ReceiptLine ack={e.ack} createdAt={e.created_at} />}
                                 {e.type === "work" && e.auto && !e.due && (
                                   <span className="ms-1.5 rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-semibold text-foreground">{t("autoEntry")}</span>
                                 )}
@@ -695,9 +700,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   </span>
                                 )}
 
-                                {e.type === "pay" && <ReceiptLine ack={e.ack} createdAt={e.created_at} />}
                                 {e.type === "void" && e.received_at && (
-                                  <span className="block text-muted-foreground" data-testid="void-was-received">{t("receiptWasDone", { date: fmt.dateTime(e.received_at) })}</span>
+                                  <span className="block text-muted-foreground" data-testid="void-was-received">{t("receiptWasDone", { date: keepTime(fmt.dateTime(e.received_at)) })}</span>
                                 )}
                                 {e.type === "pay" && e.closedQuarter && (data.canPay || data.canCancel) && (
                                   <span className="block text-[13px] text-muted-foreground" data-testid="pay-closed-quarter">
@@ -856,7 +860,7 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: strin
           {/* he confirmed it from his page: warn, never block (piece 5أ — a confirmation by mistake mustn't lock the owner) */}
           {entry.ack?.status === "received" && entry.ack.received_at && (
             <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px] font-semibold" data-testid="cancel-voucher-received">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("cancelReceived", { date: fmt.dateTime(entry.ack.received_at) })}
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("cancelReceived", { date: keepTime(fmt.dateTime(entry.ack.received_at)) })}
             </p>
           )}
           <p>{t("cancelVoucherAfter", { paid: fmt.money(paid), left: fmt.money(Math.max(0, left)) })}</p>
@@ -1787,17 +1791,20 @@ function ReceiptLine({ ack, createdAt }: { ack?: ReceiptAck | null; createdAt?: 
     const device = deviceLabel(ack!.user_agent);
     return (
       <span className="block text-muted-foreground" data-testid="pay-receipt-received" title={ack!.user_agent ?? undefined}>
-        {t("receiptDone", { date: fmt.dateTime(ack!.received_at!) })}
+        {t("receiptDone", { date: keepTime(fmt.dateTime(ack!.received_at!)) })}
         {device && ` · ${device}`}
-        {ack!.reported_at && <span className="block">{t("receiptAfterReport", { date: fmt.dateTime(ack!.reported_at) })}</span>}
+        {ack!.reported_at && <span className="block">{t("receiptAfterReport", { date: keepTime(fmt.dateTime(ack!.reported_at)) })}</span>}
       </span>
     );
   }
   if (state === "reported") {
     return (
-      <span className="block font-semibold text-warning" data-testid="pay-receipt-reported">
-        {t("receiptReported", { date: fmt.dateTime(ack!.reported_at!) })}
+      <span className="flex items-start gap-1 font-semibold text-warning" data-testid="pay-receipt-reported">
+        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <span>
+        {t("receiptReported", { date: keepTime(fmt.dateTime(ack!.reported_at!)) })}
         {ack!.note && <span className="block font-normal text-muted-foreground" dir="auto">{ack!.note}</span>}
+        </span>
       </span>
     );
   }

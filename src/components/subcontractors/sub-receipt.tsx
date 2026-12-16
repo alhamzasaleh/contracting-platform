@@ -10,21 +10,27 @@ import { Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
-import type { ReceiptAck } from "@/lib/subcontractors/receipt";
+import { keepTime, receiptAsked, type ReceiptAck } from "@/lib/subcontractors/receipt";
+import { ltr } from "@/lib/utils";
 
 export type SubReceiptAction = (i: unknown) => Promise<ActionResult<ReceiptAck>>;
 
 /**
  * Piece 5أ: on his page, each live voucher of his says «استلمتها» (final, after one confirmation) or
  * «ما وصلتني بعد» (once, optional note; he may still confirm after it). Nothing about his money moves.
+ * Vouchers issued before the piece was published get a small link instead of two buttons (no pressing — Sara).
  */
-export function SubReceipt({ number, token, voucher, amount, ack, primary, action }: {
-  number: string; token: string; voucher: string; amount: number; ack: ReceiptAck | null | undefined;
-  /** the newest voucher he hasn't confirmed carries the page's one clay button */
+export function SubReceipt({ number, token, voucher, amount, method, paidOn, at, ack, primary, action }: {
+  number: string; token: string; voucher: string; amount: number; method: string; paidOn: string;
+  /** when the voucher was issued: asked with buttons only after the piece was published */
+  at?: string | null;
+  ack: ReceiptAck | null | undefined;
+  /** the newest voucher he hasn't answered at all carries the page's one clay button */
   primary: boolean;
   action?: SubReceiptAction;
 }) {
   const t = useTranslations("subPage");
+  const ts = useTranslations("subs");
   const te = useTranslations("errors");
   const tc = useTranslations("common");
   const { fmt } = useFormatter();
@@ -36,6 +42,8 @@ export function SubReceipt({ number, token, voucher, amount, ack, primary, actio
   const [msg, setMsg] = React.useState<string | null>(null);
   const [pending, start] = React.useTransition();
   const cur = mine ?? ack ?? null;
+  const when = (d: string) => keepTime(fmt.dateTime(d));
+  const asked = receiptAsked(at);
 
   const send = (kind: "received" | "reported") =>
     start(async () => {
@@ -56,42 +64,56 @@ export function SubReceipt({ number, token, voucher, amount, ack, primary, actio
         router.refresh();
       } else if (!r.ok) setMsg(failure(r.error ?? "error") ?? (te.has(r.error ?? "") ? te(r.error!) : tc("error")));
     });
+  const show = (k: "received" | "reported") => { setMsg(null); setOpen(k); };
 
   if (cur?.status === "received") {
     return (
-      <span className="mt-1 flex items-center gap-1 text-success" data-testid="sub-receipt-received">
+      <span className="flex items-center gap-1 text-success" data-testid="sub-receipt-received">
         <Check className="size-3.5 shrink-0" aria-hidden />
-        {t("receiptDone", { date: fmt.dateTime(cur.received_at!) })}
+        {t("receiptDone", { date: when(cur.received_at!) })}
       </span>
     );
   }
   return (
-    <span className="mt-1 grid gap-1.5" data-testid="sub-receipt">
+    <span className="grid gap-1.5" data-testid="sub-receipt">
       {cur?.status === "reported" && (
         <span className="text-warning" data-testid="sub-receipt-reported">
-          {t("receiptReported", { date: fmt.dateTime(cur.reported_at!) })}
+          {t("receiptReported", { date: when(cur.reported_at!) })}
           {cur.note && <span className="block text-muted-foreground" dir="auto">{cur.note}</span>}
         </span>
       )}
-      <span className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant={primary ? "primary" : "secondary"} className="min-h-11" onClick={() => { setMsg(null); setOpen("received"); }} data-testid="sub-receipt-yes">
-          {t("receiptYes")}
-        </Button>
-        {!cur && (
-          <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => { setMsg(null); setOpen("reported"); }} data-testid="sub-receipt-no">
-            {t("receiptNo")}
+      {asked || cur ? (
+        <span className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant={primary ? "primary" : "secondary"} className="min-h-11" onClick={() => show("received")} data-testid="sub-receipt-yes">
+            {t("receiptYes")}
           </Button>
-        )}
-      </span>
+          {!cur && (
+            <Button type="button" size="sm" variant="secondary" className="min-h-11" onClick={() => show("reported")} data-testid="sub-receipt-no">
+              {t("receiptNo")}
+            </Button>
+          )}
+        </span>
+      ) : (
+        // an older voucher: a quiet link to the same choice
+        <button type="button" className="inline-flex min-h-11 w-fit items-center font-semibold text-primary hover:underline" onClick={() => show("received")} data-testid="sub-receipt-link">
+          {t("receiptLink")}
+        </button>
+      )}
       <FormDialog
         open={open === "received"}
         onOpenChange={(v) => !v && setOpen(null)}
-        title={t("receiptConfirmTitle", { amount: fmt.money(amount) })}
-        description={t("receiptConfirmBody", { voucher })}
+        title={t("receiptConfirmTitle")}
+        description={t("receiptConfirmBody", { voucher: ltr(voucher), method: ts(`method_${method}` as "method_cash"), date: fmt.date(paidOn), amount: fmt.money(amount) })}
         pending={pending}
         submitLabel={t("receiptYes")}
         cancelLabel={t("receiptBack")}
         noAutoFocus
+        // an older voucher's link: the other answer from the same window
+        footerExtra={!cur && !asked ? (
+          <Button type="button" variant="secondary" size="sm" className="min-h-11" onClick={() => show("reported")} data-testid="sub-receipt-no">
+            {t("receiptNo")}
+          </Button>
+        ) : undefined}
         onSubmit={() => send("received")}
       >
         {msg && <p role="alert" className="text-[13px] font-semibold text-danger">{msg}</p>}
@@ -100,10 +122,11 @@ export function SubReceipt({ number, token, voucher, amount, ack, primary, actio
         open={open === "reported"}
         onOpenChange={(v) => !v && setOpen(null)}
         title={t("receiptReportTitle")}
-        description={t("receiptReportBody", { voucher, amount: fmt.money(amount) })}
+        description={t("receiptReportBody", { voucher: ltr(voucher), amount: fmt.money(amount) })}
         pending={pending}
         submitLabel={t("receiptReportSend")}
         cancelLabel={t("receiptBack")}
+        noAutoFocus
         onSubmit={() => send("reported")}
       >
         <label className="grid gap-1.5 text-[13px]">
