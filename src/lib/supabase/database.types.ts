@@ -1144,6 +1144,7 @@ export type Database = {
       /** his answer on a voucher from his page (piece 5أ); the IP is never selectable by users */
       subcontractor_agreement_versions: Table<SubAgreementVersionRow>;
       subcontractor_payment_acks: Table<{ payment_id: string; organization_id: string; agreement_id: string; contract_id: string | null; subcontractor_id: string; status: "received" | "reported"; received_at: string | null; reported_at: string | null; note: string | null; user_agent: string | null; created_at: string }>;
+      subcontractor_receipts: Table<{ id: string; organization_id: string; number: string; subcontractor_id: string; agreement_id: string; contract_id: string; received_on: string; amount: number; method: "cash" | "transfer"; reference: string | null; proof_path: string | null; proof_type: string | null; about: "refund" | "repair"; client_key: string | null; earned_then: number; paid_before: number; received_before: number; taken_then: number; status: "live" | "cancelled"; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
       subcontractor_backcharges: Table<{ id: string; organization_id: string; subcontractor_id: string; agreement_id: string; contract_id: string; maintenance_id: string; forward_id: string; amount: number; note: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; decided_at: string | null; decided_by: string | null; auto: boolean; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
       petty_cash_accounts: Table<PettyAccountRow>;
@@ -1295,6 +1296,9 @@ export type Database = {
       record_sub_backcharge: { Args: { p_request: string; p_sub: string; p_amount: number; p_note?: string | null }; Returns: string };
       decide_sub_backcharge: { Args: { p_id: string; p_approve: boolean }; Returns: undefined };
       cancel_sub_backcharge: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      record_sub_receipt: { Args: { p_agreement: string; p_day: string; p_amount: number; p_method: string; p_reference?: string | null; p_key?: string | null; p_proof_path?: string | null; p_proof_type?: string | null }; Returns: string };
+      cancel_sub_receipt: { Args: { p_id: string; p_reason: string }; Returns: string };
+      subcontractor_portal_receipt: { Args: { p_number: string; p_token: string; p_receipt: string }; Returns: Json };
       subcontractor_portal_backcharges: { Args: { p_number: string; p_token: string }; Returns: Json };
       subcontractor_portal_payment_ack: { Args: { p_number: string; p_token: string; p_voucher: string; p_action: string; p_note: string | null; p_ip: string | null; p_user_agent: string | null }; Returns: Json };
       subcontractor_portal_payment_acks: { Args: { p_number: string; p_token: string }; Returns: Json };

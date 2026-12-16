@@ -1,4 +1,4 @@
-import { takenOf } from "@/lib/subcontractors/statement";
+import { paidOf, takenOf } from "@/lib/subcontractors/statement";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BrandStyle } from "@/components/brand-style";
@@ -20,7 +20,7 @@ export default async function SubStatementPage({ params }: { params: Promise<{ n
     agreed: g.agreed,
     vat: g.words.value,
     earned: Math.round(g.work.reduce((a, w) => a + w.amount, 0) * 100) / 100,
-    paid: Math.round(g.payments.reduce((a, p) => a + p.amount, 0) * 100) / 100,
+    paid: paidOf([g]),
     taken: takenOf([g]),
   }));
   return (

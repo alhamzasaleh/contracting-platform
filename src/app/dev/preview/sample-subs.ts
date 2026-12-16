@@ -130,7 +130,9 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
       work: [{ id: "w10", work_date: "2026-09-30", quantity_m2: null, percent: 100, amount: 1200, note: null, auto: false }],
       payments: [{ id: "p10", number: "SP-2026-009", paid_on: "2026-10-05", amount: 1200, method: "transfer", reference: "FT-70031" }],
-      backcharges: [{ id: "bc10", amount: 180, status: "approved", note: "يوم عامل 120 + مواد 60", request: null, on: "2026-12-03", cancelled_on: null, cancel_reason: null, auto: true }] },
+      backcharges: [{ id: "bc10", amount: 180, status: "approved", note: "يوم عامل 120 + مواد 60", request: null, on: "2026-12-03", cancelled_on: null, cancel_reason: null, auto: true }],
+      // piece 5ج-1: the repair was taken off after he was paid in full, so he owed us 180.00; he gave back 100.00 (80.00 left)
+      receipts: [{ id: "r10", number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", status: "live", cancel_reason: null, cancelled_on: null, proof: false, created_at: "2026-12-10T09:20:00Z" }] },
     // a finished project handed over in October: his warranty runs; the repair on C-2026-002 names him (maintenance preview)
     { id: "g8", subcontractor_id: "s8", contract_id: "k1", scope: "أسقف جبس المجلس", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
       warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
@@ -155,7 +157,7 @@ export const SAMPLE_PETTY: PettyCashData = {
 };
 
 // --- the subcontractor's account (statement, voucher, his own page) ---------------------
-import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
+import type { SubReceiptDoc, SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import type { SubPortalAgreement, SubPortalData } from "@/lib/sub-portal";
 import { subStatement } from "@/lib/subcontractors/statement";
 
@@ -467,4 +469,35 @@ export const SAMPLE_SUB_PAGE_RECEIPTS: SubPortalData = {
   today: "2026-12-20",
   agreements: [{ ...SAMPLE_SUB_PAGE.agreements[0], payments: RECEIPT_PAYS, voids: [] }],
   statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), RECEIPT_PAYS.map((x) => ({ ...x, agreement_id: "g1", received_at: x.ack?.status === "received" ? x.ack.received_at : null })), []),
+};
+
+/** his page after he gave back part of a repair taken off him (piece 5ج-1): «مؤسسة الواجهة للدهانات», SC-2026-010 */
+const FACADE_SUB = { number: "SC-2026-010", name: "مؤسسة الواجهة للدهانات", vat_number: null, vat_since: null, vat_since_estimated: false };
+const FENCE = onPage({
+  id: "g10", contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", city: "الرياض", district: "الملقا", scope: "دهان خارجي لسور المجلس", basis: "lump" as const, rate: 1200, quantity_m2: null,
+  schedule: "weekly" as const, status: "closed" as const, created_at: "2026-09-25T10:00:00Z", price_includes_vat: false, vat_review: false,
+  work: [{ work_date: "2026-09-30", quantity_m2: null, percent: 100, amount: 1200, net: 1200, vat: 0, note: null }],
+  payments: [{ number: "SP-2026-009", paid_on: "2026-10-05", amount: 1200, method: "transfer", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false }],
+  voids: [],
+  backcharges: [{ id: "bc10", amount: 180, status: "approved" as const, on: "2026-12-03", cancelled_on: null, about: "تقشر في دهان السور جهة الباب.", forward_id: null }],
+  receipts: [{ number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash" as const, about: "repair" as const, status: "live" as const, cancelled_on: null, at: "2026-12-10T09:20:00Z" }],
+}, FACADE_SUB);
+export const SAMPLE_SUB_PAGE_REFUND: SubPortalData = {
+  ...SAMPLE_SUB_PAGE,
+  subcontractor: FACADE_SUB,
+  agreements: [FENCE],
+  statement: subStatement(
+    [{ id: FENCE.id, contract: FENCE.contract, client: FENCE.client, scope: FENCE.scope, stages: false }],
+    FENCE.work.map((w) => ({ ...w, agreement_id: FENCE.id })),
+    FENCE.payments.map((x) => ({ ...x, agreement_id: FENCE.id })),
+    [],
+    FENCE.backcharges!.map((b) => ({ ...b, agreement_id: FENCE.id })),
+    FENCE.receipts!.map((r) => ({ agreement_id: FENCE.id, number: r.number, on: r.received_on, amount: r.amount, status: r.status, at: r.at, method: r.method })),
+  ),
+};
+/** the printed receipt voucher SR-2026-001 (the same story); SR-2026-002 = that one cancelled */
+export const SAMPLE_SUB_RECEIPT: SubReceiptDoc = {
+  receipt: { number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", earned_then: 1200, paid_before: 1200, received_before: 0, taken_then: 180, cancelled: null },
+  sub: { number: "SC-2026-010", name: "مؤسسة الواجهة للدهانات", vat_number: null },
+  agreement: { contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: "دهان خارجي لسور المجلس" },
 };

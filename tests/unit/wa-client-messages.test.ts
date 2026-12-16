@@ -24,6 +24,7 @@ const KINDS: [string, Record<string, unknown>][] = [
   ["request_declined", {}],
   ["partner_paid", { amount: 1500, contract: "C-2026-001", voucher: "PV-2026-001" }],
   ["sub_paid", { amount: 8000, project: "C-2026-001", voucher: "SP-2026-001" }],
+  ["sub_refund", { amount: 300, project: "C-2026-001" }],
   ["maintenance_update", { number: "MR-2026-001", reply: "الفني بيمرّك الثلاثاء" }],
   ["stage_received", { stage: "تقفيل الألواح", contract: "C-2026-001" }],
   ["handover_done", { contract: "C-2026-001", warranty_end: "2027-06-06" }],
@@ -206,6 +207,15 @@ describe("the subcontractor's messages and his page link", () => {
     expect(none.name).toBe("lcp_sub_paid_nolink");
     expect(renderTemplate(none.name, none.values)).not.toMatch(/صفحت/);
     for (const t of [live, none]) expect(renderTemplate(t.name, t.values)).not.toMatch(/\b(SP|SC|MR)-20\d\d|C-20\d\d/);
+  });
+  it("money he gave back (piece 5ج-1): «صالح حتى» with a live link, never the SR number", () => {
+    const live = clientTemplate("sub_refund", { ...P, amount: 300, link_until: "2027-03-20" })!;
+    expect(live.name).toBe("lcp_sub_refund_until");
+    expect(live.values).toEqual(["أبو فهد", waMoney(300), "خالد العتيبي · فلة حي النرجس", waDay("2027-03-20")]);
+    const none = clientTemplate("sub_refund", { ...P, amount: 300 })!;
+    expect(none.name).toBe("lcp_sub_refund_nolink");
+    expect(renderTemplate(none.name, none.values)).not.toMatch(/صفحت/);
+    for (const t of [live, none]) expect(renderTemplate(t.name, t.values)).not.toMatch(/\b(SR|SP|SC)-20\d\d|C-20\d\d/);
   });
   it("an agreement and a warranty request the same way", () => {
     expect(clientTemplate("sub_agreement", { ...P, link_until: "2027-03-16" })!.name).toBe("lcp_sub_agreement_until");

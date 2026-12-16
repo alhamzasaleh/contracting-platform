@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shell/app-shell";
 import { can, requirePermission } from "@/lib/auth/session";
 import { loadSubcontractors } from "@/lib/data/subcontractors";
 import { SUB_NUMBER_RE } from "@/lib/subcontractors/statement";
-import { addSubPayment, addSubPaymentProof, cancelSubPayment, setSubInvoice, addSubWork, deleteSubWork, issueSubLink, extendSubLink, revokeSubLinks, saveAgreement, sendSubAgreement, withdrawSubAgreement, answerAgreementVat, saveSubcontractor, findSubByPhone, setAgreementStatus } from "../../../purchases/actions";
+import { addSubPayment, addSubPaymentProof, cancelSubPayment, addSubReceipt, addSubReceiptProof, cancelSubReceipt, setSubInvoice, addSubWork, deleteSubWork, issueSubLink, extendSubLink, revokeSubLinks, saveAgreement, sendSubAgreement, withdrawSubAgreement, answerAgreementVat, saveSubcontractor, findSubByPhone, setAgreementStatus } from "../../../purchases/actions";
 
 /** One subcontractor's page (piece 3, Dec 2026): his account, agreements by project, vouchers, his link. */
 export default async function SubcontractorPage({ params }: { params: Promise<{ number: string }> }) {
@@ -29,7 +29,7 @@ export default async function SubcontractorPage({ params }: { params: Promise<{ 
         single
         data={{ ...data, subs: [sub], agreements: data.agreements.filter((g) => g.subcontractor_id === sub.id), links: (data.links ?? []).filter((l) => l.subcontractor_id === sub.id) }}
         orgName={session.organization.name}
-        actions={{ saveSub: saveSubcontractor, findPhone: findSubByPhone, saveAgreement, answerVat: answerAgreementVat, setAgreementStatus, addWork: addSubWork, deleteWork: deleteSubWork, addPayment: addSubPayment, addPaymentProof: addSubPaymentProof, cancelPayment: cancelSubPayment, setInvoice: setSubInvoice, issueLink: issueSubLink, extendLink: extendSubLink, revokeLinks: revokeSubLinks, sendAgreement: sendSubAgreement, withdrawAgreement: withdrawSubAgreement }}
+        actions={{ saveSub: saveSubcontractor, findPhone: findSubByPhone, saveAgreement, answerVat: answerAgreementVat, setAgreementStatus, addWork: addSubWork, deleteWork: deleteSubWork, addPayment: addSubPayment, addPaymentProof: addSubPaymentProof, cancelPayment: cancelSubPayment, addReceipt: addSubReceipt, addReceiptProof: addSubReceiptProof, cancelReceipt: cancelSubReceipt, setInvoice: setSubInvoice, issueLink: issueSubLink, extendLink: extendSubLink, revokeLinks: revokeSubLinks, sendAgreement: sendSubAgreement, withdrawAgreement: withdrawSubAgreement }}
       />
     </div>
   );

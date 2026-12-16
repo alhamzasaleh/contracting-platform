@@ -22,9 +22,26 @@ export type StatementVoid = { agreement_id: string; number: string; paid_on: str
  */
 export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null; /** when it was decided */ at?: string | null; /** the defect, in his own request's words */ about?: string | null };
 
+/**
+ * money he gave back (piece 5ج-1): live = in the paid column as a minus on its day (his balance goes back toward
+ * zero); cancelled = listed «ملغى», moves nothing. `at` = when it was entered (ordered with the vouchers of its day)
+ */
+export type StatementReceipt = { agreement_id: string; number: string; on: string; amount: number; status: "live" | "cancelled"; at?: string | null; method?: string };
+
 /** what was taken off his balance on these agreements (approved repair deductions only) */
 export const takenOf = (agreements: { backcharges?: { amount: number; status: string }[] }[]) =>
   r2(agreements.reduce((a, g) => a + (g.backcharges ?? []).reduce((b, x) => b + (x.status === "approved" ? x.amount : 0), 0), 0));
+
+/** money he gave back (piece 5ج-1): live receipts only — a cancelled one moves nothing */
+export const receivedOf = (agreements: { receipts?: { amount: number; status: string }[] }[]) =>
+  r2(agreements.reduce((a, g) => a + (g.receipts ?? []).reduce((b, x) => b + (x.status === "live" ? x.amount : 0), 0), 0));
+
+/**
+ * What he was paid on these agreements, net of the money he gave back — the one rule for «المدفوع» everywhere
+ * (the database's private.agreement_paid_net without the repair deductions, which stay apart as `taken`)
+ */
+export const paidOf = (agreements: { payments: { amount: number }[]; receipts?: { amount: number; status: string }[] }[]) =>
+  r2(agreements.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0) - receivedOf(agreements));
 
 /** repair deductions recorded and waiting for the owner's approval: they move nothing yet (Sara: said before paying) */
 export const pendingTakenOf = (agreements: { backcharges?: { amount: number; status: string }[] }[]) =>
@@ -32,7 +49,7 @@ export const pendingTakenOf = (agreements: { backcharges?: { amount: number; sta
 
 export type StatementRow = {
   date: string;
-  kind: "work" | "payment" | "void" | "backcharge" | "backcharge_void";
+  kind: "work" | "payment" | "void" | "backcharge" | "backcharge_void" | "receipt" | "receipt_void";
   contract: string;
   client: string;
   scope: string;
@@ -81,7 +98,7 @@ export function sameDay(x: Ordered, y: Ordered) {
   return kx === ky ? 0 : kx < ky ? -1 : 1;
 }
 
-export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = []) {
+export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = [], receipts: StatementReceipt[] = []) {
   const ag = new Map(agreements.map((a) => [a.id, a]));
   const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
@@ -89,6 +106,8 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, at: p.at ?? null, key: p.number, kind: "payment" as const, a: base(p.agreement_id), p })),
     ...voids.filter((v) => ag.has(v.agreement_id)).map((v) => ({ date: v.paid_on, order: 2, kind: "void" as const, a: base(v.agreement_id), v })),
     ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 0.5, at: b.at ?? null, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
+    // a receipt goes with the vouchers of its day; a cancelled one with the cancelled vouchers
+    ...receipts.filter((r) => ag.has(r.agreement_id)).map((r) => ({ date: r.on, order: r.status === "live" ? 1 : 2, at: r.at ?? null, key: r.number, kind: r.status === "live" ? ("receipt" as const) : ("receipt_void" as const), a: base(r.agreement_id), r })),
   ].sort(sameDay);
   let balance = 0;
   let earned = 0;
@@ -104,7 +123,8 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     if (i.kind === "payment") paidVat = r2(paidVat + vat);
     if (estimated) estimatedVat = r2(estimatedVat + vat);
     const e = i.kind === "work" ? r2(i.w.amount) : 0;
-    const p = i.kind === "payment" ? r2(i.p.amount) : 0;
+    // money he gave back: a minus in the paid column (piece 5ج-1)
+    const p = i.kind === "payment" ? r2(i.p.amount) : i.kind === "receipt" ? -r2(i.r.amount) : 0;
     const k = i.kind === "backcharge" ? r2(i.b.amount) : 0;
     earned = r2(earned + e);
     paid = r2(paid + p);
@@ -113,7 +133,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     return {
       date: i.date, kind: i.kind, contract: i.a.contract, client: i.a.client, scope: i.a.scope,
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
-      voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : null, note: i.kind === "work" ? i.w.note : null,
+      voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : i.kind === "receipt" || i.kind === "receipt_void" ? i.r.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
       about: i.kind === "backcharge" || i.kind === "backcharge_void" ? i.b.about ?? null : null,
       earned: e, paid: p, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
@@ -124,7 +144,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
 }
 
 /** One subcontractor's totals over all his projects (agreed, earned, paid, due now). */
-export function subTotals(agreements: (Agreement & { work: { quantity_m2?: number | null; percent?: number | null; amount: number }[]; payments: { amount: number }[]; backcharges?: { amount: number; status: string }[] })[]) {
+export function subTotals(agreements: (Agreement & { work: { quantity_m2?: number | null; percent?: number | null; amount: number }[]; payments: { amount: number }[]; backcharges?: { amount: number; status: string }[]; receipts?: { amount: number; status: string }[] })[]) {
   let agreed = 0;
   let earned = 0;
   let paid = 0;
@@ -132,8 +152,9 @@ export function subTotals(agreements: (Agreement & { work: { quantity_m2?: numbe
     // with his VAT when he is registered (piece 2a): recorded work as recorded, the rest at today's VAT
     agreed += agreementTotal(g, g.work.map((w) => ({ quantity_m2: w.quantity_m2 ?? null, percent: w.percent ?? null, amount: w.amount })));
     earned += g.work.reduce((a, w) => a + w.amount, 0);
-    paid += g.payments.reduce((a, p) => a + p.amount, 0);
   }
+  // net of the money he gave back (piece 5ج-1)
+  paid = paidOf(agreements);
   // an approved repair deduction lowers what we owe him, never what he was paid (piece 4هـ-2)
   const taken = takenOf(agreements);
   return { agreed: r2(agreed), earned: r2(earned), paid: r2(paid), taken, due: r2(earned - paid - taken), projects: agreements.length };

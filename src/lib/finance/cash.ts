@@ -7,7 +7,7 @@
  */
 
 export type CashAccount = "bank" | "cash";
-export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense" | "vat_refund";
+export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense" | "vat_refund" | "sub_refund";
 /** one recorded movement: + in, − out; `number` is null when the viewer can't see its project */
 export type CashMove = { day: string; account: CashAccount; amount: number; kind: CashMoveKind; number: string | null };
 export type CashSide = { opening: number; on: string; inflow: number; outflow: number; now: number; moves: CashMove[] };
@@ -42,6 +42,9 @@ export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolea
       return n && can.purchases ? `/purchases/${n}` : null;
     case "subcontractor":
       return n && can.finance && can.purchases ? `/print/sub-payments/${n}` : null;
+    case "sub_refund":
+      // money a subcontractor gave back (piece 5ج-1): its receipt voucher, read like his payment vouchers
+      return n && can.finance && can.purchases ? `/print/sub-receipts/${n}` : null;
     case "reward":
       return n && can.finance ? `/print/payment-vouchers/${n}` : null;
     case "refund":

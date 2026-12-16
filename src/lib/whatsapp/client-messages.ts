@@ -12,7 +12,7 @@ import type { WaTemplateName } from "@/lib/whatsapp/templates";
 export type ClientMessageKind =
   | "receipt" | "maintenance_done" | "maintenance_received" | "maintenance_closed" | "maintenance_rejected"
   | "payment_request" | "payment_late" | "transfer_rejected" | "stage_done" | "stage_update" | "stage_final" | "measurement" | "addendum"
-  | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid"
+  | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid" | "sub_refund"
   | "maintenance_update" | "stage_received" | "handover_done" | "warranty_ending" | "credit_due" | "refund_paid"
   | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "sub_due" | "sub_warranty" | "sub_agreement_sign" | "salary_paid" | "document_expiry";
 
@@ -184,6 +184,10 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
       return p.link_until
         ? { name: "lcp_sub_paid_until", values: [name, waMoney(p.amount), waPartnerProject(p), waDay(p.link_until)] }
         : { name: "lcp_sub_paid_nolink", values: [name, waMoney(p.amount), waPartnerProject(p)] };
+    case "sub_refund":
+      return p.link_until
+        ? { name: "lcp_sub_refund_until", values: [name, waMoney(p.amount), waPartnerProject(p), waDay(p.link_until)] }
+        : { name: "lcp_sub_refund_nolink", values: [name, waMoney(p.amount), waPartnerProject(p)] };
     case "stage_received":
       return { name: "lcp_stage_received", values: [name, s(p.stage), waProject(p)] };
     case "handover_done":

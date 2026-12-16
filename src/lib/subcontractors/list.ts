@@ -66,7 +66,8 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     const pay = subPayState(
       own.flatMap((g) => g.work.map((w) => ({ day: w.work_date, recorded: w.recorded ?? w.work_date, amount: w.amount }))),
       // an approved repair deduction covers his oldest work like a payment (piece 4هـ-2)
-      own.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0) + t.taken,
+      // money he gave back counts against it (piece 5ج-1): t.paid is net of it
+      t.paid + t.taken,
       payday,
       today,
     );

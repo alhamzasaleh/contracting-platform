@@ -41,7 +41,7 @@ export async function clientMessageWithProject(db: SupabaseClient<Database>, mes
   }
 }
 
-const SUB_LINK_KINDS = new Set(["sub_paid", "sub_agreement", "sub_warranty", "sub_agreement_sign"]);
+const SUB_LINK_KINDS = new Set(["sub_paid", "sub_agreement", "sub_warranty", "sub_agreement_sign", "sub_refund"]);
 
 /**
  * Piece 4ح: a subcontractor's message says until when his page opens — read when it is SENT

@@ -1208,7 +1208,12 @@
     "subAgreementSignature": "Draw your signature.",
     "subAgreementId": "Write your ID or iqama number (10 digits).",
     "subAgreementNotFound": "Agreement not found.",
-    "agreementKeepParties": "It was sent for signature, so it can't move to another subcontractor or project. Make a new agreement."
+    "agreementKeepParties": "It was sent for signature, so it can't move to another subcontractor or project. Make a new agreement.",
+    "receiptOverAll": "More than he holds of ours over all his projects",
+    "receiptOverHere": "More than he holds of ours on this project",
+    "receiptKeyChanged": "This dialog already recorded the receipt with another amount. Close it and check the receipt",
+    "subReceiptAlreadyCancelled": "The receipt was already cancelled",
+    "subReceiptFirst": "A receipt on this agreement leans on this voucher: cancel the receipt first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3631,7 +3636,27 @@
     "signChangeLine": "{field}: {from} → {to}",
     "signVal_inc": "VAT included",
     "signVal_ex": "Before VAT",
-    "signEditWithdraws": "Saving pulls back the copy waiting for his signature; send it to him again afterwards."
+    "signEditWithdraws": "Saving pulls back the copy waiting for his signature; send it to him again afterwards.",
+    "receiptLine": "Receipt voucher",
+    "receiptVoidLine": "Cancelled receipt",
+    "receiveButton": "Receipt voucher",
+    "receiveTitle": "Money received from the subcontractor",
+    "receiveHolds": "He holds {amount} of ours",
+    "receiveSave": "Record the receipt",
+    "receiveOn": "On project",
+    "receiveOver": "More than he holds of ours ({amount})",
+    "receiveRunning": "His agreement is still running: the rule is to take it off his next payment",
+    "receiveBeforeBank": "Dated on or before the day of the bank balance entered ({day}), so it isn't added to it",
+    "receiveBeforeBox": "Dated on or before the day of the box balance entered ({day}), so it isn't added to it",
+    "receiveMethod_transfer": "Transfer",
+    "receiveMethod_cash": "Cash",
+    "receiptMove": "Gave money back · {method} · receipt",
+    "waRefundButton": "Tell him it was received",
+    "waRefund": "Hello {name}, we received {amount} from you for the project «{project}», and the receipt is with us. Thank you.\n{org}",
+    "cancelReceipt": "Cancel the receipt",
+    "cancelReceiptTitle": "Cancel receipt {number}",
+    "cancelReceiptWhat": "We received {amount} from him on {date}. Once cancelled, he holds it again and it leaves the bank or the box.",
+    "receiptOwnLine": "We received from you · {method}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -3696,6 +3721,7 @@
     "move_receipt": "Receipt {number}",
     "move_purchase": "Purchase invoice {number}",
     "move_subcontractor": "Subcontractor payment {number}",
+    "move_sub_refund": "Money a subcontractor gave back {number}",
     "move_reward": "Success-partner reward {number}",
     "move_refund": "Refund to client {number}",
     "move_payroll": "Payroll {number}",
@@ -5892,5 +5918,20 @@
     "signatureAlt": "Second party's signature",
     "vatIncludedNoValue": "The price includes VAT at {rate}%.",
     "vatAddedNoValue": "VAT at {rate}% is added to the price on the value of the work executed."
+  },
+  "subReceipt": {
+    "title": "Receipt voucher",
+    "amount": "Amount received",
+    "from": "Received from",
+    "for": "For",
+    "aboutRefund": "Refund of an amount paid beyond the work done",
+    "aboutRepair": "Settlement of a defect repair cost taken off your dues",
+    "project": "Project",
+    "paidBefore": "Paid to you before it",
+    "receivedBefore": "Received from you before it",
+    "leftAfter": "Balance due to you after it",
+    "holdsAfter": "Still owed to us after it",
+    "receivedBy": "Received by",
+    "voidNotValid": "Cancelled receipt, not valid"
   }
 }

@@ -1,5 +1,5 @@
 "use client";
-import { takenOf } from "@/lib/subcontractors/statement";
+import { paidOf, takenOf } from "@/lib/subcontractors/statement";
 import { SubMaintenanceSection, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
 import { SubReceipt, type SubReceiptAction } from "@/components/subcontractors/sub-receipt";
 import { newestUnanswered } from "@/lib/subcontractors/receipt";
@@ -99,7 +99,8 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
               const firstToSign = all.find((x) => x.sign?.status === "sent" && !x.sign.remarked)?.id;
               const agreed = g.agreed;
               const earned = g.work.reduce((a, w) => a + w.amount, 0);
-              const paid = g.payments.reduce((a, p) => a + p.amount, 0);
+              // net of money he gave back (piece 5ج-1)
+              const paid = paidOf([g]);
               // a repair cost taken off his balance (piece 4هـ-2): lowers what he is owed, said on its own
               const taken = takenOf([g]);
               // rounded before comparing: float sums never turn a settled account into «paid ahead 0.00»
@@ -134,15 +135,25 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                     <Stat label={bal < 0 ? ts(paid <= earned ? "owedByYou" : "paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
                   </div>
                   {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} taken={taken} own payday={data.payday} today={data.today} />}
-                  {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0) && (
+                  {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0) && (
                     <ul className="grid gap-1 text-[12px]">
-                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p })), ...(g.voids ?? []).map((v) => ({ key: v.number, date: v.paid_on, kind: "void" as const, v })), ...(g.backcharges ?? []).map((b) => ({ key: b.id, date: b.on, kind: "bc" as const, b }))]
+                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p })), ...(g.voids ?? []).map((v) => ({ key: v.number, date: v.paid_on, kind: "void" as const, v })), ...(g.backcharges ?? []).map((b) => ({ key: b.id, date: b.on, kind: "bc" as const, b })), ...(g.receipts ?? []).map((r) => ({ key: r.number, date: r.received_on, kind: "rcp" as const, r }))]
                         .sort((a, b) => (a.date < b.date ? 1 : -1))
                         .map((e) => (
                           <li key={e.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                             <span>
                               {fmt.date(e.date)} ·{" "}
-                              {e.kind === "bc" ? (
+                              {e.kind === "rcp" ? (
+                                <span data-testid={`sub-receipt-${e.r.status}`}>
+                                  {ts("receiptOwnLine", { method: ts(`method_${e.r.method}` as "method_cash") })} ·{" "}
+                                  <Link href={`${base}/receipt/${encodeURIComponent(e.r.number)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                                    <DocNo>{e.r.number}</DocNo>
+                                  </Link>
+                                  {e.r.status === "cancelled" && (
+                                    <span className="block font-semibold text-danger">{e.r.cancelled_on ? ts("cancelledOn", { date: fmt.date(e.r.cancelled_on) }) : ts("cancelled")}</span>
+                                  )}
+                                </span>
+                              ) : e.kind === "bc" ? (
                                 <span data-testid={`sub-backcharge-${e.b.status}`}>
                                   {ts("bcLineOwn")}
                                   {e.b.about && <span className="block text-muted-foreground" data-testid="sub-backcharge-about">{ts("bcAbout", { about: iso(e.b.about) })}</span>}
@@ -187,9 +198,9 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                                 </>
                               )}
                             </span>
-                            <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", (e.kind === "void" || (e.kind === "bc" && e.b.status === "cancelled")) && "text-muted-foreground line-through")}>
-                              {e.kind === "pay" || (e.kind === "bc" && e.b.status === "approved") ? "−\u00a0" : e.kind === "work" ? "+\u00a0" : ""}
-                              {fmt.money(e.kind === "pay" ? e.p.amount : e.kind === "void" ? e.v.amount : e.kind === "bc" ? e.b.amount : e.w.amount)}
+                            <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", (e.kind === "void" || (e.kind === "bc" && e.b.status === "cancelled") || (e.kind === "rcp" && e.r.status === "cancelled")) && "text-muted-foreground line-through")}>
+                              {e.kind === "pay" || (e.kind === "bc" && e.b.status === "approved") ? "−\u00a0" : e.kind === "work" || (e.kind === "rcp" && e.r.status === "live") ? "+\u00a0" : ""}
+                              {fmt.money(e.kind === "pay" ? e.p.amount : e.kind === "void" ? e.v.amount : e.kind === "bc" ? e.b.amount : e.kind === "rcp" ? e.r.amount : e.w.amount)}
                             </span>
                             {/* his answer on the voucher: a row of its own under the amount, so he reads the amount first (Sara) */}
                             {e.kind === "pay" && (

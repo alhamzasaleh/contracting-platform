@@ -1208,7 +1208,12 @@
     "subAgreementSignature": "ارسم توقيعك.",
     "subAgreementId": "اكتب رقم الهوية أو الإقامة (10 أرقام).",
     "subAgreementNotFound": "الاتفاقية غير موجودة.",
-    "agreementKeepParties": "انرسلت للتوقيع، فما تنتقل لمقاول أو مشروع ثاني. سوّ اتفاقية جديدة."
+    "agreementKeepParties": "انرسلت للتوقيع، فما تنتقل لمقاول أو مشروع ثاني. سوّ اتفاقية جديدة.",
+    "receiptOverAll": "المبلغ أكثر من اللي لنا عنده بعد كل مشاريعه",
+    "receiptOverHere": "المبلغ أكثر من اللي لنا عنده في هذا المشروع",
+    "receiptKeyChanged": "هذي النافذة سجّلت سند القبض من قبل بمبلغ آخر. سكّرها وراجع السند",
+    "subReceiptAlreadyCancelled": "سند القبض ملغى من قبل",
+    "subReceiptFirst": "على هذي الاتفاقية سند قبض يعتمد على هذا السند: ألغِ سند القبض أولاً"
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3631,7 +3636,27 @@
     "signChangeLine": "{field}: {from} ← {to}",
     "signVal_inc": "شامل الضريبة",
     "signVal_ex": "قبل الضريبة",
-    "signEditWithdraws": "التعديل يسحب النسخة اللي عنده بانتظار توقيعه، وترسلها له من جديد بعد الحفظ."
+    "signEditWithdraws": "التعديل يسحب النسخة اللي عنده بانتظار توقيعه، وترسلها له من جديد بعد الحفظ.",
+    "receiptLine": "سند قبض",
+    "receiptVoidLine": "سند قبض ملغى",
+    "receiveButton": "سند قبض",
+    "receiveTitle": "سند قبض من المقاول",
+    "receiveHolds": "لنا عنده {amount}",
+    "receiveSave": "تسجيل سند القبض",
+    "receiveOn": "على مشروع",
+    "receiveOver": "أكثر من اللي لنا عنده ({amount})",
+    "receiveRunning": "اتفاقيته شغّالة: الأصل ينخصم الزايد من دفعته الجاية",
+    "receiveBeforeBank": "التاريخ في يوم رصيد البنك المُدخل ({day}) أو قبله، فلا ينضاف له",
+    "receiveBeforeBox": "التاريخ في يوم رصيد الصندوق المُدخل ({day}) أو قبله، فلا ينضاف له",
+    "receiveMethod_transfer": "تحويل",
+    "receiveMethod_cash": "نقد",
+    "receiptMove": "رجّع مبلغاً · {method} · سند قبض",
+    "waRefundButton": "أبلغه بالاستلام",
+    "waRefund": "أهلاً {name}، استلمنا منك {amount} عن مشروع «{project}»، وسند القبض عندنا. شكراً لك.\n{org}",
+    "cancelReceipt": "إلغاء سند القبض",
+    "cancelReceiptTitle": "إلغاء سند القبض {number}",
+    "cancelReceiptWhat": "استلمنا منه {amount} يوم {date}. بعد الإلغاء يرجع المبلغ لنا عنده، ويطلع من البنك أو الصندوق.",
+    "receiptOwnLine": "استلمنا منك · {method}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -3696,6 +3721,7 @@
     "move_receipt": "سند قبض {number}",
     "move_purchase": "فاتورة مشتريات {number}",
     "move_subcontractor": "دفعة مقاول باطن {number}",
+    "move_sub_refund": "مبلغ رجّعه مقاول باطن {number}",
     "move_reward": "مكافأة شريك نجاح {number}",
     "move_refund": "مبلغ رجع للعميل {number}",
     "move_payroll": "رواتب {number}",
@@ -5892,5 +5918,20 @@
     "signatureAlt": "توقيع الطرف الثاني",
     "vatIncludedNoValue": "السعر شامل ضريبة القيمة المضافة {rate}%.",
     "vatAddedNoValue": "يُضاف إلى السعر ضريبة القيمة المضافة {rate}% على قيمة الأعمال المنفذة."
+  },
+  "subReceipt": {
+    "title": "سند قبض",
+    "amount": "المبلغ المقبوض",
+    "from": "استلمنا من",
+    "for": "البيان",
+    "aboutRefund": "استرداد مبلغ مدفوع زائد عن الأعمال المنفذة",
+    "aboutRepair": "سداد تكلفة إصلاح عيب خُصمت من مستحقاتكم",
+    "project": "المشروع",
+    "paidBefore": "المدفوع لك قبله",
+    "receivedBefore": "المقبوض منك قبله",
+    "leftAfter": "الرصيد المستحق لك بعد السند",
+    "holdsAfter": "الباقي لنا عندك بعد السند",
+    "receivedBy": "المستلم",
+    "voidNotValid": "سند قبض ملغى، لا يُعتدّ به"
   }
 }

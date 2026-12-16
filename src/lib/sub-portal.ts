@@ -7,7 +7,8 @@ import type { Brand } from "@/lib/supabase/database.types";
 import { portalLogo } from "@/lib/portal";
 import { TOKEN_RE } from "@/lib/portal-token";
 import { subStatement, SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
-import type { SubVoucherDoc } from "@/lib/data/subcontractors";
+import type { SubReceiptDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
+import { SUB_RECEIPT_RE } from "@/lib/subcontractors/receipts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { portalAgreementValue, portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
 import { dueOfWork } from "@/lib/items/subcontractor";
@@ -46,7 +47,10 @@ export type SubPortalAgreement = {
   voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
   /** repair costs taken off his balance (piece 4هـ-2): approved ones count, cancelled ones are said; no request number */
   backcharges?: { id: string; amount: number; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null }[];
+  /** money he gave back (piece 5ج-1): live ones are taken off what he was paid; cancelled ones are said, never why */
+  receipts?: SubPortalReceipt[];
 };
+export type SubPortalReceipt = { number: string; received_on: string; amount: number; method: "cash" | "transfer"; about: "refund" | "repair"; status: "live" | "cancelled"; cancelled_on: string | null; at?: string | null };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
   subcontractor: { number: string; name: string; vat_number: string | null; vat_since: string | null; vat_since_estimated: boolean };
@@ -127,6 +131,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
       backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null, at: b.at ?? null })),
+      receipts: ((g as { refunds?: (Omit<SubPortalReceipt, "amount"> & { amount: unknown })[] }).refunds ?? []).map((r) => ({ number: r.number, received_on: r.received_on, amount: n(r.amount), method: r.method, about: r.about, status: r.status, cancelled_on: r.cancelled_on ?? null, at: r.at ?? null })),
     };
     return { ...shaped, agreed: portalAgreementValue(shaped, sub, vatRate, today), words: portalVatWords(shaped, sub, today) };
   });
@@ -139,6 +144,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     agreements.flatMap((g) => g.payments.map((p) => ({ ...p, agreement_id: g.id, received_at: p.ack?.status === "received" ? p.ack.received_at : null }))),
     agreements.flatMap((g) => (g.voids ?? []).map((v) => ({ ...v, agreement_id: g.id }))),
     agreements.flatMap((g) => g.backcharges.map((b) => ({ ...b, agreement_id: g.id }))),
+    agreements.flatMap((g) => g.receipts.map((r) => ({ agreement_id: g.id, number: r.number, on: r.received_on, amount: r.amount, status: r.status, at: r.at, method: r.method }))),
   );
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
@@ -172,6 +178,34 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
       earned_then: raw.voucher.earned_then == null ? null : n(raw.voucher.earned_then), paid_before: raw.voucher.paid_before == null ? null : n(raw.voucher.paid_before), taken_then: n(raw.voucher.taken_then ?? 0),
       vat: n(raw.voucher.vat ?? 0), taxable: n(raw.voucher.taxable ?? 0), rate: raw.voucher.rate == null ? undefined : n(raw.voucher.rate), invoice_number: raw.voucher.invoice_number ?? null, invoice_date: (raw.voucher as { invoice_date?: string | null }).invoice_date ?? null, earned_vat: !!raw.voucher.earned_vat,
       received_at: raw.voucher.cancelled ? null : received }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
+  };
+}
+
+/** One of his receipt vouchers (piece 5ج-1, print / PDF): the same token checks and per-IP limit as his page. */
+export async function loadSubPortalReceipt(number: string, token: string, receipt: string): Promise<{ doc: SubReceiptDoc | null; org: DocOrg | null; brand: Brand | null }> {
+  if (!SUB_NUMBER_RE.test(number) || !TOKEN_RE.test(token) || !SUB_RECEIPT_RE.test(receipt)) return { doc: null, org: null, brand: null };
+  if ((await rateLimit(`sub:view:${await clientIp()}`, 30, 60)) !== "ok") return { doc: null, org: null, brand: null };
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("subcontractor_portal_receipt", { p_number: number, p_token: token, p_receipt: receipt });
+  if (error) {
+    console.error("[sub-portal] receipt failed", { code: error.code });
+    return { doc: null, org: null, brand: null };
+  }
+  const raw = data as unknown as ({ org: DocOrg & { id: string; logo_path: string | null; brand: Brand }; receipt: Record<string, unknown> & { cancelled: { on: string } | null }; subcontractor: SubReceiptDoc["sub"]; agreement: SubReceiptDoc["agreement"] & { title?: string | null } }) | null;
+  if (!raw) return { doc: null, org: null, brand: null };
+  const { id, logo_path, brand, ...org } = raw.org;
+  const x = raw.receipt;
+  return {
+    brand,
+    org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
+    doc: {
+      receipt: { number: String(x.number), received_on: String(x.received_on), amount: n(x.amount), method: x.method as "cash" | "transfer", reference: (x.reference as string | null) ?? null, about: x.about as "refund" | "repair",
+        earned_then: n(x.earned_then), paid_before: n(x.paid_before), received_before: n(x.received_before), taken_then: n(x.taken_then),
+        // his copy: the day only, never the owner's reason
+        cancelled: x.cancelled ? { on: x.cancelled.on } : null },
+      sub: raw.subcontractor,
+      agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, raw.agreement.title) },
+    },
   };
 }
 

@@ -211,6 +211,8 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
           supabase.from("subcontractor_dues").select("id, agreement_id, seq, contract_id, amount, event, stage, due_at").eq("organization_id", orgId).is("due_at", null).limit(5000),
           // repair costs taken off a subcontractor (piece 4هـ-2): approved ones count as paid to him (oldest work first)
           supabase.from("subcontractor_backcharges").select("agreement_id, amount").eq("organization_id", orgId).eq("status", "approved").limit(20000),
+          // money a subcontractor gave back (piece 5ج-1): taken off what he was paid
+          supabase.from("subcontractor_receipts").select("agreement_id, amount").eq("organization_id", orgId).eq("status", "live").limit(20000),
         ])
       : Promise.resolve(null),
     loadProjectCosts(session),
@@ -301,10 +303,12 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     outflows.push(...payrollFlows(paydays(today, payday, horizon), runNets, payroll, statutory));
   }
   if (spend) {
-    const [{ data: work }, { data: paid0 }, { data: pending }, { data: petty }, { data: subAgreements }, { data: subDues }, { data: taken, error: takenErr }] = spend;
+    const [{ data: work }, { data: paid0 }, { data: pending }, { data: petty }, { data: subAgreements }, { data: subDues }, { data: taken, error: takenErr }, { data: received, error: receivedErr }] = spend;
     if (takenErr) throw new Error(`backcharges: ${takenErr.code}`);
-    // an approved repair deduction lowers what he is owed exactly as a payment does (the database's sub_pay_due too)
-    const paid = [...(paid0 ?? []), ...(taken ?? [])];
+    if (receivedErr) throw new Error(`sub receipts: ${receivedErr.code}`);
+    // an approved repair deduction lowers what he is owed exactly as a payment does, money he gave back raises it
+    // again (the database's sub_pay_due too)
+    const paid = [...(paid0 ?? []), ...(taken ?? []), ...(received ?? []).map((r) => ({ agreement_id: r.agreement_id, amount: -n(r.amount) }))];
     // what each subcontractor is owed (earned − received, all his projects): one paid ahead never lowers another's due
     const subOf = new Map((subAgreements ?? []).map((g) => [g.id, g.subcontractor_id]));
     // …on its payday (piece 4d): late money today, the rest on the Thursday it is paid

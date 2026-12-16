@@ -378,11 +378,17 @@ async function loadProjectSubs(supabase: Awaited<ReturnType<typeof createClient>
   const { data: ags } = await supabase.from("subcontractor_agreements").select("id, subcontractor_id, organization_id, scope, basis, rate, quantity_m2, price_includes_vat").eq("contract_id", contractId);
   const ids = (ags ?? []).map((g) => g.id);
   if (!ids.length) return [];
-  const [{ data: subs }, { data: work }, { data: pays }, vatRate] = await Promise.all([
+  const [{ data: subs }, { data: work }, { data: pays }, vatRate, received] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, vat_number, vat_since").in("id", [...new Set((ags ?? []).map((g) => g.subcontractor_id))]),
     supabase.from("subcontractor_work").select("agreement_id, amount, quantity_m2, percent").in("agreement_id", ids),
     supabase.from("subcontractor_payments").select("agreement_id, amount").in("agreement_id", ids),
     loadVatRate(supabase, ags![0].organization_id),
+    // money he gave back (piece 5ج-1): net of it, as on his card
+    // a failed read throws: never a balance without it
+    supabase.from("subcontractor_receipts").select("agreement_id, amount").in("agreement_id", ids).eq("status", "live").then(({ data, error }) => {
+      if (error) throw error;
+      return data ?? [];
+    }),
   ]);
   const r2 = (x: number) => Math.round(x * 100) / 100;
   return (ags ?? []).map((g) => {
@@ -395,7 +401,8 @@ async function loadProjectSubs(supabase: Awaited<ReturnType<typeof createClient>
         (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ amount: Number(w.amount), quantity_m2: w.quantity_m2 == null ? null : Number(w.quantity_m2), percent: w.percent == null ? null : Number(w.percent) })),
       ),
       earned: r2((work ?? []).filter((w) => w.agreement_id === g.id).reduce((a, w) => a + Number(w.amount), 0)),
-      paid: r2((pays ?? []).filter((x) => x.agreement_id === g.id).reduce((a, x) => a + Number(x.amount), 0)),
+      paid: r2((pays ?? []).filter((x) => x.agreement_id === g.id).reduce((a, x) => a + Number(x.amount), 0)
+               - received.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + Number(x.amount), 0)),
     };
   });
 }

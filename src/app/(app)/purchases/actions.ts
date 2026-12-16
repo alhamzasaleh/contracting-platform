@@ -1,6 +1,7 @@
 "use server";
 import { fillSupplierDetails } from "@/lib/data/supplier-details";
 import { subPayError } from "@/lib/subcontractors/pay-errors";
+import { receiptError } from "@/lib/subcontractors/receipts";
 import { agreementError } from "@/lib/subcontractors/agreement";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 import { waDay } from "@/lib/whatsapp/client-messages";
@@ -545,6 +546,8 @@ export async function cancelSubPayment(input: unknown): Promise<ActionResult> {
     if ((error.message ?? "").includes("sent to qoyod")) return { ok: false, error: "subPaySentQoyod" };
     if ((error.message ?? "").includes("reason required")) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
     if ((error.message ?? "").includes("already cancelled")) return { ok: false, error: "subPayAlreadyCancelled" };
+    // money he gave back on this agreement leans on it: the receipt is cancelled first (piece 5ج-1)
+    if ((error.message ?? "").includes("cancel the receipt first")) return { ok: false, error: "subReceiptFirst" };
     return fail(error, "cancel sub payment");
   }
   return done();
@@ -708,6 +711,85 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
     return fail(error, "sub payment proof");
   }
   after(runBackground);
+  return done();
+}
+
+// --- Money a subcontractor gives back (piece 5ج-1) ---------------------------------
+
+const receiptInput = z.object({ key: id, agreement_id: id, received_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash"]), reference: optText(80) }).strict();
+
+/** A receipt voucher SR- (finance.manage): recorded only by the database's record_sub_receipt, as the user. */
+export async function addSubReceipt(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = receiptInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.received_on > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { received_on: "futureDate" } };
+  const supabase = await createClient();
+  const d = parsed.data;
+  const { error } = await supabase.rpc("record_sub_receipt", { p_agreement: d.agreement_id, p_day: d.received_on, p_amount: d.amount, p_method: d.method, p_reference: d.method === "transfer" ? d.reference : null, p_key: d.key });
+  if (error) {
+    const key = receiptError(error.message ?? "");
+    if (key) return { ok: false, error: key, fieldErrors: key === "receiptOverAll" || key === "receiptOverHere" ? { amount: key } : undefined };
+    return fail(error, "sub receipt");
+  }
+  after(runBackground);
+  return done();
+}
+
+/** The same with the bank's proof of his transfer (transfer-proofs/<org>/<contract>/subr-<key>.<ext>). */
+export async function addSubReceiptProof(fd: FormData): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = receiptInput.safeParse({
+    key: fd.get("key"), agreement_id: fd.get("agreement_id"), received_on: fd.get("received_on"), amount: Number(fd.get("amount")),
+    method: "transfer", reference: (fd.get("reference") as string | null) || null,
+  });
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.received_on > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { received_on: "futureDate" } };
+  const file = await transferFile(fd.get("file"));
+  if (!file.ok) return file;
+  const orgId = session.organization.id;
+  const admin = createAdminClient();
+  const { data: g } = await admin.from("subcontractor_agreements").select("contract_id").eq("id", parsed.data.agreement_id).eq("organization_id", orgId).maybeSingle();
+  if (!g?.contract_id) return { ok: false, error: "noAccess" };
+  const d = parsed.data;
+  const path = `${orgId}/${g.contract_id}/subr-${d.key}.${transferFileExt(file.type)}`;
+  const supabase = await createClient();
+  const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
+  if (up.error && !/exist|duplicate/i.test(up.error.message)) {
+    console.error("[subs] receipt proof upload failed");
+    return { ok: false, error: "error" };
+  }
+  const { error } = await supabase.rpc("record_sub_receipt", { p_agreement: d.agreement_id, p_day: d.received_on, p_amount: d.amount, p_method: "transfer", p_reference: d.reference, p_key: d.key, p_proof_path: path, p_proof_type: file.type });
+  if (error) {
+    // the same dialog sent again finds its receipt by the key: the file stays with it
+    const { data: mine } = await supabase.from("subcontractor_receipts").select("proof_path").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
+    if (mine?.proof_path !== path) {
+      const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
+      if (rm) console.error("[subs] receipt proof not removed", rm.message);
+    }
+    const key = receiptError(error.message ?? "");
+    if (key) return { ok: false, error: key, fieldErrors: key === "receiptOverAll" || key === "receiptOverHere" ? { amount: key } : undefined };
+    return fail(error, "sub receipt proof");
+  }
+  after(runBackground);
+  return done();
+}
+
+/** The owner cancels a receipt with a reason (its line stays «ملغى»). */
+export async function cancelSubReceipt(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (session.role !== "owner") return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, reason: z.string().trim().min(3).max(300) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_sub_receipt", { p_id: parsed.data.id, p_reason: parsed.data.reason });
+  if (error) {
+    if ((error.message ?? "").includes("reason required")) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
+    if ((error.message ?? "").includes("already cancelled")) return { ok: false, error: "subReceiptAlreadyCancelled" };
+    return fail(error, "cancel sub receipt");
+  }
   return done();
 }
 

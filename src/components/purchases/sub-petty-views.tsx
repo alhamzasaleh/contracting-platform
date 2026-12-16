@@ -15,7 +15,7 @@ import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
-import { payableAfterPending, payDue, pendingTakenOf, subTotals, takenOf } from "@/lib/subcontractors/statement";
+import { payableAfterPending, payDue, pendingTakenOf, subTotals, takenOf, paidOf } from "@/lib/subcontractors/statement";
 import { projectHref } from "@/lib/finance";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -46,6 +46,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { IconButton } from "@/components/ui/icon-action";
 import { dueOfWork } from "@/lib/items/subcontractor";
 import { settle } from "@/lib/client/action";
+import { ReceiptMoveLine, ReceiveDialog } from "@/components/subcontractors/sub-receipts";
+import { receiptTarget } from "@/lib/subcontractors/receipts";
 
 type Act<T = undefined> = (i: Record<string, unknown>) => Promise<ActionResult<T>>;
 const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
@@ -86,9 +88,10 @@ function reviewDocHref(review: string | null | undefined, data: SubcontractorsDa
  * His page's head (Sara, Dec 2026): what he is owed (or was paid ahead) first, as on the list; his phone and
  * IBAN to pay him; ONE clay button = the next step (review an agreement, else pay what he is owed).
  */
-function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjects, decider = false, onEdit, onEditPhone, onAgreement, onPay, onReview }: {
+function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjects, decider = false, onEdit, onEditPhone, onAgreement, onPay, onReview, onReceive }: {
   s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; today?: string; /** the subcontractors' weekday (piece 4d) */ payday?: number; canManage: boolean; canPay: boolean; noProjects: boolean; /** the viewer decides repair deductions */ decider?: boolean;
   onEdit: () => void; /** open his dialog on the phone field */ onEditPhone?: () => void; onAgreement: () => void; onPay: (g: SubAgreementView) => void; onReview: (g: SubAgreementView) => void;
+  /** «سند قبض» (piece 5ج-1): only while we hold money of his over everything the viewer sees */ onReceive?: (g: SubAgreementView) => void;
 }) {
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
@@ -102,7 +105,7 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
   const review = canManage ? running.find((g) => g.review && g.schedule !== "stages") : undefined;
   // pay the agreement he is owed most on (a closed one still owing him too) — only while he is owed overall (Munira)
   const owed = (x.due > 0.005 ? own : [])
-    .map((g) => ({ g, left: g.work.reduce((a, w) => a + w.amount, 0) - g.payments.reduce((a, p) => a + p.amount, 0) - takenOf([g]) }))
+    .map((g) => ({ g, left: g.work.reduce((a, w) => a + w.amount, 0) - paidOf([g]) - takenOf([g]) }))
     .filter((r) => r.left > 0.005)
     .sort((a, b) => b.left - a.left)[0];
   return (
@@ -210,6 +213,10 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
         ) : canPay && owed ? (
           <Button onClick={() => onPay(owed.g)} data-testid="sub-next"><Banknote /> {t("addPayment")}</Button>
         ) : null}
+        {/* he holds money of ours: a receipt when he gives it back — outline, the rule is his next payment (Saleh, 2b) */}
+        {canPay && onReceive && receiptTarget(own) && (
+          <Button variant="secondary" onClick={() => onReceive(receiptTarget(own)!)} data-testid="sub-receive"><Receipt /> {t("receiveButton")}</Button>
+        )}
         <Button asChild variant="secondary">
           <Link href={`${base}/print/subcontractors/${s.number}/statement`} target="_blank">
             <FileText /> {t("statement")}
@@ -426,6 +433,8 @@ export type SubActions = {
   extendLink?: (i: { id: string }) => Promise<ActionResult<{ until: string; changed: boolean; autoSent?: boolean }>>;
   /** piece 5ب: send his agreement for his signature / take it back */
   sendAgreement?: AgreementSignActions["send"]; withdrawAgreement?: AgreementSignActions["withdraw"];
+  /** piece 5ج-1: money he gives back (finance.manage), with the bank's proof, and the owner's cancellation */
+  addReceipt?: Act; addReceiptProof?: (fd: FormData) => Promise<ActionResult>; cancelReceipt?: (i: { id: string; reason: string }) => Promise<ActionResult>;
 };
 
 export function SubcontractorsView({ data, actions, base = "", orgName = "", single = false }: {
@@ -454,6 +463,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
   const [editAgreement, setEditAgreement] = React.useState<SubAgreementView | null>(null);
   const [workFor, setWorkFor] = React.useState<SubAgreementView | null>(null);
   const [payFor, setPayFor] = React.useState<SubAgreementView | null>(null);
+  const [receiveFor, setReceiveFor] = React.useState<SubAgreementView | null>(null);
   const project = new Map(data.projects.map((p) => [p.id, p]));
   const [today0] = React.useState(today);
 
@@ -494,6 +504,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   today={data.today}
                   onPay={(g) => setPayFor(g)}
                   onReview={(g) => setEditAgreement(g)}
+                  onReceive={actions?.addReceipt ? (g) => setReceiveFor(g) : undefined}
                 />
               )}
               {!single && (
@@ -544,7 +555,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
               {own.length === 0 && <p className="text-[13px] text-muted-foreground">{t("noAgreements")}</p>}
               {own.map((g) => {
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
-                const paid = g.payments.reduce((a, p) => a + p.amount, 0);
+                const paid = paidOf([g]);
                 // an approved repair deduction lowers what is due on it, like a payment (piece 4هـ-2)
                 const sum = subSummary(g, earned, paid, takenOf([g]));
                 // paid by stages: each line names the payment that fell due, never «إنجاز 50%» (Sara, Dec 2026)
@@ -661,10 +672,12 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         </Button>
                       )}
                     </div>
-                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0) && (
+                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0) && (
                       <Movements>
                         {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
                         {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} /> })),
+                          // money he gave back (piece 5ج-1): with his vouchers by date
+                          ...(g.receipts ?? []).map((r) => ({ date: r.received_on, el: <ReceiptMoveLine key={r.id} r={r} base={base} canSeeVouchers={!!data.canSeeVouchers} sub={{ name: s.name, phone: s.phone }} project={p?.client ?? ""} orgName={orgName} cancel={data.canCancel ? actions?.cancelReceipt : undefined} /> })),
                           ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
                           .map((e) => ({ date: e.date, el: (
                             <li key={e.id} data-pin={e.type === "pay" && e.ack?.status === "reported" ? true : undefined} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
@@ -813,6 +826,17 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
         <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} vatRate={subVatRate(data, editAgreement.subcontractor_id)} reviewDoc={reviewDocHref(editAgreement.review, data, base)} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
+      {receiveFor && actions?.addReceipt && (
+        <ReceiveDialog
+          agreements={data.agreements.filter((g) => g.subcontractor_id === receiveFor.subcontractor_id)}
+          start={receiveFor}
+          who={t("payFor", { name: data.subs.find((x) => x.id === receiveFor.subcontractor_id)?.name ?? "", project: project.get(receiveFor.contract_id)?.client ?? "" })}
+          project={(g) => project.get(g.contract_id)?.client ?? ""}
+          balanceDays={data.balanceDays}
+          onClose={() => setReceiveFor(null)}
+          actions={{ add: actions.addReceipt, addProof: actions.addReceiptProof }}
+        />
+      )}
       {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => g.payments)} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} pendingTaken={pendingTakenOf(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id))} decider={data.decideBackcharges} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
@@ -848,7 +872,7 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: strin
   const [err, setErr] = React.useState<string | null>(null);
   // what his account becomes without this voucher, said before (as deleting work does)
   const earned = g.work.reduce((a, w) => a + w.amount, 0);
-  const paid = Math.round((g.payments.reduce((a, p) => a + p.amount, 0) - entry.amount) * 100) / 100;
+  const paid = Math.round((paidOf([g]) - entry.amount) * 100) / 100;
   const left = Math.round((earned - paid - takenOf([g])) * 100) / 100;
   return (
     <>
@@ -914,7 +938,7 @@ function DeleteWork({ entry, g, del }: { entry: { id: string; work_date: string;
   const { run, pending } = useActionRunner();
   const [ask, setAsk] = React.useState(false);
   // never at one tap (Sara / Abdulaziz, Dec 2026): what goes and what his account becomes, first
-  const after = afterWorkDeleted(g.work, g.payments.reduce((a, p) => a + p.amount, 0) + takenOf([g]), entry.id);
+  const after = afterWorkDeleted(g.work, paidOf([g]) + takenOf([g]), entry.id);
   const what = entry.quantity_m2 != null ? t("workM2", { n: fmt.number(entry.quantity_m2, m2Digits(entry.quantity_m2)) }) : t("workPct", { n: fmt.number(entry.percent ?? 0, 0) });
   return (
     <>
@@ -1442,7 +1466,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
-  const sum0 = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0), takenOf([g]));
+  const sum0 = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), paidOf([g]), takenOf([g]));
   const sum = { ...sum0, due: payDue(sum0.due, overallDue) };
   // paying on an agreement he hasn't signed: warned, never blocked (piece 5ب)
   const unsignedWarn = payWarning(g, g.versions ?? []);

@@ -6,7 +6,7 @@ import { keepTime } from "@/lib/subcontractors/receipt";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFormatter } from "@/components/formatter-provider";
 import { useListSep } from "@/components/forms/form-kit";
-import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
+import type { SubReceiptDoc, SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import { amountInWords } from "@/lib/tafqeet";
 import { cn, iso, ltr } from "@/lib/utils";
 import { formatIban } from "@/lib/validation/iban";
@@ -147,6 +147,78 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
   );
 }
 
+/**
+ * سند قبض (piece 5ج-1) — money the subcontractor gave back: what it settles, his account on its day, our
+ * signature only (no line for him). No VAT on it: his credit note carries the VAT (5ج-2).
+ */
+export function SubReceiptDocument({ org, data }: { org: DocOrg; data: SubReceiptDoc }) {
+  const t = useTranslations("subReceipt");
+  const tv = useTranslations("voucher");
+  const ts = useTranslations("subs");
+  const locale = useLocale() as "ar" | "en";
+  const { fmt } = useFormatter();
+  const r = data.receipt;
+  // his balance after it (> 0 we owe him, < 0 he still holds ours): earned − paid + received − taken
+  const after = r2(r.earned_then - r.paid_before + r.received_before + r.amount - r.taken_then);
+  return (
+    <Paper>
+      <article className={cn(ARTICLE, "print:gap-3 print:leading-6")} data-testid="sub-receipt">
+        <Corner />
+        <Header org={org} title={t("title")} number={r.number} date={r.received_on} />
+        {r.cancelled && (
+          <>
+            <span aria-hidden className="pointer-events-none absolute inset-x-0 top-[42%] z-10 mx-auto w-fit -rotate-[18deg] rounded-2xl border-[6px] border-danger/70 px-10 py-2 text-[72px] font-extrabold leading-none text-danger/70" data-testid="receipt-void-mark">
+              {tv("voidStamp")}
+            </span>
+            <p className="rounded-2xl border-2 border-danger px-5 py-3 text-[14px] font-bold text-danger">
+              {t("voidNotValid")} · {r.cancelled.reason ? ts("cancelledBy", { date: fmt.date(r.cancelled.on), reason: r.cancelled.reason }) : tv("voidWhen", { date: fmt.date(r.cancelled.on) })}
+            </p>
+          </>
+        )}
+        <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-2xl bg-gypsum px-5 py-4 print:gap-2 print:py-2.5">
+          <span className="text-doc-muted">{t("amount")}</span>
+          <span className={cn("text-[26px] font-extrabold", r.cancelled && "text-doc-muted line-through")} data-testid="receipt-amount">{fmt.money(r.amount)}</span>
+          <span className="w-full text-[13px] font-semibold" data-testid="receipt-words">{amountInWords(r.amount, locale)}</span>
+        </div>
+        <dl>
+          <Row label={t("from")}>
+            {data.sub.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.sub.number}</bdi>
+          </Row>
+          {data.sub.vat_number && <Row label={tv("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
+          <Row label={t("for")}><span data-testid="receipt-about">{t(r.about === "repair" ? "aboutRepair" : "aboutRefund")}</span></Row>
+          <Row label={t("project")}>
+            {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
+          </Row>
+          <Row label={tv("method")}>{tv(`m_${r.method}` as "m_cash")}</Row>
+          {r.reference && <Row label={tv("reference")}><bdi dir="ltr" className="font-latin">{r.reference}</bdi></Row>}
+        </dl>
+        <div className="grid gap-6 print:gap-3 print:break-inside-avoid">
+          {!r.cancelled && (
+            <dl className="grid gap-1 rounded-2xl border border-sand px-5 py-3 text-[13px]" data-testid="receipt-account">
+              <Row label={data.agreement.schedule === "stages" ? tv("earnedThenStages") : tv("earnedThen")}><span className="block text-end tabular-nums">{fmt.money(r.earned_then)}</span></Row>
+              <Row label={t("paidBefore")}><span className="block text-end tabular-nums">{fmt.money(r.paid_before)}</span></Row>
+              {r.received_before > 0.005 && <Row label={t("receivedBefore")}><span className="block text-end tabular-nums">{fmt.money(r.received_before)}</span></Row>}
+              {r.taken_then > 0.005 && <Row label={tv("takenBefore")}><span className="block text-end tabular-nums">{fmt.money(r.taken_then)}</span></Row>}
+              <Row label={after < -0.005 ? t("holdsAfter") : t("leftAfter")}><strong className="block text-end tabular-nums" data-testid="receipt-after">{fmt.money(Math.abs(after))}</strong></Row>
+            </dl>
+          )}
+          {/* the receiver signs: us — no line for him (he paid) */}
+          <footer className="grid gap-1 border-t border-sand pt-5 print:pt-3 print:break-inside-avoid">
+            <p className="font-bold">{t("receivedBy")}</p>
+            <p className="text-[13px]">{org.legal_name ?? org.name}</p>
+            {org.signatory_name && <p className="text-[13px] text-doc-muted">{[org.signatory_name, org.signatory_title].filter(Boolean).join(" · ")}</p>}
+            {r.cancelled ? (
+              <p className="mt-6 text-[12px] font-bold text-danger">{t("voidNotValid")}</p>
+            ) : (
+              <div className="max-w-80 pt-8 print:pt-5"><p className="border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted" data-testid="receipt-sign">{tv("signatureStamp")}</p></div>
+            )}
+          </footer>
+        </div>
+      </article>
+    </Paper>
+  );
+}
+
 /** Where his account on that project stood when the voucher was paid (fixed by the database). */
 function VoucherAccount({ earned, before, taken, amount, stages, withVat }: { earned: number; before: number; taken: number; amount: number; stages: boolean; withVat: boolean }) {
   const t = useTranslations("voucher");
@@ -276,7 +348,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                         ? t("bcStatement")
                         : r.kind === "backcharge_void"
                           ? t("bcStatementVoid")
-                          : t("paymentLine")}
+                          : r.kind === "receipt"
+                            ? t("receiptLine")
+                            : r.kind === "receipt_void"
+                              ? t("receiptVoidLine")
+                              : t("paymentLine")}
                   {r.about && <span className="block text-doc-muted" data-testid="statement-backcharge-about">{t("bcAbout", { about: iso(r.about) })}</span>}
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.voucher}</bdi></>}
                   {/* one project: its number and scope are in the table above (Sara, 2d) */}
@@ -293,7 +369,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                   {r.kind === "work" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} />}
                 </td>
                 <td className={`${cell} text-end font-latin`}>
-                  {r.paid ? fmt.money(r.paid) : ""}
+                  {r.paid ? <span data-testid={r.kind === "receipt" ? "statement-receipt" : undefined}>{fmt.money(r.paid)}</span> : ""}
                   {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
                 </td>
                 {withTaken && (

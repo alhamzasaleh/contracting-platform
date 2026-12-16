@@ -32,18 +32,18 @@ describe("WhatsApp templates follow Meta's rules", () => {
       "lcp_payment_due", "lcp_payment_overdue", "lcp_measure_settlement", "lcp_refund_paid", "lcp_stage_received", "lcp_handover_done", "lcp_warranty_ending", "lcp_maintenance_update", "lcp_receipt", "lcp_transfer_rejected", "lcp_stage_done", "lcp_stage_update", "lcp_stage_final", "lcp_measurement",
       "lcp_addendum", "lcp_maintenance_received", "lcp_maintenance_done", "lcp_maintenance_closed", "lcp_maintenance_declined", "lcp_partner_account",
       "lcp_partner_paid", "lcp_sub_account", "lcp_sub_paid", "lcp_staff_update", "lcp_partner_reward_due", "lcp_sub_agreement", "lcp_sub_due", "lcp_sub_warranty", "lc_salary_paid", "lc_document_expiry",
-      "lcp_sub_link_new", "lcp_sub_link_extended", "lcp_sub_paid_until", "lcp_sub_paid_nolink", "lcp_sub_agreement_until", "lcp_sub_agreement_nolink", "lcp_sub_warranty_until", "lcp_sub_warranty_nolink",
+      "lcp_sub_link_new", "lcp_sub_link_extended", "lcp_sub_paid_until", "lcp_sub_paid_nolink", "lcp_sub_agreement_until", "lcp_sub_agreement_nolink", "lcp_sub_warranty_until", "lcp_sub_warranty_nolink", "lcp_sub_refund_until", "lcp_sub_refund_nolink",
     ]) expect(WA_TEMPLATE_NAMES).toContain(n);
   });
 });
 
 // piece 4ح (sheet, criterion 16): never our numbers; the link-less ones never name his page
 describe("the subcontractor's link templates", () => {
-  const NEW = ["lcp_sub_link_new", "lcp_sub_link_extended", "lcp_sub_paid_until", "lcp_sub_paid_nolink", "lcp_sub_agreement_until", "lcp_sub_agreement_nolink", "lcp_sub_warranty_until", "lcp_sub_warranty_nolink"] as const;
+  const NEW = ["lcp_sub_link_new", "lcp_sub_link_extended", "lcp_sub_paid_until", "lcp_sub_paid_nolink", "lcp_sub_agreement_until", "lcp_sub_agreement_nolink", "lcp_sub_warranty_until", "lcp_sub_warranty_nolink", "lcp_sub_refund_until", "lcp_sub_refund_nolink"] as const;
   it("no document numbers; the «nolink» ones say nothing of his page; the «until» ones say until when", () => {
     for (const n of NEW) {
       const body = WA_TEMPLATES[n].body;
-      expect(body, n).not.toMatch(/SC-|SP-|C-20|MR-/);
+      expect(body, n).not.toMatch(/SC-|SP-|SR-|C-20|MR-/);
       if (n.endsWith("_nolink")) expect(body, n).not.toMatch(/صفحتك|صفحة حسابك/);
       if (n.endsWith("_until") || n.startsWith("lcp_sub_link")) expect(body, n).toContain("حتى {{");
     }
