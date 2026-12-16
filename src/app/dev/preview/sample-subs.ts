@@ -36,6 +36,8 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       id: "g1", subcontractor_id: "s1", contract_id: "k0", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400, schedule: "weekly", status: "active", auto_progress: false,
       // sent for his signature; he wrote a remark instead (piece 5ب, the same story on his page and the print)
       number: "SA-2026-001", supplies: "us", starts_on: "2026-11-20", ends_on: "2026-12-20", created_at: "2026-11-19T08:00:00Z", versions: SAMPLE_AGREEMENT_VERSIONS.g1, changed: [],
+      // the project is handed to its client on 18 Dec: his end on the 20th is warned when sent (Munira ق2)
+      delivery: "2026-12-18",
       // his warranty follows the project's (piece 4c): running project, not handed over yet (as on his page)
       warranty: { months: 6, handover_on: null, ends_on: null },
       work: [

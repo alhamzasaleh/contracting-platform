@@ -325,6 +325,33 @@ describe("review round 1 (Munira, Dec 2026)", () => {
     expect(((await doc(co.number, coTok, coNumber))!.terms as unknown as { sub: { id_number: string | null } }).sub.id_number).toBe(null);
   });
 
+  it("two agreements sent together before his first signature: the second, signed without asking, carries the ID he gave on the first (Munira, round 2)", async () => {
+    const solo = await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'أبو سالم','966500009499') returning id, number", [org])).rows[0]);
+    const soloTok = token();
+    await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [solo.id, hash(soloTok)]));
+    const a = await agree(solo.id, contract);
+    const b = await agree(solo.id, contract, { rate: 14 });
+    await send(a.id);
+    await send(b.id);
+    await sign(a.number, 1, { n: solo.number, t: soloTok, id: "1012345674" });
+    // the second no longer asks: he gave it already
+    expect((await doc(b.number, soloTok, solo.number))!.id_needed).toBe(false);
+    await sign(b.number, 1, { n: solo.number, t: soloTok, id: null });
+    const ids = await asAdmin(async (q) => (await q<{ id_number: string | null }>("select v.id_number from public.subcontractor_agreement_versions v where v.agreement_id = any($1) and v.status = 'signed'", [[a.id, b.id]])).rows.map((r) => r.id_number));
+    expect(ids).toEqual(["1012345674", "1012345674"]);
+    const mine = await as("service_role", async (q) => (await q<{ r: { id_number: string | null } }>("select public.subcontractor_portal_agreement($1,$2,$3) as r", [solo.number, soloTok, b.number])).rows[0].r);
+    expect(mine.id_number).toBe("1012345674");
+  });
+
+  it("signed before its «ready for your signature» message left the queue: the message never goes", async () => {
+    const g = await agree(sub, contract);
+    await send(g.id);
+    const queued = () => asAdmin(async (q) => Number((await q<{ n: string }>("select count(*) n from public.client_messages where kind = 'sub_agreement_sign' and status = 'queued' and dedupe_key like $1", [`%:${g.id}`])).rows[0].n));
+    expect(await queued()).toBe(1);
+    await sign(g.number, 1);
+    expect(await queued()).toBe(0);
+  });
+
   it("the send dialog's choices are written by the send itself: a refused send changes nothing", async () => {
     const g = await agree(sub, sent);
     const before = await asAdmin(async (q) => (await q<{ supplies: string; ends_on: string }>("select supplies, ends_on::text from public.subcontractor_agreements where id = $1", [g.id])).rows[0]);

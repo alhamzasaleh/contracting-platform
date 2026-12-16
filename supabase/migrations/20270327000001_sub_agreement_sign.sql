@@ -748,10 +748,18 @@ begin
     end if;
     update public.subcontractor_agreement_versions
     set status = 'signed', signed_at = now(), signed_name = v_name, signature = p_signature,
-        id_number = case when private.sub_needs_id(s.id) then v_id end, user_agent = left(p_user_agent, 500)
+        -- no unified number: his ID is written on every copy he signs — the one typed now, else the one
+        -- he gave on his last signature (two agreements sent together: the second never asks, Munira round 2)
+        id_number = case when s.cr_number is null then coalesce(v_id, (
+          select x.id_number from public.subcontractor_agreement_versions x
+          where x.subcontractor_id = s.id and x.status = 'signed' and x.id_number is not null
+          order by x.signed_at desc limit 1)) end,
+        user_agent = left(p_user_agent, 500)
     where id = v.id returning * into v;
     -- the live terms are now the signed ones
     update public.subcontractor_agreements set terms_edited = '{}' where id = g.id;
+    -- signed before «بانتظار توقيعك» left the queue (sent outside the sending hours): it never goes (Munira, round 2)
+    perform private.sub_agreement_drop_message(g.id);
   else
     if v.remark is not null then
       raise exception 'already remarked' using errcode = '22023';

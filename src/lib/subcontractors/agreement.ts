@@ -121,3 +121,8 @@ export function agreementError(msg: string | undefined): string {
   if (m.includes("invalid dates") || m.includes("subcontractor_agreements_dates")) return "agreementDates";
   return "error";
 }
+
+/** his end after the project's delivery day (start + duration + accepted additional works): warned when sent, never blocked */
+export function endsAfterDelivery(ends: string | null | undefined, delivery: string | null | undefined): boolean {
+  return !!ends && !!delivery && ends > delivery;
+}

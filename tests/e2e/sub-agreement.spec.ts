@@ -109,6 +109,17 @@ test("staff: each agreement's state on his card, the document, and the payment w
   await expect(page.getByRole("dialog").getByTestId("agreement-send-doc")).toBeVisible();
 });
 
+test("his end after the project's delivery is warned when sent, never blocked; an end before it says nothing (Munira ق2)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001");
+  await page.getByTestId("agreement-send").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("agreement-ends-late")).toContainText("18");
+  await dialog.getByTestId("agreement-ends").fill("2026-12-17");
+  await expect(dialog.getByTestId("agreement-ends-late")).toHaveCount(0);
+  await dialog.getByTestId("agreement-ends").fill("2026-12-19");
+  await expect(dialog.getByTestId("agreement-ends-late")).toBeVisible();
+});
+
 test("the printed agreement: one sheet wide, both signatures together, the payments table on an items order", async ({ page }) => {
   await page.goto("/dev/preview/print/sub-agreements/SA-2026-003");
   await expect(page.getByTestId("agreement-dues")).toBeVisible();

@@ -6,7 +6,7 @@ import { SubPortalView } from "@/components/subcontractors/sub-portal";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
 import { SAMPLE_AGREEMENT_CAMERAS, SAMPLE_AGREEMENT_GYPSUM, SAMPLE_AGREEMENT_ORDER_VAT, SAMPLE_AGREEMENT_PAINT, SAMPLE_AGREEMENT_PER_M2_VAT, sampleAgreementPage } from "@/app/dev/preview/sample-sub-agreement";
 import { SAMPLE_SUBS, SAMPLE_SUB_PAGE, SAMPLE_SUB_PAGE_STAGES } from "@/app/dev/preview/sample-subs";
-import { agreementError, payWarning, signState, SUB_AGREEMENT_CUTOFF, SUB_AGREEMENT_RE, termChanges, type AgreementVersion } from "@/lib/subcontractors/agreement";
+import { agreementError, endsAfterDelivery, payWarning, signState, SUB_AGREEMENT_CUTOFF, SUB_AGREEMENT_RE, termChanges, type AgreementVersion } from "@/lib/subcontractors/agreement";
 import { subListRows } from "@/lib/subcontractors/list";
 import { STAFF_DOCS } from "@/lib/pdf-docs";
 import { render } from "./helpers/render";
@@ -53,6 +53,14 @@ describe("the rules", () => {
     expect(payWarning({ created_at: "2026-12-20T10:00:00Z" }, [v({ version: 1, status: "signed" })])).toBe(null);
     // edited after he signed: he is paid on what he signed, no warning
     expect(payWarning({ created_at: "2026-12-20T10:00:00Z" }, [v({ version: 1, status: "signed" }), v({ version: 2, status: "withdrawn", withdrawn_reason: "edited" })])).toBe(null);
+  });
+
+  it("his end after the project's delivery is warned (the day itself is fine); no delivery known says nothing", () => {
+    expect(endsAfterDelivery("2026-12-20", "2026-12-18")).toBe(true);
+    expect(endsAfterDelivery("2026-12-18", "2026-12-18")).toBe(false);
+    expect(endsAfterDelivery("2026-12-17", "2026-12-18")).toBe(false);
+    expect(endsAfterDelivery("2026-12-20", null)).toBe(false);
+    expect(endsAfterDelivery("", "2026-12-18")).toBe(false);
   });
 
   it("the database's refusals have their own words", () => {
