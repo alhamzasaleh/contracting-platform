@@ -8,7 +8,7 @@ export type ReceiptAck = { status: "received" | "reported"; received_at: string 
  * Vouchers issued from this moment are said «بانتظار تأكيده» to staff while he hasn't answered; older ones
  * can be confirmed all the same, without anyone asking (Riyadh midnight of the day the piece was published).
  */
-export const SUB_RECEIPT_CUTOFF = "2026-12-17T00:00:00+03:00";
+export const SUB_RECEIPT_CUTOFF = "2026-12-17T01:45:00+03:00";
 
 /** What a voucher line says about his answer: his confirmation, his report, still waiting (new vouchers only), or nothing. */
 export function receiptState(createdAt: string | null | undefined, ack: ReceiptAck | null | undefined): "received" | "reported" | "awaiting" | null {

@@ -54,7 +54,7 @@ export type TermChange = { field: SignedTerm; from: unknown; to: unknown };
  * Agreements made from this moment on are pressed for his signature before he is paid (a warning, never a block);
  * older ones only once they were sent (ق8). Riyadh midnight of the day the piece is published.
  */
-export const SUB_AGREEMENT_CUTOFF = "2026-12-17T00:00:00+03:00";
+export const SUB_AGREEMENT_CUTOFF = "2026-12-17T01:45:00+03:00";
 
 export type SignState =
   /** never sent */
