@@ -128,7 +128,7 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
           ))}
         </ul>
       )}
-      {adding && actions?.saveSub && <SubDialog initial={{ services: [], is_active: true }} onClose={() => setAdding(false)} save={actions.saveSub} findPhone={actions.findPhone} />}
+      {adding && actions?.saveSub && <SubDialog initial={{ services: [], is_active: true }} onClose={() => setAdding(false)} save={actions.saveSub} findPhone={actions.findPhone} base={base} />}
     </div>
   );
 }

@@ -62,7 +62,8 @@ describe("no contact phone on his page (piece 4a)", () => {
   };
   it("working on a project with no phone WhatsApp can reach: said under his head", () => {
     expect(withPhone(null)).toContain('data-testid="sub-no-phone"');
-    expect(withPhone("0112345678")).toContain("ما له جوال تواصل");
+    expect(withPhone(null)).toContain("ما له جوال واتساب");
+    expect(withPhone("0112345678")).toContain("ما يوصله واتساب");
   });
   it("with a mobile: nothing said", () => {
     expect(withPhone("966557778888")).not.toContain('data-testid="sub-no-phone"');

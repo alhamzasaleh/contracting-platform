@@ -37,7 +37,12 @@ export const contactPhone = z.preprocess((v) => {
 
 /** A stored number WhatsApp can reach (an old row may hold a landline or 00…). */
 export function waReachable(p: string | null | undefined): boolean {
-  return !!p && WA_PHONE.test(p);
+  return !!p && WA_PHONE.test(p) && !p.startsWith("9660");
+}
+
+/** what is wrong with a stored contact phone: none = no number, unreachable = a number WhatsApp can't reach */
+export function phoneProblem(p: string | null | undefined): "none" | "unreachable" | null {
+  return !p ? "none" : waReachable(p) ? null : "unreachable";
 }
 
 /** The forms a number may have been saved in before Nov–Dec 2026 (00…, +966 0…, 05…). */
@@ -48,5 +53,18 @@ export function phoneForms(p: string): string[] {
 /** A stored number (client, subcontractor, team) as a form shows it: a Saudi one as 05…, any other with its + (kept as is on save). */
 export function phoneForInput(p: string | null | undefined): string {
   if (!p) return "";
-  return p.startsWith("966") ? `0${p.slice(3)}` : `+${p}`;
+  // an old landline / local number kept as typed: never a + in front of its 0 (Sara)
+  return p.startsWith("966") && !p.startsWith("9660") ? `0${p.slice(3)}` : p.startsWith("0") ? p : `+${p}`;
+}
+
+/**
+ * The contact phone a subcontractor's save writes (Sara, Dec 2026): `undefined` = keep the stored one —
+ * an old number (a landline) sent back unchanged never blocks saving his other details.
+ */
+export function phoneToSave(typed: unknown, stored: string | null, isNew: boolean): { ok: true; phone: string | null | undefined } | { ok: false; error: "required" | "phoneInvalid" } {
+  const p = contactPhone.safeParse(typed);
+  if (p.success) return p.data === null && isNew ? { ok: false, error: "required" } : { ok: true, phone: p.data };
+  const raw = digits(typed);
+  if (!isNew && stored && raw === stored) return { ok: true, phone: undefined };
+  return { ok: false, error: "phoneInvalid" };
 }

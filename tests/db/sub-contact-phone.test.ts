@@ -40,10 +40,20 @@ describe("the subcontractor's contact phone", () => {
     const b = (await asAdmin((q) => q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'قديم 2','0112345678') returning id", [org]))).rows[0].id;
     await as({ userId: owner }, (q) => q("update public.subcontractors set notes = 'x' where id = any($1)", [[a, b]]));
   });
-  it("an external team made in Schedule creates its subcontractor without a phone", async () => {
-    await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind, services) values ($1,'فريق الواجهات','external','{exterior}')", [org]));
+  it("an external team made in Schedule becomes a subcontractor: its phone is required (Munira)", async () => {
+    await expectDenied(
+      as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind, services) values ($1,'فريق الواجهات','external','{exterior}')", [org])),
+      /subcontractor phone required/,
+    );
+    await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind, services, contact_phone) values ($1,'فريق الواجهات','external','{exterior}','966551234591')", [org]));
     const s = await asAdmin((q) => q<{ phone: string | null }>("select phone from public.subcontractors where organization_id = $1 and name = 'فريق الواجهات'", [org]));
-    expect(s.rows).toEqual([{ phone: null }]);
+    expect(s.rows).toEqual([{ phone: "966551234591" }]);
+    // an in-house crew has no phone to ask for; switched to external it becomes a subcontractor: asked then
+    await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind, services) values ($1,'فريق الجبس الداخلي','inhouse','{gypsum}')", [org]));
+    await expectDenied(
+      as({ userId: owner }, (q) => q("update public.teams set kind = 'external' where organization_id = $1 and name = 'فريق الجبس الداخلي'", [org])),
+      /subcontractor phone required/,
+    );
   });
   it("emptying his team's phone in Schedule would empty his: refused", async () => {
     const t = await as({ userId: owner }, (q) =>
@@ -62,6 +72,39 @@ describe("the subcontractor's contact phone", () => {
 });
 
 describe("cleaning stored numbers (migration)", () => {
+  it("clear forms are cleaned on subcontractors and unlinked teams; a linked team never overwrites its subcontractor (Munira)", async () => {
+    const ids = await asAdmin(async (q) => {
+      const a = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'صيغة قديمة','00966551110001') returning id", [org])).rows[0].id;
+      const b = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'s_ok','966551110000') returning id", [org])).rows[0].id;
+      // his team holds another number and another name (an older sync / data): the migration must not copy it back
+      await q("set local session_replication_role = replica");
+      await q("update public.teams set contact_phone = '0559990000', name = 's_ok (مقاول)' where subcontractor_id = $1", [b]);
+      await q("set local session_replication_role = origin");
+      const t = (await q<{ id: string }>("insert into public.teams (organization_id, name, kind, services, contact_phone) values ($1,'فريق بلا مقاول','inhouse','{gypsum}','0551110002') returning id", [org])).rows[0].id;
+      const land = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'أرضي','0112345678') returning id", [org])).rows[0].id;
+      return { a, b, t, land };
+    });
+    await asAdmin((q) => q("select private.normalize_contact_phones()"));
+    const get = async (sql: string, id: string) => (await asAdmin((q) => q<Record<string, string>>(sql, [id]))).rows[0];
+    expect(await get("select phone from public.subcontractors where id = $1", ids.a)).toEqual({ phone: "966551110001" });
+    expect(await get("select name, phone from public.subcontractors where id = $1", ids.b)).toEqual({ name: "s_ok", phone: "966551110000" });
+    expect(await get("select contact_phone from public.teams where id = $1", ids.t)).toEqual({ contact_phone: "966551110002" });
+    expect(await get("select phone from public.subcontractors where id = $1", ids.land)).toEqual({ phone: "0112345678" });
+  });
+  it("«paid» goes to his cleaned number on WhatsApp (criterion 9)", async () => {
+    const r = await asAdmin(async (q) => {
+      await q("update public.organizations set whatsapp_auto = true where id = $1", [org]);
+      const client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone) values ($1,'عميل','966511118888') returning id", [org])).rows[0].id;
+      const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
+      const contract = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status, accepted_at) values ($1,$2,1,$3,'gypsum',current_date,10,5000,'accepted',now()) returning id", [org, quote, client])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول الصيغة القديمة','00966551110009') returning id", [org])).rows[0].id;
+      await q("select private.normalize_contact_phones()");
+      const g = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'أسقف','per_m2',20,100,'weekly',false) returning id", [org, sub, contract])).rows[0].id;
+      await q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,500,'transfer')", [org, g]);
+      return (await q<{ phone: string }>("select phone from public.client_messages where organization_id = $1 and kind = 'sub_paid'", [org])).rows;
+    });
+    expect(r).toEqual([{ phone: "966551110009" }]);
+  });
   it("private.norm_phone turns clear forms into 9665… and leaves the rest", async () => {
     const r = await asAdmin((q) =>
       q<{ i: string; o: string | null }>(

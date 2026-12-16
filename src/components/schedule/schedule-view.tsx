@@ -644,15 +644,18 @@ function TeamDialog({ data, initial, onClose, actions }: { data: ScheduleData; i
       <Field id="tm-name" label={t("teamName")} error={fieldText(errors.name)}>
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("teamNameHint")} autoFocus />
       </Field>
-      <Segmented
-        name={t("teamKind")}
-        value={kind}
-        onChange={setKind}
-        options={[
-          { value: "inhouse", label: t("teamKind_inhouse") },
-          { value: "external", label: t("teamKind_external") },
-        ]}
-      />
+      {/* a subcontractor's team stays his (turning it in-house would drop his phone — Munira) */}
+      {!initial.subcontractor_id && (
+        <Segmented
+          name={t("teamKind")}
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "inhouse", label: t("teamKind_inhouse") },
+            { value: "external", label: t("teamKind_external") },
+          ]}
+        />
+      )}
       <div className="grid gap-2">
         <p className="text-[13px] font-bold">{t("services")}</p>
         <div className="flex flex-wrap gap-2">
@@ -707,7 +710,14 @@ function TeamDialog({ data, initial, onClose, actions }: { data: ScheduleData; i
           )}
         </div>
       ) : (
-        <Field id="tm-phone" label={t("contactPhone")} optional={t("optional")} error={errors.contact_phone === "required" ? t("phoneKeep") : errors.contact_phone ? t("phoneInvalid") : undefined}>
+        // the subcontractor's own field (Sara): same name, same hint, required
+        <Field
+          id="tm-phone"
+          label={t("contactPhone")}
+          optional={initial.id && !initial.contact_phone ? t("optional") : undefined}
+          hint={t("phoneHint")}
+          error={errors.contact_phone === "required" ? (initial.contact_phone ? t("phoneKeep") : t("required")) : errors.contact_phone ? t("phoneInvalid") : undefined}
+        >
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="font-latin rtl:text-right" />
         </Field>
       )}

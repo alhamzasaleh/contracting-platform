@@ -117,7 +117,7 @@ describe("reviewer cases", () => {
   it("a team named like an already-linked subcontractor is still created (no duplicate-name failure)", async () => {
     const id = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'زيد', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     await as({ userId: owner }, (q) => q("update public.teams set name = 'فريق زيد' where subcontractor_id = $1", [id]));
-    await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind) values ($1,'زيد','external')", [org]));
+    await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind, contact_phone) values ($1,'زيد','external','966551230120')", [org]));
     const { rows } = await asAdmin((q) => q<{ name: string }>("select s.name from public.teams t join public.subcontractors s on s.id = t.subcontractor_id where t.organization_id = $1 and t.name like 'زيد%' and t.name <> 'فريق زيد'", [org]));
     expect(rows).toEqual([{ name: "زيد" }]);
     // the subcontractor follows his renamed team; the new team got its own record
@@ -125,7 +125,7 @@ describe("reviewer cases", () => {
     // in-house «عمر» exists → subcontractor «عمر» gets team «عمر (مقاول)»; switching «عمر» to external still works
     await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind) values ($1,'عمر','inhouse')", [org]));
     await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, phone) values ($1,'عمر', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0'))", [org]));
-    await as({ userId: owner }, (q) => q("update public.teams set kind = 'external' where organization_id = $1 and name = 'عمر'", [org]));
+    await as({ userId: owner }, (q) => q("update public.teams set kind = 'external', contact_phone = '966551230128' where organization_id = $1 and name = 'عمر'", [org]));
     const omar = await asAdmin((q) => q<{ team: string; sub: string }>("select t.name as team, s.name as sub from public.teams t join public.subcontractors s on s.id = t.subcontractor_id where t.organization_id = $1 and t.name like 'عمر%' order by t.name", [org]));
     expect(omar.rows).toEqual([{ team: "عمر (2)", sub: "عمر (2)" }, { team: "عمر (مقاول)", sub: "عمر" }]);
   });

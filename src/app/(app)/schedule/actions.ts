@@ -5,7 +5,7 @@ import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { contactPhone } from "@/lib/validation/client-phone";
+import { contactPhone, phoneToSave } from "@/lib/validation/client-phone";
 
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -37,8 +37,8 @@ const teamSchema = z
     kind: z.enum(["inhouse", "external"]),
     services: z.array(z.enum(SERVICES)).max(3),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-    // the subcontractor's rule (piece 4a): it follows his record
-    contact_phone: contactPhone,
+    // the subcontractor's rule (piece 4a): it follows his record — checked below
+    contact_phone: z.string().max(40).nullable(),
     is_active: z.boolean(),
     notes: z.string().trim().max(1000).nullable(),
     members: z.array(id).max(100),
@@ -50,8 +50,24 @@ export async function saveTeam(input: unknown): Promise<ActionResult<{ id: strin
   if (!isCtx(ctx)) return ctx;
   const parsed = teamSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const { id: teamId, members, ...data } = parsed.data;
-  const row = { ...data, services: [...new Set(data.services)], notes: data.notes || null };
+  const { id: teamId, members, contact_phone: typed, ...data } = parsed.data;
+  // an external team is a subcontractor: his phone is required when it is new (Munira), the client's
+  // rule, and a stored number sent back unchanged is kept (Sara); an in-house crew has none
+  let phone: string | null | undefined = null;
+  if (data.kind === "external") {
+    // a team switched to external becomes a subcontractor too: asked as a new one
+    let stored: string | null = null;
+    let wasExternal = false;
+    if (teamId) {
+      const { data: cur } = await ctx.supabase.from("teams").select("contact_phone, kind").eq("id", teamId).eq("organization_id", ctx.orgId).maybeSingle();
+      stored = cur?.contact_phone ?? null;
+      wasExternal = cur?.kind === "external";
+    }
+    const ph = phoneToSave(typed, stored, !wasExternal);
+    if (!ph.ok) return { ok: false, error: "invalid", fieldErrors: { contact_phone: ph.error } };
+    phone = ph.phone;
+  }
+  const row = { ...data, ...(phone === undefined ? {} : { contact_phone: phone }), services: [...new Set(data.services)], notes: data.notes || null };
   const { data: saved, error } = teamId
     ? await ctx.supabase.from("teams").update(row).eq("id", teamId).eq("organization_id", ctx.orgId).select("id").single()
     : await ctx.supabase.from("teams").insert({ ...row, organization_id: ctx.orgId }).select("id").single();

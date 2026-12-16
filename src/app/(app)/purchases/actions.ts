@@ -24,7 +24,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { transferFile, transferFileExt } from "@/lib/transfer-file";
 import { riyadhToday } from "@/lib/site";
-import { contactPhone, phoneForms } from "@/lib/validation/client-phone";
+import { contactPhone, phoneForms, phoneToSave } from "@/lib/validation/client-phone";
 
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -322,8 +322,8 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
     .object({
       id: id.optional(),
       name: z.string().trim().min(2, "required").max(160),
-      // his contact for WhatsApp (piece 4a): the client's rule; required for a new one
-      phone: contactPhone,
+      // his contact for WhatsApp (piece 4a): checked below (an old number sent back unchanged is kept)
+      phone: z.string().max(40).nullable(),
       services: z.array(z.enum(["gypsum", "interior", "exterior"])).max(3),
       vat_number: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") || null : v), z.string().regex(/^3\d{13}3$/, "vatInvalid").nullable()),
       // the day his VAT registration took effect (from his certificate); not sent = kept (or today for a new number)
@@ -335,10 +335,18 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
     .strict()
     // his number comes with his registration's day (the database keeps a registered one's own when none is sent)
     .refine((v) => !v.vat_number || v.vat_since !== null, { path: ["vat_since"], message: "required" })
-    .refine((v) => !!v.id || v.phone !== null, { path: ["phone"], message: "required" })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const { id: subId, ...row } = parsed.data;
+  const { id: subId, phone: typed, ...rest } = parsed.data;
+  // the client's rule; required for a new one; his stored number sent back unchanged is kept (Sara)
+  let stored: string | null = null;
+  if (subId && !contactPhone.safeParse(typed).success) {
+    const { data: cur } = await ctx.supabase.from("subcontractors").select("phone").eq("id", subId).eq("organization_id", ctx.orgId).maybeSingle();
+    stored = cur?.phone ?? null;
+  }
+  const ph = phoneToSave(typed, stored, !subId);
+  if (!ph.ok) return { ok: false, error: "invalid", fieldErrors: { phone: ph.error } };
+  const row = ph.phone === undefined ? rest : { ...rest, phone: ph.phone };
   const { data, error } = subId
     ? await ctx.supabase.from("subcontractors").update(row).eq("id", subId).eq("organization_id", ctx.orgId).select("id").single()
     : await ctx.supabase.from("subcontractors").insert({ ...row, organization_id: ctx.orgId }).select("id").single();

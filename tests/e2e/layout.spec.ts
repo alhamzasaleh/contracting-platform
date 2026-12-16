@@ -61,6 +61,8 @@ function previewRoutes(): string[] {
   // the same page with another sample: a service priced by items (its items table — Saleh, Dec 2026:
   // a brand · model line ran off a phone's screen)
   found.push("/dev/preview/catalogue/services/cctv-k3x1");
+  // subcontractors without a WhatsApp phone (piece 4a, Sara): the list's badge, his page's line
+  found.push("/dev/preview/projects/subcontractors?phone=none", "/dev/preview/projects/subcontractors/SC-2026-007?phone=none");
   return found.sort();
 }
 

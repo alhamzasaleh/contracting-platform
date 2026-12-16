@@ -271,3 +271,9 @@ export const SAMPLE_SUB_STATEMENT_BEFORE_REG: SubStatementDoc = {
   })),
   today: "2026-12-16",
 };
+
+/** The list / his page without a WhatsApp phone (piece 4a, Sara): `?phone=none` = SC-2026-005 has none and SC-2026-007 an old landline. */
+export function subsWithPhones(phone: string | undefined): typeof SAMPLE_SUB_LIST {
+  if (phone !== "none") return SAMPLE_SUB_LIST;
+  return { ...SAMPLE_SUB_LIST, subs: SAMPLE_SUB_LIST.subs.map((s) => (s.number === "SC-2026-005" ? { ...s, phone: null } : s.number === "SC-2026-007" ? { ...s, phone: "0114567890" } : s)) };
+}

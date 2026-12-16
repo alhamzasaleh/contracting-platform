@@ -2764,8 +2764,8 @@
     "color": "Colour",
     "members": "Members",
     "noRoster": "Add employees on the Employees page to choose them here.",
-    "contactPhone": "Subcontractor mobile",
-    "phoneInvalid": "Invalid mobile number",
+    "contactPhone": "WhatsApp mobile",
+    "phoneInvalid": "Enter a mobile number, WhatsApp can't reach a landline",
     "active": "Team is active",
     "pageTitle": "Schedule",
     "pageSubtitle": "When each project starts and which team is on it — with the earliest free date and clash warnings.",
@@ -2774,7 +2774,9 @@
     "applyDate": "Use it",
     "allBusy": "Every {service} team is busy in this period — you can continue or pick another date.",
     "linkedSub": "Linked to subcontractor record",
-    "phoneKeep": "A subcontractor's mobile can't be emptied, his messages go to it"
+    "phoneKeep": "The subcontractor's mobile must stay, his messages go to it",
+    "phoneHint": "His agreement, payment messages and page link go to it",
+    "required": "Required"
   },
   "purchases": {
     "fromQuoteList": "From the quote's purchase list",
@@ -3192,9 +3194,9 @@
     "method_cheque": "Cheque",
     "deleteWork": "Delete",
     "name": "Name",
-    "phone": "Contact mobile (WhatsApp)",
+    "phone": "WhatsApp mobile",
     "optional": "optional",
-    "phoneInvalid": "Invalid mobile number, WhatsApp needs a mobile",
+    "phoneInvalid": "Enter a mobile number, WhatsApp can't reach a landline",
     "vat": "VAT number",
     "vatInvalid": "Invalid VAT number",
     "iban": "IBAN",
@@ -3418,11 +3420,15 @@
     "subVatOf": "Subcontractor's VAT number {n}",
     "vatIncludedMixed": "Including VAT on the work after his registration",
     "phoneHint": "His agreement, payment messages and page link go to it",
-    "phoneTaken": "This number belongs to subcontractor {name} · {number}",
-    "noPhone": "No contact mobile, payment messages don't reach him",
-    "flag_noPhone": "No contact mobile",
+    "phoneTaken": "This number belongs to subcontractor {name} · <n>{number}</n>",
+    "noPhone": "No WhatsApp mobile, payment messages don't reach him",
+    "flag_noPhone": "No WhatsApp mobile",
     "linkSoon": "His link ends in {n, plural, one {# day} other {# days}} ({date})",
-    "linkExpired": "His link ended on {date}, send him a new one"
+    "linkExpired": "His link ended on {date}, send him a new one",
+    "noPhoneFix": "Add it",
+    "phoneLandline": "His number {phone} can't get WhatsApp, payment messages don't reach him",
+    "phoneLandlineFix": "Change it",
+    "phoneAddHint": "Add his mobile so payment messages reach him"
   },
   "petty": {
     "newAccount": "New petty cash account",

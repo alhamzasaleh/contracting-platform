@@ -104,7 +104,8 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
       earned: t.earned, paid: t.paid, balance: t.due, flag, review, dueSince, lateDays,
-      noPhone: s.is_active && own.some((g) => g.status === "active") && !waReachable(s.phone),
+      // working on a project, or still owed money (his «paid» message goes to it too — Sara)
+      noPhone: s.is_active && (own.some((g) => g.status === "active") || t.due > 0.005) && !waReachable(s.phone),
     };
   });
   // stopped and settled go last; a stopped one still owed money stays among the others (Munira)
@@ -112,7 +113,7 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
   return rows.sort(
     (a, b) =>
       settledStop(a) - settledStop(b) ||
-      (RANK[a.flag ?? ""] ?? 9) - (RANK[b.flag ?? ""] ?? 9) ||
+      (RANK[a.flag ?? ""] ?? (a.noPhone ? 3 : 9)) - (RANK[b.flag ?? ""] ?? (b.noPhone ? 3 : 9)) ||
       b.balance - a.balance ||
       a.name.localeCompare(b.name, "ar"),
   );
@@ -148,7 +149,8 @@ export function subListFilter(rows: SubListRow[], view: SubListView, q: string) 
     if (view === "stopped") return !r.active;
     // what we still owe a stopped subcontractor is never hidden
     if (view === "owed") return r.balance > 0.005;
-    if (view === "review") return r.flag === "due" || r.flag === "late" || (r.active && r.review != null);
+    // no phone to reach him: one tap to fix, after the money (Sara)
+    if (view === "review") return r.flag === "due" || r.flag === "late" || (r.active && r.review != null) || r.noPhone;
     if (!r.active) return r.balance > 0.005;
     return true;
   });

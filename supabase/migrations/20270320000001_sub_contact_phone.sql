@@ -62,6 +62,11 @@ set search_path = ''
 as $$
 begin
   if current_user <> 'authenticated' then return new; end if;
+  -- a new external team (or one switched to external) becomes a subcontractor (team_to_subcontractor): his phone is asked here (Munira)
+  if new.kind = 'external' and new.subcontractor_id is null and new.contact_phone is null
+     and (tg_op = 'INSERT' or old.kind is distinct from 'external') then
+    raise exception 'subcontractor phone required' using errcode = '23502';
+  end if;
   -- a subcontractor's team: emptying it would empty his contact phone through the sync
   if new.contact_phone is null and tg_op = 'UPDATE' and old.contact_phone is not null and new.subcontractor_id is not null then
     raise exception 'subcontractor phone required' using errcode = '23502';
@@ -75,11 +80,22 @@ end;
 $$;
 
 drop trigger if exists teams_phone_rule on public.teams;
-create trigger teams_phone_rule before insert or update of contact_phone on public.teams
+create trigger teams_phone_rule before insert or update of contact_phone, kind on public.teams
   for each row execute function private.team_phone_rule();
 
--- stored numbers in a clear form (the linked team follows its subcontractor through the sync triggers)
-update public.subcontractors set phone = private.norm_phone(phone)
-where phone is not null and private.norm_phone(phone) <> phone;
-update public.teams set contact_phone = private.norm_phone(contact_phone)
-where contact_phone is not null and private.norm_phone(contact_phone) <> contact_phone;
+-- stored numbers in a clear form. A team linked to a subcontractor follows him (the sync copies his
+-- phone to it); writing its phone would copy the team's phone AND name back onto him (Munira), so only
+-- teams with no subcontractor are cleaned here.
+create or replace function private.normalize_contact_phones()
+returns void
+language sql
+set search_path = ''
+as $$
+  update public.subcontractors set phone = private.norm_phone(phone)
+  where phone is not null and private.norm_phone(phone) <> phone;
+  update public.teams set contact_phone = private.norm_phone(contact_phone)
+  where subcontractor_id is null and contact_phone is not null and private.norm_phone(contact_phone) <> contact_phone;
+$$;
+revoke all on function private.normalize_contact_phones() from public;
+
+select private.normalize_contact_phones();

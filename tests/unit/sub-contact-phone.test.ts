@@ -29,3 +29,40 @@ describe("contact phone (subcontractor, team)", () => {
     expect(phoneForms("971501234567")).toEqual(["971501234567", "00971501234567"]);
   });
 });
+
+describe("review fixes (Sara / Munira)", () => {
+  it("a stored 9660… isn't reachable (message_to drops it)", () => {
+    expect(waReachable("96605512345678")).toBe(false);
+  });
+  it("an old landline opens in the form as it is, never with a + in front of its 0", async () => {
+    const { phoneForInput } = await import("@/lib/validation/client-phone");
+    expect(phoneForInput("0114567890")).toBe("0114567890");
+    expect(phoneForInput("971501234567")).toBe("+971501234567");
+  });
+  it("tells a missing number from one WhatsApp can't reach", async () => {
+    const { phoneProblem } = await import("@/lib/validation/client-phone");
+    expect(phoneProblem(null)).toBe("none");
+    expect(phoneProblem("0114567890")).toBe("unreachable");
+    expect(phoneProblem("966551234567")).toBe(null);
+  });
+});
+
+describe("what the save sends (Sara: an old number never blocks another edit)", () => {
+  it("a valid number is saved normalized", async () => {
+    const { phoneToSave } = await import("@/lib/validation/client-phone");
+    expect(phoneToSave("055 123 4567", null, true)).toEqual({ ok: true, phone: "966551234567" });
+  });
+  it("the stored landline sent back unchanged is kept as it is (not written)", async () => {
+    const { phoneToSave } = await import("@/lib/validation/client-phone");
+    expect(phoneToSave("0114567890", "0114567890", false)).toEqual({ ok: true, phone: undefined });
+  });
+  it("a landline typed now is refused", async () => {
+    const { phoneToSave } = await import("@/lib/validation/client-phone");
+    expect(phoneToSave("0114567890", "966551234567", false)).toEqual({ ok: false, error: "phoneInvalid" });
+  });
+  it("a new subcontractor needs one; an older one without may stay without", async () => {
+    const { phoneToSave } = await import("@/lib/validation/client-phone");
+    expect(phoneToSave("", null, true)).toEqual({ ok: false, error: "required" });
+    expect(phoneToSave("", null, false)).toEqual({ ok: true, phone: null });
+  });
+});

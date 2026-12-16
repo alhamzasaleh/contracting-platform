@@ -114,7 +114,7 @@ describe("the subcontractors list", () => {
 
   describe("«late» counts his oldest work the payments haven't covered, only while he is owed (Munira's scenarios)", () => {
     type Ag = (typeof SAMPLE_SUBS.agreements)[number];
-    const sub = (id: string, active = true) => ({ id, number: `SC-2026-0${id}`, name: id, phone: null, services: [], iban: null, vat_number: null, notes: null, is_active: active });
+    const sub = (id: string, active = true) => ({ id, number: `SC-2026-0${id}`, name: id, phone: "966500000090", services: [], iban: null, vat_number: null, notes: null, is_active: active });
     const ag = (id: string, schedule: Ag["schedule"], work: [string, number][], pays: [string, number][], extra: Partial<Ag> = {}): Ag => ({
       id, subcontractor_id: "90", contract_id: "k0", scope: "", basis: "lump", rate: 0, quantity_m2: null, schedule, status: "active", auto_progress: false,
       work: work.map(([d, a], i) => ({ id: `${id}w${i}`, work_date: d, quantity_m2: null, percent: null, amount: a, note: null, auto: false })),
@@ -166,5 +166,24 @@ describe("no contact phone (piece 4a)", () => {
   it("one with no running agreement isn't marked", () => {
     const data = { ...SAMPLE_SUBS, agreements: [], subs: SAMPLE_SUBS.subs.map((s) => ({ ...s, phone: null })) };
     expect(subListRows(data).every((r) => !r.noPhone)).toBe(true);
+  });
+});
+
+describe("no contact phone: review fixes (Sara / Munira)", () => {
+  const base = SAMPLE_SUBS.subs.find((s) => SAMPLE_SUBS.agreements.some((g) => g.subcontractor_id === s.id && g.status === "active"))!;
+  const rowsWith = (over: Partial<(typeof SAMPLE_SUBS.subs)[number]>, agreements = SAMPLE_SUBS.agreements) =>
+    subListRows({ ...SAMPLE_SUBS, agreements, subs: SAMPLE_SUBS.subs.map((s) => (s.id === base.id ? { ...s, ...over } : s)) });
+  it("a closed agreement still owing him money: «paid» messages reach him too, so he is marked", () => {
+    const closed = SAMPLE_SUBS.agreements.map((g) => (g.subcontractor_id === base.id ? { ...g, status: "closed" as const } : g));
+    const r = rowsWith({ phone: null }, closed).find((x) => x.id === base.id)!;
+    if (r.balance > 0.005) expect(r.noPhone).toBe(true);
+    else expect(r.noPhone).toBe(false);
+  });
+  it("marked ones are under «يحتاج إجراء», after the money", () => {
+    const rows = rowsWith({ phone: null });
+    expect(subListFilter(rows, "review", "").some((x) => x.id === base.id)).toBe(true);
+  });
+  it("a stopped subcontractor isn't marked", () => {
+    expect(rowsWith({ phone: null, is_active: false }).find((x) => x.id === base.id)!.noPhone).toBe(false);
   });
 });

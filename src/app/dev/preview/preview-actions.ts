@@ -35,6 +35,12 @@ export async function previewFindPhone(input?: unknown): Promise<ActionResult<{ 
   return { ok: true, data: phone === "966537000044" ? { number: "CL-2026-001", name: "م. سارة القحطاني" } : null };
 }
 
+/** Design preview only: «الرقم مسجّل للمقاول …» — the sample subcontractor مؤسسة الإتقان للجبس holds 0551112222. */
+export async function previewFindSubPhone(input?: unknown): Promise<ActionResult<{ number: string; name: string } | null>> {
+  const { phone, except } = (input as { phone?: string; except?: string } | undefined) ?? {};
+  return { ok: true, data: phone === "966551112222" && except !== "s1" ? { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس" } : null };
+}
+
 /** Design preview only: the assistant answers with a fixed reply (no AI, no data). */
 export async function previewAsk(_input?: unknown): Promise<ActionResult<{ answer: string; figures: { label: string; value: string }[]; links: { label: string; href: string }[] }>> {
   void _input;

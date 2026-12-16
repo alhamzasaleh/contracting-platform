@@ -1,7 +1,7 @@
 "use client";
 import { m2Digits } from "@/lib/subcontractors/portal";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
-import { contactPhone, phoneForInput } from "@/lib/validation/client-phone";
+import { contactPhone, phoneForInput, phoneProblem } from "@/lib/validation/client-phone";
 import { formatIban } from "@/lib/validation/iban";
 import { displayPhone } from "@/lib/phone-display";
 import { subListRows } from "@/lib/subcontractors/list";
@@ -78,9 +78,9 @@ function reviewDocHref(review: string | null | undefined, data: SubcontractorsDa
  * His page's head (Sara, Dec 2026): what he is owed (or was paid ahead) first, as on the list; his phone and
  * IBAN to pay him; ONE clay button = the next step (review an agreement, else pay what he is owed).
  */
-function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEdit, onAgreement, onPay, onReview }: {
+function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEdit, onEditPhone, onAgreement, onPay, onReview }: {
   s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; today?: string; canManage: boolean; canPay: boolean; noProjects: boolean;
-  onEdit: () => void; onAgreement: () => void; onPay: (g: SubAgreementView) => void; onReview: (g: SubAgreementView) => void;
+  onEdit: () => void; /** open his dialog on the phone field */ onEditPhone?: () => void; onAgreement: () => void; onPay: (g: SubAgreementView) => void; onReview: (g: SubAgreementView) => void;
 }) {
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
@@ -138,9 +138,16 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
           )}
           {!s.is_active && <Badge tone="neutral">{t("flag_stopped")}</Badge>}
         </p>
+        {/* no number vs a number WhatsApp can't reach, fixed in one tap (Sara) */}
         {row?.noPhone && (
-          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-warning" data-testid="sub-no-phone">
-            <AlertTriangle className="size-4 shrink-0" aria-hidden /> {t("noPhone")}
+          <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] font-semibold text-warning" data-testid="sub-no-phone">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            <span>{s.phone ? t("phoneLandline", { phone: ltr(phoneForInput(s.phone)) }) : t("noPhone")}</span>
+            {canManage && (
+              <button type="button" onClick={onEditPhone ?? onEdit} className="inline-flex min-h-11 items-center underline" data-testid="sub-no-phone-fix">
+                {s.phone ? t("phoneLandlineFix") : t("noPhoneFix")}
+              </button>
+            )}
           </p>
         )}
         {s.iban ? (
@@ -346,6 +353,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
   const { fmt } = useFormatter();
   const dueWhen = useSubDueWhen();
   const [subDialog, setSubDialog] = React.useState<Partial<SubcontractorsData["subs"][number]> | null>(null);
+  // «أضفه / عدّله» under his head opens the dialog on his phone (Sara)
+  const [focusPhone, setFocusPhone] = React.useState(false);
   const [agreementFor, setAgreementFor] = React.useState<string | null>(null);
   const [editAgreement, setEditAgreement] = React.useState<SubAgreementView | null>(null);
   const [workFor, setWorkFor] = React.useState<SubAgreementView | null>(null);
@@ -383,6 +392,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   canPay={data.canPay}
                   noProjects={!data.projects.length}
                   onEdit={() => setSubDialog(s)}
+                  onEditPhone={() => { setFocusPhone(true); setSubDialog(s); }}
                   onAgreement={() => setAgreementFor(s.id)}
                   today={data.today}
                   onPay={(g) => setPayFor(g)}
@@ -657,7 +667,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
           );
         })
       )}
-      {subDialog && <SubDialog initial={subDialog} onClose={() => setSubDialog(null)} save={actions?.saveSub} findPhone={actions?.findPhone} />}
+      {subDialog && <SubDialog initial={subDialog} onClose={() => { setSubDialog(null); setFocusPhone(false); }} save={actions?.saveSub} findPhone={actions?.findPhone} focusPhone={focusPhone} base={base} />}
       {agreementFor && (
         <AgreementDialog
           subId={agreementFor}
@@ -842,7 +852,7 @@ function VatQuestion({ g, canAnswer, answer }: { g: SubAgreementView; canAnswer:
   );
 }
 
-export function SubDialog({ initial, onClose, save, findPhone }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }>; findPhone?: SubActions["findPhone"] }) {
+export function SubDialog({ initial, onClose, save, findPhone, focusPhone = false, base = "" }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }>; findPhone?: SubActions["findPhone"]; /** opened from «أضفه / عدّله»: the phone field takes the focus */ focusPhone?: boolean; base?: string }) {
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
   const { run, pending, fieldText } = useActionRunner();
@@ -852,6 +862,9 @@ export function SubDialog({ initial, onClose, save, findPhone }: { initial: Part
   const [dup, setDup] = React.useState<{ number: string; name: string } | null>(null);
   const asked = React.useRef(0);
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // a typed number WhatsApp can't reach is said while typing, once it is long enough (Sara)
+  const typedDigits = phone.replace(/\D/g, "");
+  const typedProblem = phone !== phoneForInput(initial.phone) && typedDigits.length >= 9 && !contactPhone.safeParse(phone).success;
   const checkPhone = (typed: string) => {
     setDup(null);
     clearTimeout(timer.current);
@@ -894,21 +907,34 @@ export function SubDialog({ initial, onClose, save, findPhone }: { initial: Part
       }
     >
       <Field id="sb-name" label={t("name")} error={fieldText(errors.name)}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!focusPhone} />
       </Field>
-      {/* his contact for WhatsApp: required for a new one; an older one without it may stay so (piece 4a) */}
+      {/* his contact for WhatsApp: required for a new one; an older one without it may stay so (piece 4a).
+          Said while typing and when the dialog opens: no number, or one WhatsApp can't reach (Sara) */}
       <Field
         id="sb-phone"
         label={t("phone")}
-        optional={initial.id && !initial.phone ? t("optional") : undefined}
-        hint={dup ? undefined : t("phoneHint")}
+        hint={dup || typedProblem ? undefined : initial.id && phoneProblem(initial.phone) && phone === phoneForInput(initial.phone) ? undefined : t("phoneHint")}
         error={errors.phone === "required" ? t("required") : errors.phone ? t("phoneInvalid") : undefined}
       >
-        <Input value={phone} onChange={(e) => { setPhone(e.target.value); checkPhone(e.target.value); }} inputMode="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" data-testid="sub-phone-input" />
+        <Input value={phone} onChange={(e) => { setPhone(e.target.value); checkPhone(e.target.value); }} inputMode="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" autoFocus={focusPhone} data-testid="sub-phone-input" />
       </Field>
+      {!errors.phone && (typedProblem || (initial.id && phoneProblem(initial.phone) && phone === phoneForInput(initial.phone))) && (
+        <p className="-mt-2 text-[13px] text-warning" data-testid="sub-phone-warn">
+          {typedProblem ? t("phoneInvalid") : phoneProblem(initial.phone) === "none" ? t("phoneAddHint") : t("phoneInvalid")}
+        </p>
+      )}
       {dup && (
         <p className="-mt-2 text-[13px] text-warning" data-testid="sub-phone-taken">
-          {t("phoneTaken", { name: dup.name, number: ltr(dup.number) })}
+          {t.rich("phoneTaken", {
+            name: dup.name,
+            number: ltr(dup.number),
+            n: (chunks) => (
+              <Link href={`${base}/projects/subcontractors/${dup.number}`} className="inline-flex min-h-11 items-center whitespace-nowrap underline" target="_blank">
+                {chunks}
+              </Link>
+            ),
+          })}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
