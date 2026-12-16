@@ -7,7 +7,7 @@ import { as, asAdmin, asServer, closePool, createUser, resetDatabase } from "./d
  * project's — back to back: the contract's months, from the final handover, to the same end as the
  * client's page (private.warranty_end). A contract without a warranty or cancelled says nothing.
  */
-let owner: string, buyer: string, org: string;
+let owner: string, buyer: string, scoped: string, field: string, org: string;
 const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
 const token = () => randomBytes(12).toString("base64url");
 
@@ -17,6 +17,11 @@ beforeAll(async () => {
   buyer = await createUser("966500007202");
   org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org W') as id")).rows[0].id);
   await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, buyer]));
+  scoped = await createUser("966500007203");
+  field = await createUser("966500007204");
+  // both permissions, but only the projects given to him (Munira)
+  await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role, project_scope) values ($1,$2,'finance','assigned')", [org, scoped]));
+  await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'field')", [org, field]));
 });
 afterAll(closePool);
 
@@ -68,5 +73,21 @@ describe("his warranty follows the project's", () => {
     expect(rows.find((r) => r.agreement_id === p.agreement)?.months).toBe(12);
     const none = await as({ userId: buyer }, async (q) => (await q("select * from public.sub_agreement_warranties($1)", [org])).rows);
     expect(none).toEqual([]);
+  });
+  it("a cancelled contract: nothing is said, on his page nor to staff (Munira)", async () => {
+    const p = await project(6);
+    await asAdmin((q) => q("update public.contracts set status = 'cancelled' where id = $1", [p.contract]));
+    expect(await p.view()).toBeNull();
+    const rows = await as({ userId: owner }, async (q) => (await q<{ agreement_id: string }>("select agreement_id from public.sub_agreement_warranties($1)", [org])).rows);
+    expect(rows.find((r) => r.agreement_id === p.agreement)).toBeUndefined();
+  });
+  it("a member limited to other projects and a field supervisor read none of it (Munira)", async () => {
+    const p = await project(6);
+    const perms = await as({ userId: scoped }, async (q) => (await q<{ a: boolean; b: boolean }>("select private.has_permission($1,'purchases.view') as a, private.has_permission($1,'costs.view') as b", [org])).rows[0]);
+    expect(perms).toEqual({ a: true, b: true });
+    const scopedRows = await as({ userId: scoped }, async (q) => (await q<{ agreement_id: string }>("select agreement_id from public.sub_agreement_warranties($1)", [org])).rows);
+    expect(scopedRows.find((r) => r.agreement_id === p.agreement)).toBeUndefined();
+    const fieldRows = await as({ userId: field }, async (q) => (await q("select * from public.sub_agreement_warranties($1)", [org])).rows);
+    expect(fieldRows).toEqual([]);
   });
 });

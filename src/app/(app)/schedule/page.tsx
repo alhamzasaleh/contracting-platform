@@ -21,6 +21,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         today={today}
         openContract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : undefined}
         openTeam={typeof team === "string" && /^[0-9a-f-]{36}$/i.test(team) ? team : undefined}
+        subPageLinks={can(session, "purchases.view") && can(session, "costs.view")}
         actions={{ saveTeam, saveEntry, deleteEntry, ...(can(session, "purchases.manage") ? { findSubPhone: findSubByPhone } : {}) }}
       />
     </div>

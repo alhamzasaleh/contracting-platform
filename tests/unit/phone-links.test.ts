@@ -8,8 +8,10 @@ describe("WhatsApp only to a number WhatsApp can reach", () => {
     expect(waPhone("0114567890")).toBeNull();
     expect(waHref("0114567890", "x")).toBeNull();
   });
-  it("966 + a local 0 is no number", () => {
-    expect(waPhone("9660551234567")).toBeNull();
+  it("966 + a local 0: the older «+966 05…» form reads as the mobile; anything else isn't a number (Munira)", () => {
+    expect(waPhone("9660551234567")).toBe("966551234567");
+    expect(waPhone("+966 0551234567")).toBe("966551234567");
+    expect(waPhone("96601145678")).toBeNull();
   });
   it("00 + country code reads as the number", () => {
     expect(waPhone("00966551234567")).toBe("966551234567");
@@ -31,5 +33,18 @@ describe("tel: link", () => {
   it("nothing to dial", () => {
     expect(telHref(null)).toBeNull();
     expect(telHref("")).toBeNull();
+  });
+});
+
+describe("a duplicate number in the schedule's team dialog (Munira)", async () => {
+  const React = await import("react");
+  const { render } = await import("./helpers/render");
+  const { SubPhoneNotes } = await import("@/components/subcontractors/sub-phone-field");
+  const check = { phone: "0551112222", setPhone() {}, dup: { number: "SC-2026-001", name: "مؤسسة الإتقان" }, failed: null, typedProblem: false, storedProblem: null, quiet: true };
+  it("links his page only for who may open it", () => {
+    expect(render(React.createElement(SubPhoneNotes, { check, linkable: true }))).toContain('href="/projects/subcontractors/SC-2026-001"');
+    const plain = render(React.createElement(SubPhoneNotes, { check, linkable: false }));
+    expect(plain).toContain("مؤسسة الإتقان");
+    expect(plain).not.toContain("/projects/subcontractors/");
   });
 });

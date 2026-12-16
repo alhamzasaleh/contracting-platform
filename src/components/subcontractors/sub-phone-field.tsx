@@ -57,7 +57,7 @@ export function useSubPhone({ initial, findPhone, except, existing = !!except }:
 }
 
 /** what the check found, under the field */
-export function SubPhoneNotes({ check, base = "", shown = true }: { check: ReturnType<typeof useSubPhone>; base?: string; /** false while the field shows its own error */ shown?: boolean }) {
+export function SubPhoneNotes({ check, base = "", shown = true, linkable = true }: { check: ReturnType<typeof useSubPhone>; base?: string; /** false while the field shows its own error */ shown?: boolean; /** the viewer may open his page (purchases.view + costs.view) */ linkable?: boolean }) {
   const t = useTranslations("subs");
   const { dup, failed, typedProblem, storedProblem } = check;
   return (
@@ -70,7 +70,7 @@ export function SubPhoneNotes({ check, base = "", shown = true }: { check: Retur
       {failed && <p className="-mt-2 text-[12px] text-muted-foreground">{failed}</p>}
       {dup && (
         <p className="-mt-2 text-[13px] text-warning" data-testid="sub-phone-taken">
-          {t.rich("phoneTaken", {
+          {!linkable ? t("phoneTakenPlain", { name: dup.name }) : t.rich("phoneTaken", {
             name: dup.name,
             n: (chunks) => (
               <Link href={`${base}/projects/subcontractors/${dup.number}`} className="inline-flex min-h-11 items-center whitespace-nowrap underline">

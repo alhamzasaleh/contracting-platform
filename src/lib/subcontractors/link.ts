@@ -32,3 +32,14 @@ export function subWarranty(w: SubWarrantyRow | null | undefined, today: string)
   if (!w.handover_on || !w.ends_on) return { kind: "before" as const, months: w.months, from: null, until: null };
   return { kind: today > w.ends_on ? ("ended" as const) : ("running" as const), months: w.months, from: w.handover_on, until: w.ends_on };
 }
+
+/**
+ * Who did the works on a project, for a repair (piece 4c, Munira): an agreement with work recorded, or
+ * still running — never one closed with nothing done (a team booked then replaced). One line each.
+ */
+export function workedOn(rows: { subcontractor_number: string; name: string; status: string; done_m2: number | null; done_percent: number | null }[]) {
+  const seen = new Map<string, { number: string; name: string }>();
+  for (const r of rows)
+    if (r.status === "active" || Number(r.done_m2 ?? 0) > 0 || Number(r.done_percent ?? 0) > 0) if (!seen.has(r.subcontractor_number)) seen.set(r.subcontractor_number, { number: r.subcontractor_number, name: r.name });
+  return [...seen.values()];
+}

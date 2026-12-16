@@ -53,8 +53,11 @@ export function ScheduleView({
   openContract,
   openTeam,
   base = "",
+  subPageLinks = false,
 }: {
   base?: string;
+  /** the viewer may open a subcontractor's page (purchases.view + costs.view): a duplicate number links to it */
+  subPageLinks?: boolean;
   data: ScheduleData;
   today: Day;
   actions?: ScheduleActions;
@@ -109,7 +112,7 @@ export function ScheduleView({
       )}
 
       {entry && <EntryDialog data={data} today={today} base={base} initial={entry} onClose={() => setEntry(null)} actions={actions} />}
-      {team && <TeamDialog data={data} base={base} initial={team} onClose={() => setTeam(null)} actions={actions} />}
+      {team && <TeamDialog data={data} base={base} subPageLinks={subPageLinks} initial={team} onClose={() => setTeam(null)} actions={actions} />}
     </div>
   );
 }
@@ -594,7 +597,7 @@ function Teams({ data, onEdit }: { data: ScheduleData; onEdit?: (t: Partial<Sche
   );
 }
 
-function TeamDialog({ data, base = "", initial, onClose, actions }: { data: ScheduleData; base?: string; initial: Partial<ScheduleTeam>; onClose: () => void; actions?: ScheduleActions }) {
+function TeamDialog({ data, base = "", subPageLinks, initial, onClose, actions }: { data: ScheduleData; base?: string; /** the viewer may open a subcontractor's page */ subPageLinks?: boolean; initial: Partial<ScheduleTeam>; onClose: () => void; actions?: ScheduleActions }) {
   const t = useTranslations("schedule");
   const tp = useTranslations("pricing");
   const router = useRouter();
@@ -724,7 +727,7 @@ function TeamDialog({ data, base = "", initial, onClose, actions }: { data: Sche
           <Input value={phone} onChange={(e) => ph.setPhone(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="font-latin rtl:text-right" data-testid="team-phone-input" />
         </Field>
       )}
-      {kind === "external" && <SubPhoneNotes check={ph} base={base} shown={!errors.contact_phone} />}
+      {kind === "external" && <SubPhoneNotes check={ph} base={base} shown={!errors.contact_phone} linkable={!!subPageLinks} />}
       <label className="flex items-center justify-between gap-3 text-[14px]">
         <span>{t("active")}</span>
         <Switch checked={active} onCheckedChange={setActive} />

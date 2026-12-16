@@ -3243,7 +3243,7 @@
     "paidAhead": "Advance payments",
     "statement": "Statement of account",
     "pageTitle": "Subcontractor's page",
-    "linkActive": "Link live until {date}, extended with every work or payment recorded for him",
+    "linkActive": "Link live until {date}, extended with every work entry or payment recorded for him",
     "linkNone": "No working link — create one and send it to him by WhatsApp to follow his account.",
     "linkOnce": "Copy the link now — it isn't shown again.",
     "copy": "Copy",
@@ -3253,8 +3253,8 @@
     "remindWhatsapp": "Remind by WhatsApp",
     "revokeLink": "Cancel link",
     "sendWhatsapp": "Send by WhatsApp",
-    "waLink": "Hello {name}, this is your page at {org} to follow your work, payments and statement: {url}\nThe link is valid until {date} and is extended with every work or payment recorded for you.",
-    "waReminder": "Hello {name}, you can follow your work, payments and statement at {org} from the link we sent you earlier; it is valid until {date} and is extended with every work or payment recorded for you.",
+    "waLink": "Hello {name}, this is your page at {org} to follow your work, payments and statement: {url}\nThe link is valid until {date} and is extended with every work entry or payment recorded for you.",
+    "waReminder": "Hello {name}, you can follow your work, payments and statement at {org} from the link we sent you earlier; it is valid until {date} and is extended with every work entry or payment recorded for you.",
     "voucherFor": "Works «{scope}» — client {client} — contract",
     "statementTitle": "Subcontractor statement of account",
     "entry": "Entry",
@@ -3436,7 +3436,8 @@
     "warrantyRunning": "His work's warranty: {months, plural, one {# month} other {# months}} from the project's handover ({from}) to {until}",
     "warrantyEnded": "His work's warranty ended on {until}",
     "linkNoWa": "His number can't get WhatsApp — copy the link and send it to him another way",
-    "editNamed": "Edit {name}"
+    "editNamed": "Edit {name}",
+    "phoneTakenPlain": "This number belongs to subcontractor {name}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4695,7 +4696,7 @@
     "projects": "Projects",
     "statementPdf": "Download the statement (PDF)",
     "empty": "No projects recorded for you yet.",
-    "validUntil": "Link valid until {date}, extended with every work or payment recorded for you",
+    "validUntil": "Link valid until {date}, extended with every work entry or payment recorded for you",
     "lumpEx": "Lump sum before VAT",
     "lumpInc": "Lump sum including VAT",
     "valueVatInc": "Including VAT",

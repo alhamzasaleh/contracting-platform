@@ -10,7 +10,9 @@ export function waPhone(phone: string | null | undefined): string | null {
   if (/^5\d{8}$/.test(d)) return `966${d}`;
   // 00 + country code = the number; a number still starting with 0 is a local landline (WhatsApp can't
   // reach it — wa.me/0114567890 opened nothing, Sara, Dec 2026), and 966 + a local 0 is no number
-  const n = d.startsWith("00") ? d.slice(2) : d;
+  let n = d.startsWith("00") ? d.slice(2) : d;
+  // an older «+966 05…» form: the mobile it means (Munira)
+  if (/^96605\d{8}$/.test(n)) n = `966${n.slice(4)}`;
   if (n.startsWith("0") || n.startsWith("9660")) return null;
   return /^[1-9]\d{7,14}$/.test(n) ? n : null;
 }

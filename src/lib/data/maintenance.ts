@@ -1,4 +1,5 @@
 import "server-only";
+import { workedOn } from "@/lib/subcontractors/link";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { projectLabel } from "@/lib/project-label";
 import type { MaintenanceStatus } from "@/lib/supabase/database.types";
@@ -79,10 +80,10 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
           const ids = [...new Set((data ?? []).map((r) => r.contract_id))];
           const all = await Promise.all(
             ids.map((c) =>
+              // a name hint only: a failed read leaves the line out, never the page (Munira)
               supabase.rpc("project_subcontractors_field", { p_contract: c }).then(({ data: subs, error }) => {
-                if (error) throw error;
-                const seen = new Map((subs ?? []).map((x) => [x.subcontractor_number, { number: x.subcontractor_number, name: x.name }]));
-                return [c, [...seen.values()]] as [string, { number: string; name: string }[]];
+                if (error) console.error("[maintenance] subcontractors", error.code);
+                return [c, error ? [] : workedOn(subs ?? [])] as [string, { number: string; name: string }[]];
               }),
             ),
           );
