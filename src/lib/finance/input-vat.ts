@@ -18,7 +18,37 @@ export type VatPurchase = {
   vat: number;
   vat_in_cost: boolean | null;
 };
-export type VatPeriod = { id: string; period: string; expected: number; recovered: number; recovered_on: string; closed_at: string; note: string | null };
+export type VatPeriod = { id: string; period: string; expected: number; expected_subs?: number; recovered: number; recovered_on: string; closed_at: string; note: string | null };
+
+/**
+ * A subcontractor's voucher (piece 2c-1): its `vat` follows his tax invoice once its number is written;
+ * it counts only with his invoice, dated on or after the company's VAT registration (the same rule as the
+ * database's `private.sub_voucher_vat_quarter`). `invoice_set_at` = when his invoice was last written.
+ */
+export type VatVoucher = {
+  id: string;
+  number: string;
+  contract_id: string | null;
+  sub: { number: string; name: string };
+  invoice_number: string | null;
+  invoice_date: string | null;
+  paid_on: string;
+  invoice_set_at: string | null;
+  vat: number;
+  invoice_review: boolean;
+};
+
+/** his invoice's date, else the voucher's day */
+export const voucherTaxDay = (v: Pick<VatVoucher, "invoice_date" | "paid_on">) => v.invoice_date ?? v.paid_on;
+
+type VoucherKind = "claimable" | "noInvoice" | "beforeReg" | null;
+function voucherKind(v: VatVoucher, vatSince: string | null): VoucherKind {
+  if (!(Number(v.vat) > 0)) return null;
+  const day = voucherTaxDay(v);
+  if (!vatSince || day < vatSince) return "beforeReg";
+  return v.invoice_number ? "claimable" : "noInvoice";
+}
+
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const riyadhDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(iso));
@@ -50,7 +80,17 @@ function coveredBy(p: VatPurchase, closed: Map<string, VatPeriod>): VatPeriod | 
 /** the share of a closed quarter's recovered tax that falls on one purchase (never more than its tax) */
 const shareOf = (p: VatPurchase, q: VatPeriod) => Number(p.vat) * Math.min(1, q.expected > 0 ? Number(q.recovered) / Number(q.expected) : 0);
 
-export type VatSummaryPeriod = { period: string; amount: number; closed: VatPeriod | null; late: number; canClose: boolean };
+export type VatSummaryPeriod = {
+  period: string;
+  amount: number;
+  /** of which subcontractors' vouchers (a closed quarter: as saved then) */
+  subs: number;
+  /** vouchers counted there whose invoice needs a review («راجع فاتورته») */
+  review: number;
+  closed: VatPeriod | null;
+  late: number;
+  canClose: boolean;
+};
 export type VatSummary = {
   /** expected back and not yet recovered */
   open: number;
@@ -58,18 +98,24 @@ export type VatSummary = {
   recovered: number;
   /** tax on invoices without the supplier's VAT number (not claimable) */
   noNumber: number;
+  /** subcontractors' vouchers carrying VAT without his tax invoice (never counted until it comes) */
+  noInvoice: { amount: number; count: number; subs: { number: string; name: string }[] };
+  /** subcontractors' VAT on invoices before the company's VAT registration (not counted) */
+  beforeReg: number;
   /** newest first; a closed quarter's amount = what was expected when it was closed */
   periods: VatSummaryPeriod[];
   /** per project ("" = general stock) */
   projects: Map<string, { open: number; recovered: number }>;
 };
 
-export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], today: string): VatSummary {
+export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], today: string, vouchers: VatVoucher[] = [], vatSince: string | null = null): VatSummary {
   const closed = new Map(periods.map((q) => [q.period, q]));
-  const byPeriod = new Map<string, { amount: number; late: number }>();
+  const byPeriod = new Map<string, { amount: number; subs: number; late: number; review: number }>();
   const projects = new Map<string, { open: number; recovered: number }>();
   let open = 0;
   let noNumber = 0;
+  const row = (q: string) => byPeriod.get(q) ?? { amount: 0, subs: 0, late: 0, review: 0 };
+  const project = (k: string) => projects.get(k) ?? { open: 0, recovered: 0 };
   for (const p of purchases) {
     if (!(Number(p.vat) > 0)) continue;
     const covered = coveredBy(p, closed);
@@ -78,42 +124,95 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
       continue;
     }
     const key = p.contract_id ?? "";
-    const pr = projects.get(key) ?? { open: 0, recovered: 0 };
+    const pr = project(key);
     const q = vatQuarter(taxDay(p));
-    const row = byPeriod.get(q) ?? { amount: 0, late: 0 };
+    const r = row(q);
     if (covered) {
       pr.recovered += shareOf(p, covered);
     } else {
       pr.open += Number(p.vat);
       open += Number(p.vat);
-      if (closed.has(q)) row.late += Number(p.vat);
-      else row.amount += Number(p.vat);
+      if (closed.has(q)) r.late += Number(p.vat);
+      else r.amount += Number(p.vat);
     }
     projects.set(key, pr);
-    byPeriod.set(q, row);
+    byPeriod.set(q, r);
   }
-  for (const q of periods) if (!byPeriod.has(q.period)) byPeriod.set(q.period, { amount: 0, late: 0 });
+  const noInvoice = { amount: 0, count: 0, subs: [] as { number: string; name: string }[] };
+  let beforeReg = 0;
+  for (const v of vouchers) {
+    const kind = voucherKind(v, vatSince);
+    if (!kind) continue;
+    const vat = Number(v.vat);
+    if (kind === "beforeReg") {
+      beforeReg += vat;
+      continue;
+    }
+    if (kind === "noInvoice") {
+      noInvoice.amount += vat;
+      noInvoice.count += 1;
+      if (!noInvoice.subs.some((s) => s.number === v.sub.number)) noInvoice.subs.push(v.sub);
+      continue;
+    }
+    const q = vatQuarter(voucherTaxDay(v));
+    const c = closed.get(q);
+    const covered = c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime() ? c : null;
+    const key = v.contract_id ?? "";
+    const pr = project(key);
+    const r = row(q);
+    if (v.invoice_review) r.review += 1;
+    if (covered) {
+      pr.recovered += vat * Math.min(1, covered.expected > 0 ? Number(covered.recovered) / Number(covered.expected) : 0);
+    } else {
+      pr.open += vat;
+      open += vat;
+      if (c) r.late += vat;
+      else {
+        r.amount += vat;
+        r.subs += vat;
+      }
+    }
+    projects.set(key, pr);
+    byPeriod.set(q, r);
+  }
+  for (const q of periods) if (!byPeriod.has(q.period)) byPeriod.set(q.period, { amount: 0, subs: 0, late: 0, review: 0 });
   const list = [...byPeriod.entries()]
-    .map(([period, v]) => {
+    .map(([period, x]) => {
       const c = closed.get(period) ?? null;
-      return { period, amount: r2(c ? Number(c.expected) : v.amount), closed: c, late: r2(v.late), canClose: !c && quarterEnd(period) <= today && v.amount > 0 };
+      return {
+        period,
+        amount: r2(c ? Number(c.expected) : x.amount),
+        subs: r2(c ? Number(c.expected_subs ?? 0) : x.subs),
+        review: x.review,
+        closed: c,
+        late: r2(x.late),
+        canClose: !c && quarterEnd(period) <= today && x.amount > 0,
+      };
     })
     .sort((a, b) => (a.period < b.period ? 1 : -1));
-  for (const v of projects.values()) {
-    v.open = r2(v.open);
-    v.recovered = r2(v.recovered);
+  for (const x of projects.values()) {
+    x.open = r2(x.open);
+    x.recovered = r2(x.recovered);
   }
-  return { open: r2(open), recovered: r2(periods.reduce((s, q) => s + Number(q.recovered), 0)), noNumber: r2(noNumber), periods: list, projects };
+  return {
+    open: r2(open),
+    recovered: r2(periods.reduce((s, q) => s + Number(q.recovered), 0)),
+    noNumber: r2(noNumber),
+    noInvoice: { ...noInvoice, amount: r2(noInvoice.amount) },
+    beforeReg: r2(beforeReg),
+    periods: list,
+    projects,
+  };
 }
 
 /** the CSV for the accountant (UTF-8 with BOM; text cells quoted, formulas neutralised) */
 export function inputVatCsv(
-  rows: { quarter: string; number: string; day: string; supplier: string; supplierVat: string; invoice: string; subtotal: number; vat: number; project: string; state: string }[],
+  rows: { quarter: string; kind: string; number: string; day: string; supplier: string; supplierVat: string; invoice: string; subtotal: number; vat: number; project: string; state: string }[],
   head: string[],
 ): string {
   const esc = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
   const lines = [head.map(esc).join(",")];
-  for (const r of rows) lines.push([esc(r.quarter), esc(r.number), esc(r.day), esc(r.supplier), esc(r.supplierVat), esc(r.invoice), r.subtotal.toFixed(2), r.vat.toFixed(2), esc(r.project), esc(r.state)].join(","));
+  for (const r of rows) lines.push([esc(r.quarter), esc(r.kind), esc(r.number), esc(r.day), esc(r.supplier), esc(r.supplierVat), esc(r.invoice), r.subtotal.toFixed(2), r.vat.toFixed(2), esc(r.project), esc(r.state)].join(","));
   return "﻿" + lines.join("\r\n") + "\r\n";
 }
 
@@ -132,4 +231,12 @@ export function inputVatError(message: string | null | undefined): "vatQuarterOp
 export function purchaseVatState(p: VatPurchase, periods: VatPeriod[]): "open" | "closed" | "noNumber" {
   if (!claimable(p)) return "noNumber";
   return coveredBy(p, new Map(periods.map((q) => [q.period, q]))) ? "closed" : "open";
+}
+
+/** one voucher's state for the accountant's file */
+export function voucherVatState(v: VatVoucher, periods: VatPeriod[], vatSince: string | null): "open" | "closed" | "noInvoice" | "beforeReg" {
+  const kind = voucherKind(v, vatSince) ?? (v.invoice_number ? "claimable" : "noInvoice");
+  if (kind !== "claimable") return kind;
+  const c = periods.find((q) => q.period === vatQuarter(voucherTaxDay(v)));
+  return c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime() ? "closed" : "open";
 }

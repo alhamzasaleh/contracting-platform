@@ -49,6 +49,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (m.includes("vat basis locked")) return { ok: false, error: "subVatLocked" };
   if (m.includes("vat date has vouchers")) return { ok: false, error: "subVatSinceVouchers" };
   if (m.includes("vat change in qoyod")) return { ok: false, error: "subVatInQoyod" };
+  // a voucher a closed VAT quarter covers (piece 2c-1): reopen the quarter first
+  if (m.includes("voucher in a closed quarter")) return { ok: false, error: "subPayClosedQuarter" };
   if (m === "future date") return { ok: false, error: "futureDate" };
   const subPay = subPayError(m);
   if (subPay) return { ok: false, error: subPay };

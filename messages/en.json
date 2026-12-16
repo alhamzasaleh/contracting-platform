@@ -449,7 +449,10 @@
       "client_key": "Entry key",
       "cancelled_at": "Cancelled at",
       "cancelled_by": "Cancelled by",
-      "reason": "Reason"
+      "reason": "Reason",
+      "expected_purchases": "Expected from purchases",
+      "expected_subs": "Expected from subcontractors",
+      "invoice_set_at": "His invoice written at"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -1124,7 +1127,8 @@
     "subInvoiceVat": "More VAT than this voucher can carry",
     "subInvoiceDate": "His invoice can't be dated after today",
     "subInvoiceVatMax": "More than the most VAT this voucher's amount can carry ({max})",
-    "subInvoiceVatNone": "It can carry no VAT: enter his VAT number and registration date from his certificate first"
+    "subInvoiceVatNone": "It can carry no VAT: enter his VAT number and registration date from his certificate first",
+    "subPayClosedQuarter": "This voucher is in a closed VAT quarter («Purchase VAT»): reopen the quarter first."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3594,9 +3598,9 @@
     "csvQuarter": "Quarter",
     "csvNumber": "Purchase",
     "csvDay": "Date",
-    "csvSupplier": "Supplier",
-    "csvSupplierVat": "Supplier VAT number",
-    "csvInvoice": "Supplier invoice",
+    "csvSupplier": "Supplier / subcontractor",
+    "csvSupplierVat": "VAT number",
+    "csvInvoice": "His invoice number",
     "csvSubtotal": "Before VAT",
     "csvVat": "VAT",
     "csvProject": "Project",
@@ -3604,13 +3608,22 @@
     "csvOpen": "Expected",
     "csvClosed": "Recovered",
     "csvNoNumber": "No supplier VAT number",
-    "vatScope": "Covers the VAT on recorded purchase invoices only (not petty cash or subcontractors).",
+    "vatScope": "Covers the VAT on recorded purchase invoices and on subcontractors' vouchers carrying his tax invoice number (not petty cash).",
     "vatAmountInvalid": "Enter the amount recovered (0 if nothing came back).",
     "vatZeroConfirm": "The amount is 0: the quarter closes with nothing recovered. Press again to confirm.",
     "move_vat_refund": "Purchase VAT recovered",
     "waitsForPayment": "Can be recorded after payment {n}",
     "manualLineIs": "“{name}” at {price} instead of {computed}, margin {n}% (minimum {min}%)",
-    "ap_quote_margin_line": "A line priced under the minimum"
+    "ap_quote_margin_line": "A line priced under the minimum",
+    "vatSubsPart": "of which subcontractors {amount}",
+    "vatReviewLine": "{count, plural, one {# voucher's invoice needs a review} other {# vouchers' invoices need a review}}",
+    "vatNoInvoice": "{amount} VAT on {count, plural, one {# subcontractor voucher} other {# subcontractor vouchers}} without his tax invoice, not counted until his invoice number arrives:",
+    "vatBeforeReg": "{amount} VAT on subcontractors' invoices before your VAT registration, not counted above.",
+    "csvKind": "Type",
+    "csvKindPurchase": "Supplier invoice",
+    "csvKindVoucher": "Subcontractor voucher",
+    "csvNoInvoice": "Without his invoice",
+    "csvBeforeReg": "Before VAT registration"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",

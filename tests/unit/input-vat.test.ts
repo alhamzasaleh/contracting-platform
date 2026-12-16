@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inputVatSummary, taxDay, vatQuarter, type VatPeriod, type VatPurchase } from "@/lib/finance/input-vat";
+import { inputVatSummary, taxDay, vatQuarter, voucherVatState, type VatPeriod, type VatPurchase, type VatVoucher } from "@/lib/finance/input-vat";
 
 /**
  * Purchase VAT («ضريبة المشتريات», owner, Dec 2026): what each project is expected to get back, the
@@ -77,9 +77,73 @@ describe("project cost", () => {
 describe("the accountant's file", () => {
   it("UTF-8 with BOM, quoted text, formulas neutralised", async () => {
     const { inputVatCsv } = await import("@/lib/finance/input-vat");
-    const csv = inputVatCsv([{ quarter: "الربع 3 — 2026", number: "PO-2026-001", day: "2026-08-02", supplier: "=HYPERLINK(1)", supplierVat: "300000000000003", invoice: "INV1", subtotal: 1000, vat: 150, project: "C-2026-001", state: "متوقعة" }], ["الربع", "رقم"]);
+    const csv = inputVatCsv([{ quarter: "الربع 3 — 2026", kind: "سند مقاول", number: "PO-2026-001", day: "2026-08-02", supplier: "=HYPERLINK(1)", supplierVat: "300000000000003", invoice: "INV1", subtotal: 1000, vat: 150, project: "C-2026-001", state: "متوقعة" }], ["الربع", "رقم"]);
     expect(csv.startsWith("﻿")).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(1)"`);
     expect(csv).toContain("1000.00,150.00");
+    expect(csv).toContain(`"الربع 3 — 2026","سند مقاول","PO-2026-001"`);
+  });
+});
+
+/**
+ * Piece 2c-1: a subcontractor's voucher counts with his tax invoice (its `vat` follows his invoice), in the
+ * quarter of his invoice's date, from the company's VAT registration; without his invoice it is said
+ * apart, never counted (Abdulaziz's sheet, Dec 2026).
+ */
+const v = (o: Partial<VatVoucher>): VatVoucher => ({
+  id: o.id ?? "v", number: o.number ?? "SP-2026-010", contract_id: "contract_id" in o ? (o.contract_id ?? null) : "c1",
+  sub: o.sub ?? { number: "SC-2026-002", name: "مؤسسة الإتقان للجبس" },
+  invoice_number: o.invoice_number === undefined ? "INV-778" : o.invoice_number, invoice_date: o.invoice_date === undefined ? "2026-11-20" : o.invoice_date,
+  paid_on: o.paid_on ?? "2026-11-20", invoice_set_at: o.invoice_set_at === undefined ? "2026-11-20T09:00:00Z" : o.invoice_set_at,
+  vat: o.vat ?? 900, invoice_review: o.invoice_review ?? false,
+});
+
+describe("subcontractors' vouchers (2c-1)", () => {
+  const since = "2026-09-01";
+  it("a voucher with his invoice joins the supplier's tax: the quarter expects 4,350, of which 900 subcontractors", () => {
+    const s = inputVatSummary([p({ vat: 3450, invoice_date: "2026-11-05" })], [], "2026-12-16", [v({})], since);
+    expect(s.open).toBe(4350);
+    expect(s.periods).toMatchObject([{ period: "2026-10-01", amount: 4350, subs: 900 }]);
+    expect(s.projects.get("c1")).toEqual({ open: 4350, recovered: 0 });
+  });
+  it("without his invoice: said apart with its subcontractor, never counted", () => {
+    const s = inputVatSummary([], [], "2026-12-16", [v({}), v({ id: "b", number: "SP-2026-011", invoice_number: null, invoice_date: null, invoice_set_at: null, vat: 450, paid_on: "2026-12-10" })], since);
+    expect(s.open).toBe(900);
+    expect(s.noInvoice).toEqual({ amount: 450, count: 1, subs: [{ number: "SC-2026-002", name: "مؤسسة الإتقان للجبس" }] });
+  });
+  it("his invoice's date decides the quarter, not the voucher's", () => {
+    const s = inputVatSummary([], [], "2027-01-10", [v({ paid_on: "2026-12-28", invoice_date: "2027-01-05", vat: 300 })], since);
+    expect(s.periods.map((x) => [x.period, x.amount])).toEqual([["2027-01-01", 300]]);
+  });
+  it("before the company's registration (or not registered at all): said apart, never counted", () => {
+    const s = inputVatSummary([], [], "2026-12-16", [v({ invoice_date: "2026-08-20", vat: 300 }), v({ id: "b", invoice_number: null, invoice_date: null, paid_on: "2026-08-25", vat: 150 })], since);
+    expect(s.open).toBe(0);
+    expect(s.beforeReg).toBe(450);
+    expect(s.noInvoice.amount).toBe(0);
+    const none = inputVatSummary([], [], "2026-12-16", [v({})], null);
+    expect([none.open, none.beforeReg]).toEqual([0, 900]);
+  });
+  it("a voucher with VAT 0 shows nowhere", () => {
+    const s = inputVatSummary([], [], "2026-12-16", [v({ vat: 0 }), v({ id: "b", invoice_number: null, vat: 0 })], since);
+    expect([s.open, s.noInvoice.count, s.beforeReg, s.periods.length]).toEqual([0, 0, 0, 0]);
+  });
+  it("«راجع فاتورته» is counted as his invoice and said under its quarter", () => {
+    const s = inputVatSummary([], [], "2026-12-16", [v({ invoice_review: true })], since);
+    expect(s.periods[0]).toMatchObject({ amount: 900, review: 1 });
+  });
+  it("a closed quarter keeps its saved parts; a voucher whose invoice was written after the closing is late", () => {
+    const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 4350, expected_subs: 900, recovered: 4350, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
+    const s = inputVatSummary([p({ vat: 3450, invoice_date: "2026-11-05", recorded_at: "2026-11-05T09:00:00Z" })], [q], "2027-01-25",
+      [v({}), v({ id: "b", vat: 150, invoice_date: "2026-12-15", invoice_set_at: "2027-01-22T09:00:00Z" })], since);
+    expect(s.periods[0]).toMatchObject({ amount: 4350, subs: 900, late: 150 });
+    expect(s.open).toBe(150);
+    expect(s.projects.get("c1")).toEqual({ open: 150, recovered: 4350 });
+  });
+  it("the voucher's state for the accountant's file", () => {
+    const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 900, recovered: 900, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
+    expect(voucherVatState(v({}), [q], since)).toBe("closed");
+    expect(voucherVatState(v({}), [], since)).toBe("open");
+    expect(voucherVatState(v({ invoice_number: null }), [], since)).toBe("noInvoice");
+    expect(voucherVatState(v({ invoice_date: "2026-08-01" }), [], since)).toBe("beforeReg");
   });
 });

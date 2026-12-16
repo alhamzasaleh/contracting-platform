@@ -748,6 +748,9 @@ export type InputVatPeriodRow = {
   organization_id: string;
   period: string;
   expected: number;
+  /** its parts when closed (piece 2c: purchases / subcontractors' vouchers) */
+  expected_purchases: number;
+  expected_subs: number;
   recovered: number;
   recovered_on: string;
   note: string | null;
@@ -871,7 +874,7 @@ export type SubAgreementRow = OrgRow & Upd & {
 };
 /** amount = the total his balance counts; base = the price side; net + vat its split (database only) */
 export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; base?: number; net?: number; vat?: number; note: string | null; auto: boolean };
-export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null; /** the bank's transfer proof (transfer-proofs bucket), owner Dec 2026 */ proof_path?: string | null; proof_type?: "image/jpeg" | "image/png" | "application/pdf" | null; /** the payment dialog's own key: one dialog = one payment (Dec 2026) */ client_key?: string | null; /** his account on that project when paid (database only, Dec 2026) */ earned_then?: number | null; paid_before?: number | null; /** his VAT in it and the part that carries it (database only, piece 2b) */ taxable?: number; vat?: number; /** his tax invoice number (optional) and its own date */ invoice_number?: string | null; invoice_date?: string | null; /** the work to its day carries VAT (database only) */ earned_vat?: boolean; /** the VAT on his invoice (option «أ») and its review flag (database) */ invoice_vat?: number | null; invoice_vat_estimate?: number | null; invoice_review?: boolean; invoice_vat_now?: number | null };
+export type SubPaymentRow = OrgRow & { /** SP- voucher number (database only) */ number: string; agreement_id: string; paid_on: string; amount: number; method: "transfer" | "cash" | "cheque"; reference: string | null; note: string | null; /** the bank's transfer proof (transfer-proofs bucket), owner Dec 2026 */ proof_path?: string | null; proof_type?: "image/jpeg" | "image/png" | "application/pdf" | null; /** the payment dialog's own key: one dialog = one payment (Dec 2026) */ client_key?: string | null; /** his account on that project when paid (database only, Dec 2026) */ earned_then?: number | null; paid_before?: number | null; /** his VAT in it and the part that carries it (database only, piece 2b) */ taxable?: number; vat?: number; /** his tax invoice number (optional) and its own date */ invoice_number?: string | null; invoice_date?: string | null; /** the work to its day carries VAT (database only) */ earned_vat?: boolean; /** the VAT on his invoice (option «أ») and its review flag (database) */ invoice_vat?: number | null; invoice_vat_estimate?: number | null; invoice_review?: boolean; invoice_vat_now?: number | null; /** when his invoice was last written (database only, piece 2c) */ invoice_set_at?: string | null };
 /** a voucher the owner cancelled (database only, Dec 2026): kept with its number and reason, counted nowhere */
 export type SubPaymentVoidRow = SubPaymentRow & { cancelled_at: string; cancelled_by: string | null; reason: string };
 export type PettyAccountRow = OrgRow & Upd & { holder_id: string; name: string; is_active: boolean };
@@ -1207,6 +1210,10 @@ export type Database = {
       close_input_vat_period: { Args: { p_org: string; p_period: string; p_recovered: number; p_on: string; p_note: string | null }; Returns: string };
       reopen_input_vat_period: { Args: { p_id: string }; Returns: undefined };
       project_vat_recovered: { Args: { p_org: string }; Returns: { contract_id: string; amount: number }[] };
+      input_vat_vouchers: {
+        Args: { p_org: string };
+        Returns: { id: string; number: string; contract_id: string | null; sub_number: string; sub_name: string; sub_vat: string | null; invoice_number: string | null; invoice_date: string | null; paid_on: string; invoice_set_at: string | null; taxable: number; vat: number; invoice_review: boolean }[];
+      };
       run_transfer_reminders: { Args: Record<string, never>; Returns: number };
       run_client_reminders: { Args: Record<string, never>; Returns: number };
       wa_inbound: {

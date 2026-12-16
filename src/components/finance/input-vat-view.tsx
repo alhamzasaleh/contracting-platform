@@ -33,7 +33,7 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
   const [closing, setClosing] = React.useState<VatSummaryPeriod | null>(null);
   const [reopening, setReopening] = React.useState<VatSummaryPeriod | null>(null);
   const quarter = (period: string) => t("vatQuarter", { q: Math.floor((Number(period.slice(5, 7)) - 1) / 3) + 1, y: period.slice(0, 4) });
-  if (!data.periods.length && !data.noNumber) return <EmptyState icon={<Receipt />} title={t("vatEmptyTitle")} description={t("vatEmptyBody")} />;
+  if (!data.periods.length && !data.noNumber && !data.noInvoice.count && !data.beforeReg) return <EmptyState icon={<Receipt />} title={t("vatEmptyTitle")} description={t("vatEmptyBody")} />;
   return (
     <div className="grid min-w-0 gap-5 [&>*]:min-w-0" data-testid="input-vat">
       <section className="grid gap-3 min-[360px]:grid-cols-2">
@@ -48,6 +48,28 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
       </section>
       <p className="text-[12px] text-muted-foreground">{t("vatScope")}</p>
       {data.noNumber > 0 && <p className="rounded-xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="vat-no-number">{t("vatNoNumber", { amount: fmt.money(data.noNumber) })}</p>}
+      {data.noInvoice.count > 0 && (
+        <div className="rounded-xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="vat-no-invoice">
+          <p>{t("vatNoInvoice", { amount: fmt.money(data.noInvoice.amount), count: data.noInvoice.count })}</p>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            {data.noInvoice.subs.map((x) => (
+              <li key={x.number}>
+                {x.href ? (
+                  <Link href={`${base}${x.href}`} className="font-semibold text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                    {x.name}
+                  </Link>
+                ) : (
+                  <span className="font-semibold">{x.name}</span>
+                )}{" "}
+                <span className="text-muted-foreground">
+                  <DocNo>{x.number}</DocNo>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {data.beforeReg > 0 && <p className="rounded-xl border border-border bg-surface px-4 py-2 text-[13px] text-muted-foreground" data-testid="vat-before-reg">{t("vatBeforeReg", { amount: fmt.money(data.beforeReg) })}</p>}
 
       <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -69,6 +91,8 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
                 {p.closed ? (
                   <span className="ms-2 text-[13px] text-muted-foreground">{t("vatClosedLine", { amount: fmt.money(p.closed.recovered), date: fmt.date(p.closed.recovered_on) })}</span>
                 ) : null}
+                {p.subs > 0 && <span className="block text-[12px] text-muted-foreground" data-testid="vat-subs-part">{t("vatSubsPart", { amount: fmt.money(p.subs) })}</span>}
+                {p.review > 0 && <span className="block text-[12px] text-warning-foreground" data-testid="vat-review">{t("vatReviewLine", { count: p.review })}</span>}
                 {p.late > 0 && <span className="block text-[12px] text-muted-foreground">{t("vatLate", { amount: fmt.money(p.late) })}</span>}
               </span>
               <span className="flex flex-wrap items-center gap-2">

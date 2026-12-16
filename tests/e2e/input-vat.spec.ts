@@ -44,3 +44,16 @@ test("the purchase form warns when the invoice has VAT but no supplier VAT numbe
   await page.getByLabel("الرقم الضريبي للمورد").fill("300000000000003");
   await expect(page.getByTestId("supplier-vat-needed")).toHaveCount(0);
 });
+
+test("subcontractors' vouchers in the purchase VAT tab: his share of a quarter, one to review, one without his invoice (2c-1)", async ({ page }) => {
+  await page.goto("/dev/preview/reports/vat");
+  const tab = page.getByTestId("input-vat");
+  await expect(tab).toContainText("سندات مقاولي الباطن اللي عليها رقم فاتورته الضريبية");
+  const q4 = tab.getByTestId("vat-period").filter({ hasText: "الربع 4، 2026" });
+  await expect(q4.getByTestId("vat-subs-part")).toHaveText(/منها مقاولو الباطن\s+\u200f?900\.00/);
+  await expect(q4.getByTestId("vat-review")).toContainText("سند واحد فاتورته تحتاج مراجعة");
+  const none = tab.getByTestId("vat-no-invoice");
+  await expect(none).toContainText("بدون فاتورته الضريبية");
+  await expect(none.getByRole("link", { name: "ورشة الألوان" })).toHaveAttribute("href", /\/projects\/subcontractors\/SC-2026-002$/);
+  await expect(tab.getByTestId("vat-before-reg")).toHaveCount(0);
+});

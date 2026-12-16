@@ -2,7 +2,7 @@ import "server-only";
 import { projectLabel } from "@/lib/project-label";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { projectHref } from "@/lib/finance";
-import { inputVatSummary, type VatPeriod, type VatSummaryPeriod } from "@/lib/finance/input-vat";
+import { inputVatSummary, type VatPeriod, type VatSummary, type VatSummaryPeriod, type VatVoucher } from "@/lib/finance/input-vat";
 import { createClient } from "@/lib/supabase/server";
 
 export type InputVatProject = { key: string; number: string | null; client: string | null; href: string | null; open: number; recovered: number };
@@ -10,6 +10,10 @@ export type InputVatData = {
   open: number;
   recovered: number;
   noNumber: number;
+  /** subcontractors' vouchers without his tax invoice; `href` to his page when the viewer may open it */
+  noInvoice: Omit<VatSummary["noInvoice"], "subs"> & { subs: { number: string; name: string; href: string | null }[] };
+  /** subcontractors' VAT on invoices before the company's VAT registration */
+  beforeReg: number;
   periods: VatSummaryPeriod[];
   projects: InputVatProject[];
   canManage: boolean;
@@ -24,17 +28,21 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
   if (!can(session, "finance.view") || !can(session, "purchases.view")) return null;
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const [{ data: purchases, error }, { data: periods, error: pErr }, { data: me }] = await Promise.all([
+  const [{ data: purchases, error }, { data: periods, error: pErr }, { data: me }, vouchers, vatSince] = await Promise.all([
     supabase.from("purchases").select("id, number, contract_id, supplier_vat, invoice_date, recorded_at, vat, vat_in_cost").eq("organization_id", orgId).eq("status", "recorded").gt("vat", 0).limit(20000),
-    supabase.from("input_vat_periods").select("id, period, expected, recovered, recovered_on, closed_at, note").eq("organization_id", orgId),
+    supabase.from("input_vat_periods").select("id, period, expected, expected_subs, recovered, recovered_on, closed_at, note").eq("organization_id", orgId),
     // closing covers every project (the database refuses a member limited to some): offered only then
     supabase.from("memberships").select("role, project_scope").eq("organization_id", orgId).eq("user_id", session.userId).maybeSingle(),
+    loadVatVouchers(supabase, orgId),
+    loadVatSince(supabase, orgId),
   ]);
   if (error) throw error;
   if (pErr) throw pErr;
   const rows = (purchases ?? []).filter((p) => p.recorded_at).map((p) => ({ ...p, recorded_at: p.recorded_at!, vat: Number(p.vat), vat_in_cost: p.vat_in_cost ?? null }));
-  const closed: VatPeriod[] = (periods ?? []).map((q) => ({ ...q, expected: Number(q.expected), recovered: Number(q.recovered) }));
-  const s = inputVatSummary(rows, closed, today);
+  const closed: VatPeriod[] = (periods ?? []).map((q) => ({ ...q, expected: Number(q.expected), expected_subs: Number(q.expected_subs ?? 0), recovered: Number(q.recovered) }));
+  const s = inputVatSummary(rows, closed, today, vouchers, vatSince);
+  // his page: purchases.view (the tab's guard) + costs.view
+  const subLink = can(session, "costs.view");
   const ids = [...s.projects.keys()].filter(Boolean);
   const { data: contracts } = ids.length ? await supabase.from("contracts").select("id, number, title, clients(name)").in("id", ids) : { data: [] };
   const byId = new Map((contracts ?? []).map((c) => [c.id, c]));
@@ -48,5 +56,27 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
     })
     .filter((p) => p.open > 0 || p.recovered > 0)
     .sort((a, b) => (a.key === "" ? 1 : b.key === "" ? -1 : b.open + b.recovered - (a.open + a.recovered)));
-  return { open: s.open, recovered: s.recovered, noNumber: s.noNumber, periods: s.periods, projects, canManage: can(session, "finance.manage") && (me?.role === "owner" || me?.project_scope === "all"), today };
+  const noInvoice = { ...s.noInvoice, subs: s.noInvoice.subs.map((x) => ({ ...x, href: subLink ? `/projects/subcontractors/${encodeURIComponent(x.number)}` : null })) };
+  return { open: s.open, recovered: s.recovered, noNumber: s.noNumber, noInvoice, beforeReg: s.beforeReg, periods: s.periods, projects, canManage: can(session, "finance.manage") && (me?.role === "owner" || me?.project_scope === "all"), today };
+}
+
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+/** subcontractors' vouchers carrying VAT (piece 2c-1), through the database (agreements' RLS asks costs.view) */
+export async function loadVatVouchers(supabase: Client, orgId: string): Promise<(VatVoucher & { sub_vat: string | null; taxable: number })[]> {
+  const { data, error } = await supabase.rpc("input_vat_vouchers", { p_org: orgId });
+  if (error) throw error;
+  return (data ?? []).map((v) => ({
+    id: v.id, number: v.number, contract_id: v.contract_id, sub: { number: v.sub_number, name: v.sub_name }, sub_vat: v.sub_vat,
+    invoice_number: v.invoice_number, invoice_date: v.invoice_date, paid_on: v.paid_on, invoice_set_at: v.invoice_set_at,
+    taxable: Number(v.taxable), vat: Number(v.vat), invoice_review: v.invoice_review,
+  }));
+}
+
+/** the company's VAT registration day (Riyadh), null while it has no VAT number */
+export async function loadVatSince(supabase: Client, orgId: string): Promise<string | null> {
+  const { data, error } = await supabase.from("organizations").select("vat_since").eq("id", orgId).maybeSingle();
+  if (error) throw error;
+  const at = (data as { vat_since?: string | null } | null)?.vat_since;
+  return at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(at)) : null;
 }
