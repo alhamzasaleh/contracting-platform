@@ -186,7 +186,7 @@ async function marketerVendorId(ctx: Ctx, marketerId: string): Promise<number> {
  * expense; VAT-inclusive when both sides are VAT-registered) or a petty-cash expense (expense
  * account; petty-cash entries record no VAT, so none is claimed).
  */
-type BillSource = { reference: string; contactId: number; issueDate: string; expenseAccountId: number; description: string; subtotal: number; vat: number; total: number; /** a subcontractor voucher's part without VAT */ exempt?: number };
+type BillSource = { reference: string; contactId: number; issueDate: string; expenseAccountId: number; description: string; subtotal: number; vat: number; total: number; /** a subcontractor voucher's part without VAT */ exempt?: number; /** with his invoice's VAT: the taxed part as these lines */ lines?: number[] };
 
 /** The company's VAT % — 0 without a VAT number (§3.3). */
 async function companyVatPercent(ctx: Ctx): Promise<number> {
@@ -200,7 +200,7 @@ async function companyVatPercent(ctx: Ctx): Promise<number> {
 async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
   const { admin, s } = ctx;
   if (job.entity_type === "subcontractor_payment") {
-    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, taxable, reference, note, invoice_number, invoice_date").eq("id", job.entity_id).single();
+    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, taxable, vat, reference, note, invoice_number, invoice_date").eq("id", job.entity_id).single();
     const pay = need(p, "subcontractor_payment");
     const { data: g } = await admin.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope").eq("id", pay.agreement_id).single();
     const agr = need(g, "agreement");
@@ -211,7 +211,7 @@ async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
     // his VAT as on his invoice (piece 2b): the taxed part + the rest without VAT. Without his invoice the
     // queue holds it until the wait is over (qoyod_claim_jobs), then it goes with no VAT — input VAT is
     // deducted only on his tax invoice (Abdulaziz)
-    const amounts = subcontractorBill(Number(pay.amount), pay.invoice_number ? Number(pay.taxable ?? 0) : 0, await companyVatPercent(ctx));
+    const amounts = subcontractorBill(Number(pay.amount), pay.invoice_number ? Number(pay.taxable ?? 0) : 0, await companyVatPercent(ctx), pay.invoice_number ? Number(pay.vat ?? 0) : null);
     return {
       reference: subcontractorBillRef(pay.id), contactId, issueDate: subBillDate(pay), expenseAccountId,
       // the voucher number first (SP-…) so it is found in Qoyod; the reference stays the earlier one (no duplicates for jobs already sent)

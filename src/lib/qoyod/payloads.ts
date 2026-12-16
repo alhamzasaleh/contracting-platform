@@ -196,6 +196,8 @@ export function simpleBillBody(b: {
   description: string; subtotal: number; vat: number; total: number;
   /** a subcontractor's voucher: the part without VAT, its own line (piece 2b) */
   exempt?: number;
+  /** a subcontractor's voucher with his invoice's VAT: the taxed part as these lines (2d round 5) */
+  lines?: number[];
 }) {
   // with VAT on the supplier invoice: net amount + 15 %; without: the whole amount, no VAT
   const withVat = b.vat > 0;
@@ -208,7 +210,9 @@ export function simpleBillBody(b: {
       reference: b.reference,
       inventory_id: b.inventoryId,
       simple_bill_items_attributes: [
-        { expense_category_id: b.expenseAccountId, description: b.description, total_amount: r2(withVat ? b.subtotal : b.total), tax_id: withVat ? TAX.vat15 : TAX.zero },
+        ...(withVat && b.lines?.length
+          ? b.lines.map((n) => ({ expense_category_id: b.expenseAccountId, description: b.description, total_amount: r2(n), tax_id: TAX.vat15 }))
+          : [{ expense_category_id: b.expenseAccountId, description: b.description, total_amount: r2(withVat ? b.subtotal : b.total), tax_id: withVat ? TAX.vat15 : TAX.zero }]),
         ...(exempt > 0 ? [{ expense_category_id: b.expenseAccountId, description: b.description, total_amount: exempt, tax_id: TAX.zero }] : []),
       ],
     },
@@ -220,7 +224,7 @@ export function simpleBillBody(b: {
  * (a subcontractor's voucher) included (Munira: it was dropped, so the bill fell short of the payment).
  */
 export function billJobBody(
-  b: { reference: string; contactId: number; issueDate: string; expenseAccountId: number; description: string; subtotal: number; vat: number; total: number; exempt?: number },
+  b: { reference: string; contactId: number; issueDate: string; expenseAccountId: number; description: string; subtotal: number; vat: number; total: number; exempt?: number; lines?: number[] },
   s: { invoice_status: "Draft" | "Approved"; inventoryId: number },
 ) {
   return simpleBillBody({ ...b, status: s.invoice_status, inventoryId: s.inventoryId });
@@ -382,11 +386,19 @@ export function subPaymentDate(pay: { paid_on: string; invoice_number?: string |
   return bill > pay.paid_on ? bill : pay.paid_on;
 }
 
-export function subcontractorBill(amount: number, taxable: number, companyVatPercent: number) {
+export function subcontractorBill(amount: number, taxable: number, companyVatPercent: number, invoiceVat?: number | null) {
   const total = r2(amount);
   const t = r2(Math.min(taxable, total));
   if (!(companyVatPercent > 0) || !(t > 0)) return { subtotal: total, vat: 0, total, exempt: 0 };
   const rate = companyVatPercent / 100;
+  // his invoice's VAT (Munira, 2d round 5): the taxed part split into a few lines whose own 15 % (half up, as
+  // Qoyod taxes each line) adds up to it — so Qoyod's input VAT is his invoice's and the part without VAT the
+  // voucher's, to the halala (his lines each rounded on their own, or his system's 15 % of the net)
+  const lines = invoiceVat != null && invoiceVat > 0 ? taxedLines(t, r2(invoiceVat), rate) : null;
+  if (lines) {
+    const net = halfUp(lines.reduce((a, n) => a + n, 0));
+    return { subtotal: net, vat: r2(invoiceVat!), total, exempt: halfUp(total - t), lines };
+  }
   // Qoyod taxes the net line itself (half up to the halala): the largest net whose taxed total doesn't
   // pass the taxed part; a halala or two left over goes on the line without VAT, so the total is exact
   const tax = (n: number) => halfUp(n * rate);
@@ -394,6 +406,30 @@ export function subcontractorBill(amount: number, taxable: number, companyVatPer
   while (net > 0 && halfUp(net + tax(net)) > t) net = halfUp(net - 0.01);
   const vat = tax(net);
   return { subtotal: net, vat, total, exempt: halfUp(total - net - vat) };
+}
+
+/**
+ * Nets (in halalas, at most 6 lines) adding up to `taxable − vat` whose own VAT, each rounded half up, adds up
+ * to `vat`; null when none fit (the VAT isn't a rounding of that part — the bill then keeps the one-line rule).
+ */
+function taxedLines(taxable: number, vat: number, rate: number): number[] | null {
+  const N = Math.round(halfUp(taxable - vat) * 100);
+  const V = Math.round(vat * 100);
+  if (!(N > 0) || !(V > 0)) return null;
+  const tax = (c: number) => Math.round(Number((c * rate).toFixed(6)));
+  for (let m = 1; m <= 6; m++) {
+    const base = Math.floor(N / m);
+    // m − 1 equal lines of base + k, the last takes the rest
+    for (let d = 0; d <= 60; d++) {
+      for (const k of d === 0 ? [0] : [d, -d]) {
+        const each = base + k;
+        const last = N - each * (m - 1);
+        if (each <= 0 || last <= 0) continue;
+        if (tax(each) * (m - 1) + tax(last) === V) return [...Array(m - 1).fill(each / 100), last / 100];
+      }
+    }
+  }
+  return null;
 }
 
 /** Half up to the halala, without the float error of 391.305 → 391.30. */

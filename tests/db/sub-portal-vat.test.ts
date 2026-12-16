@@ -183,6 +183,10 @@ describe("his page carries his VAT (2d)", () => {
       (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,568.10,'transfer') returning id", [org, g5])).rows[0].id);
     expect(await read(p2)).toEqual([568.10, 74.10]);
     expect(await read(p1)).toEqual([1565.12, 204.15]);
+    // correcting his invoice later never takes more than the amount holds (Munira, round 5: after 365.23 —
+    // the whole amount's VAT — 389.40 passed, 15 % of the stored part's net against the work's VAT)
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'A-1',365.23,null)", [p1]));
+    await expect(as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'A-1',389.40,null)", [p1]))).rejects.toThrow(/invalid invoice vat/);
   });
 
   it("his invoice may carry the covered work's VAT rounded upward — 15% of the net we told him, or his lines' own VAT (Munira, 2d round 4)", async () => {

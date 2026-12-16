@@ -218,3 +218,21 @@ describe("a subcontractor voucher's bill keeps its part without VAT (Munira, rou
     expect(lines[1]).toMatchObject({ total_amount: 1440, tax_id: TAX.zero });
   });
 });
+
+describe("a subcontractor's bill carries his invoice's VAT to the halala (Munira, 2d round 5)", () => {
+  const halfUp = (x: number) => Math.round(Number((x * 100).toFixed(6))) / 100;
+  // [amount, taxable, his VAT]: lines rounded one by one (111.16, 204.14) and his system's 15% of the net (130.44)
+  for (const [amount, taxable, vat] of [[852.16, 852.16, 111.16], [1000, 1000, 130.44], [1565.12, 1565.12, 204.14], [2800.12, 1565.12, 204.15], [3000, 3000, 391.3]] as const) {
+    it(`${amount} (taxable ${taxable}) with ${vat}: Qoyod's own 15 % on each taxed line gives ${vat}, the total stays ${amount}`, async () => {
+      const { subcontractorBill, simpleBillBody, TAX } = await import("@/lib/qoyod/payloads");
+      const b = subcontractorBill(amount, taxable, 15, vat);
+      const items = simpleBillBody({ contactId: 1, reference: "SUB-X", issueDate: "2026-12-10", status: "Draft", inventoryId: 1, expenseAccountId: 6, description: "x", ...b }).simple_bill.simple_bill_items_attributes;
+      const taxed = items.filter((i) => i.tax_id === TAX.vat15).map((i) => i.total_amount);
+      const zero = items.filter((i) => i.tax_id === TAX.zero).map((i) => i.total_amount);
+      expect(halfUp(taxed.reduce((a, n) => a + halfUp(n * 0.15), 0))).toBe(vat);
+      expect(halfUp(taxed.reduce((a, n) => a + n, 0) + vat + zero.reduce((a, n) => a + n, 0))).toBe(amount);
+      expect(halfUp(zero.reduce((a, n) => a + n, 0))).toBe(halfUp(amount - taxable));
+      expect(b.vat).toBe(vat);
+    });
+  }
+});

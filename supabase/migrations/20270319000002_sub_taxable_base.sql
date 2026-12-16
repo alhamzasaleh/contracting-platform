@@ -80,6 +80,9 @@ begin
     round(round(p_amount * 100 / (100 + v_rate), 2) * v_rate / 100, 2),
     case when coalesce(p_covered, 0) > 0 and p_covered <= p_amount and coalesce(p_covered_vat, 0) > 0
          then greatest(least(p_covered_vat, round(p_covered * v_rate / 100, 2)), round((p_covered - p_covered_vat) * v_rate / 100, 2))
+         -- the covered part unknown (a correction: the stored part may be his earlier invoice's): its lines' VAT
+         -- only, never more than a rounding above what the amount holds (Munira, round 5)
+         when p_covered is null and coalesce(p_covered_vat, 0) > 0 then least(p_covered_vat, v_cap + 0.05)
          else 0 end);
 end;
 $$;
@@ -347,7 +350,7 @@ begin
   -- his invoice's VAT (Saleh, «أ»): as typed, else what the voucher carries now; never more than its amount holds
   v_rate := private.sub_vat_rate(p.organization_id);
   v_vat := case when v is null then null else round(coalesce(p_vat, p.invoice_vat, p.vat), 2) end;
-  if v_vat is not null and (v_vat < 0 or v_vat > private.sub_invoice_vat_max(p.agreement_id, p.paid_on, p.amount, p.taxable, coalesce(p.invoice_vat_now, p.vat))) then
+  if v_vat is not null and (v_vat < 0 or v_vat > private.sub_invoice_vat_max(p.agreement_id, p.paid_on, p.amount, null, coalesce(p.invoice_vat_now, p.vat))) then
     raise exception 'invalid invoice vat' using errcode = '22023';
   end if;
   -- sent to Qoyod without his invoice (past the wait, no VAT there): his invoice can't be added here —
