@@ -33,8 +33,8 @@ describe("his page", () => {
     expect(html).not.toContain("اتفاقية على مشروع");
     expect(html).not.toContain("تسجيل أعمال منفذة");
     expect(html).toContain("كشف الحساب");
-    // still owed for work of 28 Nov, said in the head as on the list
-    expect(html).toMatch(/data-testid="sub-head-late"[^>]*>مستحق له من 17 يوماً/);
+    // still owed for work of Sat 28 Nov: its payday, Thursday 3 Dec, passed (piece 4d)
+    expect(html).toMatch(/data-testid="sub-head-late"[^>]*><span>منها متأخر [^<]*من الخميس 3 ديسمبر/);
     // what he is owed on his closed agreement is paid from the head (Munira)
     expect(next(html)).toContain("تسجيل دفعة");
   });

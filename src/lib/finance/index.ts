@@ -2,6 +2,7 @@
  * Owner finance (Phase 9) — pure helpers: expected payment dates, weekly
  * cash-flow forecast, receivables ageing, profit per project.
  */
+import { nextPayday, subPayState } from "@/lib/subcontractors/payday";
 import { addDays, daysBetween, weekStart, type Day } from "@/lib/schedule";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -242,6 +243,8 @@ export function subDueFlows(
   contracts: ReadonlyMap<string, { start_date: Day; days: number }>,
   today: Day,
   ahead: ReadonlyMap<string, number> = new Map(),
+  /** the subcontractors' weekday (piece 4d): a stage's payment is paid on the first payday after it */
+  payday?: number,
 ): Flow[] {
   const left = new Map([...ahead].map(([k, v]) => [k, Math.max(0, v)]));
   const open = dues
@@ -259,7 +262,26 @@ export function subDueFlows(
     const c = contracts.get(d.contract_id);
     if (!c) continue;
     const date = expectedPaymentDate({ due_event: "stage", expected_date: null, status: "pending", requested_at: null, stageShare: share.get(d.id) ?? 1 }, c, today);
-    out.push({ date, amount: Math.round(d.amount * 100) / 100, label: "subcontractors", kind: "subcontractors" });
+    out.push({ date: payday == null ? date : nextPayday(date, payday), amount: Math.round(d.amount * 100) / 100, label: "subcontractors", kind: "subcontractors" });
   }
   return out;
+}
+
+/**
+ * What each subcontractor is owed, on its payday (piece 4d): `subPayState` per subcontractor over his work
+ * lines and what he was paid; a payday that passed is today (late money is owed now); one paid ahead
+ * never lowers what another is owed. One flow per day.
+ */
+export function subPayFlows(work: readonly { sub: string; day: Day; recorded: Day; amount: number }[], paid: ReadonlyMap<string, number>, payday: number, today: Day): Flow[] {
+  const bySub = new Map<string, { day: Day; recorded: Day; amount: number }[]>();
+  for (const w of work) bySub.set(w.sub, [...(bySub.get(w.sub) ?? []), w]);
+  const byDay = new Map<Day, number>();
+  for (const [sub, lines] of bySub)
+    for (const f of subPayState(lines, paid.get(sub) ?? 0, payday, today).flows) {
+      const d = f.payday < today ? today : f.payday;
+      byDay.set(d, (byDay.get(d) ?? 0) + f.amount);
+    }
+  return [...byDay]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, amount]) => ({ date, amount: Math.round(amount * 100) / 100, label: "subcontractors", kind: "subcontractors" as const }));
 }

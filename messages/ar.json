@@ -452,7 +452,8 @@
       "reason": "السبب",
       "expected_purchases": "المتوقع من المشتريات",
       "expected_subs": "المتوقع من المقاولين",
-      "invoice_set_at": "وقت كتابة فاتورته"
+      "invoice_set_at": "وقت كتابة فاتورته",
+      "sub_payday": "يوم صرف مقاولي الباطن"
     },
     "client_accept": "وافق العميل على العقد",
     "client_accept_quote": "وافق العميل على العرض",
@@ -3322,7 +3323,7 @@
     "view_review": "يحتاج إجراء",
     "view_stopped": "موقوفون",
     "flag_review": "راجع الكمية · {number}",
-    "flag_due": "دفعة مستحقة منذ {date}",
+    "flag_due": "يُصرف {date}",
     "flag_stopped": "موقوف",
     "flag_none": "بدون اتفاقيات",
     "listProjects": "{n, plural, =0 {بدون مشاريع شغالة} one {مشروع شغال} two {مشروعين شغالين} few {# مشاريع شغالة} many {# مشروعاً شغالاً} other {# مشروع شغال}}",
@@ -3337,7 +3338,7 @@
     "ibanNone": "ما فيه آيبان، أضفه",
     "movesAll": "كل الحركات ({n})",
     "accountTitleSeenShort": "في المشاريع اللي تشوفها",
-    "flag_late": "{n, plural, one {مستحق له من يوم} two {مستحق له من يومين} few {مستحق له من # أيام} many {مستحق له من # يوماً} other {مستحق له من # يوم}}",
+    "flag_late": "متأخر من {date} ({n, plural, =1 {يوم واحد} =2 {يومين} few {# أيام} other {# يوماً}})",
     "listNothing": "ما له رصيد",
     "listAheadAll": "ولنا دفعات مقدمة عندهم {amount}",
     "flag_alsoReview": "ومراجعة {number}",
@@ -3440,7 +3441,9 @@
     "phoneTakenPlain": "الرقم مسجّل للمقاول {name}",
     "linkNoneNoWa": "ما فيه رابط شغّال، أنشئه وانسخه وأرسله له بطريقة ثانية",
     "linkNoPhone": "ما له جوال، انسخ الرابط وأرسله له بطريقة ثانية",
-    "newLink": "رابط جديد"
+    "newLink": "رابط جديد",
+    "headLate": "منها متأخر {amount} من {date}",
+    "headNext": "الصرف الجاي {date}: {amount}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -3664,7 +3667,9 @@
     "vatCloseLocks": "يقفل معه سندات مقاولين ضريبتها {amount}: ما تنلغى ولا تتعدّل فاتورتها إلا بإلغاء الإقفال.",
     "vatCloseReview": "{count, plural, one {فيه سند واحد فاتورته تحتاج مراجعة} two {فيه سندين فاتورتهم تحتاج مراجعة} few {فيه # سندات فاتورتها تحتاج مراجعة} other {فيه # سنداً فاتورتها تحتاج مراجعة}}، راجعها قبل الإقفال.",
     "vatCloseQuarter": "إقفال الربع",
-    "back": "رجوع"
+    "back": "رجوع",
+    "subPayday": "يوم صرف مقاولي الباطن",
+    "subPaydayHint": "كل أسبوع، والأعمال المستحقة حتى اليوم اللي قبله تنصرف فيه. تغييره يعيد حساب كل المواعيد."
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
@@ -3852,7 +3857,11 @@
     "sub_due_late": "دفعة مقاول الباطن {name} على {number} مستحقة من {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يوماً} other {# يوم}} وما انصرفت، {amount}",
     "k_subcontractor_due": "دفعات مقاولي الباطن المستحقة",
     "agreement_cancel_overpaid": "أُلغي {number}، وإجمالي المدفوع لمقاول الباطن {name} أكثر من قيمة أعماله المنفذة بـ {amount}، ويبقى الفرق رصيداً مديناً على المقاول",
-    "agreement_stage_moved": "مرحلة «{from}» ما عادت في {number}، فانتقلت الدفعة {seq} لمقاول الباطن {name} إلى «{stage}»"
+    "agreement_stage_moved": "مرحلة «{from}» ما عادت في {number}، فانتقلت الدفعة {seq} لمقاول الباطن {name} إلى «{stage}»",
+    "sub_due_payday": " · يُصرف {date}",
+    "sub_payday": "صرف مقاولي الباطن اليوم: {n, plural, =1 {مقاول واحد} =2 {مقاولين} few {# مقاولين} other {# مقاولاً}}، المجموع {amount}",
+    "sub_payday_late": "صرف مقاولي الباطن اليوم: {n, plural, =1 {مقاول واحد} =2 {مقاولين} few {# مقاولين} other {# مقاولاً}}، المجموع {amount}، منها متأخر {late}",
+    "k_subcontractor_payday": "يوم صرف مقاولي الباطن"
   },
   "qoyod": {
     "title": "الربط مع قيود",

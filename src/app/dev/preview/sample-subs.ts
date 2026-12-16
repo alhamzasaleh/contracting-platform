@@ -87,9 +87,10 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       payments: [{ id: "p3", number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null, vat: 130.43, invoice_number: null }] },
     { id: "g7", subcontractor_id: "s7", contract_id: "k3", scope: "إنتركم وبوابة", basis: "lump", rate: 4000, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
-      work: [{ id: "w7", work_date: "2026-12-08", quantity_m2: null, percent: 30, amount: 1200, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }], payments: [],
+      // the advance fell due on Sunday 13 Dec: paid on Thursday 17 (piece 4d)
+      work: [{ id: "w7", work_date: "2026-12-13", quantity_m2: null, percent: 30, amount: 1200, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }], payments: [],
       dues: [
-        { seq: 1, percent: 30, amount: 1200, event: "signing" as const, stage: null, due_at: "2026-12-08T09:00:00Z" },
+        { seq: 1, percent: 30, amount: 1200, event: "signing" as const, stage: null, due_at: "2026-12-13T09:00:00Z" },
         { seq: 2, percent: 70, amount: 2800, event: "stage" as const, stage: "التسليم", due_at: null },
       ] },
     // a finished project handed over in October: his warranty runs; the repair on C-2026-002 names him (maintenance preview)

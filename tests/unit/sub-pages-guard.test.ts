@@ -37,7 +37,7 @@ vi.mock("@/lib/data/subcontractors", () => ({
 vi.mock("@/lib/org", () => ({ orgLogoUrl: async () => null }));
 vi.mock("@/app/(app)/purchases/actions", () => Object.fromEntries(["saveSubcontractor", "findSubByPhone", "addSubPayment", "addSubPaymentProof", "cancelSubPayment", "addSubWork", "deleteSubWork", "issueSubLink", "revokeSubLinks", "saveAgreement", "setAgreementStatus"].map((k) => [k, async () => undefined])));
 
-const list = async () => (await import("@/app/(app)/projects/subcontractors/page")).default();
+const list = async () => (await import("@/app/(app)/projects/subcontractors/page")).default({ searchParams: Promise.resolve({}) });
 // his statement (integration review, 2d): its agreements need costs.view too — never an empty statement
 const statement = async () => (await import("@/app/print/subcontractors/[number]/statement/page")).default({ params: Promise.resolve({ number: "SC-2026-001" }) });
 const one = async () => (await import("@/app/(app)/projects/subcontractors/[number]/page")).default({ params: Promise.resolve({ number: "SC-2026-001" }) });

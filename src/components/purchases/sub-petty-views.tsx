@@ -81,8 +81,8 @@ function reviewDocHref(review: string | null | undefined, data: SubcontractorsDa
  * His page's head (Sara, Dec 2026): what he is owed (or was paid ahead) first, as on the list; his phone and
  * IBAN to pay him; ONE clay button = the next step (review an agreement, else pay what he is owed).
  */
-function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEdit, onEditPhone, onAgreement, onPay, onReview }: {
-  s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; today?: string; canManage: boolean; canPay: boolean; noProjects: boolean;
+function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjects, onEdit, onEditPhone, onAgreement, onPay, onReview }: {
+  s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; today?: string; /** the subcontractors' weekday (piece 4d) */ payday?: number; canManage: boolean; canPay: boolean; noProjects: boolean;
   onEdit: () => void; /** open his dialog on the phone field */ onEditPhone?: () => void; onAgreement: () => void; onPay: (g: SubAgreementView) => void; onReview: (g: SubAgreementView) => void;
 }) {
   const t = useTranslations("subs");
@@ -93,7 +93,7 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
   const x = subTotals(own);
   const running = own.filter((g) => g.status === "active");
   // the list's own rule: a stage payment due / work waiting unpaid (Sara: the list said «late», his page didn't)
-  const row = subListRows({ subs: [s], agreements: own, allProjects: all }, today)[0];
+  const row = subListRows({ subs: [s], agreements: own, allProjects: all }, today, payday)[0];
   const review = canManage ? running.find((g) => g.review && g.schedule !== "stages") : undefined;
   // pay the agreement he is owed most on (a closed one still owing him too) — only while he is owed overall (Munira)
   const owed = (x.due > 0.005 ? own : [])
@@ -111,9 +111,11 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
         <p className={cn("font-latin text-[max(22px,min(8cqi,32px))] font-extrabold whitespace-nowrap tabular-nums", x.due < -0.005 && "text-sand")} data-testid="sub-head-amount">
           {fmt.money(Math.abs(x.due))}
         </p>
-        {row?.flag === "due" || row?.flag === "late" ? (
-          <p className="text-[13px] font-bold" data-testid="sub-head-late">
-            {row.flag === "due" ? t("flag_due", { date: fmt.date(row.dueSince!) }) : t("flag_late", { n: row.lateDays! })}
+        {/* his paydays (piece 4d): what of it is late, and the next payday */}
+        {row?.pay.late || row?.pay.next ? (
+          <p className="flex flex-wrap gap-x-3 text-[13px] font-bold" data-testid="sub-head-late">
+            {row.pay.late && <span>{t("headLate", { amount: fmt.money(row.pay.late.amount), date: fmt.payDay(row.pay.late.since) })}</span>}
+            {row.pay.next && <span className="font-normal opacity-90" data-testid="sub-head-next">{t("headNext", { date: fmt.payDay(row.pay.next.payday), amount: fmt.money(row.pay.next.amount) })}</span>}
           </p>
         ) : null}
         <p className="flex flex-wrap gap-x-3 text-[12px] opacity-80">
@@ -400,6 +402,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
               {single && (
                 <SubHead
                   s={s}
+                  payday={data.payday}
                   own={own}
                   all={data.allProjects !== false}
                   base={base}

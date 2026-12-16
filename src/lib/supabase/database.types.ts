@@ -892,7 +892,7 @@ export type PettyEntryRow = OrgRow & {
   ai_extracted: boolean;
 };
 
-export type FinanceSettingsRow = { organization_id: string; cash_balance: number; cash_balance_on: string; box_balance: number | null; box_balance_on: string | null; payday: number; created_at: string; created_by: string | null; updated_at: string };
+export type FinanceSettingsRow = { organization_id: string; cash_balance: number; cash_balance_on: string; box_balance: number | null; box_balance_on: string | null; payday: number; /** subcontractors' weekday, 0 = Sunday (piece 4d) */ sub_payday: number; created_at: string; created_by: string | null; updated_at: string };
 
 export type EmployeeAdvanceRow = OrgRow & { employee_id: string; given_on: string; amount: number; note: string | null; deducted_in_run: string | null; /** settled by payroll runs so far (set by approve_payroll_run) */ deducted_amount: number };
 export type PayrollRunRow = OrgRow & Upd & { month: string; status: "draft" | "approved" | "paid"; approved_at: string | null; approved_by: string | null; paid_on: string | null };
@@ -916,7 +916,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday";
 export type WaThreadRow = {
   id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
   last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
@@ -1265,6 +1265,8 @@ export type Database = {
       set_quote_subcontractor: { Args: { p_quote: string; p_subcontractor: string | null; p_terms?: Json | null }; Returns: undefined };
       items_service_stages: { Args: { p_service: string }; Returns: { seq: number; name: string; payment_event: string | null }[] };
       run_sub_due_reminders: { Args: Record<string, never>; Returns: number };
+      run_sub_payday: { Args: Record<string, never>; Returns: number };
+      sub_payday: { Args: { p_org: string }; Returns: number | null };
       apply_service_items: { Args: { p_service: string; p_seen: number; p_ops: Json }; Returns: { added: number; updated: number } };
       create_contract: {
         Args: { p_quote: string; p_start: string; p_duration: number; p_warranty: number; p_notes: string | null; p_payments: { label: string; percent: number; due_event: string }[] };

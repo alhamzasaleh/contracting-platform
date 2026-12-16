@@ -77,6 +77,12 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
     /** «3:05 م» (Riyadh) */
     time: (d: Date | string) => df("t", { hour: "numeric", minute: "2-digit" }).format(new Date(d)),
     weekday: (d: Date | string) => df("wd", { weekday: "short" }).format(new Date(d)),
+    /** «الخميس 17 ديسمبر» — a payday (piece 4d) */
+    payDay: (d: Date | string) =>
+      df("pd", { weekday: "long", day: "numeric", month: "long" })
+        .formatToParts(new Date(d))
+        .map((p) => (p.type === "literal" && /^[،,]\s*$/.test(p.value) ? " " : p.value))
+        .join(""),
     dateTime: (d: Date | string) =>
       df("dt", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(
         new Date(d),

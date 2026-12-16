@@ -501,21 +501,14 @@ describe("review fixes (Dec 2026)", () => {
     expect(last.rows[0].amount).toBe(550);
   });
 
-  it("finance is reminded on the Riyadh day 7 after a payment fell due, whatever its hour; once; and not when paid", async () => {
+  it("a payment falling due says its payday; the 7 / 14 / 30-day reminders stopped — the payday notice names what is late (piece 4d)", async () => {
     const { contract } = await acceptedOrder(await plain(), null, "m");
-    // fell due late on the evening of the 7th day back (Riyadh): fewer than 7 × 24 hours ago
+    const first = await asAdmin((q) => q<{ payday: string; d: string }>("select params ->> 'payday' as payday, private.next_payday((now() at time zone 'Asia/Riyadh')::date, 4)::text as d from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 and params ->> 'seq' = '1' limit 1", [contract.number]));
+    expect(first.rows[0].payday).toBe(first.rows[0].d);
     await asAdmin((q) => q("update public.subcontractor_dues set due_at = (((now() at time zone 'Asia/Riyadh')::date - 7) + time '23:59') at time zone 'Asia/Riyadh' where contract_id = $1 and seq = 1", [contract.id]));
-    const run = () => svc<{ n: number }>("select public.run_sub_due_reminders() as n", []);
-    await run();
-    await run();
-    const reminders = () => asAdmin((q) => q<{ days: string }>("select params ->> 'days' as days from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 and params ? 'days'", [contract.number]));
-    expect((await reminders()).rows).toEqual([{ days: "7" }]);
-    // paid: no reminder at 14
-    const ag = await agreementOf(contract.id);
-    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,3330)", [org, ag]));
-    await asAdmin((q) => q("update public.subcontractor_dues set due_at = due_at - interval '7 days' where contract_id = $1 and seq = 1", [contract.id]));
-    await run();
-    expect((await reminders()).rows).toHaveLength(1);
+    await svc<{ n: number }>("select public.run_sub_due_reminders() as n", []);
+    const reminders = await asAdmin((q) => q("select 1 from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 and params ? 'days'", [contract.number]));
+    expect(reminders.rows).toHaveLength(0);
   });
 
   it("finance members without costs.view aren't told of his dues (the amounts and the page need it)", async () => {

@@ -1,4 +1,6 @@
 import { scheduleLabel } from "@/lib/contracts";
+import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
+import { riyadhDay } from "@/lib/inbox";
 import "server-only";
 import { projectLabel } from "@/lib/project-label";
 import { autoConfirmStages } from "@/lib/background";
@@ -8,7 +10,7 @@ import { loadProjectCosts } from "@/lib/data/purchases";
 import type { Line } from "@/lib/engine";
 import { overallProgress } from "@/lib/execution";
 import { employeeCost, type CostItem } from "@/lib/costing";
-import { addendumPaid, paymentLate, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, stageShares, subDueFlows, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
+import { addendumPaid, paymentLate, supplierOwed, ageing, cashStatutoryItems, expectedPaymentDate, paydays, payrollFlows, projectProfit, projectRevenue, remainingAmount, stageShares, subDueFlows, subPayFlows, weeklyForecast, type AgeBucket, type DueEvent, type Flow, type ForecastWeek } from "@/lib/finance";
 import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
@@ -52,7 +54,7 @@ export type OwnerFinance = {
   /** signs the ready WhatsApp messages */
   orgName?: string;
   /** bank and box: the typed balance + what came in − what went out after its day (`cashPosition`) */
-  cash: { payday: number; total: number; bank: CashView; box: CashView | null; unboxed: { inflow: number; outflow: number } | null };
+  cash: { payday: number; /** the subcontractors' weekday, 0 = Sunday (piece 4d) */ subPayday: number; total: number; bank: CashView; box: CashView | null; unboxed: { inflow: number; outflow: number } | null };
   kpis: { outstanding: number; collectedMonth: number; dueSoon: number; activeProjects: number; payroll: number };
   forecast: ForecastWeek[];
   receivables: { client: string; outstanding: number; paid: number; total: number }[];
@@ -113,7 +115,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   );
   const seeHr = can(session, "hr.view");
   const seeEstimates = can(session, "costs.view");
-  const settingsP = once(supabase.from("finance_settings").select("cash_balance, cash_balance_on, box_balance, box_balance_on, payday").eq("organization_id", orgId).maybeSingle());
+  const settingsP = once(supabase.from("finance_settings").select("cash_balance, cash_balance_on, box_balance, box_balance_on, payday, sub_payday").eq("organization_id", orgId).maybeSingle());
   // every amount recorded after the earlier of the two balance days (each side then counts only after its own)
   const movesP = settingsP.then(async ({ data: st }) => {
     if (!st) return [] as CashMove[];
@@ -158,7 +160,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       : Promise.resolve(null),
     can(session, "purchases.view")
       ? Promise.all([
-          supabase.from("subcontractor_work").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
+          supabase.from("subcontractor_work").select("agreement_id, amount, work_date, created_at").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_payments").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
           supabase.from("purchases").select("number, total, status, recorded_at, pay_now_on").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)").limit(5000),
           supabase.from("petty_cash_entries").select("account_id, kind, amount").eq("organization_id", orgId).limit(20000),
@@ -239,6 +241,8 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
 
   // --- outflows -----------------------------------------------------------------------
   const payday = settings?.payday ?? 27;
+  // the subcontractors' weekday (piece 4d, Thursday by default)
+  const subPayday = settings?.sub_payday ?? DEFAULT_SUB_PAYDAY;
   const horizon = addDays(today, 12 * 7);
   const outflows: Flow[] = [];
   let payroll = 0;
@@ -256,11 +260,10 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     const [{ data: work }, { data: paid }, { data: pending }, { data: petty }, { data: subAgreements }, { data: subDues }] = spend;
     // what each subcontractor is owed (earned − received, all his projects): one paid ahead never lowers another's due
     const subOf = new Map((subAgreements ?? []).map((g) => [g.id, g.subcontractor_id]));
-    const owedBySub = new Map<string, number>();
-    for (const w of work ?? []) owedBySub.set(subOf.get(w.agreement_id) ?? w.agreement_id, (owedBySub.get(subOf.get(w.agreement_id) ?? w.agreement_id) ?? 0) + n(w.amount));
-    for (const p of paid ?? []) owedBySub.set(subOf.get(p.agreement_id) ?? p.agreement_id, (owedBySub.get(subOf.get(p.agreement_id) ?? p.agreement_id) ?? 0) - n(p.amount));
-    const subsDue = [...owedBySub.values()].reduce((a, v) => a + Math.max(0, v), 0);
-    if (subsDue > 0.005) outflows.push({ date: today, amount: r2(subsDue), label: "subcontractors", kind: "subcontractors" });
+    // …on its payday (piece 4d): late money today, the rest on the Thursday it is paid
+    const paidBySub = new Map<string, number>();
+    for (const p of paid ?? []) paidBySub.set(subOf.get(p.agreement_id) ?? p.agreement_id, (paidBySub.get(subOf.get(p.agreement_id) ?? p.agreement_id) ?? 0) + n(p.amount));
+    outflows.push(...subPayFlows((work ?? []).map((w) => ({ sub: subOf.get(w.agreement_id) ?? w.agreement_id, day: w.work_date, recorded: riyadhDay(w.created_at), amount: n(w.amount) })), paidBySub, subPayday, today));
     // his payments not due yet: expected with their stage (accepted, not cancelled projects only)
     const dueContracts = new Map((contracts ?? []).map((c) => [c.id, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }]));
     // …of open agreements only, less what he was already paid ahead on that agreement (oldest first)
@@ -268,7 +271,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     const ahead = new Map<string, number>();
     for (const p of paid ?? []) ahead.set(p.agreement_id, (ahead.get(p.agreement_id) ?? 0) + n(p.amount));
     for (const w of work ?? []) ahead.set(w.agreement_id, (ahead.get(w.agreement_id) ?? 0) - n(w.amount));
-    outflows.push(...subDueFlows((subDues ?? []).filter((d) => openAgreement.has(d.agreement_id)).map((d) => ({ ...d, amount: n(d.amount) })), (stages ?? []) as { contract_id: string; seq: number; name: string }[], dueContracts, today, ahead));
+    outflows.push(...subDueFlows((subDues ?? []).filter((d) => openAgreement.has(d.agreement_id)).map((d) => ({ ...d, amount: n(d.amount) })), (stages ?? []) as { contract_id: string; seq: number; name: string }[], dueContracts, today, ahead, subPayday));
     // waiting for approval, and recorded but the supplier not paid yet (owed now — after the balance date)
     // («paid now» ones already left the bank / box: they are in the balances, not owed)
     for (const p of pending ?? []) if (p.status === "pending_approval" && !p.pay_now_on) outflows.push({ date: today, amount: n(p.total), label: p.number, kind: "purchase" });
@@ -366,7 +369,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   return {
     today,
     orgName: session.organization.name,
-    cash: { payday, total: position.total, bank: view(position.bank), box: position.box ? view(position.box) : null, unboxed: position.unboxed },
+    cash: { payday, subPayday, total: position.total, bank: view(position.bank), box: position.box ? view(position.box) : null, unboxed: position.unboxed },
     kpis: {
       outstanding: r2([...byClient.values()].reduce((s, x) => s + x.outstanding, 0)),
       collectedMonth: r2((monthReceipts ?? []).reduce((s, r) => s + n(r.amount), 0)),

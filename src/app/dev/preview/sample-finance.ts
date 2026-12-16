@@ -24,6 +24,7 @@ export const SAMPLE_FINANCE: OwnerFinance = {
   orgName: "مؤسسة لاست كوت",
   cash: {
     payday: 27,
+    subPayday: 4,
     total: 27350,
     bank: {
       opening: 24000, on: "2026-11-15", inflow: 12000, outflow: 10500, now: 25500, more: 0,

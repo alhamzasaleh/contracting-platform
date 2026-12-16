@@ -5,21 +5,17 @@
  */
 import type { SubcontractorsData } from "@/lib/data/subcontractors";
 import { waReachable } from "@/lib/validation/client-phone";
-import { dueStates } from "@/lib/items/subcontractor";
+import { DEFAULT_SUB_PAYDAY, subPayState, type SubPayState } from "@/lib/subcontractors/payday";
 import { riyadhDay } from "@/lib/inbox";
 import { foldCity } from "@/lib/saudi-cities";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { subTotals } from "@/lib/subcontractors/statement";
 
 /**
- * review = an addendum / measurement sheet changed his work · due = a stage payment fell due unpaid ·
- * late = he is owed, and his oldest work not covered by payments (first in, first paid) on a weekly
- * agreement is 7 days old, on a by-progress one 14 (Sara / Munira, Dec 2026)
+ * late = a payday passed with some of his work unpaid · due = he is owed on the next payday (piece 4d:
+ * one weekday, Thursday by default — `subPayState`) · review = an addendum / measurement sheet changed his work
  */
 export type SubListFlag = "review" | "due" | "late" | "stopped" | "none" | "noneHere" | null;
-
-/** days his unpaid work waits before it reads «late», by its agreement's schedule */
-export const LATE_AFTER = { weekly: 7, progress: 14 } as const;
 
 export type SubListRow = {
   id: string;
@@ -36,63 +32,37 @@ export type SubListRow = {
   flag: SubListFlag;
   /** the AD- / MS- number to review */
   review: string | null;
-  /** the oldest stage payment due and not paid: the day it fell due */
-  dueSince: string | null;
-  /** late: how long his oldest work not yet covered by payments has waited */
-  lateDays: number | null;
+  /** his paydays (piece 4d): late since a payday that passed, and the next payday's amount */
+  pay: SubPayState;
+  /** something of his is paid today (today is the payday): it needs action today */
+  payToday: boolean;
   /** working on a project with no phone WhatsApp can reach: his payment messages don't reach him (piece 4a) */
   noPhone: boolean;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-// money owed late first, then what changed his work (Sara, Dec 2026)
-const RANK: Record<string, number> = { due: 0, late: 1, review: 2 };
-const DAY = 86_400_000;
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+// late money first, then what is paid on the next payday, then what changed his work (piece 4d)
+const RANK: Record<string, number> = { late: 0, due: 1, review: 2 };
 
-/** `today` = the Riyadh day (yyyy-mm-dd) */
-export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements" | "allProjects">, today: string = riyadhDay(new Date().toISOString())): SubListRow[] {
+/** `today` = the Riyadh day (yyyy-mm-dd); `payday` = the subcontractors' weekday (0 = Sunday) */
+export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements" | "allProjects">, today: string = riyadhDay(new Date().toISOString()), payday: number = DEFAULT_SUB_PAYDAY): SubListRow[] {
   const rows = data.subs.map((s): SubListRow => {
     const own = data.agreements.filter((g) => g.subcontractor_id === s.id);
     const t = subTotals(own);
     const review = own.find((g) => g.status === "active" && g.review)?.review ?? null;
-    let dueSince: string | null = null;
-    for (const g of own) {
-      if (g.schedule !== "stages" || !g.dues?.length) continue;
-      const paid = g.payments.reduce((a, p) => a + p.amount, 0);
-      dueStates(g.dues, paid).forEach((st, i) => {
-        // the Riyadh day it fell due (a due at 01:30 Riyadh is that day, not UTC's day before — Munira)
-        const due = g.dues![i].due_at;
-        const at = due ? riyadhDay(due) : null;
-        if (st === "due" && at && (!dueSince || at < dueSince)) dueSince = at;
-      });
-    }
-    // late (Munira, Dec 2026): his oldest work the payments haven't covered yet — first in, first paid —
-    // over his weekly / by-progress agreements (closed ones too: the money is still his), only while he is owed
-    let lateDays: number | null = null;
-    if (t.due > 0.005) {
-      const plain = own.filter((g) => g.schedule !== "stages");
-      let paid = plain.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0);
-      const work = plain
-        .flatMap((g) => g.work.map((w) => ({ day: w.work_date, amount: w.amount, after: LATE_AFTER[g.schedule as keyof typeof LATE_AFTER] })))
-        .sort((a, b) => a.day.localeCompare(b.day));
-      // every work not covered counts: a by-progress one under 14 days never hides a weekly one past 7 (Munira)
-      for (const w of work) {
-        if (paid >= w.amount - 0.005) {
-          paid -= w.amount;
-          continue;
-        }
-        paid = 0;
-        const days = daysBetween(w.day, today);
-        if (days >= w.after && (lateDays == null || days > lateDays)) lateDays = days;
-      }
-    }
+    // his paydays over every project the viewer sees, all schedules alike: oldest first (piece 4d)
+    const pay = subPayState(
+      own.flatMap((g) => g.work.map((w) => ({ day: w.work_date, recorded: w.recorded ?? w.work_date, amount: w.amount }))),
+      own.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0),
+      payday,
+      today,
+    );
     // a member limited to some projects: «no agreements» would be wrong — none in HIS projects
     // money owed comes first, a stopped subcontractor's too (Munira)
-    const flag: SubListFlag = dueSince
-      ? "due"
-      : lateDays != null
-        ? "late"
+    const flag: SubListFlag = pay.late
+      ? "late"
+      : pay.next
+        ? "due"
         : !s.is_active
           ? "stopped"
           : review
@@ -103,7 +73,7 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     return {
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
-      earned: t.earned, paid: t.paid, balance: t.due, flag, review, dueSince, lateDays,
+      earned: t.earned, paid: t.paid, balance: t.due, flag, review, pay, payToday: pay.next?.payday === today,
       // working on a project, or still owed money (his «paid» message goes to it too — Sara)
       noPhone: s.is_active && (own.some((g) => g.status === "active") || t.due > 0.005) && !waReachable(s.phone),
     };
@@ -150,7 +120,8 @@ export function subListFilter(rows: SubListRow[], view: SubListView, q: string) 
     // what we still owe a stopped subcontractor is never hidden
     if (view === "owed") return r.balance > 0.005;
     // no phone to reach him: one tap to fix, after the money (Sara)
-    if (view === "review") return r.flag === "due" || r.flag === "late" || (r.active && r.review != null) || r.noPhone;
+    // late money, or his payday is today; what is paid next week isn't an action yet (piece 4d)
+    if (view === "review") return r.flag === "late" || r.payToday || (r.active && r.review != null) || r.noPhone;
     if (!r.active) return r.balance > 0.005;
     return true;
   });

@@ -452,7 +452,8 @@
       "reason": "Reason",
       "expected_purchases": "Expected from purchases",
       "expected_subs": "Expected from subcontractors",
-      "invoice_set_at": "His invoice written at"
+      "invoice_set_at": "His invoice written at",
+      "sub_payday": "Subcontractors' payday"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
@@ -3322,7 +3323,7 @@
     "view_review": "Needs action",
     "view_stopped": "Stopped",
     "flag_review": "Review quantity · {number}",
-    "flag_due": "Payment due since {date}",
+    "flag_due": "Paid on {date}",
     "flag_stopped": "Stopped",
     "flag_none": "No agreements",
     "listProjects": "{n, plural, =0 {No running projects} one {# running project} other {# running projects}}",
@@ -3337,7 +3338,7 @@
     "ibanNone": "No IBAN, add it",
     "movesAll": "All movements ({n})",
     "accountTitleSeenShort": "on the projects you see",
-    "flag_late": "{n, plural, one {Owed for # day} other {Owed for # days}}",
+    "flag_late": "Late since {date} ({n, plural, one {# day} other {# days}})",
     "listNothing": "Nothing owed",
     "listAheadAll": "Paid ahead to them: {amount}",
     "flag_alsoReview": "Review {number} too",
@@ -3440,7 +3441,9 @@
     "phoneTakenPlain": "This number belongs to subcontractor {name}",
     "linkNoneNoWa": "No working link — create one, copy it and send it to him another way",
     "linkNoPhone": "He has no mobile — copy the link and send it to him another way",
-    "newLink": "New link"
+    "newLink": "New link",
+    "headLate": "of which {amount} late since {date}",
+    "headNext": "Next payday {date}: {amount}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -3664,7 +3667,9 @@
     "vatCloseLocks": "It locks subcontractors' vouchers carrying {amount} of VAT: they can't be cancelled nor their invoice changed until it is reopened.",
     "vatCloseReview": "{count, plural, one {# voucher's invoice needs a review} other {# vouchers' invoices need a review}}: check before closing.",
     "vatCloseQuarter": "Close the quarter",
-    "back": "Back"
+    "back": "Back",
+    "subPayday": "Subcontractors' payday",
+    "subPaydayHint": "Every week; work due up to the day before is paid on it. Changing it recalculates every payday."
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -3852,7 +3857,11 @@
     "sub_due_late": "Subcontractor {name}'s payment on {number} has been due for {days, plural, one {# day} other {# days}} and isn't paid, {amount}",
     "k_subcontractor_due": "Subcontractor payments due",
     "agreement_cancel_overpaid": "{number} was cancelled; subcontractor {name} was paid {amount} more than he earned, kept as a credit with him",
-    "agreement_stage_moved": "The «{from}» stage is no longer on {number}: subcontractor {name}'s payment {seq} moved to «{stage}»"
+    "agreement_stage_moved": "The «{from}» stage is no longer on {number}: subcontractor {name}'s payment {seq} moved to «{stage}»",
+    "sub_due_payday": " · paid on {date}",
+    "sub_payday": "Subcontractors' payday today: {n, plural, one {# subcontractor} other {# subcontractors}}, total {amount}",
+    "sub_payday_late": "Subcontractors' payday today: {n, plural, one {# subcontractor} other {# subcontractors}}, total {amount}, of which {late} late",
+    "k_subcontractor_payday": "Subcontractors' payday"
   },
   "qoyod": {
     "title": "Qoyod accounting",

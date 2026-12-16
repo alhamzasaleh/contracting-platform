@@ -35,3 +35,38 @@ describe("paid ahead covers his next payments first (review, Dec 2026)", () => {
     expect(flows.map((f) => f.amount)).toEqual([2553]);
   });
 });
+
+describe("piece 4d: paid on the subcontractors' payday", () => {
+  const stages = ["توريد الأجهزة", "التمديد والتركيب", "البرمجة والتشغيل", "التسليم"].map((name, i) => ({ contract_id: "k", seq: i + 1, name }));
+  const contracts = new Map([["k", { start_date: "2026-12-14", days: 20 }]]);
+  it("a stage expected on Saturday 19 Dec is paid Thursday 24; one expected on Sunday 3 Jan on Thursday 7 Jan", () => {
+    const flows = subDueFlows([
+      { id: "d2", contract_id: "k", amount: 2553, event: "stage", stage: "توريد الأجهزة", due_at: null },
+      { id: "d3", contract_id: "k", amount: 638.25, event: "stage", stage: "التسليم", due_at: null },
+    ], stages, contracts, "2026-12-13", new Map(), 4);
+    expect(flows.map((f) => f.date)).toEqual(["2026-12-24", "2027-01-07"]);
+  });
+});
+
+describe("piece 4d: what he is owed lands on its payday (criterion 2)", async () => {
+  const { subPayFlows } = await import("@/lib/finance");
+  it("late on today, the rest on its Thursday; one paid ahead never lowers another", () => {
+    const flows = subPayFlows(
+      [
+        { sub: "a", day: "2026-12-07", recorded: "2026-12-07", amount: 2400 },
+        { sub: "a", day: "2026-12-13", recorded: "2026-12-13", amount: 1800 },
+        { sub: "a", day: "2026-12-16", recorded: "2026-12-16", amount: 1200 },
+        { sub: "b", day: "2026-12-01", recorded: "2026-12-01", amount: 5000 },
+        { sub: "b", day: "2026-12-15", recorded: "2026-12-15", amount: 5000 },
+        { sub: "c", day: "2026-12-15", recorded: "2026-12-15", amount: 100 },
+      ],
+      new Map([["b", 5000], ["c", 900]]),
+      4,
+      "2026-12-16",
+    );
+    expect(flows).toEqual([
+      { date: "2026-12-16", amount: 2400, label: "subcontractors", kind: "subcontractors" },
+      { date: "2026-12-17", amount: 8000, label: "subcontractors", kind: "subcontractors" },
+    ]);
+  });
+});

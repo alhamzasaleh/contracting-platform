@@ -1,4 +1,5 @@
 "use client";
+import { NativeSelect } from "@/components/ui/native-select";
 import { approvalManualLines } from "@/lib/items";
 import { AlertTriangle, ArrowUpLeft, Check, CheckCircle2, Clock, Pencil, TrendingDown, X } from "lucide-react";
 import { motion } from "motion/react";
@@ -287,6 +288,8 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
   const [boxOn, setBoxOn] = React.useState(f.cash.box?.on ?? f.today);
   const [boxDay, setBoxDay] = React.useState(false);
   const [payday, setPayday] = React.useState(String(f.cash.payday));
+  const [subPayday, setSubPayday] = React.useState(f.cash.subPayday ?? 4);
+  const tb = useTranslations("booking");
   const { fmt } = useFormatter();
   const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
   const boxTyped = box.trim() !== "";
@@ -307,6 +310,7 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
                 box_balance: boxTyped ? num(box) : null,
                 box_balance_on: boxTyped ? boxOn : null,
                 payday: Math.min(28, Math.max(1, Math.round(num(payday)))),
+                sub_payday: subPayday,
               })),
           { onSuccess: onClose },
         )
@@ -361,9 +365,21 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
           />
         </Field>
       </div>
-      <Field id="cash-p" label={t("payday")} hint={t("paydayHint")}>
-        <NumberInput value={payday} onChange={(e) => setPayday(e.target.value)} />
-      </Field>
+      <div className="field-row grid gap-3 sm:grid-cols-2">
+        <Field id="cash-p" label={t("payday")} hint={t("paydayHint")}>
+          <NumberInput value={payday} onChange={(e) => setPayday(e.target.value)} />
+        </Field>
+        {/* the subcontractors' weekly payday (piece 4d) */}
+        <Field id="cash-sp" label={t("subPayday")} hint={t("subPaydayHint")}>
+          <NativeSelect id="cash-sp" value={String(subPayday)} onChange={(e) => setSubPayday(Number(e.target.value))} data-testid="sub-payday">
+            {[6, 0, 1, 2, 3, 4, 5].map((d) => (
+              <option key={d} value={d}>
+                {tb(`day_${d}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      </div>
     </FormDialog>
   );
 }

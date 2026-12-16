@@ -9,7 +9,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due", "subcontractor_payday",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -18,6 +18,9 @@ const WA_KIND: Record<string, string> = { image: "صورة", document: "ملف",
 const DOC: Record<string, string> = { id: "الإقامة/الهوية", passport: "الجواز", insurance: "التأمين الطبي" };
 const UNIT_AR: Record<string, string> = { L: "لتر", kg: "كجم", m: "م", m2: "م²", bar: "عود", sheet: "لوح", piece: "قطعة", box: "علبة", roll: "لفة", bag: "كيس", pack: "عبوة" };
 const packSize = (p: Record<string, unknown>) => `${p.size ?? ""} ${UNIT_AR[String(p.unit ?? "")] ?? ""}`.trim();
+/** «الخميس 17 ديسمبر» for a yyyy-mm-dd day (WhatsApp / push: Arabic) */
+const payDay = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${v}T00:00:00Z`)) : "");
+const subsCount = (n: number) => (n === 1 ? "مقاول واحد" : n === 2 ? "مقاولين" : n <= 10 ? `${n} مقاولين` : `${n} مقاولاً`);
 const money = (v: unknown) => (typeof v === "number" || typeof v === "string" ? `${Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 })} ر.س` : "");
 
 /** One plain line for a WhatsApp template body parameter. */
@@ -58,8 +61,10 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       const when = p.stage ? `عند استلام العميل مرحلة ${s("stage")}` : "عند الموافقة على العرض";
       return p.days
         ? `دفعة مقاول الباطن ${s("name")} على ${s("number")} مستحقة من ${Number(p.days) <= 10 ? `${s("days")} أيام` : `${s("days")} يوماً`} وما انصرفت، ${money(p.amount)}`
-        : `استحقت دفعة مقاول الباطن ${s("name")} على ${s("number")}: الدفعة ${s("seq")} ${when}، ${money(p.amount)}`;
+        : `استحقت دفعة مقاول الباطن ${s("name")} على ${s("number")}: الدفعة ${s("seq")} ${when}، ${money(p.amount)}${p.payday ? ` · يُصرف ${payDay(p.payday)}` : ""}`;
     }
+    case "subcontractor_payday":
+      return `صرف مقاولي الباطن اليوم: ${subsCount(Number(p.count))}، المجموع ${money(p.amount)}${Number(p.late) > 0.005 ? `، منها متأخر ${money(p.late)}` : ""}`;
     case "agreement_review":
       if (p.stage_moved) return `مرحلة «${s("stage_moved")}» ما عادت في ${s("number")}، فانتقلت الدفعة ${s("seq")} لمقاول الباطن ${s("name")} إلى «${s("stage")}»`;
       if (p.cancelled) return `أُلغي ${s("number")}، وإجمالي المدفوع لمقاول الباطن ${s("name")} أكثر من قيمة أعماله المنفذة بـ ${money(p.overpaid)}، ويبقى الفرق رصيداً مديناً على المقاول`;

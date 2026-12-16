@@ -19,12 +19,12 @@ import { cn, ltr } from "@/lib/utils";
  * «مقاولو الباطن» under «المشاريع» (owner, Dec 2026 — piece 3, Abdulaziz's sheet): one short line per
  * subcontractor, the ones needing action first; each opens his own page.
  */
-export function SubList({ data, base = "", actions }: { data: SubcontractorsData; base?: string; actions?: Pick<SubActions, "saveSub" | "findPhone"> }) {
+export function SubList({ data, base = "", actions, initialView = "all" }: { data: SubcontractorsData; base?: string; actions?: Pick<SubActions, "saveSub" | "findPhone">; /** `?view=owed` from the payday notice (piece 4d) */ initialView?: SubListView }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
-  const rows = React.useMemo(() => subListRows(data, data.today), [data]);
+  const rows = React.useMemo(() => subListRows(data, data.today, data.payday), [data]);
   const totals = subListTotals(rows);
-  const [view, setView] = React.useState<SubListView>("all");
+  const [view, setView] = React.useState<SubListView>(initialView);
   const [q, setQ] = React.useState("");
   const [adding, setAdding] = React.useState(false);
   const count = (v: SubListView) => subListFilter(rows, v, "").length;
@@ -92,13 +92,13 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
                   <span className="text-[13px] text-muted-foreground">{t("listProjects", { n: r.projects })}</span>
                 </span>
                 {r.flag && (
-                  <Badge tone={r.flag === "review" ? "warning" : r.flag === "due" || r.flag === "late" ? "danger" : "neutral"} data-testid="sub-flag">
+                  <Badge tone={r.flag === "review" ? "warning" : r.flag === "late" ? "danger" : r.flag === "due" ? "info" : "neutral"} data-testid="sub-flag">
                     {r.flag === "review"
                       ? t("flag_review", { number: ltr(r.review ?? "") })
                       : r.flag === "due"
-                        ? t("flag_due", { date: fmt.date(r.dueSince!) })
+                        ? t("flag_due", { date: fmt.payDay(r.pay.next!.payday) })
                         : r.flag === "late"
-                          ? t("flag_late", { n: r.lateDays! })
+                          ? t("flag_late", { date: fmt.payDay(r.pay.late!.since), n: r.pay.late!.days })
                           : t(`flag_${r.flag}`)}
                   </Badge>
                 )}

@@ -1,3 +1,5 @@
+import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
+import { riyadhDay } from "@/lib/inbox";
 import { portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
 import type { SubWarrantyRow } from "@/lib/subcontractors/link";
 import { agreementTotal, type AgreementVat } from "@/lib/subcontractors";
@@ -59,7 +61,7 @@ export type SubAgreementView = {
   /** confirm whether the price includes VAT (database's mark; any staff save clears it) */
   vat_review?: boolean;
   /** amount = the total (his balance counts it); net + vat its split */
-  work: { id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; net?: number; vat?: number; note: string | null; auto: boolean }[];
+  work: { id: string; work_date: string; /** the Riyadh day it was recorded: due from the later of the two (piece 4d) */ recorded?: string; quantity_m2: number | null; percent: number | null; amount: number; net?: number; vat?: number; note: string | null; auto: boolean }[];
   payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean;
     /** his VAT within it (database, piece 2b) and his tax invoice number */ vat?: number; invoice_number?: string | null;
     /** the VAT on his invoice (Saleh, «أ»): the voucher carries it; review = the estimate moved since («راجع فاتورته») */
@@ -94,16 +96,18 @@ export type SubcontractorsData = {
   canCancel?: boolean;
   /** the Riyadh day the page was read (the list's «late» flag) */
   today?: string;
+  /** the subcontractors' payday: 0 = Sunday … 6 = Saturday (piece 4d, Thursday by default) */
+  payday?: number;
 };
 
 export async function loadSubcontractors(session: SessionContext): Promise<SubcontractorsData> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
-    supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
+    supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
     supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now, invoice_date").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
     projects(supabase, orgId, can(session, "quotes.view")),
     // the addenda an agreement must be reviewed for (chained onto the agreements)
@@ -147,6 +151,11 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       if (error) throw error;
       return new Map((data ?? []).map((r) => [r.agreement_id, { months: r.months, handover_on: r.handover_on, ends_on: r.ends_on }]));
     }),
+    // his payday's weekday (any member: finance_settings needs finance.view)
+    supabase.rpc("sub_payday", { p_org: orgId }).then(({ data, error }) => {
+      if (error) throw error;
+      return typeof data === "number" ? data : DEFAULT_SUB_PAYDAY;
+    }),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -159,7 +168,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       ...g,
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
-      work: (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
+      work: (work ?? []).filter((w) => w.agreement_id === g.id).map(({ created_at, ...w }) => ({ ...w, recorded: riyadhDay(created_at), amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
@@ -170,6 +179,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     canPay: can(session, "finance.manage"),
     canCancel: session.role === "owner",
     today: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }),
+    payday,
     vatRate,
     balanceDays: balances[0] ? { bank: balances[0].cash_balance_on ?? null, box: balances[0].box_balance_on ?? null } : undefined,
     rates: (rates as { subcontractor_id: string; basis: "external_per_unit" | "external_lump"; rate: number }[]).map((r) => ({ ...r, rate: n(r.rate) })),

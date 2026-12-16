@@ -142,7 +142,7 @@ export async function saveCashSettings(input: unknown): Promise<ActionResult> {
   if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const money = z.number().min(-100_000_000).max(1_000_000_000);
   const parsed = z
-    .object({ cash_balance: money, cash_balance_on: day, box_balance: money.nullable().optional(), box_balance_on: day.nullable().optional(), payday: z.number().int().min(1).max(28) })
+    .object({ cash_balance: money, cash_balance_on: day, box_balance: money.nullable().optional(), box_balance_on: day.nullable().optional(), payday: z.number().int().min(1).max(28), sub_payday: z.number().int().min(0).max(6).optional() })
     .strict()
     // the box: both or neither; a balance's day can't be in the future (it's the end of that day)
     .refine((v) => (v.box_balance == null) === (v.box_balance_on == null), { message: "boxPair" })

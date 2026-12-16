@@ -164,7 +164,12 @@ export function useNotificationText() {
       case "subcontractor_due":
         return p.days
           ? t("sub_due_late", { number, name: s("name"), days: Number(p.days), amount: fmt.money(Number(p.amount ?? 0)) })
-          : t(p.stage ? "sub_due_stage" : "sub_due_signing", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), stage: iso(s("stage")), amount: fmt.money(Number(p.amount ?? 0)) });
+          : t(p.stage ? "sub_due_stage" : "sub_due_signing", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), stage: iso(s("stage")), amount: fmt.money(Number(p.amount ?? 0)) }) +
+              (p.payday ? t("sub_due_payday", { date: fmt.payDay(s("payday")) }) : "");
+      case "subcontractor_payday":
+        return Number(p.late) > 0.005
+          ? t("sub_payday_late", { n: Number(p.count ?? 0), amount: fmt.money(Number(p.amount ?? 0)), late: fmt.money(Number(p.late)) })
+          : t("sub_payday", { n: Number(p.count ?? 0), amount: fmt.money(Number(p.amount ?? 0)) });
       case "agreement_review":
         // a stage his payment was on left the order: it moved to the final stage (Munira, Dec 2026)
         if (p.stage_moved) return t("agreement_stage_moved", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), from: iso(s("stage_moved")), stage: iso(s("stage")) });
