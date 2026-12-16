@@ -37,9 +37,14 @@ export function subWarranty(w: SubWarrantyRow | null | undefined, today: string)
  * Who did the works on a project, for a repair (piece 4c, Munira): an agreement with work recorded, or
  * still running — never one closed with nothing done (a team booked then replaced). One line each.
  */
-export function workedOn(rows: { subcontractor_number: string; name: string; status: string; done_m2: number | null; done_percent: number | null }[]) {
-  const seen = new Map<string, { number: string; name: string }>();
+export function workedOn(rows: { subcontractor_number: string; name: string; scope?: string | null; status: string; done_m2: number | null; done_percent: number | null }[]) {
+  const seen = new Map<string, { number: string; name: string; scope?: string }>();
   for (const r of rows)
-    if (r.status === "active" || Number(r.done_m2 ?? 0) > 0 || Number(r.done_percent ?? 0) > 0) if (!seen.has(r.subcontractor_number)) seen.set(r.subcontractor_number, { number: r.subcontractor_number, name: r.name });
+    if (r.status === "active" || Number(r.done_m2 ?? 0) > 0 || Number(r.done_percent ?? 0) > 0) {
+      const had = seen.get(r.subcontractor_number);
+      // what he did, so the owner knows who a «crack in the ceiling» is for (Sara): his scopes on the project
+      const scope = [had?.scope, r.scope?.trim()].filter(Boolean).join("، ") || undefined;
+      seen.set(r.subcontractor_number, { number: r.subcontractor_number, name: r.name, ...(scope ? { scope } : {}) });
+    }
   return [...seen.values()];
 }

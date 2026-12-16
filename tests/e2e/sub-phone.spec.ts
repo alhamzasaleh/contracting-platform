@@ -22,7 +22,8 @@ test("no WhatsApp mobile: the list marks him under «يحتاج إجراء»; hi
   await expect(page.getByTestId("sub-row").filter({ hasText: "ورشة الدقة للدهانات" }).getByTestId("sub-flag-no-phone")).toBeVisible();
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-007?phone=none");
   const line = page.getByTestId("sub-no-phone");
-  await expect(line).toContainText("011 456 7890");
+  // the number is right above (his phone link), not repeated in the warning (Sara, round 3)
+  await expect(page.getByTestId("sub-phone")).toContainText("011 456 7890");
   await expect(line).toContainText("ما يوصله واتساب");
   await line.getByTestId("sub-no-phone-fix").click();
   await expect(page.getByTestId("sub-phone-input")).toBeFocused();

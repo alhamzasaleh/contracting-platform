@@ -15,7 +15,7 @@ export type MaintenanceItem = {
   /** closed / rejected: when, and by which staff member (null = the client confirmed) */
   closed_at?: string | null; closed_by?: string | null;
   /** who did the work on the project (piece 4c — called back to repair his work): purchases.view */
-  subs?: { number: string; name: string }[];
+  subs?: { number: string; name: string; scope?: string }[];
 };
 export type WarrantyItem = { number: string; client: string; handover_at: string; warranty_end: string; active: boolean };
 export type MaintenancePageData = {
@@ -83,13 +83,13 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
               // a name hint only: a failed read leaves the line out, never the page (Munira)
               supabase.rpc("project_subcontractors_field", { p_contract: c }).then(({ data: subs, error }) => {
                 if (error) console.error("[maintenance] subcontractors", error.code);
-                return [c, error ? [] : workedOn(subs ?? [])] as [string, { number: string; name: string }[]];
+                return [c, error ? [] : workedOn(subs ?? [])] as [string, { number: string; name: string; scope?: string }[]];
               }),
             ),
           );
           return new Map(all);
         })
-      : new Map<string, { number: string; name: string }[]>(),
+      : new Map<string, { number: string; name: string; scope?: string }[]>(),
   ]);
   const repairCost = new Map(costRows.map((c) => [c.id, c.cost]));
   const list = list0 ?? [];

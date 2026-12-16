@@ -15,8 +15,13 @@ const page = (subs: { number: string; name: string }[] | undefined, subLinks: bo
 describe("who did the work on a repair", () => {
   it("names the subcontractor with a link to his page for who may open it", () => {
     const html = page([{ number: "SC-2026-003", name: "أبو فهد" }], true);
-    expect(html).toContain("نفّذ الأعمال");
+    expect(html).toContain("مقاول الباطن في المشروع");
     expect(html).toContain('href="/projects/subcontractors/SC-2026-003"');
+  });
+  it("what he did, and the link underlined for a phone (Sara)", () => {
+    const html = page([{ number: "SC-2026-003", name: "أبو فهد", scope: "أسقف المجلس" } as { number: string; name: string }], true);
+    expect(html).toContain("(أسقف المجلس)");
+    expect(html).toMatch(/class="[^"]*\bunderline\b[^"]*"[^>]*>أبو فهد/);
   });
   it("his name only for the others", () => {
     const html = page([{ number: "SC-2026-003", name: "أبو فهد" }], false);
@@ -24,6 +29,6 @@ describe("who did the work on a repair", () => {
     expect(html).not.toContain("/projects/subcontractors/SC-2026-003");
   });
   it("no subcontractor on the project: nothing said", () => {
-    expect(page([], true)).not.toContain("نفّذ الأعمال");
+    expect(page([], true)).not.toContain("مقاول الباطن في المشروع");
   });
 });

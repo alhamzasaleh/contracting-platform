@@ -3426,18 +3426,21 @@
     "linkSoon": "{n, plural, =0 {ينتهي رابطه اليوم} =1 {ينتهي رابطه بكرة} =2 {ينتهي رابطه خلال يومين} few {ينتهي رابطه خلال # أيام} other {ينتهي رابطه خلال # يوماً}} ({date})، أرسل له رابطاً جديداً",
     "linkExpired": "انتهى رابطه في {date}، أرسل له رابطاً جديداً",
     "noPhoneFix": "أضفه",
-    "phoneLandline": "رقمه {phone} ما يوصله واتساب، ما توصله رسائل الدفعات",
+    "phoneLandline": "رقمه ما يوصله واتساب، ما توصله رسائل الدفعات",
     "phoneLandlineFix": "عدّله",
     "phoneAddHint": "أضف جواله عشان توصله رسائل الدفعات",
-    "warrantyBeforeOwn": "ضمان أعمالك {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} تبدأ من تسليم المشروع للعميل",
+    "warrantyBeforeOwn": "ضمان أعمالك: {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}}، يبدأ من تسليم المشروع للعميل",
     "warrantyRunningOwn": "ضمان أعمالك: {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} من تسليم المشروع ({from}) حتى {until}",
     "warrantyEndedOwn": "انتهى ضمان أعمالك في {until}",
-    "warrantyBefore": "ضمان أعماله {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} تبدأ من تسليم المشروع للعميل",
+    "warrantyBefore": "ضمان أعماله: {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}}، يبدأ من تسليم المشروع للعميل",
     "warrantyRunning": "ضمان أعماله: {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} من تسليم المشروع ({from}) حتى {until}",
     "warrantyEnded": "انتهى ضمان أعماله في {until}",
     "linkNoWa": "رقمه ما يوصله واتساب، انسخ الرابط وأرسله له بطريقة ثانية",
     "editNamed": "تعديل بيانات {name}",
-    "phoneTakenPlain": "الرقم مسجّل للمقاول {name}"
+    "phoneTakenPlain": "الرقم مسجّل للمقاول {name}",
+    "linkNoneNoWa": "ما فيه رابط شغّال، أنشئه وانسخه وأرسله له بطريقة ثانية",
+    "linkNoPhone": "ما له جوال، انسخ الرابط وأرسله له بطريقة ثانية",
+    "newLink": "رابط جديد"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4039,7 +4042,7 @@
     "closedBy": "أغلقه {name} في {date}",
     "ourTeam": "فريق الشركة",
     "rejectedBy": "رفضه {name} في {date}",
-    "doneBy": "نفّذ الأعمال:"
+    "doneBy": "مقاول الباطن في المشروع:"
   },
   "warranty": {
     "title": "الضمان والصيانة",

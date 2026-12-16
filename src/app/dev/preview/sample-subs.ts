@@ -10,6 +10,7 @@ const STAGE_DUES = [
 
 const projects = [
   { id: "k0", number: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال" },
+  { id: "k1", number: "C-2026-002", client: "أبو فهد · مجلس الملقا" },
   { id: "k2", number: "C-2026-005", client: "فيلا الياسمين" },
   { id: "k3", number: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس" },
 ];
@@ -32,8 +33,8 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   agreements: [
     {
       id: "g1", subcontractor_id: "s1", contract_id: "k0", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400, schedule: "weekly", status: "active", auto_progress: false,
-      // his warranty follows the project's (piece 4c): handed over, running
-      warranty: { months: 6, handover_on: "2026-12-10", ends_on: "2027-06-10" },
+      // his warranty follows the project's (piece 4c): running project, not handed over yet (as on his page)
+      warranty: { months: 6, handover_on: null, ends_on: null },
       work: [
         { id: "w1", work_date: "2026-11-21", quantity_m2: 120, percent: null, amount: 1800, note: null, auto: false },
         { id: "w2", work_date: "2026-11-22", quantity_m2: 160, percent: null, amount: 2400, note: "الصالة والممر، تقفيل الألواح", auto: false },
@@ -76,6 +77,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
   agreements: [
     ...SAMPLE_SUBS.agreements,
     { id: "g4", subcontractor_id: "s4", contract_id: "k0", scope: "تركيب قواطع الدور الأول", basis: "lump", rate: 3000, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
+      warranty: { months: 6, handover_on: null, ends_on: null },
       work: [{ id: "w5", work_date: "2026-11-28", quantity_m2: null, percent: 40, amount: 1200, note: null, auto: false }], payments: [] },
     { id: "g5", subcontractor_id: "s5", contract_id: "k2", scope: "دهان داخلي للمجلس", basis: "per_m2", rate: 10, quantity_m2: 300, schedule: "weekly", status: "active", auto_progress: false,
       // registered on 11 Dec, after this work; per m² before VAT, fixed by his voucher of 12 Dec
@@ -90,7 +92,9 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
         { seq: 1, percent: 30, amount: 1200, event: "signing" as const, stage: null, due_at: "2026-12-08T09:00:00Z" },
         { seq: 2, percent: 70, amount: 2800, event: "stage" as const, stage: "التسليم", due_at: null },
       ] },
-    { id: "g8", subcontractor_id: "s8", contract_id: "k0", scope: "تشطيب أسقف المستودع", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
+    // a finished project handed over in October: his warranty runs; the repair on C-2026-002 names him (maintenance preview)
+    { id: "g8", subcontractor_id: "s8", contract_id: "k1", scope: "أسقف جبس المجلس", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
+      warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
       work: [{ id: "w8", work_date: "2026-10-01", quantity_m2: null, percent: 100, amount: 2500, note: null, auto: false }],
       payments: [{ id: "p4", number: "SP-2026-007", paid_on: "2026-10-05", amount: 2500, method: "transfer", reference: "FT-70001" }] },
   ],
@@ -285,14 +289,34 @@ export function subsWithPhones(phone: string | undefined): typeof SAMPLE_SUB_LIS
 /**
  * `?link=soon|lastday|expired` on a subcontractor's preview page (Sara, round 2 of piece 4): his page link
  * ending in five days, ending tonight (Riyadh), or ended — relative to now, as the card reads the clock.
+ * The link is extended by every work or payment recorded for him, so his movements are moved back to 90
+ * days before that end (Sara, round 3): the preview never contradicts the rule.
  */
-export function withLinkState<T extends { subs: { id: string }[]; links?: { subcontractor_id: string; created_at: string; expires_at: string }[] }>(data: T, state: string | undefined, subId: string): T {
+type Movable = { subcontractor_id: string; work?: { work_date: string }[]; payments?: { paid_on: string }[]; voids?: { paid_on: string; cancelled_at: string }[] };
+export function withLinkState<T extends { subs: { id: string }[]; agreements: Movable[]; links?: { subcontractor_id: string; created_at: string; expires_at: string }[] }>(data: T, state: string | undefined, subId: string): T {
   if (state !== "soon" && state !== "lastday" && state !== "expired") return data;
+  const DAY = 86_400_000;
   const now = Date.now();
-  // Riyadh midnight after today = 21:00 UTC (no DST)
-  const tonight = new Date(now + 3 * 3600_000);
-  tonight.setUTCHours(0, 0, 0, 0);
-  const end = tonight.getTime() + 21 * 3600_000;
-  const exp = state === "lastday" ? end : state === "soon" ? end + 5 * 86_400_000 : end - 10 * 86_400_000;
-  return { ...data, links: [{ subcontractor_id: subId, created_at: new Date(exp - 91 * 86_400_000).toISOString(), expires_at: new Date(exp).toISOString() }] };
+  // Riyadh midnight after today = 21:00 UTC of the Riyadh date (no DST)
+  const riyadh = new Date(now + 3 * 3600_000);
+  riyadh.setUTCHours(0, 0, 0, 0);
+  const end = riyadh.getTime() + 21 * 3600_000;
+  const exp = state === "lastday" ? end : state === "soon" ? end + 5 * DAY : end - 10 * DAY;
+  const lastMove = new Date(exp - 91 * DAY + 3 * 3600_000).toISOString().slice(0, 10);
+  const own = data.agreements.filter((g) => g.subcontractor_id === subId);
+  const days = own.flatMap((g) => [...(g.work ?? []).map((w) => w.work_date), ...(g.payments ?? []).map((p) => p.paid_on), ...(g.voids ?? []).map((v) => v.cancelled_at.slice(0, 10))]);
+  const latest = days.sort().at(-1);
+  const shift = latest ? Math.round((Date.parse(latest) - Date.parse(lastMove)) / DAY) : 0;
+  const back = (d: string) => new Date(Date.parse(d.slice(0, 10)) - shift * DAY).toISOString().slice(0, 10);
+  const agreements = data.agreements.map((g) =>
+    g.subcontractor_id !== subId || shift <= 0
+      ? g
+      : {
+          ...g,
+          ...(g.work ? { work: g.work.map((w) => ({ ...w, work_date: back(w.work_date) })) } : {}),
+          ...(g.payments ? { payments: g.payments.map((p) => ({ ...p, paid_on: back(p.paid_on) })) } : {}),
+          ...(g.voids ? { voids: g.voids.map((v) => ({ ...v, paid_on: back(v.paid_on), cancelled_at: back(v.cancelled_at) })) } : {}),
+        },
+  );
+  return { ...data, agreements, links: [{ subcontractor_id: subId, created_at: new Date(exp - 91 * DAY).toISOString(), expires_at: new Date(exp).toISOString() }] };
 }

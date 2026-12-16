@@ -143,13 +143,17 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
         </p>
         {/* no number vs a number WhatsApp can't reach, fixed in one tap (Sara) */}
         {row?.noPhone && (
-          <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] font-semibold text-warning" data-testid="sub-no-phone">
-            <AlertTriangle className="size-4 shrink-0" aria-hidden />
-            <span>{s.phone ? t("phoneLandline", { phone: ltr(displayPhone(s.phone) ?? s.phone) }) : t("noPhone")}</span>
+          // one line with its icon, the number not repeated (it's right above), same weight as the IBAN line (Sara)
+          <p className="text-[13px] text-warning" data-testid="sub-no-phone">
+            <AlertTriangle className="me-1.5 inline size-4 align-[-3px]" aria-hidden />
+            {s.phone ? t("phoneLandline") : t("noPhone")}
             {canManage && (
-              <button type="button" onClick={onEditPhone ?? onEdit} className="inline-flex min-h-11 min-w-11 items-center justify-center underline" data-testid="sub-no-phone-fix">
-                {s.phone ? t("phoneLandlineFix") : t("noPhoneFix")}
-              </button>
+              <>
+                {" · "}
+                <button type="button" onClick={onEditPhone ?? onEdit} className="inline-flex min-h-11 min-w-11 items-center justify-center underline" data-testid="sub-no-phone-fix">
+                  {s.phone ? t("phoneLandlineFix") : t("noPhoneFix")}
+                </button>
+              </>
             )}
           </p>
         )}
@@ -276,16 +280,17 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
       {/* an ended link is a warning only when he still has something to follow — work running or money owed (Sara) */}
       <p className={cn("text-[12px]", state.kind === "soon" || (state.kind === "expired" && (working || owed)) ? "font-semibold text-warning" : "text-muted-foreground")} data-testid="sub-link-state">
         {state.kind === "none"
-          ? t("linkNone")
+          ? t(waPhone(s.phone) ? "linkNone" : "linkNoneNoWa")
           : state.kind === "expired"
             ? t("linkExpired", { date: fmt.date(state.until!) })
             : state.kind === "soon"
               ? t("linkSoon", { n: state.days, date: fmt.date(state.until!) })
               : t("linkActive", { date: fmt.date(state.until!) })}
       </p>
-      {!waPhone(s.phone) && (
+      {/* he can't get WhatsApp: said once, by his phone's state — never «send it by WhatsApp» beside it (Sara) */}
+      {!waPhone(s.phone) && state.kind !== "none" && (
         <p className="text-[12px] text-muted-foreground" data-testid="sub-link-no-wa">
-          {t("linkNoWa")}
+          {t(s.phone ? "linkNoWa" : "linkNoPhone")}
         </p>
       )}
       {url && (
@@ -326,7 +331,7 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
             })
           }
         >
-          <Send /> {live ? t("renewLink") : t("issueLink")}
+          <Send /> {live ? t("renewLink") : state.kind === "expired" ? t("newLink") : t("issueLink")}
         </Button>
         {/* ending soon: a new link, not a reminder of the one about to end (Sara) */}
         {state.kind === "active" && !url && <WhatsAppButton phone={s.phone} text={text} label={t("remindWhatsapp")} />}
@@ -466,6 +471,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                 return (
                   <div key={g.id} className="grid gap-3 rounded-2xl bg-surface-sunken/50 p-4" data-testid="sub-agreement">
                     <div className="flex flex-wrap items-center justify-between gap-2">
+                      {/* the warranty sits under the title on every width (Sara) */}
+                      <div className="grid min-w-0 gap-1">
                       <p className="font-bold">
                         {p ? (
                           (() => {
@@ -477,6 +484,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         · {g.scope}
                       </p>
                       <SubWarrantyLine w={g.warranty} today={data.today ?? ""} />
+                      </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge>{g.basis === "per_m2" ? (g.vat?.since && g.schedule !== "stages" ? t(g.vat.inclusive ? "perM2In" : "perM2Ex", { rate: fmt.money(g.rate) }) : t("perM2", { rate: fmt.money(g.rate) })) : t("lump")}</Badge>
                         <Badge tone="info">{t(`sched_${g.schedule}`)}</Badge>

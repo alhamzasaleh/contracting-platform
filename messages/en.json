@@ -3426,7 +3426,7 @@
     "linkSoon": "{n, plural, =0 {His link ends today} one {His link ends in # day} other {His link ends in # days}} ({date}), send him a new one",
     "linkExpired": "His link ended on {date}, send him a new one",
     "noPhoneFix": "Add it",
-    "phoneLandline": "His number {phone} can't get WhatsApp, payment messages don't reach him",
+    "phoneLandline": "His number can't get WhatsApp, payment messages don't reach him",
     "phoneLandlineFix": "Change it",
     "phoneAddHint": "Add his mobile so payment messages reach him",
     "warrantyBeforeOwn": "Your work's warranty: {months, plural, one {# month} other {# months}} from the project's handover to the client",
@@ -3437,7 +3437,10 @@
     "warrantyEnded": "His work's warranty ended on {until}",
     "linkNoWa": "His number can't get WhatsApp — copy the link and send it to him another way",
     "editNamed": "Edit {name}",
-    "phoneTakenPlain": "This number belongs to subcontractor {name}"
+    "phoneTakenPlain": "This number belongs to subcontractor {name}",
+    "linkNoneNoWa": "No working link — create one, copy it and send it to him another way",
+    "linkNoPhone": "He has no mobile — copy the link and send it to him another way",
+    "newLink": "New link"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4039,7 +4042,7 @@
     "closedBy": "Closed by {name} on {date}",
     "ourTeam": "our team",
     "rejectedBy": "Rejected by {name} on {date}",
-    "doneBy": "Work done by:"
+    "doneBy": "Subcontractor on this project:"
   },
   "warranty": {
     "title": "Warranty & maintenance",

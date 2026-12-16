@@ -22,7 +22,7 @@ describe("his warranty line", () => {
 // Munira (piece 4c): a subcontractor whose team was booked then replaced did no work — never named on a repair
 describe("who did the works on a project", async () => {
   const { workedOn } = await import("@/lib/subcontractors/link");
-  const row = (number: string, status: string, done_m2: number, done_percent: number) => ({ subcontractor_number: number, name: number, status, done_m2, done_percent });
+  const row = (number: string, status: string, done_m2: number, done_percent: number) => ({ subcontractor_number: number, name: number, scope: null, status, done_m2, done_percent });
   it("work recorded, or still running: named once each", () => {
     expect(workedOn([row("SC-1", "closed", 120, 0), row("SC-2", "active", 0, 0), row("SC-1", "active", 0, 0), row("SC-3", "closed", 0, 40)])).toEqual([
       { number: "SC-1", name: "SC-1" },
@@ -32,5 +32,12 @@ describe("who did the works on a project", async () => {
   });
   it("a closed agreement with nothing done: not named", () => {
     expect(workedOn([row("SC-9", "closed", 0, 0)])).toEqual([]);
+  });
+});
+
+describe("what he did on the project, next to his name (Sara)", async () => {
+  const { workedOn } = await import("@/lib/subcontractors/link");
+  it("his scopes on the project", () => {
+    expect(workedOn([{ subcontractor_number: "SC-1", name: "أبو فهد", scope: "أسقف المجلس", status: "closed", done_m2: 80, done_percent: 0 }, { subcontractor_number: "SC-1", name: "أبو فهد", scope: "قواطع", status: "active", done_m2: 0, done_percent: 0 }])).toEqual([{ number: "SC-1", name: "أبو فهد", scope: "أسقف المجلس، قواطع" }]);
   });
 });

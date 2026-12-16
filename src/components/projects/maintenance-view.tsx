@@ -174,13 +174,15 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
               {r.subs.map((x, i) => (
                 <React.Fragment key={x.number}>
                   {i > 0 && sep}
+                  {/* a link that looks like one on a phone too: always underlined (Sara) */}
                   {data.subLinks ? (
-                    <Link href={`${base}/projects/subcontractors/${x.number}`} className="inline-flex items-center text-foreground underline-offset-2 hover:underline pointer-coarse:min-h-11">
+                    <Link href={`${base}/projects/subcontractors/${x.number}`} className="inline-flex items-center text-foreground underline underline-offset-2 pointer-coarse:min-h-11">
                       {x.name}
                     </Link>
                   ) : (
                     x.name
                   )}
+                  {x.scope && <span> ({x.scope})</span>}
                 </React.Fragment>
               ))}
             </p>

@@ -136,3 +136,39 @@ describe("a landline: no WhatsApp, no tel:+0 (Sara, round 2)", () => {
     expect(withPhone("0114567890")).toContain("011 456 7890");
   });
 });
+
+describe("his link card says one thing by his phone (Sara, round 3)", () => {
+  const card = (phone: string | null, links: { subcontractor_id: string; created_at: string; expires_at: string }[] = []) => {
+    const sub = { ...SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-005")!, phone };
+    const data = { ...SAMPLE_SUB_LIST, canManage: true, allProjects: true, links: links.map((l) => ({ ...l, subcontractor_id: sub.id })), subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
+    const html = render(<SubcontractorsView single data={data} />);
+    return html.slice(html.indexOf('data-testid="sub-link"'));
+  };
+  it("no link and no WhatsApp: one sentence, never «بالواتساب»", () => {
+    const html = card("0114567890");
+    expect(html).toContain("أنشئه وانسخه وأرسله له بطريقة ثانية");
+    expect(html).not.toContain("بالواتساب");
+    expect(html).not.toContain('data-testid="sub-link-no-wa"');
+  });
+  it("no phone at all: «ما له جوال», not «رقمه ما يوصله»", () => {
+    const html = card(null, [{ subcontractor_id: "", created_at: "2026-12-01T07:00:00Z", expires_at: new Date(Date.now() + 60 * 86_400_000).toISOString() }]);
+    expect(html).toContain("ما له جوال، انسخ الرابط");
+    expect(html).not.toContain("رقمه ما يوصله");
+  });
+  it("an ended link: «رابط جديد»", () => {
+    const html = card("966557778888", [{ subcontractor_id: "", created_at: "2026-09-01T07:00:00Z", expires_at: "2026-12-01T21:00:00Z" }]);
+    expect(html).toContain("رابط جديد");
+    expect(html).not.toContain("إنشاء رابط");
+  });
+});
+
+describe("the landline warning (Sara, round 3)", () => {
+  it("no repeated number, normal weight", () => {
+    const sub = { ...SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-005")!, phone: "0114567890" };
+    const html = render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) }} />);
+    const at = html.indexOf('data-testid="sub-no-phone"');
+    const line = html.slice(html.lastIndexOf("<p", at), html.indexOf("</p>", at));
+    expect(line).not.toContain("011 456 7890");
+    expect(line).not.toContain("font-semibold");
+  });
+});
