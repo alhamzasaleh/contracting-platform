@@ -3625,7 +3625,13 @@
     "signField_schedule": "Payments",
     "signField_supplies": "Materials",
     "signField_starts_on": "Start",
-    "signField_ends_on": "End"
+    "signField_ends_on": "End",
+    "signEditDates": "Change dates or materials",
+    "signNothingChanged": "Nothing changed in the materials or dates.",
+    "signChangeLine": "{field}: {from} → {to}",
+    "signVal_inc": "VAT included",
+    "signVal_ex": "Before VAT",
+    "signEditWithdraws": "Saving pulls back the copy waiting for his signature; send it to him again afterwards."
   },
   "petty": {
     "newAccount": "New petty cash account",

@@ -49,9 +49,13 @@ export const SAMPLE_AGREEMENT_CAMERAS: AgreementTerms = {
   starts_on: "2026-12-11", ends_on: "2026-12-31", warranty_months: 12,
 };
 
-/** an items order whose subcontractor adds his VAT on 5,550: 6,382.50 paid 50 / 40 / 10 (Abdulaziz's example ب) */
+/** SA-2026-003 as he signed it on 11 Dec: ending the 25th (staff moved it to the 31st after) */
+export const SAMPLE_AGREEMENT_CAMERAS_SIGNED: AgreementTerms = { ...SAMPLE_AGREEMENT_CAMERAS, ends_on: "2026-12-25" };
+
+/** an items order priced 6,382.50 with his VAT (5,550 + 832.50), paid 50 / 40 / 10 (Abdulaziz's example ب) */
 export const SAMPLE_AGREEMENT_ORDER_VAT: AgreementTerms = {
   ...SAMPLE_AGREEMENT_CAMERAS, number: "SA-2026-004",
+  sub: { number: "SC-2026-012", name: "مؤسسة الرؤية الذكية للأنظمة الأمنية", cr_number: "7045678901", phone: "0557778888", vat_number: "310987654300003" },
   project: { ...SAMPLE_AGREEMENT_CAMERAS.project, contract: "C-2026-015", client: "أبو فيصل الدوسري", title: "كاميرات فيلا الملقا", district: "الملقا" },
   rate: 6382.5, value: { net: 5550, vat: 832.5, total: 6382.5 },
   dues: [
@@ -65,7 +69,7 @@ export const SAMPLE_AGREEMENT_ORDER_VAT: AgreementTerms = {
 /** a registered subcontractor priced per m² before VAT: 135.85 m² × 12.50 = 1,698.13 + 254.72 = 1,952.85; no warranty */
 export const SAMPLE_AGREEMENT_PER_M2_VAT: AgreementTerms = {
   ...SAMPLE_AGREEMENT_GYPSUM, number: "SA-2026-005",
-  sub: { number: "SC-2026-005", name: "مؤسسة البياض للدهانات", cr_number: "7034567890", phone: "0556667777", vat_number: "302345678900003" },
+  sub: { number: "SC-2026-013", name: "مؤسسة البياض للدهانات", cr_number: "7034567890", phone: "0556667777", vat_number: "302345678900003" },
   project: { contract: "C-2026-016", client: "أبو ناصر الشهري", title: "ملحق فيلا العارض", city: "الرياض", district: "العارض", service: "interior", service_name_ar: "دهانات داخلية", service_name_en: "Interior paint", items: false },
   scope: "دهان جدران الملحق", supplies: "us", basis: "per_m2", rate: 12.5, quantity_m2: 135.85, price_includes_vat: false,
   registered: true, value: { net: 1698.13, vat: 254.72, total: 1952.85 }, schedule: "weekly",
@@ -88,7 +92,7 @@ export const SAMPLE_AGREEMENT_VERSIONS: Record<string, AgreementVersion[]> = {
  */
 export function sampleAgreementPage(kind: "sent" | "fresh" | "signed" | "nowarranty"): SubPortalAgreementDoc {
   if (kind === "signed") return {
-    terms: SAMPLE_AGREEMENT_CAMERAS, version: 1, status: "signed", sent_at: "2026-12-11T10:00:00Z",
+    terms: SAMPLE_AGREEMENT_CAMERAS_SIGNED, version: 1, status: "signed", sent_at: "2026-12-11T10:00:00Z",
     signed_at: "2026-12-11T18:30:00Z", signed_name: "فهد العتيبي", signature: SIGNATURE, remark: null, remark_at: null,
     id_needed: false, id_number: null, changed: [{ field: "ends_on", from: "2026-12-25", to: "2026-12-31" }],
   };

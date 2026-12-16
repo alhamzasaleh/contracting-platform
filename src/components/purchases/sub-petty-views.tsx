@@ -1191,6 +1191,11 @@ function AgreementDialog({
           </div>
         </div>
       )}
+      {initial && signState(initial.versions ?? []).pending && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="agreement-edit-withdraws">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("signEditWithdraws")}
+        </p>
+      )}
       {initial && signState(initial.versions ?? []).signed && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="agreement-edit-signed">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("signEditWarn")}
@@ -1269,7 +1274,10 @@ function AgreementDialog({
       )}
       {initial && initial.schedule !== "stages" && (
         <>
-          <Segmented name={t("signSupplies")} value={supplies} onChange={setSupplies} options={[{ value: "us", label: t("signSupplies_us") }, { value: "sub", label: t("signSupplies_sub") }]} />
+          <div className="grid gap-1.5">
+            <p className="text-[13px] font-semibold">{t("signSupplies")}</p>
+            <Segmented name={t("signSupplies")} value={supplies} onChange={setSupplies} options={[{ value: "us", label: t("signSupplies_us") }, { value: "sub", label: t("signSupplies_sub") }]} />
+          </div>
           <div className="field-row grid gap-3 sm:grid-cols-2">
             <Field id="ag-starts" label={t("signStarts")}>
               <Input type="date" value={starts} onChange={(e) => setStarts(e.target.value)} data-testid="agreement-edit-starts" />

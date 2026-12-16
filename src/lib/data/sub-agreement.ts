@@ -9,9 +9,10 @@ export type SubAgreementDoc = { terms: AgreementTerms; version: AgreementDocVers
 
 /**
  * The staff copy of an agreement (piece 5ب, ق12): a chosen version (`?v=n`), else the one he signed last, else the one
- * waiting for him, else a draft from the live agreement. Reads under RLS (purchases.view + costs.view + the project).
+ * waiting for him, else a draft from the live agreement. `draft` = the live terms as they would be sent now (the send
+ * dialog's «اقرأ قبل الإرسال» after an edit — Sara, round 2). Reads under RLS (purchases.view + costs.view + the project).
  */
-export async function loadSubAgreementDoc(session: SessionContext, number: string, v?: number | null): Promise<SubAgreementDoc> {
+export async function loadSubAgreementDoc(session: SessionContext, number: string, v?: number | null, draftOnly = false): Promise<SubAgreementDoc> {
   const supabase = await createClient();
   const { data: g, error } = await supabase
     .from("subcontractor_agreements")
@@ -31,8 +32,8 @@ export async function loadSubAgreementDoc(session: SessionContext, number: strin
   ]);
   if (ve) throw ve;
   const list = versions ?? [];
-  const pick = v != null ? list.find((x) => x.version === v) : (list.find((x) => x.status === "signed") ?? list.find((x) => x.status === "sent"));
-  if (v != null && !pick) notFound();
+  const pick = draftOnly ? undefined : v != null ? list.find((x) => x.version === v) : (list.find((x) => x.status === "signed") ?? list.find((x) => x.status === "sent"));
+  if (!draftOnly && v != null && !pick) notFound();
   if (pick) {
     return {
       terms: pick.terms as AgreementTerms,

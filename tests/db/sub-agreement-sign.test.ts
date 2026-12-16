@@ -352,6 +352,19 @@ describe("review round 1 (Munira, Dec 2026)", () => {
     expect(await queued()).toBe(0);
   });
 
+  it("a signed agreement paid by the order's stages: its end date moved through the send, marked, and his new version waits (Sara م2)", async () => {
+    const g = await agree(sub, contract);
+    await send(g.id);
+    await sign(g.number, 1);
+    await asAdmin((q) => q("update public.subcontractor_agreements set schedule = 'stages' where id = $1", [g.id]));
+    const ends = await asAdmin(async (q) => (await q<{ d: string }>("select (ends_on + 6)::text d from public.subcontractor_agreements where id = $1", [g.id])).rows[0].d);
+    const r = await as({ userId: owner }, async (q) => (await q<{ r: { version: number } }>("select public.send_sub_agreement($1, null, null, $2::date) as r", [g.id, ends])).rows[0].r);
+    expect(r.version).toBe(2);
+    const row = await asAdmin(async (q) => (await q<{ ends_on: string; terms_edited: string[] }>("select ends_on::text, terms_edited from public.subcontractor_agreements where id = $1", [g.id])).rows[0]);
+    expect(row.ends_on).toBe(ends);
+    expect((await doc(g.number))!.version).toBe(2);
+  });
+
   it("the send dialog's choices are written by the send itself: a refused send changes nothing", async () => {
     const g = await agree(sub, sent);
     const before = await asAdmin(async (q) => (await q<{ supplies: string; ends_on: string }>("select supplies, ends_on::text from public.subcontractor_agreements where id = $1", [g.id])).rows[0]);

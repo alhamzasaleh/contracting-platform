@@ -105,8 +105,20 @@ test("staff: each agreement's state on his card, the document, and the payment w
   await expect(page.getByTestId("agreement-signed")).toContainText("فهد العتيبي");
   await expect(page.getByTestId("agreement-changed")).toBeVisible();
   await page.getByTestId("agreement-send").click();
-  await expect(page.getByRole("dialog").getByTestId("agreement-send-changed")).toContainText("النهاية");
-  await expect(page.getByRole("dialog").getByTestId("agreement-send-doc")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  // what changed, from → to; «اقرأ قبل الإرسال» opens the terms as they go now, not his signed copy (Sara م1)
+  await expect(dialog.getByTestId("agreement-send-changed")).toContainText("النهاية");
+  await expect(dialog.getByTestId("agreement-send-changed")).toContainText("←");
+  await expect(dialog.getByTestId("agreement-send-doc")).toHaveAttribute("href", /SA-2026-003\?draft=1$/);
+});
+
+test("his signed copy keeps the end he signed; the draft to send shows the new one (Sara م3)", async ({ page }) => {
+  await page.goto("/dev/preview/print/sub-agreements/SA-2026-003");
+  await expect(page.getByTestId("agreement-dates")).toContainText("25");
+  await page.goto("/dev/preview/print/sub-agreements/SA-2026-003?draft=1");
+  await expect(page.getByTestId("agreement-dates")).toContainText("31");
+  await page.goto("/dev/preview/sub-page/agreement/signed");
+  await expect(page.getByTestId("agreement-dates").filter({ visible: true })).toContainText("25");
 });
 
 test("his end after the project's delivery is warned when sent, never blocked; an end before it says nothing (Munira ق2)", async ({ page }) => {

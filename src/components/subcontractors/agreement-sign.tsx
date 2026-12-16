@@ -54,6 +54,7 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions, s
     start(async () => {
       setMsg(null);
       if (!starts || !ends || ends < starts) return setMsg(te("agreementDates"));
+      if (unchanged) return setMsg(t("signNothingChanged"));
       if (!actions) return setOpen(false);
       const r = await settle(() => actions.send({ id: g.id, supplies, starts_on: starts, ends_on: ends }));
       if (r.ok) {
@@ -72,7 +73,27 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions, s
   const vatOpen = !!g.vat_review;
   const docHref = g.number ? `${base}/print/sub-agreements/${encodeURIComponent(g.number)}` : null;
   const waText = g.number && sub ? t("waAgreementSign", { name: sub.name, number: g.number, project: project ?? "" }) : "";
-  const sendLabel = state === "changed" ? t("signSendEdit") : state === "edited" ? t("signSendAgain") : state === "sent" || state === "remark" ? t("signResend") : t("signSend");
+  // a signed agreement paid by the order's stages has no edit dialog (its price and payments come from the order):
+  // its dates and materials change here and go back to him for signature (Sara م2)
+  const stagesSigned = state === "signed" && g.schedule === "stages";
+  const editing = state === "changed" || state === "edited" || stagesSigned;
+  const readHref = docHref && (editing ? `${docHref}?draft=1` : docHref);
+  const unchanged = stagesSigned && supplies === (g.supplies ?? "us") && starts === (g.starts_on ?? "") && ends === (g.ends_on ?? "");
+  const changeValue = (field: string, value: unknown) =>
+    value == null || value === ""
+      ? "—"
+      : field === "starts_on" || field === "ends_on"
+        ? fmt.date(String(value))
+        : field === "supplies"
+          ? t(value === "sub" ? "signSupplies_sub" : "signSupplies_us")
+          : field === "rate"
+            ? fmt.money(Number(value))
+            : field === "quantity_m2"
+              ? fmt.number(Number(value))
+              : typeof value === "boolean"
+                ? t(value ? "signVal_inc" : "signVal_ex")
+                : String(value);
+  const sendLabel = stagesSigned ? t("signEditDates") : state === "changed" ? t("signSendEdit") : state === "edited" ? t("signSendAgain") : state === "sent" || state === "remark" ? t("signResend") : t("signSend");
   return (
     <div className="grid gap-1.5 text-[13px]" data-testid="agreement-sign">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -114,7 +135,7 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions, s
             <FileText className="size-3.5" aria-hidden /> {t("signDoc")}
           </Link>
         )}
-        {canManage && actions && state !== "signed" && (
+        {canManage && actions && (state !== "signed" || stagesSigned) && (
           <Button type="button" size="sm" variant="secondary" className="min-h-11" disabled={!hasLink || vatOpen} onClick={() => { setMsg(null); setOpen(true); }} data-testid="agreement-send">
             {sendLabel}
           </Button>
@@ -134,7 +155,7 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions, s
       <FormDialog
         open={open}
         onOpenChange={(v) => !v && setOpen(false)}
-        title={t(state === "changed" || state === "edited" ? "signDialogTitleEdit" : "signDialogTitle", { number: ltr(g.number ?? "") })}
+        title={t(editing ? "signDialogTitleEdit" : "signDialogTitle", { number: ltr(g.number ?? "") })}
         description={t("signDialogBody")}
         pending={pending}
         submitLabel={t("signSend")}
@@ -142,8 +163,8 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions, s
         noAutoFocus
         onSubmit={send}
       >
-        {docHref && (
-          <Link href={docHref} target="_blank" className="inline-flex min-h-11 w-fit items-center gap-1 text-[13px] font-semibold text-primary hover:underline" data-testid="agreement-send-doc">
+        {readHref && (
+          <Link href={readHref} target="_blank" className="inline-flex min-h-11 w-fit items-center gap-1 text-[13px] font-semibold text-primary hover:underline" data-testid="agreement-send-doc">
             <FileText className="size-3.5" aria-hidden /> {t("signDocRead")}
           </Link>
         )}
@@ -151,7 +172,11 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions, s
           <div className="grid gap-1 rounded-2xl bg-muted px-4 py-2 text-[13px]" data-testid="agreement-send-changed">
             <p className="font-semibold">{t("signChangedList")}</p>
             <ul className="grid gap-0.5 ps-4">
-              {(g.changed ?? []).map((c) => <li key={c.field} className="list-disc">{t(`signField_${c.field}`)}</li>)}
+              {(g.changed ?? []).map((c) => (
+                <li key={c.field} className="list-disc">
+                  {t("signChangeLine", { field: t(`signField_${c.field}`), from: changeValue(c.field, c.from), to: changeValue(c.field, c.to) })}
+                </li>
+              ))}
             </ul>
           </div>
         )}

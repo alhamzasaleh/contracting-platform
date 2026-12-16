@@ -239,6 +239,16 @@ describe("staff", () => {
     expect(rows.find((r) => r.number === "SC-2026-003")?.agreementRemark).toBe(null);
   });
 
+  it("a signed agreement paid by the order's stages: its dates / materials change from its line (no edit dialog) and go back for signature (Sara م2)", () => {
+    const acts = { send: async () => ({ ok: true as const, data: { version: 1 } }), withdraw: async () => ({ ok: true as const }) };
+    const g3 = { ...SAMPLE_SUBS.agreements[2], changed: [] };
+    const html = render(<AgreementSignLine g={g3} canManage hasLink actions={acts} />);
+    expect(html).toContain("تعديل المدة أو المواد");
+    // a signed one by the week keeps its edit dialog: no such button
+    const g1 = { ...SAMPLE_SUBS.agreements[0], versions: [v({ version: 1, status: "signed", signed_at: "2026-12-15T12:00:00Z" })] };
+    expect(render(<AgreementSignLine g={g1} canManage hasLink actions={acts} />)).not.toContain("تعديل المدة أو المواد");
+  });
+
   it("his remark: reply on WhatsApp or call him; waiting: «أرسل من واتسابي»", () => {
     const acts = { send: async () => ({ ok: true as const, data: { version: 1 } }), withdraw: async () => ({ ok: true as const }) };
     const g1 = SAMPLE_SUBS.agreements[0];
