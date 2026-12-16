@@ -3241,7 +3241,7 @@
     "paidAhead": "Advance payments",
     "statement": "Statement of account",
     "pageTitle": "Subcontractor's page",
-    "linkActive": "The link works until {date}",
+    "linkActive": "Link live until {date}, extended with every movement on his account",
     "linkNone": "No working link — create one and send it to him by WhatsApp to follow his account.",
     "linkOnce": "Copy the link now — it isn't shown again.",
     "copy": "Copy",
@@ -3251,8 +3251,8 @@
     "remindWhatsapp": "Remind by WhatsApp",
     "revokeLink": "Cancel link",
     "sendWhatsapp": "Send by WhatsApp",
-    "waLink": "Hello {name}, this is your page at {org} to follow your work, payments and statement: {url}",
-    "waReminder": "Hello {name}, you can follow your work, payments and statement at {org} from the link we sent you earlier.",
+    "waLink": "Hello {name}, this is your page at {org} to follow your work, payments and statement: {url}\nThe link is valid until {date} and is extended with every movement on your account.",
+    "waReminder": "Hello {name}, you can follow your work, payments and statement at {org} from the link we sent you earlier; it is valid until {date} and is extended with every movement on your account.",
     "voucherFor": "Works «{scope}» — client {client} — contract",
     "statementTitle": "Subcontractor statement of account",
     "entry": "Entry",
@@ -3420,7 +3420,9 @@
     "phoneHint": "His agreement, payment messages and page link go to it",
     "phoneTaken": "This number belongs to subcontractor {name} · {number}",
     "noPhone": "No contact mobile, payment messages don't reach him",
-    "flag_noPhone": "No contact mobile"
+    "flag_noPhone": "No contact mobile",
+    "linkSoon": "His link ends in {n, plural, one {# day} other {# days}} ({date})",
+    "linkExpired": "His link ended on {date}, send him a new one"
   },
   "petty": {
     "newAccount": "New petty cash account",

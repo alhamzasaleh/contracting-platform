@@ -1,0 +1,24 @@
+/**
+ * His page link's state on his card (piece 4b, Abdulaziz's sheet, Dec 2026): valid 90 days, extended by
+ * the database with every movement on his account. Pure: the database sets `expires_at` (Riyadh midnight
+ * after the last day).
+ */
+import { riyadhDay } from "@/lib/inbox";
+
+/** «ينتهي رابطه خلال n يوم» this many days ahead while he works on a project */
+export const SUB_LINK_SOON = 14;
+
+export type SubLinkState = { kind: "none" | "active" | "soon" | "expired"; until: string | null; days: number };
+
+const DAY = 86_400_000;
+
+/** `hasActive` = he works on a project now (a running agreement) */
+export function subLinkState(link: { expires_at: string } | null, now: Date, hasActive: boolean): SubLinkState {
+  if (!link) return { kind: "none", until: null, days: 0 };
+  const exp = new Date(link.expires_at).getTime();
+  const until = riyadhDay(new Date(exp - 1).toISOString());
+  if (now.getTime() >= exp) return { kind: "expired", until, days: 0 };
+  const today = riyadhDay(now.toISOString());
+  const days = Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY);
+  return { kind: hasActive && days <= SUB_LINK_SOON ? "soon" : "active", until, days };
+}

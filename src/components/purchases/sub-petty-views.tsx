@@ -5,6 +5,7 @@ import { contactPhone, phoneForInput } from "@/lib/validation/client-phone";
 import { formatIban } from "@/lib/validation/iban";
 import { displayPhone } from "@/lib/phone-display";
 import { subListRows } from "@/lib/subcontractors/list";
+import { subLinkState } from "@/lib/subcontractors/link";
 import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
@@ -242,20 +243,35 @@ function AgreementStatus({ id, closed, name, dues, set }: { id: string; closed: 
   );
 }
 
-function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][number]; link: { expires_at: string } | null; orgName: string; actions?: SubActions }) {
+function SubLink({ s, link, orgName, actions, working }: { s: SubcontractorsData["subs"][number]; link: { expires_at: string } | null; orgName: string; actions?: SubActions; /** he works on a project now */ working: boolean }) {
   const autoToast = useAutoSentToast();
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [url, setUrl] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
-  const text = url ? t("waLink", { name: s.name, org: orgName, url }) : t("waReminder", { name: s.name, org: orgName });
+  // 90 days, extended by every movement on his account (piece 4b); an expired one is said, never live
+  // the moment the card opened (read once: a render never reads the clock)
+  const [now] = React.useState(() => Date.now());
+  const state = subLinkState(link, new Date(now), working);
+  const live = state.kind === "active" || state.kind === "soon";
+  // a new link runs to the end of the 90th day from today
+  const newUntil = new Date(now + 3 * 3600_000 + 90 * 86_400_000).toISOString().slice(0, 10);
+  const text = url ? t("waLink", { name: s.name, org: orgName, url, date: fmt.date(newUntil) }) : t("waReminder", { name: s.name, org: orgName, date: fmt.date(state.until ?? newUntil) });
   return (
     <div className="grid gap-2 rounded-2xl border border-border p-3" data-testid="sub-link">
       <p className="flex items-center gap-2 text-[13px] font-bold">
         <Link2 className="size-4" /> {t("pageTitle")}
       </p>
-      <p className="text-[12px] text-muted-foreground">{link ? t("linkActive", { date: fmt.date(link.expires_at.slice(0, 10)) }) : t("linkNone")}</p>
+      <p className={cn("text-[12px]", state.kind === "soon" || state.kind === "expired" ? "font-semibold text-warning" : "text-muted-foreground")} data-testid="sub-link-state">
+        {state.kind === "none"
+          ? t("linkNone")
+          : state.kind === "expired"
+            ? t("linkExpired", { date: fmt.date(state.until!) })
+            : state.kind === "soon"
+              ? t("linkSoon", { n: state.days, date: fmt.date(state.until!) })
+              : t("linkActive", { date: fmt.date(state.until!) })}
+      </p>
       {url && (
         <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">
           <p className="text-[12px] text-warning">{t("linkOnce")}</p>
@@ -294,10 +310,10 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
             })
           }
         >
-          <Send /> {link ? t("renewLink") : t("issueLink")}
+          <Send /> {live ? t("renewLink") : t("issueLink")}
         </Button>
-        {link && !url && <WhatsAppButton phone={s.phone} text={text} label={t("remindWhatsapp")} />}
-        {link && (
+        {live && !url && <WhatsAppButton phone={s.phone} text={text} label={t("remindWhatsapp")} />}
+        {live && (
           <Button size="sm" variant="ghost" loading={pending} onClick={() => run(actions?.revokeLinks && (() => actions.revokeLinks!({ id: s.id })), { onSuccess: () => setUrl(null) })}>
             <XCircle /> {t("revokeLink")}
           </Button>
@@ -417,7 +433,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   </Button>
                 </div>
               )}
-              {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} />}
+              {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} />}
               {own.length === 0 && <p className="text-[13px] text-muted-foreground">{t("noAgreements")}</p>}
               {own.map((g) => {
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
@@ -636,7 +652,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                 );
               })}
               {/* his page's link: a rare tool, after his agreements (Sara) */}
-              {single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} />}
+              {single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} />}
             </section>
           );
         })

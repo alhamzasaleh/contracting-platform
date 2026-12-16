@@ -1,0 +1,106 @@
+import { createHash, randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, asAdmin, asServer, closePool, createUser, resetDatabase } from "./db";
+
+/*
+ * Piece 4b (Abdulaziz's sheet, Dec 2026): his page link is valid 90 days — to the end of the 90th day,
+ * Riyadh — and every movement on his account (agreement, work, payment, a cancelled voucher) extends the
+ * live link to 90 days from that moment (database clock), never shortening it; an expired or revoked
+ * link never comes back; opening the page extends nothing.
+ */
+let owner: string, fin: string, org: string, contract: string, sub: string, subNumber: string, agreement: string;
+const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
+const token = () => randomBytes(12).toString("base64url");
+// the end of the 90th day from now (Riyadh) = Riyadh midnight of day 91
+const END = "((now() at time zone 'Asia/Riyadh')::date + 91)::timestamp at time zone 'Asia/Riyadh'";
+
+beforeAll(async () => {
+  await resetDatabase();
+  owner = await createUser("966500007101");
+  fin = await createUser("966500007102");
+  org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org L') as id")).rows[0].id);
+  await as({ userId: owner }, async (q) => {
+    await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'finance')", [org, fin]);
+    const client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number) values ($1,'أبو فهد','966511117777','1099999998') returning id", [org])).rows[0].id;
+    const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
+    await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',5000,5000)", [org, quote]);
+    await q("select public.issue_quote($1, null)", [quote]);
+    contract = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date,10,5000,'sent') returning id", [org, quote, client])).rows[0].id;
+    await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'كامل',100,5000,'custom')", [org, contract]);
+  });
+  await asAdmin((q) => q("update public.contracts set status = 'accepted', accepted_at = now() where id = $1", [contract]));
+  const s = await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول الجبس','966500009292') returning id, number", [org])).rows[0]);
+  sub = s.id;
+  subNumber = s.number;
+  agreement = await as({ userId: owner }, async (q) =>
+    (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب أسقف','per_m2',20,100,'weekly',false) returning id", [org, sub, contract])).rows[0].id,
+  );
+});
+afterAll(closePool);
+
+const issue = async () => {
+  const t = token();
+  const id = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.issue_subcontractor_link($1,$2) as id", [sub, hash(t)])).rows[0].id);
+  return { t, id };
+};
+const atEnd = async (id: string) => (await asAdmin((q) => q<{ ok: boolean }>(`select expires_at = ${END} as ok from public.subcontractor_portal_links where id = $1`, [id]))).rows[0].ok;
+const setExpiry = (id: string, sql: string) => asAdmin((q) => q(`update public.subcontractor_portal_links set expires_at = ${sql} where id = $1`, [id]));
+const expiry = async (id: string) => (await asAdmin((q) => q<{ e: Date }>("select expires_at e from public.subcontractor_portal_links where id = $1", [id]))).rows[0].e.toISOString();
+const pay = () => as({ userId: fin }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date - 9,100,'transfer')", [org, agreement]));
+
+describe("his page link: 90 days", () => {
+  it("a new link is valid to the end of the 90th day, Riyadh", async () => {
+    const { id } = await issue();
+    expect(await atEnd(id)).toBe(true);
+  });
+  it("a payment extends the live link to 90 days from when it was recorded (not its own date)", async () => {
+    const { id } = await issue();
+    await setExpiry(id, "now() + interval '10 days'");
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, quantity_m2, amount) values ($1,$2,10,0)", [org, agreement]));
+    expect(await atEnd(id)).toBe(true);
+    await setExpiry(id, "now() + interval '10 days'");
+    await pay();
+    expect(await atEnd(id)).toBe(true);
+  });
+  it("a new agreement and a cancelled voucher extend it too", async () => {
+    const { id } = await issue();
+    await setExpiry(id, "now() + interval '5 days'");
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'قواطع','per_m2',15,20,'weekly',false)", [org, sub, contract]));
+    expect(await atEnd(id)).toBe(true);
+    const p = (await as({ userId: fin }, (q) => q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,50,'cash') returning id", [org, agreement]))).rows[0].id;
+    await setExpiry(id, "now() + interval '5 days'");
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'سند بالغلط')", [p]));
+    expect(await atEnd(id)).toBe(true);
+  });
+  it("never shortens a link already longer", async () => {
+    const { id } = await issue();
+    await setExpiry(id, "now() + interval '200 days'");
+    const before = await expiry(id);
+    await pay();
+    expect(await expiry(id)).toBe(before);
+  });
+  it("an expired or revoked link never comes back", async () => {
+    const { id } = await issue();
+    await setExpiry(id, "now() - interval '1 day'");
+    const before = await expiry(id);
+    await pay();
+    expect(await expiry(id)).toBe(before);
+    const b = await issue();
+    await as({ userId: owner }, (q) => q("select public.revoke_subcontractor_links($1)", [sub]));
+    await setExpiry(b.id, "now() + interval '3 days'");
+    const revoked = await expiry(b.id);
+    await pay();
+    expect(await expiry(b.id)).toBe(revoked);
+  });
+  it("opening his page extends nothing", async () => {
+    const { t, id } = await issue();
+    await setExpiry(id, "now() + interval '7 days'");
+    const before = await expiry(id);
+    for (let i = 0; i < 3; i++) await as("service_role", (q) => q("select public.subcontractor_portal_view($1,$2)", [subNumber, t]));
+    expect(await expiry(id)).toBe(before);
+  });
+  it("links issued before (365 days) are brought to 90 days from the migration, never lengthened", async () => {
+    const r = await asAdmin((q) => q<{ a: boolean; b: boolean }>(`select private.sub_link_cap(now() + interval '365 days') = ${END} as a, private.sub_link_cap(now() + interval '20 days') = now() + interval '20 days' as b`));
+    expect(r.rows[0]).toEqual({ a: true, b: true });
+  });
+});

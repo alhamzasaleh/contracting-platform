@@ -69,7 +69,7 @@ export type SubAgreementView = {
 export type SubVoid = { id: string; number: string; paid_on: string; amount: number; method: string; reason: string; cancelled_at: string; /** its transfer proof stays reachable */ proof?: boolean };
 export type SubcontractorsData = {
   subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; /** the day his VAT registration took effect */ vat_since?: string | null; /** estimated by the database for an existing subcontractor: to confirm from his certificate */ vat_since_estimated?: boolean; notes: string | null; is_active: boolean }[];
-  /** his page's open link (issued / valid until) — the token is shown only once (purchases.manage) */
+  /** his page's latest link not revoked (live or expired: «انتهى رابطه») — the token is shown only once (purchases.manage) */
   links?: { subcontractor_id: string; created_at: string; expires_at: string }[];
   /** finance.view: opens the payment vouchers */
   canSeeVouchers?: boolean;
@@ -117,7 +117,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       ? rows(supabase.from("labour_rates").select("subcontractor_id, basis, rate").eq("organization_id", orgId).eq("is_active", true).not("subcontractor_id", "is", null))
       : Promise.resolve([]),
     can(session, "purchases.manage")
-      ? rows(supabase.from("subcontractor_portal_links").select("subcontractor_id, created_at, expires_at").eq("organization_id", orgId).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }))
+      ? rows(supabase.from("subcontractor_portal_links").select("subcontractor_id, created_at, expires_at").eq("organization_id", orgId).is("revoked_at", null).order("created_at", { ascending: false }))
       : Promise.resolve([] as { subcontractor_id: string; created_at: string; expires_at: string }[]),
     supabase.from("memberships").select("project_scope").eq("organization_id", orgId).eq("user_id", session.userId).maybeSingle(),
     // his schedule on stages agreements (purchases.view + costs.view — the agreements' own read)

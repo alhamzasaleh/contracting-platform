@@ -68,3 +68,23 @@ describe("no contact phone on his page (piece 4a)", () => {
     expect(withPhone("966557778888")).not.toContain('data-testid="sub-no-phone"');
   });
 });
+
+describe("his page link on his card (piece 4b)", () => {
+  const withLink = (expires_at: string) => {
+    const sub = SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-005")!;
+    const data = { ...SAMPLE_SUB_LIST, canManage: true, allProjects: true, links: [{ subcontractor_id: sub.id, created_at: "2026-12-01T07:00:00Z", expires_at }], subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
+    return render(<SubcontractorsView single data={data} />);
+  };
+  it("an expired link is said with its day and asks for a new one; no reminder of a dead link", () => {
+    const html = withLink("2026-12-01T21:00:00Z");
+    expect(html).toContain("انتهى رابطه في");
+    expect(html).not.toContain("تذكير بالواتساب");
+  });
+  it("a live link says until when and that it is extended", () => {
+    const html = withLink(new Date(Date.now() + 60 * 86_400_000).toISOString());
+    expect(html).toContain("ويتمدّد مع كل حركة على حسابه");
+  });
+  it("ending within two weeks while he works: the days left", () => {
+    expect(withLink(new Date(Date.now() + 5 * 86_400_000).toISOString())).toContain("ينتهي رابطه خلال");
+  });
+});
