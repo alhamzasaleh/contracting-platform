@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { portalAgreementValue, portalVatWords } from "@/lib/subcontractors/portal";
+import { invoiceVatCap, invoiceVatMax, voucherVat } from "@/lib/subcontractors";
 
 /**
  * His page (piece 2d, Abdulaziz's sheet): the agreement's value is the staff card's own — recorded work as
@@ -178,5 +179,29 @@ describe("the words under the value say «شامل الضريبة» unless part 
   });
   it("part before it: «شامل الضريبة على أعمالك بعد تسجيلك»", () => {
     expect(portalVatWords({ ...perM2, work: [{ work_date: "2026-12-10" }] }, { vat_number: reg.vat_number, vat_since: "2026-12-11" }, today).value).toBe("mixed");
+  });
+});
+
+describe("his invoice's VAT rounded upward is accepted (Munira, 2d round 4)", () => {
+  const vat = { rate: 15, since: "2026-01-01", inclusive: false };
+  it("allows 15% of the net we told him and the covered lines' own VAT, never more", () => {
+    expect(invoiceVatCap(vat, "2026-12-16", 1000)).toBe(130.43);
+    expect(invoiceVatMax(vat, "2026-12-16", 1000)).toBe(130.44);
+    expect(invoiceVatMax(vat, "2026-12-16", 852.16, 111.16)).toBe(111.16);
+    expect(invoiceVatMax(vat, "2025-12-31", 1000, 130.43)).toBe(0);
+  });
+  it("the estimate of a voucher covering only its own work carries its lines' VAT", () => {
+    // two lines of 30 m² × 12.35 before VAT: 370.50 + 55.58 each
+    const g = {
+      vat,
+      work: [
+        { work_date: "2026-12-01", amount: 426.08, vat: 55.58 },
+        { work_date: "2026-12-05", amount: 426.08, vat: 55.58 },
+      ],
+      payments: [],
+    };
+    expect(voucherVat(g, 852.16, "2026-12-16")).toBe(111.16);
+    // an advance beyond the work stays within what its amount holds
+    expect(voucherVat(g, 2000, "2026-12-16")).toBeLessThanOrEqual(260.87);
   });
 });

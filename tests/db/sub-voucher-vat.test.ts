@@ -136,7 +136,9 @@ describe("cumulative VAT (Munira)", () => {
     const { g } = await halfway("حالة الإلغاء");
     const a = await payId(g, 2000, await day(-5));
     await payId(g, 1000, await day(-4));
-    expect(await vatOf(g)).toEqual([73.04, 130.43]);
+    // the second covers only its own work and carries those lines' VAT (130.44, a rounding above the whole
+    // figure 130.43): the two add up to the work's 203.48, as after the cancellation (Munira, 2d round 4)
+    expect(await vatOf(g)).toEqual([73.04, 130.44]);
     await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'مكرر بالخطأ')", [a]));
     // B covered only work without VAT once A was gone
     expect(await vatOf(g)).toEqual([0]);

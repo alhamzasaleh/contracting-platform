@@ -55,6 +55,36 @@ as $$
 $$;
 revoke all on function private.sub_taxable_for(numeric, numeric, numeric, numeric, numeric) from public;
 
+
+-- Round 4: the most VAT his invoice may carry on a voucher — what its amount holds at the rate, or 15% of the
+-- net of that amount, or the covered work's VAT as his lines carry it or worked on the whole (each a rounding
+-- of the same base: his page tells him «فرق هللة … مقبول», so the invoice he writes is never refused for it).
+-- Nothing when he isn't registered on its day.
+create or replace function private.sub_invoice_vat_max(p_agreement uuid, p_day date, p_amount numeric, p_covered numeric, p_covered_vat numeric)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_cap numeric := private.sub_invoice_vat_cap(p_agreement, p_day, p_amount);
+  v_rate numeric;
+begin
+  if coalesce(v_cap, 0) <= 0 then
+    return 0;
+  end if;
+  v_rate := private.sub_vat_rate((select g.organization_id from public.subcontractor_agreements g where g.id = p_agreement));
+  return greatest(
+    v_cap,
+    round(round(p_amount * 100 / (100 + v_rate), 2) * v_rate / 100, 2),
+    case when coalesce(p_covered, 0) > 0 and p_covered <= p_amount and coalesce(p_covered_vat, 0) > 0
+         then greatest(least(p_covered_vat, round(p_covered * v_rate / 100, 2)), round((p_covered - p_covered_vat) * v_rate / 100, 2))
+         else 0 end);
+end;
+$$;
+revoke all on function private.sub_invoice_vat_max(uuid, date, numeric, numeric, numeric) from public;
+
 create or replace function private.sub_payment_share(p_agreement uuid, p_paid numeric, p_day date, p_amount numeric,
                                                     p_before_taxable numeric, p_before_vat numeric,
                                                     out taxable numeric, out vat numeric)
@@ -69,7 +99,13 @@ declare
 begin
   select * into c from private.sub_vat_covered(p_agreement, p_paid, p_day);
   v_rate := private.sub_vat_rate((select g.organization_id from public.subcontractor_agreements g where g.id = p_agreement));
-  vat := least(greatest(c.vat - p_before_vat, 0), round(p_amount * v_rate / (100 + v_rate), 2));
+  -- never above what its amount holds — unless it covers only its own work and carries those lines' own VAT,
+  -- a rounding above the whole figure (two lines of 55.58 on 852.16 = 111.16, not 111.15 — Munira, 2d round 4)
+  vat := greatest(c.vat - p_before_vat, 0);
+  if not (c.taxable - p_before_taxable > 0 and c.taxable - p_before_taxable <= p_amount
+          and vat - round((c.taxable - p_before_taxable) * v_rate / (100 + v_rate), 2) between 0 and 0.05) then
+    vat := least(vat, round(p_amount * v_rate / (100 + v_rate), 2));
+  end if;
   taxable := private.sub_taxable_for(vat, v_rate, p_amount, c.taxable - p_before_taxable, c.vat - p_before_vat);
 end;
 $$;
@@ -110,13 +146,13 @@ begin
     select * into r from private.sub_payment_share(p_agreement, v_paid, p.paid_on, p.amount, v_taxable, v_vat);
     -- a voucher with his invoice: its VAT = his invoice's, never above what it may carry that day
     if p.invoice_vat is not null then
-      v_cap := private.sub_invoice_vat_cap(p_agreement, p.paid_on, p.amount);
+      v_cap := private.sub_invoice_vat_max(p_agreement, p.paid_on, p.amount, r.taxable, r.vat);
       v_eff := least(p.invoice_vat, v_cap);
       v_eff_taxable := private.sub_taxable_for(v_eff, v_rate, p.amount, r.taxable, r.vat);
     end if;
     if v_closed then
       if p.invoice_vat is not null then
-        v_cap := private.sub_invoice_vat_cap(p_agreement, p.paid_on, p.amount);
+        v_cap := private.sub_invoice_vat_max(p_agreement, p.paid_on, p.amount, r.taxable, r.vat);
         v_eff := least(p.invoice_vat, v_cap);
         v_eff_taxable := private.sub_taxable_for(v_eff, v_rate, p.amount, r.taxable, r.vat);
         -- a registration / basis change that would move it: reopen the quarter first
@@ -205,6 +241,142 @@ end;
 $$;
 
 -- correct the stored parts once (kept-as-they-stand vouchers are skipped by the recount itself)
+create or replace function private.sub_payment_zvat()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s record;
+  v_paid numeric;
+  v_taxable numeric;
+  v_vat numeric;
+begin
+  if tg_op = 'UPDATE' then
+    -- his VAT: only the recompute; his invoice number: only set_sub_invoice_number (once)
+    if coalesce(current_setting('app.sub_vat', true), '') <> 'on' then
+      new.taxable := old.taxable;
+      new.vat := old.vat;
+      new.earned_vat := old.earned_vat;
+      new.invoice_vat_estimate := old.invoice_vat_estimate;
+      new.invoice_review := old.invoice_review;
+      new.invoice_vat_now := old.invoice_vat_now;
+    end if;
+    if coalesce(current_setting('app.sub_invoice', true), '') <> 'on' then
+      new.invoice_number := old.invoice_number;
+      new.invoice_vat := old.invoice_vat;
+      new.invoice_date := old.invoice_date;
+    end if;
+    return new;
+  end if;
+  new.invoice_number := private.sub_invoice_text(new.invoice_number);
+  new.invoice_vat_estimate := null;
+  new.invoice_vat_now := null;
+  new.invoice_review := false;
+  -- his invoice's date: with his number only, the payment day when not typed, never after today
+  if new.invoice_number is null then
+    new.invoice_date := null;
+  else
+    new.invoice_date := coalesce(new.invoice_date, new.paid_on);
+    if new.invoice_date > (now() at time zone 'Asia/Riyadh')::date then
+      raise exception 'invalid invoice date' using errcode = '22023';
+    end if;
+  end if;
+  if new.invoice_number is null then
+    new.invoice_vat := null;
+  end if;
+  select coalesce(sum(x.amount), 0), coalesce(sum(x.taxable), 0), coalesce(sum(x.vat), 0) into v_paid, v_taxable, v_vat
+  from public.subcontractor_payments x where x.agreement_id = new.agreement_id;
+  select * into s from private.sub_payment_share(new.agreement_id, v_paid + new.amount, new.paid_on, new.amount, v_taxable, v_vat);
+  new.taxable := s.taxable;
+  new.vat := s.vat;
+  -- his invoice's VAT: never more than the amount holds, or the covered work's VAT rounded (Munira, 2d round 4)
+  if new.invoice_vat is not null
+     and new.invoice_vat > private.sub_invoice_vat_max(new.agreement_id, new.paid_on, new.amount, s.taxable, s.vat) then
+    raise exception 'invalid invoice vat' using errcode = '22023';
+  end if;
+  -- his invoice number without its VAT typed: the estimate, as the dialog filled it
+  if new.invoice_number is not null and new.invoice_vat is null then
+    new.invoice_vat := s.vat;
+  end if;
+  -- an invoice carrying VAT is never dated before his registration (bug-hunter)
+  if coalesce(new.invoice_vat, 0) > 0 and new.invoice_date < private.sub_vat_since_of(new.agreement_id) then
+    raise exception 'invalid invoice date' using errcode = '22023';
+  end if;
+  new.earned_vat := exists (select 1 from public.subcontractor_work w where w.agreement_id = new.agreement_id and w.work_date <= new.paid_on and w.vat > 0);
+  return new;
+end;
+$$;
+
+create or replace function public.set_sub_invoice_number(p_payment uuid, p_number text, p_vat numeric default null, p_date date default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p public.subcontractor_payments;
+  v text := private.sub_invoice_text(p_number);
+  v_agreement uuid;
+  v_vat numeric;
+  v_rate numeric;
+  v_date date;
+begin
+  -- the agreement first, then the voucher — the order every other path takes
+  select x.agreement_id into v_agreement from public.subcontractor_payments x where x.id = p_payment;
+  perform 1 from public.subcontractor_agreements where id = v_agreement for update;
+  -- its Qoyod jobs too, so the worker can't claim it between the check and the update (Munira, round 12)
+  perform 1 from public.qoyod_sync_jobs j where j.entity_id = p_payment for update;
+  select * into p from public.subcontractor_payments where id = p_payment for update;
+  if p.id is null or not private.has_permission(p.organization_id, 'finance.manage')
+     or not private.can_access_contract(p.organization_id, private.agreement_contract(p.agreement_id)) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  -- empty = remove it (written on the wrong voucher — Sara, round 3), under the same condition
+  if char_length(coalesce(v, '')) > 40 then
+    raise exception 'invalid invoice number' using errcode = '22023';
+  end if;
+  -- a typo is corrected until the voucher may be in Qoyod (Sara); then it stays
+  if p.invoice_number is not null and private.sub_payment_in_qoyod(p.id) then
+    raise exception 'invoice already set' using errcode = '22023';
+  end if;
+  if v is null and p.invoice_number is null then
+    raise exception 'invalid invoice number' using errcode = '22023';
+  end if;
+  -- his invoice's VAT (Saleh, «أ»): as typed, else what the voucher carries now; never more than its amount holds
+  v_rate := private.sub_vat_rate(p.organization_id);
+  v_vat := case when v is null then null else round(coalesce(p_vat, p.invoice_vat, p.vat), 2) end;
+  if v_vat is not null and (v_vat < 0 or v_vat > private.sub_invoice_vat_max(p.agreement_id, p.paid_on, p.amount, p.taxable, coalesce(p.invoice_vat_now, p.vat))) then
+    raise exception 'invalid invoice vat' using errcode = '22023';
+  end if;
+  -- sent to Qoyod without his invoice (past the wait, no VAT there): his invoice can't be added here —
+  -- it needs a correction in Qoyod (Abdulaziz)
+  if v is not null and p.invoice_number is null and private.sub_payment_in_qoyod(p.id) then
+    raise exception 'vat change in qoyod' using errcode = '55000';
+  end if;
+  if v_vat is distinct from p.vat and v is not null and private.sub_payment_in_qoyod(p.id) then
+    raise exception 'vat change in qoyod' using errcode = '55000';
+  end if;
+  -- his invoice's date: as typed, else the one kept, else the payment day; never after today
+  v_date := case when v is null then null else coalesce(p_date, p.invoice_date, p.paid_on) end;
+  if v_date > (now() at time zone 'Asia/Riyadh')::date
+     or (coalesce(v_vat, 0) > 0 and v_date < private.sub_vat_since_of(p.agreement_id)) then
+    raise exception 'invalid invoice date' using errcode = '22023';
+  end if;
+  perform set_config('app.sub_invoice', 'on', true);
+  perform set_config('app.sub_vat', 'on', true);
+  update public.subcontractor_payments
+  set invoice_number = v, invoice_vat = v_vat, invoice_date = v_date, invoice_vat_estimate = null, invoice_vat_now = null, invoice_review = false
+  where id = p.id;
+  perform set_config('app.sub_invoice', 'off', true);
+  perform set_config('app.sub_vat', 'off', true);
+  -- its VAT and the vouchers after it follow
+  perform private.sub_vat_recompute(p.agreement_id);
+  return v;
+end;
+$$;
+
 do $$
 declare g record;
 begin

@@ -184,4 +184,36 @@ describe("his page carries his VAT (2d)", () => {
     expect(await read(p2)).toEqual([568.10, 74.10]);
     expect(await read(p1)).toEqual([1565.12, 204.15]);
   });
+
+  it("his invoice may carry the covered work's VAT rounded upward — 15% of the net we told him, or his lines' own VAT (Munira, 2d round 4)", async () => {
+    const mk = async (name: string, vatNo: string) => {
+      const s6 = await as({ userId: owner }, async (q) =>
+        (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,$2,$3,current_date - 40) returning id", [org, name, vatNo])).rows[0].id);
+      return as({ userId: owner }, async (q) =>
+        (await q<{ id: string }>(
+          "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,300,'weekly',false,false) returning id",
+          [org, s6, contract],
+        )).rows[0].id);
+    };
+    const read = (id: string) => as({ userId: fin }, async (q) => {
+      const r = (await q<{ taxable: string; vat: string }>("select taxable, vat from public.subcontractor_payments where id = $1", [id])).rows[0];
+      return [Number(r.taxable), Number(r.vat)];
+    });
+    // 1) a fully taxable voucher of 1,000 carries 130.43; his system writes 15% of 869.57 = 130.44
+    const ga = await mk("مقاول ألف", "300000000000303");
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 20,50.7,0), ($1,$2,current_date - 10,59.5,0)", [org, ga]));
+    const pa = await as({ userId: fin }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,1000,'transfer') returning id", [org, ga])).rows[0].id);
+    expect(await read(pa)).toEqual([1000, 130.43]);
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'B-1',130.44,null)", [pa]));
+    expect(await read(pa)).toEqual([1000, 130.44]);
+    // 2) two lines of 30 m² (55.58 VAT each): a voucher of 852.16 carries 111.16, typed at once with the payment
+    const gb = await mk("مقاول باء", "300000000000403");
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 20,30,0), ($1,$2,current_date - 10,30,0)", [org, gb]));
+    const pb = await as({ userId: fin }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number, invoice_vat) values ($1,$2,current_date,852.16,'transfer','C-1',111.16) returning id", [org, gb])).rows[0].id);
+    expect(await read(pb)).toEqual([852.16, 111.16]);
+    // beyond rounding is still refused
+    await expect(as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'C-1',111.30,null)", [pb]))).rejects.toThrow(/invalid invoice vat/);
+  });
 });

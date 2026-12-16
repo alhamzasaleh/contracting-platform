@@ -18,6 +18,17 @@ export function invoiceVatCap(vat: AgreementVat | undefined, day: string, amount
   if (!vat || !vat.since || vat.since > day || vat.rate <= 0 || !(amount > 0)) return 0;
   return pg2((amount * vat.rate) / (100 + vat.rate));
 }
+/**
+ * The most VAT his invoice may carry on a voucher — `private.sub_invoice_vat_max`: what its amount holds, 15% of
+ * the net of that amount, or the covered work's VAT (`covered` = the voucher's estimate), each a rounding of the
+ * same base (his page: «فرق هللة … مقبول» — Munira, 2d round 4). Nothing when he isn't registered that day.
+ */
+export function invoiceVatMax(vat: AgreementVat | undefined, day: string, amount: number, covered = 0): number {
+  const cap = invoiceVatCap(vat, day, amount);
+  if (!(cap > 0) || !vat) return 0;
+  const fromNet = pg2((pg2((amount * 100) / (100 + vat.rate)) * vat.rate) / 100);
+  return Math.max(cap, fromNet, covered > 0 ? pg2(covered) : 0);
+}
 export type Agreement = { basis: "lump" | "per_m2"; rate: number; quantity_m2: number | null; vat?: AgreementVat };
 type WorkLine = { quantity_m2: number | null; percent: number | null; amount: number };
 
@@ -179,7 +190,20 @@ export function voucherVat(
   }
   const advance = Math.max(0, paid - cum);
   if (advance > 0 && g.vat?.since && g.vat.since <= day) vat += (advance * rate) / (100 + rate);
-  return Math.min(Math.max(pg2(vat) - before, 0), pg2((amount * rate) / (100 + rate)));
+  const own = Math.max(pg2(vat) - before, 0);
+  // covering only its own work, it carries those lines' VAT even a rounding above the whole figure
+  // (the database's `private.sub_payment_share` — Munira, 2d round 4)
+  const prior = paid - amount;
+  let covered = 0;
+  let c = 0;
+  for (const w of [...g.work].filter((w) => w.work_date <= day).sort((a, b) => (a.work_date < b.work_date ? -1 : a.work_date > b.work_date ? 1 : 0))) {
+    if ((w.vat ?? 0) > 0) covered += Math.max(0, Math.min(c + w.amount, paid) - Math.max(c, prior));
+    c += w.amount;
+  }
+  covered = pg2(covered);
+  const whole = pg2((covered * rate) / (100 + rate));
+  if (covered > 0 && covered <= amount && own - whole >= 0 && own - whole <= 0.05) return own;
+  return Math.min(own, pg2((amount * rate) / (100 + rate)));
 }
 
 /** His invoice number as the database keeps it (`private.sub_invoice_text`): trimmed, Arabic / Persian digits in Latin. */
