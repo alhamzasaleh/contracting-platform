@@ -243,7 +243,10 @@ describe("bug-hunter's review", () => {
     expect(Number(over)).toBe(200);
     // the functions read the same rule
     const src = (await asAdmin((q) => q<{ d: string }>("select string_agg(pg_get_functiondef(p.oid), '') as d from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname in ('measure_subcontractors', 'sub_dues_on_cancel')"))).rows[0].d;
-    expect(src.match(/subcontractor_backcharges/g)?.length).toBe(2);
+    // both read one rule since 5ج-1: vouchers + approved deductions − money he gave back
+    expect(src.match(/private\.agreement_paid_net/g)?.length).toBe(2);
+    const net = (await asAdmin((q) => q<{ v: string }>("select private.agreement_paid_net($1)::text as v", [p.agreement]))).rows[0].v;
+    expect(Number(net)).toBe(2520 + 480);
   });
   it("his voucher prints what was taken off him by its day, so «left after» matches his statement (2,520 paid → 0)", async () => {
     const p = await ready();
