@@ -85,8 +85,9 @@ export type VatSummaryPeriod = {
   amount: number;
   /** of which subcontractors' vouchers (a closed quarter: as saved then) */
   subs: number;
-  /** vouchers counted there whose invoice needs a review («راجع فاتورته») */
+  /** vouchers counted there whose invoice needs a review («راجع فاتورته»), and their subcontractors */
   review: number;
+  reviewSubs: { number: string; name: string; href?: string | null }[];
   closed: VatPeriod | null;
   late: number;
   canClose: boolean;
@@ -110,11 +111,11 @@ export type VatSummary = {
 
 export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], today: string, vouchers: VatVoucher[] = [], vatSince: string | null = null): VatSummary {
   const closed = new Map(periods.map((q) => [q.period, q]));
-  const byPeriod = new Map<string, { amount: number; subs: number; late: number; review: number }>();
+  const byPeriod = new Map<string, { amount: number; subs: number; late: number; review: number; reviewSubs: { number: string; name: string }[] }>();
   const projects = new Map<string, { open: number; recovered: number }>();
   let open = 0;
   let noNumber = 0;
-  const row = (q: string) => byPeriod.get(q) ?? { amount: 0, subs: 0, late: 0, review: 0 };
+  const row = (q: string) => byPeriod.get(q) ?? { amount: 0, subs: 0, late: 0, review: 0, reviewSubs: [] };
   const project = (k: string) => projects.get(k) ?? { open: 0, recovered: 0 };
   for (const p of purchases) {
     if (!(Number(p.vat) > 0)) continue;
@@ -141,9 +142,13 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
   const noInvoice = { amount: 0, count: 0, subs: [] as { number: string; name: string }[] };
   let beforeReg = 0;
   for (const v of vouchers) {
-    const kind = voucherKind(v, vatSince);
-    if (!kind) continue;
     const vat = Number(v.vat);
+    if (!(vat > 0)) continue;
+    const q = vatQuarter(voucherTaxDay(v));
+    const c = closed.get(q);
+    // a closed quarter covers it whatever the company's registration is now (as the database)
+    const covered = v.invoice_number && c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime() ? c : null;
+    const kind = covered ? "claimable" : voucherKind(v, vatSince);
     if (kind === "beforeReg") {
       beforeReg += vat;
       continue;
@@ -154,13 +159,13 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
       if (!noInvoice.subs.some((s) => s.number === v.sub.number)) noInvoice.subs.push(v.sub);
       continue;
     }
-    const q = vatQuarter(voucherTaxDay(v));
-    const c = closed.get(q);
-    const covered = c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime() ? c : null;
     const key = v.contract_id ?? "";
     const pr = project(key);
     const r = row(q);
-    if (v.invoice_review) r.review += 1;
+    if (v.invoice_review) {
+      r.review += 1;
+      if (!r.reviewSubs.some((s) => s.number === v.sub.number)) r.reviewSubs.push(v.sub);
+    }
     if (covered) {
       pr.recovered += vat * Math.min(1, covered.expected > 0 ? Number(covered.recovered) / Number(covered.expected) : 0);
     } else {
@@ -175,7 +180,7 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
     projects.set(key, pr);
     byPeriod.set(q, r);
   }
-  for (const q of periods) if (!byPeriod.has(q.period)) byPeriod.set(q.period, { amount: 0, subs: 0, late: 0, review: 0 });
+  for (const q of periods) if (!byPeriod.has(q.period)) byPeriod.set(q.period, { amount: 0, subs: 0, late: 0, review: 0, reviewSubs: [] });
   const list = [...byPeriod.entries()]
     .map(([period, x]) => {
       const c = closed.get(period) ?? null;
@@ -184,6 +189,7 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
         amount: r2(c ? Number(c.expected) : x.amount),
         subs: r2(c ? Number(c.expected_subs ?? 0) : x.subs),
         review: x.review,
+        reviewSubs: x.reviewSubs,
         closed: c,
         late: r2(x.late),
         canClose: !c && quarterEnd(period) <= today && x.amount > 0,
@@ -235,8 +241,8 @@ export function purchaseVatState(p: VatPurchase, periods: VatPeriod[]): "open" |
 
 /** one voucher's state for the accountant's file */
 export function voucherVatState(v: VatVoucher, periods: VatPeriod[], vatSince: string | null): "open" | "closed" | "noInvoice" | "beforeReg" {
-  const kind = voucherKind(v, vatSince) ?? (v.invoice_number ? "claimable" : "noInvoice");
-  if (kind !== "claimable") return kind;
   const c = periods.find((q) => q.period === vatQuarter(voucherTaxDay(v)));
-  return c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime() ? "closed" : "open";
+  if (v.invoice_number && c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime()) return "closed";
+  const kind = voucherKind(v, vatSince) ?? (v.invoice_number ? "claimable" : "noInvoice");
+  return kind === "claimable" ? "open" : kind;
 }

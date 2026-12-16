@@ -60,7 +60,8 @@ export type SubAgreementView = {
     /** his VAT within it (database, piece 2b) and his tax invoice number */ vat?: number; invoice_number?: string | null;
     /** the VAT on his invoice (Saleh, «أ»): the voucher carries it; review = the estimate moved since («راجع فاتورته») */
     invoice_vat?: number | null; invoice_review?: boolean; invoice_vat_now?: number | null; /** his invoice's own date */ invoice_date?: string | null;
-    /** (owner) it may already be in Qoyod: it can't be cancelled here yet */ inQoyod?: boolean }[];
+    /** (owner) it may already be in Qoyod: it can't be cancelled here yet */ inQoyod?: boolean;
+    /** a closed VAT quarter covers it (its first day): no cancelling nor changing his invoice until reopened */ closedQuarter?: string | null }[];
   /** vouchers the owner cancelled: kept with their number and reason, counted nowhere */
   voids?: SubVoid[];
 };
@@ -95,7 +96,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -130,6 +131,11 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       : Promise.resolve([] as { entity_id: string; status: string; first_claimed_at: string | null; last_error: string | null }[]),
     // his VAT rate (the database's split uses the same; 15 by default)
     loadVatRate(supabase, orgId),
+    // vouchers a closed VAT quarter covers (piece 2c-1): cancelling / changing his invoice waits for its reopening
+    supabase.rpc("sub_vouchers_closed", { p_org: orgId }).then(({ data, error }) => {
+      if (error) throw error;
+      return new Map((data ?? []).map((r) => [r.id, r.period]));
+    }),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -143,7 +149,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-      payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)) })),
+      payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
     })),

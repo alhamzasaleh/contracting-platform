@@ -1210,6 +1210,7 @@ export type Database = {
       close_input_vat_period: { Args: { p_org: string; p_period: string; p_recovered: number; p_on: string; p_note: string | null }; Returns: string };
       reopen_input_vat_period: { Args: { p_id: string }; Returns: undefined };
       project_vat_recovered: { Args: { p_org: string }; Returns: { contract_id: string; amount: number }[] };
+      sub_vouchers_closed: { Args: { p_org: string }; Returns: { id: string; period: string }[] };
       input_vat_vouchers: {
         Args: { p_org: string };
         Returns: { id: string; number: string; contract_id: string | null; sub_number: string; sub_name: string; sub_vat: string | null; invoice_number: string | null; invoice_date: string | null; paid_on: string; invoice_set_at: string | null; taxable: number; vat: number; invoice_review: boolean }[];

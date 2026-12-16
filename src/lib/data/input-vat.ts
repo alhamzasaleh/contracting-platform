@@ -56,8 +56,10 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
     })
     .filter((p) => p.open > 0 || p.recovered > 0)
     .sort((a, b) => (a.key === "" ? 1 : b.key === "" ? -1 : b.open + b.recovered - (a.open + a.recovered)));
-  const noInvoice = { ...s.noInvoice, subs: s.noInvoice.subs.map((x) => ({ ...x, href: subLink ? `/projects/subcontractors/${encodeURIComponent(x.number)}` : null })) };
-  return { open: s.open, recovered: s.recovered, noNumber: s.noNumber, noInvoice, beforeReg: s.beforeReg, periods: s.periods, projects, canManage: can(session, "finance.manage") && (me?.role === "owner" || me?.project_scope === "all"), today };
+  const subHref = (number: string) => (subLink ? `/projects/subcontractors/${encodeURIComponent(number)}` : null);
+  const noInvoice = { ...s.noInvoice, subs: s.noInvoice.subs.map((x) => ({ ...x, href: subHref(x.number) })) };
+  const periodsOut = s.periods.map((x) => ({ ...x, reviewSubs: x.reviewSubs.map((r) => ({ ...r, href: subHref(r.number) })) }));
+  return { open: s.open, recovered: s.recovered, noNumber: s.noNumber, noInvoice, beforeReg: s.beforeReg, periods: periodsOut, projects, canManage: can(session, "finance.manage") && (me?.role === "owner" || me?.project_scope === "all"), today };
 }
 
 type Client = Awaited<ReturnType<typeof createClient>>;

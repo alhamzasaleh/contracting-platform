@@ -569,6 +569,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   </span>
                                 )}
 
+                                {e.type === "pay" && e.closedQuarter && (data.canPay || data.canCancel) && (
+                                  <span className="block text-[13px] text-muted-foreground" data-testid="pay-closed-quarter">{t("payClosedQuarter")}</span>
+                                )}
                                 {e.type === "work" && !e.due && g.vat?.since && e.date < g.vat.since && (
                                   <span className="block text-muted-foreground" data-testid="work-no-vat">{t("workBeforeReg")}</span>
                                 )}
@@ -587,7 +590,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                     g={g}
                                     others={hisPayments}
                                     cancel={data.canCancel ? actions?.cancelPayment : undefined}
-                                    setInvoice={data.canPay && e.invoice_number && !e.inQoyod ? actions?.setInvoice : undefined}
+                                    setInvoice={data.canPay && e.invoice_number && !e.inQoyod && !e.closedQuarter ? actions?.setInvoice : undefined}
                                   />
                                 )}
                                 {e.type === "void" && (
@@ -653,7 +656,7 @@ function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgree
   );
 }
 
-function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
+function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
   const t = useTranslations("subs");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -680,11 +683,12 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: strin
             </DropdownMenuItem>
           )}
           {cancel && (
-            <DropdownMenuItem destructive disabled={entry.inQoyod} onSelect={() => setAsk(true)} data-testid="cancel-voucher">
+            <DropdownMenuItem destructive disabled={entry.inQoyod || !!entry.closedQuarter} onSelect={() => setAsk(true)} data-testid="cancel-voucher">
               <XCircle /> {t("cancelVoucher")}
             </DropdownMenuItem>
           )}
           {cancel && entry.inQoyod && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground">{t("cancelInQoyod")}</p>}
+          {cancel && !entry.inQoyod && entry.closedQuarter && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground" data-testid="cancel-closed-quarter">{t("cancelClosedQuarter")}</p>}
         </DropdownMenuContent>
       </DropdownMenu>
       <FormDialog

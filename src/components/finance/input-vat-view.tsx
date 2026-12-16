@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { DocNo } from "@/components/doc-no";
 import { useFormatter } from "@/components/formatter-provider";
-import { FormDialog, NumberInput, useActionRunner } from "@/components/forms/form-kit";
+import { FormDialog, NumberInput, useActionRunner, useListSep } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,6 +32,7 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
   const { run, pending } = useActionRunner();
   const [closing, setClosing] = React.useState<VatSummaryPeriod | null>(null);
   const [reopening, setReopening] = React.useState<VatSummaryPeriod | null>(null);
+  const sep = useListSep();
   const quarter = (period: string) => t("vatQuarter", { q: Math.floor((Number(period.slice(5, 7)) - 1) / 3) + 1, y: period.slice(0, 4) });
   if (!data.periods.length && !data.noNumber && !data.noInvoice.count && !data.beforeReg) return <EmptyState icon={<Receipt />} title={t("vatEmptyTitle")} description={t("vatEmptyBody")} />;
   return (
@@ -92,7 +93,21 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
                   <span className="ms-2 text-[13px] text-muted-foreground">{t("vatClosedLine", { amount: fmt.money(p.closed.recovered), date: fmt.date(p.closed.recovered_on) })}</span>
                 ) : null}
                 {p.subs > 0 && <span className="block text-[12px] text-muted-foreground" data-testid="vat-subs-part">{t("vatSubsPart", { amount: fmt.money(p.subs) })}</span>}
-                {p.review > 0 && <span className="block text-[12px] text-warning-foreground" data-testid="vat-review">{t("vatReviewLine", { count: p.review })}</span>}
+                {p.review > 0 && (
+                  <span className="block text-[12px]" data-testid="vat-review">
+                    <span className="font-semibold text-warning">{t("vatReviewLine", { count: p.review })}</span>{" "}
+                    {p.reviewSubs.map((x, i) => (
+                      <React.Fragment key={x.number}>
+                        {i > 0 && sep}
+                        {x.href ? (
+                          <Link href={`${base}${x.href}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{x.name}</Link>
+                        ) : (
+                          x.name
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </span>
+                )}
                 {p.late > 0 && <span className="block text-[12px] text-muted-foreground">{t("vatLate", { amount: fmt.money(p.late) })}</span>}
               </span>
               <span className="flex flex-wrap items-center gap-2">
@@ -216,6 +231,8 @@ function CloseDialog({ period, label, today, onClose, submit }: { period: VatSum
           <Input type="date" value={on} max={today} onChange={(e) => setOn(e.target.value)} />
         </Field>
       </div>
+      <p className="text-[13px] text-muted-foreground" data-testid="vat-close-locks">{t("vatCloseLocks")}</p>
+      {period.review > 0 && <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="vat-close-review">{t("vatCloseReview", { count: period.review })}</p>}
       <Field id="vat-n" label={t("vatNote")} optional={t("optional")}>
         <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </Field>

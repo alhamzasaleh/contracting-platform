@@ -180,6 +180,41 @@ describe("closing a quarter takes them in", () => {
     expect(kept).toBe(4800);
   });
 
+  it("automatic recounts keep a covered voucher as it is (a lower VAT rate, then new work): no refusal; a registration change that would move it is refused", async () => {
+    const g = await asAdmin((q) => q<{ g: string }>("select agreement_id as g from public.subcontractor_payments where id = $1", [main])).then((r) => r.rows[0].g);
+    await asAdmin((q) => q("update public.pricing_settings set vat_percent = 10 where organization_id = $1", [org]));
+    try {
+      // his work moved a day (the agreement is fully done: a recount without new area)
+      await asAdmin((q) => q("update public.subcontractor_work set work_date = $2 where agreement_id = $1", [g, plus(Q, 6)]));
+      expect(Number((await voucher(main)).vat)).toBe(900);
+    } finally {
+      await asAdmin((q) => q("update public.pricing_settings set vat_percent = 15 where organization_id = $1", [org]));
+    }
+    const sub = await asAdmin((q) => q<{ s: string }>("select subcontractor_id as s from public.subcontractor_agreements where id = $1", [g])).then((r) => r.rows[0].s);
+    // an estimated registration day may be corrected once over vouchers (2a) — not over a closed quarter's
+    await asAdmin((q) => q("update public.subcontractors set vat_since_estimated = true where id = $1", [sub]));
+    await expectDenied(as({ userId: owner }, (q) => q("update public.subcontractors set vat_since = $2 where id = $1", [sub, plus(Q, 15)])), /closed quarter/);
+  });
+
+  it("the card learns which vouchers a closed quarter covers", async () => {
+    const rows = await as({ userId: fin }, (q) => q<{ id: string; period: string }>("select id, period::text from public.sub_vouchers_closed($1)", [org])).then((r) => r.rows);
+    expect(rows.map((r) => r.id).sort()).toEqual([main, noInv].sort());
+    expect(rows.every((r) => r.period === Q)).toBe(true);
+  });
+
+  it("removing the company's VAT number never unlocks a covered voucher", async () => {
+    await as({ userId: owner }, (q) => q("update public.organizations set vat_number = null where id = $1", [org]));
+    try {
+      await expectDenied(as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'خطأ في المبلغ')", [main])), /closed quarter/);
+    } finally {
+      await asAdmin(async (q) => {
+        await q("update public.organizations set vat_number = '311111111111113' where id = $1", [org]);
+        await q("set local session_replication_role = replica");
+        await q("update public.organizations set vat_since = ($2::date - 30)::timestamp at time zone 'Asia/Riyadh' where id = $1", [org, Q]);
+      });
+    }
+  });
+
   it("after reopening the quarter it can change again", async () => {
     await as({ userId: fin }, (q) => q("select public.reopen_input_vat_period($1)", [period]));
     await setInvoice(fin, main, "INV-778", 850);

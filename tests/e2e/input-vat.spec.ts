@@ -52,8 +52,14 @@ test("subcontractors' vouchers in the purchase VAT tab: his share of a quarter, 
   const q4 = tab.getByTestId("vat-period").filter({ hasText: "الربع 4، 2026" });
   await expect(q4.getByTestId("vat-subs-part")).toHaveText(/منها مقاولو الباطن\s+\u200f?900\.00/);
   await expect(q4.getByTestId("vat-review")).toContainText("سند واحد فاتورته تحتاج مراجعة");
+  await expect(q4.getByTestId("vat-review").getByRole("link", { name: "مؤسسة الإتقان للجبس" })).toHaveAttribute("href", /\/projects\/subcontractors\/SC-2026-001$/);
+  // a closed quarter keeps its subcontractors' part as saved
+  await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 2، 2026" }).getByTestId("vat-subs-part")).toHaveText(/600\.00/);
   const none = tab.getByTestId("vat-no-invoice");
   await expect(none).toContainText("بدون فاتورته الضريبية");
   await expect(none.getByRole("link", { name: "ورشة الألوان" })).toHaveAttribute("href", /\/projects\/subcontractors\/SC-2026-002$/);
-  await expect(tab.getByTestId("vat-before-reg")).toHaveCount(0);
+  await expect(tab.getByTestId("vat-before-reg")).toContainText("قبل تسجيلكم في الضريبة");
+  // closing says what it locks
+  await tab.getByTestId("vat-close").click();
+  await expect(page.getByRole("dialog").getByTestId("vat-close-locks")).toContainText("ما تنلغى ولا تتعدّل فاتورتها");
 });

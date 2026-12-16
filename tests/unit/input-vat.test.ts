@@ -147,3 +147,16 @@ describe("subcontractors' vouchers (2c-1)", () => {
     expect(voucherVatState(v({ invoice_date: "2026-08-01" }), [], since)).toBe("beforeReg");
   });
 });
+
+describe("2c-1 review fixes", () => {
+  const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 4350, expected_subs: 900, recovered: 4350, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
+  it("a voucher a closed quarter covers stays recovered even once the company has no VAT number", () => {
+    const s = inputVatSummary([], [q], "2027-01-25", [v({})], null);
+    expect([s.beforeReg, s.projects.get("c1")?.recovered]).toEqual([0, 900]);
+    expect(voucherVatState(v({}), [q], null)).toBe("closed");
+  });
+  it("a quarter names the subcontractors whose invoice needs a review", () => {
+    const s = inputVatSummary([], [], "2026-12-16", [v({ invoice_review: true }), v({ id: "b", invoice_review: true })], "2026-09-01");
+    expect(s.periods[0].reviewSubs).toEqual([{ number: "SC-2026-002", name: "مؤسسة الإتقان للجبس" }]);
+  });
+});
