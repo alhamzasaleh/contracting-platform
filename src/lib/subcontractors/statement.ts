@@ -10,8 +10,9 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export type StatementAgreement = { id: string; contract: string; client: string; scope: string; /** paid by the order's stages: a work line is a payment falling due */ stages?: boolean };
 /** the payment of his schedule a work line stands for (stages agreements) */
 export type StatementDue = { seq: number; event: "signing" | "stage"; stage: string | null };
-export type StatementWork = { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; due?: StatementDue | null };
-export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string };
+/** vat = the VAT within the line / voucher as the database stored it (piece 2d); estimated = his invoice not in yet */
+export type StatementWork = { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; vat?: number; note: string | null; due?: StatementDue | null };
+export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string; vat?: number; estimated?: boolean };
 /** a voucher the owner cancelled: listed under its number, counted nowhere (no amount, balance unchanged) */
 export type StatementVoid = { agreement_id: string; number: string; paid_on: string; cancelled_at: string };
 
@@ -32,6 +33,9 @@ export type StatementRow = {
   earned: number;
   paid: number;
   balance: number;
+  /** the VAT within this line's amount, as stored — never worked out again from a total */
+  vat: number;
+  estimated: boolean;
 };
 
 export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = []) {
@@ -45,7 +49,15 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
   let balance = 0;
   let earned = 0;
   let paid = 0;
+  let earnedVat = 0;
+  let paidVat = 0;
+  let estimatedVat = 0;
   const rows: StatementRow[] = items.map((i) => {
+    const vat = i.kind === "work" ? r2(i.w.vat ?? 0) : i.kind === "payment" ? r2(i.p.vat ?? 0) : 0;
+    const estimated = i.kind === "payment" && !!i.p.estimated && vat > 0;
+    if (i.kind === "work") earnedVat = r2(earnedVat + vat);
+    if (i.kind === "payment") paidVat = r2(paidVat + vat);
+    if (estimated) estimatedVat = r2(estimatedVat + vat);
     const e = i.kind === "work" ? r2(i.w.amount) : 0;
     const p = i.kind === "payment" ? r2(i.p.amount) : 0;
     earned = r2(earned + e);
@@ -56,10 +68,10 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
       voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
-      earned: e, paid: p, balance,
+      earned: e, paid: p, balance, vat, estimated,
     };
   });
-  return { rows, totals: { earned, paid, balance } };
+  return { rows, totals: { earned, paid, balance, earnedVat, paidVat, estimatedVat } };
 }
 
 /** One subcontractor's totals over all his projects (agreed, earned, paid, due now). */

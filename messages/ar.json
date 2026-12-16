@@ -3406,7 +3406,11 @@
     "invoiceSame": "ما فيه فرق، اعتمدها كما هي",
     "cancelClosedQuarter": "ضمن {quarter} (مقفل): ألغِ إقفال الربع من ضريبة المشتريات أولاً.",
     "payClosedQuarter": "ضمن {quarter} في ضريبة المشتريات (مقفل): للإلغاء أو تعديل فاتورته ألغِ إقفال الربع",
-    "openPurchaseVat": "افتح ضريبة المشتريات"
+    "openPurchaseVat": "افتح ضريبة المشتريات",
+    "vatCol": "منها الضريبة",
+    "ofVat": "منها ضريبة {vat}",
+    "ofEstimated": "منها تقديرية {vat}",
+    "estimatedNote": "* ضريبة تقديرية حتى تصل الفاتورة الضريبية من المقاول"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4666,7 +4670,24 @@
     "lumpEx": "مقطوعية قبل الضريبة",
     "lumpInc": "مقطوعية شاملة الضريبة",
     "valueVatDue": "شامل الضريبة المستحقة",
-    "valueVatInc": "شامل الضريبة"
+    "valueVatInc": "شامل الضريبة",
+    "workVat": "منها ضريبة {vat}",
+    "workBeforeReg": "بدون ضريبة، قبل تسجيلك في الضريبة",
+    "payInvoice": "منها ضريبة {vat} · فاتورتك {number}",
+    "payInvoiceDated": "منها ضريبة {vat} · فاتورتك {number} بتاريخ {date}",
+    "payEstimated": "منها ضريبة {vat} (تقديرية) · بانتظار فاتورتك الضريبية",
+    "invoiceTitle": "بيانات فاتورتك الضريبية لنا",
+    "vatSince": "مسجّل ضريبياً من {date}",
+    "vatSinceEstimated": "حسب سجلاتنا أنت مسجّل ضريبياً من {date}، وإذا غير صحيح أرسل لنا شهادة التسجيل",
+    "buyerName": "الاسم",
+    "buyerVat": "الرقم الضريبي",
+    "buyerCr": "الرقم الموحد",
+    "buyerAddress": "العنوان",
+    "placeSep": "، ",
+    "copyDetails": "نسخ البيانات",
+    "copied": "انسخت",
+    "waitingTitle": "دفعات ننتظر فاتورتك عليها",
+    "waitingVat": "{amount} · منها ضريبة {vat}"
   },
   "addendumDoc": {
     "cr": "س.ت {n}",

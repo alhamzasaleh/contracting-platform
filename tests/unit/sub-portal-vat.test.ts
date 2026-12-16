@@ -59,3 +59,79 @@ describe("the words beside the price and the value", () => {
     expect(portalVatWords(perM2, { vat_number: reg.vat_number, vat_since: "2026-12-20" }, today)).toEqual({ rate: null, value: null });
   });
 });
+
+import { portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
+
+describe("each line's VAT on his page (piece 2d-2)", () => {
+  it("a work line with VAT: «منها ضريبة 337.50» (criterion 2)", () => {
+    expect(portalWorkVat({ work_date: "2026-11-26", vat: 337.5 }, reg, today)).toEqual({ kind: "vat", vat: 337.5 });
+  });
+  it("work before his registration, registered today: «بدون ضريبة، قبل تسجيلك» (criterion 6)", () => {
+    expect(portalWorkVat({ work_date: "2026-12-10", vat: 0 }, { vat_number: reg.vat_number, vat_since: "2026-12-11" }, today)).toEqual({ kind: "beforeReg" });
+  });
+  it("not registered, or a line on his registration day without VAT: nothing", () => {
+    expect(portalWorkVat({ work_date: "2026-12-10", vat: 0 }, none, today)).toBeNull();
+    expect(portalWorkVat({ work_date: "2026-12-11", vat: 0 }, { vat_number: reg.vat_number, vat_since: "2026-12-11" }, today)).toBeNull();
+  });
+  it("a voucher with his invoice: its VAT, number and date (criteria 3, 12)", () => {
+    expect(portalVoucherVat({ vat: 391.3, invoice_number: "INV-7781", invoice_date: "2026-12-02", estimated: false })).toEqual({ kind: "invoice", vat: 391.3, number: "INV-7781", date: "2026-12-02" });
+  });
+  it("VAT on it, his invoice not in yet: «(تقديرية) · بانتظار فاتورتك» (criteria 3, 7)", () => {
+    expect(portalVoucherVat({ vat: 508.7, invoice_number: null, invoice_date: null, estimated: true })).toEqual({ kind: "estimated", vat: 508.7 });
+  });
+  it("no VAT on it: nothing, even with an invoice number (criterion 18)", () => {
+    expect(portalVoucherVat({ vat: 0, invoice_number: null, invoice_date: null, estimated: false })).toBeNull();
+    expect(portalVoucherVat({ vat: 0, invoice_number: "X-1", invoice_date: "2026-12-01", estimated: false })).toBeNull();
+  });
+});
+
+import { subStatement } from "@/lib/subcontractors/statement";
+
+describe("his statement carries the stored VAT (piece 2d-3)", () => {
+  const ag = [{ id: "g", contract: "C-2026-003", client: "x", scope: "أسقف" }];
+  const work = [
+    { agreement_id: "g", work_date: "2026-11-26", quantity_m2: 150, percent: null, amount: 2587.5, vat: 337.5, note: null },
+    { agreement_id: "g", work_date: "2026-12-01", quantity_m2: 100, percent: null, amount: 1725, vat: 225, note: null },
+    { agreement_id: "g", work_date: "2026-12-06", quantity_m2: 150, percent: null, amount: 2587.5, vat: 337.5, note: null },
+  ];
+  const pays = [
+    { agreement_id: "g", number: "SP-2026-010", paid_on: "2026-12-02", amount: 3000, method: "transfer", vat: 391.3, estimated: false },
+    { agreement_id: "g", number: "SP-2026-011", paid_on: "2026-12-11", amount: 3900, method: "transfer", vat: 508.7, estimated: true },
+  ];
+  it("A: earned 6,900 of which 900; paid 6,900 of which 900, 508.70 estimated; balance 0 (criterion 4)", () => {
+    const s = subStatement(ag, work, pays);
+    expect(s.totals).toEqual({ earned: 6900, paid: 6900, balance: 0, earnedVat: 900, paidVat: 900, estimatedVat: 508.7 });
+  });
+  it("A: the running balance and each row's VAT (criterion 5)", () => {
+    const s = subStatement(ag, work, pays);
+    expect(s.rows.map((r) => r.balance)).toEqual([2587.5, 4312.5, 1312.5, 3900, 0]);
+    expect(s.rows.map((r) => [r.vat, r.estimated])).toEqual([[337.5, false], [225, false], [391.3, false], [337.5, false], [508.7, true]]);
+  });
+  it("work cut to 380 m² after the vouchers: paid ahead 345, its VAT as stored (criterion 17)", () => {
+    const cut = [{ ...work[0] }, { ...work[1] }, { ...work[2], quantity_m2: 130, amount: 2242.5, vat: 292.5 }];
+    const s = subStatement(ag, cut, pays);
+    expect(s.totals).toMatchObject({ earned: 6555, earnedVat: 855, paid: 6900, paidVat: 900, balance: -345 });
+  });
+  it("older callers without VAT: zero VAT, nothing estimated", () => {
+    const s = subStatement(ag, work.map(({ vat: _v, ...w }) => w), pays.map(({ vat: _v, estimated: _e, ...p }) => p));
+    expect([s.totals.earnedVat, s.totals.paidVat, s.totals.estimatedVat]).toEqual([0, 0, 0]);
+  });
+});
+
+import { awaitedInvoices, portalRegistered } from "@/lib/subcontractors/portal";
+
+describe("the details his invoice needs and the vouchers awaiting it (piece 2d-4)", () => {
+  const pay = (number: string, paid_on: string, vat: number, estimated: boolean) => ({ number, paid_on, amount: 1000, vat, estimated });
+  it("lists only vouchers with VAT and no invoice, oldest first, across his projects", () => {
+    const list = awaitedInvoices([
+      { contract: "C-2026-003", payments: [pay("SP-2026-011", "2026-12-11", 508.7, true), pay("SP-2026-010", "2026-12-02", 391.3, false)] },
+      { contract: "C-2026-005", payments: [pay("SP-2026-004", "2026-12-10", 130.43, true), pay("SP-2026-001", "2026-11-22", 0, false)] },
+    ]);
+    expect(list.map((p) => [p.number, p.contract])).toEqual([["SP-2026-004", "C-2026-005"], ["SP-2026-011", "C-2026-003"]]);
+  });
+  it("registered today only with a number and a day not after today", () => {
+    expect(portalRegistered(reg, today)).toBe(true);
+    expect(portalRegistered(none, today)).toBe(false);
+    expect(portalRegistered({ vat_number: reg.vat_number, vat_since: "2026-12-17" }, today)).toBe(false);
+  });
+});

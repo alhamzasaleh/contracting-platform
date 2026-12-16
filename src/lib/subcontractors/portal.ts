@@ -37,3 +37,36 @@ export function portalVatWords(
   if (g.schedule === "stages") return { rate: "inc", value: "inc" };
   return { rate: g.price_includes_vat ? "inc" : "ex", value: "due" };
 }
+
+/**
+ * A work line's VAT on his page: «منها ضريبة X»; work done before his registration while he is registered
+ * today: «بدون ضريبة، قبل تسجيلك في الضريبة»; otherwise nothing.
+ */
+export function portalWorkVat(w: { work_date: string; vat: number }, sub: PortalSub, today: string): { kind: "vat"; vat: number } | { kind: "beforeReg" } | null {
+  if (w.vat > 0) return { kind: "vat", vat: w.vat };
+  if (registeredOn(sub, today) && sub.vat_since! > w.work_date) return { kind: "beforeReg" };
+  return null;
+}
+
+/**
+ * A voucher's VAT on his page, as the database fixed it: with his tax invoice — its number and date;
+ * VAT on it and his invoice not in yet — «(تقديرية) · بانتظار فاتورتك الضريبية»; no VAT — nothing.
+ */
+export function portalVoucherVat(p: { vat: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean }):
+  | { kind: "invoice"; vat: number; number: string; date: string | null }
+  | { kind: "estimated"; vat: number }
+  | null {
+  if (!(p.vat > 0)) return null;
+  if (p.invoice_number) return { kind: "invoice", vat: p.vat, number: p.invoice_number, date: p.invoice_date };
+  return { kind: "estimated", vat: p.vat };
+}
+
+/** Registered for VAT today: his page offers the details his tax invoice to us must carry (piece 2d-4). */
+export const portalRegistered = (sub: PortalSub, today: string) => registeredOn(sub, today);
+
+/** His vouchers carrying VAT whose tax invoice we are still waiting for, oldest first (piece 2d-4). */
+export function awaitedInvoices<P extends { number: string; paid_on: string; amount: number; vat: number; estimated: boolean }>(agreements: { contract: string; payments: P[] }[]) {
+  return agreements
+    .flatMap((g) => g.payments.filter((p) => p.estimated && p.vat > 0).map((p) => ({ ...p, contract: g.contract })))
+    .sort((a, b) => (a.paid_on === b.paid_on ? a.number.localeCompare(b.number) : a.paid_on < b.paid_on ? -1 : 1));
+}

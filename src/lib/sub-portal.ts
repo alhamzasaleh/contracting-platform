@@ -40,6 +40,8 @@ export type SubPortalData = {
   vat_rate: number;
   buyer: { name: string; legal_name: string | null; vat_number: string | null; cr_number: string | null; address: string | null; city: string | null };
   expires_at: string;
+  /** Riyadh day the page was read (what «before your registration» is judged against) */
+  today: string;
   agreements: SubPortalAgreement[];
   statement: ReturnType<typeof subStatement>;
 };
@@ -63,7 +65,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   }
   if (voidsRes.error) console.error("[sub-portal] voids failed", { code: voidsRes.error.code });
   const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string })[];
-  const raw = data as unknown as (Omit<SubPortalData, "statement" | "org" | "agreements"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null }; agreements: Omit<SubPortalAgreement, "agreed" | "words">[] }) | null;
+  const raw = data as unknown as (Omit<SubPortalData, "statement" | "org" | "agreements" | "today"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null }; agreements: Omit<SubPortalAgreement, "agreed" | "words">[] }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const vatRate = raw.vat_rate == null ? 15 : n(raw.vat_rate);
@@ -91,7 +93,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
     limited: false,
-    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, agreements, statement },
+    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, today, agreements, statement },
   };
 }
 

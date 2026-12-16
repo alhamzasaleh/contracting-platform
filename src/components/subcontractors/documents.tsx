@@ -160,6 +160,8 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
   const { fmt } = useFormatter();
   const { rows, totals } = data.statement;
   const cell = "px-2 py-1.5";
+  // his VAT (piece 2d): a column and the totals' VAT only when any line carries it — never a word on VAT otherwise
+  const withVat = rows.some((r) => r.vat > 0);
   return (
     <Paper>
       <article className={ARTICLE} data-testid="sub-statement">
@@ -169,8 +171,12 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
         {data.sub.name}
       </p>
       <div className="grid gap-3 rounded-2xl bg-gypsum p-4 text-[13px] grid-cols-3">
-        <Total label={t("earned")} value={fmt.money(totals.earned)} />
-        <Total label={t("paid")} value={fmt.money(totals.paid)} />
+        <Total label={t("earned")} value={fmt.money(totals.earned)} note={withVat ? t("ofVat", { vat: fmt.money(totals.earnedVat ?? 0) }) : undefined} />
+        <Total
+          label={t("paid")}
+          value={fmt.money(totals.paid)}
+          note={withVat ? [t("ofVat", { vat: fmt.money(totals.paidVat ?? 0) }), (totals.estimatedVat ?? 0) > 0 ? t("ofEstimated", { vat: fmt.money(totals.estimatedVat ?? 0) }) : null].filter(Boolean).join(" · ") : undefined}
+        />
         <Total label={totals.balance < 0 ? t("paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
       </div>
       {data.agreements.length > 0 && (
@@ -207,13 +213,14 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
               <th className={`${cell} text-start font-semibold`}>{t("entry")}</th>
               <th className={`${cell} text-end font-semibold`}>{t("earned")}</th>
               <th className={`${cell} text-end font-semibold`}>{t("paid")}</th>
+              {withVat && <th className={`${cell} text-end font-semibold`}>{t("vatCol")}</th>}
               <th className={`${cell} text-end font-semibold`}>{t("balance")}</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
+                <td colSpan={withVat ? 6 : 5} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
               </tr>
             )}
             {rows.map((r, i) => (
@@ -236,6 +243,12 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 </td>
                 <td className={`${cell} text-end font-latin`}>{r.earned ? fmt.money(r.earned) : ""}</td>
                 <td className={`${cell} text-end font-latin`}>{r.paid ? fmt.money(r.paid) : ""}</td>
+                {withVat && (
+                  <td className={`${cell} text-end font-latin whitespace-nowrap text-doc-muted`} data-testid="statement-vat">
+                    {r.vat > 0 ? fmt.money(r.vat) : ""}
+                    {r.estimated && "*"}
+                  </td>
+                )}
                 <td className={`${cell} text-end font-latin font-bold`}>{fmt.money(r.balance)}</td>
               </tr>
             ))}
@@ -243,16 +256,18 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
         </table>
       </div>
       <p className="text-[12px] text-doc-muted">{t("statementNote")}</p>
+      {rows.some((r) => r.estimated) && <p className="text-[12px] text-doc-muted" data-testid="statement-estimated">{t("estimatedNote")}</p>}
     </article>
     </Paper>
   );
 }
 
-function Total({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Total({ label, value, strong, note }: { label: string; value: string; strong?: boolean; note?: string }) {
   return (
-    <div className="grid gap-0.5">
+    <div className="grid content-start gap-0.5">
       <span className="text-doc-muted">{label}</span>
       <span className={strong ? "font-latin text-[16px] font-extrabold" : "font-latin font-bold"}>{value}</span>
+      {note && <span className="text-[11px] text-doc-muted">{note}</span>}
     </div>
   );
 }

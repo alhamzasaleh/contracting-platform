@@ -1,6 +1,7 @@
 "use client";
 import { Rights } from "@/components/rights";
-import { Download } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { SubDues, useSubDueWhen } from "@/components/subcontractors/sub-dues";
@@ -10,6 +11,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { PortalHero } from "@/components/portal/portal-view";
 import { Badge } from "@/components/ui/badge";
 import { lastValidDay } from "@/lib/contracts";
+import { awaitedInvoices, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
 import type { SubPortalData } from "@/lib/sub-portal";
 import { cn } from "@/lib/utils";
 
@@ -22,14 +24,36 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
   const base = `/s/${encodeURIComponent(data.subcontractor.number)}/${token}`;
   const org = { ...data.org, cr_number: null, vat_number: null, city: null, address: null, signatory_name: null, signatory_title: null, logo_path: null };
   const tot = data.statement.totals;
+  // his VAT on each line (piece 2d-2): as the database fixed it, never our recount
+  const workVat = (w: { work_date: string; vat: number }) => {
+    const v = portalWorkVat(w, data.subcontractor, data.today);
+    if (!v) return null;
+    return <span className="block text-muted-foreground" data-testid="work-vat">{v.kind === "vat" ? t("workVat", { vat: fmt.money(v.vat) }) : t("workBeforeReg")}</span>;
+  };
+  const voucherVat = (p: Parameters<typeof portalVoucherVat>[0]) => {
+    const v = portalVoucherVat(p);
+    if (!v) return null;
+    return (
+      <span className="block text-muted-foreground" data-testid="voucher-vat">
+        {v.kind === "invoice"
+          ? t(v.date ? "payInvoiceDated" : "payInvoice", { vat: fmt.money(v.vat), number: v.number, date: v.date ? fmt.date(v.date) : "" })
+          : t("payEstimated", { vat: fmt.money(v.vat) })}
+      </span>
+    );
+  };
   return (
     <main className="min-h-dvh bg-background pb-10">
       <PortalHero org={org} logoUrl={logoUrl} clientName={data.subcontractor.name} intro={t("intro")} number={data.subcontractor.number} />
       <div className="relative z-10 mx-auto -mt-6 grid max-w-[880px] gap-4 px-4 [&>*]:min-w-0">
         <section className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 rounded-3xl border border-border bg-surface p-5 shadow-sm">
           <Stat label={t("projects")} value={fmt.number(data.agreements.length)} />
-          <Stat label={ts(data.agreements.length > 0 && data.agreements.every((g) => g.schedule === "stages") ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(tot.earned)} />
-          <Stat label={ts("paidOwn")} value={fmt.money(tot.paid)} />
+          <Stat label={ts(data.agreements.length > 0 && data.agreements.every((g) => g.schedule === "stages") ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(tot.earned)} note={tot.earnedVat > 0 ? ts("ofVat", { vat: fmt.money(tot.earnedVat) }) : undefined} testId="sub-total-earned" />
+          <Stat
+            label={ts("paidOwn")}
+            value={fmt.money(tot.paid)}
+            note={tot.paidVat > 0 ? [ts("ofVat", { vat: fmt.money(tot.paidVat) }), tot.estimatedVat > 0 ? ts("ofEstimated", { vat: fmt.money(tot.estimatedVat) }) : null].filter(Boolean).join(" · ") : undefined}
+            testId="sub-total-paid"
+          />
           <Stat label={tot.balance < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
         </section>
         <div className="flex flex-wrap justify-center gap-4 print:hidden">
@@ -40,6 +64,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
             <Download className="size-4" /> {t("statementPdf")}
           </a>
         </div>
+        {portalRegistered(data.subcontractor, data.today) && <InvoiceDetails data={data} />}
         {data.agreements.length === 0 ? (
           <p className="rounded-3xl border border-border bg-surface p-5 text-[14px] text-muted-foreground">{t("empty")}</p>
         ) : (
@@ -89,13 +114,17 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                                   <span className="block text-muted-foreground">{ts("cancelledOn", { date: fmt.date(e.v.cancelled_at) })}</span>
                                 </>
                               ) : e.kind === "work" ? (
-                                e.due ? ts("dueWork", { seq: e.due.seq, when: dueWhen(e.due) }) : e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, 1) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })
+                                <>
+                                  {e.due ? ts("dueWork", { seq: e.due.seq, when: dueWhen(e.due) }) : e.w.quantity_m2 != null ? ts("workM2", { n: fmt.number(e.w.quantity_m2, 1) }) : ts("workPct", { n: fmt.number(e.w.percent ?? 0, 0) })}
+                                  {workVat(e.w)}
+                                </>
                               ) : (
                                 <>
                                   {ts(`method_${e.p.method}` as "method_cash")} ·{" "}
                                   <Link href={`${base}/voucher/${encodeURIComponent(e.p.number)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                                     <DocNo>{e.p.number}</DocNo>
                                   </Link>
+                                  {voucherVat(e.p)}
                                   {e.p.proof && (
                                     <>
                                       {" · "}
@@ -133,7 +162,77 @@ function Stat({ label, value, strong, note, testId }: { label: string; value: st
     <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5" data-testid={testId}>
       <span className="text-[12px] text-muted-foreground">{label}</span>
       <span className={cn("font-latin whitespace-nowrap tabular-nums", strong ? "text-[max(1rem,min(16px,12cqi))] font-extrabold" : "text-[max(1rem,min(15px,11cqi))] font-bold")}>{value}</span>
-      {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
+      {note && <span className="text-xs text-muted-foreground">{note}</span>}
     </div>
+  );
+}
+
+/**
+ * What his tax invoice to us must carry, with one copy button, and the vouchers still awaiting it
+ * (piece 2d-4) — shown only to a subcontractor registered for VAT. His registration day says whether
+ * it is ours estimated (then: send us your certificate).
+ */
+function InvoiceDetails({ data }: { data: SubPortalData }) {
+  const t = useTranslations("subPage");
+  const { fmt } = useFormatter();
+  const [copied, setCopied] = useState(false);
+  const b = data.buyer;
+  const name = b.legal_name || b.name;
+  const place = [b.address, b.city].filter(Boolean).join(t("placeSep"));
+  const lines: [string, string, boolean][] = [
+    [t("buyerName"), name, false],
+    ...(b.vat_number ? [[t("buyerVat"), b.vat_number, true] as [string, string, boolean]] : []),
+    ...(b.cr_number ? [[t("buyerCr"), b.cr_number, true] as [string, string, boolean]] : []),
+    ...(place ? [[t("buyerAddress"), place, false] as [string, string, boolean]] : []),
+  ];
+  const waiting = awaitedInvoices(data.agreements);
+  const since = data.subcontractor.vat_since!;
+  return (
+    <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[14px]" data-testid="sub-invoice-details">
+      <h2 className="text-[15px] font-bold">{t("invoiceTitle")}</h2>
+      <p className="text-[13px] text-muted-foreground" data-testid="sub-vat-since">
+        {data.subcontractor.vat_since_estimated ? t("vatSinceEstimated", { date: fmt.date(since) }) : t("vatSince", { date: fmt.date(since) })}
+      </p>
+      <dl className="grid gap-1.5">
+        {lines.map(([label, value, latin]) => (
+          <div key={label} className="flex flex-wrap gap-x-3">
+            <dt className="min-w-[6.5rem] text-muted-foreground">{label}</dt>
+            <dd className={cn("min-w-0 font-semibold", latin && "font-latin tabular-nums")}>{latin ? <bdi dir="ltr">{value}</bdi> : value}</dd>
+          </div>
+        ))}
+      </dl>
+      <button
+        type="button"
+        className="inline-flex min-h-11 items-center gap-1.5 justify-self-start rounded-full border border-border px-4 text-[13px] font-semibold hover:bg-background"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(lines.map(([l, v]) => `${l}: ${v}`).join("\n"));
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          } catch {
+            // no clipboard (old browser / denied): the details stay on screen to copy by hand
+          }
+        }}
+        data-testid="sub-invoice-copy"
+      >
+        {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+        {copied ? t("copied") : t("copyDetails")}
+      </button>
+      {waiting.length > 0 && (
+        <div className="grid gap-1 border-t border-border pt-3 text-[13px]" data-testid="sub-invoice-waiting">
+          <p className="font-semibold">{t("waitingTitle")}</p>
+          <ul className="grid gap-1">
+            {waiting.map((p) => (
+              <li key={p.number} className="flex flex-wrap justify-between gap-x-3">
+                <span>
+                  <DocNo>{p.number}</DocNo> · {fmt.date(p.paid_on)} · <DocNo>{p.contract}</DocNo>
+                </span>
+                <span className="tabular-nums text-muted-foreground">{t("waitingVat", { amount: fmt.money(p.amount), vat: fmt.money(p.vat) })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }

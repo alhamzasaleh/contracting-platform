@@ -3406,7 +3406,11 @@
     "invoiceSame": "No difference; keep it as it is",
     "cancelClosedQuarter": "In {quarter} (closed): reopen the quarter in Purchase VAT first.",
     "payClosedQuarter": "In {quarter} of Purchase VAT (closed): to cancel it or change the invoice, reopen the quarter",
-    "openPurchaseVat": "Open Purchase VAT"
+    "openPurchaseVat": "Open Purchase VAT",
+    "vatCol": "Of which VAT",
+    "ofVat": "Of which VAT {vat}",
+    "ofEstimated": "estimated {vat}",
+    "estimatedNote": "* Estimated VAT until the subcontractor's tax invoice arrives"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4666,7 +4670,24 @@
     "lumpEx": "Lump sum before VAT",
     "lumpInc": "Lump sum including VAT",
     "valueVatDue": "Including the VAT due",
-    "valueVatInc": "Including VAT"
+    "valueVatInc": "Including VAT",
+    "workVat": "Of which VAT {vat}",
+    "workBeforeReg": "No VAT, before your VAT registration",
+    "payInvoice": "Of which VAT {vat} · your invoice {number}",
+    "payInvoiceDated": "Of which VAT {vat} · your invoice {number} dated {date}",
+    "payEstimated": "Of which VAT {vat} (estimated) · awaiting your tax invoice",
+    "invoiceTitle": "Your tax invoice to us",
+    "vatSince": "VAT-registered since {date}",
+    "vatSinceEstimated": "Our records say you are VAT-registered since {date}; if not, send us your registration certificate",
+    "buyerName": "Name",
+    "buyerVat": "VAT number",
+    "buyerCr": "Unified number",
+    "buyerAddress": "Address",
+    "placeSep": ", ",
+    "copyDetails": "Copy the details",
+    "copied": "Copied",
+    "waitingTitle": "Payments awaiting your invoice",
+    "waitingVat": "{amount} · of which VAT {vat}"
   },
   "addendumDoc": {
     "cr": "CR {n}",

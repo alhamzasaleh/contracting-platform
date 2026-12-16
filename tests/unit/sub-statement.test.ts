@@ -15,7 +15,7 @@ describe("subcontractor statement", () => {
       [{ agreement_id: "a", number: "SP-2026-001", paid_on: "2026-11-10", amount: 800, method: "transfer" }, { agreement_id: "x", number: "SP-2026-009", paid_on: "2026-11-11", amount: 9, method: "cash" }],
     );
     expect(s.rows.map((r) => [r.date, r.kind, r.balance])).toEqual([["2026-11-01", "work", 1000], ["2026-11-10", "work", 3000], ["2026-11-10", "payment", 2200]]);
-    expect(s.totals).toEqual({ earned: 3000, paid: 800, balance: 2200 });
+    expect(s.totals).toMatchObject({ earned: 3000, paid: 800, balance: 2200 });
     // another subcontractor's payment (unknown agreement) is never in his statement
     expect(s.rows.some((r) => r.voucher === "SP-2026-009")).toBe(false);
   });
@@ -35,7 +35,7 @@ describe("subcontractor statement", () => {
       [{ agreement_id: "a", number: "SP-2026-002", paid_on: "2026-11-05", cancelled_at: "2026-11-06T09:00:00Z" }, { agreement_id: "x", number: "SP-2026-009", paid_on: "2026-11-05", cancelled_at: "2026-11-06T09:00:00Z" }],
     );
     expect(s.rows.map((r) => [r.kind, r.voucher, r.paid, r.balance])).toEqual([["work", null, 0, 1000], ["payment", "SP-2026-001", 600, 400], ["void", "SP-2026-002", 0, 400]]);
-    expect(s.totals).toEqual({ earned: 1000, paid: 600, balance: 400 });
+    expect(s.totals).toMatchObject({ earned: 1000, paid: 600, balance: 400 });
   });
 });
 

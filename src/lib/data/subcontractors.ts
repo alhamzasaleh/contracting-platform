@@ -223,8 +223,8 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const ids = (ags ?? []).map((g) => g.id);
   const cids = [...new Set((ags ?? []).map((g) => g.contract_id))];
   const [{ data: work }, { data: pays }, { data: cons }, dues, voided] = await Promise.all([
-    ids.length ? supabase.from("subcontractor_work").select("agreement_id, work_date, quantity_m2, percent, amount, note").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
-    ids.length ? supabase.from("subcontractor_payments").select("agreement_id, number, paid_on, amount, method").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
+    ids.length ? supabase.from("subcontractor_work").select("agreement_id, work_date, quantity_m2, percent, amount, vat, note").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
+    ids.length ? supabase.from("subcontractor_payments").select("agreement_id, number, paid_on, amount, method, vat, invoice_number").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
     cids.length ? supabase.from("contracts").select("id, number, client_id, title").in("id", cids) : Promise.resolve({ data: [] as { id: string; number: string; client_id: string; title: string | null }[] }),
     // his schedule on stages agreements (costs.view too — without it a line says its share only)
     ids.length ? rows(supabase.from("subcontractor_dues").select("agreement_id, seq, amount, event, stage, due_at").in("agreement_id", ids)) : Promise.resolve([]),
@@ -239,7 +239,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
     const c = con.get(g.contract_id);
     return { id: g.id, contract: c?.number ?? "—", client: projectLabel((c && cname.get(c.client_id)) ?? "—", c?.title), scope: g.scope, stages: g.schedule === "stages" };
   });
-  const w0 = (work ?? []).map((x) => ({ ...x, amount: n(x.amount), quantity_m2: x.quantity_m2 == null ? null : n(x.quantity_m2), percent: x.percent == null ? null : n(x.percent) }));
+  const w0 = (work ?? []).map((x) => ({ ...x, amount: n(x.amount), vat: n(x.vat ?? 0), quantity_m2: x.quantity_m2 == null ? null : n(x.quantity_m2), percent: x.percent == null ? null : n(x.percent) }));
   // a work line of a stages agreement names the payment that fell due (Sara, Dec 2026)
   const dueRows = dues.map((d) => ({ ...d, amount: n(d.amount) }));
   const dueOf = new Map<(typeof w0)[number], (typeof dueRows)[number] | null>();
@@ -250,7 +250,8 @@ export async function loadSubStatement(session: SessionContext, number: string):
     mine.forEach((x, i) => dueOf.set(x, ds.find((d) => d.seq === seq[i]) ?? null));
   }
   const w = w0.map((x) => ({ ...x, due: dueOf.get(x) ?? null }));
-  const p = (pays ?? []).map((x) => ({ ...x, amount: n(x.amount) }));
+  // his VAT as stored (piece 2d): estimated while his tax invoice isn't in
+  const p = (pays ?? []).map(({ invoice_number, ...x }) => ({ ...x, amount: n(x.amount), vat: n(x.vat ?? 0), estimated: n(x.vat ?? 0) > 0 && !invoice_number }));
   return {
     sub: { number: s.number, name: s.name, phone: s.phone, iban: s.iban, vat_number: s.vat_number },
     statement: subStatement(refs, w, p, voided),

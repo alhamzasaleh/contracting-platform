@@ -39,3 +39,79 @@ describe("his page shows the agreement's value with his VAT (piece 2d-1)", () =>
     expect(text(html)).toContain("مقطوعية");
   });
 });
+
+describe("his page shows each line's VAT (piece 2d-2)", () => {
+  it("A: work lines «منها ضريبة», a voucher with his invoice, one awaiting it (criteria 2–3)", () => {
+    const html = text(render(<SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" />));
+    expect(html.match(/منها ضريبة 337\.50/g)?.length).toBe(2);
+    expect(html).toMatch(/منها ضريبة 225\.00/);
+    expect(html).toMatch(/منها ضريبة 391\.30 ر\.س\.? · فاتورتك INV-7781 بتاريخ/);
+    expect(html).toMatch(/منها ضريبة 508\.70 ر\.س\.? \(تقديرية\) · بانتظار فاتورتك الضريبية/);
+  });
+
+  it("C: the stages voucher shows his invoice's VAT, never our recount nor «راجع» (criterion 12)", () => {
+    const html = text(render(<SubPortalView data={SAMPLE_SUB_PAGE_STAGES} logoUrl={null} token="abcdefghijklmnop" />));
+    expect(html).toMatch(/منها ضريبة 361\.96 ر\.س\.? · فاتورتك F-4471/);
+    expect(html).not.toContain("320.87");
+    expect(html).not.toContain("راجع");
+  });
+
+  it("not registered: no line mentions VAT (criterion 15)", () => {
+    const html = render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="abcdefghijklmnop" />);
+    expect(html).not.toContain('data-testid="work-vat"');
+    expect(html).not.toContain('data-testid="voucher-vat"');
+  });
+});
+
+describe("registered after part of his work (example B, criteria 6–9)", () => {
+  it("200 m² before his registration say so; the cash voucher's VAT is estimated; value 3,150; paid ahead 1,000", async () => {
+    const { SAMPLE_SUB_PAGE_BEFORE_REG } = await import("@/app/dev/preview/sample-subs");
+    const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_BEFORE_REG} logoUrl={null} token="abcdefghijklmnop" />);
+    expect(text(html)).toContain("بدون ضريبة، قبل تسجيلك في الضريبة");
+    expect(text(html)).toMatch(/منها ضريبة 130\.43 ر\.س\.? \(تقديرية\)/);
+    expect(agreed(html)).toMatch(/3,150\.00/);
+    expect(text(html)).toMatch(/1,000\.00/);
+  });
+});
+
+describe("his statement with VAT (piece 2d-3)", () => {
+  it("A: totals with their VAT on his page; the statement's VAT column, estimated marked (criteria 4–5)", async () => {
+    const { SAMPLE_SUB_STATEMENT_VAT, SAMPLE_SUB_STATEMENT } = await import("@/app/dev/preview/sample-subs");
+    const { SubStatementDocument } = await import("@/components/subcontractors/documents");
+    const page = render(<SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" />);
+    const block = (id: string) => text(page.match(new RegExp(`data-testid="${id}"[\\s\\S]*?</div>`))?.[0] ?? "");
+    expect(block("sub-total-earned")).toMatch(/6,900\.00[\s\S]*منها ضريبة 900\.00/);
+    expect(block("sub-total-paid")).toMatch(/منها ضريبة 900\.00 ر\.س\.? · منها تقديرية 508\.70/);
+    const org = { name: "x", legal_name: null, cr_number: null, city: null, logoUrl: null };
+    const doc = render(<SubStatementDocument org={org} data={SAMPLE_SUB_STATEMENT_VAT} />);
+    const vats = [...doc.matchAll(/data-testid="statement-vat"[^>]*>([\s\S]*?)<\/td>/g)].map((m) => text(m[1]).trim());
+    expect(vats).toEqual(["337.50 ر.س.", "225.00 ر.س.", "391.30 ر.س.", "337.50 ر.س.", "508.70 ر.س.*"].map((v) => v));
+    expect(doc).toContain('data-testid="statement-estimated"');
+    // the agreement's value with his VAT, the same as his page
+    expect(text(doc)).toMatch(/6,900\.00/);
+    // not registered: no VAT column, no word on VAT
+    const plain = render(<SubStatementDocument org={org} data={SAMPLE_SUB_STATEMENT} />);
+    expect(plain).not.toContain("statement-vat");
+    expect(text(plain)).not.toContain("ضريبة");
+  });
+});
+
+describe("the details his invoice needs (piece 2d-4)", () => {
+  it("registered: our legal name, VAT and unified numbers, address; the voucher awaiting his invoice", () => {
+    const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" />);
+    const card = text(html.match(/data-testid="sub-invoice-details"[\s\S]*?<\/section>/)?.[0] ?? "");
+    expect(card).toContain("مسجّل ضريبياً من");
+    expect(card).toContain("311111111111113");
+    expect(card).toContain("7012345678");
+    expect(card).toContain("حي النرجس، طريق الملك فهد، الرياض");
+    expect(card).toMatch(/SP-2026-011[\s\S]*3,900\.00 ر\.س\.? · منها ضريبة 508\.70/);
+    expect(card).not.toContain("SP-2026-010");
+  });
+  it("an estimated registration day asks for his certificate", () => {
+    const data = { ...SAMPLE_SUB_PAGE_VAT, subcontractor: { ...SAMPLE_SUB_PAGE_VAT.subcontractor, vat_since_estimated: true } };
+    expect(text(render(<SubPortalView data={data} logoUrl={null} token="abcdefghijklmnop" />))).toContain("أرسل لنا شهادة التسجيل");
+  });
+  it("not registered: no card", () => {
+    expect(render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="abcdefghijklmnop" />)).not.toContain("sub-invoice-details");
+  });
+});

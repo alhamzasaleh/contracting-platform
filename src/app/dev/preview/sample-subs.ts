@@ -174,6 +174,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
   vat_rate: 15,
   buyer: BUYER,
   expires_at: "2027-11-20T10:00:00Z",
+  today: PAGE_TODAY,
   agreements: [onPage({
     id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
     schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z", price_includes_vat: false, vat_review: false,
@@ -227,4 +228,34 @@ export const SAMPLE_SUB_PAGE_VAT: SubPortalData = {
     vatWork.map((w) => ({ ...w, agreement_id: "g7" })),
     vatPays.map((p) => ({ ...p, agreement_id: "g7" })),
   ),
+};
+
+/** registered after part of his work (example B): 200 m² before his registration, then 3,000 paid in cash */
+const PAINTER = { number: "SC-2026-005", name: "ورشة الدقة للدهانات", vat_number: "300765432100003", vat_since: "2026-12-11", vat_since_estimated: false };
+const regWork = [{ work_date: "2026-12-10", quantity_m2: 200, percent: null, amount: 2000, net: 2000, vat: 0, note: null }];
+const regPays = [{ number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", proof: false, vat: 130.43, taxable: 1000, invoice_number: null, invoice_date: null, estimated: true }];
+export const SAMPLE_SUB_PAGE_BEFORE_REG: SubPortalData = {
+  ...SAMPLE_SUB_PAGE,
+  subcontractor: PAINTER,
+  agreements: [onPage({
+    id: "g5", contract: "C-2026-005", client: "أبو خالد · فيلا الياسمين", city: "الرياض", district: "الياسمين", scope: "دهان داخلي للمجلس", basis: "per_m2", rate: 10, quantity_m2: 300,
+    schedule: "weekly", status: "active", created_at: "2026-12-01T09:00:00Z", price_includes_vat: false, vat_review: false,
+    work: regWork, payments: regPays,
+  }, PAINTER)],
+  statement: subStatement(
+    [{ id: "g5", contract: "C-2026-005", client: "أبو خالد · فيلا الياسمين", scope: "دهان داخلي للمجلس" }],
+    regWork.map((w) => ({ ...w, agreement_id: "g5" })),
+    regPays.map((p) => ({ ...p, agreement_id: "g5" })),
+  ),
+};
+
+/** the staff statement of the VAT-registered subcontractor (example A): the same rows as his page */
+export const SAMPLE_SUB_STATEMENT_VAT: SubStatementDoc = {
+  sub: { number: PLASTER.number, name: PLASTER.name, phone: "966552223333", iban: null, vat_number: PLASTER.vat_number },
+  statement: SAMPLE_SUB_PAGE_VAT.statement,
+  agreements: SAMPLE_SUB_PAGE_VAT.agreements.map((g) => ({
+    contract: g.contract, client: g.client, scope: g.scope, agreed: g.agreed,
+    earned: g.work.reduce((a, w) => a + w.amount, 0), paid: g.payments.reduce((a, p) => a + p.amount, 0),
+  })),
+  today: "2026-12-16",
 };
