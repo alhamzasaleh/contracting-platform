@@ -357,7 +357,7 @@ describe("review fixes", () => {
   it("per-m² subcontractor agreements on the project are flagged for review", async () => {
     const c = await makeContract();
     const g = await as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1, 'مقاول ' || gen_random_uuid(), '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب','per_m2',20,100,'weekly',false) returning id", [org, sub, c.id])).rows[0].id;
     });
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 110 }]);
@@ -370,7 +370,7 @@ describe("review fixes", () => {
   it("a per-m² agreement for the whole project follows the measured m² (owner, Dec 2026): fewer m² lower his due", async () => {
     const c = await makeContract();
     const { g, sub } = await as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id, number", [org])).rows[0];
+      const sub = (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1, 'مقاول ' || gen_random_uuid(), '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id, number", [org])).rows[0];
       const g = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب','per_m2',20,140,'weekly',false) returning id", [org, sub.id, c.id])).rows[0].id;
       await q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2) values ($1,$2,current_date - 2,100),($1,$2,current_date,40)", [org, g]);
       await q("insert into public.subcontractor_payments (organization_id, agreement_id, amount, method) values ($1,$2,2800,'transfer')", [org, g]);
@@ -401,7 +401,7 @@ describe("review fixes", () => {
   it("an agreement for part of the project (its area isn't the contract's) is only flagged for review", async () => {
     const c = await makeContract();
     const g = await as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1, 'مقاول ' || gen_random_uuid(), '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'سقف','per_m2',20,100,'weekly',false) returning id", [org, sub, c.id])).rows[0].id;
     });
     const m = await draft(c.id, [{ work_type: "ceilings", measured_area: 95 }]);
@@ -413,7 +413,7 @@ describe("review fixes", () => {
   it("an automatic progress agreement keeps following progress after the trim", async () => {
     const c = await makeContract();
     const g = await as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1, 'مقاول ' || gen_random_uuid(), '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule) values ($1,$2,$3,'تركيب','per_m2',20,140,'progress') returning id", [org, sub, c.id])).rows[0].id;
     });
     await asAdmin((q) => q("update public.project_stages set progress = 100 where contract_id = $1", [c.id]));
@@ -429,7 +429,7 @@ describe("review fixes", () => {
   it("measurement review fixes: more and fewer m² that cancel out still flag a partial agreement; an advance isn't «paid ahead because of the sheet»; a trimmed line keeps its own price", async () => {
     const c = await makeContract();
     const mk = (qty: number, schedule = "weekly") => as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1, 'مقاول ' || gen_random_uuid(), '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب','per_m2',20,$4,$5,false) returning id", [org, sub, c.id, qty, schedule])).rows[0].id;
     });
     const whole = await mk(140);
@@ -452,7 +452,7 @@ describe("review fixes", () => {
     // a line recorded at 20/m² keeps 20/m² when trimmed, even after the rate was changed
     const c2 = await makeContract();
     const g = await as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1, 'مقاول ' || gen_random_uuid()) returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1, 'مقاول ' || gen_random_uuid(), '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       const g = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب','per_m2',20,140,'weekly',false) returning id", [org, sub, c2.id])).rows[0].id;
       await q("insert into public.subcontractor_work (organization_id, agreement_id, quantity_m2) values ($1,$2,140)", [org, g]);
       await q("update public.subcontractor_agreements set rate = 25 where id = $1", [g]);

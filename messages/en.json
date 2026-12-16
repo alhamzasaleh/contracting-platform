@@ -2773,7 +2773,8 @@
     "earliestHint": "Earliest free start: {date} ({team})",
     "applyDate": "Use it",
     "allBusy": "Every {service} team is busy in this period — you can continue or pick another date.",
-    "linkedSub": "Linked to subcontractor record"
+    "linkedSub": "Linked to subcontractor record",
+    "phoneKeep": "A subcontractor's mobile can't be emptied, his messages go to it"
   },
   "purchases": {
     "fromQuoteList": "From the quote's purchase list",
@@ -3191,9 +3192,9 @@
     "method_cheque": "Cheque",
     "deleteWork": "Delete",
     "name": "Name",
-    "phone": "Mobile",
+    "phone": "Contact mobile (WhatsApp)",
     "optional": "optional",
-    "phoneInvalid": "Invalid mobile number",
+    "phoneInvalid": "Invalid mobile number, WhatsApp needs a mobile",
     "vat": "VAT number",
     "vatInvalid": "Invalid VAT number",
     "iban": "IBAN",
@@ -3415,7 +3416,11 @@
     "statementInvoice": "His invoice {n}",
     "statementAwaiting": "Awaiting his tax invoice",
     "subVatOf": "Subcontractor's VAT number {n}",
-    "vatIncludedMixed": "Including VAT on the work after his registration"
+    "vatIncludedMixed": "Including VAT on the work after his registration",
+    "phoneHint": "His agreement, payment messages and page link go to it",
+    "phoneTaken": "This number belongs to subcontractor {name} · {number}",
+    "noPhone": "No contact mobile, payment messages don't reach him",
+    "flag_noPhone": "No contact mobile"
   },
   "petty": {
     "newAccount": "New petty cash account",

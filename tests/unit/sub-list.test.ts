@@ -151,3 +151,20 @@ describe("the subcontractors list", () => {
     });
   });
 });
+
+describe("no contact phone (piece 4a)", () => {
+  it("a subcontractor working on a project with no phone WhatsApp can reach is marked", () => {
+    const base = SAMPLE_SUBS.subs.find((s) => SAMPLE_SUBS.agreements.some((g) => g.subcontractor_id === s.id && g.status === "active"))!;
+    const at = (phone: string | null) => {
+      const data = { ...SAMPLE_SUBS, subs: SAMPLE_SUBS.subs.map((s) => (s.id === base.id ? { ...s, phone } : s)) };
+      return subListRows(data).find((r) => r.id === base.id)!.noPhone;
+    };
+    expect(at(null)).toBe(true);
+    expect(at("0112345678")).toBe(true);
+    expect(at("966551234567")).toBe(false);
+  });
+  it("one with no running agreement isn't marked", () => {
+    const data = { ...SAMPLE_SUBS, agreements: [], subs: SAMPLE_SUBS.subs.map((s) => ({ ...s, phone: null })) };
+    expect(subListRows(data).every((r) => !r.noPhone)).toBe(true);
+  });
+});

@@ -48,7 +48,7 @@ beforeAll(async () => {
 afterAll(closePool);
 
 const newSub = (name: string, since: string) =>
-  as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,$2,$3,$4) returning id", [org, name, VAT, since])).rows[0].id);
+  as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,$2,$3,$4, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org, name, VAT, since])).rows[0].id);
 const newAgreement = (sub: string, rate: number, qty: number) =>
   as({ userId: owner }, async (q) =>
     (await q<{ id: string }>(
@@ -268,7 +268,7 @@ describe("the field supervisor never reads them (Munira)", () => {
 
 describe("Abdulaziz's match: zero VAT and a member limited to some projects", () => {
   it("a voucher of a subcontractor without a VAT number (VAT 0) shows nowhere", async () => {
-    const s = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'عمالة بالمتر') returning id", [org])).rows[0].id);
+    const s = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'عمالة بالمتر', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     const g = await newAgreement(s, 10, 50);
     await work(g, 50, plus(Q, 60));
     const before = await expected(Q);

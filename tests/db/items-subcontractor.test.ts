@@ -74,7 +74,7 @@ beforeAll(async () => {
     await q(`insert into public.memberships (organization_id, user_id, role, permission_overrides)
              values ($1,$2,'supervisor','{"grant":[],"deny":["costs.view"]}'),($1,$3,'viewer','{"grant":[],"deny":[]}')`, [org, sup, viewer]);
     client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number) values ($1,'الشيخ صالح','966511119911','1000000008') returning id", [org])).rows[0].id;
-    defaultSub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مؤسسة عدسة رؤيا') returning id", [org])).rows[0].id;
+    defaultSub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مؤسسة عدسة رؤيا', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
     service = (await q<{ id: string }>("insert into public.services (organization_id, code, name_ar, pricing, order_days, warranty_months) values ($1,'cctv-s1','كاميرات وأنظمة أمنية','items',10,12) returning id", [org])).rows[0].id;
   });
 });
@@ -381,7 +381,7 @@ describe("a saved item's cost says whose quote it came from (owner: «آخر س�
     await as({ userId: owner }, (q) => q("update public.service_items set cost_from = $2, cost_on = current_date where id = $1", [item.id, aman]));
     expect((await asAdmin((q) => q("select cost_from from public.service_items where id = $1", [item.id]))).rows[0].cost_from).toBeNull();
     // another organization's subcontractor is refused
-    const foreign = await as({ userId: other }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول خارجي') returning id", [orgB])).rows[0].id);
+    const foreign = await as({ userId: other }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول خارجي', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [orgB])).rows[0].id);
     await expectDenied(as({ userId: owner }, (q) =>
       q("select public.apply_service_items($1, (select count(*)::int from public.service_items where service_id = $1), $2::jsonb)",
         [service, JSON.stringify([{ id: item.id, cost: 170, cost_from: foreign }])])), /not allowed/);
@@ -428,12 +428,12 @@ describe("review fixes (Dec 2026)", () => {
   });
 
   it("the same name with another unified number on file is never linked by itself", async () => {
-    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, cr_number) values ($1,'مؤسسة النور للمقاولات','1010000001')", [org]));
+    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, cr_number, phone) values ($1,'مؤسسة النور للمقاولات','1010000001', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0'))", [org]));
     await expectDenied(ensure(owner, { name: "شركة النور للتجارة", cr: "2050000002" }), /name taken/);
   });
 
   it("two subcontractors whose names fold the same: never linked to either by itself (= the editor's «new»)", async () => {
-    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name) values ($1,'مؤسسة الواحة للمقاولات'), ($1,'شركة الواحة للتجارة')", [org]));
+    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, phone) values ($1,'مؤسسة الواحة للمقاولات', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')), ($1,'شركة الواحة للتجارة', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0'))", [org]));
     await expectDenied(ensure(owner, { name: "الواحة" }), /name taken/);
   });
 
@@ -551,7 +551,7 @@ describe("review fixes (Dec 2026)", () => {
   });
 
   it("a service's default subcontractor is always one of its subcontractors", async () => {
-    const s = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مؤسسة البرج') returning id", [org]))).rows[0].id;
+    const s = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مؤسسة البرج', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org]))).rows[0].id;
     await as({ userId: owner }, (q) => q("update public.services set subcontractor_id = $2 where id = $1", [service, s]));
     try {
       expect((await asAdmin((q) => q("select count(*)::int as n from public.service_subcontractors where service_id = $1 and subcontractor_id = $2", [service, s]))).rows[0].n).toBe(1);
@@ -561,7 +561,7 @@ describe("review fixes (Dec 2026)", () => {
   });
 
   it("saving an items quote and its subcontractor is one step: a refused subcontractor keeps no quote, no version and no number", async () => {
-    const stopped = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractors (organization_id, name, is_active) values ($1,'مقاول موقوف',false) returning id", [org]))).rows[0].id;
+    const stopped = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractors (organization_id, name, is_active, phone) values ($1,'مقاول موقوف',false, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org]))).rows[0].id;
     const payload = JSON.stringify({
       version: { selection: { lines: [] }, quantities: {}, client_view: JSON.parse(view()), pricing_method: "lump", estimated: false,
                  discount: 0, subtotal: 7933, vat_percent: 15, vat: 1189.95, total: 9122.95, notes: null, problems: 0 },
@@ -643,7 +643,7 @@ describe("munira's review (Dec 2026)", () => {
   });
 
   it("the same unified number with another VAT number on file is never linked by itself", async () => {
-    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, vat_number, cr_number) values ($1,'مؤسسة الضياء','314444444444443','1010444444')", [org]));
+    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, vat_number, cr_number, phone) values ($1,'مؤسسة الضياء','314444444444443','1010444444', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0'))", [org]));
     await expectDenied(ensure(owner, { name: "اسم ثاني", vat: "315555555555553", cr: "1010444444" }), /number taken/);
   });
 

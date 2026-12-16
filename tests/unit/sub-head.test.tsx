@@ -53,3 +53,18 @@ describe("his page", () => {
     expect(next(html)).toBe(null);
   });
 });
+
+describe("no contact phone on his page (piece 4a)", () => {
+  const withPhone = (phone: string | null) => {
+    const sub = { ...SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-005")!, phone };
+    const data = { ...SAMPLE_SUB_LIST, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
+    return render(<SubcontractorsView single data={data} />);
+  };
+  it("working on a project with no phone WhatsApp can reach: said under his head", () => {
+    expect(withPhone(null)).toContain('data-testid="sub-no-phone"');
+    expect(withPhone("0112345678")).toContain("ما له جوال تواصل");
+  });
+  it("with a mobile: nothing said", () => {
+    expect(withPhone("966557778888")).not.toContain('data-testid="sub-no-phone"');
+  });
+});

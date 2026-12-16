@@ -19,7 +19,7 @@ import { cn, ltr } from "@/lib/utils";
  * «مقاولو الباطن» under «المشاريع» (owner, Dec 2026 — piece 3, Abdulaziz's sheet): one short line per
  * subcontractor, the ones needing action first; each opens his own page.
  */
-export function SubList({ data, base = "", actions }: { data: SubcontractorsData; base?: string; actions?: Pick<SubActions, "saveSub"> }) {
+export function SubList({ data, base = "", actions }: { data: SubcontractorsData; base?: string; actions?: Pick<SubActions, "saveSub" | "findPhone"> }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const rows = React.useMemo(() => subListRows(data, data.today), [data]);
@@ -107,6 +107,7 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
                   <Badge tone="warning" data-testid="sub-flag-review">{t("flag_alsoReview", { number: ltr(r.review) })}</Badge>
                 )}
                 {!r.active && r.flag !== "stopped" && <Badge tone="neutral">{t("flag_stopped")}</Badge>}
+                {r.noPhone && <Badge tone="warning" data-testid="sub-flag-no-phone">{t("flag_noPhone")}</Badge>}
                 <span className="ms-auto flex items-center gap-2 text-end">
                   <span className="grid">
                     {r.balance < -0.005 ? (
@@ -127,7 +128,7 @@ export function SubList({ data, base = "", actions }: { data: SubcontractorsData
           ))}
         </ul>
       )}
-      {adding && actions?.saveSub && <SubDialog initial={{ services: [], is_active: true }} onClose={() => setAdding(false)} save={actions.saveSub} />}
+      {adding && actions?.saveSub && <SubDialog initial={{ services: [], is_active: true }} onClose={() => setAdding(false)} save={actions.saveSub} findPhone={actions.findPhone} />}
     </div>
   );
 }

@@ -4,6 +4,7 @@
  * projects the viewer sees; a cancelled voucher is in no list of payments, so it counts nowhere.
  */
 import type { SubcontractorsData } from "@/lib/data/subcontractors";
+import { waReachable } from "@/lib/validation/client-phone";
 import { dueStates } from "@/lib/items/subcontractor";
 import { riyadhDay } from "@/lib/inbox";
 import { foldCity } from "@/lib/saudi-cities";
@@ -39,6 +40,8 @@ export type SubListRow = {
   dueSince: string | null;
   /** late: how long his oldest work not yet covered by payments has waited */
   lateDays: number | null;
+  /** working on a project with no phone WhatsApp can reach: his payment messages don't reach him (piece 4a) */
+  noPhone: boolean;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -101,6 +104,7 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
       earned: t.earned, paid: t.paid, balance: t.due, flag, review, dueSince, lateDays,
+      noPhone: s.is_active && own.some((g) => g.status === "active") && !waReachable(s.phone),
     };
   });
   // stopped and settled go last; a stopped one still owed money stays among the others (Munira)

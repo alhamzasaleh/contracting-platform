@@ -43,7 +43,7 @@ beforeAll(async () => {
   contract = await makeContract(true);
   draftContract = (await makeContract(false)).id;
   await asAdmin(async (q) => {
-    const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول جبس') returning id", [org])).rows[0].id;
+    const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول جبس', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
     const ag = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule) values ($1,$2,$3,'أسقف',  'per_m2', 12, 100, 'weekly') returning id", [org, sub, contract.id])).rows[0].id;
     await q("insert into public.subcontractor_work (organization_id, agreement_id, quantity_m2, amount) values ($1,$2,40,480)", [org, ag]);
     await q("insert into public.addenda (organization_id, contract_id, title, description, amount, vat, total, extra_days, status) values ($1,$2,'إضافة','أعمال إضافية',1000,150,1150,3,'sent')", [org, contract.id]);
@@ -218,7 +218,7 @@ describe("field supervisor role", () => {
   it("can't change a subcontractor's IBAN / VAT number nor a supplier's VAT number on file", async () => {
     const sub = await asAdmin(async (q) => (await q<{ id: string }>("select id from public.subcontractors limit 1")).rows[0].id);
     await expectDenied(as({ userId: field }, (q) => q("update public.subcontractors set iban = 'SA0380000000608010167519' where id = $1", [sub])), /payee numbers/);
-    await expectDenied(as({ userId: field }, (q) => q("insert into public.subcontractors (organization_id, name, iban) values ($1,'مقاول وهمي','SA0380000000608010167519')", [org])), /payee numbers/);
+    await expectDenied(as({ userId: field }, (q) => q("insert into public.subcontractors (organization_id, name, iban, phone) values ($1,'مقاول وهمي','SA0380000000608010167519', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0'))", [org])), /payee numbers/);
     await as({ userId: field }, (q) => q("update public.subcontractors set phone = '966500000001' where id = $1", [sub]));
     const supplier = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.suppliers (organization_id, name, vat_number) values ($1,'مورد ضريبي','300000000000003') returning id", [org])).rows[0].id);
     await expectDenied(as({ userId: field }, (q) => q("update public.suppliers set vat_number = '311111111111113' where id = $1", [supplier])), /payee numbers/);

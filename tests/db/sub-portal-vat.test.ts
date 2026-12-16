@@ -29,7 +29,7 @@ beforeAll(async () => {
   });
   await asAdmin((q) => q("update public.contracts set status = 'accepted', accepted_at = now() - interval '30 days' where id = $1", [contract]));
   const s = await as({ userId: owner }, async (q) =>
-    (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مؤسسة الجبس',$2,current_date - 40) returning id, number", [org, VAT])).rows[0]);
+    (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,'مؤسسة الجبس',$2,current_date - 40, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id, number", [org, VAT])).rows[0]);
   sub = s.id;
   subNumber = s.number;
   g = await as({ userId: owner }, async (q) =>
@@ -105,7 +105,7 @@ describe("his page carries his VAT (2d)", () => {
   });
 
   it("a voucher without VAT is never «estimated» (criterion 18)", async () => {
-    const s2 = await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name) values ($1,'عمالة يومية') returning id, number", [org])).rows[0]);
+    const s2 = await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'عمالة يومية', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id, number", [org])).rows[0]);
     const g2 = await as({ userId: owner }, async (q) =>
       (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule, auto_progress) values ($1,$2,$3,'دهان','lump',1000,'weekly',false) returning id", [org, s2.id, contract])).rows[0].id);
     await as({ userId: fin }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,400,'cash')", [org, g2]));
@@ -119,7 +119,7 @@ describe("his page carries his VAT (2d)", () => {
   it("typing his invoice with the VAT we estimated never moves the taxable part (Munira, 2d)", async () => {
     // registered after part of the work: 200 m² before, then a voucher partly taxable
     const s3 = await as({ userId: owner }, async (q) =>
-      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'ورشة الدقة','300765432100003',current_date - 3) returning id", [org])).rows[0].id);
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,'ورشة الدقة','300765432100003',current_date - 3, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     const g3 = await as({ userId: owner }, async (q) =>
       (await q<{ id: string }>(
         "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',10,300,'weekly',false,false) returning id",
@@ -140,7 +140,7 @@ describe("his page carries his VAT (2d)", () => {
     // 12.35 / m² before VAT: 50.7 m² (626.15 + 93.92) and 59.5 m² (734.83 + 110.22) = 1,565.12 with VAT 204.14;
     // 1,565.12 alone would give 204.15 — the base is never worked back from the VAT
     const s4 = await as({ userId: owner }, async (q) =>
-      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مقاول خطين','300000000000103',current_date - 40) returning id", [org])).rows[0].id);
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,'مقاول خطين','300000000000103',current_date - 40, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     const g4 = await as({ userId: owner }, async (q) =>
       (await q<{ id: string }>(
         "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,300,'weekly',false,false) returning id",
@@ -162,7 +162,7 @@ describe("his page carries his VAT (2d)", () => {
     // His system writes 15% of the net we told him (1,360.98) = 204.15: the untaxed part stays 1,235.00, and a
     // second voucher covering 40 m² exactly (494 + 74.10) stays fully taxable at 568.10 with 74.10.
     const s5 = await as({ userId: owner }, async (q) =>
-      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مقاول مختلط','300000000000203',current_date - 15) returning id", [org])).rows[0].id);
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,'مقاول مختلط','300000000000203',current_date - 15, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     const g5 = await as({ userId: owner }, async (q) =>
       (await q<{ id: string }>(
         "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,400,'weekly',false,false) returning id",
@@ -192,7 +192,7 @@ describe("his page carries his VAT (2d)", () => {
   it("his invoice may carry the covered work's VAT rounded upward — 15% of the net we told him, or his lines' own VAT (Munira, 2d round 4)", async () => {
     const mk = async (name: string, vatNo: string) => {
       const s6 = await as({ userId: owner }, async (q) =>
-        (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,$2,$3,current_date - 40) returning id", [org, name, vatNo])).rows[0].id);
+        (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,$2,$3,current_date - 40, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org, name, vatNo])).rows[0].id);
       return as({ userId: owner }, async (q) =>
         (await q<{ id: string }>(
           "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,300,'weekly',false,false) returning id",
@@ -223,7 +223,7 @@ describe("his page carries his VAT (2d)", () => {
 
   it("a bill that stopped on «vat_split» never reached Qoyod: his invoice can still be corrected (Munira, 2d round 7)", async () => {
     const s7 = await as({ userId: owner }, async (q) =>
-      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مقاول قيود','300000000000503',current_date - 40) returning id", [org])).rows[0].id);
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,'مقاول قيود','300000000000503',current_date - 40, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     const g7 = await as({ userId: owner }, async (q) =>
       (await q<{ id: string }>(
         "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,300,'weekly',false,false) returning id",

@@ -60,7 +60,7 @@ beforeAll(async () => {
     await issue(q, s.id);
     signed = s;
     // an items quote (cameras): the client's acceptance opens its contract at once
-    const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مؤسسة عدسة') returning id", [org])).rows[0].id;
+    const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مؤسسة عدسة', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
     const service = (await q<{ id: string }>("insert into public.services (organization_id, code, name_ar, pricing, subcontractor_id, order_days, warranty_months) values ($1,'cctv-v1','كاميرات','items',$2,5,12) returning id", [org, sub])).rows[0].id;
     const r = await q<{ id: string; number: string }>("insert into public.quotes (organization_id, client_id, service, service_id) values ($1,$2,'items',$3) returning id, number", [org, client, service]);
     const order = { days: 5, warrantyMonths: 12, payments: [{ label: "مقدم", percent: 100, event: "signing" }] };

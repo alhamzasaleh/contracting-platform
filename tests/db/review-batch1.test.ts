@@ -278,7 +278,7 @@ describe("#6 per-project access", () => {
       const p = (await q<{ id: string }>("insert into public.purchases (organization_id, supplier_name, contract_id, subtotal, vat, total) values ($1,'مورد',$2,100,0,100) returning id", [org, hidden.id])).rows[0].id;
       await q("insert into public.purchase_lines (organization_id, purchase_id, seq, kind, item_id, description, quantity, unit_price, amount) values ($1,$2,1,'material',$3,'لوح',10,10,100)", [org, p, item]);
       await q("select public.submit_purchase($1)", [p]);
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول') returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       const g = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule) values ($1,$2,$3,'نطاق','lump',1000,'weekly') returning id", [org, sub, hidden.id])).rows[0].id;
       await q("insert into public.subcontractor_work (organization_id, agreement_id, percent, amount) values ($1,$2,10,0)", [org, g]);
       await q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,50)", [org, g]);
@@ -519,7 +519,7 @@ describe("review findings on batch 1", () => {
     const c = await makeContract(2000);
     const { purchase, agreement } = await as({ userId: owner }, async (q) => {
       const purchase = (await q<{ id: string }>("insert into public.purchases (organization_id, supplier_name, contract_id, subtotal, vat, total) values ($1,'مورد',$2,0,0,0) returning id", [org, c.id])).rows[0].id;
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول خاص') returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول خاص', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       const agreement = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule) values ($1,$2,$3,'نطاق','lump',100,'weekly') returning id", [org, sub, c.id])).rows[0].id;
       return { purchase, agreement };
     });

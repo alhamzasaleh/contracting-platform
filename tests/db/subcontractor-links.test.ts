@@ -37,7 +37,7 @@ describe("one subcontractor in three places", () => {
   });
 
   it("links never cross organizations", async () => {
-    const other = await as({ userId: ownerB }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'غريب') returning id", [orgB])).rows[0].id);
+    const other = await as({ userId: ownerB }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'غريب', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [orgB])).rows[0].id);
     await expectDenied(as({ userId: owner }, (q) => q("insert into public.labour_rates (organization_id, name, basis, rate, subcontractor_id) values ($1,'x','external_lump',1,$2)", [org, other])));
     await expectDenied(as({ userId: owner }, (q) => q("update public.teams set subcontractor_id = $1 where organization_id = $2", [other, org])));
   });
@@ -115,7 +115,7 @@ describe("an external team added in Schedule", () => {
 
 describe("reviewer cases", () => {
   it("a team named like an already-linked subcontractor is still created (no duplicate-name failure)", async () => {
-    const id = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'زيد') returning id", [org])).rows[0].id);
+    const id = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'زيد', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     await as({ userId: owner }, (q) => q("update public.teams set name = 'فريق زيد' where subcontractor_id = $1", [id]));
     await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind) values ($1,'زيد','external')", [org]));
     const { rows } = await asAdmin((q) => q<{ name: string }>("select s.name from public.teams t join public.subcontractors s on s.id = t.subcontractor_id where t.organization_id = $1 and t.name like 'زيد%' and t.name <> 'فريق زيد'", [org]));
@@ -124,7 +124,7 @@ describe("reviewer cases", () => {
     expect((await asAdmin((q) => q<{ name: string }>("select name from public.subcontractors where id = $1", [id]))).rows).toEqual([{ name: "فريق زيد" }]);
     // in-house «عمر» exists → subcontractor «عمر» gets team «عمر (مقاول)»; switching «عمر» to external still works
     await as({ userId: owner }, (q) => q("insert into public.teams (organization_id, name, kind) values ($1,'عمر','inhouse')", [org]));
-    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name) values ($1,'عمر')", [org]));
+    await as({ userId: owner }, (q) => q("insert into public.subcontractors (organization_id, name, phone) values ($1,'عمر', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0'))", [org]));
     await as({ userId: owner }, (q) => q("update public.teams set kind = 'external' where organization_id = $1 and name = 'عمر'", [org]));
     const omar = await asAdmin((q) => q<{ team: string; sub: string }>("select t.name as team, s.name as sub from public.teams t join public.subcontractors s on s.id = t.subcontractor_id where t.organization_id = $1 and t.name like 'عمر%' order by t.name", [org]));
     expect(omar.rows).toEqual([{ team: "عمر (2)", sub: "عمر (2)" }, { team: "عمر (مقاول)", sub: "عمر" }]);
@@ -157,7 +157,7 @@ describe("one record from both sides", () => {
 describe("agreement made mid-project", () => {
   it("catches up with the progress already recorded", async () => {
     const { rows: [c] } = await asAdmin((q) => q<{ id: string }>("select contract_id as id from public.subcontractor_agreements where organization_id = $1 limit 1", [org]));
-    const sub = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول متأخر') returning id", [org])).rows[0].id);
+    const sub = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول متأخر', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
     await as({ userId: owner }, (q) => q("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule) values ($1,$2,$3,'تشطيب','lump',1000,'progress')", [org, sub, c.id]));
     const w = await asAdmin((q) => q<{ percent: string; amount: string; auto: boolean }>("select w.percent, w.amount, w.auto from public.subcontractor_work w join public.subcontractor_agreements a on a.id = w.agreement_id where a.subcontractor_id = $1", [sub]));
     expect(w.rows).toHaveLength(1);

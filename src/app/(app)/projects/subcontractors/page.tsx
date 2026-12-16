@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shell/app-shell";
 import { SubList } from "@/components/subcontractors/sub-list";
 import { can, requirePermission } from "@/lib/auth/session";
 import { loadSubcontractors } from "@/lib/data/subcontractors";
-import { saveSubcontractor } from "../../purchases/actions";
+import { saveSubcontractor, findSubByPhone } from "../../purchases/actions";
 
 /**
  * «مقاولو الباطن» under «المشاريع» (owner, Dec 2026: they work on the projects, not in purchasing —
@@ -20,7 +20,7 @@ export default async function SubcontractorsListPage() {
     <div className="min-w-0">
       <PageHeader title={t("listTitle")} description={t("listSub")} />
       <ProjectsTabs projects={can(session, "projects.view") || can(session, "quotes.view")} map={can(session, "projects.view")} maintenance={can(session, "projects.view")} subs />
-      <SubList data={await loadSubcontractors(session)} actions={{ saveSub: saveSubcontractor }} />
+      <SubList data={await loadSubcontractors(session)} actions={{ saveSub: saveSubcontractor, findPhone: findSubByPhone }} />
     </div>
   );
 }

@@ -32,7 +32,7 @@ afterAll(closePool);
 
 const newSub = (name: string, vat: string | null, since: string | null) =>
   as({ userId: owner }, async (q) =>
-    (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,$2,$3,$4) returning id", [org, name, vat, since])).rows[0].id);
+    (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since, phone) values ($1,$2,$3,$4, '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org, name, vat, since])).rows[0].id);
 const newAgreement = (sub: string, basis: "per_m2" | "lump", rate: number, qty: number | null, inclusive = false) =>
   as({ userId: owner }, async (q) =>
     (await q<{ id: string }>(

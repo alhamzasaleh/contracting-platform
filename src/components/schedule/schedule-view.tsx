@@ -707,7 +707,7 @@ function TeamDialog({ data, initial, onClose, actions }: { data: ScheduleData; i
           )}
         </div>
       ) : (
-        <Field id="tm-phone" label={t("contactPhone")} optional={t("optional")} error={errors.contact_phone ? t("phoneInvalid") : undefined}>
+        <Field id="tm-phone" label={t("contactPhone")} optional={t("optional")} error={errors.contact_phone === "required" ? t("phoneKeep") : errors.contact_phone ? t("phoneInvalid") : undefined}>
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="font-latin rtl:text-right" />
         </Field>
       )}

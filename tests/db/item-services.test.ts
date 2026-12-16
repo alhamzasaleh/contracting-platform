@@ -43,7 +43,7 @@ beforeAll(async () => {
   await as({ userId: owner }, async (q) => {
     await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, viewer]);
     client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number) values ($1,'الشيخ صالح','966511119911','1000000008') returning id", [org])).rows[0].id;
-    sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مؤسسة عدسة رؤيا') returning id", [org])).rows[0].id;
+    sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مؤسسة عدسة رؤيا', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
     service = (await q<{ id: string }>("insert into public.services (organization_id, code, name_ar, pricing, subcontractor_id, order_days, warranty_months) values ($1,'cctv-a1','كاميرات وأنظمة أمنية','items',$2,5,12) returning id", [org, sub])).rows[0].id;
     areaService = (await q<{ id: string }>("insert into public.services (organization_id, code, name_ar) values ($1,'interior-paint','دهانات داخلية') returning id", [org])).rows[0].id;
   });

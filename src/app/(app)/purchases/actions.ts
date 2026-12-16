@@ -24,6 +24,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { transferFile, transferFileExt } from "@/lib/transfer-file";
 import { riyadhToday } from "@/lib/site";
+import { contactPhone, phoneForms } from "@/lib/validation/client-phone";
 
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -314,13 +315,6 @@ export async function saveItem(input: unknown): Promise<ActionResult<{ id: strin
 
 // --- Subcontractors (§3.11) -------------------------------------------------------
 
-const phone = z.preprocess((v) => {
-  if (typeof v !== "string") return v;
-  const d = v.replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/\D/g, "");
-  if (d === "") return null;
-  return /^05\d{8}$/.test(d) ? `966${d.slice(1)}` : d;
-}, z.string().regex(/^\d{8,15}$/, "phoneInvalid").nullable());
-
 export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ id: string }>> {
   const ctx = await authorize();
   if (!isCtx(ctx)) return ctx;
@@ -328,7 +322,8 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
     .object({
       id: id.optional(),
       name: z.string().trim().min(2, "required").max(160),
-      phone,
+      // his contact for WhatsApp (piece 4a): the client's rule; required for a new one
+      phone: contactPhone,
       services: z.array(z.enum(["gypsum", "interior", "exterior"])).max(3),
       vat_number: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") || null : v), z.string().regex(/^3\d{13}3$/, "vatInvalid").nullable()),
       // the day his VAT registration took effect (from his certificate); not sent = kept (or today for a new number)
@@ -340,14 +335,32 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
     .strict()
     // his number comes with his registration's day (the database keeps a registered one's own when none is sent)
     .refine((v) => !v.vat_number || v.vat_since !== null, { path: ["vat_since"], message: "required" })
+    .refine((v) => !!v.id || v.phone !== null, { path: ["phone"], message: "required" })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const { id: subId, ...row } = parsed.data;
   const { data, error } = subId
     ? await ctx.supabase.from("subcontractors").update(row).eq("id", subId).eq("organization_id", ctx.orgId).select("id").single()
     : await ctx.supabase.from("subcontractors").insert({ ...row, organization_id: ctx.orgId }).select("id").single();
+  // the database's own rule (a saved phone can't be emptied): shown on the phone field
+  if (error?.message.includes("subcontractor phone required")) return { ok: false, error: "invalid", fieldErrors: { phone: "required" } };
+  if (error?.message.includes("subcontractor phone invalid")) return { ok: false, error: "invalid", fieldErrors: { phone: "phoneInvalid" } };
   if (error || !data) return fail(error, "save subcontractor");
   return done({ id: data.id });
+}
+
+
+/** «الرقم مسجّل للمقاول …»: another subcontractor of this organization holding the number (warn, don't block). */
+export async function findSubByPhone(input: unknown): Promise<ActionResult<{ number: string; name: string } | null>> {
+  const ctx = await authorize();
+  if (!isCtx(ctx)) return ctx;
+  const parsed = z.object({ phone: contactPhone, except: id.optional() }).strict().safeParse(input);
+  if (!parsed.success || !parsed.data.phone) return { ok: true, data: null };
+  let q = ctx.supabase.from("subcontractors").select("number, name").eq("organization_id", ctx.orgId).in("phone", phoneForms(parsed.data.phone));
+  if (parsed.data.except) q = q.neq("id", parsed.data.except);
+  const { data, error } = await q.order("created_at").limit(1).maybeSingle();
+  if (error) return { ok: false, error: "error" };
+  return { ok: true, data: data ?? null };
 }
 
 export async function saveAgreement(input: unknown): Promise<ActionResult> {

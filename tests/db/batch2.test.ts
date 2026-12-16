@@ -149,7 +149,7 @@ describe("#12 additional works: estimated cost and subcontractor agreements", ()
   it("an accepted addendum flags the project's subcontractor agreements for review; editing clears it", async () => {
     const c = await makeContract(9000);
     const g = await as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, services) values ($1,$2,'{gypsum}') returning id", [org, "مقاول " + c.number])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, services, phone) values ($1,$2,'{gypsum}', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org, "مقاول " + c.number])).rows[0].id;
       return (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule) values ($1,$2,$3,'أسقف','per_m2',15,100,'weekly') returning id", [org, sub, c.id])).rows[0].id;
     });
     const ad = await makeAddendum(c, 1500);
@@ -218,7 +218,7 @@ describe("G4 subcontractor payments and petty cash reach Qoyod", () => {
   it("queues a bill and its payment for each, idempotently, and backfill finds older ones", async () => {
     const c = await makeContract(8000);
     const { g, account } = await as({ userId: owner }, async (q) => {
-      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, services) values ($1,'مؤسسة الإتقان','{gypsum}') returning id", [org])).rows[0].id;
+      const sub = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, services, phone) values ($1,'مؤسسة الإتقان','{gypsum}', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       const g = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule) values ($1,$2,$3,'معجون','lump',8000,'weekly') returning id", [org, sub, c.id])).rows[0].id;
       const account = (await q<{ id: string }>("insert into public.petty_cash_accounts (organization_id, holder_id, name) values ($1,$2,'عهدة المشرف') returning id", [org, sup])).rows[0].id;
       return { g, account };

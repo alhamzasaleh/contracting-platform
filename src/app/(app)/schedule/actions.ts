@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fieldErrors, type ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { contactPhone } from "@/lib/validation/client-phone";
 
 const id = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -36,12 +37,8 @@ const teamSchema = z
     kind: z.enum(["inhouse", "external"]),
     services: z.array(z.enum(SERVICES)).max(3),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-    contact_phone: z.preprocess((v) => {
-      if (typeof v !== "string") return v;
-      const d = v.replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/\D/g, "");
-      if (d === "") return null;
-      return /^05\d{8}$/.test(d) ? `966${d.slice(1)}` : d;
-    }, z.string().regex(/^\d{8,15}$/, "phoneInvalid").nullable()),
+    // the subcontractor's rule (piece 4a): it follows his record
+    contact_phone: contactPhone,
     is_active: z.boolean(),
     notes: z.string().trim().max(1000).nullable(),
     members: z.array(id).max(100),
@@ -58,6 +55,8 @@ export async function saveTeam(input: unknown): Promise<ActionResult<{ id: strin
   const { data: saved, error } = teamId
     ? await ctx.supabase.from("teams").update(row).eq("id", teamId).eq("organization_id", ctx.orgId).select("id").single()
     : await ctx.supabase.from("teams").insert({ ...row, organization_id: ctx.orgId }).select("id").single();
+  if (error?.message.includes("subcontractor phone required")) return { ok: false, error: "invalid", fieldErrors: { contact_phone: "required" } };
+  if (error?.message.includes("phone invalid")) return { ok: false, error: "invalid", fieldErrors: { contact_phone: "phoneInvalid" } };
   if (error || !saved) return fail(error, "save team");
 
   // members: add the new ones, remove the dropped ones

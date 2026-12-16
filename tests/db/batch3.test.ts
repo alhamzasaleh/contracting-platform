@@ -108,7 +108,7 @@ describe("#20 subcontractor work caps", () => {
   let contract: string, sub: string;
   beforeAll(async () => {
     contract = (await makeContract(5000)).id;
-    sub = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول الاختبار') returning id", [org])).rows[0].id);
+    sub = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول الاختبار', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id);
   });
   const agreement = (basis: "lump" | "per_m2", qty: number | null) =>
     as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'تركيب',$4,$5,$6,'weekly',false) returning id", [org, sub, contract, basis, basis === "lump" ? 10000 : 20, qty])).rows[0].id);

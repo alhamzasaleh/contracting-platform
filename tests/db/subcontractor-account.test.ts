@@ -81,7 +81,7 @@ describe("his page", () => {
     expect(await voucher(t1, pv)).toBeNull();
     // another subcontractor's voucher never opens under his link
     const other = await as({ userId: owner }, async (q) => {
-      const s2 = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name) values ($1,'مقاول ثاني') returning id", [org])).rows[0].id;
+      const s2 = (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'مقاول ثاني', '9665' || lpad((floor(random() * 99999999))::int::text, 8, '0')) returning id", [org])).rows[0].id;
       const g2 = (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule, auto_progress) values ($1,$2,$3,'دهان','lump',1000,'weekly',false) returning id", [org, s2, contract])).rows[0].id;
       return g2;
     });

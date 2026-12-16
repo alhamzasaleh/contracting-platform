@@ -35,7 +35,7 @@ vi.mock("@/lib/data/subcontractors", () => ({
   },
 }));
 vi.mock("@/lib/org", () => ({ orgLogoUrl: async () => null }));
-vi.mock("@/app/(app)/purchases/actions", () => Object.fromEntries(["saveSubcontractor", "addSubPayment", "addSubPaymentProof", "cancelSubPayment", "addSubWork", "deleteSubWork", "issueSubLink", "revokeSubLinks", "saveAgreement", "setAgreementStatus"].map((k) => [k, async () => undefined])));
+vi.mock("@/app/(app)/purchases/actions", () => Object.fromEntries(["saveSubcontractor", "findSubByPhone", "addSubPayment", "addSubPaymentProof", "cancelSubPayment", "addSubWork", "deleteSubWork", "issueSubLink", "revokeSubLinks", "saveAgreement", "setAgreementStatus"].map((k) => [k, async () => undefined])));
 
 const list = async () => (await import("@/app/(app)/projects/subcontractors/page")).default();
 // his statement (integration review, 2d): its agreements need costs.view too — never an empty statement

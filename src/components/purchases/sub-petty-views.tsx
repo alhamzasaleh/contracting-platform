@@ -1,7 +1,7 @@
 "use client";
 import { m2Digits } from "@/lib/subcontractors/portal";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
-import { phoneForInput } from "@/lib/validation/client-phone";
+import { contactPhone, phoneForInput } from "@/lib/validation/client-phone";
 import { formatIban } from "@/lib/validation/iban";
 import { displayPhone } from "@/lib/phone-display";
 import { subListRows } from "@/lib/subcontractors/list";
@@ -137,6 +137,11 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
           )}
           {!s.is_active && <Badge tone="neutral">{t("flag_stopped")}</Badge>}
         </p>
+        {row?.noPhone && (
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-warning" data-testid="sub-no-phone">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden /> {t("noPhone")}
+          </p>
+        )}
         {s.iban ? (
           <p className="flex flex-wrap items-center gap-2" data-testid="sub-iban">
             <span className="text-muted-foreground">{t("iban")}</span>
@@ -303,7 +308,7 @@ function SubLink({ s, link, orgName, actions }: { s: SubcontractorsData["subs"][
 }
 
 export type SubActions = {
-  saveSub: Act<{ id: string }>; saveAgreement: Act; /** answer the database's question: does this agreement's price include his VAT? */ answerVat?: (i: { id: string; price_includes_vat: boolean }) => Promise<ActionResult>; /** close / reopen an agreement paid by its schedule (it has no edit dialog) */ setAgreementStatus?: (i: { id: string; status: "active" | "closed" }) => Promise<ActionResult>; addWork: Act; deleteWork: (i: { id: string }) => Promise<ActionResult>; addPayment: Act; /** pay by transfer with the bank's proof attached */ addPaymentProof?: (fd: FormData) => Promise<ActionResult>;
+  saveSub: Act<{ id: string }>; /** another subcontractor holding the typed number (warn, don't block) */ findPhone?: (i: { phone: string; except?: string }) => Promise<ActionResult<{ number: string; name: string } | null>>; saveAgreement: Act; /** answer the database's question: does this agreement's price include his VAT? */ answerVat?: (i: { id: string; price_includes_vat: boolean }) => Promise<ActionResult>; /** close / reopen an agreement paid by its schedule (it has no edit dialog) */ setAgreementStatus?: (i: { id: string; status: "active" | "closed" }) => Promise<ActionResult>; addWork: Act; deleteWork: (i: { id: string }) => Promise<ActionResult>; addPayment: Act; /** pay by transfer with the bank's proof attached */ addPaymentProof?: (fd: FormData) => Promise<ActionResult>;
   /** the owner cancels a voucher with a reason (it stays, marked cancelled) */
   cancelPayment?: (i: { id: string; reason: string }) => Promise<ActionResult>;
   /** his tax invoice number after the voucher, once (finance.manage) */
@@ -636,7 +641,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
           );
         })
       )}
-      {subDialog && <SubDialog initial={subDialog} onClose={() => setSubDialog(null)} save={actions?.saveSub} />}
+      {subDialog && <SubDialog initial={subDialog} onClose={() => setSubDialog(null)} save={actions?.saveSub} findPhone={actions?.findPhone} />}
       {agreementFor && (
         <AgreementDialog
           subId={agreementFor}
@@ -821,12 +826,37 @@ function VatQuestion({ g, canAnswer, answer }: { g: SubAgreementView; canAnswer:
   );
 }
 
-export function SubDialog({ initial, onClose, save }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }> }) {
+export function SubDialog({ initial, onClose, save, findPhone }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }>; findPhone?: SubActions["findPhone"] }) {
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
   const { run, pending, fieldText } = useActionRunner();
   const [name, setName] = React.useState(initial.name ?? "");
   const [phone, setPhone] = React.useState(phoneForInput(initial.phone));
+  // the number typed already belongs to another subcontractor: said, never blocked (piece 4a)
+  const [dup, setDup] = React.useState<{ number: string; name: string } | null>(null);
+  const asked = React.useRef(0);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const checkPhone = (typed: string) => {
+    setDup(null);
+    clearTimeout(timer.current);
+    const ask = ++asked.current;
+    const parsed = contactPhone.safeParse(typed);
+    if (!findPhone || !parsed.success || !parsed.data) return;
+    const p = parsed.data;
+    timer.current = setTimeout(() => {
+      void settle(() => findPhone({ phone: p, ...(initial.id ? { except: initial.id } : {}) })).then((r) => {
+        if (ask === asked.current && r.ok) setDup(r.data ?? null);
+      });
+    }, 350);
+  };
+  React.useEffect(() => {
+    const ref = asked;
+    const tm = timer;
+    return () => {
+      ref.current++;
+      clearTimeout(tm.current);
+    };
+  }, []);
   const [services, setServices] = React.useState<ServiceKind[]>(initial.services ?? []);
   const [vat, setVat] = React.useState(initial.vat_number ?? "");
   const [vatSince, setVatSince] = React.useState(initial.vat_since ?? "");
@@ -850,9 +880,21 @@ export function SubDialog({ initial, onClose, save }: { initial: Partial<Subcont
       <Field id="sb-name" label={t("name")} error={fieldText(errors.name)}>
         <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </Field>
-      <Field id="sb-phone" label={t("phone")} optional={t("optional")} error={errors.phone ? t("phoneInvalid") : undefined}>
-        <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" />
+      {/* his contact for WhatsApp: required for a new one; an older one without it may stay so (piece 4a) */}
+      <Field
+        id="sb-phone"
+        label={t("phone")}
+        optional={initial.id && !initial.phone ? t("optional") : undefined}
+        hint={dup ? undefined : t("phoneHint")}
+        error={errors.phone === "required" ? t("required") : errors.phone ? t("phoneInvalid") : undefined}
+      >
+        <Input value={phone} onChange={(e) => { setPhone(e.target.value); checkPhone(e.target.value); }} inputMode="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" data-testid="sub-phone-input" />
       </Field>
+      {dup && (
+        <p className="-mt-2 text-[13px] text-warning" data-testid="sub-phone-taken">
+          {t("phoneTaken", { name: dup.name, number: ltr(dup.number) })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {(["gypsum", "interior", "exterior"] as const).map((s) => (
           <button
