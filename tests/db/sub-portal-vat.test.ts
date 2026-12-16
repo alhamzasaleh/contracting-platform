@@ -156,5 +156,32 @@ describe("his page carries his VAT (2d)", () => {
     const after = await read();
     expect([Number(after.taxable), Number(after.vat)]).toEqual([1565.12, 204.14]);
   });
-});
 
+  it("his invoice's VAT a halala off our lines' rounding keeps the covered part, and the next voucher keeps its own (Munira, 2d round 3)", async () => {
+    // 100 m² before his registration (1,235, no VAT), then 50.7 + 59.5 m² after it (1,565.12 with VAT 204.14).
+    // His system writes 15% of the net we told him (1,360.98) = 204.15: the untaxed part stays 1,235.00, and a
+    // second voucher covering 40 m² exactly (494 + 74.10) stays fully taxable at 568.10 with 74.10.
+    const s5 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مقاول مختلط','300000000000203',current_date - 15) returning id", [org])).rows[0].id);
+    const g5 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>(
+        "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,400,'weekly',false,false) returning id",
+        [org, s5, contract],
+      )).rows[0].id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 30,100,0), ($1,$2,current_date - 10,50.7,0), ($1,$2,current_date - 5,59.5,0)", [org, g5]));
+    const p1 = await as({ userId: fin }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,2800.12,'transfer') returning id", [org, g5])).rows[0].id);
+    const read = (id: string) => as({ userId: fin }, async (q) => {
+      const r = (await q<{ taxable: string; vat: string }>("select taxable, vat from public.subcontractor_payments where id = $1", [id])).rows[0];
+      return [Number(r.taxable), Number(r.vat)];
+    });
+    expect(await read(p1)).toEqual([1565.12, 204.14]);
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'A-1',204.15,null)", [p1]));
+    expect(await read(p1)).toEqual([1565.12, 204.15]);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 2,40,0)", [org, g5]));
+    const p2 = await as({ userId: fin }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,568.10,'transfer') returning id", [org, g5])).rows[0].id);
+    expect(await read(p2)).toEqual([568.10, 74.10]);
+    expect(await read(p1)).toEqual([1565.12, 204.15]);
+  });
+});

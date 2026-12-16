@@ -247,6 +247,7 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
               </div>
             );
           })}
+          <p className="text-xs text-muted-foreground" data-testid="sub-invoice-rounding">{t("writeRounding")}</p>
         </div>
       )}
     </section>

@@ -6,6 +6,9 @@
 -- carry 204.14 where 1,565.12 alone gives 204.15). One rule, private.sub_taxable_for:
 --   the part the vouchers really cover whenever the voucher's VAT is those lines' VAT; else (capped, or his
 --   invoice's VAT differs) the whole amount when it gives that VAT; else worked back, never above the amount.
+-- Round 3: his invoice may carry the covered part's VAT worked on the whole (15% of the net we told him: 204.15
+-- for lines that carry 204.14) — a rounding difference, never a different base: the part stays the covered work,
+-- and the chain goes on from the work's own VAT, so the halala never moves into the next voucher (private.sub_vat_rounding).
 -- A voucher kept as it stands (in Qoyod / a closed quarter) trips a strict check only when its VAT changes
 -- or its stored part neither is the part computed now nor gives its VAT (older rows were worked back).
 -- Every agreement is worked out again once (vouchers in Qoyod / closed quarters keep their figures).
@@ -22,6 +25,20 @@ as $$
 $$;
 revoke all on function private.sub_taxable_fits(numeric, numeric, numeric, numeric) from public;
 
+-- his VAT is the covered work's VAT, line by line or worked on the whole (from its net or from its gross)
+create or replace function private.sub_vat_rounding(p_vat numeric, p_rate numeric, p_covered numeric, p_covered_vat numeric)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(p_vat, 0) > 0 and coalesce(p_rate, 0) > 0 and coalesce(p_covered, 0) > 0 and p_covered_vat is not null
+     and (p_vat = p_covered_vat
+          or p_vat = round((p_covered - p_covered_vat) * p_rate / 100, 2)
+          or p_vat = round(p_covered * p_rate / (100 + p_rate), 2));
+$$;
+revoke all on function private.sub_vat_rounding(numeric, numeric, numeric, numeric) from public;
+
 create or replace function private.sub_taxable_for(p_vat numeric, p_rate numeric, p_amount numeric, p_covered numeric, p_covered_vat numeric)
 returns numeric
 language sql
@@ -30,8 +47,8 @@ set search_path = ''
 as $$
   select case
     when coalesce(p_vat, 0) <= 0 or coalesce(p_rate, 0) <= 0 then 0
-    -- its VAT is the VAT of the lines it covers: their part, whatever rounding each line took
-    when p_covered_vat is not null and p_vat = p_covered_vat and coalesce(p_covered, 0) > 0 then least(round(p_covered, 2), p_amount)
+    -- its VAT is the VAT of the lines it covers (each line rounded on its own, or worked on the whole): their part
+    when private.sub_vat_rounding(p_vat, p_rate, p_covered, p_covered_vat) then least(round(p_covered, 2), p_amount)
     when private.sub_taxable_fits(p_amount, p_vat, p_rate, p_amount) then p_amount
     else least(p_amount, round(p_vat * (100 + p_rate) / p_rate, 2))
   end;
@@ -112,8 +129,13 @@ begin
           where id = p.id;
         end if;
       end if;
-      v_taxable := v_taxable + p.taxable;
-      v_vat := v_vat + p.vat;
+      if private.sub_vat_rounding(p.vat, v_rate, r.taxable, r.vat) then
+        v_taxable := v_taxable + r.taxable;
+        v_vat := v_vat + r.vat;
+      else
+        v_taxable := v_taxable + p.taxable;
+        v_vat := v_vat + p.vat;
+      end if;
       continue;
     end if;
     if v_qoyod then
@@ -138,8 +160,13 @@ begin
         v_vat := v_vat + r.vat;
         continue;
       end if;
-      v_taxable := v_taxable + p.taxable;
-      v_vat := v_vat + p.vat;
+      if private.sub_vat_rounding(p.vat, v_rate, r.taxable, r.vat) then
+        v_taxable := v_taxable + r.taxable;
+        v_vat := v_vat + r.vat;
+      else
+        v_taxable := v_taxable + p.taxable;
+        v_vat := v_vat + p.vat;
+      end if;
       continue;
     end if;
     if p.invoice_vat is not null then
@@ -156,8 +183,14 @@ begin
           invoice_review = (r.vat is distinct from p.invoice_vat_estimate or p.invoice_vat > v_cap)
         where id = p.id;
       end if;
-      v_taxable := v_taxable + v_eff_taxable;
-      v_vat := v_vat + v_eff;
+      -- a rounding difference stays with his invoice; the next voucher goes on from the work's own VAT
+      if private.sub_vat_rounding(v_eff, v_rate, r.taxable, r.vat) then
+        v_taxable := v_taxable + r.taxable;
+        v_vat := v_vat + r.vat;
+      else
+        v_taxable := v_taxable + v_eff_taxable;
+        v_vat := v_vat + v_eff;
+      end if;
       continue;
     end if;
     -- earned_vat is frozen at insert with earned_then (the line it stands next to — Munira, round 5)

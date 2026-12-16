@@ -4695,6 +4695,7 @@
     "yourVatEstimated": "Our records say you are VAT-registered: your number {number} since {date}; if not, send us your registration certificate",
     "writeFor": "Write on your invoice for voucher",
     "writeTotal": "Total",
+    "writeRounding": "A one-halala VAT difference from rounding is fine.",
     "valueVatMixed": "Including VAT on your work after your registration",
     "agreedOwn": "Your agreement value"
   },
