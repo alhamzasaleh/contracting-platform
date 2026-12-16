@@ -291,3 +291,77 @@ describe("his page and who reads the versions", () => {
     expect(await err(as({ userId: owner }, (q) => q("select public.subcontractor_portal_agreement($1,$2,$3)", [subNumber, tok, g.number])))).toContain("permission denied");
   });
 });
+
+describe("review round 1 (Munira, Dec 2026)", () => {
+  it("an agreement sent for his signature never moves to another subcontractor or project; one never sent may", async () => {
+    const g = await agree(sub, contract);
+    await send(g.id);
+    expect(await err(as({ userId: owner }, (q) => q("update public.subcontractor_agreements set subcontractor_id = $2 where id = $1", [g.id, coSub])))).toContain("agreement sent for signature");
+    expect(await err(as({ userId: owner }, (q) => q("update public.subcontractor_agreements set contract_id = $2 where id = $1", [g.id, sent])))).toContain("agreement sent for signature");
+    // the database's own functions too
+    expect(await err(asAdmin((q) => q("update public.subcontractor_agreements set subcontractor_id = $2 where id = $1", [g.id, coSub])))).toContain("agreement sent for signature");
+    const fresh = await agree(sub, contract);
+    await as({ userId: owner }, (q) => q("update public.subcontractor_agreements set subcontractor_id = $2 where id = $1", [fresh.id, coSub]));
+  });
+
+  it("no unified number: the ID he gave on his last signature is printed on his next agreement, never asked again; his copy carries his own", async () => {
+    const solo = await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'أبو ناصر','966500009409') returning id, number", [org])).rows[0]);
+    const soloTok = token();
+    await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [solo.id, hash(soloTok)]));
+    const first = await agree(solo.id, contract);
+    await send(first.id);
+    expect((await doc(first.number, soloTok, solo.number))!.id_needed).toBe(true);
+    await sign(first.number, 1, { n: solo.number, t: soloTok, id: "1012345674" });
+    const mine = await as("service_role", async (q) => (await q<{ r: { id_number: string | null } }>("select public.subcontractor_portal_agreement($1,$2,$3) as r", [solo.number, soloTok, first.number])).rows[0].r);
+    expect(mine.id_number).toBe("1012345674");
+    const second = await agree(solo.id, contract, { rate: 14 });
+    await send(second.id);
+    const v2 = (await doc(second.number, soloTok, solo.number))!;
+    expect(v2.id_needed).toBe(false);
+    expect((v2.terms as unknown as { sub: { id_number: string | null } }).sub.id_number).toBe("1012345674");
+    // a company with a unified number never carries an ID
+    const co = await agree(coSub, contract, { basis: "lump", rate: 5000, quantity_m2: null, price_includes_vat: true });
+    await send(co.id);
+    expect(((await doc(co.number, coTok, coNumber))!.terms as unknown as { sub: { id_number: string | null } }).sub.id_number).toBe(null);
+  });
+
+  it("the send dialog's choices are written by the send itself: a refused send changes nothing", async () => {
+    const g = await agree(sub, sent);
+    const before = await asAdmin(async (q) => (await q<{ supplies: string; ends_on: string }>("select supplies, ends_on::text from public.subcontractor_agreements where id = $1", [g.id])).rows[0]);
+    expect(await err(as({ userId: owner }, (q) => q("select public.send_sub_agreement($1,'sub','2027-01-02','2027-03-01')", [g.id])))).toContain("project not signed");
+    const after = await asAdmin(async (q) => (await q<{ supplies: string; ends_on: string }>("select supplies, ends_on::text from public.subcontractor_agreements where id = $1", [g.id])).rows[0]);
+    expect(after).toEqual(before);
+    // accepted: written and frozen into the version
+    const ok = await agree(sub, contract);
+    await as({ userId: owner }, (q) => q("select public.send_sub_agreement($1,'sub','2027-01-03','2027-01-15')", [ok.id]));
+    const v = await asAdmin(async (q) => (await q<{ terms: Terms }>("select terms from public.subcontractor_agreement_versions where agreement_id = $1", [ok.id])).rows[0].terms);
+    expect([v.supplies, v.starts_on, v.ends_on]).toEqual(["sub", "2027-01-03", "2027-01-15"]);
+    expect(await err(as({ userId: owner }, (q) => q("select public.send_sub_agreement($1,null,'2027-01-10','2027-01-05')", [ok.id])))).toContain("invalid dates");
+  });
+
+  it("the project's delivery for the send dialog's warning: staff who read agreements only", async () => {
+    const g = await agree(sub, contract);
+    const rows = (u: string) => as({ userId: u }, async (q) => (await q<{ agreement_id: string; delivery: string }>("select agreement_id, delivery::text from public.sub_agreement_deliveries($1)", [org])).rows);
+    expect((await rows(owner)).find((r) => r.agreement_id === g.id)?.delivery).toBe("2027-01-21");
+    expect(await rows(field)).toEqual([]);
+  });
+
+  it("a version no longer waiting never sends its «ready for your signature» message: replaced, edited, cancelled", async () => {
+    const g = await agree(sub, contract);
+    const queued = () => asAdmin(async (q) => (await q<{ dedupe_key: string }>("select dedupe_key from public.client_messages where kind = 'sub_agreement_sign' and status = 'queued' and dedupe_key like $1", [`%:${g.id}`])).rows.map((r) => r.dedupe_key));
+    await send(g.id);
+    await send(g.id);
+    expect(await queued()).toEqual([`agreement_sign:2:${g.id}`]);
+    await as({ userId: owner }, (q) => q("update public.subcontractor_agreements set rate = 13 where id = $1", [g.id]));
+    expect(await queued()).toEqual([]);
+  });
+
+  it("a member limited to his projects reads the versions of the project given to him", async () => {
+    const g = await agree(sub, contract);
+    await send(g.id);
+    await as({ userId: owner }, (q) => q("insert into public.project_members (organization_id, contract_id, user_id) values ($1,$2,$3)", [org, contract, scoped]));
+    const n = await as({ userId: scoped }, async (q) => (await q("select id from public.subcontractor_agreement_versions where agreement_id = $1", [g.id])).rowCount);
+    expect(n).toBe(1);
+    await as({ userId: owner }, (q) => q("delete from public.project_members where user_id = $1", [scoped]));
+  });
+});

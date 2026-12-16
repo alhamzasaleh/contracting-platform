@@ -8,7 +8,8 @@
 export type AgreementTerms = {
   number: string;
   org: { name: string; legal_name: string | null; cr_number: string | null; vat_number: string | null; address: string | null; city: string | null; signatory_name: string | null; signatory_title: string | null };
-  sub: { number: string; name: string; cr_number: string | null; phone: string | null; vat_number: string | null };
+  /** id_number: his ID from his last signature, when he has no unified number */
+  sub: { number: string; name: string; cr_number: string | null; phone: string | null; vat_number: string | null; id_number?: string | null };
   project: { contract: string; client: string | null; title: string | null; city: string | null; district: string | null; service: string; service_name_ar: string | null; service_name_en: string | null; items: boolean };
   scope: string;
   supplies: "us" | "sub";
@@ -112,6 +113,7 @@ export function agreementError(msg: string | undefined): string {
   if (m.includes("invalid signature")) return "subAgreementSignature";
   if (m.includes("id required") || m.includes("invalid id")) return "subAgreementId";
   if (m.includes("agreement not found")) return "subAgreementNotFound";
+  if (m.includes("agreement sent for signature")) return "agreementKeepParties";
   if (m.includes("project not signed")) return "agreementProjectNotSigned";
   if (m.includes("vat question open")) return "agreementVatOpen";
   if (m.includes("no link")) return "agreementNoLink";

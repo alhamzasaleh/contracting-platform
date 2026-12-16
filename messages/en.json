@@ -1207,7 +1207,8 @@
     "subAgreementName": "Write your name (at least two letters).",
     "subAgreementSignature": "Draw your signature.",
     "subAgreementId": "Write your ID or iqama number (10 digits).",
-    "subAgreementNotFound": "Agreement not found."
+    "subAgreementNotFound": "Agreement not found.",
+    "agreementKeepParties": "It was sent for signature, so it can't move to another subcontractor or project. Make a new agreement."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3606,7 +3607,8 @@
     "payUnsigned": "Agreement {number} isn’t signed yet (sent to him on {date})",
     "payUnsent": "Agreement {number} wasn’t sent for signature",
     "flag_unsigned": "Agreement awaiting his signature",
-    "flag_agreementRemark": "His comment on agreement {number}"
+    "flag_agreementRemark": "His comment on agreement {number}",
+    "signEndsLate": "The end date is after the project's handover to the client ({date}). You can still send it, but check the date."
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -5822,12 +5824,12 @@
     "supplies_us": "Materials are on the first party; the second party provides labour only.",
     "supplies_sub": "Materials are on the second party (supply and install).",
     "s_value": "{n}. Value",
-    "perM2": "The price is {rate} per square metre, the estimated quantity {qty} m², and the estimated value {value}. Payment is on the square metres actually executed per the project's approved measurement sheet.",
+    "perM2": "The price is {rate} per square metre, the estimated quantity {qty} m², and the estimated value {value}; payment is on the square metres actually executed per the project's approved measurement sheet.",
     "perM2NoQty": "The price is {rate} per square metre, the quantity set by measurement. Payment is on the square metres actually executed per the project's approved measurement sheet.",
     "lump": "A lump sum of {amount} for the whole scope.",
-    "vatAdded": "VAT at {rate}% is added, making the value {total} including VAT.",
+    "vatAdded": "VAT at {rate}% ({vat}) is added, for a total of {total}.",
     "vatIncluded": "The price includes VAT at {rate}%: {net} before VAT and {vat} VAT.",
-    "vatNotRegistered": "The second party is not registered for VAT; if it registers during the work, VAT applies only to work executed after its registration date, {inc, select, true {and the price includes it} other {added to the price}}.",
+    "vatNotRegistered": "The second party is not registered for VAT; if it registers during the work, VAT applies only to work executed after its registration date, {inc, select, true {and the price includes it} other {added to the price}}, with a tax invoice in the first party's name.",
     "vatInvoice": "A VAT-registered second party shall issue a tax invoice in the first party's name for every payment.",
     "s_pay": "{n}. Payment",
     "payWeekly": "Executed work is recorded, and what is due is paid every {day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}} for work recorded before it.",

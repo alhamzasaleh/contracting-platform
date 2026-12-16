@@ -27,7 +27,11 @@ export type AgreementDocVersion = {
  * اتفاقية مقاولة من الباطن (piece 5ب, Abdulaziz's sheet ق4): built only from what the database froze into the
  * version he signs. The text is fixed; a project without a warranty never mentions it (Saleh's rule).
  */
-export function SubAgreementDocument({ terms, version, logoUrl }: { terms: AgreementTerms; version: AgreementDocVersion; logoUrl?: string | null }) {
+export function SubAgreementDocument({ terms, version, logoUrl, natural = false }: {
+  terms: AgreementTerms; version: AgreementDocVersion; logoUrl?: string | null;
+  /** his phone (Sara, round 1): the text at its own size, one column — never a sheet scaled to 6 px he must sign */
+  natural?: boolean;
+}) {
   const t = useTranslations("subAgreement");
   const locale = useLocale();
   const { fmt } = useFormatter();
@@ -48,13 +52,12 @@ export function SubAgreementDocument({ terms, version, logoUrl }: { terms: Agree
   const withdrawn = version?.status === "withdrawn";
   const signed = version?.status === "signed";
 
-  return (
-    <Paper>
-      <article className={cn(ARTICLE, "print:gap-3 print:leading-6")} data-testid="sub-agreement">
+  const sheet = (
+      <article className={cn(ARTICLE, "print:gap-3 print:leading-6", natural && "p-5 text-[15px] leading-7")} data-testid={natural ? "sub-agreement-text" : "sub-agreement"}>
         <Corner />
         <Header org={org} title={t("title")} number={terms.number} date={version?.sent_at} />
         {(draft || withdrawn) && (
-          <p className={cn("rounded-2xl border-2 px-5 py-3 text-[14px] font-bold", withdrawn ? "border-danger text-danger" : "border-sand text-doc-muted")} data-testid="agreement-doc-stamp">
+          <p className={cn("rounded-2xl border-[3px] border-dashed px-5 py-3 text-center text-[18px] font-extrabold", withdrawn ? "border-danger text-danger" : "border-basalt text-basalt")} data-testid="agreement-doc-stamp">
             {draft ? t("draftStamp") : t("withdrawnStamp")}
           </p>
         )}
@@ -74,7 +77,7 @@ export function SubAgreementDocument({ terms, version, logoUrl }: { terms: Agree
           )}
         </dl>
 
-        <section className="grid grid-cols-2 gap-4" data-testid="agreement-parties">
+        <section className={cn("grid gap-4", natural ? "grid-cols-1" : "grid-cols-2")} data-testid="agreement-parties">
           <Party title={t("partyFirst")}>
             <p className="font-bold">{org.legal_name ?? org.name}</p>
             {org.cr_number && <p>{t("cr", { n: ltr(org.cr_number) })}</p>}
@@ -84,7 +87,7 @@ export function SubAgreementDocument({ terms, version, logoUrl }: { terms: Agree
           </Party>
           <Party title={t("partySecond")}>
             <p className="font-bold">{terms.sub.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{terms.sub.number}</bdi></p>
-            {terms.sub.cr_number ? <p>{t("cr", { n: ltr(terms.sub.cr_number) })}</p> : version?.id_number ? <p data-testid="agreement-id">{t("idNo", { n: ltr(version.id_number) })}</p> : null}
+            {terms.sub.cr_number ? <p>{t("cr", { n: ltr(terms.sub.cr_number) })}</p> : (version?.id_number ?? terms.sub.id_number) ? <p data-testid="agreement-id">{t("idNo", { n: ltr((version?.id_number ?? terms.sub.id_number)!) })}</p> : null}
             {terms.sub.vat_number && <p>{t("vat", { n: ltr(terms.sub.vat_number) })}</p>}
             {terms.sub.phone && <p>{t("phone", { n: ltr(terms.sub.phone) })}</p>}
           </Party>
@@ -107,10 +110,10 @@ export function SubAgreementDocument({ terms, version, logoUrl }: { terms: Agree
             {terms.registered
               ? inclusive
                 ? v && t("vatIncluded", { rate: fmt.number(terms.vat_rate), net: fmt.money(v.net), vat: fmt.money(v.vat) })
-                : v && t("vatAdded", { rate: fmt.number(terms.vat_rate), total: fmt.money(v.total) })
+                : v && t("vatAdded", { rate: fmt.number(terms.vat_rate), vat: fmt.money(v.vat), total: fmt.money(v.total) })
               : t("vatNotRegistered", { inc: String(inclusive) })}
           </p>
-          <p>{t("vatInvoice")}</p>
+          {terms.registered && <p>{t("vatInvoice")}</p>}
         </Clause>
 
         <Clause title={t("s_pay", { n: no("pay") })}>
@@ -179,7 +182,7 @@ export function SubAgreementDocument({ terms, version, logoUrl }: { terms: Agree
         </Clause>
 
         {/* both signatures on one page, as the voucher's */}
-        <footer className="grid grid-cols-2 gap-6 border-t border-sand pt-5 print:break-inside-avoid print:pt-3" data-testid="agreement-signatures">
+        <footer className={cn("grid gap-6 border-t border-sand pt-5 print:break-inside-avoid print:pt-3", natural ? "grid-cols-1" : "grid-cols-2")} data-testid="agreement-signatures">
           <div className="flex flex-col gap-1">
             <p className="font-bold">{t("partyFirst")}</p>
             <p className="text-[13px]">{org.legal_name ?? org.name}</p>
@@ -207,8 +210,8 @@ export function SubAgreementDocument({ terms, version, logoUrl }: { terms: Agree
           </div>
         </footer>
       </article>
-    </Paper>
   );
+  return natural ? sheet : <Paper>{sheet}</Paper>;
 }
 
 function Party({ title, children }: { title: string; children: React.ReactNode }) {

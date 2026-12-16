@@ -49,6 +49,7 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   if (m.includes("stays on its project")) return { ok: false, error: "projectSpecific" };
   if (m.includes("add up")) return { ok: false, error: "totalsMismatch" };
   if (m.includes("agreement has records")) return { ok: false, error: "agreementHasRecords" };
+  if (m.includes("agreement sent for signature")) return { ok: false, error: "agreementKeepParties" };
   // his VAT (piece 2a): the basis is fixed once paid; a registration day that would change a voucher
   if (m.includes("vat basis locked")) return { ok: false, error: "subVatLocked" };
   if (m.includes("vat date has vouchers")) return { ok: false, error: "subVatSinceVouchers" };
@@ -431,14 +432,8 @@ export async function sendSubAgreement(input: unknown): Promise<ActionResult<{ v
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const { id: agreementId, ...terms } = parsed.data;
-  const { data: g, error: readError } = await ctx.supabase.from("subcontractor_agreements").select("supplies, starts_on, ends_on").eq("id", agreementId).eq("organization_id", ctx.orgId).maybeSingle();
-  if (readError) return fail(readError, "read agreement");
-  if (!g) return { ok: false, error: "noAccess" };
-  if (g.supplies !== terms.supplies || g.starts_on !== terms.starts_on || g.ends_on !== terms.ends_on) {
-    const { error } = await ctx.supabase.from("subcontractor_agreements").update(terms).eq("id", agreementId).eq("organization_id", ctx.orgId);
-    if (error) return agreementError(error.message) === "error" ? fail(error, "agreement terms") : { ok: false, error: agreementError(error.message) };
-  }
-  const { data, error } = await ctx.supabase.rpc("send_sub_agreement", { p_agreement: agreementId });
+  // the dialog's choices and the send in one transaction: a refused send changes nothing (Munira)
+  const { data, error } = await ctx.supabase.rpc("send_sub_agreement", { p_agreement: agreementId, p_supplies: terms.supplies, p_starts: terms.starts_on, p_ends: terms.ends_on });
   if (error) {
     const key = agreementError(error.message);
     if (key === "error") return fail(error, "send agreement");

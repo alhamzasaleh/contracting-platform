@@ -1209,7 +1209,8 @@ export type Database = {
       project_addenda_field: { Args: { p_contract: string }; Returns: { id: string; number: string; title: string; description: string; extra_days: number; status: string; accepted_at: string | null }[] };
       sub_agreement_warranties: { Args: { p_org: string }; Returns: { agreement_id: string; months: number; handover_on: string | null; ends_on: string | null }[] };
       sub_agreement_draft: { Args: { p_agreement: string }; Returns: Json };
-      send_sub_agreement: { Args: { p_agreement: string }; Returns: Json };
+      sub_agreement_deliveries: { Args: { p_org: string }; Returns: { agreement_id: string; delivery: string }[] };
+      send_sub_agreement: { Args: { p_agreement: string; p_supplies?: string | null; p_starts?: string | null; p_ends?: string | null }; Returns: Json };
       withdraw_sub_agreement: { Args: { p_agreement: string }; Returns: number };
       subcontractor_portal_agreement: { Args: { p_number: string; p_token: string; p_agreement: string }; Returns: Json };
       subcontractor_portal_sign_agreement: { Args: { p_number: string; p_token: string; p_agreement: string; p_version: number; p_action: string; p_name: string | null; p_signature: string | null; p_id_number: string | null; p_remark: string | null; p_ip: string | null; p_user_agent: string | null }; Returns: Json };

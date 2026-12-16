@@ -137,6 +137,12 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions }:
             <Input type="date" value={ends} min={starts || undefined} onChange={(e) => setEnds(e.target.value)} data-testid="agreement-ends" />
           </Field>
         </div>
+        {/* his end after the project's delivery: said, never blocked (ق2) */}
+        {g.delivery && ends && ends > g.delivery && (
+          <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="agreement-ends-late">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {t("signEndsLate", { date: fmt.date(g.delivery) })}
+          </p>
+        )}
         {msg && <p role="alert" className="text-[13px] font-semibold text-danger">{msg}</p>}
       </FormDialog>
     </div>

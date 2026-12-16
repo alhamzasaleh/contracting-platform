@@ -237,7 +237,12 @@ begin
     'org', jsonb_build_object('name', o.name, 'legal_name', o.legal_name, 'cr_number', o.cr_number, 'vat_number', o.vat_number,
                               'address', o.address, 'city', o.city, 'signatory_name', o.signatory_name, 'signatory_title', o.signatory_title),
     'sub', jsonb_build_object('number', s.number, 'name', s.name, 'cr_number', s.cr_number, 'phone', s.phone,
-                              'vat_number', case when v_registered then s.vat_number end),
+                              'vat_number', case when v_registered then s.vat_number end,
+                              -- no unified number: the ID he gave on his last signature identifies him (ق4.3, ق7)
+                              'id_number', case when s.cr_number is null then
+                                (select x.id_number from public.subcontractor_agreement_versions x
+                                 where x.subcontractor_id = s.id and x.status = 'signed' and x.id_number is not null
+                                 order by x.signed_at desc limit 1) end),
     'project', jsonb_build_object('contract', c.number, 'client', v_client.name, 'title', c.title,
                                   'city', coalesce(c.site_city, v_client.city), 'district', coalesce(c.site_district, v_client.district),
                                   'service', c.service, 'service_name_ar', v_service.name_ar, 'service_name_en', v_service.name_en, 'items', c.service = 'items'),
@@ -318,6 +323,21 @@ end;
 $$;
 revoke all on function private.sub_agreement_changed(uuid) from public;
 
+-- a version no longer waiting: its «ready for your signature» message, if still queued, never goes
+create or replace function private.sub_agreement_drop_message(p_agreement uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from public.client_messages m
+  where m.kind = 'sub_agreement_sign' and m.status = 'queued' and m.dedupe_key like 'agreement_sign:%:' || p_agreement::text
+    and not exists (select 1 from public.subcontractor_agreement_versions x
+                    where x.agreement_id = p_agreement and x.status = 'sent'
+                      and m.dedupe_key = 'agreement_sign:' || x.version || ':' || p_agreement::text);
+$$;
+revoke all on function private.sub_agreement_drop_message(uuid) from public;
+
 -- 4) a staff edit of its terms: a version waiting for him is withdrawn; after he signed, the field is marked.
 -- The trigger is security invoker (current_user tells a staff edit from the database's own: a measurement
 -- sheet's m², dues moved, closing); the withdrawal itself goes through a definer helper.
@@ -338,6 +358,7 @@ begin
   end if;
   update public.subcontractor_agreement_versions set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = 'edited'
   where agreement_id = p_agreement and status = 'sent';
+  perform private.sub_agreement_drop_message(p_agreement);
   return exists (select 1 from public.subcontractor_agreement_versions x where x.agreement_id = p_agreement and x.status = 'signed');
 end;
 $$;
@@ -380,6 +401,25 @@ grant execute on function private.sub_agreement_edit() to authenticated, service
 create trigger subcontractor_agreements_sign_edit before update on public.subcontractor_agreements
   for each row execute function private.sub_agreement_edit();
 
+-- an agreement sent for his signature names him and its project: it never moves to another one (Munira)
+create or replace function private.sub_agreement_keep_parties()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (new.subcontractor_id is distinct from old.subcontractor_id or new.contract_id is distinct from old.contract_id)
+     and exists (select 1 from public.subcontractor_agreement_versions x where x.agreement_id = old.id) then
+    raise exception 'agreement sent for signature' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.sub_agreement_keep_parties() from public;
+grant execute on function private.sub_agreement_keep_parties() to authenticated, service_role;
+create trigger subcontractor_agreements_keep_parties before update of subcontractor_id, contract_id on public.subcontractor_agreements
+  for each row execute function private.sub_agreement_keep_parties();
+
 -- a cancelled project (or items order) withdraws a version waiting for his signature; a signed one stays
 create or replace function private.sub_agreement_on_cancel()
 returns trigger
@@ -391,6 +431,7 @@ begin
   if new.status = 'cancelled' and old.status is distinct from 'cancelled' then
     update public.subcontractor_agreement_versions set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = 'cancelled'
     where contract_id = new.id and status = 'sent';
+    perform private.sub_agreement_drop_message(g.id) from public.subcontractor_agreements g where g.contract_id = new.id;
   end if;
   return null;
 end;
@@ -398,6 +439,26 @@ $$;
 revoke all on function private.sub_agreement_on_cancel() from public;
 create trigger contracts_sub_agreement_cancel after update of status on public.contracts
   for each row execute function private.sub_agreement_on_cancel();
+
+-- the project's delivery for each agreement the caller sees (the send dialog warns, never blocks, when his end
+-- date falls after it — ق2); contracts' own RLS asks for quotes / finance, so it is read here
+create or replace function public.sub_agreement_deliveries(p_org uuid)
+returns table (agreement_id uuid, delivery date)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select g.id, (c.start_date + c.duration_days
+                + coalesce((select sum(a.extra_days) from public.addenda a where a.contract_id = c.id and a.status = 'accepted'), 0)::int)::date
+  from public.subcontractor_agreements g
+  join public.contracts c on c.id = g.contract_id
+  where g.organization_id = p_org and c.start_date is not null
+    and private.is_member(p_org) and private.has_permission(p_org, 'purchases.view') and private.has_permission(p_org, 'costs.view')
+    and private.can_access_contract(p_org, g.contract_id);
+$$;
+revoke all on function public.sub_agreement_deliveries(uuid) from public, anon;
+grant execute on function public.sub_agreement_deliveries(uuid) to authenticated;
 
 -- 5) staff send / withdraw -------------------------------------------------------------------------
 create or replace function private.sub_agreement_staff(p_agreement uuid)
@@ -420,7 +481,7 @@ end;
 $$;
 revoke all on function private.sub_agreement_staff(uuid) from public;
 
-create or replace function public.send_sub_agreement(p_agreement uuid)
+create or replace function public.send_sub_agreement(p_agreement uuid, p_supplies text default null, p_starts date default null, p_ends date default null)
 returns jsonb
 language plpgsql
 security definer
@@ -433,8 +494,15 @@ declare
   d record;
   v_version int;
   v_id uuid;
+  v_fields text[] := '{}';
 begin
   g := private.sub_agreement_staff(p_agreement);
+  if p_supplies is not null and p_supplies not in ('us', 'sub') then
+    raise exception 'invalid supplies' using errcode = '22023';
+  end if;
+  if p_starts is not null and p_ends is not null and p_ends < p_starts then
+    raise exception 'invalid dates' using errcode = '22023';
+  end if;
   select * into s from public.subcontractors where id = g.subcontractor_id;
   select * into c from public.contracts where id = g.contract_id;
   -- warranty and place are fixed only once the client accepted
@@ -452,6 +520,18 @@ begin
                  where l.subcontractor_id = s.id and l.revoked_at is null and l.expires_at > now()) then
     raise exception 'no link' using errcode = '22023';
   end if;
+  -- the dialog's choices are written here, so a refused send leaves the agreement as it was (Munira)
+  if p_supplies is not null and p_supplies is distinct from g.supplies then v_fields := array_append(v_fields, 'supplies'); end if;
+  if p_starts is not null and p_starts is distinct from g.starts_on then v_fields := array_append(v_fields, 'starts_on'); end if;
+  if p_ends is not null and p_ends is distinct from g.ends_on then v_fields := array_append(v_fields, 'ends_on'); end if;
+  if cardinality(v_fields) > 0 then
+    update public.subcontractor_agreements
+    set supplies = coalesce(p_supplies, supplies), starts_on = coalesce(p_starts, starts_on), ends_on = coalesce(p_ends, ends_on),
+        -- after he signed, what changed is marked as a staff edit would be
+        terms_edited = case when exists (select 1 from public.subcontractor_agreement_versions x where x.agreement_id = g.id and x.status = 'signed')
+                            then array(select distinct u from unnest(terms_edited || v_fields) u order by u) else terms_edited end
+    where id = g.id returning * into g;
+  end if;
   if g.starts_on is null or g.ends_on is null then
     select * into d from private.sub_agreement_dates(g.subcontractor_id, g.contract_id);
     update public.subcontractor_agreements
@@ -464,6 +544,7 @@ begin
   -- one version waiting at a time: an earlier one he hasn't signed is replaced
   update public.subcontractor_agreement_versions set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = 'replaced'
   where agreement_id = g.id and status = 'sent';
+  perform private.sub_agreement_drop_message(g.id);
   select coalesce(max(x.version), 0) + 1 into v_version from public.subcontractor_agreement_versions x where x.agreement_id = g.id;
   insert into public.subcontractor_agreement_versions (organization_id, agreement_id, contract_id, subcontractor_id, version, terms, status, sent_by, created_by)
   values (g.organization_id, g.id, g.contract_id, g.subcontractor_id, v_version, private.sub_agreement_terms(g.id), 'sent', auth.uid(), auth.uid())
@@ -476,8 +557,8 @@ begin
   return jsonb_build_object('id', v_id, 'version', v_version);
 end;
 $$;
-revoke all on function public.send_sub_agreement(uuid) from public, anon;
-grant execute on function public.send_sub_agreement(uuid) to authenticated;
+revoke all on function public.send_sub_agreement(uuid, text, date, date) from public, anon;
+grant execute on function public.send_sub_agreement(uuid, text, date, date) to authenticated;
 
 create or replace function public.withdraw_sub_agreement(p_agreement uuid)
 returns int
@@ -494,9 +575,7 @@ begin
   where agreement_id = g.id and status = 'sent';
   get diagnostics v_n = row_count;
   -- its message, if still queued, never goes
-  delete from public.client_messages m
-  where m.organization_id = g.organization_id and m.kind = 'sub_agreement_sign' and m.status = 'queued'
-    and m.dedupe_key like 'agreement_sign:%:' || g.id;
+  perform private.sub_agreement_drop_message(g.id);
   return v_n;
 end;
 $$;
@@ -562,6 +641,8 @@ begin
     -- the page's logo and colours only (the document's company details are in the frozen terms)
     'org', (select jsonb_build_object('id', o.id, 'logo_path', o.logo_path, 'brand', o.brand) from public.organizations o where o.id = g.organization_id),
     'signed_at', v.signed_at, 'signed_name', v.signed_name, 'signature', v.signature,
+    -- his own ID on his own copy (Sara: never a copy different from ours)
+    'id_number', v.id_number,
     'remark', v.remark, 'remark_at', v.remark_at,
     'id_needed', v.status = 'sent' and private.sub_needs_id(g.subcontractor_id),
     'changed', case when v.status = 'signed' then private.sub_agreement_changed(g.id) else '[]'::jsonb end);
