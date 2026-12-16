@@ -87,7 +87,7 @@ export function NotificationBell({ data, base, preview }: { data: Data; base: st
         <ul className="max-h-[70vh] overflow-y-auto">
           {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">{t("empty")}</li>}
           {items.map((n) => {
-            const isApproval = (n.kind === "approval" || n.kind === "approval_reminder") && data.canDecide && !n.read && !!n.params.approval_id;
+            const isApproval = (n.kind === "approval" || n.kind === "approval_reminder" || n.kind === "sub_backcharge") && data.canDecide && !n.read && !!n.params.approval_id;
             return (
               <li key={n.id} className={cn("border-b border-border/60 px-4 py-3 last:border-0", !n.read && "bg-primary-soft/40")}>
                 <div className="flex items-start gap-2">

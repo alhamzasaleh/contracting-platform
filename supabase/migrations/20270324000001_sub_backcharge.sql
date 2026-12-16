@@ -77,7 +77,8 @@ begin
   select c.number into v_c from public.contracts c where c.id = b.contract_id;
   select s.name into v_name from public.subcontractors s where s.id = b.subcontractor_id;
   perform private.notify(b.organization_id, 'approvals.decide', 'sub_backcharge',
-    jsonb_build_object('number', v_mr, 'contract', v_c, 'name', v_name, 'amount', b.amount),
+    -- approval_id: the bell decides it in place (decideFromDashboard falls back to decide_sub_backcharge)
+    jsonb_build_object('number', v_mr, 'contract', v_c, 'name', v_name, 'amount', b.amount, 'approval_id', b.id),
     '/maintenance?r=' || v_mr, 'sub_backcharge:' || b.id, b.contract_id, 'costs.view');
 end;
 $$;
@@ -94,6 +95,7 @@ declare
   m public.maintenance_requests;
   s public.subcontractors;
   v_forward uuid;
+  v_last text;
   v_agreement uuid;
   v_live numeric;
   v_owner boolean;
@@ -115,11 +117,12 @@ begin
   if not m.covered or coalesce((select c.warranty_months from public.contracts c where c.id = m.contract_id), 0) <= 0 then
     raise exception 'request not covered' using errcode = '22023';
   end if;
-  -- he declined this very request (4هـ-1's record): the proof that he was asked
-  select f.id into v_forward from public.maintenance_forwards f
-  where f.maintenance_id = m.id and f.subcontractor_id = p_sub and f.status = 'declined'
-  order by f.answered_at desc nulls last limit 1;
-  if v_forward is null then
+  -- he declined this very request (4هـ-1's record): the proof that he was asked — and it is his LAST word on
+  -- it: asked again and accepted / finished, nothing is taken off him (bug-hunter, criterion 7)
+  select f.id, f.status into v_forward, v_last from public.maintenance_forwards f
+  where f.maintenance_id = m.id and f.subcontractor_id = p_sub
+  order by f.created_at desc limit 1;
+  if v_forward is null or v_last <> 'declined' then
     raise exception 'he did not decline it' using errcode = '22023';
   end if;
   select * into s from public.subcontractors where id = p_sub and organization_id = m.organization_id;
@@ -174,6 +177,10 @@ begin
   end if;
   if b.status <> 'pending' then
     raise exception 'already decided' using errcode = '22023';
+  end if;
+  -- registered since it was recorded: it waits for the tax document like a new one (bug-hunter)
+  if p_approve and exists (select 1 from public.subcontractors s where s.id = b.subcontractor_id and s.vat_number is not null) then
+    raise exception 'registered subcontractor awaits the tax document' using errcode = '22023';
   end if;
   update public.subcontractor_backcharges
   set status = case when p_approve then 'approved' else 'rejected' end, decided_at = now(), decided_by = auth.uid()
@@ -514,3 +521,249 @@ as $$
     coalesce((select sum(r.cost) from public.maintenance_requests r where r.contract_id = p_contract and r.covered), 0),
     coalesce((select sum(k.amount) from public.commission_payments k where k.contract_id = p_contract), 0)
 $$;
+
+-- his voucher prints his account on its day (piece 1): what was taken off him for repairs by then counts too
+-- (bug-hunter: «left after this voucher» read 480.00 where his statement says 0). Approved deductions decided
+-- on or before the voucher's day (Riyadh), fixed when it is entered like earned_then / paid_before.
+alter table public.subcontractor_payments add column taken_then numeric(14,2) not null default 0;
+create or replace function private.sub_payment_taken()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.taken_then := old.taken_then;
+    return new;
+  end if;
+  new.taken_then := (select coalesce(sum(b.amount), 0) from public.subcontractor_backcharges b
+                     where b.agreement_id = new.agreement_id and b.status = 'approved'
+                       and (b.decided_at at time zone 'Asia/Riyadh')::date <= new.paid_on);
+  return new;
+end;
+$$;
+revoke all on function private.sub_payment_taken() from public;
+create trigger subcontractor_payments_taken before insert or update of taken_then on public.subcontractor_payments
+  for each row execute function private.sub_payment_taken();
+
+-- his copy of the voucher carries it too (the latest definition, 20270317000002, with taken_then)
+create or replace function public.subcontractor_portal_voucher(p_number text, p_token text, p_voucher text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  l public.subcontractor_portal_links;
+  p public.subcontractor_payments;
+  v public.subcontractor_payments_void;
+  g public.subcontractor_agreements;
+  o public.organizations;
+  a_id uuid;
+begin
+  l := private.subcontractor_link(p_number, p_token);
+  if l.id is null or p_voucher is null or char_length(p_voucher) > 30 then
+    return null;
+  end if;
+  select x.* into p from public.subcontractor_payments x join public.subcontractor_agreements a on a.id = x.agreement_id
+  where x.number = p_voucher and x.organization_id = l.organization_id and a.subcontractor_id = l.subcontractor_id;
+  if p.id is null then
+    select x.* into v from public.subcontractor_payments_void x join public.subcontractor_agreements a on a.id = x.agreement_id
+    where x.number = p_voucher and x.organization_id = l.organization_id and a.subcontractor_id = l.subcontractor_id;
+    if v.id is null then
+      return null;
+    end if;
+  end if;
+  a_id := coalesce(p.agreement_id, v.agreement_id);
+  select * into g from public.subcontractor_agreements where id = a_id;
+  select * into o from public.organizations where id = l.organization_id;
+  return jsonb_build_object(
+    'org', jsonb_build_object('id', o.id, 'name', o.name, 'legal_name', o.legal_name, 'cr_number', o.cr_number, 'vat_number', o.vat_number, 'phone', o.phone,
+                              'city', o.city, 'address', o.address, 'signatory_name', o.signatory_name, 'signatory_title', o.signatory_title, 'logo_path', o.logo_path, 'brand', o.brand),
+    'voucher', case when p.id is not null then
+        jsonb_build_object('number', p.number, 'paid_on', p.paid_on, 'amount', p.amount, 'method', p.method, 'reference', p.reference, 'note', p.note,
+                           'earned_then', p.earned_then, 'paid_before', p.paid_before, 'taken_then', p.taken_then, 'cancelled', null,
+                           'vat', p.vat, 'taxable', p.taxable, 'rate', private.sub_vat_rate(o.id), 'invoice_number', p.invoice_number, 'invoice_date', p.invoice_date,
+                           'earned_vat', p.earned_vat)
+      else
+        jsonb_build_object('number', v.number, 'paid_on', v.paid_on, 'amount', v.amount, 'method', v.method, 'reference', v.reference, 'note', v.note,
+                           'earned_then', null, 'paid_before', null, 'taken_then', null, 'vat', v.vat, 'taxable', v.taxable, 'invoice_number', v.invoice_number, 'invoice_date', v.invoice_date,
+                           'cancelled', jsonb_build_object('on', (v.cancelled_at at time zone 'Asia/Riyadh')::date))
+      end,
+    'subcontractor', (select jsonb_build_object('number', s.number, 'name', s.name, 'iban', s.iban, 'vat_number', s.vat_number) from public.subcontractors s where s.id = g.subcontractor_id),
+    'agreement', (select jsonb_build_object('contract', c.number, 'client', cl.name, 'title', c.title, 'scope', g.scope, 'schedule', g.schedule)
+                  from public.contracts c join public.clients cl on cl.id = c.client_id where c.id = g.contract_id));
+end;
+$$;
+revoke all on function public.subcontractor_portal_voucher(text, text, text) from public, anon, authenticated;
+grant execute on function public.subcontractor_portal_voucher(text, text, text) to service_role;
+
+
+
+-- A subcontractor's answer on a warranty request and a repair deduction carry the request's MR- number:
+-- their project is the contract's, as for a maintenance request (integration review). Copied from
+-- 20270302000001_notification_feed.sql, only v_doc changed.
+create or replace function private.notification_project(p_org uuid, p_user uuid, p_kind text, p_params jsonb)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_doc text := case when p_kind in ('maintenance_request', 'maintenance_sub_reply', 'sub_backcharge') then p_params ->> 'contract' else p_params ->> 'number' end;
+  v_contract uuid;
+  v_title text;
+  v_perms text[];
+begin
+  if v_doc is null or p_user is null then return null; end if;
+  if v_doc like 'Q-%' then
+    select q.title into v_title from public.quotes q where q.organization_id = p_org and q.number = v_doc;
+    if v_title is null then return null; end if;
+    v_perms := private.member_permissions(p_org, p_user);
+    if not ('quotes.view' = any (coalesce(v_perms, '{}'))) then return null; end if;
+    return nullif(btrim(v_title), '');
+  end if;
+  if v_doc like 'C-%' then
+    select c.id, c.title into v_contract, v_title from public.contracts c where c.organization_id = p_org and c.number = v_doc;
+  elsif v_doc like 'AD-%' then
+    select c.id, c.title into v_contract, v_title from public.addenda a join public.contracts c on c.id = a.contract_id where a.organization_id = p_org and a.number = v_doc;
+  elsif v_doc like 'PO-%' then
+    select c.id, c.title into v_contract, v_title from public.purchases p join public.contracts c on c.id = p.contract_id where p.organization_id = p_org and p.number = v_doc;
+  else
+    return null;
+  end if;
+  if v_title is null or btrim(v_title) = '' then return null; end if;
+  v_perms := private.member_permissions(p_org, p_user);
+  if not (coalesce(v_perms, '{}') && array['quotes.view', 'finance.view', 'projects.view']) then return null; end if;
+  if not private.member_can_access(p_org, p_user, v_contract) then return null; end if;
+  return btrim(v_title);
+end;
+$$;
+revoke all on function private.notification_project(uuid, uuid, text, jsonb) from public, anon, authenticated;
+
+
+-- «paid him more than he earned» alerts (a measurement sheet trimming his work, a cancelled order) count an
+-- approved repair deduction like a payment (integration review). Copied from 20270305000006 and
+-- 20270314000002, only v_paid changed.
+create or replace function private.measure_subcontractors(p_id uuid)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  m public.contract_measurements;
+  g record;
+  w record;
+  v_delta numeric;
+  v_total numeric;
+  v_prior numeric;
+  v_new numeric;
+  v_cut numeric;
+  v_paid numeric;
+  v_earned numeric;
+  v_flagged int := 0;
+  v_adjusted int := 0;
+  v_trimmed boolean;
+  v_number text;
+begin
+  select * into m from public.contract_measurements where id = p_id;
+  select coalesce(sum((l ->> 'diff_area')::numeric), 0) into v_delta from jsonb_array_elements(m.lines) l;
+  select coalesce(sum((w2 ->> 'area')::numeric), 0) into v_total
+  from jsonb_array_elements(coalesce(private.contract_measure_basis(m.contract_id) -> 'work_types', '[]'::jsonb)) w2;
+  select coalesce(sum((l ->> 'diff_area')::numeric), 0) into v_prior
+  from public.contract_measurements x, jsonb_array_elements(x.lines) l
+  where x.contract_id = m.contract_id and x.status = 'approved' and x.id <> m.id;
+  select number into v_number from public.contracts where id = m.contract_id;
+
+  perform set_config('app.measure_sub', 'on', true);
+  for g in select a.*, s.name as sub_name, s.number as sub_number
+           from public.subcontractor_agreements a join public.subcontractors s on s.id = a.subcontractor_id
+           where a.contract_id = m.contract_id and a.status = 'active' and a.basis = 'per_m2'
+           order by a.created_at for update of a loop
+    if v_total > 0 and abs(coalesce(g.quantity_m2, 0) - (v_total + v_prior)) <= 0.01 then
+      continue when v_delta = 0;
+      v_adjusted := v_adjusted + 1;
+      v_new := greatest(round(coalesce(g.quantity_m2, 0) + v_delta, 2), 0);
+      -- work recorded above the new area, newest first
+      select coalesce(sum(quantity_m2), 0) - v_new into v_cut from public.subcontractor_work where agreement_id = g.id;
+      v_trimmed := v_cut > 0.005;
+      for w in select id, quantity_m2 from public.subcontractor_work where agreement_id = g.id
+               order by work_date desc, created_at desc loop
+        exit when v_cut <= 0.005;
+        if w.quantity_m2 <= v_cut + 0.005 then
+          delete from public.subcontractor_work where id = w.id;
+          v_cut := v_cut - w.quantity_m2;
+        else
+          update public.subcontractor_work set quantity_m2 = round(w.quantity_m2 - v_cut, 2),
+            note = left(concat_ws(' · ', note, 'عُدّل حسب كشف القياس ' || m.number), 500)
+          where id = w.id;
+          v_cut := 0;
+        end if;
+      end loop;
+      update public.subcontractor_agreements set quantity_m2 = v_new where id = g.id;
+      select coalesce(sum(amount), 0) into v_paid from public.subcontractor_payments where agreement_id = g.id;
+      -- a repair cost taken off him counts like a payment (piece 4هـ-2, integration review)
+      v_paid := v_paid + (select coalesce(sum(b.amount), 0) from public.subcontractor_backcharges b where b.agreement_id = g.id and b.status = 'approved');
+      select coalesce(sum(amount), 0) into v_earned from public.subcontractor_work where agreement_id = g.id;
+      if v_trimmed and v_paid > v_earned + 0.005 then
+        perform private.notify(m.organization_id, 'finance.manage', 'agreement_review',
+          jsonb_build_object('number', v_number, 'addendum', m.number, 'name', g.sub_name, 'overpaid', round(v_paid - v_earned, 2)),
+          '/purchases/subcontractors?s=' || g.sub_number, 'sub_overpaid:' || g.id || ':' || m.id, m.contract_id);
+      end if;
+    elsif exists (select 1 from jsonb_array_elements(m.lines) l where (l ->> 'diff_area')::numeric <> 0) then
+      update public.subcontractor_agreements set review_measurement_id = m.id where id = g.id;
+      v_flagged := v_flagged + 1;
+    end if;
+  end loop;
+  perform set_config('app.measure_sub', '', true);
+  if v_adjusted > 0 then
+    perform private.notify(m.organization_id, 'purchases.manage', 'agreement_review',
+      jsonb_build_object('number', v_number, 'addendum', m.number, 'adjusted', v_adjusted, 'area', v_delta),
+      '/purchases/subcontractors', 'sub_adjusted:' || m.id, m.contract_id);
+  end if;
+  return v_flagged;
+end;
+$$;
+revoke all on function private.measure_subcontractors(uuid) from public;
+
+create or replace function private.sub_dues_on_cancel()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  g record;
+  v_paid numeric;
+  v_earned numeric;
+begin
+  if new.status = 'cancelled' and old.status is distinct from 'cancelled' then
+    for g in select a.id, a.organization_id, s.name, s.number from public.subcontractor_agreements a
+             join public.subcontractors s on s.id = a.subcontractor_id
+             where a.contract_id = new.id and a.schedule = 'stages' loop
+      -- what wasn't due goes; the advance (due on acceptance, no work behind it) stops being his:
+      -- what he was paid of it stays our credit with him (owner, Dec 2026). Stages the client
+      -- received stay earned.
+      delete from public.subcontractor_work w using public.subcontractor_dues d
+        where d.agreement_id = g.id and d.event = 'signing' and w.id = d.work_id;
+      delete from public.subcontractor_dues where agreement_id = g.id and (due_at is null or event = 'signing');
+      update public.subcontractor_agreements set status = 'closed' where id = g.id;
+      select coalesce(sum(amount), 0) into v_paid from public.subcontractor_payments where agreement_id = g.id;
+      -- a repair cost taken off him counts like a payment (piece 4هـ-2, integration review)
+      v_paid := v_paid + (select coalesce(sum(b.amount), 0) from public.subcontractor_backcharges b where b.agreement_id = g.id and b.status = 'approved');
+      select coalesce(sum(amount), 0) into v_earned from public.subcontractor_work where agreement_id = g.id;
+      if v_paid > v_earned + 0.005 then
+        perform private.notify(g.organization_id, 'finance.manage', 'agreement_review',
+          jsonb_build_object('number', new.number, 'name', g.name, 'overpaid', round(v_paid - v_earned, 2), 'cancelled', true),
+          '/purchases/subcontractors?s=' || g.number, 'sub_overpaid_cancel:' || g.id, new.id, 'costs.view');
+      end if;
+    end loop;
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.sub_dues_on_cancel() from public;

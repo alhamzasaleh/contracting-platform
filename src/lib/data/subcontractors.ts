@@ -321,6 +321,8 @@ export type SubVoucherDoc = {
   voucher: { number: string; paid_on: string; amount: number; method: string; reference: string | null; note: string | null;
     /** his account on that project when it was paid (null on a voucher the database couldn't place) */
     earned_then?: number | null; paid_before?: number | null;
+    /** repair costs taken off him on that project by its day (database only, piece 4هـ-2) */
+    taken_then?: number;
     /** his VAT within the amount (piece 2b), the part carrying it, the company's rate and his tax invoice number */
     vat?: number; taxable?: number; rate?: number; invoice_number?: string | null; invoice_date?: string | null;
     /** the work done to its day carries VAT: «(شامل الضريبة)» on that line only then (Sara, round 3) */
@@ -336,7 +338,7 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const supabase = await createClient();
   const cols = "number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before, vat, taxable, invoice_number, invoice_date";
   const [{ data: live }, { data: gone }] = await Promise.all([
-    supabase.from("subcontractor_payments").select(`${cols}, earned_vat`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
+    supabase.from("subcontractor_payments").select(`${cols}, earned_vat, taken_then`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
     supabase.from("subcontractor_payments_void").select(`${cols}, cancelled_at, reason`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
   ]);
   const p = live ?? gone;
@@ -350,7 +352,7 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const { data: cl } = c ? await supabase.from("clients").select("name").eq("id", c.client_id).maybeSingle() : { data: null };
   return {
     voucher: { number: p.number, paid_on: p.paid_on, amount: n(p.amount), method: p.method, reference: p.reference, note: p.note,
-      earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before), cancelled,
+      earned_then: p.earned_then == null ? null : n(p.earned_then), paid_before: p.paid_before == null ? null : n(p.paid_before), taken_then: n((live as { taken_then?: number } | null)?.taken_then ?? 0), cancelled,
       vat: n(p.vat ?? 0), taxable: n(p.taxable ?? 0), rate: await loadVatRate(supabase, session.organization.id), invoice_number: p.invoice_number ?? null, invoice_date: (p as { invoice_date?: string | null }).invoice_date ?? null, earned_vat: !cancelled && !!(live as { earned_vat?: boolean } | null)?.earned_vat },
     sub: { number: s?.number ?? "—", name: s?.name ?? "—", iban: s?.iban ?? null, vat_number: s?.vat_number ?? null },
     agreement: { contract: c?.number ?? "—", client: projectLabel(cl?.name ?? "—", c?.title), scope: g?.scope ?? "", schedule: g?.schedule },

@@ -395,3 +395,20 @@ export const samplePayPage = (today = "2026-12-16"): SubPortalData => {
     statement: subStatement(subAgreements.slice(0, 1), work.map((w) => ({ ...w, agreement_id: g.id })), [], []),
   };
 };
+
+/** SC-2026-009 «ورشة اللمسة للدهانات»: a repair cost taken off him (piece 4هـ-2), and one taken back — the statement's own lines */
+export const SAMPLE_SUB_STATEMENT_BACKCHARGE: SubStatementDoc = {
+  sub: { number: "SC-2026-009", name: "ورشة اللمسة للدهانات", phone: "966554443322", iban: null, vat_number: null },
+  statement: subStatement(
+    [{ id: YASMIN.id, contract: YASMIN.contract, client: YASMIN.client, scope: YASMIN.scope, stages: false }],
+    YASMIN.work.map((w) => ({ ...w, agreement_id: YASMIN.id })),
+    YASMIN.payments.map((x) => ({ ...x, agreement_id: YASMIN.id })),
+    [],
+    [
+      { agreement_id: YASMIN.id, on: "2026-11-20", amount: 180, status: "cancelled", cancelled_on: "2026-11-24" },
+      { agreement_id: YASMIN.id, on: "2026-12-09", amount: 300, status: "approved" },
+    ],
+  ),
+  agreements: [{ contract: YASMIN.contract, client: YASMIN.client, scope: YASMIN.scope, agreed: 4500, earned: 4500, paid: 4000 }],
+  today: "2026-12-16",
+};

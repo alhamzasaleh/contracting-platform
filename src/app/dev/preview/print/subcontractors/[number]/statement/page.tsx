@@ -5,15 +5,15 @@ import { SubStatementDocument } from "@/components/subcontractors/documents";
 import { isDesignPreviewEnabled } from "@/env";
 import { SAMPLE_ORG as BRAND } from "../../../../sample";
 import { SAMPLE_LOGO } from "../../../../sample-logo";
-import { SAMPLE_SUB_STATEMENT, SAMPLE_SUB_STATEMENT_BEFORE_REG, SAMPLE_SUB_STATEMENT_VAT } from "../../../../sample-subs";
+import { SAMPLE_SUB_STATEMENT, SAMPLE_SUB_STATEMENT_BACKCHARGE, SAMPLE_SUB_STATEMENT_BEFORE_REG, SAMPLE_SUB_STATEMENT_VAT } from "../../../../sample-subs";
 
 /** A subcontractor statement with sample data (same page as /print/subcontractors/<SC>/statement). */
 export default async function PreviewSubStatement({ params }: { params: Promise<{ number: string }> }) {
   if (!isDesignPreviewEnabled()) notFound();
   const { number } = await params;
   // SC-2026-010 = a VAT-registered subcontractor, SC-2026-005 = registered after part of his work (piece 2d);
-  // any other number the first sample
-  const data = [SAMPLE_SUB_STATEMENT_VAT, SAMPLE_SUB_STATEMENT_BEFORE_REG].find((d) => d.sub.number === decodeURIComponent(number)) ?? SAMPLE_SUB_STATEMENT;
+  // SC-2026-009 = repair costs taken off him (piece 4هـ-2); any other number the first sample
+  const data = [SAMPLE_SUB_STATEMENT_VAT, SAMPLE_SUB_STATEMENT_BEFORE_REG, SAMPLE_SUB_STATEMENT_BACKCHARGE].find((d) => d.sub.number === decodeURIComponent(number)) ?? SAMPLE_SUB_STATEMENT;
   return (
     <main className="min-h-dvh bg-background py-6">
       <BrandStyle primary={BRAND.brand.primary} accent={BRAND.brand.accent} />

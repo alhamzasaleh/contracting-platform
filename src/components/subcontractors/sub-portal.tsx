@@ -121,7 +121,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                     {taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(taken)} />}
                     <Stat label={bal < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
                   </div>
-                  {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid + taken} own payday={data.payday} today={data.today} />}
+                  {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} taken={taken} own payday={data.payday} today={data.today} />}
                   {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0) && (
                     <ul className="grid gap-1 text-[12px]">
                       {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p })), ...(g.voids ?? []).map((v) => ({ key: v.number, date: v.paid_on, kind: "void" as const, v })), ...(g.backcharges ?? []).map((b) => ({ key: b.id, date: b.on, kind: "bc" as const, b }))]

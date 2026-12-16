@@ -94,7 +94,7 @@ export const SAMPLE_PROJECT: ProjectDetail = {
   dates: { start: "2026-11-21", delivery: deliveryDate("2026-11-21", 14, 3), extraDays: 3, warrantyEnd: null },
   // one story: subcontractor earned 4,200 (his card), reward 5 % of the 18,400 value before VAT = 920, still
   // expected while the contract isn't fully paid (Sara, Dec 2026)
-  cost: { estimated: 8100, materials: 5200, actual: 9720, revenue: 18400, parts: { purchases: 5000, petty: 200, subcontractors: 4200, labour: 320, maintenance: 0, commission: 0 }, reward: { id: "k1", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 920, status: "expected", voucher: null, canOpenPartners: true, canOpenVoucher: true } },
+  cost: { estimated: 8100, materials: 5200, actual: 9900, revenue: 18400, parts: { purchases: 5000, petty: 200, subcontractors: 4200, labour: 320, maintenance: 480, commission: 0, backcharged: 300 }, reward: { id: "k1", marketer: "سعد بن فهد الدوسري", percent: 5, amount: 920, status: "expected", voucher: null, canOpenPartners: true, canOpenVoucher: true } },
   bookTeam: "t1",
   openMaintenance: 0,
   canSchedule: true,

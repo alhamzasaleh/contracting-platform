@@ -186,10 +186,12 @@ describe("project file, batch 5 costs", () => {
     const html = render(<ProjectFile today="2026-11-30" tab="costs" contract={contractSide(SAMPLE_CONTRACT_ACCEPTED)} project={projectSide(SAMPLE_PROJECT)} />);
     expect(html).toContain('data-testid="cost-part-costPartSubs"');
     expect(html).toContain('data-testid="cost-part-costPartLabour"');
-    expect(html).not.toContain('data-testid="cost-part-costPartMaintenance"');
+    // a warranty repair and what was taken back off the subcontractor who declined it (piece 4هـ-2)
+    expect(html).toContain('data-testid="cost-part-costPartMaintenance"');
+    expect(html).toContain('data-testid="cost-part-backcharged"');
     const c = SAMPLE_PROJECT.cost!;
     const p = c.parts!;
-    expect(c.materials + p.subcontractors + (p.labour ?? 0) + p.maintenance + p.commission).toBe(c.actual);
+    expect(c.materials + p.subcontractors + (p.labour ?? 0) + p.maintenance + p.commission - (p.backcharged ?? 0)).toBe(c.actual);
   });
 });
 

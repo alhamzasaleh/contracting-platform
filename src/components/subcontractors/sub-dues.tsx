@@ -21,8 +21,10 @@ export function useSubDueWhen() {
   return (d: { event: "signing" | "stage"; stage: string | null }) => (d.event === "signing" ? t("dueSigning") : t("dueStage", { stage: iso(d.stage ?? "") }));
 }
 
-export function SubDues({ dues, paid, own = false, payday, today }: {
-  dues: SubDue[]; /** what he received on this agreement */ paid: number; /** his own page: «دفعاتك» */ own?: boolean;
+export function SubDues({ dues, paid, taken = 0, own = false, payday, today }: {
+  dues: SubDue[]; /** what he received on this agreement */ paid: number;
+  /** repair costs taken off him on it (piece 4هـ-2): they settle his oldest dues too, said as such — never «مدفوعة» */
+  taken?: number; /** his own page: «دفعاتك» */ own?: boolean;
   /** the subcontractors' weekday and the Riyadh day (piece 4d): an owed payment says its payday, late only once it passed (Sara) */
   payday?: number; today?: string;
 }) {
@@ -30,7 +32,8 @@ export function SubDues({ dues, paid, own = false, payday, today }: {
   const { fmt } = useFormatter();
   const when = useSubDueWhen();
   if (!dues.length) return null;
-  const states = dueStates(dues, paid);
+  const states = dueStates(dues, paid + taken);
+  const byPay = taken > 0 ? dueStates(dues, paid) : states;
   return (
     <div className="grid gap-1.5" data-testid="sub-dues">
       <p className="text-[12px] font-bold text-muted-foreground">{t(own ? "duesTitleOwn" : "duesTitle")}</p>
@@ -59,7 +62,7 @@ export function SubDues({ dues, paid, own = false, payday, today }: {
               </span>
               <span className="flex items-center gap-2">
                 <span className={cn("text-[12px]", late ? "font-semibold text-danger" : st === "due" && !pd ? "font-semibold text-warning" : st === "due" ? "font-semibold" : "text-muted-foreground")}>
-                  {st === "paid" ? t("duePaid") : st === "due" ? (pd ? t(late ? "dueLateFrom" : "dueOnPayday", { date: fmt.payDay(pd) }) : t("dueOwed", { date: fmt.date(d.due_at!) })) : t("dueNotYet")}
+                  {st === "paid" ? (byPay[i] === "paid" ? t("duePaid") : t(own ? "dueTakenOwn" : "dueTaken")) : st === "due" ? (pd ? t(late ? "dueLateFrom" : "dueOnPayday", { date: fmt.payDay(pd) }) : t("dueOwed", { date: fmt.date(d.due_at!) })) : t("dueNotYet")}
                 </span>
                 <span className="font-latin whitespace-nowrap tabular-nums">{fmt.money(d.amount)}</span>
               </span>

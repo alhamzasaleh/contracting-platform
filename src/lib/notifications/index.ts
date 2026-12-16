@@ -26,7 +26,7 @@ const money = (v: unknown) => (typeof v === "number" || typeof v === "string" ? 
 /** One plain line for a WhatsApp template body parameter. */
 export function whatsappText(kind: NotificationKind, p: Record<string, unknown>): string {
   // the project's name follows its number (a maintenance request: its contract) — see ./project
-  const projectKey = kind === "maintenance_request" ? "contract" : "number";
+  const projectKey = kind === "maintenance_request" || kind === "maintenance_sub_reply" || kind === "sub_backcharge" ? "contract" : "number";
   const s = (k: string) => (p[k] == null ? "" : k === projectKey ? numberWithProject(String(p[k]), p.project) : String(p[k]));
   switch (kind) {
     case "approval":

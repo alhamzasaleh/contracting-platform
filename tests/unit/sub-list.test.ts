@@ -143,6 +143,12 @@ describe("the subcontractors list", () => {
     it("paid yesterday on one agreement, owed since Wed 25 Nov on another: late since Thu 26 Nov (19 days)", () => {
       expect(one([ag("a", "weekly", [["2026-12-13", 500]], [["2026-12-14", 500]]), ag("b", "weekly", [["2026-11-25", 1000]], [])])).toMatchObject({ flag: "late", pay: { late: { days: 19 } } });
     });
+    it("below zero because of a repair cost taken off him: «لنا عنده», not «دفعات مقدمة» (piece 4هـ-2, case 5)", () => {
+      const bc = (amount: number) => ({ backcharges: [{ id: "b", amount, status: "approved" as const, maintenance: "MR-2026-014", on: "2026-12-14", cancelled_on: null }] });
+      const owes = one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 300]], bc(180) as never)]);
+      expect(owes).toMatchObject({ balance: -180, owesUs: true });
+      expect(one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 480]])])).toMatchObject({ balance: -180, owesUs: false });
+    });
     it("paid ahead overall is never late, nor under «يحتاج إجراء»", () => {
       const r = one([ag("a", "weekly", [["2026-11-01", 1000]], [["2026-11-02", 6000]]), ag("b", "weekly", [["2026-11-20", 1000]], [])]);
       expect(r).toMatchObject({ flag: null, balance: -4000 });

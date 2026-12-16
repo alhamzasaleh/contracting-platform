@@ -13,7 +13,7 @@ import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
-import { subTotals, takenOf } from "@/lib/subcontractors/statement";
+import { payDue, subTotals, takenOf } from "@/lib/subcontractors/statement";
 import { projectHref } from "@/lib/finance";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -564,7 +564,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         <AlertTriangle className="size-3.5" /> {t("overEarned")}
                       </p>
                     )}
-                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid + sum.taken} payday={data.payday} today={data.today} />}
+                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid} taken={sum.taken} payday={data.payday} today={data.today} />}
                     <div className="flex flex-wrap gap-2">
                       {data.canManage && s.is_active && g.status === "active" && g.schedule !== "stages" && (
                         <Button size="sm" variant="secondary" onClick={() => setWorkFor(g)}>
@@ -717,7 +717,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
         <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} vatRate={subVatRate(data, editAgreement.subcontractor_id)} reviewDoc={reviewDocHref(editAgreement.review, data, base)} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
-      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => g.payments)} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
+      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => g.payments)} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
 }
@@ -1304,12 +1304,13 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
   );
 }
 
-function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; balanceDays?: SubcontractorsData["balanceDays"]; /** his vouchers on every agreement (the same invoice number twice is said) */ allPayments?: SubAgreementView["payments"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
+function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; /** what we owe him over all his agreements: a deduction on another one lowers it (bug-hunter) */ overallDue?: number; balanceDays?: SubcontractorsData["balanceDays"]; /** his vouchers on every agreement (the same invoice number twice is said) */ allPayments?: SubAgreementView["payments"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
-  const sum = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0), takenOf([g]));
+  const sum0 = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0), takenOf([g]));
+  const sum = { ...sum0, due: payDue(sum0.due, overallDue) };
   // today when the dialog opens (a page left open overnight never keeps yesterday's limit)
   const [todayNow] = React.useState(today);
   const [date, setDate] = React.useState(todayNow);

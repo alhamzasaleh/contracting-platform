@@ -57,3 +57,30 @@ describe("the database's refusals as the screen names them", () => {
     expect(backchargeError(m)).toBe(key);
   });
 });
+
+describe("his latest forward decides (bug-hunter)", () => {
+  const r = { status: "resolved", covered: true, cost: 600, backcharges: [] };
+  it("declined, then sent again and repaired by him → nothing to take off", () => {
+    expect(backchargeTargets({ ...r, forwards: [
+      { sub_id: "s1", sub_name: "مؤسسة الإتقان", status: "declined" },
+      { sub_id: "s1", sub_name: "مؤسسة الإتقان", status: "done" },
+    ] })).toEqual([]);
+  });
+  it("repaired before, declined the latest → can be taken off", () => {
+    expect(backchargeTargets({ ...r, forwards: [
+      { sub_id: "s1", sub_name: "مؤسسة الإتقان", status: "withdrawn" },
+      { sub_id: "s1", sub_name: "مؤسسة الإتقان", status: "declined" },
+    ] })).toEqual([{ id: "s1", name: "مؤسسة الإتقان" }]);
+  });
+});
+
+describe("the payment dialog on one agreement (bug-hunter #3)", () => {
+  it("never offers more than we owe him over all his agreements", async () => {
+    const { payDue } = await import("@/lib/subcontractors/statement");
+    // 1,000 due on this project, 480 taken off him on another where nothing is due → 520
+    expect(payDue(1000, 520)).toBe(520);
+    expect(payDue(1000, 1500)).toBe(1000);
+    expect(payDue(1000, -100)).toBe(0);
+    expect(payDue(1000)).toBe(1000);
+  });
+});

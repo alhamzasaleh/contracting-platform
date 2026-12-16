@@ -40,6 +40,12 @@ describe("the repair's cost on the maintenance card (piece 4هـ-2)", () => {
     const accountant = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("pending")] }} rights={{ record: true, decide: false, owner: false }} actions={all} />));
     expect(accountant).not.toContain("اعتماد الخصم");
   });
+  it("its subcontractor's name opens his page, as the forward line (integration review)", () => {
+    const h = render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("approved")] }} rights={{ record: true, decide: true, owner: true }} actions={all} subLinks />);
+    expect(h).toContain('data-testid="mr-backcharge-sub"');
+    expect(h).toMatch(/href="\/projects\/subcontractors\/SC-/);
+    expect(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("approved")] }} rights={{ record: true, decide: true, owner: true }} actions={all} />)).not.toContain("mr-backcharge-sub");
+  });
   it("approved: only the owner cancels it; cancelled: its reason, and the button comes back", () => {
     expect(text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("approved")] }} rights={{ record: true, decide: false, owner: false }} actions={all} />))).not.toContain("إلغاء الخصم");
     expect(text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("approved", { auto: true })] }} rights={{ record: true, decide: true, owner: true }} actions={all} />))).toMatch(/اعتمده المالك مع الحفظ.*إلغاء الخصم/);

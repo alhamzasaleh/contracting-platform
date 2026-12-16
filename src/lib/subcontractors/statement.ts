@@ -107,5 +107,10 @@ export function subTotals(agreements: (Agreement & { work: { quantity_m2?: numbe
   return { agreed: r2(agreed), earned: r2(earned), paid: r2(paid), taken, due: r2(earned - paid - taken), projects: agreements.length };
 }
 
+/** what the payment dialog offers on one agreement: never more than we owe him over all of them —
+ *  a repair cost taken off him on another project lowers it (piece 4هـ-2, bug-hunter) */
+export const payDue = (agreementDue: number, overallDue?: number) =>
+  overallDue == null ? agreementDue : Math.max(0, Math.min(agreementDue, overallDue));
+
 export const SUB_NUMBER_RE = /^SC-\d{4}-\d{3,6}$/;
 export const SUB_VOUCHER_RE = /^SP-\d{4}-\d{3,6}$/;

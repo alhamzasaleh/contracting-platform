@@ -57,5 +57,8 @@ describe("the project's name on notifications", () => {
     expect(whatsappText("maintenance_request", mr.params)).not.toContain("MR-2026-001 ·");
     // without a name: as before
     expect(whatsappText("payment_late", { number: "C-2026-001", days: 7, amount: 1, label: "x" })).not.toContain("·");
+    // a repair deduction and a subcontractor's answer carry the MR- number: the name follows the contract (piece 4هـ-2)
+    expect(whatsappText("sub_backcharge", { number: "MR-2026-014", contract: "C-2026-002", name: "مؤسسة الإتقان", amount: 480, project: "مجلس الملقا" })).toContain("على C-2026-002 · مجلس الملقا");
+    expect(whatsappText("sub_backcharge", { number: "MR-2026-014", contract: "C-2026-002", name: "x", amount: 480, project: "مجلس الملقا" })).not.toContain("MR-2026-014 ·");
   });
 });

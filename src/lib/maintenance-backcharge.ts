@@ -23,9 +23,10 @@ export function backchargeLeft(r: Req) {
 export function backchargeTargets(r: Req): { id: string; name: string }[] {
   if ((r.status !== "resolved" && r.status !== "closed") || r.covered === false || backchargeLeft(r) <= 0) return [];
   const taken = new Set((r.backcharges ?? []).filter((b) => live(b.status)).map((b) => b.sub_id));
-  const out = new Map<string, string>();
-  for (const f of r.forwards ?? []) if (f.status === "declined" && f.sub_id && !taken.has(f.sub_id)) out.set(f.sub_id, f.sub_name);
-  return [...out].map(([id, name]) => ({ id, name }));
+  // his LATEST forward decides (bug-hunter): declined, then sent again and repaired by him = nothing to take off
+  const last = new Map<string, { name: string; status: string }>();
+  for (const f of r.forwards ?? []) if (f.sub_id) last.set(f.sub_id, { name: f.sub_name, status: f.status });
+  return [...last].filter(([id, f]) => f.status === "declined" && !taken.has(id)).map(([id, f]) => ({ id, name: f.name }));
 }
 
 const ERRORS: [string, string][] = [

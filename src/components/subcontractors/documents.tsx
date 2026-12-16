@@ -116,7 +116,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
       </dl>
       {/* his account and the signatures move to a page together — never the signatures alone (Sara, round 3) */}
       <div className="grid gap-6 print:gap-3 print:break-inside-avoid">
-      {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} amount={v.amount} stages={data.agreement.schedule === "stages"} withVat={withVat && v.earned_vat !== false} />}
+      {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} taken={v.taken_then ?? 0} amount={v.amount} stages={data.agreement.schedule === "stages"} withVat={withVat && v.earned_vat !== false} />}
       <footer className="grid gap-6 border-t border-sand pt-5 print:pt-3 print:break-inside-avoid grid-cols-2">
         <div className="grid content-start gap-1">
           <p className="font-bold">{t("payer")}</p>
@@ -142,14 +142,16 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
 }
 
 /** Where his account on that project stood when the voucher was paid (fixed by the database). */
-function VoucherAccount({ earned, before, amount, stages, withVat }: { earned: number; before: number; amount: number; stages: boolean; withVat: boolean }) {
+function VoucherAccount({ earned, before, taken, amount, stages, withVat }: { earned: number; before: number; taken: number; amount: number; stages: boolean; withVat: boolean }) {
   const t = useTranslations("voucher");
   const { fmt } = useFormatter();
-  const left = Math.round((earned - before - amount) * 100) / 100;
+  // repair costs taken off him by then count like a payment (piece 4هـ-2, bug-hunter)
+  const left = Math.round((earned - before - taken - amount) * 100) / 100;
   return (
     <dl className="grid gap-1 rounded-2xl border border-sand px-5 py-3 text-[13px]" data-testid="voucher-account">
       <Row label={`${stages ? t("earnedThenStages") : t("earnedThen")}${withVat ? ` (${t("withVat")})` : ""}`}><span className="block text-end tabular-nums">{fmt.money(earned)}</span></Row>
       <Row label={t("paidBefore")}><span className="block text-end tabular-nums">{fmt.money(before)}</span></Row>
+      {taken > 0 && <Row label={t("takenBefore")}><span className="block text-end tabular-nums" data-testid="voucher-taken">{fmt.money(taken)}</span></Row>}
       <Row label={left < 0 ? t("aheadAfter") : t("leftAfter")}><strong className="block text-end tabular-nums">{fmt.money(Math.abs(left))}</strong></Row>
     </dl>
   );

@@ -1,5 +1,6 @@
 "use client";
 import { MinusCircle } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { FormDialog, NumberInput, str, useActionRunner } from "@/components/forms/form-kit";
@@ -27,7 +28,7 @@ const TONE = { pending: "warning", approved: "success", rejected: "neutral", can
  * The repair's cost taken off the subcontractor who declined it (piece 4هـ-2, Saleh: a manual entry the owner
  * approves, never automatic). Its lines, and the button while someone can still be charged.
  */
-export function MaintenanceBackcharges({ r, rights, actions }: { r: MaintenanceItem; rights?: BackchargeRights; actions?: BackchargeActions }) {
+export function MaintenanceBackcharges({ r, rights, actions, subLinks, base = "" }: { r: MaintenanceItem; rights?: BackchargeRights; actions?: BackchargeActions; /** his name opens his page (purchases.view + costs.view), as the forward line */ subLinks?: boolean; base?: string }) {
   const t = useTranslations("maintenance");
   const [open, setOpen] = React.useState(false);
   const list = r.backcharges ?? [];
@@ -36,7 +37,8 @@ export function MaintenanceBackcharges({ r, rights, actions }: { r: MaintenanceI
   return (
     <div className="grid gap-2" data-testid="mr-backcharges">
       {list.map((b) => (
-        <BackchargeLine key={b.id} b={b} rights={rights} actions={actions} />
+        <BackchargeLine key={b.id} b={b} rights={rights} actions={actions}
+          subHref={subLinks ? (() => { const n = r.forwards?.find((f) => f.sub_id === b.sub_id)?.sub_number; return n ? `${base}/projects/subcontractors/${n}` : null; })() : null} />
       ))}
       {targets.length > 0 && (
         <>
@@ -50,7 +52,7 @@ export function MaintenanceBackcharges({ r, rights, actions }: { r: MaintenanceI
   );
 }
 
-function BackchargeLine({ b, rights, actions }: { b: MaintenanceBackcharge; rights?: BackchargeRights; actions?: BackchargeActions }) {
+function BackchargeLine({ b, rights, actions, subHref }: { b: MaintenanceBackcharge; rights?: BackchargeRights; actions?: BackchargeActions; subHref?: string | null }) {
   const t = useTranslations("maintenance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -64,6 +66,11 @@ function BackchargeLine({ b, rights, actions }: { b: MaintenanceBackcharge; righ
       <p className="flex flex-wrap items-center gap-2">
         <span className="min-w-0">{t("bcLine", v)}</span>
         <Badge tone={TONE[b.status]}>{t(`bc_${b.status}`)}</Badge>
+        {subHref && (
+          <Link href={subHref} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="mr-backcharge-sub">
+            {t("fwdOpenSub")}
+          </Link>
+        )}
       </p>
       {b.note && <p className="text-muted-foreground">{b.note}</p>}
       <p className="text-[12px] text-muted-foreground">

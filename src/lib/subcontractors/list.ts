@@ -29,6 +29,8 @@ export type SubListRow = {
   paid: number;
   /** earned − paid: > 0 still owed to him, < 0 paid ahead */
   balance: number;
+  /** below zero because of a repair cost taken off him, not money paid ahead: «لنا عنده» (piece 4هـ-2, case 5) */
+  owesUs: boolean;
   flag: SubListFlag;
   /** the AD- / MS- number to review */
   review: string | null;
@@ -74,7 +76,7 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     return {
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
-      earned: t.earned, paid: t.paid, balance: t.due, flag, review, pay, payToday: pay.next?.payday === today,
+      earned: t.earned, paid: t.paid, balance: t.due, owesUs: t.due < -0.005 && t.paid <= t.earned + 0.005, flag, review, pay, payToday: pay.next?.payday === today,
       // working on a project, or still owed money (his «paid» message goes to it too — Sara)
       noPhone: s.is_active && (own.some((g) => g.status === "active") || t.due > 0.005) && !waReachable(s.phone),
     };

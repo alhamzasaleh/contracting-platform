@@ -45,3 +45,17 @@ describe("Arabic counts", () => {
     expect(t("notify.sub_payday_late", { n: 12, amount: "10.00 ر.س.", late: "2.00 ر.س." })).toBe("صرف مقاولي الباطن اليوم: 12 مقاولاً، المجموع 10.00 ر.س. ومنها متأخر 2.00 ر.س.");
   });
 });
+
+describe("a due settled by a repair deduction (piece 4هـ-2, integration review)", () => {
+  const dues = [
+    { seq: 1, percent: 30, amount: 900, event: "signing" as const, stage: null, due_at: "2026-12-01T09:00:00Z" },
+    { seq: 2, percent: 70, amount: 2100, event: "stage" as const, stage: "التركيب", due_at: "2026-12-10T09:00:00Z" },
+  ];
+  it("paid by a voucher → «مدفوعة»; covered only with the deduction → said as such, never «مدفوعة»", () => {
+    const html = render(<SubDues dues={dues} paid={600} taken={480} payday={4} today="2026-12-16" />);
+    expect(html).toContain("سُوّيت بخصم تكلفة إصلاح");
+    expect(html).not.toContain("مدفوعة");
+    expect(render(<SubDues dues={dues} paid={900} taken={480} payday={4} today="2026-12-16" />)).toContain("مدفوعة");
+    expect(render(<SubDues dues={dues} paid={600} taken={480} own payday={4} today="2026-12-16" />)).toContain("انخصمت من مستحقك");
+  });
+});

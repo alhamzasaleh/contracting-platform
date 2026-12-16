@@ -150,7 +150,7 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
     brand,
     org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
     doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount), cancelled: raw.voucher.cancelled ? { on: raw.voucher.cancelled.on } : null,
-      earned_then: raw.voucher.earned_then == null ? null : n(raw.voucher.earned_then), paid_before: raw.voucher.paid_before == null ? null : n(raw.voucher.paid_before),
+      earned_then: raw.voucher.earned_then == null ? null : n(raw.voucher.earned_then), paid_before: raw.voucher.paid_before == null ? null : n(raw.voucher.paid_before), taken_then: n(raw.voucher.taken_then ?? 0),
       vat: n(raw.voucher.vat ?? 0), taxable: n(raw.voucher.taxable ?? 0), rate: raw.voucher.rate == null ? undefined : n(raw.voucher.rate), invoice_number: raw.voucher.invoice_number ?? null, invoice_date: (raw.voucher as { invoice_date?: string | null }).invoice_date ?? null, earned_vat: !!raw.voucher.earned_vat }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
   };
 }

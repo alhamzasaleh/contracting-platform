@@ -202,3 +202,59 @@ describe("who sees it", () => {
     expect((await svc<{ v: unknown }>("select public.subcontractor_portal_backcharges($1,$2) as v", [p.sub.number, token()]))[0].v).toBeNull();
   });
 });
+
+describe("bug-hunter's review", () => {
+  it("he declined, was asked again and did it himself: nothing can be taken off him (criterion 7)", async () => {
+    const p = await project();
+    await decline(p);
+    const again = (await as({ userId: owner }, (q) => q<{ id: string }>("select public.forward_maintenance($1,$2,$3,$4) as id", [p.request.id, p.sub.id, "تشققات في سقف المجلس", []]))).rows[0].id;
+    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',current_date + 1,null,$4)", [p.sub.number, p.link, again, []]);
+    await repaired(p);
+    await expectDenied(record(finance, p), /did not decline/);
+  });
+
+  it("approving re-checks his VAT registration: a number entered meanwhile waits for the tax document", async () => {
+    const p = await ready();
+    const id = await record(finance, p);
+    await as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p.sub.id]));
+    await expectDenied(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id])), /tax document/);
+    // refusing it stays possible
+    await as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, false)", [id]));
+  });
+
+  it("the bell can decide it (its id) and names the project next to the contract (integration review)", async () => {
+    const p = await ready();
+    await asAdmin(async (q) => { await q("select set_config('app.contract_title', 'on', true)"); await q("update public.contracts set title = 'مجلس الملقا' where id = $1", [p.contract.id]); });
+    const id = await record(finance, p);
+    const n = (await asAdmin((q) => q<{ params: Record<string, unknown> }>("select params from public.notifications where kind = 'sub_backcharge' and user_id = $1 and dedupe_key = $2", [owner, `sub_backcharge:${id}`]))).rows[0];
+    expect(n.params.approval_id).toBe(id);
+    const feed = (await as({ userId: owner }, (q) => q<{ kind: string; project: string | null }>("select kind, project from public.notification_feed($1, 50)", [org]))).rows;
+    expect(feed.find((r) => r.kind === "sub_backcharge")?.project).toBe("مجلس الملقا");
+  });
+  it("«paid him more than he earned» counts a deduction like a payment (integration review)", async () => {
+    // 3,000 done, 2,600 paid, 480 taken off; a sheet trims his work to 2,800 → 2,600 + 480 − 2,800 = 280 over
+    const p = await ready();
+    await record(owner, p);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,2520,'cash')", [org, p.agreement]));
+    const over = (await asAdmin((q) => q<{ v: string }>(
+      "select (select coalesce(sum(amount),0) from public.subcontractor_payments where agreement_id = $1) + (select coalesce(sum(amount),0) from public.subcontractor_backcharges where agreement_id = $1 and status = 'approved') - 2800 as v", [p.agreement]))).rows[0].v;
+    expect(Number(over)).toBe(200);
+    // the functions read the same rule
+    const src = (await asAdmin((q) => q<{ d: string }>("select string_agg(pg_get_functiondef(p.oid), '') as d from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname in ('measure_subcontractors', 'sub_dues_on_cancel')"))).rows[0].d;
+    expect(src.match(/subcontractor_backcharges/g)?.length).toBe(2);
+  });
+  it("his voucher prints what was taken off him by its day, so «left after» matches his statement (2,520 paid → 0)", async () => {
+    const p = await ready();
+    await record(owner, p);
+    const v = (await as({ userId: finance }, (q) => q<{ number: string; earned_then: string; paid_before: string; taken_then: string }>(
+      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,2520,'cash') returning number, earned_then::text, paid_before::text, taken_then::text", [org, p.agreement]))).rows[0];
+    expect(v).toMatchObject({ earned_then: "3000.00", paid_before: "0.00", taken_then: "480.00" });
+    // users never write it: refused (no column grant) or kept by the trigger
+    await as({ userId: owner }, (q) => q("update public.subcontractor_payments set taken_then = 0 where number = $1", [v.number])).catch((e: Error) => expect(e.message).toMatch(/permission denied/));
+    expect((await asAdmin((q) => q<{ t: string }>("select taken_then::text as t from public.subcontractor_payments where number = $1", [v.number]))).rows[0].t).toBe("480.00");
+    // his own copy carries it
+    const mine = (await svc<{ v: { voucher: { taken_then: number } } }>("select public.subcontractor_portal_voucher($1,$2,$3) as v", [p.sub.number, p.link, v.number]))[0].v;
+    expect(Number(mine.voucher.taken_then)).toBe(480);
+  });
+});
+
