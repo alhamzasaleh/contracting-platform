@@ -65,7 +65,7 @@ describe("what he owes us", () => {
 describe("his account with a receipt", () => {
   const ag = [{ id: "g1", contract: "C-2026-001", client: "خالد", scope: "دهانات", stages: false }];
   const work = [{ agreement_id: "g1", work_date: "2026-11-30", quantity_m2: 380, percent: null, amount: 5700, note: null }];
-  const pays = [{ agreement_id: "g1", number: "SP-2026-001", paid_on: "2026-11-01", amount: 6000 }];
+  const pays = [{ agreement_id: "g1", number: "SP-2026-001", paid_on: "2026-11-01", amount: 6000, method: "transfer" }];
   it("the statement: a minus in the paid column, balance back to 0", () => {
     const st = subStatement(ag, work, pays, [], [], [{ agreement_id: "g1", number: "SR-2026-001", on: "2026-12-10", amount: 300, status: "live" }]);
     const r = st.rows.find((x) => x.kind === "receipt")!;

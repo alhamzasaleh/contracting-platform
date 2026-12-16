@@ -116,11 +116,11 @@ describe("the subcontractors list", () => {
       // an agreement waiting for his signature (piece 5ب) comes before one with no agreement at all
       ["SC-2026-006", "none"],
       ["SC-2026-003", null],
-      // paid in full, then a repair deduction: he owes us 180.00 (Sara, 4هـ-2)
+      // paid in full, then a repair deduction of 180.00 (Sara, 4هـ-2); he gave back 100.00 (SR-2026-001, 5ج-1)
       ["SC-2026-010", null],
       ["SC-2026-008", "stopped"],
     ]);
-    expect(rows.find((r) => r.number === "SC-2026-010")).toMatchObject({ balance: -180, owesUs: true });
+    expect(rows.find((r) => r.number === "SC-2026-010")).toMatchObject({ balance: -80, owesUs: true });
     expect(rows.find((r) => r.number === "SC-2026-005")!.balance).toBe(-1000);
     // «يحتاج إجراء»: late money; Thursday's payment isn't an action on Tuesday (piece 4d)
     expect(subListFilter(rows, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001", "SC-2026-004", "SC-2026-009", "SC-2026-005"]);

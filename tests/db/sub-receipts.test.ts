@@ -64,7 +64,6 @@ async function exampleA() {
   await asAdmin((q) => q("update public.subcontractor_work set quantity_m2 = 380 where id = $1", [w]));
   return { c, s, a, w, p };
 }
-type A = Awaited<ReturnType<typeof exampleA>>;
 
 const receive = (user: string, a: string, amount: number, method = "transfer", day = TODAY, key: string | null = null) =>
   as({ userId: user }, async (q) => (await q<{ n: string }>(`select public.record_sub_receipt($1, ${day}, $2, $3, null, $4) as n`, [a, amount, method, key])).rows[0].n);
