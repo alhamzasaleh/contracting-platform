@@ -115,7 +115,7 @@ export function SubList({ data, base = "", actions, initialView = "all" }: { dat
                 <span className="ms-auto flex items-center gap-2 text-end">
                   <span className="grid">
                     {r.balance < -0.005 ? (
-                      <span className="font-latin text-[14px] font-bold whitespace-nowrap tabular-nums text-info">{t(r.owesUs ? "listOwesUs" : "listAhead", { amount: fmt.money(-r.balance) })}</span>
+                      <span className="font-latin text-[14px] font-bold whitespace-nowrap tabular-nums text-info">{[r.credit.ahead > 0.005 && t("listAhead", { amount: fmt.money(r.credit.ahead) }), r.credit.owesUs > 0.005 && t("listOwesUs", { amount: fmt.money(r.credit.owesUs) })].filter(Boolean).join(" · ")}</span>
                     ) : r.balance <= 0.005 ? (
                       <span className="text-[13px] text-muted-foreground" data-testid="sub-nothing">{t("listNothing")}</span>
                     ) : (

@@ -10,6 +10,7 @@ import { riyadhDay } from "@/lib/inbox";
 import { foldCity } from "@/lib/saudi-cities";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { subTotals } from "@/lib/subcontractors/statement";
+import { creditSplit } from "@/lib/subcontractors";
 
 /**
  * late = a payday passed with some of his work unpaid · due = he is owed on the next payday (piece 4d:
@@ -31,6 +32,8 @@ export type SubListRow = {
   balance: number;
   /** below zero because of a repair cost taken off him, not money paid ahead: «لنا عنده» (piece 4هـ-2, case 5) */
   owesUs: boolean;
+  /** below zero: paid beyond the work (an advance) and what deductions took past what he was owed (round 3) */
+  credit: { ahead: number; owesUs: number };
   flag: SubListFlag;
   /** the AD- / MS- number to review */
   review: string | null;
@@ -76,7 +79,7 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     return {
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
-      earned: t.earned, paid: t.paid, balance: t.due, owesUs: t.due < -0.005 && t.paid <= t.earned + 0.005, flag, review, pay, payToday: pay.next?.payday === today,
+      earned: t.earned, paid: t.paid, balance: t.due, owesUs: t.due < -0.005 && t.paid <= t.earned + 0.005, credit: creditSplit(t.earned, t.paid, t.taken), flag, review, pay, payToday: pay.next?.payday === today,
       // working on a project, or still owed money (his «paid» message goes to it too — Sara)
       noPhone: s.is_active && (own.some((g) => g.status === "active") || t.due > 0.005) && !waReachable(s.phone),
     };
@@ -97,9 +100,9 @@ export function subListTotals(rows: SubListRow[]) {
   return {
     owed: r2(rows.reduce((a, r) => a + Math.max(0, r.balance), 0)),
     /** what they hold of ours in advance (said apart: never netted against what another is owed) */
-    ahead: r2(rows.reduce((a, r) => a + (r.owesUs ? 0 : Math.max(0, -r.balance)), 0)),
+    ahead: r2(rows.reduce((a, r) => a + r.credit.ahead, 0)),
     /** below zero because of repair deductions: money they owe us back, never «paid ahead» (Sara, 4هـ-2) */
-    owesUs: r2(rows.reduce((a, r) => a + (r.owesUs ? Math.max(0, -r.balance) : 0), 0)),
+    owesUs: r2(rows.reduce((a, r) => a + r.credit.owesUs, 0)),
     earned: r2(rows.reduce((a, r) => a + r.earned, 0)),
     paid: r2(rows.reduce((a, r) => a + r.paid, 0)),
   };

@@ -114,6 +114,15 @@ export function splitUnder(
 export const valueUnder = (g: Parameters<typeof splitUnder>[0], inclusive: boolean, today?: string) => splitUnder(g, inclusive, today).total;
 
 /** Earned so far vs paid (no retention): what's due now, what's left on the agreement, and warnings. */
+/**
+ * Below zero, what the balance is made of: `ahead` = paid beyond the work done (an advance), `owesUs` = what the
+ * approved repair deductions took past what he was owed (Munira / Sara, round 3: a balance of −200 can be 100 of each).
+ */
+export function creditSplit(earned: number, paid: number, taken: number) {
+  const ahead = r2(Math.max(0, paid - earned));
+  return { ahead, owesUs: r2(Math.max(0, paid + taken - earned - ahead)) };
+}
+
 export function subSummary(g: Agreement & { work?: WorkLine[] }, earned: number, paid: number, taken = 0) {
   const total = agreementTotal(g, g.work ?? []);
   return {
@@ -124,7 +133,10 @@ export function subSummary(g: Agreement & { work?: WorkLine[] }, earned: number,
     taken: r2(taken),
     due: r2(Math.max(0, earned - paid - taken)),
     remaining: r2(total - paid - taken),
-    overpaid: paid + taken > earned + 0.005, // paid ahead of the work done (warn, don't block)
+    // paid ahead of the work done (warn, don't block) — a repair deduction is never an advance: it is what he owes us
+    // back (Sara, round 3: paid 1,200 for 1,200 of work, then 180 taken off, read «advance 180» with a red warning)
+    overpaid: paid > earned + 0.005,
+    ...creditSplit(earned, paid, taken),
     overEarned: earned > total + 0.005, // more work recorded than agreed (variation?)
     // the share of the job done (m² or %), not of the money: his VAT starts part way (Sara, Dec 2026)
     progress: share(g) ?? (total > 0 ? Math.min(100, Math.round((earned / total) * 100)) : 0),

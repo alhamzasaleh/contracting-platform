@@ -19,6 +19,10 @@ describe("subcontractors", () => {
     expect(subSummary(m2, 1800, 1500)).toMatchObject({ due: 300, remaining: 4500, overpaid: false, progress: 30 });
     expect(subSummary(m2, 1800, 2000)).toMatchObject({ due: 0, overpaid: true });
     expect(subSummary(m2, 6300, 0).overEarned).toBe(true);
+    // a deduction past what he was owed is never an advance nor a red warning (Sara, round 3): paid 1,200 for 1,200, 180 taken
+    expect(subSummary(m2, 1200, 1200, 180)).toMatchObject({ overpaid: false, ahead: 0, owesUs: 180 });
+    // mixed: 100 paid ahead + 100 of deductions
+    expect(subSummary(m2, 300, 400, 100)).toMatchObject({ overpaid: true, ahead: 100, owesUs: 100 });
   });
 
   it("petty cash balance", () => {

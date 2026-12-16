@@ -585,14 +585,17 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     )}
                     {/* his agreement priced before the VAT question existed: answered here, with the figures (Sara) */}
                     {g.vat_review && g.status === "active" && <VatQuestion g={g} canAnswer={data.canManage && !!actions?.answerVat} answer={actions?.answerVat} />}
-                    <div className={cn("grid grid-cols-2 gap-3 text-[13px]", sum.taken > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
+                    <div className={cn("grid grid-cols-2 gap-3 text-[13px]", sum.taken > 0 ? (sum.ahead > 0.005 && sum.owesUs > 0.005 ? "sm:grid-cols-6" : "sm:grid-cols-5") : "sm:grid-cols-4")}>
                       <Stat label={t("agreed")} value={fmt.money(sum.total)} note={g.vat?.since && g.vat.since <= today0 && !g.vat_review ? t("vatIncludedDue") : undefined} />
                       <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
                       <Stat label={t("paid")} value={fmt.money(sum.paid)} />
                       {sum.taken > 0 && <Stat label={t("bcTaken")} value={fmt.money(sum.taken)} />}
                       {/* paid beyond the work: said as an advance, never «owed 0» (Abdulaziz's match, Dec 2026) */}
-                      {sum.overpaid ? (
-                        <Stat label={t("paidAhead")} value={fmt.money(sum.paid + sum.taken - sum.earned)} strong />
+                      {sum.ahead > 0.005 || sum.owesUs > 0.005 ? (
+                        <>
+                          {sum.ahead > 0.005 && <Stat label={t("paidAhead")} value={fmt.money(sum.ahead)} strong />}
+                          {sum.owesUs > 0.005 && <Stat label={t("headOwesUs")} value={fmt.money(sum.owesUs)} strong />}
+                        </>
                       ) : (
                         <Stat label={t("due")} value={fmt.money(sum.due)} strong />
                       )}
@@ -1428,7 +1431,9 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
       open
       onOpenChange={(v) => !v && onClose()}
       title={t("addPayment")}
-      description={<>{who}<br />{sum.overpaid ? t("listAhead", { amount: fmt.money(sum.paid + sum.taken - sum.earned) }) : t("dueNow", { amount: fmt.money(sum.due) })}</>}
+      description={<>{who}<br />{sum.ahead > 0.005 || sum.owesUs > 0.005
+          ? [sum.ahead > 0.005 && t("listAhead", { amount: fmt.money(sum.ahead) }), sum.owesUs > 0.005 && t("listOwesUs", { amount: fmt.money(sum.owesUs) })].filter(Boolean).join(" · ")
+          : t("dueNow", { amount: fmt.money(sum.due) })}</>}
       pending={pending}
       submitDisabled={!date || future || !(num(amount) > 0) || invoiceVatOver || invoiceVatEmpty || (!!invoiceNumber && !invoiceDate) || invoiceDateFuture}
       onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}

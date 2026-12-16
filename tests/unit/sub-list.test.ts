@@ -22,7 +22,7 @@ describe("the subcontractors list", () => {
 
   it("the header sums only what we owe (an advance to one never lowers what another is owed)", () => {
     expect(subListTotals(rows)).toEqual({ owed: 6900, ahead: 0, owesUs: 0, earned: 11475, paid: 4575 });
-    const ahead = rows.map((r) => (r.number === "SC-2026-003" ? { ...r, paid: r.paid + 2220, balance: -2220 } : r));
+    const ahead = rows.map((r) => (r.number === "SC-2026-003" ? { ...r, paid: r.paid + 2220, balance: -2220, credit: { ahead: 2220, owesUs: 0 } } : r));
     expect(subListTotals(ahead).owed).toBe(6900);
     // what he holds of ours is said apart, never netted (Sara: the header has to add up)
     expect(subListTotals(ahead).ahead).toBe(2220);
@@ -156,6 +156,12 @@ describe("the subcontractors list", () => {
       const bc = { backcharges: [{ id: "b", amount: 180, status: "approved" as const, maintenance: "MR-2026-014", on: "2026-12-14", cancelled_on: null }] };
       const rows = [one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 300]], bc as never)]), one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 480]])])];
       expect(subListTotals(rows)).toMatchObject({ ahead: 180, owesUs: 180 });
+    });
+    it("a balance of −200 made of 100 paid ahead and 100 of deductions is said as both (Munira / Sara, round 3)", () => {
+      const bc = { backcharges: [{ id: "b", amount: 100, status: "approved" as const, maintenance: "MR-2026-014", on: "2026-12-14", cancelled_on: null }] };
+      const r = one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 400]], bc as never)]);
+      expect(r).toMatchObject({ balance: -200, credit: { ahead: 100, owesUs: 100 } });
+      expect(subListTotals([r])).toMatchObject({ ahead: 100, owesUs: 100 });
     });
     it("paid ahead overall is never late, nor under «يحتاج إجراء»", () => {
       const r = one([ag("a", "weekly", [["2026-11-01", 1000]], [["2026-11-02", 6000]]), ag("b", "weekly", [["2026-11-20", 1000]], [])]);
