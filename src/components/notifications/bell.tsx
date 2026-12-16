@@ -175,6 +175,10 @@ export function useNotificationText() {
       }
       case "sub_backcharge":
         return t("sub_backcharge", { number: doc(s("number")), contract: p.contract ? withProject(s("contract")) : "", name: s("name"), amount: fmt.money(Number(p.amount ?? 0)) });
+      case "sub_payment_not_received": {
+        const v = { name: s("name"), number: doc(s("number")), voucher: doc(s("voucher")), amount: fmt.money(Number(p.amount ?? 0)) };
+        return p.received ? t("sub_payment_received_after", v) : t("sub_payment_not_received", { ...v, note: p.note ? `: ${s("note")}` : "" });
+      }
       case "sub_link_expiring":
         // a day that can't be read never breaks the bell: the line without it
         return t("sub_link_expiring", { name: s("name"), date: /^\d{4}-\d{2}-\d{2}$/.test(s("day")) ? fmt.payDay(s("day")) : "" });

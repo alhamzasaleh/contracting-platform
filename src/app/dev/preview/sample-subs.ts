@@ -39,9 +39,11 @@ export const SAMPLE_SUBS: SubcontractorsData = {
         { id: "w1", work_date: "2026-11-21", quantity_m2: 120, percent: null, amount: 1800, note: null, auto: false },
         { id: "w2", work_date: "2026-11-22", quantity_m2: 160, percent: null, amount: 2400, note: "الصالة والممر، تقفيل الألواح", auto: false },
       ],
-      payments: [{ id: "p1", number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", proof: true }],
-      // the same transfer entered twice by mistake: the owner cancelled the second (counted nowhere)
-      voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23" }],
+      // he confirmed it from his page (piece 5أ)
+      payments: [{ id: "p1", number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", proof: true,
+        ack: { status: "received", received_at: "2026-11-22T18:14:00Z", reported_at: null, note: null, user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" } }],
+      // the same transfer entered twice by mistake: the owner cancelled the second (counted nowhere); he had confirmed it too
+      voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23", received_at: "2026-11-22T18:20:00Z" }],
     },
     { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001",
       // registered in December, after this work: his work before it carries no VAT; the price's basis waits for the owner
@@ -51,7 +53,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       // his payment of 2,775 including his VAT: 2,413.04 + 361.96
       work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
-      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "F-4471", invoice_vat: 361.96, invoice_review: true, invoice_vat_now: 320.87 }],
+      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "F-4471", invoice_vat: 361.96, invoice_review: true, invoice_vat_now: 320.87, created_at: "2026-12-17T09:00:00+03:00" }],
       dues: STAGE_DUES },
   ],
 };
@@ -90,7 +92,9 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       vat: { rate: 15, inclusive: false, since: "2026-12-11" },
       work: [{ id: "w6", work_date: "2026-12-10", quantity_m2: 200, percent: null, amount: 2000, note: null, auto: false }],
       // 2,000 of work before his registration + 1,000 paid ahead after it: 130.43 VAT, his invoice not in yet
-      payments: [{ id: "p3", number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null, vat: 130.43, invoice_number: null }] },
+      // he says this cash didn't reach him in full (piece 5أ)
+      payments: [{ id: "p3", number: "SP-2026-004", paid_on: "2026-12-12", amount: 3000, method: "cash", reference: null, vat: 130.43, invoice_number: null,
+        ack: { status: "reported", received_at: null, reported_at: "2026-12-13T07:40:00Z", note: "المبلغ ناقص 500", user_agent: "Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36" } }] },
     { id: "g7", subcontractor_id: "s7", contract_id: "k3", scope: "إنتركم وبوابة", basis: "lump", rate: 4000, quantity_m2: null, schedule: "stages", status: "active", auto_progress: false,
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       // the advance fell due on Sunday 13 Dec: paid on Thursday 17 (piece 4d)
@@ -430,4 +434,18 @@ export const SAMPLE_SUB_STATEMENT_BACKCHARGE: SubStatementDoc = {
   ),
   agreements: [{ contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: PAINT_G9.scope, agreed: 4500, earned: 4500, paid: 3500, taken: 300 }],
   today: "2026-12-16",
+};
+
+/** his page with his answers on his vouchers (piece 5أ): one confirmed, one reported short, the newest waiting */
+const RECEIPT_PAYS = [
+  { number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", proof: true, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false,
+    ack: { status: "received" as const, received_at: "2026-11-22T18:14:00Z", reported_at: null, note: null } },
+  { number: "SP-2026-010", paid_on: "2026-12-14", amount: 1200, method: "cash", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false,
+    ack: { status: "reported" as const, received_at: null, reported_at: "2026-12-14T15:05:00Z", note: "المبلغ ناقص 200" } },
+  { number: "SP-2026-011", paid_on: "2026-12-16", amount: 1000, method: "transfer", proof: true, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false, ack: null },
+];
+export const SAMPLE_SUB_PAGE_RECEIPTS: SubPortalData = {
+  ...SAMPLE_SUB_PAGE,
+  agreements: [{ ...SAMPLE_SUB_PAGE.agreements[0], payments: RECEIPT_PAYS, voids: [] }],
+  statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), RECEIPT_PAYS.map((x) => ({ ...x, agreement_id: "g1", received_at: x.ack?.status === "received" ? x.ack.received_at : null })), []),
 };

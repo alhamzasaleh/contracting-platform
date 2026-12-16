@@ -916,7 +916,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring" | "sub_payment_not_received";
 export type WaThreadRow = {
   id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
   last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
@@ -1125,6 +1125,8 @@ export type Database = {
       service_subcontractors: Table<{ id: string; organization_id: string; service_id: string; subcontractor_id: string; created_at: string; created_by: string | null }, { organization_id: string; service_id: string; subcontractor_id: string }>;
       subcontractor_payments: Table<SubPaymentRow>;
       subcontractor_payments_void: Table<SubPaymentVoidRow>;
+      /** his answer on a voucher from his page (piece 5أ); the IP is never selectable by users */
+      subcontractor_payment_acks: Table<{ payment_id: string; organization_id: string; agreement_id: string; contract_id: string | null; subcontractor_id: string; status: "received" | "reported"; received_at: string | null; reported_at: string | null; note: string | null; user_agent: string | null; created_at: string }>;
       subcontractor_backcharges: Table<{ id: string; organization_id: string; subcontractor_id: string; agreement_id: string; contract_id: string; maintenance_id: string; forward_id: string; amount: number; note: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; decided_at: string | null; decided_by: string | null; auto: boolean; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
       petty_cash_accounts: Table<PettyAccountRow>;
@@ -1271,6 +1273,8 @@ export type Database = {
       decide_sub_backcharge: { Args: { p_id: string; p_approve: boolean }; Returns: undefined };
       cancel_sub_backcharge: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       subcontractor_portal_backcharges: { Args: { p_number: string; p_token: string }; Returns: Json };
+      subcontractor_portal_payment_ack: { Args: { p_number: string; p_token: string; p_voucher: string; p_action: string; p_note: string | null; p_ip: string | null; p_user_agent: string | null }; Returns: Json };
+      subcontractor_portal_payment_acks: { Args: { p_number: string; p_token: string }; Returns: Json };
       forward_maintenance: { Args: { p_request: string; p_sub: string; p_body: string; p_photos: string[] }; Returns: string };
       withdraw_maintenance_forward: { Args: { p_forward: string; p_reason: string }; Returns: undefined };
       maintenance_forward_list: {

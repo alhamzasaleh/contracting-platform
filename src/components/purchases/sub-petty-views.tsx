@@ -8,6 +8,8 @@ import { waPhone } from "@/lib/whatsapp-link";
 import { SubPhoneNotes, useSubPhone, type FindSubPhone } from "@/components/subcontractors/sub-phone-field";
 import { subListRows } from "@/lib/subcontractors/list";
 import { subLinkAtMax, subLinkExpiry, subLinkState } from "@/lib/subcontractors/link";
+import { receiptState, type ReceiptAck } from "@/lib/subcontractors/receipt";
+import { deviceLabel } from "@/lib/device-label";
 import { AlertTriangle, Banknote, CalendarClock, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
@@ -693,6 +695,10 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   </span>
                                 )}
 
+                                {e.type === "pay" && <ReceiptLine ack={e.ack} createdAt={e.created_at} />}
+                                {e.type === "void" && e.received_at && (
+                                  <span className="block text-muted-foreground" data-testid="void-was-received">{t("receiptWasDone", { date: fmt.dateTime(e.received_at) })}</span>
+                                )}
                                 {e.type === "pay" && e.closedQuarter && (data.canPay || data.canCancel) && (
                                   <span className="block text-[13px] text-muted-foreground" data-testid="pay-closed-quarter">
                                     {t("payClosedQuarter", { quarter: quarterName(e.closedQuarter) })}
@@ -798,7 +804,7 @@ function useVatQuarterName() {
   return (period: string) => tf("vatQuarter", { q: Math.floor((Number(period.slice(5, 7)) - 1) / 3) + 1, y: period.slice(0, 4) });
 }
 
-function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
+function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null; ack?: ReceiptAck | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
   const t = useTranslations("subs");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -847,6 +853,12 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: strin
       >
         <div className="grid gap-3 text-[14px]" data-testid="cancel-voucher-confirm">
           <p>{t("cancelVoucherWhat", { date: fmt.date(entry.paid_on), amount: fmt.money(entry.amount) })}</p>
+          {/* he confirmed it from his page: warn, never block (piece 5أ — a confirmation by mistake mustn't lock the owner) */}
+          {entry.ack?.status === "received" && entry.ack.received_at && (
+            <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px] font-semibold" data-testid="cancel-voucher-received">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("cancelReceived", { date: fmt.dateTime(entry.ack.received_at) })}
+            </p>
+          )}
           <p>{t("cancelVoucherAfter", { paid: fmt.money(paid), left: fmt.money(Math.max(0, left)) })}</p>
           {left < -0.005 && (
             <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]">
@@ -1764,4 +1776,31 @@ function BackchargeLine({ b, base, decider = false }: { b: NonNullable<SubAgreem
           </span>
         </li>
   );
+}
+
+/** His answer on a voucher from his page (piece 5أ): confirmed (quiet), reported (warning, his note), or still waiting (new vouchers only). */
+function ReceiptLine({ ack, createdAt }: { ack?: ReceiptAck | null; createdAt?: string }) {
+  const t = useTranslations("subs");
+  const { fmt } = useFormatter();
+  const state = receiptState(createdAt, ack);
+  if (state === "received") {
+    const device = deviceLabel(ack!.user_agent);
+    return (
+      <span className="block text-muted-foreground" data-testid="pay-receipt-received" title={ack!.user_agent ?? undefined}>
+        {t("receiptDone", { date: fmt.dateTime(ack!.received_at!) })}
+        {device && ` · ${device}`}
+        {ack!.reported_at && <span className="block">{t("receiptAfterReport", { date: fmt.dateTime(ack!.reported_at) })}</span>}
+      </span>
+    );
+  }
+  if (state === "reported") {
+    return (
+      <span className="block font-semibold text-warning" data-testid="pay-receipt-reported">
+        {t("receiptReported", { date: fmt.dateTime(ack!.reported_at!) })}
+        {ack!.note && <span className="block font-normal text-muted-foreground" dir="auto">{ack!.note}</span>}
+      </span>
+    );
+  }
+  if (state === "awaiting") return <span className="block text-muted-foreground" data-testid="pay-receipt-awaiting">{t("receiptAwaiting")}</span>;
+  return null;
 }

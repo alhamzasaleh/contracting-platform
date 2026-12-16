@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
@@ -8,7 +9,8 @@ import { runBackground } from "@/lib/background";
 import { answerError } from "@/lib/maintenance-forward";
 import { TOKEN_RE } from "@/lib/portal-token";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { SUB_NUMBER_RE } from "@/lib/subcontractors/statement";
+import { SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
+import { receiptError } from "@/lib/subcontractors/receipt";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -101,4 +103,42 @@ export async function finishSubMaintenance(fd: FormData): Promise<ActionResult> 
   }
   after(runBackground);
   return { ok: true };
+}
+
+const receiptSchema = z
+  .object({
+    number: z.string().regex(SUB_NUMBER_RE),
+    token: z.string().regex(TOKEN_RE),
+    voucher: z.string().regex(SUB_VOUCHER_RE),
+    action: z.enum(["received", "reported"]),
+    note: z.string().trim().max(300).nullable().optional(),
+  })
+  .strict();
+
+export type SubReceipt = { status: "received" | "reported"; received_at: string | null; reported_at: string | null; note: string | null };
+
+/**
+ * He says a voucher reached him («استلمتها», final) or not yet («ما وصلتني بعد», once, optional note) — piece 5أ.
+ * Nothing about his money moves. Rate limited per IP; the database checks his link and that the voucher is his.
+ */
+export async function answerSubPayment(input: unknown): Promise<ActionResult<SubReceipt>> {
+  const parsed = receiptSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const note = v.action === "reported" ? (v.note?.trim() || null) : null;
+  if (note && note.length < 3) return { ok: false, error: "subReceiptNote" };
+  const ip = await clientIp();
+  const rl = await rateLimit(`sub:receipt:${ip}`, 20, 600);
+  if (rl !== "ok") return { ok: false, error: "rateLimited" };
+  const agent = (await headers()).get("user-agent")?.slice(0, 500) ?? null;
+  const { data, error } = await createAdminClient().rpc("subcontractor_portal_payment_ack", {
+    p_number: v.number, p_token: v.token, p_voucher: v.voucher, p_action: v.action, p_note: note, p_ip: ip === "unknown" ? null : ip.slice(0, 64), p_user_agent: agent,
+  });
+  if (error) {
+    console.error("[sub-portal] payment answer failed", { code: error.code }); // never the message
+    return { ok: false, error: receiptError(error.message) };
+  }
+  if (!data) return { ok: false, error: "linkInvalid" };
+  after(runBackground);
+  return { ok: true, data: data as unknown as SubReceipt };
 }

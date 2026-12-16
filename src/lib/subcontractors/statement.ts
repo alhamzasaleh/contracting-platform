@@ -13,7 +13,7 @@ export type StatementDue = { seq: number; event: "signing" | "stage"; stage: str
 /** vat = the VAT within the line / voucher as the database stored it (piece 2d); estimated = his invoice not in yet */
 export type StatementWork = { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; vat?: number; note: string | null; due?: StatementDue | null };
 /** at = when the voucher was entered (a deduction decided the same day before it is counted by it — its taken_then) */
-export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string; vat?: number; estimated?: boolean; invoice_number?: string | null; at?: string | null };
+export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string; vat?: number; estimated?: boolean; invoice_number?: string | null; at?: string | null; /** he confirmed it from his page (piece 5أ) */ received_at?: string | null };
 /** a voucher the owner cancelled: listed under its number, counted nowhere (no amount, balance unchanged) */
 export type StatementVoid = { agreement_id: string; number: string; paid_on: string; cancelled_at: string };
 /**
@@ -56,6 +56,8 @@ export type StatementRow = {
   estimated: boolean;
   /** his tax invoice on a voucher (matching the statement with his invoices — Sara, 2d) */
   invoice: string | null;
+  /** he confirmed the voucher from his page (piece 5أ): «استُلم …» under it; nothing for a report or no answer */
+  received?: string | null;
 };
 
 type Ordered = { date: string; order: number; at?: string | null; key?: string };
@@ -115,6 +117,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
       about: i.kind === "backcharge" || i.kind === "backcharge_void" ? i.b.about ?? null : null,
       earned: e, paid: p, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
+      received: i.kind === "payment" ? i.p.received_at ?? null : null,
     };
   });
   return { rows, totals: { earned, paid, taken, balance, earnedVat, paidVat, estimatedVat } };

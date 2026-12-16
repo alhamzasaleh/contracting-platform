@@ -9,7 +9,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due", "subcontractor_payday", "maintenance_sub_reply", "sub_backcharge", "sub_link_expiring",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due", "subcontractor_payday", "maintenance_sub_reply", "sub_backcharge", "sub_link_expiring", "sub_payment_not_received",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -75,6 +75,10 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
     }
     case "sub_backcharge":
       return `خصم ${money(p.amount)} من مستحق مقاول الباطن ${s("name")}: إصلاح طلب الصيانة ${s("number")}${p.contract ? ` على ${s("contract")}` : ""} بعد اعتذاره، ينتظر موافقتك`;
+    case "sub_payment_not_received":
+      return p.received
+        ? `مقاول الباطن ${s("name")} (${String(p.number ?? "")}) أكّد استلام السند ${s("voucher")} (${money(p.amount)}) بعد ما بلّغ إنه ما وصله`
+        : `مقاول الباطن ${s("name")} (${String(p.number ?? "")}) يقول السند ${s("voucher")} (${money(p.amount)}) ما وصله${p.note ? `: ${s("note")}` : ""}`;
     case "sub_link_expiring":
       return `رابط صفحة مقاول الباطن ${s("name")} ينتهي ${payDay(p.day)}، مدّده إذا يحتاجه`;
     case "subcontractor_payday":

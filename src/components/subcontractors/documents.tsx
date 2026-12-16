@@ -135,6 +135,8 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
           )}
         </div>
       </footer>
+      {/* he confirmed it from his page (piece 5أ); his signature line stays */}
+      {!v.cancelled && v.received_at && <p className="text-[12px] text-doc-muted" data-testid="voucher-received">{t("receivedOnline", { date: fmt.dateTime(v.received_at) })}</p>}
       </div>
     </article>
     </Paper>
@@ -280,6 +282,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                       {r.invoice ? t("statementInvoice", { n: ltr(r.invoice) }) : t("statementAwaiting")}
                     </span>
                   )}
+                  {r.kind === "payment" && r.received && <span className="block text-doc-muted" data-testid="statement-received">{t("statementReceived", { date: fmt.dayMonth(r.received) })}</span>}
                 </td>
                 <td className={`${cell} text-end font-latin`}>
                   {r.earned ? fmt.money(r.earned) : ""}

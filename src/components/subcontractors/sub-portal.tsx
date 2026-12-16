@@ -1,6 +1,8 @@
 "use client";
 import { takenOf } from "@/lib/subcontractors/statement";
 import { SubMaintenanceSection, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
+import { SubReceipt, type SubReceiptAction } from "@/components/subcontractors/sub-receipt";
+import { newestUnanswered } from "@/lib/subcontractors/receipt";
 import { m2Digits } from "@/lib/subcontractors/portal";
 import { Rights } from "@/components/rights";
 import { Check, Copy, Download } from "lucide-react";
@@ -20,7 +22,7 @@ import type { SubPortalData } from "@/lib/sub-portal";
 import { cn, iso, ltr } from "@/lib/utils";
 
 /** The subcontractor's own page: his projects, the work recorded for him, his payments and his balance. */
-export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions }) {
+export function SubPortalView({ data, logoUrl, token, maintenanceActions, receiptAction }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions; receiptAction?: SubReceiptAction }) {
   const t = useTranslations("subPage");
   const ts = useTranslations("subs");
   const tm = useTranslations("subMaint");
@@ -30,6 +32,8 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
   const base = `/s/${encodeURIComponent(data.subcontractor.number)}/${token}`;
   const org = { ...data.org, cr_number: null, vat_number: null, city: null, address: null, signatory_name: null, signatory_title: null, logo_path: null };
   const tot = data.statement.totals;
+  // one clay «استلمتها» on the page: the newest voucher he hasn't confirmed (piece 5أ)
+  const firstToConfirm = newestUnanswered(data.agreements.flatMap((g) => g.payments));
   // his VAT on each line (piece 2d-2): as the database fixed it, never our recount
   const workVat = (w: { work_date: string; vat: number }) => {
     const v = portalWorkVat(w, data.subcontractor, data.today);
@@ -173,6 +177,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                                       </a>
                                     </>
                                   )}
+                                  <SubReceipt number={data.subcontractor.number} token={token} voucher={e.p.number} amount={e.p.amount} ack={e.p.ack} primary={firstToConfirm === e.p.number} action={receiptAction} />
                                 </>
                               )}
                             </span>

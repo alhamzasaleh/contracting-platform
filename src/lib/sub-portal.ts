@@ -1,5 +1,6 @@
 import "server-only";
 import type { SubWarrantyRow } from "@/lib/subcontractors/link";
+import type { ReceiptAck } from "@/lib/subcontractors/receipt";
 import { projectLabel } from "@/lib/project-label";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { Brand } from "@/lib/supabase/database.types";
@@ -31,7 +32,7 @@ export type SubPortalAgreement = {
   work: { work_date: string; recorded?: string | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */
-  payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; /** when entered (same-day order with deductions) */ at?: string | null }[];
+  payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; /** his answer from this page (piece 5أ) */ ack?: ReceiptAck | null; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; /** when entered (same-day order with deductions) */ at?: string | null }[];
   /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
   voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
   /** repair costs taken off his balance (piece 4هـ-2): approved ones count, cancelled ones are said; no request number */
@@ -68,11 +69,12 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   if (rl === "limited") return { data: null, logoUrl: null, limited: true };
   if (rl !== "ok") return { data: null, logoUrl: null, limited: false, unavailable: true };
   const admin = createAdminClient();
-  const [{ data, error }, voidsRes, maintRes, bcRes] = await Promise.all([
+  const [{ data, error }, voidsRes, maintRes, bcRes, acksRes] = await Promise.all([
     admin.rpc("subcontractor_portal_view", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_voids", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_maintenance", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_backcharges", { p_number: number, p_token: token }),
+    admin.rpc("subcontractor_portal_payment_acks", { p_number: number, p_token: token }),
   ]);
   if (error) {
     console.error("[sub-portal] view failed", { code: error.code }); // never the message (it may hold the token)
@@ -80,6 +82,9 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   }
   if (voidsRes.error) console.error("[sub-portal] voids failed", { code: voidsRes.error.code });
   if (maintRes.error) console.error("[sub-portal] maintenance failed", { code: maintRes.error.code });
+  // his answers on his vouchers: a failed read shows the buttons again (the database answers a repeat with the first)
+  if (acksRes.error) console.error("[sub-portal] receipts failed", { code: acksRes.error.code });
+  const acks = new Map((Array.isArray(acksRes.data) ? (acksRes.data as unknown as (ReceiptAck & { voucher: string })[]) : []).map(({ voucher, ...a }) => [voucher, a]));
   // a deduction lowers what he is owed: a failed read must not show him more than his balance
   if (bcRes.error) {
     console.error("[sub-portal] backcharges failed", { code: bcRes.error.code });
@@ -108,7 +113,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       price_includes_vat: g.price_includes_vat === true, vat_review: g.vat_review === true,
       // VAT as he may see it (portalVatShown): none the owner hasn't settled on a lump sum still in question
       work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: portalVatShown({ vat_review: g.vat_review === true }, { kind: "work", vat: n(w.vat) }).vat, quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-      payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null,
+      payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, ack: acks.get(p.number) ?? null, taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null,
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
@@ -122,7 +127,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       const seq = g.dues.length ? dueOfWork(g.dues, g.work) : [];
       return g.work.map((w, i) => ({ ...w, note: null, agreement_id: g.id, due: g.dues.find((d) => d.seq === seq[i]) ?? null }));
     }),
-    agreements.flatMap((g) => g.payments.map((p) => ({ ...p, agreement_id: g.id }))),
+    agreements.flatMap((g) => g.payments.map((p) => ({ ...p, agreement_id: g.id, received_at: p.ack?.status === "received" ? p.ack.received_at : null }))),
     agreements.flatMap((g) => (g.voids ?? []).map((v) => ({ ...v, agreement_id: g.id }))),
     agreements.flatMap((g) => g.backcharges.map((b) => ({ ...b, agreement_id: g.id }))),
   );
@@ -138,7 +143,12 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
   if (!SUB_NUMBER_RE.test(number) || !TOKEN_RE.test(token) || !SUB_VOUCHER_RE.test(voucher)) return { doc: null, org: null, brand: null };
   if ((await rateLimit(`sub:view:${await clientIp()}`, 30, 60)) !== "ok") return { doc: null, org: null, brand: null };
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("subcontractor_portal_voucher", { p_number: number, p_token: token, p_voucher: voucher });
+  const [{ data, error }, acksRes] = await Promise.all([
+    admin.rpc("subcontractor_portal_voucher", { p_number: number, p_token: token, p_voucher: voucher }),
+    admin.rpc("subcontractor_portal_payment_acks", { p_number: number, p_token: token }),
+  ]);
+  if (acksRes.error) console.error("[sub-portal] receipts failed", { code: acksRes.error.code });
+  const received = (Array.isArray(acksRes.data) ? (acksRes.data as unknown as { voucher: string; received_at: string | null }[]) : []).find((a) => a.voucher === voucher)?.received_at ?? null;
   if (error) {
     console.error("[sub-portal] voucher failed", { code: error.code });
     return { doc: null, org: null, brand: null };
@@ -151,7 +161,8 @@ export async function loadSubPortalVoucher(number: string, token: string, vouche
     org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
     doc: { voucher: { ...raw.voucher, amount: n(raw.voucher.amount), cancelled: raw.voucher.cancelled ? { on: raw.voucher.cancelled.on } : null,
       earned_then: raw.voucher.earned_then == null ? null : n(raw.voucher.earned_then), paid_before: raw.voucher.paid_before == null ? null : n(raw.voucher.paid_before), taken_then: n(raw.voucher.taken_then ?? 0),
-      vat: n(raw.voucher.vat ?? 0), taxable: n(raw.voucher.taxable ?? 0), rate: raw.voucher.rate == null ? undefined : n(raw.voucher.rate), invoice_number: raw.voucher.invoice_number ?? null, invoice_date: (raw.voucher as { invoice_date?: string | null }).invoice_date ?? null, earned_vat: !!raw.voucher.earned_vat }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
+      vat: n(raw.voucher.vat ?? 0), taxable: n(raw.voucher.taxable ?? 0), rate: raw.voucher.rate == null ? undefined : n(raw.voucher.rate), invoice_number: raw.voucher.invoice_number ?? null, invoice_date: (raw.voucher as { invoice_date?: string | null }).invoice_date ?? null, earned_vat: !!raw.voucher.earned_vat,
+      received_at: raw.voucher.cancelled ? null : received }, sub: (raw as unknown as { subcontractor: SubVoucherDoc["sub"] }).subcontractor, agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, (raw.agreement as { title?: string | null }).title) } },
   };
 }
 
