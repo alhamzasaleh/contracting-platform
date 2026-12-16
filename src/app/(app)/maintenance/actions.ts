@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { can, getSession } from "@/lib/auth/session";
 import { runBackground } from "@/lib/background";
+import { forwardError } from "@/lib/maintenance-forward";
 import { NUMBER_RE } from "@/lib/portal";
 import { createClient } from "@/lib/supabase/server";
 
@@ -59,6 +60,49 @@ export async function createMaintenance(input: unknown): Promise<ActionResult> {
   if (error) {
     console.error("[maintenance] create failed", { code: error.code });
     return { ok: false, error: "error" };
+  }
+  revalidatePath("/maintenance");
+  return { ok: true };
+}
+
+const forwardSchema = z
+  .object({
+    request: z.uuid(),
+    sub: z.uuid(),
+    body: z.string().trim().min(5).max(1000),
+    photos: z.array(z.string().min(1).max(300)).max(6),
+  })
+  .strict();
+
+/** Forward a warranty request to the subcontractor who did the works (projects.manage; the database checks the rest). */
+export async function forwardMaintenance(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "projects.manage")) return { ok: false, error: "noAccess" };
+  const parsed = forwardSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("forward_maintenance", { p_request: v.request, p_sub: v.sub, p_body: v.body, p_photos: v.photos });
+  if (error) {
+    console.error("[maintenance] forward failed", { code: error.code });
+    return { ok: false, error: forwardError(error.message) };
+  }
+  after(runBackground);
+  revalidatePath("/maintenance");
+  return { ok: true };
+}
+
+/** Take a forward back (he didn't answer, or the company will do it itself). */
+export async function withdrawForward(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "projects.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id: z.uuid(), reason: z.string().trim().min(3).max(500) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("withdraw_maintenance_forward", { p_forward: parsed.data.id, p_reason: parsed.data.reason });
+  if (error) {
+    console.error("[maintenance] withdraw failed", { code: error.code });
+    return { ok: false, error: error.message?.includes("not allowed") ? "noAccess" : "invalid" };
   }
   revalidatePath("/maintenance");
   return { ok: true };

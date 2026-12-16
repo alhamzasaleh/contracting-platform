@@ -166,6 +166,13 @@ export function useNotificationText() {
           ? t("sub_due_late", { number, name: s("name"), days: Number(p.days), amount: fmt.money(Number(p.amount ?? 0)) })
           : t(p.stage ? "sub_due_stage" : "sub_due_signing", { number, name: s("name"), seq: fmt.number(Number(p.seq ?? 0)), stage: iso(s("stage")), amount: fmt.money(Number(p.amount ?? 0)) }) +
               (p.payday ? t("sub_due_payday", { date: fmt.payDay(s("payday")) }) : "");
+      case "maintenance_sub_reply": {
+        const v = { number: doc(s("number")), contract: p.contract ? withProject(s("contract")) : "", name: s("name") };
+        if (p.action === "accepted") return t(p.visit_on ? "sub_reply_accepted_on" : "sub_reply_accepted", { ...v, date: fmt.payDay(s("visit_on")) });
+        if (p.action === "declined") return t(p.reason ? "sub_reply_declined_reason" : "sub_reply_declined", { ...v, reason: s("reason") });
+        if (p.action === "done") return t("sub_reply_done", v);
+        return t("sub_reply_waiting", v);
+      }
       case "subcontractor_payday":
         return Number(p.late) > 0.005
           ? t("sub_payday_late", { n: Number(p.count ?? 0), amount: fmt.money(Number(p.amount ?? 0)), late: fmt.money(Number(p.late)) })

@@ -35,6 +35,7 @@ const KINDS: [string, Record<string, unknown>][] = [
   ["partner_reward_due", { amount: 1500, contract: "C-2026-001" }],
   ["sub_agreement", { project: "C-2026-001" }],
   ["sub_due", { amount: 2553, event: "stage", stage: "التركيب", payday: "2026-12-24", project: "C-2026-001" }],
+  ["sub_warranty", { project: "C-2026-001", body: "تشققات في دهان سقف المجلس" }],
   ["salary_paid", { month: "2026-11-01", amount: 4200 }],
   ["document_expiry", { doc: "id", expires: "2026-12-30" }],
 ];
@@ -154,7 +155,10 @@ describe("the subcontractor's «a payment fell due»", () => {
     const text = renderTemplate(t.name, t.values);
     expect(text).not.toMatch(/\b(SC|C|Q)-20\d\d/);
     expect(text).not.toContain("الدفعة 2");
-    expect(text).toContain("وموعد صرفها يوم الخميس 24 ديسمبر");
+    expect(text).toContain("وموعد صرفه يوم الخميس 24 ديسمبر");
+    // an amount, never «دفعة»: an advance may already cover part of that payment (Sara)
+    expect(text).toContain("استحق لك مبلغ 2,553.00 ر.س");
+    expect(text).not.toContain("صفحتك");
   });
   it("its payday passed while it waited for the sending hours: dropped (criterion 7)", () => {
     // Friday 25 Dec 2026, 08:00 Riyadh
@@ -165,5 +169,17 @@ describe("the subcontractor's «a payment fell due»", () => {
     // Thursday 24 at 07:00 Riyadh: its own day still counts
     expect(paydayPassed({ payday: "2026-12-24" }, new Date("2026-12-24T04:00:00Z"))).toBe(false);
     expect(paydayPassed({}, fri)).toBe(true);
+  });
+});
+
+// piece 4هـ-1: a warranty request forwarded to the subcontractor who did the works
+describe("the subcontractor's «a warranty request reached you»", () => {
+  it("names the client · project and what is asked, never our numbers or the client's phone", () => {
+    const t = clientTemplate("sub_warranty", { name: "شركة الأمان", body: "تشققات في دهان سقف المجلس", project: "C-2026-004", project_title: "فلة حي النرجس", project_client: "خالد العتيبي" })!;
+    expect(t.name).toBe("lcp_sub_warranty");
+    expect(t.values).toEqual(["شركة الأمان", "خالد العتيبي · فلة حي النرجس", "تشققات في دهان سقف المجلس"]);
+    const text = renderTemplate(t.name, t.values);
+    expect(text).not.toMatch(/\b(SC|C|Q|MR)-20\d\d/);
+    expect(text).not.toMatch(/9665\d{8}/);
   });
 });

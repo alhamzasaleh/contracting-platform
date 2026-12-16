@@ -1,0 +1,100 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { after } from "next/server";
+import { z } from "zod";
+import type { ActionResult } from "@/lib/actions";
+import { runBackground } from "@/lib/background";
+import { answerError } from "@/lib/maintenance-forward";
+import { TOKEN_RE } from "@/lib/portal-token";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { SUB_NUMBER_RE } from "@/lib/subcontractors/statement";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/**
+ * The subcontractor answers a warranty request on his own page (piece 4هـ-1):
+ * accept with a visit day, decline with a reason, or say it's finished with
+ * photos. Read by the server only: rate limited per IP, then the database
+ * checks his link (hash, expiry, revocation, active) and that the request is his.
+ */
+
+const MAX_PHOTO = 4 * 1024 * 1024;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const answerSchema = z
+  .object({
+    number: z.string().regex(SUB_NUMBER_RE),
+    token: z.string().regex(TOKEN_RE),
+    forward: z.uuid(),
+    action: z.enum(["accept", "decline"]),
+    visit: z.string().regex(DAY).nullable().optional(),
+    reason: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict();
+
+async function limited(): Promise<ActionResult | null> {
+  const rl = await rateLimit(`sub:maint:${await clientIp()}`, 20, 600);
+  return rl === "ok" ? null : { ok: false, error: "rateLimited" };
+}
+
+/** He accepts (with the day he'll come) or declines (with his reason). */
+export async function answerSubMaintenance(input: unknown): Promise<ActionResult> {
+  const parsed = answerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  if (v.action === "accept" && !v.visit) return { ok: false, error: "subVisitNeeded" };
+  if (v.action === "decline" && (v.reason?.length ?? 0) < 3) return { ok: false, error: "subReasonNeeded" };
+  { const refused = await limited(); if (refused) return refused; }
+  const { data, error } = await createAdminClient().rpc("subcontractor_portal_answer_maintenance", {
+    p_number: v.number, p_token: v.token, p_forward: v.forward, p_action: v.action,
+    p_visit: v.action === "accept" ? (v.visit ?? null) : null, p_reason: v.action === "decline" ? (v.reason ?? null) : null, p_photos: [],
+  });
+  if (error) {
+    console.error("[sub-portal] maintenance answer failed", { code: error.code }); // never the message
+    return { ok: false, error: answerError(error.message) };
+  }
+  if (!data) return { ok: false, error: "linkInvalid" };
+  after(runBackground);
+  return { ok: true };
+}
+
+/** He says the repair is done, with up to 4 photos (uploaded by the server to the project's folder). */
+export async function finishSubMaintenance(fd: FormData): Promise<ActionResult> {
+  const number = String(fd.get("number") ?? "");
+  const token = String(fd.get("token") ?? "");
+  const forward = String(fd.get("forward") ?? "");
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!SUB_NUMBER_RE.test(number) || !TOKEN_RE.test(token) || !z.uuid().safeParse(forward).success || files.length > 4) return { ok: false, error: "invalid" };
+  { const refused = await limited(); if (refused) return refused; }
+  const admin = createAdminClient();
+  const { data: target } = await admin.rpc("subcontractor_portal_forward_target", { p_number: number, p_token: token, p_forward: forward });
+  const x = target as unknown as { org: string; contract: string } | null;
+  if (!x) return { ok: false, error: "subNotAccepted" };
+
+  const paths: string[] = [];
+  const drop = async () => { if (paths.length) await admin.storage.from("project-photos").remove(paths); };
+  for (const f of files) {
+    if (f.size > MAX_PHOTO) { await drop(); return { ok: false, error: "fileTooLarge" }; }
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) { await drop(); return { ok: false, error: "fileType" }; }
+    const path = `${x.org}/${x.contract}/sub/${randomUUID()}.jpg`;
+    const { error } = await admin.storage.from("project-photos").upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+    if (error) {
+      console.error("[sub-portal] maintenance photo upload failed");
+      await drop();
+      return { ok: false, error: "error" };
+    }
+    paths.push(path);
+  }
+  const { data, error } = await admin.rpc("subcontractor_portal_answer_maintenance", {
+    p_number: number, p_token: token, p_forward: forward, p_action: "done", p_visit: null, p_reason: null, p_photos: paths,
+  });
+  if (error || !data) {
+    // a refused «done» keeps no files behind
+    await drop();
+    if (error) console.error("[sub-portal] maintenance done failed", { code: error.code });
+    return { ok: false, error: error ? answerError(error.message) : "linkInvalid" };
+  }
+  after(runBackground);
+  return { ok: true };
+}

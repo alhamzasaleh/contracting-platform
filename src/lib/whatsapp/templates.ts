@@ -165,8 +165,14 @@ export const WA_TEMPLATES = {
   },
   // piece 4و: no button (his page's token is never stored), never our numbers
   lcp_sub_due: {
-    body: "أهلاً {{1}}، استحقت لك دفعة بمبلغ {{2}} في مشروع «{{3}}» {{4}}، وموعد صرفها {{5}}. التفاصيل وكشف حسابك في صفحتك.",
+    // «مبلغ», not «دفعة»: an advance may already cover part of it (Sara); no page assumed — he may have no live link
+    body: "أهلاً {{1}}، استحق لك مبلغ {{2}} في مشروع «{{3}}» {{4}}، وموعد صرفه {{5}}. والتفاصيل في كشف حسابك معنا.",
     examples: ["شركة الأمان", "2,553.00 ر.س", "خالد العتيبي · فلة حي النرجس", "بعد استلام العميل مرحلة «التركيب»", "يوم الخميس 24 ديسمبر"],
+  },
+  // piece 4هـ-1: a warranty request forwarded to him; staff are warned when he has no live page link
+  lcp_sub_warranty: {
+    body: "أهلاً {{1}}، وصلك طلب صيانة ضمان على أعمالك في مشروع «{{2}}»: «{{3}}». تفاصيله وصوره في صفحتك، ونرجو ردك بالقبول وتحديد يوم الزيارة أو الاعتذار.",
+    examples: ["شركة الأمان", "خالد العتيبي · فلة حي النرجس", "تشققات في دهان سقف المجلس"],
   },
   lcp_partner_reward_due: {
     body: "أهلاً {{1}}، مكافأتك {{2}} عن مشروع «{{3}}» صارت مستحقة، وبنصرفها لك قريباً. التفاصيل في صفحة حسابك.",

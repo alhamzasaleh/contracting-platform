@@ -50,6 +50,13 @@ export type SubPortalData = {
   today: string;
   agreements: SubPortalAgreement[];
   statement: ReturnType<typeof subStatement>;
+  /** warranty requests the company sent him (piece 4هـ-1): open ones first, then the last 10 finished */
+  maintenance?: SubMaintenance[];
+};
+export type SubMaintenance = {
+  id: string; body: string; photos: string[]; status: "sent" | "accepted" | "declined" | "done";
+  visit_on: string | null; reason: string | null; done_on: string | null; sent_on: string;
+  client: string; city: string | null; district: string | null;
 };
 
 type Loaded = { data: SubPortalData | null; logoUrl: string | null; limited: boolean; unavailable?: boolean };
@@ -61,15 +68,27 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   if (rl === "limited") return { data: null, logoUrl: null, limited: true };
   if (rl !== "ok") return { data: null, logoUrl: null, limited: false, unavailable: true };
   const admin = createAdminClient();
-  const [{ data, error }, voidsRes] = await Promise.all([
+  const [{ data, error }, voidsRes, maintRes] = await Promise.all([
     admin.rpc("subcontractor_portal_view", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_voids", { p_number: number, p_token: token }),
+    admin.rpc("subcontractor_portal_maintenance", { p_number: number, p_token: token }),
   ]);
   if (error) {
     console.error("[sub-portal] view failed", { code: error.code }); // never the message (it may hold the token)
     return { data: null, logoUrl: null, limited: false };
   }
   if (voidsRes.error) console.error("[sub-portal] voids failed", { code: voidsRes.error.code });
+  if (maintRes.error) console.error("[sub-portal] maintenance failed", { code: maintRes.error.code });
+  const maintRaw = (Array.isArray(maintRes.data) ? maintRes.data : []) as unknown as (Omit<SubMaintenance, "client"> & { client: string; title: string | null })[];
+  // the request's photos for 10 minutes (only those the company chose to show him)
+  const photoPaths = [...new Set(maintRaw.flatMap((m) => m.photos ?? []))];
+  const signed = photoPaths.length ? ((await admin.storage.from("project-photos").createSignedUrls(photoPaths, 600)).data ?? []) : [];
+  const photoUrl = new Map(signed.filter((x) => x.signedUrl && x.path).map((x) => [x.path as string, x.signedUrl]));
+  const maintenance: SubMaintenance[] = maintRaw.map((m) => ({
+    id: m.id, body: m.body, status: m.status, visit_on: m.visit_on ?? null, reason: m.reason ?? null, done_on: m.done_on ?? null, sent_on: m.sent_on,
+    client: projectLabel(m.client, m.title), city: m.city ?? null, district: m.district ?? null,
+    photos: (m.photos ?? []).map((x) => photoUrl.get(x)).filter((u): u is string => !!u),
+  }));
   const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string })[];
   const raw = data as unknown as (Omit<SubPortalData, "statement" | "org" | "agreements" | "today"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null }; agreements: Omit<SubPortalAgreement, "agreed" | "words">[] }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
@@ -101,7 +120,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
     limited: false,
-    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, payday: raw.payday == null ? undefined : n(raw.payday), today, agreements, statement },
+    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, payday: raw.payday == null ? undefined : n(raw.payday), today, agreements, statement, maintenance },
   };
 }
 

@@ -1,9 +1,10 @@
 "use client";
 import { SubWarrantyLine } from "@/components/subcontractors/sub-warranty";
+import { SubMaintenanceSection, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
 import { m2Digits } from "@/lib/subcontractors/portal";
 import { Rights } from "@/components/rights";
 import { Check, Copy, Download } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { SubDues, useSubDueWhen } from "@/components/subcontractors/sub-dues";
@@ -14,12 +15,12 @@ import { PortalHero } from "@/components/portal/portal-view";
 import { Badge } from "@/components/ui/badge";
 import { lastValidDay } from "@/lib/contracts";
 import { awaitedInvoices, invoiceToWrite, portalPay, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
-import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
+import { DEFAULT_SUB_PAYDAY, nextPayday } from "@/lib/subcontractors/payday";
 import type { SubPortalData } from "@/lib/sub-portal";
 import { cn, ltr } from "@/lib/utils";
 
 /** The subcontractor's own page: his projects, the work recorded for him, his payments and his balance. */
-export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; logoUrl: string | null; token: string }) {
+export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions }) {
   const t = useTranslations("subPage");
   const ts = useTranslations("subs");
   const { fmt } = useFormatter();
@@ -59,8 +60,11 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
             testId="sub-total-paid"
           />
           <Stat label={tot.balance < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
+          {/* when he is paid, inside the figures card (Sara: a box of its own read like an empty field) */}
+          <PaydayLine data={data} />
         </section>
-        <PaydayLine data={data} />
+        {/* warranty requests sent to him (piece 4هـ-1): an answer waits, so above his projects */}
+        <SubMaintenanceSection items={data.maintenance ?? []} number={data.subcontractor.number} token={token} today={data.today} actions={maintenanceActions} />
         <div className="flex flex-wrap justify-center gap-4 print:hidden">
           <Link href={`${base}/statement`} target="_blank" className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline pointer-coarse:min-h-11">
             {ts("statement")}
@@ -272,11 +276,18 @@ function PaydayLine({ data }: { data: SubPortalData }) {
   const t = useTranslations("subPage");
   const { fmt } = useFormatter();
   const pay = portalPay(data);
+  const weekday = data.payday ?? DEFAULT_SUB_PAYDAY;
+  // one amount on the next payday, what is late included — as the staff head says (Sara, 4و)
+  const day = pay.next?.payday ?? (pay.late ? (new Date(`${data.today}T00:00:00Z`).getUTCDay() === weekday ? data.today : nextPayday(data.today, weekday)) : null);
+  const amount = (pay.next?.amount ?? 0) + (pay.late?.amount ?? 0);
+  const b = (c: ReactNode) => <b className="font-bold">{c}</b>;
   return (
-    <p className="rounded-2xl border border-border bg-surface px-4 py-3 text-[14px] leading-6" data-testid="sub-payday">
-      {t("payday", { day: String(data.payday ?? DEFAULT_SUB_PAYDAY) })}
-      {pay.next && t("paydayNext", { date: fmt.payDay(pay.next.payday), amount: fmt.money(pay.next.amount) })}
-      {pay.late && t("paydayLate", { amount: fmt.money(pay.late.amount) })}
+    <p className="col-span-full border-t border-border pt-3 text-[14px] leading-6" data-testid="sub-payday">
+      {t("payday", { day: String(weekday) })}
+      {day && (day === data.today ? t.rich("paydayToday", { amount: fmt.money(amount), b }) : t.rich("paydayNext", { date: fmt.payDay(day), amount: fmt.money(amount), b }))}
+      {pay.late && (pay.next
+        ? t("paydayLate", { amount: fmt.money(pay.late.amount), since: fmt.payDay(pay.late.since) })
+        : t("paydayAllLate", { since: fmt.payDay(pay.late.since) }))}
     </p>
   );
 }

@@ -336,3 +336,32 @@ export function withPayState<T extends { today?: string; agreements: { subcontra
   });
   return { ...data, agreements, ...(state === "today" ? { today: "2026-12-17" } : {}) };
 }
+
+/** his page with warranty requests sent to him (piece 4هـ-1) */
+const mph = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="${c}"/></svg>`)}`;
+export const SAMPLE_SUB_PAGE_MAINTENANCE: SubPortalData = {
+  ...SAMPLE_SUB_PAGE,
+  maintenance: [
+    { id: "f1", body: "تشققات في دهان سقف المجلس، الجهة الشمالية، حوالي 2 متر.", photos: [mph("#d9cbb5"), mph("#b5653e")], status: "sent", visit_on: null, reason: null, done_on: null, sent_on: "2026-12-15", client: "أبو فهد · فلة حي الملقا", city: "الرياض", district: "الملقا" },
+    { id: "f2", body: "فاصل في حافة الجبس فوق باب الصالة.", photos: [], status: "accepted", visit_on: "2026-12-19", reason: null, done_on: null, sent_on: "2026-12-12", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس" },
+    { id: "f3", body: "شق شعري في زاوية غرفة النوم.", photos: [], status: "done", visit_on: "2026-12-08", reason: null, done_on: "2026-12-08", sent_on: "2026-12-06", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس" },
+  ],
+};
+
+/**
+ * his page with a payday ahead and money late from before (piece 4و, Sara): Abu Fahd's example — 2,400 of
+ * the 7th (late since the 10th), 1,800 of the 13th and 1,200 of the 16th, nothing paid.
+ */
+export const samplePayPage = (today = "2026-12-16"): SubPortalData => {
+  const g = SAMPLE_SUB_PAGE.agreements[0];
+  const work = [
+    { work_date: "2026-12-07", recorded: "2026-12-07", quantity_m2: 200, percent: null, amount: 2400, net: 2400, vat: 0, note: null },
+    { work_date: "2026-12-13", recorded: "2026-12-13", quantity_m2: 150, percent: null, amount: 1800, net: 1800, vat: 0, note: null },
+    { work_date: "2026-12-16", recorded: "2026-12-16", quantity_m2: 100, percent: null, amount: 1200, net: 1200, vat: 0, note: null },
+  ];
+  const agreements = [{ ...g, work, payments: [], voids: [] }];
+  return {
+    ...SAMPLE_SUB_PAGE, today, payday: 4, agreements,
+    statement: subStatement(subAgreements.slice(0, 1), work.map((w) => ({ ...w, agreement_id: g.id })), [], []),
+  };
+};

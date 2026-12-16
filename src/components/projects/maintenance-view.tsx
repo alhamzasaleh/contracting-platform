@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { MaintenanceForwards, type ForwardActions } from "@/components/projects/maintenance-forward";
 import { useListSep } from "@/components/forms/form-kit";
 import { useFormatter } from "@/components/formatter-provider";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +25,7 @@ import { cn, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
-type Actions = { update: (i: unknown) => Promise<ActionResult>; create: (i: unknown) => Promise<ActionResult> };
+type Actions = { update: (i: unknown) => Promise<ActionResult>; create: (i: unknown) => Promise<ActionResult> } & ForwardActions;
 const STATUSES: MaintenanceStatus[] = ["open", "in_progress", "resolved", "closed", "rejected"];
 const TONE = { open: "warning", in_progress: "info", resolved: "primary", closed: "success", rejected: "neutral" } as const;
 
@@ -216,6 +217,8 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
           ))}
         </div>
       )}
+      {/* sent to the subcontractor who did the works (piece 4هـ-1) */}
+      <MaintenanceForwards r={r} canManage={data.canManage} actions={actions} />
       {r.reply && !edit && <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm">↳ {r.reply}</p>}
       {r.client_confirmed_at && <p className="text-[12px] text-success">{t("confirmed", { date: fmt.dateTime(r.client_confirmed_at) })}</p>}
       {(r.status === "closed" || r.status === "rejected") && r.closed_by && r.closed_at && (

@@ -4,7 +4,7 @@ import { ProjectsTabs } from "@/components/projects/project-views";
 import { PageHeader } from "@/components/shell/app-shell";
 import { can, requirePermission } from "@/lib/auth/session";
 import { loadMaintenance } from "@/lib/data/maintenance";
-import { createMaintenance, updateMaintenance } from "./actions";
+import { createMaintenance, forwardMaintenance, updateMaintenance, withdrawForward } from "./actions";
 
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ r?: string; contract?: string }> }) {
   const session = await requirePermission("projects.view");
@@ -14,7 +14,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
       <ProjectsTabs subs={can(session, "purchases.view") && can(session, "costs.view")} />
-      <MaintenanceView data={await loadMaintenance(session)} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} actions={{ update: updateMaintenance, create: createMaintenance }} />
+      <MaintenanceView data={await loadMaintenance(session)} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} actions={{ update: updateMaintenance, create: createMaintenance, forward: forwardMaintenance, withdraw: withdrawForward }} />
     </div>
   );
 }

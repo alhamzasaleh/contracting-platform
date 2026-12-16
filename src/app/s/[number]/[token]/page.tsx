@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { BrandStyle } from "@/components/brand-style";
 import { SubPortalView } from "@/components/subcontractors/sub-portal";
 import { loadSubPortal } from "@/lib/sub-portal";
+import { answerSubMaintenance, finishSubMaintenance } from "@/app/s/actions";
 
 // Private link: never indexed, never leaked to other sites through the Referer header.
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -25,7 +26,7 @@ export default async function SubPage({ params }: { params: Promise<{ number: st
   return (
     <>
       <BrandStyle primary={data.org.brand.primary} accent={data.org.brand.accent} />
-      <SubPortalView data={data} logoUrl={logoUrl} token={token} />
+      <SubPortalView data={data} logoUrl={logoUrl} token={token} maintenanceActions={{ answer: answerSubMaintenance, finish: finishSubMaintenance }} />
     </>
   );
 }

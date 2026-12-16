@@ -434,7 +434,7 @@ begin
   values (f.organization_id, null, 'subcontractor_maintenance_' || v_action, 'maintenance_forwards', f.id::text,
           jsonb_build_object('subcontractor', s.name, 'visit_on', p_visit, 'reason', nullif(v_reason, ''), 'photos', cardinality(coalesce(p_photos, '{}'))));
   perform private.notify(f.organization_id, 'projects.manage', 'maintenance_sub_reply',
-    jsonb_build_object('number', m.number, 'name', s.name, 'action', v_action, 'visit_on', p_visit, 'reason', nullif(v_reason, ''), 'contract', f.contract_id),
+    jsonb_build_object('number', m.number, 'name', s.name, 'action', v_action, 'visit_on', p_visit, 'reason', nullif(v_reason, ''), 'contract', (select c.number from public.contracts c where c.id = f.contract_id)),
     '/maintenance?r=' || m.number, 'sub_reply:' || f.id || ':' || v_action, f.contract_id);
   -- an answer is a movement on his account: his link lives 90 days from now (piece 4b)
   perform private.extend_sub_link(s.id);
@@ -465,7 +465,7 @@ begin
     for update of x skip locked
   loop
     perform private.notify(f.organization_id, 'projects.manage', 'maintenance_sub_reply',
-      jsonb_build_object('number', f.number, 'name', f.name, 'action', 'waiting', 'contract', f.contract_id),
+      jsonb_build_object('number', f.number, 'name', f.name, 'action', 'waiting', 'contract', (select c.number from public.contracts c where c.id = f.contract_id)),
       '/maintenance?r=' || f.number, 'sub_reply:' || f.id || ':waiting', f.contract_id);
     update public.maintenance_forwards set reminded_at = now() where id = f.id;
     v_n := v_n + 1;

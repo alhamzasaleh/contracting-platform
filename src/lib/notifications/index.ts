@@ -9,7 +9,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due", "subcontractor_payday",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due", "subcontractor_payday", "maintenance_sub_reply",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -62,6 +62,16 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return p.days
         ? `دفعة مقاول الباطن ${s("name")} على ${s("number")} مستحقة من ${Number(p.days) <= 10 ? `${s("days")} أيام` : `${s("days")} يوماً`} وما انصرفت، ${money(p.amount)}`
         : `استحقت دفعة مقاول الباطن ${s("name")} على ${s("number")}: الدفعة ${s("seq")} ${when}، ${money(p.amount)}${p.payday ? ` · يُصرف ${payDay(p.payday)}` : ""}`;
+    }
+    case "maintenance_sub_reply": {
+      const who = `مقاول الباطن ${s("name")}`;
+      const on = `طلب الصيانة ${s("number")}${p.contract ? ` على ${s("contract")}` : ""}`;
+      switch (p.action) {
+        case "accepted": return `قبل ${who} ${on}${p.visit_on ? `، وزيارته يوم ${payDay(p.visit_on)}` : ""}`;
+        case "declined": return `اعتذر ${who} عن ${on}${p.reason ? `: ${s("reason")}` : ""}`;
+        case "done": return `أنهى ${who} ${on}، راجعه وأبلغ العميل`;
+        default: return `${who} ما ردّ على ${on} من يومي عمل`;
+      }
     }
     case "subcontractor_payday":
       return `صرف مقاولي الباطن اليوم: ${subsCount(Number(p.count))}، المجموع ${money(p.amount)}${Number(p.late) > 0.005 ? `، منها متأخر ${money(p.late)}` : ""}`;

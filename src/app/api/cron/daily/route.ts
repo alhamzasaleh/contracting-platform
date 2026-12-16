@@ -41,6 +41,9 @@ export async function GET(req: Request) {
   // the subcontractors' payday (piece 4d): one notice at 08:00 Riyadh with what is paid today and what is late
   const { error: subPaydayError } = await admin.rpc("run_sub_payday");
   if (subPaydayError) console.error("[cron] subcontractor payday failed", { code: subPaydayError.code });
+  // warranty requests forwarded to a subcontractor with no answer after two working days (piece 4هـ-1): one reminder to staff
+  const { error: fwdError } = await admin.rpc("run_maintenance_forward_reminders");
+  if (fwdError) console.error("[cron] maintenance forward reminders failed", { code: fwdError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue
   const pins = readPendingPins({ orgId: null, limit: 50, budgetMs: 25_000 });
   await Promise.allSettled([flushWhatsApp(200), flushPush(200), ensureBackgroundHook(), fetchPendingMedia(50), ensureWaWebhook(), ensureWaTemplates()]);

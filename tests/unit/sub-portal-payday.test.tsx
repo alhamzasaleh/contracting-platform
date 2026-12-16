@@ -7,7 +7,8 @@ import { render } from "./helpers/render";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), usePathname: () => "/" }));
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[⁠‏‎⁦-⁩]/g, "").replace(/ /g, " ").replace(/\s+/g, " ");
-const line = (html: string) => text(html.match(/data-testid="sub-payday">([\s\S]*?)<\/p>/)?.[1] ?? "").trim();
+// the bold parts are inline: dropped without a space
+const line = (html: string) => text((html.match(/data-testid="sub-payday">([\s\S]*?)<\/p>/)?.[1] ?? "").replace(/<\/?b[^>]*>/g, "")).trim();
 
 /*
  * Piece 4و, criterion 11 (Abdulaziz's sheet): Abu Fahd on Wednesday 16 Dec 2026 — 2,400 of the 7th (paid on
@@ -35,7 +36,21 @@ describe("his page says when he is paid (piece 4و)", () => {
     const pay = portalPay(abuFahd());
     expect(pay).toMatchObject({ next: { payday: "2026-12-17", amount: 3000 }, late: { since: "2026-12-10", amount: 2400 } });
     expect(line(render(<SubPortalView data={abuFahd()} logoUrl={null} token="abcdefghijklmnop" />)))
-      .toBe("موعد الصرف: كل خميس. الصرف الجاي الخميس 17 ديسمبر: 3,000.00 ر.س. · ومتأخر من قبل: 2,400.00 ر.س.");
+      .toBe("موعد الصرف: كل خميس. الصرف الجاي الخميس 17 ديسمبر: 5,400.00 ر.س. (منها 2,400.00 ر.س. موعدها كان الخميس 10 ديسمبر)");
+  });
+
+  it("one amount on the payday, as the staff head (Sara, 4و): «اليوم» on Thursday itself", () => {
+    const d = { ...abuFahd(), today: "2026-12-17" };
+    expect(line(render(<SubPortalView data={d} logoUrl={null} token="abcdefghijklmnop" />)))
+      .toBe("موعد الصرف: كل خميس. الصرف اليوم: 5,400.00 ر.س. (منها 2,400.00 ر.س. موعدها كان الخميس 10 ديسمبر)");
+  });
+
+  it("everything late: still the day it is paid, never a cut sentence", () => {
+    const d = abuFahd([3000]);
+    d.agreements[0].work = d.agreements[0].work.slice(0, 1);
+    d.agreements[0].payments = [];
+    expect(line(render(<SubPortalView data={d} logoUrl={null} token="abcdefghijklmnop" />)))
+      .toBe("موعد الصرف: كل خميس. الصرف الجاي الخميس 17 ديسمبر: 2,400.00 ر.س. (موعدها كان الخميس 10 ديسمبر)");
   });
 
   it("nothing owed: the weekday only (criterion 4)", () => {
@@ -50,6 +65,6 @@ describe("his page says when he is paid (piece 4و)", () => {
 
   it("in English: the same line, Western digits (criterion 12)", () => {
     const html = render(<SubPortalView data={abuFahd()} logoUrl={null} token="abcdefghijklmnop" />, "en");
-    expect(line(html)).toMatch(/^Payday: every Thursday\. Next payday Thursday, December 17: SAR 3,000\.00 · plus late from before: SAR 2,400\.00$/);
+    expect(line(html)).toMatch(/^Payday: every Thursday\. Next payday Thursday, December 17: SAR 5,400\.00 \(of which SAR 2,400\.00 was due on Thursday, December 10\)$/);
   });
 });

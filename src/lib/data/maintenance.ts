@@ -16,6 +16,19 @@ export type MaintenanceItem = {
   closed_at?: string | null; closed_by?: string | null;
   /** who did the work on the project (piece 4c — called back to repair his work): purchases.view */
   subs?: { number: string; name: string; scope?: string }[];
+  /** the request's photo paths, in the order of `photos` (what staff pick to forward) */
+  photo_paths?: string[];
+  /** forwarded to a subcontractor (piece 4هـ-1): every forward, oldest first */
+  forwards?: MaintenanceForward[];
+  /** whom it can go to (projects.manage): the subcontractors on its project */
+  forwardTo?: { id: string; name: string; reachable: boolean; link_live: boolean }[];
+  /** the project's warranty still runs today (Riyadh) */
+  warrantyActive?: boolean;
+};
+export type MaintenanceForward = {
+  id: string; sub_name: string; sub_number: string; body: string; status: "sent" | "accepted" | "declined" | "done" | "withdrawn";
+  visit_on: string | null; decline_reason: string | null; answered_at: string | null; done_at: string | null; done_photos: string[];
+  withdraw_reason: string | null; withdrawn_at: string | null; created_at: string;
 };
 export type WarrantyItem = { number: string; client: string; handover_at: string; warranty_end: string; active: boolean };
 export type MaintenancePageData = {
@@ -53,7 +66,9 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
       ? supabase.rpc("project_contracts", { p_org: orgId }).then(({ data: cs }) => (cs ?? []).filter((c) => contractIds.includes(c.id)).map((c) => ({ id: c.id, number: c.number, client_id: c.client_id, title: c.title, client_name: c.client_name, client_phone: c.client_phone })))
       : [];
   });
-  const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }, costRows, subsOf] = await Promise.all([
+  // forwards to subcontractors (piece 4هـ-1), their «done» photos signed with the request's
+  const forwardsP = once(supabase.rpc("maintenance_forward_list", { p_org: orgId }));
+  const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }, costRows, subsOf, { data: forwards }, choices] = await Promise.all([
     rowsP,
     supabase.rpc("contract_warranties", { p_org: orgId }).then(async (r) => {
       // the project's name next to the client (one client, several projects)
@@ -66,8 +81,8 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     contractsP,
     // the client's name and phone come with the contract (a field supervisor has no clients.view)
     contractsP.then((cs) => [...new Map(cs.map((c) => [c.client_id, { id: c.client_id, name: c.client_name, phone: c.client_phone }])).values()]),
-    rowsP.then(async ({ data }) => {
-      const paths = [...new Set((data ?? []).flatMap((r) => r.photos))];
+    Promise.all([rowsP, forwardsP]).then(async ([{ data }, f]) => {
+      const paths = [...new Set([...(data ?? []).flatMap((r) => r.photos), ...(f.data ?? []).flatMap((x) => x.done_photos ?? [])])];
       return paths.length ? ((await supabase.storage.from("project-photos").createSignedUrls(paths, 600)).data ?? []) : [];
     }),
     // every member's name (linked employees: «name · job», projects.view — no hr data)
@@ -90,6 +105,8 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
           return new Map(all);
         })
       : new Map<string, { number: string; name: string; scope?: string }[]>(),
+    forwardsP,
+    can(session, "projects.manage") ? rows(supabase.rpc("maintenance_forward_choices", { p_org: orgId })) : [],
   ]);
   const repairCost = new Map(costRows.map((c) => [c.id, c.cost]));
   const list = list0 ?? [];
@@ -98,15 +115,28 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   const url = new Map(signed.map((s) => [s.path, s.signedUrl]));
 
   const d = today();
+  const activeWarranty = new Set((warranties ?? []).filter((w) => w.warranty_end && w.warranty_end >= d).map((w) => w.number));
+  const forwardsOf = new Map<string, MaintenanceForward[]>();
+  for (const f of forwards ?? [])
+    forwardsOf.set(f.maintenance_id, [...(forwardsOf.get(f.maintenance_id) ?? []), {
+      id: f.id, sub_name: f.subcontractor_name, sub_number: f.subcontractor_number, body: f.body, status: f.status as MaintenanceForward["status"],
+      visit_on: f.visit_on, decline_reason: f.decline_reason, answered_at: f.answered_at, done_at: f.done_at,
+      done_photos: (f.done_photos ?? []).map((x) => url.get(x)).filter((u): u is string => !!u),
+      withdraw_reason: f.withdraw_reason, withdrawn_at: f.withdrawn_at, created_at: f.created_at,
+    }]);
   return {
     requests: list.map((r) => {
       const c = contract.get(r.contract_id);
       const cl = c ? client.get(c.client_id) : undefined;
+      const shown = r.photos.filter((x) => url.has(x));
       return {
         id: r.id, number: r.number, contract: c?.number ?? "—", project: c?.title ?? null, client: cl?.name ?? "—", client_phone: cl?.phone ?? null, body: r.body,
-        photos: r.photos.map((p) => url.get(p)).filter((u): u is string => !!u), source: r.source, status: r.status, assigned_to: r.assigned_to,
+        photos: shown.map((x) => url.get(x)!), photo_paths: shown, source: r.source, status: r.status, assigned_to: r.assigned_to,
         covered: r.covered, cost: repairCost.has(r.id) ? Number(repairCost.get(r.id)) : null, reply: r.reply, internal_note: r.internal_note, created_at: r.created_at, resolved_at: r.resolved_at, client_confirmed_at: r.client_confirmed_at,
         closed_at: r.closed_at, closed_by: r.closed_by, subs: subsOf.get(r.contract_id) ?? [],
+        forwards: forwardsOf.get(r.id) ?? [],
+        forwardTo: choices.filter((x) => x.contract_id === r.contract_id).map((x) => ({ id: x.subcontractor_id, name: x.name, reachable: x.reachable, link_live: x.link_live })),
+        warrantyActive: c ? activeWarranty.has(c.number) : false,
       };
     }),
     warranties: (warranties ?? [])

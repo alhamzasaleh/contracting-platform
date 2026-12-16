@@ -14,7 +14,7 @@ export type ClientMessageKind =
   | "payment_request" | "payment_late" | "transfer_rejected" | "stage_done" | "stage_update" | "stage_final" | "measurement" | "addendum"
   | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid"
   | "maintenance_update" | "stage_received" | "handover_done" | "warranty_ending" | "credit_due" | "refund_paid"
-  | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "sub_due" | "salary_paid" | "document_expiry";
+  | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "sub_due" | "sub_warranty" | "salary_paid" | "document_expiry";
 
 const c = ar.contract as Record<string, string>;
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -192,6 +192,8 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
           p.event === "stage" && s(p.stage) ? `بعد استلام العميل مرحلة «${s(p.stage)}»` : "عن مقدّم الاتفاقية",
           `يوم ${waPayday(p.payday)}`],
       };
+    case "sub_warranty":
+      return { name: "lcp_sub_warranty", values: [name, waPartnerProject(p), s(p.body)] };
     case "sub_agreement":
       return { name: "lcp_sub_agreement", values: [name, waPartnerProject(p)] };
     case "salary_paid":

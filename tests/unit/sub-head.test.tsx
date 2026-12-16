@@ -188,9 +188,9 @@ describe("his head says what is paid on the payday", () => {
     return render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, today, subs: [sub], agreements }} />);
   };
   it("late and the next payday together: the whole amount, of which what is late (5,400 = 3,000 + 2,400)", () => {
-    expect(plain(mixed("2026-12-15"))).toBe("يُصرف الخميس 17 ديسمبر: 5,400.00 ر.س.، منها متأخر 2,400.00 ر.س. من الخميس 26 نوفمبر");
+    expect(plain(mixed("2026-12-15"))).toBe("يُصرف الخميس 17 ديسمبر: 5,400.00 ر.س. (منها متأخر 2,400.00 ر.س. من الخميس 26 نوفمبر)");
   });
   it("on the payday: «يُصرف اليوم»", () => {
-    expect(plain(mixed("2026-12-17"))).toBe("يُصرف اليوم: 5,400.00 ر.س.، منها متأخر 2,400.00 ر.س. من الخميس 26 نوفمبر");
+    expect(plain(mixed("2026-12-17"))).toBe("يُصرف اليوم: 5,400.00 ر.س. (منها متأخر 2,400.00 ر.س. من الخميس 26 نوفمبر)");
   });
 });

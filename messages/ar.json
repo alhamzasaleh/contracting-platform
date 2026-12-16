@@ -344,7 +344,8 @@
       "service_subcontractors": "مقاولو الخدمة",
       "subcontractor_dues": "دفعات مقاول الباطن",
       "quote_sub_terms": "شروط دفعات مقاول العرض",
-      "subcontractor_payments_void": "سندات صرف ملغاة"
+      "subcontractor_payments_void": "سندات صرف ملغاة",
+      "maintenance_forwards": "تحويل صيانة لمقاول"
     },
     "fields": {
       "vat_since": "تاريخ التسجيل في الضريبة",
@@ -1129,7 +1130,18 @@
     "subInvoiceDate": "تاريخ فاتورته ما يكون بعد اليوم",
     "subInvoiceVatMax": "تتجاوز أقصى ضريبة يحملها مبلغ السند ({max})",
     "subInvoiceVatNone": "ما يحمل ضريبة: سجّل رقمه الضريبي وتاريخ تسجيله من شهادته أولاً",
-    "subPayClosedQuarter": "السند (أو أحد سندات المقاول) داخل ربع ضريبة مقفل في «ضريبة المشتريات»، ألغِ إقفال الربع أولاً."
+    "subPayClosedQuarter": "السند (أو أحد سندات المقاول) داخل ربع ضريبة مقفل في «ضريبة المشتريات»، ألغِ إقفال الربع أولاً.",
+    "forwardAlready": "الطلب عند مقاول الحين، اسحبه أولاً.",
+    "forwardNotOnProject": "هذا المقاول ما اشتغل على هذا المشروع.",
+    "forwardWarrantyEnded": "انتهى ضمان المشروع.",
+    "forwardNotCovered": "الطلب على حساب العميل، ما يتحول لضمان المقاول.",
+    "forwardNotOpen": "الطلب مو مفتوح.",
+    "subVisitNeeded": "حدّد يوم الزيارة.",
+    "subReasonNeeded": "اكتب سبب الاعتذار.",
+    "subAnswered": "سبق ورددت على هذا الطلب، حدّث الصفحة.",
+    "subNotAccepted": "اقبل الطلب أولاً.",
+    "subVisitPast": "يوم الزيارة قبل اليوم.",
+    "subForwardGone": "الطلب ما عاد عندك، سحبته الشركة."
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3170,7 +3182,7 @@
     "flag_dueToday": "يُصرف اليوم",
     "headPay": "يُصرف {date}: {amount}",
     "headPayToday": "يُصرف اليوم: {amount}",
-    "headPayLate": "، منها متأخر {late} من {since}",
+    "headPayLate": " (منها متأخر {late} من {since})",
     "headAllLate": "كله متأخر من {since} ({n, plural, =1 {يوم واحد} =2 {يومين} few {# أيام} many {# يوماً} other {# يوم}})",
     "listPayday": "الصرف كل {day, select, 0 {أحد} 1 {اثنين} 2 {ثلاثاء} 3 {أربعاء} 4 {خميس} 5 {جمعة} other {سبت}}",
     "dueOnPayday": "تُصرف {date}",
@@ -3870,9 +3882,16 @@
     "agreement_cancel_overpaid": "أُلغي {number}، وإجمالي المدفوع لمقاول الباطن {name} أكثر من قيمة أعماله المنفذة بـ {amount}، ويبقى الفرق رصيداً مديناً على المقاول",
     "agreement_stage_moved": "مرحلة «{from}» ما عادت في {number}، فانتقلت الدفعة {seq} لمقاول الباطن {name} إلى «{stage}»",
     "sub_due_payday": " · يُصرف {date}",
+    "sub_reply_accepted": "قبل مقاول الباطن {name} طلب الصيانة {number} على {contract}",
+    "sub_reply_accepted_on": "قبل مقاول الباطن {name} طلب الصيانة {number} على {contract}، وزيارته يوم {date}",
+    "sub_reply_declined": "اعتذر مقاول الباطن {name} عن طلب الصيانة {number} على {contract}",
+    "sub_reply_declined_reason": "اعتذر مقاول الباطن {name} عن طلب الصيانة {number} على {contract}: {reason}",
+    "sub_reply_done": "أنهى مقاول الباطن {name} طلب الصيانة {number} على {contract}، راجعه وأبلغ العميل",
+    "sub_reply_waiting": "مقاول الباطن {name} ما ردّ على طلب الصيانة {number} على {contract} من يومي عمل",
     "sub_payday": "صرف مقاولي الباطن اليوم: {n, plural, =1 {مقاول واحد} =2 {مقاولين} few {# مقاولين} many {# مقاولاً} other {# مقاول}}، المجموع {amount}",
     "sub_payday_late": "صرف مقاولي الباطن اليوم: {n, plural, =1 {مقاول واحد} =2 {مقاولين} few {# مقاولين} many {# مقاولاً} other {# مقاول}}، المجموع {amount} ومنها متأخر {late}",
-    "k_subcontractor_payday": "يوم صرف مقاولي الباطن"
+    "k_subcontractor_payday": "يوم صرف مقاولي الباطن",
+    "k_maintenance_sub_reply": "ردود مقاولي الباطن على طلبات الصيانة"
   },
   "qoyod": {
     "title": "الربط مع قيود",
@@ -4062,7 +4081,29 @@
     "closedBy": "أغلقه {name} في {date}",
     "ourTeam": "فريق الشركة",
     "rejectedBy": "رفضه {name} في {date}",
-    "doneBy": "مقاول الباطن في المشروع:"
+    "doneBy": "مقاول الباطن في المشروع:",
+    "fwdButton": "تحويل للمقاول",
+    "fwdTitle": "تحويل {number} لمقاول الباطن",
+    "fwdIntro": "يوصله الطلب في صفحته ليقبله أو يعتذر، وتوصلك ردوده هنا.",
+    "fwdWho": "المقاول اللي نفّذ الأعمال",
+    "fwdNoPhone": "ما عندنا جواله، فما توصله رسالة. أرسل له رابط صفحته بنفسك.",
+    "fwdNoLink": "ما له رابط صفحة شغّال، أنشئ له رابطاً من صفحته عشان يشوف الطلب.",
+    "fwdBody": "المطلوب منه",
+    "fwdBodyHint": "يشوفه المقاول كما هو، بدون اسم العميل أو جواله.",
+    "fwdPhotos": "الصور اللي يشوفها",
+    "fwdPhoto": "الصورة {n}",
+    "fwdSend": "تحويل",
+    "fwdSent": "حُوّل لـ{name} يوم {date}، بانتظار رده",
+    "fwdAccepted": "قبله {name}",
+    "fwdAcceptedOn": "قبله {name}، وزيارته يوم {date}",
+    "fwdDeclined": "اعتذر {name}: {reason}",
+    "fwdDone": "أنهاه {name} يوم {date}",
+    "fwdDoneHint": "راجع الإصلاح، ثم غيّر حالة الطلب إلى «تم الإصلاح» ليوصل العميل.",
+    "fwdWithdrawn": "سُحب من {name}: {reason}",
+    "fwdWithdraw": "سحب التحويل",
+    "fwdWithdrawTitle": "سحب الطلب من {name}",
+    "fwdWithdrawIntro": "يختفي من صفحته، وتقدر تحوّله لغيره أو تنفذه بفريقك.",
+    "fwdWithdrawReason": "السبب"
   },
   "warranty": {
     "title": "الضمان والصيانة",
@@ -4716,8 +4757,8 @@
   },
   "subPage": {
     "payday": "موعد الصرف: كل {day, select, 0 {أحد} 1 {اثنين} 2 {ثلاثاء} 3 {أربعاء} 4 {خميس} 5 {جمعة} other {سبت}}",
-    "paydayNext": ". الصرف الجاي {date}: {amount}",
-    "paydayLate": " · ومتأخر من قبل: {amount}",
+    "paydayNext": ". الصرف الجاي <b>{date}</b>: <b>{amount}</b>",
+    "paydayLate": " (منها {amount} موعدها كان {since})",
     "intro": "هذي صفحتك تتابع فيها مشاريعك معنا، الشغل المسجّل لك، ودفعاتك ورصيدك",
     "projects": "المشاريع",
     "statementPdf": "تحميل كشف الحساب PDF",
@@ -4747,7 +4788,9 @@
     "writeTotal": "الإجمالي",
     "writeRounding": "فرق هللة في الضريبة من التقريب مقبول.",
     "valueVatMixed": "شامل الضريبة على أعمالك بعد تسجيلك",
-    "agreedOwn": "قيمة اتفاقيتك"
+    "agreedOwn": "قيمة اتفاقيتك",
+    "paydayToday": ". الصرف <b>اليوم</b>: <b>{amount}</b>",
+    "paydayAllLate": " (موعدها كان {since})"
   },
   "addendumDoc": {
     "cr": "س.ت {n}",
@@ -5466,5 +5509,29 @@
     "kw_settings_booking": "حجز مواعيد معاينة مدن booking slots",
     "kw_settings_qoyod": "قيود محاسبة qoyod accounting",
     "kw_settings_audit": "سجل تدقيق audit log"
+  },
+  "subMaint": {
+    "title": "طلبات صيانة الضمان",
+    "intro": "طلبات من عملاء على أعمالك خلال الضمان. اقبلها وحدّد يوم زيارتك، أو اعتذر مع السبب.",
+    "sentOn": "وصلك {date}",
+    "st_sent": "بانتظار ردك",
+    "st_accepted": "قبلته",
+    "st_declined": "اعتذرت",
+    "st_done": "أنهيته",
+    "accepted": "قبلت الطلب.",
+    "acceptedOn": "قبلت الطلب، وزيارتك يوم {date}.",
+    "declined": "اعتذرت: {reason}",
+    "done": "أنهيته يوم {date}، والشركة تراجعه.",
+    "accept": "أقبل الطلب",
+    "decline": "أعتذر",
+    "visitDay": "يوم الزيارة",
+    "acceptSend": "تأكيد القبول",
+    "reason": "سبب الاعتذار",
+    "declineSend": "إرسال الاعتذار",
+    "finish": "انتهيت من الإصلاح",
+    "photosHint": "أرفق صور الإصلاح بعد الانتهاء (حتى 4).",
+    "addPhoto": "إضافة صورة",
+    "removePhoto": "حذف الصورة",
+    "finishSend": "تأكيد الانتهاء"
   }
 }

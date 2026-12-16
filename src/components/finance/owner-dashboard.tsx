@@ -180,7 +180,12 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
                 ) : x.kind === "client" ? (
                   x.label
                 ) : x.kind === "subcontractors" ? (
-                  x.label === "late" ? t("out_subsLate") : t("out_subsPayday", { date: fmt.payDay(x.date) })
+                  // every figure opens its details (Sara, 4و): who is owed (the list's guard = purchases.view + costs.view)
+                  f.links.costs ? (
+                    <Link href={`${base}/projects/subcontractors?view=owed`} className="hover:text-primary hover:underline" data-testid="flow-subs">
+                      {x.label === "late" ? t("out_subsLate") : t("out_subsPayday", { date: fmt.payDay(x.date) })}
+                    </Link>
+                  ) : x.label === "late" ? t("out_subsLate") : t("out_subsPayday", { date: fmt.payDay(x.date) })
                 ) : (
                   t(`out_${x.kind}` as "out_payroll", { label: x.label })
                 )}

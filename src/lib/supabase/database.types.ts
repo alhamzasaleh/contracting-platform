@@ -916,7 +916,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply";
 export type WaThreadRow = {
   id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
   last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
@@ -1265,6 +1265,17 @@ export type Database = {
       set_quote_subcontractor: { Args: { p_quote: string; p_subcontractor: string | null; p_terms?: Json | null }; Returns: undefined };
       items_service_stages: { Args: { p_service: string }; Returns: { seq: number; name: string; payment_event: string | null }[] };
       run_sub_due_reminders: { Args: Record<string, never>; Returns: number };
+      run_maintenance_forward_reminders: { Args: Record<string, never>; Returns: number };
+      forward_maintenance: { Args: { p_request: string; p_sub: string; p_body: string; p_photos: string[] }; Returns: string };
+      withdraw_maintenance_forward: { Args: { p_forward: string; p_reason: string }; Returns: undefined };
+      maintenance_forward_list: {
+        Args: { p_org: string };
+        Returns: { id: string; maintenance_id: string; subcontractor_id: string; subcontractor_number: string; subcontractor_name: string; body: string; photos: string[]; status: string; visit_on: string | null; decline_reason: string | null; answered_at: string | null; done_photos: string[]; done_at: string | null; withdraw_reason: string | null; withdrawn_at: string | null; created_at: string }[];
+      };
+      maintenance_forward_choices: { Args: { p_org: string }; Returns: { contract_id: string; subcontractor_id: string; number: string; name: string; reachable: boolean; link_live: boolean }[] };
+      subcontractor_portal_maintenance: { Args: { p_number: string; p_token: string }; Returns: Json };
+      subcontractor_portal_forward_target: { Args: { p_number: string; p_token: string; p_forward: string }; Returns: Json };
+      subcontractor_portal_answer_maintenance: { Args: { p_number: string; p_token: string; p_forward: string; p_action: string; p_visit: string | null; p_reason: string | null; p_photos: string[] }; Returns: boolean };
       run_sub_payday: { Args: Record<string, never>; Returns: number };
       sub_payday: { Args: { p_org: string }; Returns: number | null };
       apply_service_items: { Args: { p_service: string; p_seen: number; p_ops: Json }; Returns: { added: number; updated: number } };

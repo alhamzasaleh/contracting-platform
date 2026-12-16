@@ -5,7 +5,7 @@
  * when the client receives that stage. Three states (Sara, Dec 2026): not due yet, owed (with what
  * is left), paid. Shown on his card (staff) and on his own page («دفعاتك»).
  */
-import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { AlertCircle, CalendarClock, CheckCircle2, Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormatter } from "@/components/formatter-provider";
 import { dueStates } from "@/lib/items/subcontractor";
@@ -47,6 +47,9 @@ export function SubDues({ dues, paid, own = false, payday, today }: {
                   <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-hidden />
                 ) : st === "due" && (late || !pd) ? (
                   <AlertCircle className={cn("size-3.5 shrink-0", late ? "text-danger" : "text-warning")} aria-hidden />
+                ) : st === "due" ? (
+                  // due and waiting for its payday: a calendar, apart from «not due yet» (Sara, 4و)
+                  <CalendarClock className="size-3.5 shrink-0 text-primary" aria-hidden />
                 ) : (
                   <Clock className="size-3.5 shrink-0 text-subtle-foreground" aria-hidden />
                 )}

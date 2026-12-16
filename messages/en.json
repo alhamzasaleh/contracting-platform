@@ -344,7 +344,8 @@
       "service_subcontractors": "Service subcontractors",
       "subcontractor_dues": "Subcontractor payments",
       "quote_sub_terms": "Quote subcontractor's payment terms",
-      "subcontractor_payments_void": "Cancelled payment vouchers"
+      "subcontractor_payments_void": "Cancelled payment vouchers",
+      "maintenance_forwards": "Maintenance sent to a subcontractor"
     },
     "fields": {
       "vat_since": "VAT registration date",
@@ -1129,7 +1130,18 @@
     "subInvoiceDate": "His invoice can't be dated after today",
     "subInvoiceVatMax": "More than the most VAT this voucher's amount can carry ({max})",
     "subInvoiceVatNone": "It can carry no VAT: enter his VAT number and registration date from his certificate first",
-    "subPayClosedQuarter": "The voucher (or one of the subcontractor's vouchers) is in a closed VAT quarter («Purchase VAT»): reopen the quarter first."
+    "subPayClosedQuarter": "The voucher (or one of the subcontractor's vouchers) is in a closed VAT quarter («Purchase VAT»): reopen the quarter first.",
+    "forwardAlready": "The request is already with a subcontractor; take it back first.",
+    "forwardNotOnProject": "This subcontractor didn't work on this project.",
+    "forwardWarrantyEnded": "The project's warranty has ended.",
+    "forwardNotCovered": "The client pays for this request; it can't go under the subcontractor's warranty.",
+    "forwardNotOpen": "The request isn't open.",
+    "subVisitNeeded": "Choose the visit day.",
+    "subReasonNeeded": "Write the reason for declining.",
+    "subAnswered": "You've already answered this request; refresh the page.",
+    "subNotAccepted": "Accept the request first.",
+    "subVisitPast": "The visit day is before today.",
+    "subForwardGone": "The request is no longer with you; the company took it back."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3170,7 +3182,7 @@
     "flag_dueToday": "To be paid today",
     "headPay": "To be paid {date}: {amount}",
     "headPayToday": "To be paid today: {amount}",
-    "headPayLate": ", of which {late} late since {since}",
+    "headPayLate": " (of which {late} late since {since})",
     "headAllLate": "All late since {since} ({n, plural, one {# day} other {# days}})",
     "listPayday": "Paid every {day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
     "dueOnPayday": "To be paid {date}",
@@ -3870,9 +3882,16 @@
     "agreement_cancel_overpaid": "{number} was cancelled; subcontractor {name} was paid {amount} more than he earned, kept as a credit with him",
     "agreement_stage_moved": "The «{from}» stage is no longer on {number}: subcontractor {name}'s payment {seq} moved to «{stage}»",
     "sub_due_payday": " · paid on {date}",
+    "sub_reply_accepted": "Subcontractor {name} accepted maintenance request {number} on {contract}",
+    "sub_reply_accepted_on": "Subcontractor {name} accepted maintenance request {number} on {contract}, visiting on {date}",
+    "sub_reply_declined": "Subcontractor {name} declined maintenance request {number} on {contract}",
+    "sub_reply_declined_reason": "Subcontractor {name} declined maintenance request {number} on {contract}: {reason}",
+    "sub_reply_done": "Subcontractor {name} finished maintenance request {number} on {contract}; check it and tell the client",
+    "sub_reply_waiting": "Subcontractor {name} hasn't answered maintenance request {number} on {contract} for two working days",
     "sub_payday": "Subcontractors' payday today: {n, plural, one {# subcontractor} other {# subcontractors}}, total {amount}",
     "sub_payday_late": "Subcontractors' payday today: {n, plural, one {# subcontractor} other {# subcontractors}}, total {amount}, of which {late} late",
-    "k_subcontractor_payday": "Subcontractors' payday"
+    "k_subcontractor_payday": "Subcontractors' payday",
+    "k_maintenance_sub_reply": "Subcontractors' answers to maintenance requests"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -4062,7 +4081,29 @@
     "closedBy": "Closed by {name} on {date}",
     "ourTeam": "our team",
     "rejectedBy": "Rejected by {name} on {date}",
-    "doneBy": "Subcontractor on this project:"
+    "doneBy": "Subcontractor on this project:",
+    "fwdButton": "Send to subcontractor",
+    "fwdTitle": "Send {number} to the subcontractor",
+    "fwdIntro": "It reaches his page to accept or decline, and his answers come back here.",
+    "fwdWho": "The subcontractor who did the works",
+    "fwdNoPhone": "We have no mobile for him, so no message reaches him. Send him his page link yourself.",
+    "fwdNoLink": "He has no live page link. Create one from his page so he sees the request.",
+    "fwdBody": "What he's asked to do",
+    "fwdBodyHint": "He sees it as written, without the client's name or mobile.",
+    "fwdPhotos": "Photos he sees",
+    "fwdPhoto": "Photo {n}",
+    "fwdSend": "Send",
+    "fwdSent": "Sent to {name} on {date}, waiting for his answer",
+    "fwdAccepted": "Accepted by {name}",
+    "fwdAcceptedOn": "Accepted by {name}, visiting on {date}",
+    "fwdDeclined": "{name} declined: {reason}",
+    "fwdDone": "Finished by {name} on {date}",
+    "fwdDoneHint": "Check the repair, then set the request to «Resolved» so the client is told.",
+    "fwdWithdrawn": "Taken back from {name}: {reason}",
+    "fwdWithdraw": "Take it back",
+    "fwdWithdrawTitle": "Take the request back from {name}",
+    "fwdWithdrawIntro": "It leaves his page; you can send it to someone else or do it with your team.",
+    "fwdWithdrawReason": "Reason"
   },
   "warranty": {
     "title": "Warranty & maintenance",
@@ -4716,8 +4757,8 @@
   },
   "subPage": {
     "payday": "Payday: every {day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
-    "paydayNext": ". Next payday {date}: {amount}",
-    "paydayLate": " · plus late from before: {amount}",
+    "paydayNext": ". Next payday <b>{date}</b>: <b>{amount}</b>",
+    "paydayLate": " (of which {amount} was due on {since})",
     "intro": "This is your page to follow your projects with us, the work recorded for you, your payments and balance.",
     "projects": "Projects",
     "statementPdf": "Download the statement (PDF)",
@@ -4747,7 +4788,9 @@
     "writeTotal": "Total",
     "writeRounding": "A one-halala VAT difference from rounding is fine.",
     "valueVatMixed": "Including VAT on your work after your registration",
-    "agreedOwn": "Your agreement value"
+    "agreedOwn": "Your agreement value",
+    "paydayToday": ". Paid <b>today</b>: <b>{amount}</b>",
+    "paydayAllLate": " (due on {since})"
   },
   "addendumDoc": {
     "cr": "CR {n}",
@@ -5466,5 +5509,29 @@
     "kw_settings_booking": "حجز مواعيد معاينة مدن booking slots",
     "kw_settings_qoyod": "قيود محاسبة qoyod accounting",
     "kw_settings_audit": "سجل تدقيق audit log"
+  },
+  "subMaint": {
+    "title": "Warranty maintenance requests",
+    "intro": "Clients' requests on your works during the warranty. Accept and set the day you'll come, or decline with a reason.",
+    "sentOn": "Received {date}",
+    "st_sent": "Waiting for your answer",
+    "st_accepted": "Accepted",
+    "st_declined": "Declined",
+    "st_done": "Done",
+    "accepted": "You accepted the request.",
+    "acceptedOn": "You accepted the request, visiting on {date}.",
+    "declined": "You declined: {reason}",
+    "done": "Finished on {date}; the company is checking it.",
+    "accept": "Accept the request",
+    "decline": "Decline",
+    "visitDay": "Visit day",
+    "acceptSend": "Confirm",
+    "reason": "Reason for declining",
+    "declineSend": "Send",
+    "finish": "I've finished the repair",
+    "photosHint": "Attach photos of the repair once done (up to 4).",
+    "addPhoto": "Add a photo",
+    "removePhoto": "Remove the photo",
+    "finishSend": "Confirm it's done"
   }
 }
