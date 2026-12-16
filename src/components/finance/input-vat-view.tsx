@@ -145,15 +145,15 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
             <table className="w-full min-w-[420px] border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
-                  <th className="py-2 text-start font-semibold">{t("vatProject")}</th>
-                  <th className="py-2 text-end font-semibold">{t("vatOpen")}</th>
-                  <th className="py-2 text-end font-semibold">{t("vatRecovered")}</th>
+                  <th className="py-2 pe-3 text-start font-semibold">{t("vatProject")}</th>
+                  <th className="py-2 ps-3 text-end font-semibold">{t("vatOpen")}</th>
+                  <th className="py-2 ps-3 text-end font-semibold">{t("vatRecovered")}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.projects.map((p) => (
                   <tr key={p.key || "stock"} className="border-b border-border/60" data-testid="vat-project">
-                    <td className="py-2">
+                    <td className="py-2 pe-3">
                       {p.number ? (
                         <>
                           {p.href ? (
@@ -169,8 +169,8 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
                         t("vatStock")
                       )}
                     </td>
-                    <td className="py-2 text-end font-latin tabular-nums">{fmt.money(p.open)}</td>
-                    <td className="py-2 text-end font-latin tabular-nums">{fmt.money(p.recovered)}</td>
+                    <td className="whitespace-nowrap py-2 ps-3 text-end font-latin tabular-nums">{fmt.money(p.open)}</td>
+                    <td className="whitespace-nowrap py-2 ps-3 text-end font-latin tabular-nums">{fmt.money(p.recovered)}</td>
                   </tr>
                 ))}
               </tbody>
