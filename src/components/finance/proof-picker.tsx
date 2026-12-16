@@ -12,16 +12,16 @@ import { MAX_TRANSFER_FILE } from "@/lib/transfer-file";
  * «إثبات الحوالة» — the bank's transfer proof (photo or PDF) attached to a payment being recorded
  * (owner, Dec 2026): client payments and payments to subcontractors. Optional; shown for transfers only.
  */
-export function ProofPicker({ id, file, onChange, hint }: { id: string; file: File | null; onChange: (f: File | null) => void; /** another «kept with» line (a receipt — Sara, 5ج-1) */ hint?: string }) {
+export function ProofPicker({ id, file, onChange, hint, label }: { id: string; file: File | null; onChange: (f: File | null) => void; /** another «kept with» line (a receipt — Sara, 5ج-1) */ hint?: string; /** another field name (his credit note, 5ج-2) */ label?: string }) {
   const t = useTranslations("finance");
   const picker = React.useRef<HTMLInputElement>(null);
   return (
-    <Field id={id} label={t("proofLabel")} optional={t("optional")} hint={file ? undefined : (hint ?? t("proofHint"))}>
+    <Field id={id} label={label ?? t("proofLabel")} optional={t("optional")} hint={file ? undefined : (hint ?? t("proofHint"))}>
       <div className="flex flex-wrap items-center gap-2" data-testid="payment-proof">
         <input
           ref={picker}
           id={`${id}-input`}
-          aria-label={t("proofLabel")}
+          aria-label={label ?? t("proofLabel")}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
           className="sr-only"

@@ -114,6 +114,7 @@ export function SubList({ data, base = "", actions, initialView = "all" }: { dat
                 {r.noPhone && <Badge tone="warning" data-testid="sub-flag-no-phone">{t("flag_noPhone")}</Badge>}
                 {r.reported && <Badge tone="warning" data-testid="sub-flag-reported">{t("flag_reported", { number: ltr(r.reported) })}</Badge>}
                 {r.agreementRemark && <Badge tone="warning" data-testid="sub-flag-agreement-remark">{t("flag_agreementRemark", { number: ltr(r.agreementRemark) })}</Badge>}
+                {r.creditDue && <Badge tone="warning" data-testid="sub-flag-credit">{t("flag_creditDue", { vat: fmt.money(r.creditDue.vat) })}</Badge>}
                 {r.unsigned && !r.agreementRemark && <Badge tone="neutral" data-testid="sub-flag-unsigned">{t("flag_unsigned")}</Badge>}
                 <span className="ms-auto flex items-center gap-2 text-end">
                   <span className="grid">

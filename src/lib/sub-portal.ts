@@ -49,7 +49,11 @@ export type SubPortalAgreement = {
   backcharges?: { id: string; amount: number; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null }[];
   /** money he gave back (piece 5ج-1): live ones are taken off what he was paid; cancelled ones are said, never why */
   receipts?: SubPortalReceipt[];
+  /** his credit notes we recorded (piece 5ج-2) and the one we still wait for (null = none) */
+  credit_notes?: SubPortalCredit[];
+  credit_expected?: { vat: number; net: number; invoice_number: string | null } | null;
 };
+export type SubPortalCredit = { number: string; date: string; net: number; vat: number; invoice_number: string | null };
 export type SubPortalReceipt = { number: string; received_on: string; amount: number; method: "cash" | "transfer"; about: "refund" | "repair"; status: "live" | "cancelled"; cancelled_on: string | null; at?: string | null };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand; /** the company's account (money he owes us) */ bank?: { name: string; account_name: string; iban: string } | null };
@@ -131,6 +135,11 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
       backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null, at: b.at ?? null })),
+      credit_notes: ((g as { credit_notes?: { note_number: string; note_date: string; net: unknown; vat: unknown; invoice_number: string | null }[] }).credit_notes ?? []).map((c) => ({ number: c.note_number, date: c.note_date, net: n(c.net), vat: n(c.vat), invoice_number: c.invoice_number ?? null })),
+      credit_expected: (() => {
+        const e = (g as { credit_expected?: { vat: unknown; net: unknown; invoice_number: string | null } | null }).credit_expected;
+        return e ? { vat: n(e.vat), net: n(e.net), invoice_number: e.invoice_number ?? null } : null;
+      })(),
       receipts: ((g as { refunds?: (Omit<SubPortalReceipt, "amount"> & { amount: unknown })[] }).refunds ?? []).map((r) => ({ number: r.number, received_on: r.received_on, amount: n(r.amount), method: r.method, about: r.about, status: r.status, cancelled_on: r.cancelled_on ?? null, at: r.at ?? null })),
     };
     return { ...shaped, agreed: portalAgreementValue(shaped, sub, vatRate, today), words: portalVatWords(shaped, sub, today) };
@@ -145,6 +154,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     agreements.flatMap((g) => (g.voids ?? []).map((v) => ({ ...v, agreement_id: g.id }))),
     agreements.flatMap((g) => g.backcharges.map((b) => ({ ...b, agreement_id: g.id }))),
     agreements.flatMap((g) => g.receipts.map((r) => ({ agreement_id: g.id, number: r.number, on: r.received_on, amount: r.amount, status: r.status, at: r.at, method: r.method }))),
+    agreements.flatMap((g) => g.credit_notes.map((c) => ({ agreement_id: g.id, number: c.number, on: c.date, vat: c.vat, invoice_number: c.invoice_number }))),
   );
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),

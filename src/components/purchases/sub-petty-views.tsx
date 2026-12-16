@@ -47,6 +47,7 @@ import { IconButton } from "@/components/ui/icon-action";
 import { dueOfWork } from "@/lib/items/subcontractor";
 import { settle } from "@/lib/client/action";
 import { ReceiptMoveLine, ReceiveDialog } from "@/components/subcontractors/sub-receipts";
+import { CreditDueLine, CreditNoteLine } from "@/components/subcontractors/sub-credit-notes";
 import { receiptTarget } from "@/lib/subcontractors/receipts";
 
 type Act<T = undefined> = (i: Record<string, unknown>) => Promise<ActionResult<T>>;
@@ -438,6 +439,8 @@ export type SubActions = {
   sendAgreement?: AgreementSignActions["send"]; withdrawAgreement?: AgreementSignActions["withdraw"];
   /** piece 5ج-1: money he gives back (finance.manage), with the bank's proof, and the owner's cancellation */
   addReceipt?: Act; addReceiptProof?: (fd: FormData) => Promise<ActionResult>; cancelReceipt?: (i: { id: string; reason: string }) => Promise<ActionResult>;
+  /** piece 5ج-2: his credit note (finance.manage) */
+  recordCredit?: Act; recordCreditFile?: (fd: FormData) => Promise<ActionResult>; removeCredit?: (i: { id: string; reason: string }) => Promise<ActionResult>;
 };
 
 export function SubcontractorsView({ data, actions, base = "", orgName = "", single = false }: {
@@ -664,6 +667,15 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         <AlertTriangle className="size-3.5" /> {t("overEarned")}
                       </p>
                     )}
+                    {/* his credit note expected (piece 5ج-2): asked, recorded here */}
+                    <CreditDueLine
+                      g={g}
+                      sub={{ name: s.name, phone: s.phone }}
+                      project={p?.client ?? ""}
+                      orgName={orgName}
+                      rate={data.vatRate ?? 15}
+                      actions={data.canPay && actions?.recordCredit ? { record: actions.recordCredit, recordFile: actions.recordCreditFile } : undefined}
+                    />
                     {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid} taken={sum.taken} payday={data.payday} today={data.today} />}
                     <div className="flex flex-wrap gap-2">
                       {data.canManage && s.is_active && g.status === "active" && g.schedule !== "stages" && (
@@ -677,12 +689,14 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         </Button>
                       )}
                     </div>
-                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0) && (
+                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0 || (g.credit_notes?.length ?? 0) > 0) && (
                       <Movements>
                         {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
                         {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} /> })),
                           // money he gave back (piece 5ج-1): with his vouchers by date
                           ...(g.receipts ?? []).map((r) => ({ date: r.received_on, el: <ReceiptMoveLine key={r.id} r={r} base={base} canSeeVouchers={!!data.canSeeVouchers} sub={{ name: s.name, phone: s.phone }} project={p?.client ?? ""} orgName={orgName} cancel={data.canCancel ? actions?.cancelReceipt : undefined} /> })),
+                          // his credit notes (piece 5ج-2): by their date, moving no money
+                          ...(g.credit_notes ?? []).map((c) => ({ date: c.date, el: <CreditNoteLine key={c.id} c={c} canSeeFile={!!data.canSeeVouchers} remove={data.canPay ? actions?.removeCredit : undefined} /> })),
                           ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
                           .map((e) => ({ date: e.date, el: (
                             <li key={e.id} data-pin={e.type === "pay" && e.ack?.status === "reported" ? true : undefined} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">

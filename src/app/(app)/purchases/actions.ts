@@ -2,6 +2,7 @@
 import { fillSupplierDetails } from "@/lib/data/supplier-details";
 import { subPayError } from "@/lib/subcontractors/pay-errors";
 import { receiptError } from "@/lib/subcontractors/receipts";
+import { creditNoteError } from "@/lib/subcontractors/credit-notes";
 import { agreementError } from "@/lib/subcontractors/agreement";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 import { waDay } from "@/lib/whatsapp/client-messages";
@@ -59,6 +60,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   // a voucher a closed VAT quarter covers (piece 2c-1): reopen the quarter first
   if (m.includes("voucher in a closed quarter")) return { ok: false, error: "subPayClosedQuarter" };
   if (m === "future date") return { ok: false, error: "futureDate" };
+  // reopening a closed agreement whose advance his credit note took the VAT off (piece 5ج-2)
+  if (m.includes("refund the advance first")) return { ok: false, error: "creditReopen" };
   const subPay = subPayError(m);
   if (subPay) return { ok: false, error: subPay };
   if (m.includes("paid by its schedule") || m.includes("set by its schedule")) return { ok: false, error: "agreementScheduled" };
@@ -805,6 +808,102 @@ export async function cancelSubReceipt(input: unknown): Promise<ActionResult> {
     if ((error.message ?? "").includes("already cancelled")) return { ok: false, error: "subReceiptAlreadyCancelled" };
     if ((error.message ?? "").includes("a payment relies on it")) return { ok: false, error: "receiptRelied" };
     return fail(error, "cancel sub receipt");
+  }
+  return done();
+}
+
+// --- His credit note (piece 5ج-2) ---------------------------------------------------
+
+const creditInput = z.object({
+  key: id, agreement_id: id, payment_id: id, number: z.string().trim().min(1).max(40), note_date: day,
+  net: z.number().positive().max(100_000_000), vat: z.number().positive().max(100_000_000),
+}).strict();
+const CREDIT_FIELD: Record<string, string> = {
+  creditOverExpected: "vat", creditOverInvoice: "vat", creditVatRate: "vat", creditDate: "note_date", creditNumberTaken: "number", creditInvoice: "payment_id",
+};
+
+/** the note this dialog's key made, if it is the one asked for */
+async function sameCredit(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, d: z.infer<typeof creditInput>) {
+  const { data } = await supabase.from("subcontractor_credit_notes").select("agreement_id, payment_id, note_date, net, vat").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
+  return !!data && data.agreement_id === d.agreement_id && data.payment_id === d.payment_id && data.note_date === d.note_date
+    && Math.abs(Number(data.net) - d.net) < 0.005 && Math.abs(Number(data.vat) - d.vat) < 0.005;
+}
+
+function creditFailure(error: { message?: string; code?: string }, what: string): ActionResult {
+  const e = creditNoteError(error.message ?? "");
+  if (e) return { ok: false, error: e.key, fieldErrors: CREDIT_FIELD[e.key] ? { [CREDIT_FIELD[e.key]]: e.key } : undefined };
+  return fail(error as Parameters<typeof fail>[0], what);
+}
+
+/** His credit note recorded on one of his invoices (finance.manage): only through record_sub_credit_note, as the user. */
+export async function recordSubCreditNote(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = creditInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.note_date > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { note_date: "futureDate" } };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_sub_credit_note", { p_agreement: d.agreement_id, p_payment: d.payment_id, p_number: d.number, p_date: d.note_date, p_net: d.net, p_vat: d.vat, p_key: d.key });
+  if (error) {
+    if (await sameCredit(supabase, session.organization.id, d)) return done();
+    return creditFailure(error, "sub credit note");
+  }
+  return done();
+}
+
+/** The same with his note's file (transfer-proofs/<org>/<contract>/scn-<key>.<ext>, private). */
+export async function recordSubCreditNoteFile(fd: FormData): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = creditInput.safeParse({
+    key: fd.get("key"), agreement_id: fd.get("agreement_id"), payment_id: fd.get("payment_id"), number: fd.get("number"), note_date: fd.get("note_date"),
+    net: Number(fd.get("net")), vat: Number(fd.get("vat")),
+  });
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  if (parsed.data.note_date > riyadhToday()) return { ok: false, error: "futureDate", fieldErrors: { note_date: "futureDate" } };
+  const file = await transferFile(fd.get("file"));
+  if (!file.ok) return file;
+  const orgId = session.organization.id;
+  const d = parsed.data;
+  const supabase = await createClient();
+  // the agreement read as the user (RLS + his projects): its contract names the folder
+  const { data: g } = await supabase.from("subcontractor_agreements").select("contract_id").eq("id", d.agreement_id).eq("organization_id", orgId).maybeSingle();
+  if (!g?.contract_id) return { ok: false, error: "noAccess" };
+  const path = `${orgId}/${g.contract_id}/scn-${d.key}.${transferFileExt(file.type)}`;
+  const admin = createAdminClient();
+  const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
+  if (up.error && !/exist|duplicate/i.test(up.error.message)) {
+    console.error("[subs] credit note file upload failed");
+    return { ok: false, error: "error" };
+  }
+  const { error } = await supabase.rpc("record_sub_credit_note", { p_agreement: d.agreement_id, p_payment: d.payment_id, p_number: d.number, p_date: d.note_date, p_net: d.net, p_vat: d.vat, p_key: d.key, p_file_path: path, p_file_type: file.type });
+  if (error) {
+    // the same dialog sent again finds its note by the key: the file stays with it
+    const { data: mine } = await supabase.from("subcontractor_credit_notes").select("file_path").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
+    if (mine?.file_path === path && (await sameCredit(supabase, orgId, d))) return done();
+    if (mine?.file_path !== path) {
+      const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
+      if (rm) console.error("[subs] credit note file not removed", rm.message);
+    }
+    return creditFailure(error, "sub credit note file");
+  }
+  return done();
+}
+
+/** A note entered by mistake taken off (finance.manage, with a reason): its line stays «محذوف». */
+export async function removeSubCreditNote(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, reason: z.string().trim().min(3).max(300) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_sub_credit_note", { p_id: parsed.data.id, p_reason: parsed.data.reason });
+  if (error) {
+    const e = creditNoteError(error.message ?? "");
+    if (e?.key === "reasonShort") return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
+    if (e) return { ok: false, error: e.key };
+    return fail(error, "remove sub credit note");
   }
   return done();
 }

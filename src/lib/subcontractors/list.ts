@@ -50,6 +50,8 @@ export type SubListRow = {
   agreementRemark: string | null;
   /** a running agreement awaiting his signature (piece 5ب): the last priority, never «needs action» by itself */
   unsigned: string | null;
+  /** his credit note is expected (piece 5ج-2): the VAT and the invoice to name; needs action, after the reviews */
+  creditDue: { vat: number; invoice: string } | null;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -91,7 +93,11 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     const running = own.filter((g) => g.status === "active");
     const agreementRemark = running.find((g) => signState(g.versions ?? []).state === "remark")?.number ?? null;
     const unsigned = running.find((g) => payWarning(g, g.versions ?? []) != null)?.number ?? null;
+    // his credit notes expected (the database's rule, per agreement): summed, the first invoice named
+    const credits = own.filter((g) => g.credit_due);
+    const creditDue = credits.length ? { vat: r2(credits.reduce((a, g) => a + g.credit_due!.vat, 0)), invoice: credits[0].credit_due!.invoice_number } : null;
     return {
+      creditDue,
       reported,
       agreementRemark,
       unsigned,
@@ -104,7 +110,8 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
   });
   // a voucher he says never reached him comes right after late money (Sara, 5أ)
   // his comment on an agreement right after the reviews; an agreement only awaiting his signature last (piece 5ب)
-  const rank = (r: SubListRow) => Math.min(RANK[r.flag ?? ""] ?? (r.noPhone ? 3 : r.unsigned ? 8 : 9), r.reported ? 0.5 : 9, r.agreementRemark ? 2.5 : 9);
+  // his credit note expected after them, before what only awaits his signature (piece 5ج-2)
+  const rank = (r: SubListRow) => Math.min(RANK[r.flag ?? ""] ?? (r.noPhone ? 3 : r.unsigned ? 8 : 9), r.reported ? 0.5 : 9, r.agreementRemark ? 2.5 : 9, r.creditDue ? 2.7 : 9);
   // stopped and settled go last; a stopped one still owed money stays among the others (Munira)
   const settledStop = (r: SubListRow) => Number(!r.active && r.balance <= 0.005);
   return rows.sort(
@@ -150,7 +157,7 @@ export function subListFilter(rows: SubListRow[], view: SubListView, q: string) 
     if (view === "owed") return r.balance > 0.005;
     // no phone to reach him: one tap to fix, after the money (Sara)
     // late money, or his payday is today; what is paid next week isn't an action yet (piece 4d)
-    if (view === "review") return r.flag === "late" || r.payToday || (r.active && r.review != null) || r.noPhone || r.reported != null || r.agreementRemark != null;
+    if (view === "review") return r.flag === "late" || r.payToday || (r.active && r.review != null) || r.noPhone || r.reported != null || r.agreementRemark != null || r.creditDue != null;
     if (!r.active) return r.balance > 0.005;
     return true;
   });

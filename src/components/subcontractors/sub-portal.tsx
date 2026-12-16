@@ -320,6 +320,28 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
           <p className="text-xs text-muted-foreground" data-testid="sub-invoice-rounding">{t("writeRounding")}</p>
         </div>
       )}
+      {/* his credit note: the one we wait for, with the figures to write, then those we recorded (piece 5ج-2) */}
+      {data.agreements.some((g) => g.credit_expected || (g.credit_notes?.length ?? 0) > 0) && (
+        <div className="grid gap-3 border-t border-border pt-3 text-[13px]" data-testid="sub-credit">
+          {data.agreements.filter((g) => g.credit_expected).map((g) => {
+            const e = g.credit_expected!;
+            return (
+              <div key={g.id} className="grid gap-1 rounded-2xl bg-background p-3" data-testid="sub-credit-expected">
+                <p className="font-semibold">{t("creditWait", { invoice: ltr(e.invoice_number ?? "") })}</p>
+                <p className="text-muted-foreground">{g.client}</p>
+                <dl className="grid gap-0.5">
+                  <Amount label={tv("beforeVat")} value={fmt.money(e.net)} />
+                  <Amount label={tv("vatIn", { rate: fmt.number(data.vat_rate) })} value={fmt.money(e.vat)} />
+                  <Amount label={t("writeTotal")} value={fmt.money(Math.round((e.net + e.vat) * 100) / 100)} strong />
+                </dl>
+              </div>
+            );
+          })}
+          {data.agreements.flatMap((g) => g.credit_notes ?? []).map((c) => (
+            <p key={c.number} data-testid="sub-credit-recorded">{t("creditRecorded", { number: ltr(c.number), vat: fmt.money(c.vat), date: fmt.date(c.date) })}</p>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

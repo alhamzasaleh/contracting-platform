@@ -26,6 +26,8 @@ export type StatementBackcharge = { agreement_id: string; on: string; amount: nu
  * money he gave back (piece 5ج-1): live = in the paid column as a minus on its day (his balance goes back toward
  * zero); cancelled = listed «ملغى», moves nothing. `at` = when it was entered (ordered with the vouchers of its day)
  */
+/** his credit note (piece 5ج-2): a line that moves no money, only VAT down */
+export type StatementCredit = { agreement_id: string; number: string; on: string; vat: number; invoice_number?: string | null; at?: string | null };
 export type StatementReceipt = { agreement_id: string; number: string; on: string; amount: number; status: "live" | "cancelled"; at?: string | null; method?: string };
 
 /** what was taken off his balance on these agreements (approved repair deductions only) */
@@ -49,7 +51,7 @@ export const pendingTakenOf = (agreements: { backcharges?: { amount: number; sta
 
 export type StatementRow = {
   date: string;
-  kind: "work" | "payment" | "void" | "backcharge" | "backcharge_void" | "receipt" | "receipt_void";
+  kind: "work" | "payment" | "void" | "backcharge" | "backcharge_void" | "receipt" | "receipt_void" | "credit";
   contract: string;
   client: string;
   scope: string;
@@ -100,7 +102,7 @@ export function sameDay(x: Ordered, y: Ordered) {
   return kx === ky ? 0 : kx < ky ? -1 : 1;
 }
 
-export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = [], receipts: StatementReceipt[] = []) {
+export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = [], receipts: StatementReceipt[] = [], credits: StatementCredit[] = []) {
   const ag = new Map(agreements.map((a) => [a.id, a]));
   const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
@@ -110,6 +112,8 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 0.5, at: b.at ?? null, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
     // a receipt goes with the vouchers of its day; a cancelled one with the cancelled vouchers
     ...receipts.filter((r) => ag.has(r.agreement_id)).map((r) => ({ date: r.on, order: r.status === "live" ? 1 : 2, at: r.at ?? null, key: r.number, kind: r.status === "live" ? ("receipt" as const) : ("receipt_void" as const), a: base(r.agreement_id), r })),
+    // his credit note (piece 5ج-2): live ones only, with the vouchers of its day; its VAT in the VAT column as a minus
+    ...credits.filter((c) => ag.has(c.agreement_id)).map((c) => ({ date: c.on, order: 1.5, at: c.at ?? null, key: c.number, kind: "credit" as const, a: base(c.agreement_id), c })),
   ].sort(sameDay);
   let balance = 0;
   let earned = 0;
@@ -119,8 +123,10 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
   let earnedVat = 0;
   let paidVat = 0;
   let estimatedVat = 0;
+  let creditVat = 0;
   const rows: StatementRow[] = items.map((i) => {
-    const vat = i.kind === "work" ? r2(i.w.vat ?? 0) : i.kind === "payment" ? r2(i.p.vat ?? 0) : 0;
+    const vat = i.kind === "work" ? r2(i.w.vat ?? 0) : i.kind === "payment" ? r2(i.p.vat ?? 0) : i.kind === "credit" ? -r2(i.c.vat) : 0;
+    if (i.kind === "credit") creditVat = r2(creditVat + i.c.vat);
     const estimated = i.kind === "payment" && !!i.p.estimated && vat > 0;
     if (i.kind === "work") earnedVat = r2(earnedVat + vat);
     if (i.kind === "payment") paidVat = r2(paidVat + vat);
@@ -139,14 +145,14 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     return {
       date: i.date, kind: i.kind, contract: i.a.contract, client: i.a.client, scope: i.a.scope,
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
-      voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : i.kind === "receipt" || i.kind === "receipt_void" ? i.r.number : null, note: i.kind === "work" ? i.w.note : null,
+      voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : i.kind === "receipt" || i.kind === "receipt_void" ? i.r.number : i.kind === "credit" ? i.c.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
       about: i.kind === "backcharge" || i.kind === "backcharge_void" ? i.b.about ?? null : null,
-      earned: e, paid: p, back: i.kind === "receipt" || i.kind === "receipt_void" ? r2(i.r.amount) : 0, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
+      earned: e, paid: p, back: i.kind === "receipt" || i.kind === "receipt_void" ? r2(i.r.amount) : 0, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : i.kind === "credit" ? i.c.invoice_number ?? null : null,
       received: i.kind === "payment" ? i.p.received_at ?? null : null,
     };
   });
-  return { rows, totals: { earned, paid, back, taken, balance, earnedVat, paidVat, estimatedVat } };
+  return { rows, totals: { earned, paid, back, taken, balance, earnedVat, paidVat, estimatedVat, /** his credit notes' VAT (piece 5ج-2) */ creditVat } };
 }
 
 /** One subcontractor's totals over all his projects (agreed, earned, paid, due now). */
