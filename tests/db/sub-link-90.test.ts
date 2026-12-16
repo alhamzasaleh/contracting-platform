@@ -210,7 +210,7 @@ describe("piece 4ح: extending his link", () => {
     expect(owners.map((o) => o.u)).not.toContain(viewer); // no purchases.manage / costs.view
     expect(owners.map((o) => o.u)).not.toContain(field); // no costs.view
     expect(owners.map((o) => o.u)).not.toContain(scoped); // doesn't see his project
-    expect(owners[0].link).toBe(`/projects/subcontractors/${subNumber}`);
+    expect(owners[0].link).toBe(`/projects/subcontractors/${subNumber}#sub-link`);
     expect(owners[0].params.name).toBe("مقاول الجبس");
     const n = await count();
     await as("service_role", (q) => q("select public.run_sub_link_reminders()"));

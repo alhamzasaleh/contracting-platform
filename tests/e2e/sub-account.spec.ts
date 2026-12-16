@@ -54,6 +54,8 @@ test("an expired link is extended 90 days and stays the same link (piece 4ح)", 
   await expect(page.getByText(/انتهى رابطه في/).first()).toBeVisible();
   await link.getByTestId("sub-link-extend").click();
   await expect(link.getByTestId("sub-link-extended")).toBeVisible();
-  // extended to the most it can: the button says so and can't be pressed again
-  await expect(link.getByTestId("sub-link-extend")).toBeDisabled();
+  await expect(link.getByTestId("sub-link-extended")).toContainText("انمدّ نفس الرابط");
+  // extended to the most it can: the button goes, the date reads in the state line (Sara)
+  await expect(link.getByTestId("sub-link-extend")).toHaveCount(0);
+  await expect(link.getByRole("button", { name: "رابط جديد (يلغي القديم)" })).toBeVisible();
 });

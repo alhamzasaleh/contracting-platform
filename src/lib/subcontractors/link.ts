@@ -5,8 +5,8 @@
  */
 import { riyadhDay } from "@/lib/inbox";
 
-/** «ينتهي رابطه خلال n يوم» this many days ahead while he works on a project */
-export const SUB_LINK_SOON = 14;
+/** «ينتهي رابطه خلال n يوم» this many days ahead while he has something to follow there — the bell's own rule (4ح) */
+export const SUB_LINK_SOON = 7;
 
 export type SubLinkState = { kind: "none" | "active" | "soon" | "expired"; until: string | null; days: number };
 
@@ -21,7 +21,7 @@ export const subLinkAtMax = (until: string | null, now: Date) => !!until && unti
 /** `expires_at` of a link whose last day is `until` (Riyadh midnight after it) */
 export const subLinkExpiry = (until: string) => new Date(Date.parse(`${until}T00:00:00+03:00`) + DAY).toISOString();
 
-/** `hasActive` = he works on a project now (a running agreement) */
+/** `hasActive` = he has something to follow there: a running agreement or money left between us (the bell's rule) */
 export function subLinkState(link: { expires_at: string } | null, now: Date, hasActive: boolean): SubLinkState {
   if (!link) return { kind: "none", until: null, days: 0 };
   const exp = new Date(link.expires_at).getTime();

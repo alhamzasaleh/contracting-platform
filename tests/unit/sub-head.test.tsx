@@ -83,25 +83,26 @@ describe("his page link on his card (piece 4b)", () => {
     return render(<SubcontractorsView single data={data} actions={extend ? ({ extendLink: async () => ({ ok: true as const, data: { until: "2027-03-16", changed: true } }), issueLink: noop } as never) : undefined} />);
   };
   // piece 4ح: «مدّد الرابط 90 يوم» keeps the same link — live or expired, never when there is none
-  it("offers to extend a live or an expired link (outline), says when it is already at its longest", () => {
+  it("offers to extend a live or an expired link (outline); none at its longest, never a disabled button repeating the date (Sara)", () => {
     const end90 = new Date(Date.parse(`${new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00+03:00`) + 91 * 86_400_000).toISOString();
-    expect(withLink(new Date(Date.now() + 20 * 86_400_000).toISOString(), true)).toContain("مدّد الرابط 90 يوم");
-    expect(withLink("2026-12-01T21:00:00Z", true)).toContain("مدّد الرابط 90 يوم");
-    const max = withLink(end90, true);
-    expect(max).toContain("ممدّد لأقصى مدة");
-    expect(max).toMatch(/data-testid="sub-link-extend"[^>]*disabled|disabled[^>]*data-testid="sub-link-extend"/);
+    expect(withLink(new Date(Date.now() + 20 * 86_400_000).toISOString(), true)).toContain("مدّد الرابط 90 يوماً");
+    expect(withLink("2026-12-01T21:00:00Z", true)).toContain("مدّد الرابط 90 يوماً");
+    expect(withLink(end90, true)).not.toContain('data-testid="sub-link-extend"');
     expect(withLink(null, true)).not.toContain("مدّد الرابط");
+    // an expired one: a new link says it cancels the old (the extend comes first — Sara)
+    expect(withLink("2026-12-01T21:00:00Z", true)).toContain("رابط جديد (يلغي القديم)");
   });
   it("an expired link is said with its day and asks for a new one; no reminder of a dead link", () => {
     const html = withLink("2026-12-01T21:00:00Z");
     expect(html).toContain("انتهى رابطه في");
     expect(html).not.toContain("تذكير بالواتساب");
   });
-  it("a live link says until when and that it is extended", () => {
+  it("a live link says until when, without explaining how the system extends it (Sara, 4ح)", () => {
     const html = withLink(new Date(Date.now() + 60 * 86_400_000).toISOString());
-    expect(html).toContain("ويتمدّد مع كل عمل أو دفعة تُسجَّل له");
+    expect(html).toContain("الرابط شغّال حتى");
+    expect(html).not.toContain("ويتمدّد مع كل عمل");
   });
-  it("ending within two weeks while he works: the days left, asks to extend the same link (piece 4ح), no reminder", () => {
+  it("ending within a week while he works: the days left, asks to extend the same link (piece 4ح), no reminder", () => {
     const html = withLink(new Date(Date.now() + 5 * 86_400_000).toISOString());
     expect(html).toContain("ينتهي رابطه خلال");
     expect(html).toContain("مدّده ويبقى نفس الرابط");
@@ -115,9 +116,8 @@ describe("his page link on his card (piece 4b)", () => {
     expect(html).toContain("ينتهي رابطه اليوم");
     expect(html).not.toContain("خلال 0");
   });
-  it("says it is extended by every work or payment recorded for him, not «حركة»", () => {
+  it("never says «حركة»", () => {
     const html = withLink(new Date(Date.now() + 60 * 86_400_000).toISOString());
-    expect(html).toContain("كل عمل أو دفعة تُسجَّل له");
     expect(html).not.toContain("حركة");
   });
 });

@@ -186,7 +186,7 @@ begin
     loop
       perform private.notify_member(r.org, m.user_id, 'sub_link_expiring',
         jsonb_build_object('name', r.name, 'number', r.number, 'day', r.last_day),
-        '/projects/subcontractors/' || r.number, 'sub_link_expiring:' || r.link_id || ':' || r.last_day);
+        '/projects/subcontractors/' || r.number || '#sub-link', 'sub_link_expiring:' || r.link_id || ':' || r.last_day);
       v_n := v_n + 1;
     end loop;
   end loop;

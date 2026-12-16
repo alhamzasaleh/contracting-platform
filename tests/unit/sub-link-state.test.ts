@@ -12,9 +12,11 @@ describe("his page link's state on his card", () => {
   it("live: valid until its last day", () => {
     expect(subLinkState({ expires_at: EXP }, at("2026-12-16T07:00:00Z"), true)).toEqual({ kind: "active", until: "2027-03-16", days: 90 });
   });
-  it("ending within two weeks while he works on a project: said with the days left", () => {
-    expect(subLinkState({ expires_at: EXP }, at("2027-03-03T09:00:00Z"), true)).toEqual({ kind: "soon", until: "2027-03-16", days: 13 });
-    expect(SUB_LINK_SOON).toBe(14);
+  it("ending within a week while he has something to follow: said with the days left — the bell's own rule (4ح)", () => {
+    expect(subLinkState({ expires_at: EXP }, at("2027-03-10T09:00:00Z"), true)).toEqual({ kind: "soon", until: "2027-03-16", days: 6 });
+    // 13 days ahead: not yet (it was 14 before 4ح — the card and the bell disagreed, Sara)
+    expect(subLinkState({ expires_at: EXP }, at("2027-03-03T09:00:00Z"), true).kind).toBe("active");
+    expect(SUB_LINK_SOON).toBe(7);
   });
   it("ending soon with no running agreement: just its date", () => {
     expect(subLinkState({ expires_at: EXP }, at("2027-03-03T09:00:00Z"), false).kind).toBe("active");

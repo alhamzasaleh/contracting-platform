@@ -286,6 +286,8 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
   // the moment the card opened (read once: a render never reads the clock)
   const [now] = React.useState(() => Date.now());
   const [extended, setExtended] = React.useState<string | null>(null);
+  // the extension's own message went out from the company's number: said once, WhatsApp from mine as a small link (Sara)
+  const [extendedSent, setExtendedSent] = React.useState(false);
   const shown = extended ? { expires_at: subLinkExpiry(extended) } : link;
   const state = subLinkState(shown, new Date(now), working);
   const live = state.kind === "active" || state.kind === "soon";
@@ -295,7 +297,7 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
   const newUntil = new Date(now + 3 * 3600_000 + 90 * 86_400_000).toISOString().slice(0, 10);
   const text = url ? t("waLink", { name: s.name, org: orgName, url, date: fmt.date(newUntil) }) : t("waReminder", { name: s.name, org: orgName, date: fmt.date(state.until ?? newUntil) });
   return (
-    <div className="grid gap-2 rounded-2xl border border-border p-3" data-testid="sub-link">
+    <div id="sub-link" className="grid scroll-mt-24 gap-2 rounded-2xl border border-border p-3" data-testid="sub-link">
       <p className="flex items-center gap-2 text-[13px] font-bold">
         <Link2 className="size-4" /> {t("pageTitle")}
       </p>
@@ -335,32 +337,36 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
           </div>
         </div>
       )}
+      {/* one line after extending: the date already reads in the state line above (Sara) */}
       {extended && (
-        <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3" data-testid="sub-link-extended">
-          <p className="text-[12px] font-semibold">{t("extendedTo", { date: fmt.date(extended) })}</p>
-          <WhatsAppButton phone={s.phone} text={t("waExtended", { name: s.name, org: orgName, date: fmt.date(extended) })} label={t("sendWhatsapp")} />
+        <div className="flex flex-wrap items-center gap-2" data-testid="sub-link-extended">
+          <p className="text-[12px] font-semibold text-success">{t(extendedSent ? "extendedSent" : "extendedDone")}</p>
+          <WhatsAppButton phone={s.phone} text={t("waExtended", { name: s.name, org: orgName, date: fmt.date(extended) })} label={t(extendedSent ? "sendFromMine" : "sendWhatsapp")} variant={extendedSent ? "ghost" : undefined} />
         </div>
       )}
       <div className="flex flex-wrap gap-2">
         {/* piece 4ح: the SAME link, live or expired, to 90 days from today — never longer; not the card's main step (outline) */}
-        {state.kind !== "none" && actions?.extendLink && !url && (
+        {/* already at its longest: no disabled button repeating the date (Sara) */}
+        {state.kind !== "none" && actions?.extendLink && !url && !atMax && !extended && (
           <Button
             size="sm"
             variant="secondary"
             loading={pending}
-            disabled={atMax}
             data-testid="sub-link-extend"
             onClick={() =>
               run(() => actions.extendLink!({ id: s.id }), {
                 silent: true,
                 onSuccess: (r) => {
-                  if (r.ok && r.data) setExtended(r.data.until);
+                  if (r.ok && r.data) {
+                    setExtended(r.data.until);
+                    setExtendedSent(r.data.autoSent === true);
+                  }
                   autoToast(r);
                 },
               })
             }
           >
-            <CalendarClock /> {atMax ? t("extendMax", { date: fmt.date(state.until!) }) : t("extendLink")}
+            <CalendarClock /> {t("extendLink")}
           </Button>
         )}
         <Button
@@ -380,10 +386,10 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
             })
           }
         >
-          <Send /> {live ? t("renewLink") : state.kind === "expired" ? t("newLink") : t("issueLink")}
+          <Send /> {state.kind === "none" ? t("issueLink") : t("renewLink")}
         </Button>
         {/* ending soon: a new link, not a reminder of the one about to end (Sara) */}
-        {state.kind === "active" && !url && <WhatsAppButton phone={s.phone} text={text} label={t("remindWhatsapp")} />}
+        {state.kind === "active" && !url && !extended && <WhatsAppButton phone={s.phone} text={text} label={t("remindWhatsapp")} />}
         {live && (
           <Button size="sm" variant="ghost" loading={pending} onClick={() => run(actions?.revokeLinks && (() => actions.revokeLinks!({ id: s.id })), { onSuccess: () => setUrl(null) })}>
             <XCircle /> {t("revokeLink")}
@@ -518,7 +524,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   </Button>
                 </div>
               )}
-              {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} owed={due > 0.005} />}
+              {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active") || Math.abs(due) > 0.005} owed={due > 0.005} />}
               {own.length === 0 && <p className="text-[13px] text-muted-foreground">{t("noAgreements")}</p>}
               {own.map((g) => {
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
@@ -749,7 +755,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                 );
               })}
               {/* his page's link: a rare tool, after his agreements (Sara) */}
-              {single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} owed={due > 0.005} />}
+              {single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active") || Math.abs(due) > 0.005} owed={due > 0.005} />}
             </section>
           );
         })

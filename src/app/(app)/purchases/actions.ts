@@ -763,7 +763,8 @@ export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: 
 export async function extendSubLink(input: unknown): Promise<ActionResult<{ until: string; changed: boolean; autoSent?: boolean }>> {
   const session = await getSession();
   if (!can(session, "purchases.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
-  const parsed = z.object({ id: z.uuid() }).strict().safeParse(input);
+  // quiet: extended from the forward dialog — the request's own message carries the date, one message per event (Sara, 4ح)
+  const parsed = z.object({ id: z.uuid(), quiet: z.boolean().optional() }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
   const { data: s } = await supabase.from("subcontractors").select("id, name, phone").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
@@ -780,7 +781,7 @@ export async function extendSubLink(input: unknown): Promise<ActionResult<{ unti
   const until = lastValidDay(data.expires_at);
   revalidatePath("/projects/subcontractors", "layout");
   revalidatePath("/maintenance");
-  const autoSent = data.changed ? await autoWhatsApp(session, s.phone, "lcp_sub_link_extended", [s.name, waDay(until)]) : undefined;
+  const autoSent = data.changed && !parsed.data.quiet ? await autoWhatsApp(session, s.phone, "lcp_sub_link_extended", [s.name, waDay(until)]) : undefined;
   return { ok: true, data: { until, changed: data.changed, autoSent } };
 }
 

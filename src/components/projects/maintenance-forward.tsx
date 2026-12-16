@@ -169,12 +169,12 @@ function ForwardDialog({ r, onClose, forward, extendLink, subHref }: { r: Mainte
       {/* never «sent» to someone who can't open it (Sara): one line, what to do instead */}
       {/* his link expired: the same link opens again with one tap (4ح); revoked or none: a new one from his page */}
       {picked && !picked.link_live && picked.link_extendable && (
-        <div className="grid gap-2" role="alert" data-testid="fwd-link-expired">
+        <div className="grid gap-2" role="status" data-testid="fwd-link-expired">
           {/* who can't extend it is told who can, never asked to do what he can't (Munira) */}
-          <p className="text-[13px] text-danger">{t(extendLink && picked.can_extend ? "fwdLinkExpired" : "fwdLinkExpiredAsk")}</p>
+          <p className="text-[13px] font-semibold text-warning">{t(extendLink && picked.can_extend ? "fwdLinkExpired" : "fwdLinkExpiredAsk")}</p>
           {extendLink && picked.can_extend ? (
             <Button type="button" size="sm" variant="secondary" className="justify-self-start" disabled={extender.pending}
-              onClick={() => extender.run(() => extendLink({ id: picked.id }), { silent: true, onSuccess: (res) => setExtended((x) => ({ ...x, [picked.id]: (res.ok && res.data?.until) || "" })) })}
+              onClick={() => extender.run(() => extendLink({ id: picked.id, quiet: true }), { silent: true, onSuccess: (res) => setExtended((x) => ({ ...x, [picked.id]: (res.ok && res.data?.until) || "" })) })}
               data-testid="fwd-extend">
               <CalendarClock /> {t("fwdExtend")}
             </Button>
