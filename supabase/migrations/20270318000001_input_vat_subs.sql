@@ -170,6 +170,8 @@ begin
   -- everything the closing covers
   lock table public.purchases in share mode;
   lock table public.subcontractor_payments in share mode;
+  -- the registration day it counts by and saves stays the same meanwhile (Munira)
+  perform 1 from public.organizations where id = p_org for share;
   if exists (select 1 from public.input_vat_periods where organization_id = p_org and period = p_period) then
     raise exception 'this quarter is closed already' using errcode = '22023';
   end if;
