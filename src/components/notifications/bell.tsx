@@ -180,7 +180,7 @@ export function useNotificationText() {
         return p.received ? t("sub_payment_received_after", v) : t("sub_payment_not_received", { ...v, note: p.note ? `: ${s("note")}` : "" });
       }
       case "sub_agreement_signed": {
-        const v = { name: s("name"), number: doc(s("number")), agreement: doc(s("agreement")), contract: p.contract ? withProject(s("contract")) : "" };
+        const v = { name: s("name"), number: doc(s("number")), agreement: doc(s("agreement")), contract: p.contract ? t("sub_agreement_in", { contract: withProject(s("contract")) }) : "" };
         return p.remark ? t("sub_agreement_remark", { ...v, remark: s("remark") }) : t("sub_agreement_signed", v);
       }
       case "sub_link_expiring":

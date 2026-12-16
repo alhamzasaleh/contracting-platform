@@ -395,9 +395,14 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
       price_includes_vat: z.boolean().optional(),
       /** the owner answered the database's question on this agreement's price (only ever cleared) */
       vat_review: z.literal(false).optional(),
+      /** piece 5ب: who supplies the materials and his dates — part of what he signs */
+      supplies: z.enum(["us", "sub"]).optional(),
+      starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      ends_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     })
     .strict()
     .refine((g) => g.basis === "lump" || g.quantity_m2 != null, { message: "required", path: ["quantity_m2"] })
+    .refine((g) => !g.starts_on || !g.ends_on || g.ends_on >= g.starts_on, { message: "agreementDates", path: ["ends_on"] })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const { id: agreementId, ...row } = parsed.data;

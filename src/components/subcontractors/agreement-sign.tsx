@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, Check, FileText } from "lucide-react";
+import { AlertTriangle, Check, FileText, Phone } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -9,6 +9,8 @@ import { FormDialog } from "@/components/forms/form-kit";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { WhatsAppButton } from "@/components/whatsapp-button";
+import { phoneForInput } from "@/lib/validation/client-phone";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
@@ -27,8 +29,10 @@ export type AgreementSignActions = {
  * Piece 5ب, his card: where his signature on this agreement stands, the document, and «إرسال للتوقيع» — the
  * dialog shows the materials side and the dates first (part of what he signs).
  */
-export function AgreementSignLine({ g, canManage, hasLink, base = "", actions }: {
+export function AgreementSignLine({ g, canManage, hasLink, base = "", actions, sub, project }: {
   g: SubAgreementView; canManage: boolean; hasLink: boolean; base?: string; actions?: AgreementSignActions;
+  /** who signs it, for the WhatsApp / call next to a waiting agreement or his remark */
+  sub?: { name: string; phone: string | null }; project?: string | null;
 }) {
   const t = useTranslations("subs");
   const te = useTranslations("errors");
@@ -65,6 +69,9 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions }:
       else setMsg(errText(r.error));
     });
 
+  const vatOpen = !!g.vat_review;
+  const docHref = g.number ? `${base}/print/sub-agreements/${encodeURIComponent(g.number)}` : null;
+  const waText = g.number && sub ? t("waAgreementSign", { name: sub.name, number: g.number, project: project ?? "" }) : "";
   const sendLabel = state === "changed" ? t("signSendEdit") : state === "edited" ? t("signSendAgain") : state === "sent" || state === "remark" ? t("signResend") : t("signSend");
   return (
     <div className="grid gap-1.5 text-[13px]" data-testid="agreement-sign">
@@ -74,7 +81,7 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions }:
           <span className="flex items-center gap-1 text-success" data-testid="agreement-signed" title={signed.user_agent ?? undefined}>
             <Check className="size-3.5 shrink-0" aria-hidden />
             {t("signSigned", { name: signed.signed_name ?? "", date: when(signed.signed_at!) })}
-            {deviceLabel(signed.user_agent) && <> · {deviceLabel(signed.user_agent)}</>}
+            {deviceLabel(signed.user_agent) && <> · <bdi>{deviceLabel(signed.user_agent)}</bdi></>}
           </span>
         )}
         {state === "changed" && <span className="font-semibold text-warning" data-testid="agreement-changed">{t("signChanged")}</span>}
@@ -87,17 +94,28 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions }:
       {state === "remark" && waiting?.remark && (
         <p className="flex items-start gap-1.5 rounded-xl bg-warning-soft px-3 py-2" data-testid="agreement-remark">
           <AlertTriangle className="mt-1 size-3.5 shrink-0" aria-hidden />
-          <span dir="auto">{t("signRemark", { text: waiting.remark })}</span>
+          <span className="grid gap-0.5">
+            <span>{t("signRemarkFrom", { date: when(waiting.remark_at ?? waiting.sent_at) })}</span>
+            <span dir="auto" className="whitespace-pre-line font-semibold">«{waiting.remark}»</span>
+          </span>
+        </p>
+      )}
+      {state === "remark" && sub?.phone && (
+        <p className="flex flex-wrap items-center gap-2" data-testid="agreement-remark-contact">
+          <WhatsAppButton phone={sub.phone} text={t("waAgreementRemark", { name: sub.name, number: g.number ?? "" })} label={t("signRemarkReply")} />
+          <a href={`tel:${phoneForInput(sub.phone)}`} className="inline-flex min-h-11 items-center gap-1 px-2 font-semibold text-primary hover:underline">
+            <Phone className="size-3.5" aria-hidden /> {t("signCall")}
+          </a>
         </p>
       )}
       <p className="flex flex-wrap items-center gap-2">
-        {g.number && (
-          <Link href={`${base}/print/sub-agreements/${encodeURIComponent(g.number)}`} target="_blank" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline" data-testid="agreement-doc">
+        {docHref && (
+          <Link href={docHref} target="_blank" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline" data-testid="agreement-doc">
             <FileText className="size-3.5" aria-hidden /> {t("signDoc")}
           </Link>
         )}
         {canManage && actions && state !== "signed" && (
-          <Button type="button" size="sm" variant="secondary" className="min-h-11" disabled={!hasLink} onClick={() => { setMsg(null); setOpen(true); }} data-testid="agreement-send">
+          <Button type="button" size="sm" variant="secondary" className="min-h-11" disabled={!hasLink || vatOpen} onClick={() => { setMsg(null); setOpen(true); }} data-testid="agreement-send">
             {sendLabel}
           </Button>
         )}
@@ -106,13 +124,17 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions }:
             {t("signWithdraw")}
           </Button>
         )}
-        {canManage && actions && state !== "signed" && !hasLink && <span className="text-muted-foreground" data-testid="agreement-no-link">{t("signNoLink")}</span>}
+        {canManage && actions && state === "sent" && waText && sub?.phone && <WhatsAppButton phone={sub.phone} text={waText} label={t("sendFromMine")} variant="ghost" />}
+        {canManage && actions && state !== "signed" && vatOpen && <span className="text-muted-foreground" data-testid="agreement-vat-open">{t("signVatOpen")}</span>}
+        {canManage && actions && state !== "signed" && !vatOpen && !hasLink && (
+          <a href="#sub-link" className="inline-flex min-h-11 items-center text-primary hover:underline" data-testid="agreement-no-link">{t("signNoLink")}</a>
+        )}
       </p>
       {msg && !open && <p role="alert" className="font-semibold text-danger">{msg}</p>}
       <FormDialog
         open={open}
         onOpenChange={(v) => !v && setOpen(false)}
-        title={t("signDialogTitle", { number: ltr(g.number ?? "") })}
+        title={t(state === "changed" || state === "edited" ? "signDialogTitleEdit" : "signDialogTitle", { number: ltr(g.number ?? "") })}
         description={t("signDialogBody")}
         pending={pending}
         submitLabel={t("signSend")}
@@ -120,11 +142,24 @@ export function AgreementSignLine({ g, canManage, hasLink, base = "", actions }:
         noAutoFocus
         onSubmit={send}
       >
+        {docHref && (
+          <Link href={docHref} target="_blank" className="inline-flex min-h-11 w-fit items-center gap-1 text-[13px] font-semibold text-primary hover:underline" data-testid="agreement-send-doc">
+            <FileText className="size-3.5" aria-hidden /> {t("signDocRead")}
+          </Link>
+        )}
+        {state === "changed" && (g.changed ?? []).length > 0 && (
+          <div className="grid gap-1 rounded-2xl bg-muted px-4 py-2 text-[13px]" data-testid="agreement-send-changed">
+            <p className="font-semibold">{t("signChangedList")}</p>
+            <ul className="grid gap-0.5 ps-4">
+              {(g.changed ?? []).map((c) => <li key={c.field} className="list-disc">{t(`signField_${c.field}`)}</li>)}
+            </ul>
+          </div>
+        )}
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-[13px] font-semibold">{t("signSupplies")}</legend>
           {(["us", "sub"] as const).map((v) => (
             <label key={v} className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3", supplies === v ? "border-primary bg-primary/5" : "border-border")}>
-              <input type="radio" name="supplies" value={v} checked={supplies === v} onChange={() => setSupplies(v)} data-testid={`agreement-supplies-${v}`} />
+              <input type="radio" className="size-4 accent-primary" name="supplies" value={v} checked={supplies === v} onChange={() => setSupplies(v)} data-testid={`agreement-supplies-${v}`} />
               <span>{t(`signSupplies_${v}`)}</span>
             </label>
           ))}

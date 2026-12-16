@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { IdNumberField } from "@/components/portal/id-number-field";
 import { SignaturePad } from "@/components/portal/portal-view";
 import { PrintButton } from "@/components/quotes/print-button";
+import { Rights } from "@/components/rights";
 import { SubAgreementDocument } from "@/components/subcontractors/agreement-document";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
@@ -116,6 +117,7 @@ export function SubAgreementPortalView({ number, token, agreement, doc, logoUrl,
     status: doc.status, signed_at: doc.signed_at, signed_name: doc.signed_name, signature: doc.signature, remark: doc.remark, remark_at: doc.remark_at,
   });
   const signed = state.status === "signed";
+  const docVersion = { version: doc.version, status: state.status, sent_at: doc.sent_at, signed_at: state.signed_at, signed_name: state.signed_name, signature: state.signature, id_number: doc.id_number ?? null };
   return (
     <main className="mx-auto grid max-w-[860px] gap-4 px-4 py-6 print:max-w-none print:p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -139,11 +141,13 @@ export function SubAgreementPortalView({ number, token, agreement, doc, logoUrl,
           </a>
         </div>
       )}
-      <SubAgreementDocument
-        terms={doc.terms}
-        logoUrl={logoUrl}
-        version={{ version: doc.version, status: state.status, sent_at: doc.sent_at, signed_at: state.signed_at, signed_name: state.signed_name, signature: state.signature, id_number: null }}
-      />
+      {/* a phone reads the text at its own size; the sheet from sm and on paper */}
+      <div className="sm:hidden print:hidden">
+        <SubAgreementDocument natural terms={doc.terms} logoUrl={logoUrl} version={docVersion} />
+      </div>
+      <div className="hidden sm:block print:block">
+        <SubAgreementDocument terms={doc.terms} logoUrl={logoUrl} version={docVersion} />
+      </div>
       {!signed && (
         <SignForm
           number={number}
@@ -154,9 +158,16 @@ export function SubAgreementPortalView({ number, token, agreement, doc, logoUrl,
           remark={state.remark}
           remarkAt={state.remark_at}
           action={action}
-          onDone={(r, signature) => setState((s) => ({ ...s, ...r, signature: signature ?? s.signature, remark: r.remark ?? s.remark, remark_at: r.remark_at ?? s.remark_at }))}
+          onDone={(r, signature) => {
+            setState((s) => ({ ...s, ...r, signature: signature ?? s.signature, remark: r.remark ?? s.remark, remark_at: r.remark_at ?? s.remark_at }));
+            // signed: back to the top, where the page now says so (Sara, 5ب)
+            if (r.status === "signed") window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
         />
       )}
+      <footer className="pt-2 text-center text-[12px] print:hidden">
+        <Rights className="text-subtle-foreground" />
+      </footer>
     </main>
   );
 }
@@ -219,17 +230,19 @@ function SignForm({ number, token, agreement, version, idNeeded, remark, remarkA
     <section id="sign" className="grid scroll-mt-24 gap-4 rounded-3xl border border-border bg-surface p-5 print:hidden" data-testid="agreement-sign-form">
       <h2 className="text-[17px] font-bold">{t("agSignTitle")}</h2>
       {remark && (
-        <p className="rounded-2xl bg-muted px-4 py-2 text-[13px]" data-testid="agreement-remark-sent">
-          {t("agRemarkSent", { date: keepTime(fmt.dateTime(remarkAt ?? new Date().toISOString())), remark })}
-        </p>
+        <div className="grid gap-1.5 rounded-2xl bg-muted px-4 py-3 text-[14px]" data-testid="agreement-remark-sent">
+          <p className="text-[13px] text-muted-foreground">{t("agRemarkSent", { date: keepTime(fmt.dateTime(remarkAt ?? new Date().toISOString())) })}</p>
+          <p className="whitespace-pre-line border-s-4 border-sand ps-3 font-semibold">«{remark}»</p>
+          <p className="text-[13px]">{t("agRemarkNext")}</p>
+        </div>
       )}
       {mode === "sign" ? (
         <>
           <Field id="ag-name" label={t("agName")} hint={t("agNameHint")}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={160} autoComplete="name" data-testid="agreement-name" />
+            <Input value={name} onChange={(e) => { setName(e.target.value); setMsg(null); }} maxLength={160} autoComplete="name" className="text-[16px]" data-testid="agreement-name" />
           </Field>
-          {idNeeded && <IdNumberField id="ag-id" value={id} onChange={setId} />}
-          <SignaturePad onChange={setSignature} />
+          {idNeeded && <IdNumberField id="ag-id" value={id} onChange={(v) => { setId(v); setMsg(null); }} label={t("agIdLabel")} hint={t("agIdHint")} />}
+          <SignaturePad onChange={(v) => { setSignature(v); setMsg(null); }} doneHint={t("agSignDone")} />
           <p className="text-[13px] text-muted-foreground">{t("agFinal")}</p>
           {msg && <p className="text-[13px] font-semibold text-danger" role="alert">{msg}</p>}
           {changed && (
@@ -251,7 +264,7 @@ function SignForm({ number, token, agreement, version, idNeeded, remark, remarkA
       ) : (
         <>
           <Field id="ag-remark" label={t("agRemark")} hint={t("agRemarkHint")}>
-            <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3} data-testid="agreement-remark-text" />
+            <Textarea value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }} maxLength={500} rows={3} className="text-[16px]" data-testid="agreement-remark-text" />
           </Field>
           {msg && <p className="text-[13px] font-semibold text-danger" role="alert">{msg}</p>}
           <div className="flex flex-wrap gap-2">

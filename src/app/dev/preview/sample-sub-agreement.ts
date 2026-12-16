@@ -2,8 +2,11 @@ import type { AgreementTerms, AgreementVersion } from "@/lib/subcontractors/agre
 import type { SubPortalAgreementDoc } from "@/lib/sub-portal";
 
 /**
- * Piece 5ب's previews: one story per subcontractor of the sample (SC-2026-001 gypsum per m², signed;
- * SC-2026-002 paint lump sum, his remark; SC-2026-003 cameras by the order's stages, waiting for him).
+ * Piece 5ب's previews: one story per agreement, the same on the staff card, his page and the print —
+ * SA-2026-001 (gypsum per m²) sent, he wrote a remark instead of signing, his ID asked;
+ * SA-2026-002 (paint lump sum, no warranty) a draft that can't be sent while its VAT basis is open;
+ * SA-2026-003 (cameras by the order's stages) signed 11 Dec, its end date moved after.
+ * SA-2026-004 / 005 carry Abdulaziz's figures (his VAT added on an order; per m² before VAT).
  */
 const ORG: AgreementTerms["org"] = {
   name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت", cr_number: "7012345678", vat_number: "311111111111113",
@@ -43,27 +46,62 @@ export const SAMPLE_AGREEMENT_CAMERAS: AgreementTerms = {
     { seq: 2, percent: 40, amount: 2220, event: "stage", stage: "توريد الأجهزة" },
     { seq: 3, percent: 10, amount: 555, event: "stage", stage: "التسليم" },
   ],
-  starts_on: "2026-12-11", ends_on: "2026-12-25", warranty_months: 12,
+  starts_on: "2026-12-11", ends_on: "2026-12-31", warranty_months: 12,
 };
+
+/** an items order whose subcontractor adds his VAT on 5,550: 6,382.50 paid 50 / 40 / 10 (Abdulaziz's example ب) */
+export const SAMPLE_AGREEMENT_ORDER_VAT: AgreementTerms = {
+  ...SAMPLE_AGREEMENT_CAMERAS, number: "SA-2026-004",
+  project: { ...SAMPLE_AGREEMENT_CAMERAS.project, contract: "C-2026-015", client: "أبو فيصل الدوسري", title: "كاميرات فيلا الملقا", district: "الملقا" },
+  rate: 6382.5, value: { net: 5550, vat: 832.5, total: 6382.5 },
+  dues: [
+    { seq: 1, percent: 50, amount: 3191.25, event: "signing", stage: null },
+    { seq: 2, percent: 40, amount: 2553, event: "stage", stage: "توريد الأجهزة" },
+    { seq: 3, percent: 10, amount: 638.25, event: "stage", stage: "التسليم" },
+  ],
+  starts_on: "2026-12-16", ends_on: "2026-12-30",
+};
+
+/** a registered subcontractor priced per m² before VAT: 135.85 m² × 12.50 = 1,698.13 + 254.72 = 1,952.85; no warranty */
+export const SAMPLE_AGREEMENT_PER_M2_VAT: AgreementTerms = {
+  ...SAMPLE_AGREEMENT_GYPSUM, number: "SA-2026-005",
+  sub: { number: "SC-2026-005", name: "مؤسسة البياض للدهانات", cr_number: "7034567890", phone: "0556667777", vat_number: "302345678900003" },
+  project: { contract: "C-2026-016", client: "أبو ناصر الشهري", title: "ملحق فيلا العارض", city: "الرياض", district: "العارض", service: "interior", service_name_ar: "دهانات داخلية", service_name_en: "Interior paint", items: false },
+  scope: "دهان جدران الملحق", supplies: "us", basis: "per_m2", rate: 12.5, quantity_m2: 135.85, price_includes_vat: false,
+  registered: true, value: { net: 1698.13, vat: 254.72, total: 1952.85 }, schedule: "weekly",
+  starts_on: "2026-12-19", ends_on: "2026-12-24", warranty_months: 0,
+};
+
+const REMARK = "المساحة أكثر من 400 م²، الصالة ما انحسبت";
 
 /** the versions on the staff cards (newest first) */
 export const SAMPLE_AGREEMENT_VERSIONS: Record<string, AgreementVersion[]> = {
-  g1: [{ version: 1, status: "signed", sent_at: "2026-11-19T09:00:00Z", signed_at: "2026-11-19T17:40:00Z", signed_name: "خالد سعد القحطاني", user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", remark: null, remark_at: null, withdrawn_reason: null }],
-  g2: [{ version: 1, status: "sent", sent_at: "2026-12-14T09:00:00Z", signed_at: null, signed_name: null, user_agent: null, remark: "المبلغ يشمل السقالات؟ ما ذكرتوها", remark_at: "2026-12-14T19:20:00Z", withdrawn_reason: null }],
-  g3: [{ version: 1, status: "sent", sent_at: "2026-12-15T10:00:00Z", signed_at: null, signed_name: null, user_agent: null, remark: null, remark_at: null, withdrawn_reason: null }],
+  g1: [{ version: 1, status: "sent", sent_at: "2026-12-15T10:00:00Z", signed_at: null, signed_name: null, user_agent: null, remark: REMARK, remark_at: "2026-12-15T18:05:00Z", withdrawn_reason: null }],
+  g2: [],
+  g3: [{ version: 1, status: "signed", sent_at: "2026-12-11T10:00:00Z", signed_at: "2026-12-11T18:30:00Z", signed_name: "فهد العتيبي", user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", remark: null, remark_at: null, withdrawn_reason: null }],
 };
 
-/** his agreement page (/s/<SC>/<token>/agreement/<SA>) as it opens */
-export function sampleAgreementPage(kind: "sent" | "signed" | "remark" | "id" | "items" | "nowarranty"): SubPortalAgreementDoc {
-  const terms = kind === "items" ? SAMPLE_AGREEMENT_CAMERAS : kind === "nowarranty" ? SAMPLE_AGREEMENT_PAINT : SAMPLE_AGREEMENT_GYPSUM;
-  const signed = kind === "signed";
+/**
+ * his agreement page (/s/<SC>/<token>/agreement/<SA>) as it opens:
+ * "sent" = SA-2026-001 as it stands (his remark said, his ID asked); "fresh" = the same before his remark;
+ * "signed" = SA-2026-003, his copy with the end date moved after; "nowarranty" = SA-2026-005 waiting for him.
+ */
+export function sampleAgreementPage(kind: "sent" | "fresh" | "signed" | "nowarranty"): SubPortalAgreementDoc {
+  if (kind === "signed") return {
+    terms: SAMPLE_AGREEMENT_CAMERAS, version: 1, status: "signed", sent_at: "2026-12-11T10:00:00Z",
+    signed_at: "2026-12-11T18:30:00Z", signed_name: "فهد العتيبي", signature: SIGNATURE, remark: null, remark_at: null,
+    id_needed: false, id_number: null, changed: [{ field: "ends_on", from: "2026-12-25", to: "2026-12-31" }],
+  };
+  if (kind === "nowarranty") return {
+    terms: SAMPLE_AGREEMENT_PER_M2_VAT, version: 1, status: "sent", sent_at: "2026-12-16T10:00:00Z",
+    signed_at: null, signed_name: null, signature: null, remark: null, remark_at: null, id_needed: false, id_number: null, changed: [],
+  };
+  const remarked = kind === "sent";
   return {
-    terms, version: 1, status: signed ? "signed" : "sent", sent_at: "2026-12-15T10:00:00Z",
-    signed_at: signed ? "2026-12-15T17:40:00Z" : null, signed_name: signed ? "خالد سعد القحطاني" : null, signature: signed ? SIGNATURE : null,
-    remark: kind === "remark" ? "المساحة أكثر من 400 م²، الصالة ما انحسبت" : null, remark_at: kind === "remark" ? "2026-12-15T18:05:00Z" : null,
-    id_needed: kind === "id",
-    // staff raised the price after he signed: his copy marks it
-    changed: signed ? [{ field: "rate", from: 15, to: 16 }] : [],
+    terms: SAMPLE_AGREEMENT_GYPSUM, version: 1, status: "sent", sent_at: "2026-12-15T10:00:00Z",
+    signed_at: null, signed_name: null, signature: null,
+    remark: remarked ? REMARK : null, remark_at: remarked ? "2026-12-15T18:05:00Z" : null,
+    id_needed: true, id_number: null, changed: [],
   };
 }
 

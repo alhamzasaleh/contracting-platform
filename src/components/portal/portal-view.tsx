@@ -42,7 +42,7 @@ const STEPS = ["quote", "contract", "accepted", "work", "handover", "warranty"] 
 const SM_COLS: Record<number, string> = { 4: "sm:grid-cols-4", 5: "sm:grid-cols-5", 6: "sm:grid-cols-6" };
 
 /** Finger / mouse signature, exported as a small PNG data URL. */
-export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
+export function SignaturePad({ onChange, doneHint }: { onChange: (dataUrl: string | null) => void; /** what to press next once drawn (the page's own button) */ doneHint?: string }) {
   const t = useTranslations("portal");
   const ref = React.useRef<HTMLCanvasElement>(null);
   const drawing = React.useRef(false);
@@ -86,10 +86,10 @@ export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) 
         }}
       />
       <div className="flex items-center justify-between text-[12px] text-muted-foreground">
-        <span>{empty ? t("signHint") : t("signed")}</span>
+        <span>{empty ? t("signHint") : (doneHint ?? t("signed"))}</span>
         <button
           type="button"
-          className="inline-flex items-center gap-1 hover:text-foreground"
+          className="inline-flex items-center gap-1 rounded-full hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:px-3"
           onClick={() => {
             const c = ref.current;
             c?.getContext("2d")?.clearRect(0, 0, c.width, c.height);

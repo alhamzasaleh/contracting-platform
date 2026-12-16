@@ -573,6 +573,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         canManage={data.canManage}
                         hasLink={!!liveUntil(s.id)}
                         base={base}
+                        sub={{ name: s.name, phone: s.phone }}
+                        project={p?.client ?? null}
                         actions={actions?.sendAgreement && actions.withdrawAgreement ? { send: actions.sendAgreement, withdraw: actions.withdrawAgreement } : undefined}
                       />
                       </div>
@@ -1118,6 +1120,9 @@ function AgreementDialog({
   const showVat = vatRate != null && vatRate > 0;
   // a new agreement needs the answer; an existing one may be saved and keep its question open (Sara ج6)
   const needsVat = showVat && !vatLocked && inclusive === null && !initial;
+  const [supplies, setSupplies] = React.useState<"us" | "sub">(initial?.supplies ?? "us");
+  const [starts, setStarts] = React.useState(initial?.starts_on ?? "");
+  const [ends, setEnds] = React.useState(initial?.ends_on ?? "");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const pickProject = (id: string) => {
     setContract(id);
@@ -1153,6 +1158,8 @@ function AgreementDialog({
                 status: active ? "active" : "closed",
                 auto_progress: schedule === "progress" ? auto : false,
                 ...(showVat && !vatLocked && inclusive !== null ? { price_includes_vat: inclusive, ...(initial?.vat_review ? { vat_review: false as const } : {}) } : {}),
+                // piece 5ب (Sara م7): the terms he signs, editable here too
+                ...(initial && initial.schedule !== "stages" ? { supplies, ...(starts ? { starts_on: starts } : {}), ...(ends ? { ends_on: ends } : {}) } : {}),
               })),
           {
           onFieldErrors: setErrors,
@@ -1259,6 +1266,19 @@ function AgreementDialog({
           </span>
           <Switch checked={auto} onCheckedChange={setAuto} aria-label={t("autoProgress")} />
         </label>
+      )}
+      {initial && initial.schedule !== "stages" && (
+        <>
+          <Segmented name={t("signSupplies")} value={supplies} onChange={setSupplies} options={[{ value: "us", label: t("signSupplies_us") }, { value: "sub", label: t("signSupplies_sub") }]} />
+          <div className="field-row grid gap-3 sm:grid-cols-2">
+            <Field id="ag-starts" label={t("signStarts")}>
+              <Input type="date" value={starts} onChange={(e) => setStarts(e.target.value)} data-testid="agreement-edit-starts" />
+            </Field>
+            <Field id="ag-ends" label={t("signEnds")} error={errors.ends_on ? fieldText(errors.ends_on) : undefined}>
+              <Input type="date" value={ends} min={starts || undefined} onChange={(e) => setEnds(e.target.value)} data-testid="agreement-edit-ends" />
+            </Field>
+          </div>
+        </>
       )}
       {initial && (
         <label className="flex items-center justify-between gap-3 text-[14px]">

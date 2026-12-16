@@ -1,5 +1,5 @@
 import { AgreementPreview } from "../preview";
 
 export default function Page() {
-  return <AgreementPreview kind="remark" />;
+  return <AgreementPreview kind="fresh" />;
 }

@@ -10,7 +10,7 @@ export function idNumberReady(value: string): boolean {
   return idNumberComplete(value);
 }
 
-export function IdNumberField({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+export function IdNumberField({ id, value, onChange, label, hint }: { id: string; value: string; onChange: (v: string) => void; label?: string; hint?: string }) {
   const t = useTranslations("portal");
   const d = String(idDigits(value));
   // more than 10 digits can't be right; a failed check digit is only a warning (a commercial
@@ -18,8 +18,8 @@ export function IdNumberField({ id, value, onChange }: { id: string; value: stri
   const wrong = d.length > 10;
   const check = d.length === 10 && !idNumberValid(d);
   return (
-    <Field id={id} label={t("idNumber")} hint={check ? t("idNumberCheck") : t("idNumberHint")} error={wrong ? t("errIdInvalid") : undefined}>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} inputMode="numeric" dir="ltr" maxLength={14} autoComplete="off" className="font-latin rtl:text-right" />
+    <Field id={id} label={label ?? t("idNumber")} hint={check ? <span className="font-semibold text-warning">{t("idNumberCheck")}</span> : (hint ?? t("idNumberHint"))} error={wrong ? t("errIdInvalid") : undefined}>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} inputMode="numeric" dir="ltr" maxLength={14} autoComplete="off" className="font-latin text-[16px] rtl:text-right" />
     </Field>
   );
 }

@@ -205,6 +205,8 @@ export type SubPortalAgreementDoc = {
   remark_at: string | null;
   /** his ID / iqama is asked on signing (no unified number, never given on an earlier signature) */
   id_needed: boolean;
+  /** his ID / iqama as written in this version (when he has no unified number) */
+  id_number?: string | null;
   /** what staff changed after he signed */
   changed: TermChange[];
 };

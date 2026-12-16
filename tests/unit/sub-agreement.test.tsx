@@ -4,7 +4,7 @@ import { AgreementPortalLine, SubAgreementPortalView } from "@/components/subcon
 import { AgreementSignLine } from "@/components/subcontractors/agreement-sign";
 import { SubPortalView } from "@/components/subcontractors/sub-portal";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
-import { SAMPLE_AGREEMENT_CAMERAS, SAMPLE_AGREEMENT_GYPSUM, SAMPLE_AGREEMENT_PAINT, sampleAgreementPage } from "@/app/dev/preview/sample-sub-agreement";
+import { SAMPLE_AGREEMENT_CAMERAS, SAMPLE_AGREEMENT_GYPSUM, SAMPLE_AGREEMENT_ORDER_VAT, SAMPLE_AGREEMENT_PAINT, SAMPLE_AGREEMENT_PER_M2_VAT, sampleAgreementPage } from "@/app/dev/preview/sample-sub-agreement";
 import { SAMPLE_SUBS, SAMPLE_SUB_PAGE, SAMPLE_SUB_PAGE_STAGES } from "@/app/dev/preview/sample-subs";
 import { agreementError, payWarning, signState, SUB_AGREEMENT_CUTOFF, SUB_AGREEMENT_RE, termChanges, type AgreementVersion } from "@/lib/subcontractors/agreement";
 import { subListRows } from "@/lib/subcontractors/list";
@@ -94,7 +94,7 @@ describe("the document", () => {
     const raw = render(<SubAgreementDocument terms={SAMPLE_AGREEMENT_CAMERAS} version={{ version: 1, status: "sent", sent_at: "2026-12-15T10:00:00Z", signed_at: null, signed_name: null, signature: null, id_number: null }} />);
     const html = read(raw);
     expect(html).toMatch(/مبلغ مقطوع 5,550\.00/);
-    expect(html).toMatch(/السعر شامل ضريبة القيمة المضافة 15%: 4,826\.09[\s\S]*قبل الضريبة و723\.91[\s\S]*ضريبة/);
+    expect(html).toMatch(/السعر شامل ضريبة القيمة المضافة 15%: 4,826\.09[\s\S]*قبل الضريبة، و723\.91[\s\S]*ضريبة/);
     expect(count(raw, "agreement-dues")).toBe(1);
     expect(html).toContain("عند استلام العميل مرحلة");
     expect(html).toContain("إذا حُذفت مرحلة من مراحل المشروع");
@@ -129,6 +129,24 @@ describe("the document", () => {
   });
 });
 
+describe("Abdulaziz's figures", () => {
+  it("an items order whose subcontractor adds his VAT: 5,550 + 832.50 = 6,382.50, paid 3,191.25 / 2,553.00 / 638.25", () => {
+    const html = read(render(<SubAgreementDocument terms={SAMPLE_AGREEMENT_ORDER_VAT} version={null} />));
+    expect(html).toContain("6,382.50");
+    expect(html).toContain("5,550.00");
+    expect(html).toContain("832.50");
+    for (const a of ["3,191.25", "2,553.00", "638.25"]) expect(html).toContain(a);
+  });
+
+  it("per m² before VAT: 135.85 m² × 12.50 = 1,698.13, his VAT 254.72, 1,952.85 in all; no warranty, never named", () => {
+    const html = read(render(<SubAgreementDocument terms={SAMPLE_AGREEMENT_PER_M2_VAT} version={null} />));
+    expect(html).toContain("1,698.13");
+    expect(html).toContain("254.72");
+    expect(html).toContain("1,952.85");
+    expect(html).not.toContain("ضمان");
+  });
+});
+
 describe("his page", () => {
   it("an agreement waiting for him: its number, «راجع الاتفاقية ووقّعها» as the clay button, and no warranty line yet", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="previewtoken0001" />);
@@ -152,36 +170,75 @@ describe("his page", () => {
   });
 
   it("the agreement page: the whole text, then the signature form; his ID asked only when needed; signed = his copy with what changed after", () => {
+    // SA-2026-001 as it stands: his remark said in its own words, his ID asked (no unified number, never given)
     const sent = render(<SubAgreementPortalView number="SC-2026-001" token="previewtoken0001" agreement="SA-2026-001" doc={sampleAgreementPage("sent")} logoUrl={null} />);
     expect(count(sent, "agreement-sign-form")).toBe(1);
     expect(sent.indexOf('data-testid="sub-agreement"')).toBeLessThan(sent.indexOf('data-testid="agreement-sign-form"'));
-    expect(sent).not.toContain("رقم الهوية");
-    expect(render(<SubAgreementPortalView number="SC-2026-001" token="t" agreement="SA-2026-001" doc={sampleAgreementPage("id")} logoUrl={null} />)).toContain("رقم الهوية");
-    const signed = render(<SubAgreementPortalView number="SC-2026-001" token="t" agreement="SA-2026-001" doc={sampleAgreementPage("signed")} logoUrl={null} />);
-    expect(read(signed)).toMatch(/السعر: 15\.00 ← 16\.00/);
+    expect(sent).toContain("رقم هويتك أو إقامتك");
+    expect(count(sent, "agreement-remark-sent")).toBe(1);
+    expect(read(sent)).toContain("«المساحة أكثر من 400 م²، الصالة ما انحسبت»");
+    expect(read(sent)).toContain("والاتفاقية تبقى بانتظار توقيعك");
+    expect(count(sent, "agreement-remark-open")).toBe(0);
+    // a unified number on file: no ID asked
+    expect(render(<SubAgreementPortalView number="SC-2026-005" token="t" agreement="SA-2026-005" doc={sampleAgreementPage("nowarranty")} logoUrl={null} />)).not.toContain("رقم هويتك");
+    const signed = render(<SubAgreementPortalView number="SC-2026-003" token="t" agreement="SA-2026-003" doc={sampleAgreementPage("signed")} logoUrl={null} />);
+    expect(read(signed)).toContain("النهاية");
+    expect(count(signed, "agreement-changed-list")).toBe(1);
     expect(count(signed, "agreement-sign-form")).toBe(0);
     expect(count(signed, "agreement-signed-banner")).toBe(1);
-    const remark = render(<SubAgreementPortalView number="SC-2026-001" token="t" agreement="SA-2026-001" doc={sampleAgreementPage("remark")} logoUrl={null} />);
-    expect(count(remark, "agreement-remark-sent")).toBe(1);
-    expect(count(remark, "agreement-remark-open")).toBe(0);
+    expect(signed).toContain("فهد العتيبي");
+  });
+
+  it("a phone reads the text at its own size (no scaled sheet), the sheet from sm and on paper (Sara ح1)", () => {
+    const html = render(<SubAgreementPortalView number="SC-2026-001" token="t" agreement="SA-2026-001" doc={sampleAgreementPage("fresh")} logoUrl={null} />);
+    expect(count(html, "sub-agreement-text")).toBe(1);
+    expect(count(html, "sub-agreement")).toBe(1);
+    expect(html).toMatch(/class="sm:hidden print:hidden"><article[^>]*data-testid="sub-agreement-text"/);
+    // the drawn signature isn't a signature until the button is pressed (Sara ح2)
+    expect(html).not.toContain("تم التوقيع");
+  });
+
+  it("his ID given on an earlier signature is written into his copy", () => {
+    const doc = { ...sampleAgreementPage("signed"), terms: SAMPLE_AGREEMENT_GYPSUM, id_number: "1023456789" };
+    const html = render(<SubAgreementPortalView number="SC-2026-001" token="t" agreement="SA-2026-001" doc={doc} logoUrl={null} />);
+    expect(count(html, "agreement-id")).toBe(2);
+    expect(read(html)).toContain("1023456789");
   });
 });
 
 describe("staff", () => {
-  it("the card says each agreement's state: signed by whom, his remark, waiting", () => {
+  it("the card tells the same story as his page and the print: SA-001 his remark, SA-002 a draft, SA-003 signed then changed", () => {
     const html = render(<SubcontractorsView data={SAMPLE_SUBS} />);
-    expect(count(html, "agreement-signed")).toBe(1);
-    expect(html).toContain("خالد سعد القحطاني");
     expect(count(html, "agreement-remark")).toBe(1);
-    // his remark keeps the version waiting for him: both say since when
-    expect(count(html, "agreement-waiting")).toBe(2);
+    expect(read(html)).toContain("«المساحة أكثر من 400 م²، الصالة ما انحسبت»");
+    expect(count(html, "agreement-waiting")).toBe(1);
+    expect(count(html, "agreement-signed")).toBe(1);
+    expect(html).toContain("فهد العتيبي");
+    expect(count(html, "agreement-changed")).toBe(1);
   });
 
-  it("the list: his remark needs action; an agreement only waiting for his signature is the last flag", () => {
+  it("the draft can't go while its VAT basis is open: said, the button disabled (Sara م10)", () => {
+    const acts = { send: async () => ({ ok: true as const, data: { version: 1 } }), withdraw: async () => ({ ok: true as const }) };
+    const html = render(<AgreementSignLine g={SAMPLE_SUBS.agreements[1]} canManage hasLink actions={acts} />);
+    expect(count(html, "agreement-vat-open")).toBe(1);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="agreement-send"/);
+  });
+
+  it("the list: his remark needs action; nothing waits only for a signature in the sample", () => {
     const rows = subListRows(SAMPLE_SUBS, "2026-12-16");
-    expect(rows.find((r) => r.number === "SC-2026-002")?.agreementRemark).toBe("SA-2026-002");
-    expect(rows.find((r) => r.number === "SC-2026-003")?.unsigned).toBe("SA-2026-003");
-    expect(rows.find((r) => r.number === "SC-2026-001")?.unsigned).toBe(null);
+    expect(rows.find((r) => r.number === "SC-2026-001")?.agreementRemark).toBe("SA-2026-001");
+    expect(rows.find((r) => r.number === "SC-2026-003")?.unsigned).toBe(null);
+    expect(rows.find((r) => r.number === "SC-2026-003")?.agreementRemark).toBe(null);
+  });
+
+  it("his remark: reply on WhatsApp or call him; waiting: «أرسل من واتسابي»", () => {
+    const acts = { send: async () => ({ ok: true as const, data: { version: 1 } }), withdraw: async () => ({ ok: true as const }) };
+    const g1 = SAMPLE_SUBS.agreements[0];
+    const html = render(<AgreementSignLine g={g1} canManage hasLink actions={acts} sub={{ name: "مؤسسة الإتقان للجبس", phone: "966551112222" }} project="شركة البناء المتقن" />);
+    expect(count(html, "agreement-remark-contact")).toBe(1);
+    expect(html).toContain("tel:0551112222");
+    const waiting = { ...g1, versions: [v({ version: 1, status: "sent" })] };
+    expect(render(<AgreementSignLine g={waiting} canManage hasLink actions={acts} sub={{ name: "مؤسسة الإتقان للجبس", phone: "966551112222" }} project="شركة البناء المتقن" />)).toContain("wa.me");
   });
 
   it("the sign line without a live link: «إرسال للتوقيع» disabled with the reason", () => {

@@ -43,7 +43,8 @@ describe("the subcontractors list", () => {
     expect(subListFilter(all, "all", "").map((r) => r.number)).not.toContain("SC-2026-009");
     expect(subListFilter(all, "stopped", "").map((r) => r.number)).toEqual(["SC-2026-009"]);
     expect(subListFilter(all, "owed", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001"]);
-    expect(subListFilter(all, "review", "").map((r) => r.number)).toEqual(["SC-2026-002"]);
+    // SC-2026-001's remark on his agreement needs action too (piece 5ب)
+    expect(subListFilter(all, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001"]);
   });
 
   it("search by name, number or phone, Arabic letters and digits folded", () => {
@@ -113,8 +114,8 @@ describe("the subcontractors list", () => {
       // the advance of Sunday 13 Dec: paid on Thursday 17
       ["SC-2026-007", "due"],
       // an agreement waiting for his signature (piece 5ب) comes before one with no agreement at all
-      ["SC-2026-003", null],
       ["SC-2026-006", "none"],
+      ["SC-2026-003", null],
       // paid in full, then a repair deduction: he owes us 180.00 (Sara, 4هـ-2)
       ["SC-2026-010", null],
       ["SC-2026-008", "stopped"],
