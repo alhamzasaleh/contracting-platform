@@ -3513,6 +3513,8 @@
     "payPendingBcYou": "A deduction of {amount} awaits your approval; once you approve it, he is owed {after}",
     "payPendingBcOwes": "A {amount} deduction is waiting for the owner's approval. Once approved he would owe us {after}",
     "payPendingBcOwesYou": "A {amount} deduction is waiting for your approval. Once approved he would owe us {after}",
+    "payPendingBcNone": "A {amount} deduction is waiting for the owner's approval. Once approved nothing is left to him on this agreement",
+    "payPendingBcNoneYou": "A {amount} deduction is waiting for your approval. Once approved nothing is left to him on this agreement",
     "payPendingBcUse": "Pay {after}",
     "bc_pendingYou": "Awaiting your approval",
     "bc_approved": "Approved",

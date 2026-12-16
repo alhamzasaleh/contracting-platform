@@ -3513,6 +3513,8 @@
     "payPendingBcYou": "عليه خصم {amount} بانتظار موافقتك، ولو اعتمدته يصير الرصيد المستحق له {after}",
     "payPendingBcOwes": "عليه خصم {amount} بانتظار موافقة المالك، ولو انعتمد يصير عليه لنا {after}",
     "payPendingBcOwesYou": "عليه خصم {amount} بانتظار موافقتك، ولو اعتمدته يصير عليه لنا {after}",
+    "payPendingBcNone": "عليه خصم {amount} بانتظار موافقة المالك، ولو انعتمد ما يبقى له شي على هذي الاتفاقية",
+    "payPendingBcNoneYou": "عليه خصم {amount} بانتظار موافقتك، ولو اعتمدته ما يبقى له شي على هذي الاتفاقية",
     "payPendingBcUse": "اصرف {after}",
     "bc_pendingYou": "بانتظار موافقتك",
     "bc_approved": "معتمد",

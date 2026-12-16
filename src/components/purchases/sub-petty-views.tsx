@@ -1452,7 +1452,10 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
           <p className="flex gap-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             {after < -0.005
-              ? t(decider ? "payPendingBcOwesYou" : "payPendingBcOwes", { amount: fmt.money(pendingTaken), after: fmt.money(-after) })
+              ? // «he would owe us» only when his whole account goes below zero; else nothing is left on this one (Munira)
+                overallDue != null && overallDue - pendingTaken > -0.005
+                ? t(decider ? "payPendingBcNoneYou" : "payPendingBcNone", { amount: fmt.money(pendingTaken) })
+                : t(decider ? "payPendingBcOwesYou" : "payPendingBcOwes", { amount: fmt.money(pendingTaken), after: fmt.money(overallDue != null ? pendingTaken - overallDue : -after) })
               : t(decider ? "payPendingBcYou" : "payPendingBc", { amount: fmt.money(pendingTaken), after: fmt.money(Math.max(0, after)) })}
           </p>
           {after > 0.005 && Math.abs(num(amount) - after) > 0.005 && (
