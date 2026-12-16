@@ -1,11 +1,13 @@
 -- Piece 2d, Munira's review (Dec 2026): a voucher's taxable part was worked back from its rounded VAT
 -- (round(vat × (100 + rate) / rate, 2)), which can't give back the base it came from: a fully taxable
 -- voucher of 3,000 with VAT 391.30 read «الخاضع للضريبة 2,999.97» (+ «غير خاضع 0.03» on its print), and
--- typing his invoice moved a mixed voucher's part by halalas. Now one rule, private.sub_taxable_for:
---   the part the vouchers really cover when it gives that VAT, else the whole amount when it gives it,
---   else (his invoice's VAT differs from the work's) worked back from the VAT, never above the amount.
--- A voucher kept as it stands (in Qoyod / a closed quarter) is compared by sub_taxable_fits: its stored
--- part only has to give its VAT — older rows were worked back, so they never trip a strict check.
+-- typing his invoice moved a mixed voucher's part by halalas. Its VAT is the sum of his lines' VAT, each
+-- rounded on its own, so the base can't be checked against the VAT either (round 2: two lines of 1,565.12
+-- carry 204.14 where 1,565.12 alone gives 204.15). One rule, private.sub_taxable_for:
+--   the part the vouchers really cover whenever the voucher's VAT is those lines' VAT; else (capped, or his
+--   invoice's VAT differs) the whole amount when it gives that VAT; else worked back, never above the amount.
+-- A voucher kept as it stands (in Qoyod / a closed quarter) trips a strict check only when its VAT changes
+-- or its stored part neither is the part computed now nor gives its VAT (older rows were worked back).
 -- Every agreement is worked out again once (vouchers in Qoyod / closed quarters keep their figures).
 
 create or replace function private.sub_taxable_fits(p_taxable numeric, p_vat numeric, p_rate numeric, p_amount numeric)
@@ -20,7 +22,7 @@ as $$
 $$;
 revoke all on function private.sub_taxable_fits(numeric, numeric, numeric, numeric) from public;
 
-create or replace function private.sub_taxable_for(p_vat numeric, p_rate numeric, p_amount numeric, p_covered numeric)
+create or replace function private.sub_taxable_for(p_vat numeric, p_rate numeric, p_amount numeric, p_covered numeric, p_covered_vat numeric)
 returns numeric
 language sql
 immutable
@@ -28,12 +30,13 @@ set search_path = ''
 as $$
   select case
     when coalesce(p_vat, 0) <= 0 or coalesce(p_rate, 0) <= 0 then 0
-    when private.sub_taxable_fits(round(p_covered, 2), p_vat, p_rate, p_amount) then round(p_covered, 2)
+    -- its VAT is the VAT of the lines it covers: their part, whatever rounding each line took
+    when p_covered_vat is not null and p_vat = p_covered_vat and coalesce(p_covered, 0) > 0 then least(round(p_covered, 2), p_amount)
     when private.sub_taxable_fits(p_amount, p_vat, p_rate, p_amount) then p_amount
     else least(p_amount, round(p_vat * (100 + p_rate) / p_rate, 2))
   end;
 $$;
-revoke all on function private.sub_taxable_for(numeric, numeric, numeric, numeric) from public;
+revoke all on function private.sub_taxable_for(numeric, numeric, numeric, numeric, numeric) from public;
 
 create or replace function private.sub_payment_share(p_agreement uuid, p_paid numeric, p_day date, p_amount numeric,
                                                     p_before_taxable numeric, p_before_vat numeric,
@@ -50,7 +53,7 @@ begin
   select * into c from private.sub_vat_covered(p_agreement, p_paid, p_day);
   v_rate := private.sub_vat_rate((select g.organization_id from public.subcontractor_agreements g where g.id = p_agreement));
   vat := least(greatest(c.vat - p_before_vat, 0), round(p_amount * v_rate / (100 + v_rate), 2));
-  taxable := private.sub_taxable_for(vat, v_rate, p_amount, c.taxable - p_before_taxable);
+  taxable := private.sub_taxable_for(vat, v_rate, p_amount, c.taxable - p_before_taxable, c.vat - p_before_vat);
 end;
 $$;
 
@@ -92,15 +95,15 @@ begin
     if p.invoice_vat is not null then
       v_cap := private.sub_invoice_vat_cap(p_agreement, p.paid_on, p.amount);
       v_eff := least(p.invoice_vat, v_cap);
-      v_eff_taxable := private.sub_taxable_for(v_eff, v_rate, p.amount, r.taxable);
+      v_eff_taxable := private.sub_taxable_for(v_eff, v_rate, p.amount, r.taxable, r.vat);
     end if;
     if v_closed then
       if p.invoice_vat is not null then
         v_cap := private.sub_invoice_vat_cap(p_agreement, p.paid_on, p.amount);
         v_eff := least(p.invoice_vat, v_cap);
-        v_eff_taxable := private.sub_taxable_for(v_eff, v_rate, p.amount, r.taxable);
+        v_eff_taxable := private.sub_taxable_for(v_eff, v_rate, p.amount, r.taxable, r.vat);
         -- a registration / basis change that would move it: reopen the quarter first
-        if p_strict and (v_eff is distinct from p.vat or not private.sub_taxable_fits(p.taxable, v_eff, v_rate, p.amount)) then
+        if p_strict and (v_eff is distinct from p.vat or (v_eff_taxable is distinct from p.taxable and not private.sub_taxable_fits(p.taxable, v_eff, v_rate, p.amount))) then
           raise exception 'voucher in a closed quarter' using errcode = '55000';
         end if;
         if p.invoice_vat_estimate is not null
@@ -115,7 +118,7 @@ begin
     end if;
     if v_qoyod then
       -- in Qoyod a voucher with his invoice is judged by its invoice, not by our recount (Munira, round 11)
-      if p_strict and p.invoice_vat is not null and (v_eff is distinct from p.vat or not private.sub_taxable_fits(p.taxable, v_eff, v_rate, p.amount)) then
+      if p_strict and p.invoice_vat is not null and (v_eff is distinct from p.vat or (v_eff_taxable is distinct from p.taxable and not private.sub_taxable_fits(p.taxable, v_eff, v_rate, p.amount))) then
         raise exception 'vat change in qoyod' using errcode = '55000';
       end if;
       -- in Qoyod its VAT stays as on his invoice, but a change of its work still asks for his note

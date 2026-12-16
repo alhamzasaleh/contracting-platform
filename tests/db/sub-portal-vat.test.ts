@@ -135,4 +135,26 @@ describe("his page carries his VAT (2d)", () => {
     // the advance beyond 1,234.80 of untaxed work: 1,420.01 — before and after his invoice
     expect([Number(before.taxable), Number(after.taxable), Number(after.vat)]).toEqual([1420.01, 1420.01, Number(before.vat)]);
   });
+
+  it("a voucher covering two work lines whose VAT was rounded line by line stays fully taxable (Munira, 2d round 2)", async () => {
+    // 12.35 / m² before VAT: 50.7 m² (626.15 + 93.92) and 59.5 m² (734.83 + 110.22) = 1,565.12 with VAT 204.14;
+    // 1,565.12 alone would give 204.15 — the base is never worked back from the VAT
+    const s4 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مقاول خطين','300000000000103',current_date - 40) returning id", [org])).rows[0].id);
+    const g4 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>(
+        "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,300,'weekly',false,false) returning id",
+        [org, s4, contract],
+      )).rows[0].id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 20,50.7,0), ($1,$2,current_date - 10,59.5,0)", [org, g4]));
+    const id = await as({ userId: fin }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,1565.12,'transfer') returning id", [org, g4])).rows[0].id);
+    const read = () => as({ userId: fin }, async (q) => (await q<{ taxable: string; vat: string }>("select taxable, vat from public.subcontractor_payments where id = $1", [id])).rows[0]);
+    const before = await read();
+    expect([Number(before.taxable), Number(before.vat)]).toEqual([1565.12, 204.14]);
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'A-1',204.14,null)", [id]));
+    const after = await read();
+    expect([Number(after.taxable), Number(after.vat)]).toEqual([1565.12, 204.14]);
+  });
 });
+

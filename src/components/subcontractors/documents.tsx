@@ -178,11 +178,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
         )}
       </p>
       <div className="grid gap-3 rounded-2xl bg-gypsum p-4 text-[13px] grid-cols-3">
-        <Total label={t("earned")} value={fmt.money(totals.earned)} note={withVat ? t("ofVat", { vat: fmt.money(totals.earnedVat ?? 0) }) : undefined} />
+        <Total label={t("earned")} value={fmt.money(totals.earned)} note={withVat && (totals.earnedVat ?? 0) > 0 ? t("ofVat", { vat: fmt.money(totals.earnedVat ?? 0) }) : undefined} />
         <Total
           label={t("paid")}
           value={fmt.money(totals.paid)}
-          note={withVat ? [t("ofVat", { vat: fmt.money(totals.paidVat ?? 0) }), (totals.estimatedVat ?? 0) > 0 ? t("ofEstimated", { vat: fmt.money(totals.estimatedVat ?? 0) }) : null].filter(Boolean).join(" · ") : undefined}
+          note={withVat && (totals.paidVat ?? 0) > 0 ? [t("ofVat", { vat: fmt.money(totals.paidVat ?? 0) }), (totals.estimatedVat ?? 0) > 0 ? t("ofEstimated", { vat: fmt.money(totals.estimatedVat ?? 0) }) : null].filter(Boolean).join(" · ") : undefined}
         />
         <Total label={totals.balance < 0 ? t("paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
       </div>
