@@ -179,6 +179,10 @@ export function useNotificationText() {
         const v = { name: s("name"), number: doc(s("number")), voucher: doc(s("voucher")), amount: fmt.money(Number(p.amount ?? 0)) };
         return p.received ? t("sub_payment_received_after", v) : t("sub_payment_not_received", { ...v, note: p.note ? `: ${s("note")}` : "" });
       }
+      case "sub_agreement_signed": {
+        const v = { name: s("name"), number: doc(s("number")), agreement: doc(s("agreement")), contract: p.contract ? withProject(s("contract")) : "" };
+        return p.remark ? t("sub_agreement_remark", { ...v, remark: s("remark") }) : t("sub_agreement_signed", v);
+      }
       case "sub_link_expiring":
         // a day that can't be read never breaks the bell: the line without it
         return t("sub_link_expiring", { name: s("name"), date: /^\d{4}-\d{2}-\d{2}$/.test(s("day")) ? fmt.payDay(s("day")) : "" });

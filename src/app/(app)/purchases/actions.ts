@@ -1,6 +1,7 @@
 "use server";
 import { fillSupplierDetails } from "@/lib/data/supplier-details";
 import { subPayError } from "@/lib/subcontractors/pay-errors";
+import { agreementError } from "@/lib/subcontractors/agreement";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
 import { waDay } from "@/lib/whatsapp/client-messages";
 import { lastValidDay } from "@/lib/contracts";
@@ -412,6 +413,50 @@ export async function saveAgreement(input: unknown): Promise<ActionResult> {
     ? await ctx.supabase.from("subcontractor_agreements").update(clean).eq("id", agreementId).eq("organization_id", ctx.orgId)
     : await ctx.supabase.from("subcontractor_agreements").insert({ ...clean, organization_id: ctx.orgId });
   if (error) return fail(error, "save agreement");
+  return done();
+}
+
+/**
+ * Piece 5ب: send the agreement for his signature. The dialog shows its materials side and dates first (they are
+ * part of what he signs); a change is saved as a staff edit, then the database freezes the version, opens his link
+ * 90 more days and queues «بانتظار توقيعك». Needs purchases.manage + costs.view (checked again by the database).
+ */
+export async function sendSubAgreement(input: unknown): Promise<ActionResult<{ version: number }>> {
+  const ctx = await authorize();
+  if (!isCtx(ctx)) return ctx;
+  if (!can(ctx.session, "costs.view")) return { ok: false, error: "noAccess" };
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  const parsed = z.object({ id, supplies: z.enum(["us", "sub"]), starts_on: day, ends_on: day }).strict()
+    .refine((g) => g.ends_on >= g.starts_on, { message: "agreementDates", path: ["ends_on"] })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  const { id: agreementId, ...terms } = parsed.data;
+  const { data: g, error: readError } = await ctx.supabase.from("subcontractor_agreements").select("supplies, starts_on, ends_on").eq("id", agreementId).eq("organization_id", ctx.orgId).maybeSingle();
+  if (readError) return fail(readError, "read agreement");
+  if (!g) return { ok: false, error: "noAccess" };
+  if (g.supplies !== terms.supplies || g.starts_on !== terms.starts_on || g.ends_on !== terms.ends_on) {
+    const { error } = await ctx.supabase.from("subcontractor_agreements").update(terms).eq("id", agreementId).eq("organization_id", ctx.orgId);
+    if (error) return agreementError(error.message) === "error" ? fail(error, "agreement terms") : { ok: false, error: agreementError(error.message) };
+  }
+  const { data, error } = await ctx.supabase.rpc("send_sub_agreement", { p_agreement: agreementId });
+  if (error) {
+    const key = agreementError(error.message);
+    if (key === "error") return fail(error, "send agreement");
+    return { ok: false, error: key };
+  }
+  after(runBackground);
+  return done({ version: Number((data as { version?: number } | null)?.version ?? 1) });
+}
+
+/** Piece 5ب: take back the version waiting for his signature (no message to him). */
+export async function withdrawSubAgreement(input: unknown): Promise<ActionResult> {
+  const ctx = await authorize();
+  if (!isCtx(ctx)) return ctx;
+  if (!can(ctx.session, "costs.view")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { error } = await ctx.supabase.rpc("withdraw_sub_agreement", { p_agreement: parsed.data.id });
+  if (error) return fail(error, "withdraw agreement");
   return done();
 }
 

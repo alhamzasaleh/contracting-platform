@@ -873,6 +873,22 @@ export type SubAgreementRow = OrgRow & Upd & {
   price_includes_vat?: boolean;
   /** set by the database: confirm whether the price includes VAT (any staff save clears it) */
   vat_review?: boolean;
+  /** SA- number (database only, piece 5ب) */
+  number?: string;
+  /** who supplies the materials: us (labour only) or him (supply and install) */
+  supplies?: "us" | "sub" | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
+  /** terms staff edited since his last signature (database only) */
+  terms_edited?: string[];
+};
+/** a version of his agreement sent for his signature (piece 5ب): written only by the database */
+export type SubAgreementVersionRow = {
+  id: string; organization_id: string; agreement_id: string; contract_id: string; subcontractor_id: string; version: number;
+  terms: Json; status: "sent" | "signed" | "withdrawn"; sent_at: string; sent_by: string | null; signed_at: string | null;
+  signed_name: string | null; signature: string | null; id_number: string | null; user_agent: string | null;
+  remark: string | null; remark_at: string | null; withdrawn_at: string | null; withdrawn_reason: "replaced" | "edited" | "staff" | "cancelled" | null;
+  created_at: string; created_by: string | null;
 };
 /** amount = the total his balance counts; base = the price side; net + vat its split (database only) */
 export type SubWorkRow = OrgRow & { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; base?: number; net?: number; vat?: number; note: string | null; auto: boolean };
@@ -916,7 +932,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring" | "sub_payment_not_received";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring" | "sub_payment_not_received" | "sub_agreement_signed";
 export type WaThreadRow = {
   id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
   last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
@@ -1126,6 +1142,7 @@ export type Database = {
       subcontractor_payments: Table<SubPaymentRow>;
       subcontractor_payments_void: Table<SubPaymentVoidRow>;
       /** his answer on a voucher from his page (piece 5أ); the IP is never selectable by users */
+      subcontractor_agreement_versions: Table<SubAgreementVersionRow>;
       subcontractor_payment_acks: Table<{ payment_id: string; organization_id: string; agreement_id: string; contract_id: string | null; subcontractor_id: string; status: "received" | "reported"; received_at: string | null; reported_at: string | null; note: string | null; user_agent: string | null; created_at: string }>;
       subcontractor_backcharges: Table<{ id: string; organization_id: string; subcontractor_id: string; agreement_id: string; contract_id: string; maintenance_id: string; forward_id: string; amount: number; note: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; decided_at: string | null; decided_by: string | null; auto: boolean; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
@@ -1191,6 +1208,11 @@ export type Database = {
       project_measurements_field: { Args: { p_contract: string }; Returns: { id: string; number: string; status: string; lines: { work_type: string; agreed_area: number; measured_area: number }[]; sent_at: string | null; client_decided_at: string | null; client_note: string | null; created_at: string }[] };
       project_addenda_field: { Args: { p_contract: string }; Returns: { id: string; number: string; title: string; description: string; extra_days: number; status: string; accepted_at: string | null }[] };
       sub_agreement_warranties: { Args: { p_org: string }; Returns: { agreement_id: string; months: number; handover_on: string | null; ends_on: string | null }[] };
+      sub_agreement_draft: { Args: { p_agreement: string }; Returns: Json };
+      send_sub_agreement: { Args: { p_agreement: string }; Returns: Json };
+      withdraw_sub_agreement: { Args: { p_agreement: string }; Returns: number };
+      subcontractor_portal_agreement: { Args: { p_number: string; p_token: string; p_agreement: string }; Returns: Json };
+      subcontractor_portal_sign_agreement: { Args: { p_number: string; p_token: string; p_agreement: string; p_version: number; p_action: string; p_name: string | null; p_signature: string | null; p_id_number: string | null; p_remark: string | null; p_ip: string | null; p_user_agent: string | null }; Returns: Json };
       project_subcontractors_field: { Args: { p_contract: string }; Returns: { agreement_id: string; subcontractor_id: string; subcontractor_number: string; name: string; scope: string; basis: "lump" | "per_m2"; quantity_m2: number | null; done_m2: number; done_percent: number; status: "active" | "closed" }[] };
       project_site_list: { Args: { p_org: string }; Returns: { contract_id: string; latitude: number | null; longitude: number | null; own: boolean; source: "project" | "survey" | "client" | null; city: string | null; district: string | null }[] };
       auth_phone_allowed: { Args: { p_phone: string }; Returns: boolean };

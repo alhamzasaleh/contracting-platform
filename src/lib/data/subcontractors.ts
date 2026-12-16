@@ -2,6 +2,7 @@ import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
 import { riyadhDay } from "@/lib/inbox";
 import { portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
 import type { SubWarrantyRow } from "@/lib/subcontractors/link";
+import { termChanges, type AgreementVersion, type SignedTerm, type TermChange } from "@/lib/subcontractors/agreement";
 import type { ReceiptAck } from "@/lib/subcontractors/receipt";
 import { agreementTotal, type AgreementVat } from "@/lib/subcontractors";
 import { dueOfWork } from "@/lib/items/subcontractor";
@@ -74,6 +75,10 @@ export type SubAgreementView = {
   voids?: SubVoid[];
   /** repair costs taken off his balance (piece 4هـ-2): approved ones count like a payment, the rest are said */
   backcharges?: SubBackcharge[];
+  /** piece 5ب: its SA- number, the materials side, its dates, when it was made */
+  number?: string; supplies?: "us" | "sub" | null; starts_on?: string | null; ends_on?: string | null; created_at?: string;
+  /** the versions sent for his signature (newest first) and what staff changed after he signed */
+  versions?: AgreementVersion[]; changed?: TermChange[];
 };
 export type SubBackcharge = {
   id: string; amount: number; status: "pending" | "approved" | "rejected" | "cancelled"; note: string | null;
@@ -111,11 +116,22 @@ export type SubcontractorsData = {
   payday?: number;
 };
 
+/** an agreement's versions for the screens, and what staff changed after his latest signature */
+function agreementSign(
+  g: Partial<Record<SignedTerm, unknown>>, includesVat: boolean | null | undefined, edited: string[] | null | undefined,
+  rows: (AgreementVersion & { terms: unknown })[],
+): { versions: AgreementVersion[]; changed: TermChange[] } {
+  const versions = rows.map(({ terms: _t, ...v }) => v);
+  const signed = rows.find((v) => v.status === "signed");
+  const changed = termChanges({ ...g, price_includes_vat: includesVat }, (signed?.terms ?? null) as Partial<Record<SignedTerm, unknown>> | null, edited);
+  return { versions, changed };
+}
+
 export async function loadSubcontractors(session: SessionContext): Promise<SubcontractorsData> {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks] = await Promise.all([
+  const agreementsP = once(supabase.from("subcontractor_agreements").select("id, number, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review, supplies, starts_on, ends_on, created_at, terms_edited").eq("organization_id", orgId).order("created_at", { ascending: false }));
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -182,6 +198,11 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       if (error) throw error;
       return new Map((data ?? []).map(({ payment_id, ...a }) => [payment_id, a as ReceiptAck]));
     }),
+    // piece 5ب: his signature on each agreement (a failed read never shows «unsigned» silently)
+    supabase.from("subcontractor_agreement_versions").select("agreement_id, version, status, sent_at, signed_at, signed_name, user_agent, remark, remark_at, withdrawn_reason, terms").eq("organization_id", orgId).order("version", { ascending: false }).limit(5000).then(({ data, error }) => {
+      if (error) throw error;
+      return data ?? [];
+    }),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -190,8 +211,9 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     allProjects: session.role === "owner" || (me?.project_scope ?? "all") === "all",
     projectLinks: { contracts: can(session, "quotes.view"), projects: can(session, "projects.view") },
     canSeeVouchers: can(session, "finance.view"),
-    agreements: (agreements ?? []).map(({ review_addendum_id, review_measurement_id, price_includes_vat, ...g }) => ({
+    agreements: (agreements ?? []).map(({ review_addendum_id, review_measurement_id, price_includes_vat, terms_edited, ...g }) => ({
       ...g,
+      ...agreementSign(g, price_includes_vat, terms_edited, versions.filter((v) => v.agreement_id === g.id)),
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map(({ created_at, ...w }) => ({ ...w, recorded: riyadhDay(created_at), amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),

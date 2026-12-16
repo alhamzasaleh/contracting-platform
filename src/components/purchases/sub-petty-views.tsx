@@ -37,6 +37,8 @@ import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
 import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, subSummary, valueUnder, voucherVat, invoiceText, invoiceTwin, invoiceVatMax, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
+import { AgreementSignLine, type AgreementSignActions } from "@/components/subcontractors/agreement-sign";
+import { payWarning, signState } from "@/lib/subcontractors/agreement";
 import { glueAmounts } from "@/lib/format";
 import { SubWarrantyLine } from "@/components/subcontractors/sub-warranty";
 import { SubDues, useSubDueWhen, type SubDue } from "@/components/subcontractors/sub-dues";
@@ -422,6 +424,8 @@ export type SubActions = {
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
   /** piece 4ح: the same link 90 days from today (purchases.manage + costs.view) */
   extendLink?: (i: { id: string }) => Promise<ActionResult<{ until: string; changed: boolean; autoSent?: boolean }>>;
+  /** piece 5ب: send his agreement for his signature / take it back */
+  sendAgreement?: AgreementSignActions["send"]; withdrawAgreement?: AgreementSignActions["withdraw"];
 };
 
 export function SubcontractorsView({ data, actions, base = "", orgName = "", single = false }: {
@@ -548,7 +552,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                 const fromDue = dueSeq.map((q) => (q == null ? null : g.dues!.find((d) => d.seq === q) ?? null));
                 const p = project.get(g.contract_id);
                 return (
-                  <div key={g.id} className="grid gap-3 rounded-2xl bg-surface-sunken/50 p-4" data-testid="sub-agreement">
+                  <div key={g.id} id={g.number ? `agreement-${g.number}` : undefined} className="grid scroll-mt-24 gap-3 rounded-2xl bg-surface-sunken/50 p-4" data-testid="sub-agreement">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       {/* the warranty sits under the title on every width (Sara) */}
                       <div className="grid min-w-0 gap-1">
@@ -563,6 +567,14 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         · {g.scope}
                       </p>
                       <SubWarrantyLine w={g.warranty} today={data.today ?? ""} />
+                      {/* piece 5ب: his signature on it, the document, «إرسال للتوقيع» */}
+                      <AgreementSignLine
+                        g={g}
+                        canManage={data.canManage}
+                        hasLink={!!liveUntil(s.id)}
+                        base={base}
+                        actions={actions?.sendAgreement && actions.withdrawAgreement ? { send: actions.sendAgreement, withdraw: actions.withdrawAgreement } : undefined}
+                      />
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge>{g.basis === "per_m2" ? (g.vat?.since && g.schedule !== "stages" ? t(g.vat.inclusive ? "perM2In" : "perM2Ex", { rate: fmt.money(g.rate) }) : t("perM2", { rate: fmt.money(g.rate) })) : t("lump")}</Badge>
@@ -1172,6 +1184,11 @@ function AgreementDialog({
           </div>
         </div>
       )}
+      {initial && signState(initial.versions ?? []).signed && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="agreement-edit-signed">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("signEditWarn")}
+        </p>
+      )}
       <Field id="ag-p" label={t("project")}>
         <NativeSelect value={contract} onChange={(e) => pickProject(e.target.value)} disabled={!!initial}>
           {projects.map((p) => (
@@ -1399,6 +1416,8 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
   const { run, pending } = useActionRunner();
   const sum0 = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0), takenOf([g]));
   const sum = { ...sum0, due: payDue(sum0.due, overallDue) };
+  // paying on an agreement he hasn't signed: warned, never blocked (piece 5ب)
+  const unsignedWarn = payWarning(g, g.versions ?? []);
   // what is left to pay here once his deductions waiting for approval are approved: those on this agreement,
   // within his whole due less all of them (Munira, round 3: one on another agreement doesn't lower this one alone)
   const after = payableAfterPending(sum0.due, overallDue, pendingTakenOf([g]), pendingTaken);
@@ -1500,6 +1519,14 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
             </Button>
           )}
         </div>
+      )}
+      {unsignedWarn && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-unsigned">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />{" "}
+          {unsignedWarn.kind === "unsigned"
+            ? t("payUnsigned", { number: ltr(g.number ?? ""), date: fmt.date(unsignedWarn.sentAt) })
+            : t("payUnsent", { number: ltr(g.number ?? "") })}
+        </p>
       )}
       {(twin || twinRef) && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-twin">

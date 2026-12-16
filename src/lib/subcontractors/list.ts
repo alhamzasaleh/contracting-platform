@@ -11,6 +11,7 @@ import { foldCity } from "@/lib/saudi-cities";
 import { phoneForInput } from "@/lib/validation/client-phone";
 import { subTotals } from "@/lib/subcontractors/statement";
 import { creditSplit } from "@/lib/subcontractors";
+import { payWarning, signState } from "@/lib/subcontractors/agreement";
 
 /**
  * late = a payday passed with some of his work unpaid · due = he is owed on the next payday (piece 4d:
@@ -45,6 +46,10 @@ export type SubListRow = {
   noPhone: boolean;
   /** the voucher he says never reached him (piece 5أ, Sara): a money dispute, needing action */
   reported: string | null;
+  /** an agreement of his he wrote a comment on instead of signing (piece 5ب): needs action */
+  agreementRemark: string | null;
+  /** a running agreement awaiting his signature (piece 5ب): the last priority, never «needs action» by itself */
+  unsigned: string | null;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -81,8 +86,14 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     // his newest live voucher he says never reached him (a later «استلمتها» closes it)
     const reported = own.flatMap((g) => g.payments).filter((p) => p.ack?.status === "reported")
       .sort((a, b) => (b.paid_on ?? "").localeCompare(a.paid_on ?? ""))[0]?.number ?? null;
+    // his agreements' signature (piece 5ب): running ones only
+    const running = own.filter((g) => g.status === "active");
+    const agreementRemark = running.find((g) => signState(g.versions ?? []).state === "remark")?.number ?? null;
+    const unsigned = running.find((g) => payWarning(g, g.versions ?? []) != null)?.number ?? null;
     return {
       reported,
+      agreementRemark,
+      unsigned,
       id: s.id, number: s.number, name: s.name, phone: s.phone, active: s.is_active,
       projects: own.filter((g) => g.status === "active").length,
       earned: t.earned, paid: t.paid, balance: t.due, owesUs: t.due < -0.005 && t.paid <= t.earned + 0.005, credit: creditSplit(t.earned, t.paid, t.taken), flag, review, pay, payToday: pay.next?.payday === today,
@@ -91,7 +102,8 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     };
   });
   // a voucher he says never reached him comes right after late money (Sara, 5أ)
-  const rank = (r: SubListRow) => Math.min(RANK[r.flag ?? ""] ?? (r.noPhone ? 3 : 9), r.reported ? 0.5 : 9);
+  // his comment on an agreement right after the reviews; an agreement only awaiting his signature last (piece 5ب)
+  const rank = (r: SubListRow) => Math.min(RANK[r.flag ?? ""] ?? (r.noPhone ? 3 : r.unsigned ? 8 : 9), r.reported ? 0.5 : 9, r.agreementRemark ? 2.5 : 9);
   // stopped and settled go last; a stopped one still owed money stays among the others (Munira)
   const settledStop = (r: SubListRow) => Number(!r.active && r.balance <= 0.005);
   return rows.sort(
@@ -137,7 +149,7 @@ export function subListFilter(rows: SubListRow[], view: SubListView, q: string) 
     if (view === "owed") return r.balance > 0.005;
     // no phone to reach him: one tap to fix, after the money (Sara)
     // late money, or his payday is today; what is paid next week isn't an action yet (piece 4d)
-    if (view === "review") return r.flag === "late" || r.payToday || (r.active && r.review != null) || r.noPhone || r.reported != null;
+    if (view === "review") return r.flag === "late" || r.payToday || (r.active && r.review != null) || r.noPhone || r.reported != null || r.agreementRemark != null;
     if (!r.active) return r.balance > 0.005;
     return true;
   });
