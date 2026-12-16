@@ -220,4 +220,21 @@ describe("his page carries his VAT (2d)", () => {
     // beyond rounding is still refused
     await expect(as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'C-1',111.30,null)", [pb]))).rejects.toThrow(/invalid invoice vat/);
   });
+
+  it("a bill that stopped on «vat_split» never reached Qoyod: his invoice can still be corrected (Munira, 2d round 7)", async () => {
+    const s7 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مقاول قيود','300000000000503',current_date - 40) returning id", [org])).rows[0].id);
+    const g7 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>(
+        "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',12.35,300,'weekly',false,false) returning id",
+        [org, s7, contract],
+      )).rows[0].id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 20,50.7,0), ($1,$2,current_date - 10,59.5,0)", [org, g7]));
+    const id = await as({ userId: fin }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,current_date,1565.12,'transfer','D-1') returning id", [org, g7])).rows[0].id);
+    await asAdmin((q) => q("insert into public.qoyod_sync_jobs (organization_id, kind, entity_type, entity_id, ref, status, first_claimed_at, last_error) values ($1,'bill','subcontractor_payment',$2,$3,'failed',now(),'vat_split: 204.14 on 1565.12')", [org, id, "sb:" + id]));
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'D-1',204.15,null)", [id]));
+    const r = await as({ userId: fin }, async (q) => (await q<{ vat: string }>("select vat from public.subcontractor_payments where id = $1", [id])).rows[0]);
+    expect(Number(r.vat)).toBe(204.15);
+  });
 });

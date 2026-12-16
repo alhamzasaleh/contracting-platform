@@ -44,6 +44,8 @@ describe("a voucher that may be in Qoyod can't be cancelled (the database's own 
   it("never sent: queued and never claimed, or stopped before reaching Qoyod (missing:)", () => {
     expect(voucherInQoyod([])).toBe(false);
     expect(voucherInQoyod([job("queued"), job("failed", "2026-11-01", "missing:vendor")])).toBe(false);
+    // refused before posting: his invoice's VAT couldn't be laid on Qoyod lines (2d round 7)
+    expect(voucherInQoyod([job("failed", "2026-11-01", "vat_split: 913.13 on 7000.46"), job("queued", "2026-11-01", "vat_split: 913.13 on 7000.46")])).toBe(false);
   });
   it("anything that may have reached Qoyod", () => {
     expect(voucherInQoyod([job("done", "2026-11-01")])).toBe(true);

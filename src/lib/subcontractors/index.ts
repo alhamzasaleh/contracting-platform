@@ -162,10 +162,18 @@ export const pettyBalance = (entries: PettyEntry[]) => r2(entries.reduce((s, e) 
 /**
  * A voucher may already be in Qoyod (its cancellation is then refused — the reversal there isn't built):
  * the same rule as `private.sub_payment_void_qoyod`. Only a job queued and never claimed, or one that
- * stopped before reaching Qoyod (`missing:…`), is surely not there.
+ * stopped before reaching Qoyod (`missing:…`, `vat_split…`), is surely not there.
  */
 export function voucherInQoyod(jobs: { status: string; first_claimed_at: string | null; last_error: string | null }[]) {
-  return jobs.some((j) => !((j.status === "queued" && !j.first_claimed_at) || (j.status === "failed" && (j.last_error ?? "").startsWith("missing:"))));
+  return jobs.some(
+    (j) =>
+      !(
+        (j.status === "queued" && !j.first_claimed_at) ||
+        (j.status === "failed" && (j.last_error ?? "").startsWith("missing:")) ||
+        // refused before posting: his invoice's VAT couldn't be laid on Qoyod lines (2d round 7)
+        ((j.status === "queued" || j.status === "failed") && (j.last_error ?? "").startsWith("vat_split"))
+      ),
+  );
 }
 
 /**

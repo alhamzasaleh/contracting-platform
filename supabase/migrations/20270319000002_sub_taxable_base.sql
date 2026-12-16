@@ -380,6 +380,44 @@ begin
 end;
 $$;
 
+-- Round 7: a bill that stopped on «vat_split» (his invoice's VAT couldn't be laid on Qoyod lines at that figure)
+-- never reached Qoyod — the worker refuses before posting, and its VAT can't change while it is held — so,
+-- like «missing:», it doesn't lock the voucher: his invoice can be corrected, the voucher cancelled.
+create or replace function private.sub_payment_in_qoyod(p_payment uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.qoyod_sync_jobs j
+                 where j.entity_id = p_payment
+                   and not ((j.status = 'queued' and j.first_claimed_at is null)
+                            or (j.status = 'failed' and coalesce(j.last_error, '') like 'missing:%')
+                            or (j.status in ('queued', 'failed') and coalesce(j.last_error, '') like 'vat_split%')));
+$$;
+revoke all on function private.sub_payment_in_qoyod(uuid) from public;
+
+create or replace function private.sub_payment_void_qoyod(p public.subcontractor_payments)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- withdrawn only when surely never in Qoyod: queued and never claimed, or stopped before reaching it
+  -- (missing:…, vat_split…). Anything else may be there: its reversal isn't built, so the cancellation is refused.
+  if exists (select 1 from public.qoyod_sync_jobs j
+             where j.entity_id = p.id
+               and not ((j.status = 'queued' and j.first_claimed_at is null)
+                        or (j.status = 'failed' and coalesce(j.last_error, '') like 'missing:%')
+                        or (j.status in ('queued', 'failed') and coalesce(j.last_error, '') like 'vat_split%'))) then
+    raise exception 'sent to qoyod' using errcode = '55000';
+  end if;
+end;
+$$;
+revoke all on function private.sub_payment_void_qoyod(public.subcontractor_payments) from public;
+
 do $$
 declare g record;
 begin
