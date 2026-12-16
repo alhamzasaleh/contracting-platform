@@ -69,7 +69,11 @@ export async function finishSubMaintenance(fd: FormData): Promise<ActionResult> 
   const admin = createAdminClient();
   const { data: target } = await admin.rpc("subcontractor_portal_forward_target", { p_number: number, p_token: token, p_forward: forward });
   const x = target as unknown as { org: string; contract: string } | null;
-  if (!x) return { ok: false, error: "subNotAccepted" };
+  if (!x) {
+    // an expired / revoked link says so, not «accept it first» (Munira)
+    const { data: live } = await admin.rpc("subcontractor_portal_maintenance", { p_number: number, p_token: token });
+    return { ok: false, error: live == null ? "linkInvalid" : "subNotAccepted" };
+  }
 
   const paths: string[] = [];
   const drop = async () => { if (paths.length) await admin.storage.from("project-photos").remove(paths); };

@@ -1141,7 +1141,8 @@
     "subAnswered": "You've already answered this request; refresh the page.",
     "subNotAccepted": "Accept the request first.",
     "subVisitPast": "The visit day is before today.",
-    "subForwardGone": "The request is no longer with you; the company took it back."
+    "subForwardGone": "The request is no longer with you; the company took it back.",
+    "forwardPhone": "The text holds a phone number. Remove it; the client's mobile never goes to the subcontractor."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -4089,7 +4090,7 @@
     "fwdNoPhone": "We have no mobile for him, so no message reaches him. Send him his page link yourself.",
     "fwdNoLink": "He has no live page link. Create one from his page so he sees the request.",
     "fwdBody": "What he's asked to do",
-    "fwdBodyHint": "He sees it as written, without the client's name or mobile.",
+    "fwdBodyHint": "He gets it as written on his page and on WhatsApp, so leave out the client's mobile and anything private.",
     "fwdPhotos": "Photos he sees",
     "fwdPhoto": "Photo {n}",
     "fwdSend": "Send",
@@ -4103,7 +4104,10 @@
     "fwdWithdraw": "Take it back",
     "fwdWithdrawTitle": "Take the request back from {name}",
     "fwdWithdrawIntro": "It leaves his page; you can send it to someone else or do it with your team.",
-    "fwdWithdrawReason": "Reason"
+    "fwdWithdrawReason": "Reason",
+    "fwdPhone": "The text holds a phone number. Remove it; the client's mobile never goes to the subcontractor.",
+    "fwdWithdrawnClosed": "Taken back from {name}: the request was closed",
+    "fwdWithdrawnCharged": "Taken back from {name}: the request is now charged to the client"
   },
   "warranty": {
     "title": "Warranty & maintenance",

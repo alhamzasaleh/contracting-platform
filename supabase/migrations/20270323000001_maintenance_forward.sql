@@ -185,6 +185,19 @@ as $$
 $$;
 revoke all on function private.forward_candidates(uuid) from public;
 
+-- a mobile / phone number in any form (Arabic or Persian digits, spaces, dashes, dots, brackets between
+-- them, +966 / 00966): the client's phone never goes to the subcontractor (Munira's review)
+create or replace function private.text_has_phone(p text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select regexp_replace(translate(coalesce(p, ''), '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789'),
+                        '([0-9])[[:space:].()-]+(?=[0-9])', '\1', 'g') ~ '[0-9]{9,}'
+$$;
+revoke all on function private.text_has_phone(text) from public;
+
 create or replace function public.forward_maintenance(p_request uuid, p_sub uuid, p_body text, p_photos text[])
 returns uuid
 language plpgsql
@@ -205,6 +218,9 @@ begin
   end if;
   if char_length(v_body) not between 5 and 1000 or cardinality(coalesce(p_photos, '{}')) > 6 then
     raise exception 'invalid forward' using errcode = '22023';
+  end if;
+  if private.text_has_phone(v_body) then
+    raise exception 'phone in the text' using errcode = '22023';
   end if;
   if r.status not in ('open', 'in_progress') then
     raise exception 'request not open' using errcode = '22023';
@@ -255,7 +271,8 @@ begin
   if char_length(v_reason) not between 3 and 500 then
     raise exception 'a reason is required' using errcode = '22023';
   end if;
-  if f.status not in ('sent', 'accepted') then
+  -- «done» too: staff checked and found it incomplete (Munira's review) — it is no longer with him
+  if f.status not in ('sent', 'accepted', 'done') then
     raise exception 'forward not live' using errcode = '22023';
   end if;
   update public.maintenance_forwards set status = 'withdrawn', withdraw_reason = v_reason, withdrawn_at = now(), withdrawn_by = auth.uid()
@@ -264,6 +281,28 @@ end;
 $$;
 revoke all on function public.withdraw_maintenance_forward(uuid, text) from public, anon;
 grant execute on function public.withdraw_maintenance_forward(uuid, text) to authenticated;
+
+-- the request resolved / closed / rejected by staff, or charged to the client, while still with him (sent or
+-- accepted): taken back from his page (Munira's review) — the reason a code the screens translate
+create or replace function private.maintenance_forward_follow()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (new.status in ('resolved', 'closed', 'rejected') and old.status not in ('resolved', 'closed', 'rejected'))
+     or (old.covered and not new.covered) then
+    update public.maintenance_forwards
+    set status = 'withdrawn', withdraw_reason = case when not new.covered then 'auto:charged' else 'auto:closed' end,
+        withdrawn_at = now(), withdrawn_by = auth.uid()
+    where maintenance_id = new.id and status in ('sent', 'accepted');
+  end if;
+  return null;
+end;
+$$;
+create trigger maintenance_requests_forward_follow after update of status, covered on public.maintenance_requests
+  for each row execute function private.maintenance_forward_follow();
 
 -- staff: the forwards with the subcontractor's name (a field supervisor / projects.view member may
 -- not read subcontractors), within the projects they see
@@ -329,7 +368,7 @@ begin
     from (
       select (f.status in ('sent', 'accepted')) as open, f.created_at as at,
              row_number() over (partition by f.status in ('sent', 'accepted') order by f.created_at desc) as rn,
-             jsonb_build_object('id', f.id, 'body', f.body, 'photos', to_jsonb(f.photos), 'status', f.status, 'visit_on', f.visit_on,
+             jsonb_build_object('id', f.id, 'body', f.body, 'photos', case when f.status in ('sent', 'accepted') then to_jsonb(f.photos) else '[]'::jsonb end, 'status', f.status, 'visit_on', f.visit_on,
                                 'reason', f.decline_reason, 'done_on', (f.done_at at time zone 'Asia/Riyadh')::date,
                                 'sent_on', (f.created_at at time zone 'Asia/Riyadh')::date,
                                 'client', cl.name, 'title', c.title, 'city', coalesce(c.site_city, cl.city), 'district', coalesce(c.site_district, cl.district)) as j

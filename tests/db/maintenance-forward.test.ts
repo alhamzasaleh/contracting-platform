@@ -220,3 +220,55 @@ describe("staff read it", () => {
     expect(c.every((x) => x.reachable && x.link_live)).toBe(true);
   });
 });
+
+// Munira's review of 4هـ-1 (Dec 2026)
+describe("review fixes", () => {
+  it("the client's phone never reaches him: a text holding a mobile number in any form is refused", async () => {
+    const p = await project();
+    for (const body of [
+      "تشققات في دهان سقف المجلس — جوالي 0511118888",
+      "تشققات في السقف، جواله ٠٥١١١١٨٨٨٨",
+      "تشققات في السقف، 05 1111 8888",
+      "تشققات في السقف +966 51 111 8888",
+      "تشققات في السقف 00966511118888",
+      "تشققات في السقف 966-511-118-888",
+    ]) await expect(forward(owner, p, p.itqan.id, body)).rejects.toThrow(/phone in the text/);
+    // sizes and short numbers stay
+    await forward(owner, p, p.itqan.id, "تشققات 2 متر في الغرفة 3 جهة الباب 120 سم");
+    expect((await asAdmin((q) => q("select 1 from public.client_messages where kind = 'sub_warranty' and params ->> 'body' ~ '[0-9]{9}'"))).rows).toHaveLength(0);
+  });
+
+  it("taken back after «أنهيت» (staff found it incomplete), then sent again — never stuck on him", async () => {
+    const p = await project();
+    const id = await forward(owner, p, p.itqan.id);
+    await answer(p, p.itqan, id, "accept", { visit: await today() });
+    await answer(p, p.itqan, id, "done", { photos: [] });
+    await as({ userId: owner }, (q) => q("select public.withdraw_maintenance_forward($1,'الإصلاح ناقص، الشق ظاهر')", [id]));
+    expect((await page(p, p.itqan)).find((x) => x.id === id)).toBeUndefined();
+    await forward(owner, p, p.itqan.id);
+  });
+
+  it("closing the request (or charging it to the client) takes back what is still with him", async () => {
+    const p = await project();
+    const id = await forward(owner, p, p.itqan.id);
+    await asAdmin((q) => q("update public.maintenance_requests set status = 'closed' where id = $1", [p.request.id]));
+    const f = (await asAdmin((q) => q<{ status: string; withdraw_reason: string }>("select status, withdraw_reason from public.maintenance_forwards where id = $1", [id]))).rows[0];
+    expect(f.status).toBe("withdrawn");
+    expect(f.withdraw_reason).toBeTruthy();
+    expect(await page(p, p.itqan)).toEqual([]);
+    const p2 = await project();
+    const id2 = await forward(owner, p2, p2.itqan.id);
+    await answer(p2, p2.itqan, id2, "accept", { visit: await today() });
+    await asAdmin((q) => q("update public.maintenance_requests set covered = false where id = $1", [p2.request.id]));
+    expect((await asAdmin((q) => q<{ status: string }>("select status from public.maintenance_forwards where id = $1", [id2]))).rows[0].status).toBe("withdrawn");
+  });
+
+  it("once he declined he no longer sees the client's photos", async () => {
+    const p = await project();
+    const id = await forward(owner, p, p.itqan.id);
+    await answer(p, p.itqan, id, "decline", { reason: "مشغول بمشروع ثاني" });
+    const v = (await page(p, p.itqan)).find((x) => x.id === id)!;
+    expect(v.status).toBe("declined");
+    expect(v.photos).toEqual([]);
+  });
+});

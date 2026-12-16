@@ -5,6 +5,7 @@
  */
 
 const FORWARD_ERRORS: [string, string][] = [
+  ["phone in the text", "forwardPhone"],
   ["already forwarded", "forwardAlready"],
   ["subcontractor not on this project", "forwardNotOnProject"],
   ["warranty ended", "forwardWarrantyEnded"],
@@ -44,4 +45,25 @@ export const forwardLive = (s: ForwardStatus) => s === "sent" || s === "accepted
 export function canForward(r: { status: string; covered: boolean | null; warrantyActive?: boolean; forwardTo?: unknown[]; forwards?: { status: ForwardStatus }[] }) {
   return (r.status === "open" || r.status === "in_progress") && r.covered !== false && !!r.warrantyActive
     && (r.forwardTo?.length ?? 0) > 0 && !(r.forwards ?? []).some((f) => forwardLive(f.status));
+}
+
+/*
+ * A phone number in any form: the client's phone never goes to the subcontractor (Munira's review). Mirrors the
+ * database's private.text_has_phone: Arabic / Persian digits read, spaces / dashes / dots / brackets between
+ * digits dropped, then nine digits in a row.
+ */
+const DIGITS = "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹";
+const latin = (t: string) => t.replace(/[٠-٩۰-۹]/g, (d) => String(DIGITS.indexOf(d) % 10));
+const joined = (t: string) => latin(t).replace(/([0-9])[\s.()-]+(?=[0-9])/g, "$1");
+export const textHasPhone = (t: string) => /[0-9]{9,}/.test(joined(t));
+
+/** the client's words without any phone number in them (the dialog's starting text) */
+export function withoutPhones(t: string): string {
+  if (!textHasPhone(t)) return t;
+  // a run of digits (with separators, + / 00 prefixes) that holds nine digits or more is taken out
+  return t
+    .replace(/\+?[0-9٠-٩۰-۹][0-9٠-٩۰-۹\s.()-]{7,}[0-9٠-٩۰-۹]/g, (m) => (/[0-9]{9,}/.test(joined(m)) ? "" : m))
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([،,.])/g, "$1")
+    .trim();
 }

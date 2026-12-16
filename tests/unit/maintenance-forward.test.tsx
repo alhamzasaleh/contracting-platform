@@ -99,3 +99,28 @@ describe("his page", () => {
     expect(en).toContain("Accept the request");
   });
 });
+
+// Munira's review: the client's phone never reaches the subcontractor
+describe("a phone number in the text", () => {
+  it("is found in any form, as the database finds it", async () => {
+    const { textHasPhone } = await import("@/lib/maintenance-forward");
+    for (const t of ["جوالي 0511118888", "جواله ٠٥١١١١٨٨٨٨", "05 1111 8888", "+966 51 111 8888", "00966511118888", "966-511-118-888"]) expect(textHasPhone(t)).toBe(true);
+    for (const t of ["تشققات 2 متر في الغرفة 3 جهة الباب 120 سم", "شق بطول 150 سم"]) expect(textHasPhone(t)).toBe(false);
+  });
+  it("the dialog starts from the client's words without it", async () => {
+    const { textHasPhone, withoutPhones } = await import("@/lib/maintenance-forward");
+    const out = withoutPhones("تشققات في دهان سقف المجلس، جوالي 0511118888، الجهة الشمالية");
+    expect(textHasPhone(out)).toBe(false);
+    expect(out).toContain("تشققات في دهان سقف المجلس");
+    expect(out).toContain("الجهة الشمالية");
+    expect(withoutPhones("تشققات 2 متر")).toBe("تشققات 2 متر");
+  });
+  it("a forward taken back by itself says why, in words", () => {
+    const t = text(render(<MaintenanceForwards r={{ ...base, forwards: [fwd("withdrawn", { withdraw_reason: "auto:closed" })] }} canManage />));
+    expect(t).toContain("سُحب من مقاول الجبس: أُغلق الطلب");
+    expect(t).not.toContain("auto:");
+  });
+  it("«سحب التحويل» after he said it's done (staff found it incomplete)", () => {
+    expect(text(render(<MaintenanceForwards r={{ ...base, forwards: [fwd("done")] }} canManage />))).toContain("سحب التحويل");
+  });
+});

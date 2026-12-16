@@ -9,7 +9,7 @@ import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import type { MaintenanceForward, MaintenanceItem } from "@/lib/data/maintenance";
-import { canForward, forwardLive } from "@/lib/maintenance-forward";
+import { canForward, forwardLive, textHasPhone, withoutPhones } from "@/lib/maintenance-forward";
 
 export type ForwardActions = {
   forward?: (i: unknown) => Promise<ActionResult>;
@@ -53,7 +53,10 @@ function ForwardLine({ f, canManage, withdraw }: { f: MaintenanceForward; canMan
     : f.status === "accepted" ? (f.visit_on ? t("fwdAcceptedOn", { name: f.sub_name, date: fmt.date(f.visit_on) }) : t("fwdAccepted", { name: f.sub_name }))
     : f.status === "declined" ? t("fwdDeclined", { name: f.sub_name, reason: f.decline_reason ?? "" })
     : f.status === "done" ? t("fwdDone", { name: f.sub_name, date: fmt.date(f.done_at ?? f.created_at) })
-    : t("fwdWithdrawn", { name: f.sub_name, reason: f.withdraw_reason ?? "" });
+    : f.withdraw_reason?.startsWith("auto:")
+      // taken back by itself when the request was closed / charged to the client
+      ? t(f.withdraw_reason === "auto:charged" ? "fwdWithdrawnCharged" : "fwdWithdrawnClosed", { name: f.sub_name })
+      : t("fwdWithdrawn", { name: f.sub_name, reason: f.withdraw_reason ?? "" });
   return (
     <div className="grid gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm" data-testid={`mr-forward-${f.status}`}>
       <p>{text}</p>
@@ -86,11 +89,15 @@ function ForwardDialog({ r, onClose, forward }: { r: MaintenanceItem; onClose: (
   const subs = r.forwardTo ?? [];
   const [sub, setSub] = React.useState(subs.length === 1 ? subs[0].id : "");
   const [photos, setPhotos] = React.useState<string[]>((r.photo_paths ?? []).slice(0, 6));
+  // the client's words without his phone (Munira): what is left is checked again as it is typed
+  const [body, setBody] = React.useState(() => withoutPhones(r.body).slice(0, 1000));
+  const phone = textHasPhone(body);
   const picked = subs.find((s) => s.id === sub);
   const submit = (fd: FormData) =>
     run(forward && (() => forward({ request: r.id, sub, body: str(fd, "body").trim(), photos })), { onSuccess: onClose });
+  const ready = !!sub && !phone && body.trim().length >= 5;
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title={t("fwdTitle", { number: r.number })} description={t("fwdIntro")} pending={pending} onSubmit={submit} submitLabel={t("fwdSend")} submitDisabled={!sub}>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={t("fwdTitle", { number: r.number })} description={t("fwdIntro")} pending={pending} onSubmit={submit} submitLabel={t("fwdSend")} submitDisabled={!ready}>
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-medium">{t("fwdWho")}</legend>
         {subs.map((s) => (
@@ -103,8 +110,9 @@ function ForwardDialog({ r, onClose, forward }: { r: MaintenanceItem; onClose: (
       {picked && !picked.reachable && <p className="text-[13px] text-warning" data-testid="fwd-no-phone">{t("fwdNoPhone")}</p>}
       {picked && !picked.link_live && <p className="text-[13px] text-warning" data-testid="fwd-no-link">{t("fwdNoLink")}</p>}
       <Field id={`fwd-body-${r.id}`} label={t("fwdBody")} hint={t("fwdBodyHint")}>
-        <Textarea name="body" rows={4} minLength={5} maxLength={1000} required defaultValue={r.body.slice(0, 1000)} />
+        <Textarea name="body" rows={4} minLength={5} maxLength={1000} required value={body} onChange={(e) => setBody(e.target.value)} aria-invalid={phone || undefined} />
       </Field>
+      {phone && <p className="text-[13px] text-danger" role="alert" data-testid="fwd-phone">{t("fwdPhone")}</p>}
       {r.photos.length > 0 && (
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">{t("fwdPhotos")}</legend>

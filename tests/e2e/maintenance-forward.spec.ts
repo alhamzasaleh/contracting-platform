@@ -17,6 +17,13 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   // the client's words are there to edit, his photos ticked
   await expect(dialog.locator("textarea[name=body]")).toHaveValue(/شق بسيط/);
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+  // a phone number typed in: said at once, nothing sent (Munira — the client's phone never reaches him)
+  const body = dialog.locator("textarea[name=body]");
+  await body.fill("تشققات في السقف، جوال العميل 05 1111 8888");
+  await expect(dialog.getByTestId("fwd-phone")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "تحويل", exact: true })).toBeDisabled();
+  await body.fill("تشققات في دهان سقف المجلس جهة الشباك.");
+  await expect(dialog.getByTestId("fwd-phone")).toHaveCount(0);
   await dialog.getByRole("button", { name: "تحويل", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -25,8 +32,12 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   await expect(done.getByTestId("mr-forward-declined")).toContainText("مسافر هالأسبوع");
   await expect(done.getByTestId("mr-forward-done")).toContainText("أنهاه مؤسسة الإتقان للدهانات");
   await expect(done.getByTestId("mr-forward")).toHaveCount(0);
+  // he said it's done, staff found it incomplete: taken back with a reason (Munira)
   await done.getByTestId("mr-withdraw").click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "سحب التحويل" })).toBeVisible();
+  const wd = page.getByRole("dialog");
+  await wd.locator("textarea[name=reason]").fill("الإصلاح ناقص، الشق ظاهر");
+  await wd.getByRole("button", { name: "سحب التحويل" }).click();
+  await expect(wd).toHaveCount(0);
 });
 
 test("the subcontractor answers on his own page: accept with a day, decline with a reason", async ({ page }) => {
