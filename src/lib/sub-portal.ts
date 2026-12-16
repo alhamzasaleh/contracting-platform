@@ -1,4 +1,5 @@
 import "server-only";
+import type { SubWarrantyRow } from "@/lib/subcontractors/link";
 import { projectLabel } from "@/lib/project-label";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { Brand } from "@/lib/supabase/database.types";
@@ -26,6 +27,8 @@ export type SubPortalAgreement = {
   agreed: number; words: ReturnType<typeof portalVatWords>;
   /** his schedule tied to the order's stages (stages agreements) */
   dues?: SubDue[];
+  /** his warranty follows the project's (piece 4c); null = the contract has none */
+  warranty?: SubWarrantyRow | null;
   work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */

@@ -34,6 +34,7 @@ import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, 
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 import { glueAmounts } from "@/lib/format";
+import { SubWarrantyLine } from "@/components/subcontractors/sub-warranty";
 import { SubDues, useSubDueWhen, type SubDue } from "@/components/subcontractors/sub-dues";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-action";
@@ -466,6 +467,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         ) : "—"}{" "}
                         · {g.scope}
                       </p>
+                      <SubWarrantyLine w={g.warranty} today={data.today ?? ""} />
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge>{g.basis === "per_m2" ? (g.vat?.since && g.schedule !== "stages" ? t(g.vat.inclusive ? "perM2In" : "perM2Ex", { rate: fmt.money(g.rate) }) : t("perM2", { rate: fmt.money(g.rate) })) : t("lump")}</Badge>
                         <Badge tone="info">{t(`sched_${g.schedule}`)}</Badge>

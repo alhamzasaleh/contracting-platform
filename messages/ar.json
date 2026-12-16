@@ -3428,7 +3428,13 @@
     "noPhoneFix": "أضفه",
     "phoneLandline": "رقمه {phone} ما يوصله واتساب، ما توصله رسائل الدفعات",
     "phoneLandlineFix": "عدّله",
-    "phoneAddHint": "أضف جواله عشان توصله رسائل الدفعات"
+    "phoneAddHint": "أضف جواله عشان توصله رسائل الدفعات",
+    "warrantyBeforeOwn": "ضمان أعمالك {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} تبدأ من تسليم المشروع للعميل",
+    "warrantyRunningOwn": "ضمان أعمالك: {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} من تسليم المشروع ({from}) حتى {until}",
+    "warrantyEndedOwn": "انتهى ضمان أعمالك في {until}",
+    "warrantyBefore": "ضمان أعماله {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} تبدأ من تسليم المشروع للعميل",
+    "warrantyRunning": "ضمان أعماله: {months, plural, =1 {شهر واحد} =2 {شهرين} few {# أشهر} other {# شهراً}} من تسليم المشروع ({from}) حتى {until}",
+    "warrantyEnded": "انتهى ضمان أعماله في {until}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4029,7 +4035,8 @@
     "st_rejected": "غير مشمول",
     "closedBy": "أغلقه {name} في {date}",
     "ourTeam": "فريق الشركة",
-    "rejectedBy": "رفضه {name} في {date}"
+    "rejectedBy": "رفضه {name} في {date}",
+    "doneBy": "نفّذ الأعمال:"
   },
   "warranty": {
     "title": "الضمان والصيانة",

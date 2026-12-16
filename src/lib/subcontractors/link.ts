@@ -22,3 +22,13 @@ export function subLinkState(link: { expires_at: string } | null, now: Date, has
   const days = Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY);
   return { kind: hasActive && days <= SUB_LINK_SOON ? "soon" : "active", until, days };
 }
+
+/** His warranty on a project (piece 4c): the database's {months, handover_on, ends_on} (null = none). */
+export type SubWarrantyRow = { months: number; handover_on: string | null; ends_on: string | null };
+
+/** the line to show: before the handover / running to its end (the client's own date) / ended. `today` = Riyadh day */
+export function subWarranty(w: SubWarrantyRow | null | undefined, today: string) {
+  if (!w || !(w.months > 0)) return null;
+  if (!w.handover_on || !w.ends_on) return { kind: "before" as const, months: w.months, from: null, until: null };
+  return { kind: today > w.ends_on ? ("ended" as const) : ("running" as const), months: w.months, from: w.handover_on, until: w.ends_on };
+}

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { useListSep } from "@/components/forms/form-kit";
 import { useFormatter } from "@/components/formatter-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -126,6 +127,7 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
   const tc = useTranslations("common");
   const failure = useFailureText();
   const { fmt } = useFormatter();
+  const sep = useListSep();
   const router = useRouter();
   const [edit, setEdit] = React.useState(open);
   const canSeeCost = data.canSeeCost;
@@ -165,6 +167,24 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
             {assignee && ` · ${t("assignedTo", { name: assignee })}`}
             {r.cost != null && r.cost > 0 && ` · ${fmt.money(r.cost)}${r.covered ? "" : ` (${t("charged")})`}`}
           </p>
+          {/* who did the work: called back to repair it within the project's warranty (piece 4c) */}
+          {r.subs && r.subs.length > 0 && (
+            <p className="text-[12px] text-muted-foreground" data-testid="mr-subs">
+              {t("doneBy")}{" "}
+              {r.subs.map((x, i) => (
+                <React.Fragment key={x.number}>
+                  {i > 0 && sep}
+                  {data.subLinks ? (
+                    <Link href={`${base}/projects/subcontractors/${x.number}`} className="inline-flex items-center text-foreground underline-offset-2 hover:underline pointer-coarse:min-h-11">
+                      {x.name}
+                    </Link>
+                  ) : (
+                    x.name
+                  )}
+                </React.Fragment>
+              ))}
+            </p>
+          )}
         </div>
         <span className="flex flex-wrap items-center gap-2">
           {r.status === "resolved" && (

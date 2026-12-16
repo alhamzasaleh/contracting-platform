@@ -1,4 +1,5 @@
 import { portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
+import type { SubWarrantyRow } from "@/lib/subcontractors/link";
 import { agreementTotal, type AgreementVat } from "@/lib/subcontractors";
 import { dueOfWork } from "@/lib/items/subcontractor";
 import "server-only";
@@ -47,6 +48,8 @@ export type SubAgreementView = {
   schedule: "weekly" | "progress" | "stages"; status: "active" | "closed";
   /** stages schedule: his payments tied to the order's stages (subcontractor_dues) */
   dues?: SubDue[];
+  /** his warranty follows the project's (piece 4c); null = the contract has none */
+  warranty?: SubWarrantyRow | null;
   /** recorded automatically from project progress (progress schedule) */
   auto_progress: boolean;
   /** an accepted addendum (number) grew this project: review the agreement (any edit clears it) */
@@ -97,7 +100,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -139,6 +142,11 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
           return new Map((data ?? []).map((r) => [r.id, r.period]));
         })
       : Promise.resolve(new Map<string, string>()),
+    // his warranty follows the project's (piece 4c; the subcontractors pages' guard purchases.view + costs.view)
+    supabase.rpc("sub_agreement_warranties", { p_org: orgId }).then(({ data, error }) => {
+      if (error) throw error;
+      return new Map((data ?? []).map((r) => [r.agreement_id, { months: r.months, handover_on: r.handover_on, ends_on: r.ends_on }]));
+    }),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -155,6 +163,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
+      warranty: warranties.get(g.id) ?? null,
     })),
     projects: projectList,
     canManage: can(session, "purchases.manage"),

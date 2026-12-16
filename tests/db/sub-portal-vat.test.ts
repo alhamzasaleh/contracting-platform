@@ -73,7 +73,7 @@ describe("his page carries his VAT (2d)", () => {
     expect(keys(v.buyer)).toEqual(["address", "city", "cr_number", "legal_name", "name", "vat_number"].sort());
     expect(keys(v.subcontractor)).toEqual(["name", "number", "vat_number", "vat_since", "vat_since_estimated"].sort());
     expect(keys(v.agreements[0])).toEqual(
-      ["basis", "city", "client", "contract", "created_at", "district", "dues", "id", "payments", "price_includes_vat", "quantity_m2", "rate", "schedule", "scope", "status", "title", "vat_review", "work"].sort(),
+      ["basis", "city", "client", "contract", "created_at", "district", "dues", "id", "payments", "price_includes_vat", "quantity_m2", "rate", "schedule", "scope", "status", "title", "vat_review", "warranty", "work"].sort(),
     );
     for (const w of v.agreements[0].work) expect(keys(w)).toEqual(["amount", "net", "percent", "quantity_m2", "vat", "work_date"].sort());
     for (const p of v.agreements[0].payments)

@@ -13,11 +13,15 @@ export type MaintenanceItem = {
   created_at: string; resolved_at: string | null; client_confirmed_at: string | null;
   /** closed / rejected: when, and by which staff member (null = the client confirmed) */
   closed_at?: string | null; closed_by?: string | null;
+  /** who did the work on the project (piece 4c — called back to repair his work): purchases.view */
+  subs?: { number: string; name: string }[];
 };
 export type WarrantyItem = { number: string; client: string; handover_at: string; warranty_end: string; active: boolean };
 export type MaintenancePageData = {
   requests: MaintenanceItem[];
   warranties: WarrantyItem[];
+  /** his name opens his page (the subcontractors pages' guard: purchases.view + costs.view) */
+  subLinks?: boolean;
   /** who can be assigned: active members only */
   members: { id: string; name: string }[];
   /** names of every member (a suspended assignee / closer keeps his name) */
@@ -48,7 +52,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
       ? supabase.rpc("project_contracts", { p_org: orgId }).then(({ data: cs }) => (cs ?? []).filter((c) => contractIds.includes(c.id)).map((c) => ({ id: c.id, number: c.number, client_id: c.client_id, title: c.title, client_name: c.client_name, client_phone: c.client_phone })))
       : [];
   });
-  const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }, costRows] = await Promise.all([
+  const [{ data: list0 }, { data: warranties }, contracts, clients, signed, staff, { data: memberships }, costRows, subsOf] = await Promise.all([
     rowsP,
     supabase.rpc("contract_warranties", { p_org: orgId }).then(async (r) => {
       // the project's name next to the client (one client, several projects)
@@ -69,6 +73,22 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     membershipsP.then(({ data }) => loadStaffNames(supabase, orgId, (data ?? []).map((m) => m.user_id))),
     membershipsP,
     can(session, "costs.view") ? rows(supabase.rpc("maintenance_costs", { p_org: orgId })) : [],
+    // who did the work on each project with a request (piece 4c), through the field function (names only)
+    can(session, "purchases.view")
+      ? rowsP.then(async ({ data }) => {
+          const ids = [...new Set((data ?? []).map((r) => r.contract_id))];
+          const all = await Promise.all(
+            ids.map((c) =>
+              supabase.rpc("project_subcontractors_field", { p_contract: c }).then(({ data: subs, error }) => {
+                if (error) throw error;
+                const seen = new Map((subs ?? []).map((x) => [x.subcontractor_number, { number: x.subcontractor_number, name: x.name }]));
+                return [c, [...seen.values()]] as [string, { number: string; name: string }[]];
+              }),
+            ),
+          );
+          return new Map(all);
+        })
+      : new Map<string, { number: string; name: string }[]>(),
   ]);
   const repairCost = new Map(costRows.map((c) => [c.id, c.cost]));
   const list = list0 ?? [];
@@ -85,7 +105,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
         id: r.id, number: r.number, contract: c?.number ?? "—", project: c?.title ?? null, client: cl?.name ?? "—", client_phone: cl?.phone ?? null, body: r.body,
         photos: r.photos.map((p) => url.get(p)).filter((u): u is string => !!u), source: r.source, status: r.status, assigned_to: r.assigned_to,
         covered: r.covered, cost: repairCost.has(r.id) ? Number(repairCost.get(r.id)) : null, reply: r.reply, internal_note: r.internal_note, created_at: r.created_at, resolved_at: r.resolved_at, client_confirmed_at: r.client_confirmed_at,
-        closed_at: r.closed_at, closed_by: r.closed_by,
+        closed_at: r.closed_at, closed_by: r.closed_by, subs: subsOf.get(r.contract_id) ?? [],
       };
     }),
     warranties: (warranties ?? [])
@@ -96,6 +116,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     names: Object.fromEntries(staff),
     canManage: can(session, "projects.manage"),
     canSeeCost: can(session, "costs.view"),
+    subLinks: can(session, "purchases.view") && can(session, "costs.view"),
     orgName: session.organization.name,
   };
 }

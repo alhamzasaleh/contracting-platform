@@ -3428,7 +3428,13 @@
     "noPhoneFix": "Add it",
     "phoneLandline": "His number {phone} can't get WhatsApp, payment messages don't reach him",
     "phoneLandlineFix": "Change it",
-    "phoneAddHint": "Add his mobile so payment messages reach him"
+    "phoneAddHint": "Add his mobile so payment messages reach him",
+    "warrantyBeforeOwn": "Your work's warranty: {months, plural, one {# month} other {# months}} from the project's handover to the client",
+    "warrantyRunningOwn": "Your work's warranty: {months, plural, one {# month} other {# months}} from the project's handover ({from}) to {until}",
+    "warrantyEndedOwn": "Your work's warranty ended on {until}",
+    "warrantyBefore": "His work's warranty: {months, plural, one {# month} other {# months}} from the project's handover to the client",
+    "warrantyRunning": "His work's warranty: {months, plural, one {# month} other {# months}} from the project's handover ({from}) to {until}",
+    "warrantyEnded": "His work's warranty ended on {until}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4029,7 +4035,8 @@
     "st_rejected": "Not covered",
     "closedBy": "Closed by {name} on {date}",
     "ourTeam": "our team",
-    "rejectedBy": "Rejected by {name} on {date}"
+    "rejectedBy": "Rejected by {name} on {date}",
+    "doneBy": "Work done by:"
   },
   "warranty": {
     "title": "Warranty & maintenance",
