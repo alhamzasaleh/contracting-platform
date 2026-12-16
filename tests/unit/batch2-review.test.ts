@@ -236,3 +236,42 @@ describe("a subcontractor's bill carries his invoice's VAT to the halala (Munira
     });
   }
 });
+
+describe("the bill's split covers any VAT the vouchers may carry (Munira, 2d round 6)", () => {
+  const halfUp = (x: number) => Math.round(Number((x * 100).toFixed(6))) / 100;
+  const check = async (amount: number, vat: number) => {
+    const { subcontractorBill, simpleBillBody, TAX } = await import("@/lib/qoyod/payloads");
+    const b = subcontractorBill(amount, amount, 15, vat);
+    const items = simpleBillBody({ contactId: 1, reference: "SUB-X", issueDate: "2026-12-10", status: "Draft", inventoryId: 1, expenseAccountId: 6, description: "x", ...b }).simple_bill.simple_bill_items_attributes;
+    const taxed = items.filter((i) => i.tax_id === TAX.vat15).map((i) => i.total_amount);
+    expect(halfUp(taxed.reduce((a, n) => a + halfUp(n * 0.15), 0))).toBe(vat);
+    expect(halfUp(taxed.reduce((a, n) => a + n, 0) + vat)).toBe(amount);
+    expect(items.filter((i) => i.tax_id === TAX.zero)).toEqual([]);
+  };
+  it("ten work lines: 7,000.46 carries its lines' 913.13 (the whole figure is 913.10)", () => check(7000.46, 913.13));
+  it("random vouchers of 1–60 work lines carry their lines' own VAT, whatever its rounding", async () => {
+    let seed = 7;
+    let checked = 0;
+    const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+    for (let k = 0; k < 400; k++) {
+      const n = 1 + Math.floor(rnd() * 60);
+      let amount = 0;
+      let vat = 0;
+      for (let i = 0; i < n; i++) {
+        const net = halfUp(12.35 * Math.round(rnd() * 900) / 10);
+        const v = halfUp(net * 0.15);
+        amount = halfUp(amount + net + v);
+        vat = halfUp(vat + v);
+      }
+      // the database lets a voucher carry its lines' VAT up to 0.05 above the whole figure, any amount below it
+      if (!(amount > 0) || vat - halfUp((amount * 15) / 115) > 0.05) continue;
+      await check(amount, vat);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(300);
+  });
+  it("a VAT no split can give is never sent as another figure: the bill refuses", async () => {
+    const { subcontractorBill } = await import("@/lib/qoyod/payloads");
+    expect(() => subcontractorBill(1000, 1000, 15, 140)).toThrow(/vat_split/);
+  });
+});

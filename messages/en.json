@@ -3901,6 +3901,7 @@
     "missing_supplier": "Purchase has no supplier",
     "waiting_invoice": "Waiting for the invoice",
     "e_network": "Couldn't reach Qoyod — retrying automatically",
+    "e_vatSplit": "The subcontractor invoice's VAT can't be split into Qoyod lines at the same figure; check it on the voucher",
     "e_qoyodKey": "Qoyod rejected the key — check it",
     "e_qoyodNoKey": "Connect a Qoyod key first",
     "e_qoyodIncomplete": "Choose the warehouse and receiving account before turning it on",

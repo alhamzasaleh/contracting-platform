@@ -395,6 +395,8 @@ export function subcontractorBill(amount: number, taxable: number, companyVatPer
   // Qoyod taxes each line) adds up to it — so Qoyod's input VAT is his invoice's and the part without VAT the
   // voucher's, to the halala (his lines each rounded on their own, or his system's 15 % of the net)
   const lines = invoiceVat != null && invoiceVat > 0 ? taxedLines(t, r2(invoiceVat), rate) : null;
+  // never another figure than his invoice's: the job stops with the reason instead (Munira, round 6)
+  if (invoiceVat != null && invoiceVat > 0 && !lines) throw new Error(`vat_split: ${r2(invoiceVat)} on ${t}`);
   if (lines) {
     const net = halfUp(lines.reduce((a, n) => a + n, 0));
     return { subtotal: net, vat: r2(invoiceVat!), total, exempt: halfUp(total - t), lines };
@@ -409,23 +411,38 @@ export function subcontractorBill(amount: number, taxable: number, companyVatPer
 }
 
 /**
- * Nets (in halalas, at most 6 lines) adding up to `taxable − vat` whose own VAT, each rounded half up, adds up
- * to `vat`; null when none fit (the VAT isn't a rounding of that part — the bill then keeps the one-line rule).
+ * Nets (in halalas) adding up to `taxable − vat` whose own VAT, each rounded half up, adds up to `vat`; null
+ * when none fit. Each line moves the VAT by under half a halala from the part's exact figure, so as many lines
+ * as the gap needs (up to 80) are laid at the net whose rounding goes the needed way, one line taking the rest
+ * (Munira, 2d round 6: a voucher of ten work lines carries 913.13 where the whole figure is 913.10).
  */
 function taxedLines(taxable: number, vat: number, rate: number): number[] | null {
   const N = Math.round(halfUp(taxable - vat) * 100);
   const V = Math.round(vat * 100);
   if (!(N > 0) || !(V > 0)) return null;
   const tax = (c: number) => Math.round(Number((c * rate).toFixed(6)));
-  for (let m = 1; m <= 6; m++) {
-    const base = Math.floor(N / m);
-    // m − 1 equal lines of base + k, the last takes the rest
-    for (let d = 0; d <= 60; d++) {
-      for (const k of d === 0 ? [0] : [d, -d]) {
-        const each = base + k;
-        const last = N - each * (m - 1);
-        if (each <= 0 || last <= 0) continue;
-        if (tax(each) * (m - 1) + tax(last) === V) return [...Array(m - 1).fill(each / 100), last / 100];
+  if (tax(N) === V) return [N / 100];
+  // the residues (mod 100 halalas) whose rounding goes most up / most down
+  let up = 0;
+  let down = 0;
+  for (let r = 0; r < 100; r++) {
+    const d = tax(r) - r * rate;
+    if (d > tax(up) - up * rate) up = r;
+    if (d < tax(down) - down * rate) down = r;
+  }
+  const dir = V > N * rate ? up : down;
+  for (let m = 2; m <= 80; m++) {
+    const per = Math.floor(N / m);
+    const each = per - ((((per - dir) % 100) + 100) % 100);
+    if (each <= 0) break;
+    const rest = N - each * (m - 1);
+    const fixed = tax(each) * (m - 2);
+    for (let d = 0; d <= 300; d++) {
+      for (const shift of d === 0 ? [0] : [d, -d]) {
+        const first = each + shift;
+        const last = rest - shift;
+        if (first <= 0 || last <= 0) continue;
+        if (fixed + tax(first) + tax(last) === V) return [first / 100, ...Array(m - 2).fill(each / 100), last / 100];
       }
     }
   }

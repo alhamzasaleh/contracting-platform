@@ -381,6 +381,7 @@ function explain(t: ReturnType<typeof useTranslations>, e: string): string {
   const [kind, what] = e.split(":");
   if ((kind === "missing" || kind === "waiting" || kind === "skipped") && t.has(`${kind}_${what}`)) return t(`${kind}_${what}`);
   if (e === "network") return t("e_network");
+  if (e.startsWith("vat_split")) return t("e_vatSplit");
   if (e.startsWith("HTTP 401")) return t("e_qoyodKey");
   return e;
 }
