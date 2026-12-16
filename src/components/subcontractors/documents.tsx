@@ -188,7 +188,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
           note={withVat && (totals.paidVat ?? 0) > 0 ? [t("ofVat", { vat: fmt.money(totals.paidVat ?? 0) }), (totals.estimatedVat ?? 0) > 0 ? t("ofEstimated", { vat: fmt.money(totals.estimatedVat ?? 0) }) : null].filter(Boolean).join(" · ") : undefined}
         />
         {totals.taken > 0 && <Total label={t("bcTaken")} value={fmt.money(totals.taken)} />}
-        <Total label={totals.balance < 0 ? t("paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
+        <Total label={totals.balance < 0 ? t(totals.paid <= totals.earned ? "owedToUs" : "paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
       </div>
       {data.agreements.length > 0 && (
         <div className="-mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">

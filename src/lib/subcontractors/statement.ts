@@ -12,14 +12,15 @@ export type StatementAgreement = { id: string; contract: string; client: string;
 export type StatementDue = { seq: number; event: "signing" | "stage"; stage: string | null };
 /** vat = the VAT within the line / voucher as the database stored it (piece 2d); estimated = his invoice not in yet */
 export type StatementWork = { agreement_id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; vat?: number; note: string | null; due?: StatementDue | null };
-export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string; vat?: number; estimated?: boolean; invoice_number?: string | null };
+/** at = when the voucher was entered (a deduction decided the same day before it is counted by it — its taken_then) */
+export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string; vat?: number; estimated?: boolean; invoice_number?: string | null; at?: string | null };
 /** a voucher the owner cancelled: listed under its number, counted nowhere (no amount, balance unchanged) */
 export type StatementVoid = { agreement_id: string; number: string; paid_on: string; cancelled_at: string };
 /**
  * a repair cost taken off his balance (piece 4هـ-2): approved = lowers the balance on its day like a payment
  * (never counted as paid); cancelled after approval = listed «ملغى», moves nothing
  */
-export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null };
+export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null; /** when it was decided */ at?: string | null };
 
 /** what was taken off his balance on these agreements (approved repair deductions only) */
 export const takenOf = (agreements: { backcharges?: { amount: number; status: string }[] }[]) =>
@@ -51,16 +52,33 @@ export type StatementRow = {
   invoice: string | null;
 };
 
+type Ordered = { date: string; order: number; at?: string | null };
+/**
+ * Oldest first; on one day: work, then vouchers and deductions as they happened — a deduction decided before
+ * a voucher was entered is counted by it (its taken_then, `private.sub_taken_at`), one decided after is not
+ * (Munira, 4هـ-2: «paid in the morning, deduction in the evening» printed two balances) — then cancelled ones.
+ * Without both times (older data) a deduction goes first.
+ */
+export function sameDay(x: Ordered, y: Ordered) {
+  if (x.date !== y.date) return x.date < y.date ? -1 : 1;
+  const mixed = (x.order === 0.5 && y.order === 1) || (x.order === 1 && y.order === 0.5);
+  if (mixed && x.at && y.at) {
+    const [b, p] = x.order === 0.5 ? [x.at, y.at] : [y.at, x.at];
+    const deductionFirst = Date.parse(b) <= Date.parse(p);
+    return x.order === 0.5 ? (deductionFirst ? -1 : 1) : deductionFirst ? 1 : -1;
+  }
+  return x.order - y.order;
+}
+
 export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = []) {
   const ag = new Map(agreements.map((a) => [a.id, a]));
   const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
     ...work.filter((w) => ag.has(w.agreement_id)).map((w) => ({ date: w.work_date, order: 0, kind: "work" as const, a: base(w.agreement_id), w })),
-    ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, kind: "payment" as const, a: base(p.agreement_id), p })),
+    ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, at: p.at ?? null, kind: "payment" as const, a: base(p.agreement_id), p })),
     ...voids.filter((v) => ag.has(v.agreement_id)).map((v) => ({ date: v.paid_on, order: 2, kind: "void" as const, a: base(v.agreement_id), v })),
-    // a deduction before a voucher of its day: the voucher counted it (its «taken_then», Munira)
-    ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 0.5, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
-  ].sort((x, y) => (x.date === y.date ? x.order - y.order : x.date < y.date ? -1 : 1));
+    ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 0.5, at: b.at ?? null, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
+  ].sort(sameDay);
   let balance = 0;
   let earned = 0;
   let paid = 0;

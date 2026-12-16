@@ -104,3 +104,101 @@ describe("his page link: 90 days", () => {
     expect(r.rows[0]).toEqual({ a: true, b: true });
   });
 });
+
+/*
+ * Piece 4ح (Abdulaziz's sheet, Saleh's approval, Dec 2026): «مدّد الرابط 90 يوم» keeps the same link —
+ * live or expired, never a revoked one — to the end of the 90th day from today; never longer, never
+ * shorter, nothing at all when already there. Messages read until when his page opens when SENT; staff
+ * are told 7 days before a link ends while he still has something to follow there.
+ */
+describe("piece 4ح: extending his link", () => {
+  let viewer: string;
+  beforeAll(async () => {
+    viewer = await createUser("966500007103");
+    await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, viewer]));
+  });
+  const extend = (user = owner) => as({ userId: user }, async (q) => (await q<{ r: { id: string; expires_at: string; changed: boolean } }>("select public.extend_subcontractor_link($1) as r", [sub])).rows[0].r);
+  const auditRows = async (id: string) => Number((await asAdmin((q) => q<{ n: string }>("select count(*) n from public.audit_log where table_name = 'subcontractor_portal_links' and record_id = $1 and action = 'update'", [id]))).rows[0].n);
+  const tokenHash = async (id: string) => (await asAdmin((q) => q<{ h: string }>("select token_hash h from public.subcontractor_portal_links where id = $1", [id]))).rows[0].h;
+
+  it("a live link runs to the end of the 90th day from today, the same token, audited once", async () => {
+    const { id } = await issue();
+    await setExpiry(id, "now() + interval '30 days'");
+    const h = await tokenHash(id);
+    const before = await auditRows(id);
+    const r = await extend();
+    expect(r.id).toBe(id);
+    expect(r.changed).toBe(true);
+    expect(await atEnd(id)).toBe(true);
+    expect(await tokenHash(id)).toBe(h);
+    expect(await auditRows(id)).toBe(before + 1);
+    // pressed again the same day: nothing changes, no audit row
+    const again = await extend();
+    expect(again.changed).toBe(false);
+    expect(await auditRows(id)).toBe(before + 1);
+  });
+  it("an expired (never revoked) link opens again, however old", async () => {
+    const { t, id } = await issue();
+    await setExpiry(id, "now() - interval '300 days'");
+    expect((await as("service_role", (q) => q<{ v: unknown }>("select public.subcontractor_portal_view($1,$2) v", [subNumber, t]))).rows[0].v).toBeNull();
+    expect((await extend()).changed).toBe(true);
+    expect(await atEnd(id)).toBe(true);
+    expect((await as("service_role", (q) => q<{ v: unknown }>("select public.subcontractor_portal_view($1,$2) v", [subNumber, t]))).rows[0].v).not.toBeNull();
+    expect((await as("service_role", (q) => q<{ d: string | null }>("select public.subcontractor_portal_link_until($1,$2)::text d", [subNumber, t]))).rows[0].d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it("a revoked link never comes back; with two links only the newer one is extended", async () => {
+    const a = await issue();
+    const b = await issue(); // revokes a
+    await setExpiry(b.id, "now() + interval '3 days'");
+    await extend();
+    expect(await atEnd(b.id)).toBe(true);
+    expect((await asAdmin((q) => q<{ r: boolean }>("select revoked_at is not null r from public.subcontractor_portal_links where id = $1", [a.id]))).rows[0].r).toBe(true);
+    await as({ userId: owner }, (q) => q("select public.revoke_subcontractor_links($1)", [sub]));
+    await expect(extend()).rejects.toThrow(/no link to extend/);
+  });
+  it("refused to whoever may not issue one, and for a stopped subcontractor", async () => {
+    await issue();
+    // a viewer: no purchases.manage / costs.view
+    await expect(extend(viewer)).rejects.toThrow(/not allowed/);
+    await as({ userId: owner }, (q) => q("update public.subcontractors set is_active = false where id = $1", [sub]));
+    await expect(extend()).rejects.toThrow(/subcontractor inactive/);
+    await as({ userId: owner }, (q) => q("update public.subcontractors set is_active = true where id = $1", [sub]));
+  });
+  it("messages read until when his page opens when sent; none live → none", async () => {
+    const { id } = await issue();
+    await setExpiry(id, "now() + interval '30 days'");
+    await asAdmin((q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org]));
+    const p = (await as({ userId: fin }, (q) => q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,75,'cash') returning id", [org, agreement]))).rows[0].id;
+    const msg = (await asAdmin((q) => q<{ id: string }>("select id from public.client_messages where dedupe_key = $1", [`sp:${p}`]))).rows[0].id;
+    const read = async () => (await as("service_role", (q) => q<{ found: boolean; until: string | null }>("select found, until::text until from public.client_message_sub_link($1)", [msg]))).rows[0];
+    const live = await read();
+    expect(live.found).toBe(true);
+    // the payment extended it: the 90th day from today
+    expect(live.until).toBe((await asAdmin((q) => q<{ d: string }>("select ((now() at time zone 'Asia/Riyadh')::date + 90)::text d"))).rows[0].d);
+    await as({ userId: owner }, (q) => q("select public.revoke_subcontractor_links($1)", [sub]));
+    expect(await read()).toEqual({ found: true, until: null });
+  });
+  it("staff are told 7 days before it ends while he has something to follow, once", async () => {
+    const { id } = await issue();
+    await setExpiry(id, "(((now() at time zone 'Asia/Riyadh')::date + 6)::timestamp at time zone 'Asia/Riyadh')");
+    const count = async () => Number((await asAdmin((q) => q<{ n: string }>("select count(*) n from public.notifications where kind = 'sub_link_expiring' and dedupe_key like $1", [`sub_link_expiring:${id}:%`]))).rows[0].n);
+    await as("service_role", (q) => q("select public.run_sub_link_reminders()"));
+    expect(await count()).toBeGreaterThanOrEqual(1);
+    const owners = (await asAdmin((q) => q<{ u: string; link: string; params: { name: string } }>("select user_id u, link, params from public.notifications where kind = 'sub_link_expiring' and dedupe_key like $1", [`sub_link_expiring:${id}:%`]))).rows;
+    expect(owners.map((o) => o.u)).toContain(owner);
+    expect(owners.map((o) => o.u)).not.toContain(viewer); // no purchases.manage / costs.view
+    expect(owners[0].link).toBe(`/projects/subcontractors/${subNumber}`);
+    expect(owners[0].params.name).toBe("مقاول الجبس");
+    const n = await count();
+    await as("service_role", (q) => q("select public.run_sub_link_reminders()"));
+    expect(await count()).toBe(n);
+  });
+  it("nothing when he has nothing to follow there (no active agreement, nothing owed either way, no request open)", async () => {
+    const s2 = (await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'ورشة هادئة','966500009393') returning id, number", [org])).rows[0]));
+    const t = token();
+    const l = (await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.issue_subcontractor_link($1,$2) as id", [s2.id, hash(t)])).rows[0].id));
+    await setExpiry(l, "now() + interval '3 days'");
+    await as("service_role", (q) => q("select public.run_sub_link_reminders()"));
+    expect(Number((await asAdmin((q) => q<{ n: string }>("select count(*) n from public.notifications where kind = 'sub_link_expiring' and dedupe_key like $1", [`sub_link_expiring:${l}:%`]))).rows[0].n)).toBe(0);
+  });
+});

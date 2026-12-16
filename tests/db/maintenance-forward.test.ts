@@ -134,6 +134,16 @@ describe("forwarding a warranty request", () => {
   });
 });
 
+describe("piece 4ح: forwarding is a movement on his account", () => {
+  it("his live link runs 90 days from today once a request is forwarded to him", async () => {
+    const p = await project();
+    await asAdmin((q) => q("update public.subcontractor_portal_links set expires_at = now() + interval '20 days' where subcontractor_id = $1 and revoked_at is null", [p.itqan.id]));
+    await forward(field, p, p.itqan.id);
+    const r = await asAdmin((q) => q<{ ok: boolean }>("select bool_and(expires_at = ((now() at time zone 'Asia/Riyadh')::date + 91)::timestamp at time zone 'Asia/Riyadh') ok from public.subcontractor_portal_links where subcontractor_id = $1 and revoked_at is null", [p.itqan.id]));
+    expect(r.rows[0].ok).toBe(true);
+  });
+});
+
 describe("his answer from his page", () => {
   it("accept with a visit day: staff are told, the request stays as it was, his link lives 90 days from now (criteria 4, 12)", async () => {
     const p = await project();

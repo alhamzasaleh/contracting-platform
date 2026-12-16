@@ -75,6 +75,18 @@ describe("a voucher that may be in Qoyod can't be cancelled (the database's own 
     expect(s.rows.map((r) => [r.kind, r.balance])).toEqual([["work", 3000], ["backcharge", 2520], ["payment", 0]]);
   });
 
+  // Munira (second round): paid in the morning, the deduction decided in the evening — the voucher printed
+  // «2,000.00 left after it» (its taken_then = 0) while the statement put the deduction first (1,520.00)
+  it("the same day as they happened: a voucher entered before the deduction keeps its own balance", () => {
+    const work = [{ agreement_id: "a", work_date: "2026-12-07", quantity_m2: 200, percent: null, amount: 3000, note: null }];
+    const pay = { agreement_id: "a", number: "SP-2026-021", paid_on: "2026-12-16", amount: 1000, method: "transfer", at: "2026-12-16T06:00:00Z" };
+    const bc = { agreement_id: "a", on: "2026-12-16", amount: 480, status: "approved" as const };
+    const morning = subStatement(ag, work, [pay], [], [{ ...bc, at: "2026-12-16T15:00:00Z" }]);
+    expect(morning.rows.map((r) => [r.kind, r.balance])).toEqual([["work", 3000], ["payment", 2000], ["backcharge", 1520]]);
+    const evening = subStatement(ag, work, [{ ...pay, at: "2026-12-16T16:00:00Z" }], [], [{ ...bc, at: "2026-12-16T15:00:00Z" }]);
+    expect(evening.rows.map((r) => [r.kind, r.balance])).toEqual([["work", 3000], ["backcharge", 2520], ["payment", 1520]]);
+  });
+
   it("cancelled after approval: listed, moves nothing — the balance goes back to 3,000.00 (sheet case 9)", () => {
     const s = subStatement(ag, [{ agreement_id: "a", work_date: "2026-12-07", quantity_m2: 200, percent: null, amount: 3000, note: null }], [], [], [{ agreement_id: "a", on: "2026-12-16", amount: 480, status: "cancelled", cancelled_on: "2026-12-18" }]);
     expect(s.rows.map((r) => [r.kind, r.taken, r.balance])).toEqual([["work", 0, 3000], ["backcharge_void", 480, 3000]]);

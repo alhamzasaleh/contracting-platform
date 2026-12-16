@@ -62,7 +62,8 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
             testId="sub-total-paid"
           />
           {tot.taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(tot.taken)} testId="sub-total-taken" />}
-          <Stat label={tot.balance < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
+          {/* below zero because of a repair deduction (paid no more than earned) = he owes us, not a payment ahead (Munira) */}
+          <Stat label={tot.balance < 0 ? ts(tot.paid <= tot.earned ? "owedByYou" : "paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
           {/* when he is paid, inside the figures card (Sara: a box of its own read like an empty field) */}
           <PaydayLine data={data} />
           {/* a request waiting for his answer sits below the first screen: one line down to it (Sara, 4هـ-1) */}
@@ -119,7 +120,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
                     <Stat label={ts("paidOwn")} value={fmt.money(paid)} />
                     {taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(taken)} />}
-                    <Stat label={bal < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
+                    <Stat label={bal < 0 ? ts(paid <= earned ? "owedByYou" : "paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
                   </div>
                   {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} taken={taken} own payday={data.payday} today={data.today} />}
                   {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0) && (

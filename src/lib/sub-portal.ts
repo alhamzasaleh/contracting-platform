@@ -31,11 +31,11 @@ export type SubPortalAgreement = {
   work: { work_date: string; recorded?: string | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */
-  payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean }[];
+  payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; /** when entered (same-day order with deductions) */ at?: string | null }[];
   /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
   voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
   /** repair costs taken off his balance (piece 4هـ-2): approved ones count, cancelled ones are said; no request number */
-  backcharges?: { id: string; amount: number; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null }[];
+  backcharges?: { id: string; amount: number; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null }[];
 };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
@@ -85,7 +85,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     console.error("[sub-portal] backcharges failed", { code: bcRes.error.code });
     return { data: null, logoUrl: null, limited: false, unavailable: true };
   }
-  const bcs = (Array.isArray(bcRes.data) ? bcRes.data : []) as unknown as { id: string; agreement_id: string; amount: unknown; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null }[];
+  const bcs = (Array.isArray(bcRes.data) ? bcRes.data : []) as unknown as { id: string; agreement_id: string; amount: unknown; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null }[];
   const maintRaw = (Array.isArray(maintRes.data) ? maintRes.data : []) as unknown as (Omit<SubMaintenance, "client"> & { client: string; title: string | null })[];
   // the request's photos for 10 minutes (only those the company chose to show him)
   const photoPaths = [...new Set(maintRaw.flatMap((m) => m.photos ?? []))];
@@ -112,7 +112,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
-      backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null })),
+      backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null, at: b.at ?? null })),
     };
     return { ...shaped, agreed: portalAgreementValue(shaped, sub, vatRate, today), words: portalVatWords(shaped, sub, today) };
   });

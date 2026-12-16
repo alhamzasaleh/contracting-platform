@@ -109,7 +109,8 @@ begin
         'work', coalesce((select jsonb_agg(jsonb_build_object('work_date', w.work_date, 'quantity_m2', w.quantity_m2, 'percent', w.percent, 'amount', w.amount, 'net', coalesce(w.net, w.amount), 'vat', coalesce(w.vat, 0),
                                                         'recorded', (w.created_at at time zone 'Asia/Riyadh')::date) order by w.work_date, w.created_at)
                           from public.subcontractor_work w where w.agreement_id = g.id), '[]'::jsonb),
-        'payments', coalesce((select jsonb_agg(jsonb_build_object('number', p.number, 'paid_on', p.paid_on, 'amount', p.amount, 'method', p.method, 'proof', p.proof_path is not null,
+        -- at = when it was entered: a deduction decided the same day before it is counted by it (Munira, 4هـ-2)
+        'payments', coalesce((select jsonb_agg(jsonb_build_object('number', p.number, 'paid_on', p.paid_on, 'amount', p.amount, 'method', p.method, 'proof', p.proof_path is not null, 'at', p.created_at,
                                                  'vat', p.vat, 'taxable', p.taxable, 'invoice_number', p.invoice_number, 'invoice_date', p.invoice_date,
                                                  'estimated', p.vat > 0 and p.invoice_number is null) order by p.paid_on, p.created_at)
                               from public.subcontractor_payments p where p.agreement_id = g.id), '[]'::jsonb),

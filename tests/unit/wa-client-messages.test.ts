@@ -176,7 +176,7 @@ describe("the subcontractor's «a payment fell due»", () => {
 describe("the subcontractor's «a warranty request reached you»", () => {
   it("names the client · project and what is asked, never our numbers or the client's phone", () => {
     const t = clientTemplate("sub_warranty", { name: "شركة الأمان", body: "تشققات في دهان سقف المجلس", project: "C-2026-004", project_title: "فلة حي النرجس", project_client: "خالد العتيبي" })!;
-    expect(t.name).toBe("lcp_sub_warranty");
+    expect(t.name).toBe("lcp_sub_warranty_nolink");
     expect(t.values).toEqual(["شركة الأمان", "خالد العتيبي · فلة حي النرجس", "تشققات في دهان سقف المجلس"]);
     const text = renderTemplate(t.name, t.values);
     expect(text).not.toMatch(/\b(SC|C|Q|MR)-20\d\d/);
@@ -190,6 +190,29 @@ describe("the subcontractor's «a warranty request reached you»", () => {
     expect(long.startsWith(v.slice(0, -1).trimEnd())).toBe(true);
     expect(v.slice(0, -1).trimEnd().split(" ").every((w) => long.split(/\s+/).includes(w))).toBe(true);
     expect(clientTemplate("sub_warranty", { name: "x", body: "تشقق في السقف.", project: "C-2026-004" })!.values[2]).toBe("تشقق في السقف");
-    expect(renderTemplate("lcp_sub_warranty", ["x", "y", "z"])).toContain("خلال يومين");
+    expect(renderTemplate("lcp_sub_warranty_nolink", ["x", "y", "z"])).toContain("خلال يومين");
+  });
+});
+
+// piece 4ح: his messages say until when his page opens, read when sent; none live → never his page
+describe("the subcontractor's messages and his page link", () => {
+  const P = { name: "أبو فهد", amount: 8000, project: "C-2026-001", voucher: "SP-2026-009", project_title: "فلة حي النرجس", project_client: "خالد العتيبي", body: "فقاعات في دهان سقف الصالة" };
+  it("a payment: «صالح حتى» with a live link, nothing about his page without, never the SP number", () => {
+    const live = clientTemplate("sub_paid", { ...P, link_until: "2027-03-20" })!;
+    expect(live.name).toBe("lcp_sub_paid_until");
+    expect(live.values).toEqual(["أبو فهد", waMoney(8000), "خالد العتيبي · فلة حي النرجس", waDay("2027-03-20")]);
+    expect(live.values[3]).toContain("20 مارس 2027");
+    const none = clientTemplate("sub_paid", P)!;
+    expect(none.name).toBe("lcp_sub_paid_nolink");
+    expect(renderTemplate(none.name, none.values)).not.toMatch(/صفحت/);
+    for (const t of [live, none]) expect(renderTemplate(t.name, t.values)).not.toMatch(/\b(SP|SC|MR)-20\d\d|C-20\d\d/);
+  });
+  it("an agreement and a warranty request the same way", () => {
+    expect(clientTemplate("sub_agreement", { ...P, link_until: "2027-03-16" })!.name).toBe("lcp_sub_agreement_until");
+    expect(clientTemplate("sub_agreement", P)!.name).toBe("lcp_sub_agreement_nolink");
+    const w = clientTemplate("sub_warranty", { ...P, link_until: "2027-03-16" })!;
+    expect(w.name).toBe("lcp_sub_warranty_until");
+    expect(w.values).toEqual(["أبو فهد", "خالد العتيبي · فلة حي النرجس", "فقاعات في دهان سقف الصالة", waDay("2027-03-16")]);
+    expect(renderTemplate(clientTemplate("sub_warranty", P)!.name, ["x", "y", "z"])).not.toMatch(/صفحت/);
   });
 });

@@ -1311,6 +1311,10 @@ export type Database = {
       portal_credit_notes: { Args: { p_number: string; p_token: string }; Returns: Json };
       issue_subcontractor_link: { Args: { p_sub: string; p_token_hash: string }; Returns: string };
       revoke_subcontractor_links: { Args: { p_sub: string }; Returns: number };
+      extend_subcontractor_link: { Args: { p_sub: string }; Returns: { id: string; expires_at: string; changed: boolean } };
+      subcontractor_portal_link_until: { Args: { p_number: string; p_token: string }; Returns: string | null };
+      client_message_sub_link: { Args: { p_message: string }; Returns: { found: boolean; until: string | null }[] };
+      run_sub_link_reminders: { Args: Record<string, never>; Returns: number };
       subcontractor_portal_view: { Args: { p_number: string; p_token: string }; Returns: Json };
       portal_link_single: { Args: { p_number: string; p_token: string }; Returns: boolean };
       issue_share_link: { Args: { p_quote: string | null; p_contract: string | null; p_token_hash: string }; Returns: string };

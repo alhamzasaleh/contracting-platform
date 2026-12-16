@@ -179,8 +179,11 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
       return { name: "lc_request_declined", values: [name] };
     case "partner_paid":
       return { name: "lcp_partner_paid", values: [name, waMoney(p.amount), waPartnerProject(p), s(p.voucher)] };
+    // piece 4ح: «صالح حتى» when his link is live when sent, else nothing about his page; never our SP number
     case "sub_paid":
-      return { name: "lcp_sub_paid", values: [name, waMoney(p.amount), waPartnerProject(p), s(p.voucher)] };
+      return p.link_until
+        ? { name: "lcp_sub_paid_until", values: [name, waMoney(p.amount), waPartnerProject(p), waDay(p.link_until)] }
+        : { name: "lcp_sub_paid_nolink", values: [name, waMoney(p.amount), waPartnerProject(p)] };
     case "stage_received":
       return { name: "lcp_stage_received", values: [name, s(p.stage), waProject(p)] };
     case "handover_done":
@@ -206,9 +209,13 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
           `يوم ${waPayday(p.payday)}`],
       };
     case "sub_warranty":
-      return { name: "lcp_sub_warranty", values: [name, waPartnerProject(p), waExcerpt(s(p.body), 100)] };
+      return p.link_until
+        ? { name: "lcp_sub_warranty_until", values: [name, waPartnerProject(p), waExcerpt(s(p.body), 100), waDay(p.link_until)] }
+        : { name: "lcp_sub_warranty_nolink", values: [name, waPartnerProject(p), waExcerpt(s(p.body), 100)] };
     case "sub_agreement":
-      return { name: "lcp_sub_agreement", values: [name, waPartnerProject(p)] };
+      return p.link_until
+        ? { name: "lcp_sub_agreement_until", values: [name, waPartnerProject(p), waDay(p.link_until)] }
+        : { name: "lcp_sub_agreement_nolink", values: [name, waPartnerProject(p)] };
     case "salary_paid":
       return { name: "lc_salary_paid", values: [name, waMonth(p.month), waMoney(p.amount)] };
     case "document_expiry":

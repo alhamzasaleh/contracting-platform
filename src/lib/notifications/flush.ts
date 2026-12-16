@@ -7,7 +7,7 @@ import { drainQueue, RetryLater } from "@/lib/notifications/drain";
 import { retryPlan } from "@/lib/whatsapp/retry";
 import { noteSentElsewhere, recordOutgoing } from "@/lib/whatsapp/record";
 import type { ClientMessageRow, NotificationDeliveryRow, NotificationKind } from "@/lib/supabase/database.types";
-import { clientMessageWithProject, paramsWithProject } from "./project";
+import { clientMessageWithProject, clientMessageWithSubLink, paramsWithProject } from "./project";
 
 /**
  * Send queued WhatsApp notifications now (called with `after()` right after an
@@ -63,7 +63,8 @@ export async function flushWhatsApp(limit = 20): Promise<void> {
         if (m.kind === "sub_due" && paydayPassed((m.params ?? {}) as Record<string, unknown>)) {
           return save("client_messages", m.id, false, 4, "payday_passed");
         }
-        const t = clientTemplate(m.kind, await clientMessageWithProject(admin, m.id, (m.params ?? {}) as Record<string, unknown>));
+        const withProject = await clientMessageWithProject(admin, m.id, (m.params ?? {}) as Record<string, unknown>);
+        const t = clientTemplate(m.kind, await clientMessageWithSubLink(admin, m.kind, m.id, withProject));
         if (!t) return save("client_messages", m.id, false, 4, "unknown_kind");
         const r = await sendTemplate(m.phone, t.name, t.values);
         await save("client_messages", m.id, r.ok, m.attempts, r.ok ? undefined : r.error);

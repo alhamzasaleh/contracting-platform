@@ -265,8 +265,12 @@ describe("Munira's review", () => {
     const p = await ready();
     const id = await record(finance, p);
     await asAdmin((q) => q("update public.maintenance_requests set status = 'in_progress' where id = $1", [p.request.id]));
-    await as({ userId: owner }, (q) => q("select public.forward_maintenance($1,$2,$3,$4)", [p.request.id, p.sub.id, "تشققات في سقف المجلس", []]));
-    await expect(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id]))).rejects.toThrow(/repair not done|did not decline/);
+    const again = (await as({ userId: owner }, (q) => q<{ id: string }>("select public.forward_maintenance($1,$2,$3,$4) as id", [p.request.id, p.sub.id, "تشققات في سقف المجلس", []]))).rows[0].id;
+    await expect(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id]))).rejects.toThrow(/repair not done/);
+    // he took it and the repair is done again (Munira, second round: the test must reach the second rule)
+    await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'accept',current_date,null,$4)", [p.sub.number, p.link, again, []]);
+    await repaired(p);
+    await expect(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id]))).rejects.toThrow(/he did not decline it/);
     // rejecting it stays possible
     await as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, false)", [id]));
     expect(await row(id)).toMatchObject({ status: "rejected" });

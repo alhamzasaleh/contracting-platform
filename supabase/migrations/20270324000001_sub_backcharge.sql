@@ -278,7 +278,7 @@ begin
     -- which request it was for, in the words he was sent (his declined forward — Sara: else he calls to ask);
     -- never our MR number nor who repaired it
     select jsonb_agg(jsonb_build_object('id', b.id, 'agreement_id', b.agreement_id, 'amount', b.amount, 'status', b.status,
-                                        'on', (b.decided_at at time zone 'Asia/Riyadh')::date,
+                                        'on', (b.decided_at at time zone 'Asia/Riyadh')::date, 'at', b.decided_at,
                                         'cancelled_on', (b.cancelled_at at time zone 'Asia/Riyadh')::date,
                                         'forward_id', f.id, 'about', left(f.body, 80))
                      order by b.decided_at)

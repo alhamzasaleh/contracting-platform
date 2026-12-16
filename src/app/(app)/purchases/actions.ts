@@ -2,6 +2,8 @@
 import { fillSupplierDetails } from "@/lib/data/supplier-details";
 import { subPayError } from "@/lib/subcontractors/pay-errors";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
+import { waDay } from "@/lib/whatsapp/client-messages";
+import { lastValidDay } from "@/lib/contracts";
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -729,7 +731,7 @@ export async function recordPurchasePayment(input: unknown): Promise<ActionResul
 }
 
 /** A subcontractor's own page (purchases.manage): a new link (the token is shown once), the older one revoked. */
-export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: string; autoSent?: boolean }>> {
+export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: string; until: string | null; autoSent?: boolean }>> {
   const session = await getSession();
   if (!can(session, "purchases.manage")) return { ok: false, error: "noAccess" };
   const parsed = z.object({ id: z.uuid() }).strict().safeParse(input);
@@ -738,7 +740,7 @@ export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: 
   const { data: s } = await supabase.from("subcontractors").select("id, number, name, phone").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
   if (!s) return { ok: false, error: "invalid" };
   const token = newPortalToken();
-  const { error } = await supabase.rpc("issue_subcontractor_link", { p_sub: s.id, p_token_hash: hashPortalToken(token) });
+  const { data: linkId, error } = await supabase.rpc("issue_subcontractor_link", { p_sub: s.id, p_token_hash: hashPortalToken(token) });
   if (error) {
     console.error("[purchases] sub link failed", { code: error.code });
     return { ok: false, error: error.code === "42501" ? "noAccess" : "error" };
@@ -747,8 +749,39 @@ export async function issueSubLink(input: unknown): Promise<ActionResult<{ url: 
   const base = publicEnv().NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
   revalidatePath("/purchases", "layout");
   revalidatePath("/projects/subcontractors", "layout");
-  const autoSent = await autoWhatsApp(session, s.phone, "lcp_sub_account", [s.name], { suffix: `${s.number}/${token}` });
-  return { ok: true, data: { url: `${base}/s/${s.number}/${token}`, autoSent } };
+  // piece 4ح: the message says until when it opens (the end of the 90th day from today, the database's rule)
+  const { data: link } = await supabase.from("subcontractor_portal_links").select("expires_at").eq("id", linkId).maybeSingle();
+  const until = link ? lastValidDay(link.expires_at) : null;
+  const autoSent = until ? await autoWhatsApp(session, s.phone, "lcp_sub_link_new", [s.name, waDay(until)], { suffix: `${s.number}/${token}` }) : false;
+  return { ok: true, data: { url: `${base}/s/${s.number}/${token}`, until, autoSent } };
+}
+
+/**
+ * Piece 4ح: «مدّد الرابط 90 يوم» — the same link (live or expired, never a revoked one) to the end of the
+ * 90th day from today. Nothing changes when already there; a change tells him on WhatsApp.
+ */
+export async function extendSubLink(input: unknown): Promise<ActionResult<{ until: string; changed: boolean; autoSent?: boolean }>> {
+  const session = await getSession();
+  if (!can(session, "purchases.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id: z.uuid() }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { data: s } = await supabase.from("subcontractors").select("id, name, phone").eq("id", parsed.data.id).eq("organization_id", session.organization.id).maybeSingle();
+  if (!s) return { ok: false, error: "invalid" };
+  const { data, error } = await supabase.rpc("extend_subcontractor_link", { p_sub: s.id });
+  if (error || !data) {
+    const m = error?.message ?? "";
+    if (error?.code === "42501") return { ok: false, error: "noAccess" };
+    if (m.includes("no link to extend")) return { ok: false, error: "subLinkNone" };
+    if (m.includes("subcontractor inactive")) return { ok: false, error: "subInactive" };
+    console.error("[purchases] sub link extend failed", { code: error?.code });
+    return { ok: false, error: "error" };
+  }
+  const until = lastValidDay(data.expires_at);
+  revalidatePath("/projects/subcontractors", "layout");
+  revalidatePath("/maintenance");
+  const autoSent = data.changed ? await autoWhatsApp(session, s.phone, "lcp_sub_link_extended", [s.name, waDay(until)]) : undefined;
+  return { ok: true, data: { until, changed: data.changed, autoSent } };
 }
 
 export async function revokeSubLinks(input: unknown): Promise<ActionResult> {

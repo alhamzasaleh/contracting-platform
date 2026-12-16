@@ -267,7 +267,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const cids = [...new Set((ags ?? []).map((g) => g.contract_id))];
   const [{ data: work }, { data: pays }, { data: cons }, dues, voided, taken] = await Promise.all([
     ids.length ? supabase.from("subcontractor_work").select("agreement_id, work_date, quantity_m2, percent, amount, vat, note").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
-    ids.length ? supabase.from("subcontractor_payments").select("agreement_id, number, paid_on, amount, method, vat, invoice_number").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
+    ids.length ? supabase.from("subcontractor_payments").select("agreement_id, number, paid_on, amount, method, vat, invoice_number, created_at").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
     cids.length ? supabase.from("contracts").select("id, number, client_id, title").in("id", cids) : Promise.resolve({ data: [] as { id: string; number: string; client_id: string; title: string | null }[] }),
     // his schedule on stages agreements (costs.view too — without it a line says its share only)
     ids.length ? rows(supabase.from("subcontractor_dues").select("agreement_id, seq, amount, event, stage, due_at").in("agreement_id", ids)) : Promise.resolve([]),
@@ -298,10 +298,10 @@ export async function loadSubStatement(session: SessionContext, number: string):
   }
   const w = w0.map((x) => ({ ...x, due: dueOf.get(x) ?? null }));
   // his VAT as stored (piece 2d): estimated while his tax invoice isn't in
-  const p = (pays ?? []).map(({ invoice_number, ...x }) => ({ ...x, invoice_number: invoice_number ?? null, amount: n(x.amount), ...portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "payment", vat: n(x.vat ?? 0), invoice_number: invoice_number ?? null }) }));
+  const p = (pays ?? []).map(({ invoice_number, created_at, ...x }) => ({ ...x, at: created_at, invoice_number: invoice_number ?? null, amount: n(x.amount), ...portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "payment", vat: n(x.vat ?? 0), invoice_number: invoice_number ?? null }) }));
   return {
     sub: { number: s.number, name: s.name, phone: s.phone, iban: s.iban, vat_number: s.vat_number },
-    statement: subStatement(refs, w, p, voided, taken.filter((b) => b.decided_at != null).map((b) => ({ agreement_id: b.agreement_id, amount: n(b.amount), status: b.status as "approved" | "cancelled", on: riyadhDay(b.decided_at!), cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null }))),
+    statement: subStatement(refs, w, p, voided, taken.filter((b) => b.decided_at != null).map((b) => ({ agreement_id: b.agreement_id, amount: n(b.amount), status: b.status as "approved" | "cancelled", on: riyadhDay(b.decided_at!), at: b.decided_at, cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null }))),
     agreements: (ags ?? []).map((g, i) => ({
       contract: refs[i].contract, client: refs[i].client, scope: g.scope,
       // the same value as his card: recorded work as recorded + what is left at today's VAT

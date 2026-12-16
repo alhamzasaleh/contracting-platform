@@ -40,3 +40,24 @@ export async function clientMessageWithProject(db: SupabaseClient<Database>, mes
     return params;
   }
 }
+
+const SUB_LINK_KINDS = new Set(["sub_paid", "sub_agreement", "sub_warranty"]);
+
+/**
+ * Piece 4ح: a subcontractor's message says until when his page opens — read when it is SENT
+ * (`public.client_message_sub_link`): `link_until` = the last day his live link opens, absent when none is
+ * live (or the read failed) → the template that never names his page.
+ */
+export async function clientMessageWithSubLink(db: SupabaseClient<Database>, kind: string, messageId: string, params: Record<string, unknown>) {
+  if (!SUB_LINK_KINDS.has(kind)) return params;
+  const rest = { ...params };
+  delete rest.link_until;
+  try {
+    const { data, error } = await db.rpc("client_message_sub_link", { p_message: messageId });
+    const row = Array.isArray(data) ? data[0] : null;
+    if (error || !row?.until) return rest;
+    return { ...rest, link_until: row.until };
+  } catch {
+    return rest;
+  }
+}

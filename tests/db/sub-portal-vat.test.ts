@@ -77,7 +77,7 @@ describe("his page carries his VAT (2d)", () => {
     );
     for (const w of v.agreements[0].work) expect(keys(w)).toEqual(["amount", "net", "percent", "quantity_m2", "recorded", "vat", "work_date"].sort());
     for (const p of v.agreements[0].payments)
-      expect(keys(p)).toEqual(["amount", "estimated", "invoice_date", "invoice_number", "method", "number", "paid_on", "proof", "taxable", "vat"].sort());
+      expect(keys(p)).toEqual(["amount", "at", "estimated", "invoice_date", "invoice_number", "method", "number", "paid_on", "proof", "taxable", "vat"].sort());
     const all = JSON.stringify(v);
     for (const bad of ["invoice_review", "invoice_vat_now", "invoice_vat_estimate", "ملاحظة", "966511117981", "1099999998"]) expect(all).not.toContain(bad);
   });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MaintenanceBackcharges } from "@/components/projects/maintenance-backcharge";
 import { MaintenanceForwards } from "@/components/projects/maintenance-forward";
 import { SubPortalView } from "@/components/subcontractors/sub-portal";
-import { SAMPLE_SUB_PAGE_MAINTENANCE } from "@/app/dev/preview/sample-subs";
+import { SAMPLE_SUB_PAGE_MAINTENANCE, SAMPLE_SUB_STATEMENT_BACKCHARGE } from "@/app/dev/preview/sample-subs";
 import type { MaintenanceItem } from "@/lib/data/maintenance";
 import { render } from "./helpers/render";
 
@@ -90,5 +90,22 @@ describe("his page: the deduction with its day, never our request number", () =>
     expect(h).toContain("عن: تشقق في دهان جدار المدخل.");
     expect(h).toMatch(/انخصمت تكلفة إصلاحه من مستحقك: 300\.00/);
     expect(html.match(/data-testid="sub-maint-taken"/g)?.length).toBe(1);
+  });
+});
+
+// Munira (second round): below zero because of a repair deduction is money he owes us, never «دفعات مقدمة»
+describe("a balance below zero from a deduction", () => {
+  it("the statement says «الرصيد المستحق لنا», a real payment ahead keeps «دفعات مقدمة»", async () => {
+    const { SubStatementDocument } = await import("@/components/subcontractors/documents");
+    const { subStatement } = await import("@/lib/subcontractors/statement");
+    const org = { name: "مؤسسة لاست كوت", legal_name: null, cr_number: null, city: null, logoUrl: null };
+    const ag = [{ id: "a", contract: "C-2026-002", client: "أبو فهد", scope: "دهان" }];
+    const work = [{ agreement_id: "a", work_date: "2026-12-01", quantity_m2: 10, percent: null, amount: 300, note: null }];
+    const doc = (statement: ReturnType<typeof subStatement>) => ({ ...SAMPLE_SUB_STATEMENT_BACKCHARGE, statement });
+    const taken = text(render(<SubStatementDocument org={org} data={doc(subStatement(ag, work, [], [], [{ agreement_id: "a", on: "2026-12-05", amount: 480, status: "approved" }]))} />));
+    expect(taken).toContain("الرصيد المستحق لنا");
+    expect(taken).not.toContain("دفعات مقدمة");
+    const ahead = text(render(<SubStatementDocument org={org} data={doc(subStatement(ag, work, [{ agreement_id: "a", number: "SP-2026-030", paid_on: "2026-12-02", amount: 500, method: "cash" }]))} />));
+    expect(ahead).toContain("دفعات مقدمة");
   });
 });
