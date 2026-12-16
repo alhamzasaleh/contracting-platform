@@ -4,16 +4,16 @@ import { ChevronRight } from "lucide-react";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
 import { PageHeader } from "@/components/shell/app-shell";
 import { previewFindSubPhone, previewNoop, previewSubLink } from "../../../../preview-actions";
-import { subsWithPhones, withLinkState } from "../../../../sample-subs";
+import { subsWithPhones, withLinkState, withPayState } from "../../../../sample-subs";
 
 /** A subcontractor's page with the sample data (any SC- number of the sample; any other number shows the first — the layout check opens it with a sample number). */
-/** `?phone=none`: SC-2026-005 without a phone, SC-2026-007 with an old landline (piece 4a). `?link=soon|lastday|expired`: his page link in that state (4b). */
-export default async function P({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ phone?: string; link?: string }> }) {
+/** `?phone=none`: SC-2026-005 without a phone, SC-2026-007 with an old landline (piece 4a). `?link=soon|lastday|expired`: his page link in that state (4b). `?pay=mixed|today`: late and the next payday together, and on that Thursday (Sara, 4d). */
+export default async function P({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ phone?: string; link?: string; pay?: string }> }) {
   const { number } = await params;
   const sp = await searchParams;
   const base = subsWithPhones(sp.phone);
   const found = base.subs.find((s) => s.number === number) ?? base.subs[0];
-  const SAMPLE_SUBS = withLinkState(base, sp.link, found.id);
+  const SAMPLE_SUBS = withPayState(withLinkState(base, sp.link, found.id), sp.pay, found.id);
   const sub = found;
   const t = await getTranslations("subs");
   return (

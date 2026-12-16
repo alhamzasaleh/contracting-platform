@@ -36,10 +36,17 @@ test("the short list: late money first, then Thursday's payday, each opens his p
   await expect(page.getByTestId("sub-agreement")).toHaveCount(1);
   // his page opens with what he is owed and ONE clay button: pay him
   await expect(page.getByTestId("sub-head")).toContainText(/2,400\.00/);
-  await expect(page.getByTestId("sub-head-late")).toContainText("منها متأخر");
+  await expect(page.getByTestId("sub-head-late")).toContainText("كله متأخر من الخميس 26 نوفمبر");
   await expect(page.getByTestId("sub-next")).toHaveText(/تسجيل دفعة/);
   await page.getByTestId("sub-back").click();
   await expect(page).toHaveURL(/\/dev\/preview\/projects\/subcontractors$/);
+  // the payday notice's link opens on «المستحق» (Sara, 4d)
+  await page.goto("/dev/preview/projects/subcontractors?view=owed");
+  await expect(page.getByTestId("sub-view-owed")).toHaveAttribute("aria-checked", "true");
+  // late and next together: one amount to pay (Sara, 4d)
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001?pay=mixed");
+  await expect(page.getByTestId("sub-head-pay")).toContainText("يُصرف الخميس 17 ديسمبر");
+  await expect(page.getByTestId("sub-head-pay")).toContainText("منها متأخر");
 });
 
 test("old links go to the new pages; purchases no longer has the tab", async ({ page }) => {
@@ -49,12 +56,13 @@ test("old links go to the new pages; purchases no longer has the tab", async ({ 
   await expect(page.getByRole("link", { name: "مقاولو الباطن" })).toHaveCount(0);
 });
 
-test("a subcontractor to review: the clay button opens his agreement, its document is linked", async ({ page }) => {
+test("a subcontractor to review: his agreement opens from the review line, its document is linked", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-002");
-  await expect(page.getByTestId("sub-next")).toHaveText(/راجع الاتفاقية/);
+  // money late comes first on the clay button (Sara, 4d); the review stays on its agreement
+  await expect(page.getByTestId("sub-next")).toHaveText(/تسجيل دفعة/);
   // the number is glued (word joiners) so it never breaks across lines on a phone
   await expect(page.getByTestId("agreement-review")).toContainText(/AD\u2060?-\u2060?2026\u2060?-\u2060?001/);
-  await page.getByTestId("sub-next").click();
+  await page.getByTestId("agreement-review-open").click();
   // the dialog says what is reviewed and closes the review without a change
   await expect(page.getByTestId("agreement-review-dialog")).toContainText("AD-2026-001");
   await expect(page.getByTestId("agreement-review-keep")).toBeVisible();

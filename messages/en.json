@@ -3167,6 +3167,14 @@
     "beforeVatDraft": "Priced without VAT before the company registered. Edit and save it so VAT is added."
   },
   "subs": {
+    "flag_dueToday": "To be paid today",
+    "headPay": "To be paid {date}: {amount}",
+    "headPayToday": "To be paid today: {amount}",
+    "headPayLate": ", of which {late} late since {since}",
+    "headAllLate": "All late since {since} ({n, plural, one {# day} other {# days}})",
+    "listPayday": "Paid every {day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
+    "dueOnPayday": "To be paid {date}",
+    "dueLateFrom": "Late since {date}",
     "reviewAddendum": "Addendum {number} accepted — review quantity and rate",
     "newSub": "New subcontractor",
     "emptyTitle": "No subcontractors",
@@ -3178,7 +3186,7 @@
     "perM2": "{rate} per m²",
     "lump": "Lump sum",
     "sched_weekly": "Paid weekly",
-    "sched_progress": "Paid by progress",
+    "sched_progress": "Earned by progress",
     "agreed": "Subcontract value",
     "earned": "Value of work executed",
     "paid": "Total paid",
@@ -3484,6 +3492,9 @@
     "pickReceipt": "From library"
   },
   "finance": {
+    "weekday": "{day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
+    "out_subsLate": "Late to subcontractors",
+    "out_subsPayday": "Subcontractors' payday · {date}",
     "outstanding": "Owed by clients",
     "dueSoon": "Expected in 2 weeks",
     "collectedMonth": "Collected this month",
@@ -3515,11 +3526,11 @@
     "unboxed": "The total leaves out cash movements after the bank's day: {inflow} in, {outflow} out.",
     "move_advance": "Employee advance",
     "move_other": "Other payments (salaries or advances)",
-    "editCash": "Update balance",
+    "editCash": "Balances & paydays",
     "editCashHint": "The bank balance from the statement and the cash box after counting; both then update by themselves.",
     "bankBalance": "Bank balance",
     "balanceDate": "As of",
-    "payday": "Payday",
+    "payday": "Salary day",
     "paydayHint": "1 to 28 of each month",
     "shortfall": "Warning: the balance goes negative in the week of {week} (short {amount}) — collect receivables or delay a payment.",
     "noShortfall": "The balance stays positive for the next 12 weeks.",
@@ -3529,7 +3540,7 @@
     "weekOf": "Week of {date}",
     "nothingThisWeek": "Nothing expected.",
     "tapWeek": "Tap a week to see its details.",
-    "forecastNote": "Salaries on payday with monthly insurance and fees. Provisions and yearly fees aren't included.",
+    "forecastNote": "Salaries on payday with monthly insurance and fees, subcontractors on their payday. Provisions and yearly fees aren't included.",
     "out_payroll": "Salaries",
     "out_statutory": "GOSI and monthly statutory costs",
     "out_subcontractors": "Balances due to subcontractors",
@@ -3669,7 +3680,7 @@
     "vatCloseQuarter": "Close the quarter",
     "back": "Back",
     "subPayday": "Subcontractors' payday",
-    "subPaydayHint": "Every week; work due up to the day before is paid on it. Changing it recalculates every payday."
+    "subPaydayHint": "Every week. Work recorded before it is paid on it; changing it moves every due date."
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",

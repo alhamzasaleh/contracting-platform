@@ -321,3 +321,18 @@ export function withLinkState<T extends { subs: { id: string }[]; agreements: Mo
   );
   return { ...data, agreements, links: [{ subcontractor_id: subId, created_at: new Date(exp - 91 * DAY).toISOString(), expires_at: new Date(exp).toISOString() }] };
 }
+
+/**
+ * `?pay=mixed` (Sara, 4d): work of Sunday 13 Dec for him (3,000, paid Thursday 17) beside what is late;
+ * `?pay=today`: the same read on that Thursday — «يُصرف اليوم».
+ */
+export function withPayState<T extends { today?: string; agreements: { subcontractor_id: string; status?: string; work?: { id: string; work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note: string | null; auto: boolean }[] }[] }>(data: T, state: string | undefined, subId: string): T {
+  if (state !== "mixed" && state !== "today") return data;
+  let added = false;
+  const agreements = data.agreements.map((g) => {
+    if (added || g.subcontractor_id !== subId || !g.work) return g;
+    added = true;
+    return { ...g, work: [...g.work, { id: "w-pay", work_date: "2026-12-13", quantity_m2: 200, percent: null, amount: 3000, note: null, auto: false }] };
+  });
+  return { ...data, agreements, ...(state === "today" ? { today: "2026-12-17" } : {}) };
+}

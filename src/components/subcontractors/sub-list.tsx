@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
 import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -38,6 +39,8 @@ export function SubList({ data, base = "", actions, initialView = "all" }: { dat
         <p className="font-latin text-[max(22px,min(8cqi,32px))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(totals.owed)}</p>
         {/* only what adds up (Sara, Dec 2026): what we owe, and apart what they hold of ours in advance */}
         {totals.ahead > 0.005 && <p className="text-[12px] opacity-80" data-testid="sub-list-ahead">{t("listAheadAll", { amount: fmt.money(totals.ahead) })}</p>}
+        {/* when they are paid (Sara, 4d): the weekday, set in the home's «الرصيد ومواعيد الصرف» */}
+        <p className="text-[12px] opacity-80" data-testid="sub-list-payday">{t("listPayday", { day: String(data.payday ?? DEFAULT_SUB_PAYDAY) })}</p>
       </section>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {views.length > 1 ? (
@@ -92,11 +95,11 @@ export function SubList({ data, base = "", actions, initialView = "all" }: { dat
                   <span className="text-[13px] text-muted-foreground">{t("listProjects", { n: r.projects })}</span>
                 </span>
                 {r.flag && (
-                  <Badge tone={r.flag === "review" ? "warning" : r.flag === "late" ? "danger" : r.flag === "due" ? "info" : "neutral"} data-testid="sub-flag">
+                  <Badge tone={r.flag === "review" ? "warning" : r.flag === "late" ? "danger" : "neutral"} data-testid="sub-flag">
                     {r.flag === "review"
                       ? t("flag_review", { number: ltr(r.review ?? "") })
                       : r.flag === "due"
-                        ? t("flag_due", { date: fmt.payDay(r.pay.next!.payday) })
+                        ? r.payToday ? t("flag_dueToday") : t("flag_due", { date: fmt.payDay(r.pay.next!.payday) })
                         : r.flag === "late"
                           ? t("flag_late", { date: fmt.payDay(r.pay.late!.since), n: r.pay.late!.days })
                           : t(`flag_${r.flag}`)}

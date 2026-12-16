@@ -9,6 +9,8 @@ import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormatter } from "@/components/formatter-provider";
 import { dueStates } from "@/lib/items/subcontractor";
+import { DEFAULT_SUB_PAYDAY, nextPayday } from "@/lib/subcontractors/payday";
+import { riyadhDay } from "@/lib/inbox";
 import { cn, iso } from "@/lib/utils";
 
 export type SubDue = { seq: number; percent: number; amount: number; event: "signing" | "stage"; stage: string | null; due_at: string | null };
@@ -19,7 +21,11 @@ export function useSubDueWhen() {
   return (d: { event: "signing" | "stage"; stage: string | null }) => (d.event === "signing" ? t("dueSigning") : t("dueStage", { stage: iso(d.stage ?? "") }));
 }
 
-export function SubDues({ dues, paid, own = false }: { dues: SubDue[]; /** what he received on this agreement */ paid: number; /** his own page: «دفعاتك» */ own?: boolean }) {
+export function SubDues({ dues, paid, own = false, payday, today }: {
+  dues: SubDue[]; /** what he received on this agreement */ paid: number; /** his own page: «دفعاتك» */ own?: boolean;
+  /** the subcontractors' weekday and the Riyadh day (piece 4d): an owed payment says its payday, late only once it passed (Sara) */
+  payday?: number; today?: string;
+}) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const when = useSubDueWhen();
@@ -31,13 +37,16 @@ export function SubDues({ dues, paid, own = false }: { dues: SubDue[]; /** what 
       <ul className="grid gap-1 text-[13px]">
         {dues.map((d, i) => {
           const st = states[i];
+          // its payday: the first after the day it fell due (piece 4d)
+          const pd = st === "due" && today && d.due_at ? nextPayday(riyadhDay(d.due_at), payday ?? DEFAULT_SUB_PAYDAY) : null;
+          const late = pd != null && pd < today!;
           return (
             <li key={d.seq} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-border/60 pt-1" data-testid="sub-due" data-state={st}>
               <span className="flex min-w-0 items-center gap-1.5">
                 {st === "paid" ? (
                   <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-hidden />
-                ) : st === "due" ? (
-                  <AlertCircle className="size-3.5 shrink-0 text-warning" aria-hidden />
+                ) : st === "due" && (late || !pd) ? (
+                  <AlertCircle className={cn("size-3.5 shrink-0", late ? "text-danger" : "text-warning")} aria-hidden />
                 ) : (
                   <Clock className="size-3.5 shrink-0 text-subtle-foreground" aria-hidden />
                 )}
@@ -46,8 +55,8 @@ export function SubDues({ dues, paid, own = false }: { dues: SubDue[]; /** what 
                 </span>
               </span>
               <span className="flex items-center gap-2">
-                <span className={cn("text-[12px]", st === "due" ? "font-semibold text-warning" : "text-muted-foreground")}>
-                  {st === "paid" ? t("duePaid") : st === "due" ? t("dueOwed", { date: fmt.date(d.due_at!) }) : t("dueNotYet")}
+                <span className={cn("text-[12px]", late ? "font-semibold text-danger" : st === "due" && !pd ? "font-semibold text-warning" : st === "due" ? "font-semibold" : "text-muted-foreground")}>
+                  {st === "paid" ? t("duePaid") : st === "due" ? (pd ? t(late ? "dueLateFrom" : "dueOnPayday", { date: fmt.payDay(pd) }) : t("dueOwed", { date: fmt.date(d.due_at!) })) : t("dueNotYet")}
                 </span>
                 <span className="font-latin whitespace-nowrap tabular-nums">{fmt.money(d.amount)}</span>
               </span>

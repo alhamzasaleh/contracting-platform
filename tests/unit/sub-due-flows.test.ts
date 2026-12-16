@@ -11,8 +11,8 @@ describe("his payments not due yet are expected with their stage (owner, Dec 202
       { id: "d3", contract_id: "k", amount: 638.25, event: "stage", stage: "التسليم", due_at: null },
     ], stages, contracts, "2026-12-13");
     expect(flows).toEqual([
-      { date: "2026-12-19", amount: 2553, label: "subcontractors", kind: "subcontractors" },
-      { date: "2027-01-03", amount: 638.25, label: "subcontractors", kind: "subcontractors" },
+      { date: "2026-12-19", amount: 2553, label: "payday", kind: "subcontractors" },
+      { date: "2027-01-03", amount: 638.25, label: "payday", kind: "subcontractors" },
     ]);
   });
   it("a stage date already past is today", () => {
@@ -65,8 +65,8 @@ describe("piece 4d: what he is owed lands on its payday (criterion 2)", async ()
       "2026-12-16",
     );
     expect(flows).toEqual([
-      { date: "2026-12-16", amount: 2400, label: "subcontractors", kind: "subcontractors" },
-      { date: "2026-12-17", amount: 8000, label: "subcontractors", kind: "subcontractors" },
+      { date: "2026-12-16", amount: 2400, label: "late", kind: "subcontractors" },
+      { date: "2026-12-17", amount: 8000, label: "payday", kind: "subcontractors" },
     ]);
   });
 });

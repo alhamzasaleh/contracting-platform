@@ -179,6 +179,8 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
                   </Link>
                 ) : x.kind === "client" ? (
                   x.label
+                ) : x.kind === "subcontractors" ? (
+                  x.label === "late" ? t("out_subsLate") : t("out_subsPayday", { date: fmt.payDay(x.date) })
                 ) : (
                   t(`out_${x.kind}` as "out_payroll", { label: x.label })
                 )}
@@ -289,7 +291,6 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
   const [boxDay, setBoxDay] = React.useState(false);
   const [payday, setPayday] = React.useState(String(f.cash.payday));
   const [subPayday, setSubPayday] = React.useState(f.cash.subPayday ?? 4);
-  const tb = useTranslations("booking");
   const { fmt } = useFormatter();
   const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
   const boxTyped = box.trim() !== "";
@@ -374,7 +375,7 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
           <NativeSelect id="cash-sp" value={String(subPayday)} onChange={(e) => setSubPayday(Number(e.target.value))} data-testid="sub-payday">
             {[6, 0, 1, 2, 3, 4, 5].map((d) => (
               <option key={d} value={d}>
-                {tb(`day_${d}`)}
+                {t("weekday", { day: String(d) })}
               </option>
             ))}
           </NativeSelect>

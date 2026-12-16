@@ -262,7 +262,7 @@ export function subDueFlows(
     const c = contracts.get(d.contract_id);
     if (!c) continue;
     const date = expectedPaymentDate({ due_event: "stage", expected_date: null, status: "pending", requested_at: null, stageShare: share.get(d.id) ?? 1 }, c, today);
-    out.push({ date: payday == null ? date : nextPayday(date, payday), amount: Math.round(d.amount * 100) / 100, label: "subcontractors", kind: "subcontractors" });
+    out.push({ date: payday == null ? date : nextPayday(date, payday), amount: Math.round(d.amount * 100) / 100, label: "payday", kind: "subcontractors" });
   }
   return out;
 }
@@ -275,13 +275,17 @@ export function subDueFlows(
 export function subPayFlows(work: readonly { sub: string; day: Day; recorded: Day; amount: number }[], paid: ReadonlyMap<string, number>, payday: number, today: Day): Flow[] {
   const bySub = new Map<string, { day: Day; recorded: Day; amount: number }[]>();
   for (const w of work) bySub.set(w.sub, [...(bySub.get(w.sub) ?? []), w]);
-  const byDay = new Map<Day, number>();
+  // what is late goes on today, apart from today's payday (Sara: two lines «late» / «payday · date», never two alike)
+  const byDay = new Map<string, number>();
   for (const [sub, lines] of bySub)
     for (const f of subPayState(lines, paid.get(sub) ?? 0, payday, today).flows) {
-      const d = f.payday < today ? today : f.payday;
-      byDay.set(d, (byDay.get(d) ?? 0) + f.amount);
+      const k = f.payday < today ? `${today}|late` : `${f.payday}|payday`;
+      byDay.set(k, (byDay.get(k) ?? 0) + f.amount);
     }
   return [...byDay]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, amount]) => ({ date, amount: Math.round(amount * 100) / 100, label: "subcontractors", kind: "subcontractors" as const }));
+    .map(([k, amount]) => {
+      const [date, label] = k.split("|");
+      return { date, amount: Math.round(amount * 100) / 100, label, kind: "subcontractors" as const };
+    });
 }

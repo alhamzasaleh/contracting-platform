@@ -16,7 +16,10 @@ const outflows = [
   { date: "2026-11-27", amount: 28500, label: "salaries", kind: "payroll" },
   { date: "2026-12-27", amount: 28500, label: "salaries", kind: "payroll" },
   { date: "2027-01-27", amount: 28500, label: "salaries", kind: "payroll" },
-  { date: today, amount: 6900, label: "subcontractors", kind: "subcontractors" },
+  // subcontractors on their payday (piece 4d): what is late on today, the rest on Thursday 26 Nov / 3 Dec
+  { date: today, amount: 2400, label: "late", kind: "subcontractors" },
+  { date: "2026-11-26", amount: 4500, label: "payday", kind: "subcontractors" },
+  { date: "2026-12-03", amount: 2553, label: "payday", kind: "subcontractors" },
 ];
 
 export const SAMPLE_FINANCE: OwnerFinance = {

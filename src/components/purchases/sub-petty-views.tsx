@@ -112,10 +112,17 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
           {fmt.money(Math.abs(x.due))}
         </p>
         {/* his paydays (piece 4d): what of it is late, and the next payday */}
-        {row?.pay.late || row?.pay.next ? (
-          <p className="flex flex-wrap gap-x-3 text-[13px] font-bold" data-testid="sub-head-late">
-            {row.pay.late && <span>{t("headLate", { amount: fmt.money(row.pay.late.amount), date: fmt.payDay(row.pay.late.since) })}</span>}
-            {row.pay.next && <span className="font-normal opacity-90" data-testid="sub-head-next">{t("headNext", { date: fmt.payDay(row.pay.next.payday), amount: fmt.money(row.pay.next.amount) })}</span>}
+        {/* one amount to pay, as the payday notice (Sara, 4d): what is late is paid on the next payday with the rest */}
+        {row?.pay.next ? (
+          <p className="text-[13px] font-bold" data-testid="sub-head-pay">
+            {row.payToday
+              ? t("headPayToday", { amount: fmt.money(row.pay.next.amount + (row.pay.late?.amount ?? 0)) })
+              : t("headPay", { date: fmt.payDay(row.pay.next.payday), amount: fmt.money(row.pay.next.amount + (row.pay.late?.amount ?? 0)) })}
+            {row.pay.late && <span data-testid="sub-head-late">{t("headPayLate", { late: fmt.money(row.pay.late.amount), since: fmt.payDay(row.pay.late.since) })}</span>}
+          </p>
+        ) : row?.pay.late ? (
+          <p className="text-[13px] font-bold" data-testid="sub-head-pay">
+            <span data-testid="sub-head-late">{t("headAllLate", { since: fmt.payDay(row.pay.late.since), n: row.pay.late.days })}</span>
           </p>
         ) : null}
         <p className="flex flex-wrap gap-x-3 text-[12px] opacity-80">
@@ -179,7 +186,7 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
-        {review ? (
+        {review && !(row?.pay.late && canPay && owed) ? (
           <Button onClick={() => onReview(review)} data-testid="sub-next">{t("reviewAgreement")}</Button>
         ) : canPay && owed ? (
           <Button onClick={() => onPay(owed.g)} data-testid="sub-next"><Banknote /> {t("addPayment")}</Button>
@@ -554,7 +561,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         <AlertTriangle className="size-3.5" /> {t("overEarned")}
                       </p>
                     )}
-                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid} />}
+                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid} payday={data.payday} today={data.today} />}
                     <div className="flex flex-wrap gap-2">
                       {data.canManage && s.is_active && g.status === "active" && g.schedule !== "stages" && (
                         <Button size="sm" variant="secondary" onClick={() => setWorkFor(g)}>

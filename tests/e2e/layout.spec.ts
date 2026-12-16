@@ -62,7 +62,7 @@ function previewRoutes(): string[] {
   // a brand · model line ran off a phone's screen)
   found.push("/dev/preview/catalogue/services/cctv-k3x1");
   // subcontractors without a WhatsApp phone (piece 4a, Sara): the list's badge, his page's line
-  found.push("/dev/preview/projects/subcontractors?phone=none", "/dev/preview/projects/subcontractors/SC-2026-007?phone=none", "/dev/preview/projects/subcontractors/SC-2026-001?link=soon");
+  found.push("/dev/preview/projects/subcontractors?phone=none", "/dev/preview/projects/subcontractors/SC-2026-007?phone=none", "/dev/preview/projects/subcontractors/SC-2026-001?link=soon", "/dev/preview/projects/subcontractors/SC-2026-001?pay=mixed");
   return found.sort();
 }
 

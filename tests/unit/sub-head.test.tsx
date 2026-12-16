@@ -14,8 +14,13 @@ const page = (number: string, over: Partial<typeof SAMPLE_SUB_LIST> = {}) => {
 const next = (html: string) => html.match(/data-testid="sub-next"[^>]*>([\s\S]*?)<\/button>/)?.[1] ?? null;
 
 describe("his page", () => {
-  it("one clay button: review an agreement flagged by an addendum before anything else", () => {
-    expect(next(page("SC-2026-002"))).toContain("راجع الاتفاقية");
+  it("one clay button: money late before a review (Sara, 4d: the list puts late first); a review before money not yet late", () => {
+    expect(next(page("SC-2026-002"))).toContain("تسجيل دفعة");
+    expect(page("SC-2026-002")).toContain('data-testid="agreement-review"');
+    // nothing late: the review first
+    const sub = SAMPLE_SUB_LIST.subs.find((x) => x.number === "SC-2026-002")!;
+    const own = SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id).map((g) => ({ ...g, work: g.work.map((w) => ({ ...w, work_date: "2026-12-14" })) }));
+    expect(next(render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, subs: [sub], agreements: own }} />))).toContain("راجع الاتفاقية");
   });
   it("else pay what he is owed; nothing owed, no clay button", () => {
     expect(next(page("SC-2026-001"))).toContain("تسجيل دفعة");
@@ -34,7 +39,7 @@ describe("his page", () => {
     expect(html).not.toContain("تسجيل أعمال منفذة");
     expect(html).toContain("كشف الحساب");
     // still owed for work of Sat 28 Nov: its payday, Thursday 3 Dec, passed (piece 4d)
-    expect(html).toMatch(/data-testid="sub-head-late"[^>]*><span>منها متأخر [^<]*من الخميس 3 ديسمبر/);
+    expect(html).toMatch(/data-testid="sub-head-late"[^>]*>كله متأخر من الخميس 3 ديسمبر \(12 يوماً\)/);
     // what he is owed on his closed agreement is paid from the head (Munira)
     expect(next(html)).toContain("تسجيل دفعة");
   });
@@ -170,5 +175,22 @@ describe("the landline warning (Sara, round 3)", () => {
     const line = html.slice(html.lastIndexOf("<p", at), html.indexOf("</p>", at));
     expect(line).not.toContain("011 456 7890");
     expect(line).not.toContain("font-semibold");
+  });
+});
+
+// Sara's review of 4d: one amount to pay, as the payday notice; «اليوم» on the payday itself
+describe("his head says what is paid on the payday", () => {
+  const plain = (html: string) => (html.match(/data-testid="sub-head-pay"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "").replace(/<[^>]+>/g, "").replace(/[\u2060\u200f\u200e\u2066-\u2069]/g, "").replace(/\u00a0/g, " ");
+  const mixed = (today: string) => {
+    const sub = SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-001")!;
+    const own = SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id);
+    const agreements = own.map((g, i) => (i === 0 ? { ...g, work: [...g.work, { id: "wx", work_date: "2026-12-13", quantity_m2: 200, percent: null, amount: 3000, note: null, auto: false }] } : g));
+    return render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, today, subs: [sub], agreements }} />);
+  };
+  it("late and the next payday together: the whole amount, of which what is late (5,400 = 3,000 + 2,400)", () => {
+    expect(plain(mixed("2026-12-15"))).toBe("يُصرف الخميس 17 ديسمبر: 5,400.00 ر.س.، منها متأخر 2,400.00 ر.س. من الخميس 26 نوفمبر");
+  });
+  it("on the payday: «يُصرف اليوم»", () => {
+    expect(plain(mixed("2026-12-17"))).toBe("يُصرف اليوم: 5,400.00 ر.س.، منها متأخر 2,400.00 ر.س. من الخميس 26 نوفمبر");
   });
 });
