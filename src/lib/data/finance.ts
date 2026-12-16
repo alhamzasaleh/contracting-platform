@@ -266,12 +266,13 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     outflows.push(...subPayFlows((work ?? []).map((w) => ({ sub: subOf.get(w.agreement_id) ?? w.agreement_id, day: w.work_date, recorded: riyadhDay(w.created_at), amount: n(w.amount) })), paidBySub, subPayday, today));
     // his payments not due yet: expected with their stage (accepted, not cancelled projects only)
     const dueContracts = new Map((contracts ?? []).map((c) => [c.id, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }]));
-    // …of open agreements only, less what he was already paid ahead on that agreement (oldest first)
+    // …of open agreements only, less what he was already paid beyond all he earned — per subcontractor, over
+    // all his agreements (Abdulaziz, Dec 2026: counted once, as on his page and the payday notice)
     const openAgreement = new Set((subAgreements ?? []).filter((g) => g.status === "active").map((g) => g.id));
     const ahead = new Map<string, number>();
-    for (const p of paid ?? []) ahead.set(p.agreement_id, (ahead.get(p.agreement_id) ?? 0) + n(p.amount));
-    for (const w of work ?? []) ahead.set(w.agreement_id, (ahead.get(w.agreement_id) ?? 0) - n(w.amount));
-    outflows.push(...subDueFlows((subDues ?? []).filter((d) => openAgreement.has(d.agreement_id)).map((d) => ({ ...d, amount: n(d.amount) })), (stages ?? []) as { contract_id: string; seq: number; name: string }[], dueContracts, today, ahead, subPayday));
+    for (const p of paid ?? []) ahead.set(subOf.get(p.agreement_id) ?? p.agreement_id, (ahead.get(subOf.get(p.agreement_id) ?? p.agreement_id) ?? 0) + n(p.amount));
+    for (const w of work ?? []) ahead.set(subOf.get(w.agreement_id) ?? w.agreement_id, (ahead.get(subOf.get(w.agreement_id) ?? w.agreement_id) ?? 0) - n(w.amount));
+    outflows.push(...subDueFlows((subDues ?? []).filter((d) => openAgreement.has(d.agreement_id)).map((d) => ({ ...d, sub: subOf.get(d.agreement_id), amount: n(d.amount) })), (stages ?? []) as { contract_id: string; seq: number; name: string }[], dueContracts, today, ahead, subPayday));
     // waiting for approval, and recorded but the supplier not paid yet (owed now — after the balance date)
     // («paid now» ones already left the bank / box: they are in the balances, not owed)
     for (const p of pending ?? []) if (p.status === "pending_approval" && !p.pay_now_on) outflows.push({ date: today, amount: n(p.total), label: p.number, kind: "purchase" });

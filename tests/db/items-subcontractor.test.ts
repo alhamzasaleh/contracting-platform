@@ -486,7 +486,8 @@ describe("review fixes (Dec 2026)", () => {
   });
 
   it("paid ahead: a stage falling due tells finance only what is still owed (nothing → no notice)", async () => {
-    const sub = await plain();
+    // a subcontractor of his own: what is owed counts over all his agreements (the shared one owes elsewhere)
+    const sub = (await ensure(owner, { name: "مؤسسة المقدم" })).id;
     const { contract } = await acceptedOrder(sub, TERMS, "p");
     const ag = await agreementOf(contract.id);
     // 5,550 × 50 % = 2,775 due; he had 5,000
@@ -659,6 +660,38 @@ describe("review fixes (Dec 2026)", () => {
       } finally {
         await asAdmin((q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org]));
       }
+    });
+
+    // Munira's rejection / Abdulaziz's decision (Dec 2026): what is left of it over ALL his agreements, oldest
+    // first — the same figure his page, the list and the payday notice say
+    it("paid ahead on another project: only what that advance doesn't cover; all of it covered → nothing", async () => {
+      const sub = await withPhone();
+      const one = await acceptedOrder(sub, null, "w7");
+      // 3,330 due on the first order; paid 5,550 there → 2,220 ahead
+      await as({ userId: owner }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,5550)", [org, await agreementOf(one.contract.id)]));
+      // a second order: its 3,330 advance → 3,330 − 2,220 = 1,110 left
+      const two = await acceptedOrder(sub, null, "w8");
+      const m = await msgs(sub);
+      expect(Number(m.at(-1)!.params.amount)).toBe(1110);
+      const n = await asAdmin((q) => q<{ amount: number }>("select (params ->> 'amount')::numeric::float as amount from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1", [two.contract.number]));
+      expect(n.rows[0].amount).toBe(1110);
+      // another subcontractor 2,220 ahead: a second order's 1,800 advance is covered → no message, no notice
+      const sub2 = await withPhone();
+      const a = await acceptedOrder(sub2, null, "w9");
+      await as({ userId: owner }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,5550)", [org, await agreementOf(a.contract.id)]));
+      const b = await acceptedOrder(sub2, null, "wa", 3000);
+      expect((await msgs(sub2)).length).toBe(1);
+      expect((await asAdmin((q) => q("select 1 from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1", [b.contract.number]))).rows).toHaveLength(0);
+    });
+
+    it("an old debt on another project: this payment is owed in full (the advance here pays the older work first)", async () => {
+      const sub = await withPhone();
+      await acceptedOrder(sub, null, "wb"); // 3,330 owed, unpaid
+      const two = await acceptedOrder(sub, null, "wc");
+      await as({ userId: owner }, async (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,5550)", [org, await agreementOf(two.contract.id)]));
+      await confirmStage(two.contract.id, "التسليم");
+      const m = await msgs(sub);
+      expect(Number(m.at(-1)!.params.amount)).toBe(2220);
     });
 
     it("the project the message names is read when sending (client · project), as his other messages", async () => {

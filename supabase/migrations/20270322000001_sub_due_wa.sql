@@ -1,4 +1,5 @@
--- Piece 4و (Abdulaziz's sheet, Dec 2026; Saleh: «موافق»): when a payment of a subcontractor's stages
+-- Piece 4و (Abdulaziz's sheet, Dec 2026; Saleh: «موافق»). Also: what is left of a payment fallen due is
+-- counted over all his agreements, oldest first (Munira's rejection, Abdulaziz's decision). When a payment of a subcontractor's stages
 -- agreement falls due (the advance at the client's acceptance, a stage's payment when the client receives
 -- it), he is told on WhatsApp — what is left of it to pay him (an advance he had covers it first; nothing
 -- left → nothing sent, as finance's notice) and its payday (piece 4d). Template `lcp_sub_due`, no link
@@ -38,10 +39,14 @@ begin
   returning id into v_work;
   perform set_config('app.sub_due', '', true);
   update public.subcontractor_dues set due_at = now(), work_id = v_work where id = d.id;
-  -- what is left to pay him of it (paid oldest first: an advance he already had covers it)
+  -- what is left to pay him of it: his payments cover his work oldest first over ALL his agreements
+  -- (piece 4d's rule; Munira / Abdulaziz, Dec 2026) — this line is the newest, so it is covered last:
+  -- an advance on another project covers it, an older debt elsewhere is paid before it
   select least(d.amount, greatest(
-           (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = d.agreement_id)
-         - (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p where p.agreement_id = d.agreement_id), 0))
+           (select coalesce(sum(w.amount), 0) from public.subcontractor_work w join public.subcontractor_agreements a on a.id = w.agreement_id
+             where a.subcontractor_id = (select g.subcontractor_id from public.subcontractor_agreements g where g.id = d.agreement_id))
+         - (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p join public.subcontractor_agreements a on a.id = p.agreement_id
+             where a.subcontractor_id = (select g.subcontractor_id from public.subcontractor_agreements g where g.id = d.agreement_id)), 0))
   into v_left;
   if v_left <= 0.005 then
     return;
