@@ -117,7 +117,28 @@ export type VatSummary = {
   projects: Map<string, { open: number; recovered: number }>;
 };
 
-export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], today: string, vouchers: VatVoucher[] = [], vatSince: string | null = null): VatSummary {
+/**
+ * A subcontractor's credit note (piece 5ج-2): his VAT taken off, negative, in the quarter of ITS date, from the
+ * company's registration on (as `private.sub_credit_vat_quarter`); a quarter closed after it was written covers it
+ * (`private.sub_credit_closed`), one closed before says it late.
+ */
+export type VatCredit = {
+  id: string; note_number: string; note_date: string; recorded_at: string; net: number; vat: number; contract_id: string | null;
+  sub: { number: string; name: string }; sub_vat: string | null; invoice_number: string | null; payment_number: string;
+};
+function creditCoveredBy(n: VatCredit, c: VatPeriod | undefined): VatPeriod | null {
+  if (!c || !c.vat_since || n.note_date < c.vat_since) return null;
+  return n.recorded_at <= c.closed_at ? c : null;
+}
+/** a credit note's state for the accountant's file */
+export function creditVatState(n: VatCredit, periods: VatPeriod[], vatSince: string | null): "open" | "closed" | "beforeReg" {
+  const c = periods.find((q) => q.period === vatQuarter(n.note_date));
+  if (creditCoveredBy(n, c)) return "closed";
+  const since = c && c.vat_since !== undefined ? c.vat_since : vatSince;
+  return !since || n.note_date < since ? "beforeReg" : "open";
+}
+
+export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], today: string, vouchers: VatVoucher[] = [], vatSince: string | null = null, credits: VatCredit[] = []): VatSummary {
   const closed = new Map(periods.map((q) => [q.period, q]));
   const byPeriod = new Map<string, { amount: number; subs: number; late: number; review: number; reviewSubs: { number: string; name: string }[] }>();
   const projects = new Map<string, { open: number; recovered: number }>();
@@ -184,6 +205,33 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
       else {
         r.amount += vat;
         r.subs += vat;
+      }
+    }
+    projects.set(key, pr);
+    byPeriod.set(q, r);
+  }
+  for (const n of credits) {
+    const vat = Number(n.vat);
+    if (!(vat > 0)) continue;
+    const q = vatQuarter(n.note_date);
+    const c = closed.get(q);
+    const covered = creditCoveredBy(n, c);
+    if (!covered && creditVatState(n, periods, vatSince) === "beforeReg") {
+      beforeReg -= vat;
+      continue;
+    }
+    const key = n.contract_id ?? "";
+    const pr = project(key);
+    const r = row(q);
+    if (covered) {
+      pr.recovered -= vat * Math.min(1, covered.expected > 0 ? Number(covered.recovered) / Number(covered.expected) : 0);
+    } else {
+      pr.open -= vat;
+      open -= vat;
+      if (c) r.late -= vat;
+      else {
+        r.amount -= vat;
+        r.subs -= vat;
       }
     }
     projects.set(key, pr);

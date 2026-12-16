@@ -2,7 +2,7 @@ import "server-only";
 import { projectLabel } from "@/lib/project-label";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { projectHref } from "@/lib/finance";
-import { inputVatSummary, type VatPeriod, type VatSummary, type VatSummaryPeriod, type VatVoucher } from "@/lib/finance/input-vat";
+import { inputVatSummary, type VatCredit, type VatPeriod, type VatSummary, type VatSummaryPeriod, type VatVoucher } from "@/lib/finance/input-vat";
 import { createClient } from "@/lib/supabase/server";
 
 export type InputVatProject = { key: string; number: string | null; client: string | null; href: string | null; open: number; recovered: number };
@@ -36,11 +36,12 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
     loadVatVouchers(supabase, orgId),
     loadVatSince(supabase, orgId),
   ]);
+  const credits = await loadVatCredits(supabase, orgId);
   if (error) throw error;
   if (pErr) throw pErr;
   const rows = (purchases ?? []).filter((p) => p.recorded_at).map((p) => ({ ...p, recorded_at: p.recorded_at!, vat: Number(p.vat), vat_in_cost: p.vat_in_cost ?? null }));
   const closed: VatPeriod[] = (periods ?? []).map((q) => ({ ...q, expected: Number(q.expected), expected_subs: Number(q.expected_subs ?? 0), recovered: Number(q.recovered) }));
-  const s = inputVatSummary(rows, closed, today, vouchers, vatSince);
+  const s = inputVatSummary(rows, closed, today, vouchers, vatSince, credits);
   // his page: purchases.view (the tab's guard) + costs.view
   const subLink = can(session, "costs.view");
   const ids = [...s.projects.keys()].filter(Boolean);
@@ -54,7 +55,7 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
       const client = name ? projectLabel(name, (c as unknown as { title: string | null }).title) : null;
       return { key, number: c?.number ?? null, client, href: c ? projectHref(c.number, links) : null, ...v };
     })
-    .filter((p) => p.open > 0 || p.recovered > 0)
+    .filter((p) => Math.abs(p.open) > 0.005 || Math.abs(p.recovered) > 0.005)
     .sort((a, b) => (a.key === "" ? 1 : b.key === "" ? -1 : b.open + b.recovered - (a.open + a.recovered)));
   const subHref = (number: string) => (subLink ? `/projects/subcontractors/${encodeURIComponent(number)}` : null);
   const noInvoice = { ...s.noInvoice, subs: s.noInvoice.subs.map((x) => ({ ...x, href: subHref(x.number) })) };
@@ -81,4 +82,14 @@ export async function loadVatSince(supabase: Client, orgId: string): Promise<str
   if (error) throw error;
   const at = (data as { vat_since?: string | null } | null)?.vat_since;
   return at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(at)) : null;
+}
+
+/** subcontractors' credit notes (piece 5ج-2), through the database (finance.view + purchases.view, project scope) */
+export async function loadVatCredits(supabase: Client, orgId: string): Promise<VatCredit[]> {
+  const { data, error } = await supabase.rpc("input_vat_sub_credits", { p_org: orgId });
+  if (error) throw error;
+  return (data ?? []).map((n) => ({
+    id: n.id, note_number: n.note_number, note_date: n.note_date, recorded_at: n.recorded_at, net: Number(n.net), vat: Number(n.vat), contract_id: n.contract_id,
+    sub: { number: n.sub_number, name: n.sub_name }, sub_vat: n.sub_vat, invoice_number: n.invoice_number, payment_number: n.payment_number,
+  }));
 }

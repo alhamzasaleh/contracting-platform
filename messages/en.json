@@ -3888,7 +3888,8 @@
     "subPayday": "Subcontractors' payday",
     "subPaydayHint": "Every week. Work recorded before it is paid on it; changing it moves every due date.",
     "bcDeclined": "declined: {reason}",
-    "ap_sub_backcharge": "Repair cost to deduct from a subcontractor"
+    "ap_sub_backcharge": "Repair cost to deduct from a subcontractor",
+    "csvKindSubCredit": "Subcontractor credit note"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
