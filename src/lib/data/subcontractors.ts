@@ -76,7 +76,7 @@ export type SubAgreementView = {
 export type SubBackcharge = {
   id: string; amount: number; status: "pending" | "approved" | "rejected" | "cancelled"; note: string | null;
   /** the request it is for (staff only) and the Riyadh day it was approved / cancelled */
-  request: string | null; on: string | null; cancelled_on: string | null; cancel_reason: string | null; auto: boolean;
+  request: string | null; on: string | null; /** the day it was recorded (a waiting one has no day of its own yet) */ created_on?: string; cancelled_on: string | null; cancel_reason: string | null; auto: boolean;
 };
 export type SubVoid = { id: string; number: string; paid_on: string; amount: number; method: string; reason: string; cancelled_at: string; /** its transfer proof stays reachable */ proof?: boolean };
 export type SubcontractorsData = {
@@ -164,7 +164,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       return typeof data === "number" ? data : DEFAULT_SUB_PAYDAY;
     }),
     // repair costs taken off his balance (piece 4هـ-2; read like his vouchers, within the viewer's projects)
-    supabase.from("subcontractor_backcharges").select("id, agreement_id, maintenance_id, amount, status, note, auto, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at").then(async ({ data, error }) => {
+    supabase.from("subcontractor_backcharges").select("id, agreement_id, maintenance_id, amount, status, note, auto, created_at, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at").then(async ({ data, error }) => {
       if (error) throw error;
       const ids = [...new Set((data ?? []).map((b) => b.maintenance_id))];
       // the request's number where the viewer reads requests (projects.view)
@@ -192,7 +192,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       backcharges: backcharges.filter((b) => b.agreement_id === g.id).map((b) => ({
         id: b.id, amount: n(b.amount), status: b.status as SubBackcharge["status"], note: b.note, auto: b.auto,
         request: b.request,
-        on: b.decided_at ? riyadhDay(b.decided_at) : null, cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null, cancel_reason: b.cancel_reason,
+        on: b.decided_at ? riyadhDay(b.decided_at) : null, created_on: riyadhDay(b.created_at), cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null, cancel_reason: b.cancel_reason,
       })),
     })),
     projects: projectList,

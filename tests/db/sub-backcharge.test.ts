@@ -195,6 +195,8 @@ describe("who sees it", () => {
     await record(owner, p, 480);
     const v = (await svc<{ v: { amount: number; status: string; on: string }[] }>("select public.subcontractor_portal_backcharges($1,$2) as v", [p.sub.number, p.link]))[0].v;
     expect(v.map((x) => [x.status, Number(x.amount)])).toEqual([["cancelled", 300], ["approved", 480]]);
+    // which request it was for, in the words he was sent (Sara): his declined forward, never our number
+    expect((v as unknown as { about: string; forward_id: string }[])[1]).toMatchObject({ about: "تشققات في سقف المجلس", forward_id: p.fwd });
     const text = JSON.stringify(v);
     expect(text).not.toContain(p.request.number);
     expect(text).not.toMatch(/reason|note|cost/);

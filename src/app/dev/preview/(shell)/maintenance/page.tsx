@@ -44,6 +44,10 @@ const DATA: MaintenancePageData = {
       forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
       forwards: [fwd("f3", "تشقق في دهان جدار غرفة النوم الشمالية، حوالي 2 متر.", "declined", { created_at: ago(4.5), answered_at: ago(3), decline_reason: "مسافر هالأسبوع" })],
       backcharges: [{ id: "b1", sub_id: "s9", sub_name: PAINT.name, amount: 480, note: "يومين عامل × 180 + مواد 120", status: "pending", auto: false, created_at: ago(1), decided_at: null, cancelled_at: null, cancel_reason: null }] },
+    // repaired by our team after he declined, nothing taken off him yet: the accountant's «خصم تكلفة الإصلاح» (Sara, 4هـ-2)
+    { id: "m10", number: "MR-2026-012", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "تموّج في دهان جدار الصالة خلف التلفزيون.", photos: [], source: "client", status: "resolved", assigned_to: "u2", covered: true, cost: 250, reply: "تم الإصلاح بفريقنا", internal_note: "يوم عامل 180 + مواد 70", created_at: ago(7), resolved_at: ago(2), client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
+      forwards: [fwd("f7", "تموّج في دهان جدار الصالة خلف التلفزيون.", "declined", { created_at: ago(6.5), answered_at: ago(6), decline_reason: "ما عندي عمالة متاحة" })],
+      backcharges: [] },
     { id: "m7", number: "MR-2026-011", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "فقاعات في دهان سقف الصالة.", photos: [], source: "client", status: "closed", assigned_to: "u2", covered: true, cost: 300, reply: "تم الإصلاح", internal_note: null, created_at: ago(15), resolved_at: ago(11), client_confirmed_at: ago(10), closed_at: ago(10), warrantyActive: true, subs: [GYPSUM, PAINT],
       forwards: [fwd("f4", "فقاعات في دهان سقف الصالة.", "declined", { created_at: ago(14.5), answered_at: ago(14), decline_reason: "عندي مشروع ثاني" })],
       backcharges: [{ id: "b2", sub_id: "s9", sub_name: PAINT.name, amount: 300, note: null, status: "approved", auto: true, created_at: ago(9), decided_at: ago(9), cancelled_at: null, cancel_reason: null }] },
@@ -55,7 +59,7 @@ const DATA: MaintenancePageData = {
     { id: "m5", number: "MR-2026-004", contract: "C-2026-001", client: "أم خالد", client_phone: "966552223344", body: "خدش في دهان الصالة بعد نقل الأثاث.", photos: [], source: "client", status: "rejected", assigned_to: "u1", covered: false, cost: 0, reply: "الخدش من نقل الأثاث وليس عيباً في التنفيذ، ونقدر نصلحه بتكلفة بسيطة.", internal_note: null, created_at: ago(8), resolved_at: null, client_confirmed_at: null, closed_at: ago(7), closed_by: "u1" },
   ],
   warranties: [
-    { number: "C-2026-002", client: "أبو فهد", handover_at: ago(40), warranty_end: inDays(140), active: true },
+    { number: "C-2026-002", client: "أبو فهد", handover_at: "2026-10-08T09:00:00Z", warranty_end: "2027-04-08", active: true },
     { number: "C-2026-001", client: "أم خالد", handover_at: ago(90), warranty_end: inDays(90), active: true },
   ],
 };

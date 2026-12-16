@@ -105,7 +105,7 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
     <div className="grid gap-3" data-testid="sub-head">
       <section className="@container grid gap-1 rounded-3xl bg-basalt p-5 text-gypsum">
         <p className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className="opacity-80">{x.due < -0.005 ? t("headAhead") : t("due")}</span>
+          <span className="opacity-80">{x.due < -0.005 ? t(x.paid <= x.earned + 0.005 ? "headOwesUs" : "headAhead") : t("due")}</span>
           {!s.is_active && <span className="rounded-full bg-gypsum px-2 py-0.5 text-[12px] font-bold text-basalt" data-testid="sub-head-stopped">{t("headStopped")}</span>}
         </p>
         {/* paid ahead = ours with him: sand, never the white of what we owe him (Sara) */}
@@ -129,6 +129,8 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
         <p className="flex flex-wrap gap-x-3 text-[12px] opacity-80">
           <span>{t("subsEarnedShort", { v: fmt.money(x.earned) })}</span>
           <span>{t("subsPaidShort", { v: fmt.money(x.paid) })}</span>
+          {/* the line adds up to the balance (Sara, 4هـ-2): what was taken off him for repairs */}
+          {x.taken > 0.005 && <span data-testid="sub-head-taken">{t("subsTakenShort", { v: fmt.money(x.taken) })}</span>}
         </p>
         <p className="text-[12px] opacity-80">
           {t("listProjects", { n: running.length })}
@@ -577,11 +579,12 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         </Button>
                       )}
                     </div>
-                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0) && (
+                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0) && (
                       <Movements>
-                        {[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
-                          .sort((a, b) => (a.date < b.date ? 1 : -1))
-                          .map((e) => (
+                        {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
+                        {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} /> })),
+                          ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
+                          .map((e) => ({ date: e.date, el: (
                             <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                               <span>
                                 {fmt.date(e.date)} ·{" "}
@@ -687,11 +690,10 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 )}
                               </span>
                             </li>
-                          ))}
+                          ) }))]
+                          .sort((a, b) => (a.date < b.date ? 1 : -1))
+                          .map((x) => x.el)}
                       </Movements>
-                    )}
-                    {(g.backcharges?.length ?? 0) > 0 && (
-                      <BackchargeLines g={g} base={base} />
                     )}
                   </div>
                 );
@@ -1658,16 +1660,15 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
  * Repair costs taken off his balance on this agreement (piece 4هـ-2): approved ones lower what is due, those
  * waiting / refused / cancelled are said and move nothing. Recorded and decided from the maintenance request.
  */
-function BackchargeLines({ g, base }: { g: SubAgreementView; base: string }) {
+function BackchargeLine({ b, base }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const TONE = { pending: "warning", approved: "neutral", rejected: "neutral", cancelled: "danger" } as const;
   return (
-    <ul className="grid gap-1 text-[12px]" data-testid="sub-backcharges">
-      {(g.backcharges ?? []).map((b) => (
-        <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1" data-testid={`backcharge-${b.status}`}>
+        <li className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1" data-testid={`backcharge-${b.status}`}>
           <span className="min-w-0">
-            {b.on && `${fmt.date(b.on)} · `}
+            {/* a waiting one has no day of its own yet: the day it was recorded (Sara) */}
+            {(b.on ?? b.created_on) && `${fmt.date((b.on ?? b.created_on)!)} · `}
             {t("bcLine")}
             {b.request && (
               <Link href={`${base}/maintenance?r=${b.request}`} className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
@@ -1677,11 +1678,10 @@ function BackchargeLines({ g, base }: { g: SubAgreementView; base: string }) {
             {b.status !== "approved" && <Badge tone={TONE[b.status]} className="ms-1.5">{t(`bc_${b.status}`)}</Badge>}
             {b.status === "cancelled" && b.cancel_reason && <span className="block text-muted-foreground">{b.cancel_reason}</span>}
           </span>
-          <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", b.status !== "approved" && "text-muted-foreground line-through")}>
+          {/* struck only when it moves nothing any more; a waiting one is faint, never struck (Sara) */}
+          <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", b.status === "pending" && "text-muted-foreground", (b.status === "cancelled" || b.status === "rejected") && "text-muted-foreground line-through")}>
             {"−\u00a0"}{fmt.money(b.amount)}
           </span>
         </li>
-      ))}
-    </ul>
   );
 }

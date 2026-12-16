@@ -8,8 +8,10 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   const dialog = page.getByRole("dialog");
   // each name with the work he did there (Sara): the request goes to whoever did that work
   await expect(dialog.getByTestId("fwd-scope").first()).toContainText("أسقف جبس المجلس");
-  // the one with a live link is picked at once; the other can't be reached: sending is refused, one line why (Sara)
-  await expect(dialog.getByLabel("ورشة اللمسة للدهانات")).toBeChecked();
+  // two subcontractors on the project: nobody is picked for the user; the one without a link says so before (Sara, 4هـ-2)
+  await expect(dialog.getByLabel("ورشة اللمسة للدهانات")).not.toBeChecked();
+  await expect(dialog.getByTestId("fwd-no-link-badge")).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: "تحويل", exact: true })).toBeDisabled();
   await dialog.getByLabel("مقاول الجبس القديم").check();
   await expect(dialog.getByTestId("fwd-no-link")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "تحويل", exact: true })).toBeDisabled();
@@ -27,6 +29,8 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   await expect(dialog.getByTestId("fwd-phone")).toHaveCount(0);
   await dialog.getByRole("button", { name: "تحويل", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // the repair costs taken back off subcontractors this year, under the company's cost (Sara, 4هـ-2)
+  await expect(page.getByTestId("k-cost-taken")).toContainText("300.00");
 
   // with him: seen from the list (Sara), every step with its day
   const sent = page.locator("article#MR-2026-015");
@@ -54,8 +58,19 @@ test("a repair he declined: the cost taken off him, waiting for the owner (piece
   await expect(card.getByTestId("mr-forward-declined")).toContainText("مسافر هالأسبوع");
   const line = card.getByTestId("mr-backcharge-pending");
   await expect(line).toContainText("480.00");
-  await expect(line).toContainText("بانتظار موافقة المالك");
+  await expect(line).toContainText("بانتظار موافقتك");
   await line.getByTestId("mr-backcharge-approve").click();
+  // the accountant's step: repaired by our team after he declined, nothing taken off yet (Sara, 4هـ-2)
+  await page.goto("/dev/preview/maintenance?r=MR-2026-012");
+  await page.locator("article#MR-2026-012").getByTestId("mr-backcharge").click();
+  const rec = page.getByRole("dialog");
+  await expect(rec.getByTestId("bc-amount")).toHaveValue(/^250(\.00)?$/);
+  await rec.getByTestId("bc-amount").fill("300");
+  await expect(rec).toContainText("أكبر من تكلفة الإصلاح");
+  await rec.getByTestId("bc-amount").fill("250");
+  await rec.getByTestId("bc-note").fill("يوم عامل 180 + مواد 70");
+  await rec.getByRole("button", { name: "اعتماد الخصم" }).click();
+  await expect(rec).toHaveCount(0);
   // an approved one is cancelled by the owner only, with a reason
   await page.goto("/dev/preview/maintenance?r=MR-2026-011");
   const approved = page.locator("article#MR-2026-011").getByTestId("mr-backcharge-approved");
@@ -69,7 +84,9 @@ test("a repair he declined: the cost taken off him, waiting for the owner (piece
 
   // his card: the deduction lowers what he is owed (4,500 − 3,500 − 300 = 700), the waiting one moves nothing
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-009");
-  await expect(page.getByTestId("sub-backcharges")).toContainText("MR-2026-011");
+  await expect(page.getByTestId("backcharge-approved")).toContainText("MR-2026-011");
+  // the line adds up: 4,500 − 3,500 − 300 = 700 (Sara)
+  await expect(page.getByTestId("sub-head-taken")).toContainText("300.00");
   await expect(page.getByTestId("backcharge-pending")).toContainText("بانتظار موافقة المالك");
   await expect(page.getByTestId("sub-agreement")).toContainText("700.00");
 });

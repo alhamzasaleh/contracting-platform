@@ -166,6 +166,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
   const cell = "px-2 py-1.5";
   // his VAT (piece 2d): a column and the totals' VAT only when any line carries it — never a word on VAT otherwise
   const withVat = rows.some((r) => r.vat > 0);
+  const withTaken = rows.some((r) => r.kind === "backcharge" || r.kind === "backcharge_void");
   return (
     <Paper>
       <article className={ARTICLE} data-testid="sub-statement">
@@ -226,13 +227,15 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
               <th className={`${cell} text-start font-semibold`}>{t("entry")}</th>
               <th className={`${cell} text-end font-semibold`}>{t("earned")}</th>
               <th className={`${cell} text-end font-semibold`}>{t("paid")}</th>
+              {/* repair costs taken off him: their own column, never with what he received (Sara, 4هـ-2) */}
+              {withTaken && <th className={`${cell} text-end font-semibold`}>{t("bcColumn")}</th>}
               <th className={`${cell} text-end font-semibold`}>{t("balance")}</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
+                <td colSpan={withTaken ? 6 : 5} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
               </tr>
             )}
             {rows.map((r, i) => (
@@ -269,19 +272,23 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 </td>
                 <td className={`${cell} text-end font-latin`}>
                   {r.paid ? fmt.money(r.paid) : ""}
-                  {/* a repair cost taken off his balance sits with what he received; a cancelled one is struck (piece 4هـ-2) */}
-                  {(r.kind === "backcharge" || r.kind === "backcharge_void") && (
-                    <span className={r.kind === "backcharge_void" ? "text-doc-muted line-through" : undefined} data-testid={`statement-${r.kind}`}>{fmt.money(r.taken)}</span>
-                  )}
                   {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
                 </td>
+                {withTaken && (
+                  <td className={`${cell} text-end font-latin`}>
+                    {/* a cancelled one is struck in its own column (piece 4هـ-2) */}
+                    {(r.kind === "backcharge" || r.kind === "backcharge_void") && (
+                      <span className={r.kind === "backcharge_void" ? "text-doc-muted line-through" : undefined} data-testid={`statement-${r.kind}`}>{fmt.money(r.taken)}</span>
+                    )}
+                  </td>
+                )}
                 <td className={`${cell} text-end font-latin font-bold`}>{fmt.money(r.balance)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="text-[12px] text-doc-muted">{t("statementNote")}</p>
+      <p className="text-[12px] text-doc-muted">{t(withTaken ? "statementNoteTaken" : "statementNote")}</p>
       {rows.some((r) => r.estimated) && <p className="text-[12px] text-doc-muted" data-testid="statement-estimated">{t("estimatedNote")}</p>}
     </article>
     </Paper>

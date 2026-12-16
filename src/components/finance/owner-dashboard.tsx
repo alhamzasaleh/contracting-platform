@@ -414,7 +414,7 @@ export function ApprovalsCard({ approvals, canDecide, decide, base }: { approval
       ) : (
         <ul className="grid gap-2">
           {f.approvals.map((a) => {
-            const d = a.details as { number?: string; total?: number; title?: string; margin?: number; discountPercent?: number; pay_now_from?: "bank" | "cash"; minMargin?: number };
+            const d = a.details as { number?: string; total?: number; title?: string; margin?: number; discountPercent?: number; pay_now_from?: "bank" | "cash"; minMargin?: number; contract?: string | null; project?: string | null; reason?: string | null; note?: string | null };
             return (
               <li key={a.id} className="grid gap-2 rounded-2xl bg-ink-2 p-3">
                 <p className="text-[14px] font-bold text-gypsum">
@@ -432,6 +432,12 @@ export function ApprovalsCard({ approvals, canDecide, decide, base }: { approval
                   {a.kind === "quote_discount" && typeof d.discountPercent === "number" && ` · ${t("discountIs", { n: fmt.number(d.discountPercent, 1) })}`}
                   {a.kind === "purchase_limit" && d.pay_now_from && ` · ${t(d.pay_now_from === "cash" ? "paidOnApprovalCash" : "paidOnApprovalBank")}`}
                 </p>
+                {/* a repair cost to take off a subcontractor: on which project, why he declined, what it cost (Sara, 4هـ-2) */}
+                {a.kind === "sub_backcharge" && (d.project || d.reason || d.note) && (
+                  <p className="text-[12px] text-ink-muted" data-testid="ap-backcharge-why">
+                    {[d.project ? `${d.contract ? `${ltr(d.contract)} · ` : ""}${d.project}` : null, d.reason ? t("bcDeclined", { reason: d.reason }) : null, d.note].filter(Boolean).join(" · ")}
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   {f.canDecide && decide && (
                     <>
@@ -444,7 +450,7 @@ export function ApprovalsCard({ approvals, canDecide, decide, base }: { approval
                     </>
                   )}
                   {a.link && (
-                    <Link href={`${base}${a.link}`} className="ms-auto text-[12px] text-ink-muted underline hover:text-gypsum">
+                    <Link href={`${base}${a.link}`} className="ms-auto text-[12px] text-ink-muted underline hover:text-gypsum pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                       {t("details")}
                     </Link>
                   )}

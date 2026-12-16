@@ -27,7 +27,7 @@ const TONE = { sent: "warning", accepted: "info", declined: "neutral", done: "su
  * accept with the day he'll come, decline with a reason, or say it's finished
  * with photos. No client phone, no prices.
  */
-export function SubMaintenanceSection({ items, number, token, today, actions }: { items: SubMaintenance[]; number: string; token: string; today: string; actions?: SubMaintenanceActions }) {
+export function SubMaintenanceSection({ items, number, token, today, actions, taken }: { items: SubMaintenance[]; number: string; token: string; today: string; actions?: SubMaintenanceActions; taken?: Record<string, number> }) {
   const t = useTranslations("subMaint");
   if (!items.length) return null;
   const open = items.filter((m) => m.status === "sent" || m.status === "accepted").length;
@@ -39,14 +39,14 @@ export function SubMaintenanceSection({ items, number, token, today, actions }: 
       {open > 0 && <p className="text-[13px] text-muted-foreground">{t("intro")}</p>}
       <div className="grid gap-3">
         {items.map((m) => (
-          <Item key={m.id} m={m} number={number} token={token} today={today} actions={actions} />
+          <Item key={m.id} m={m} number={number} token={token} today={today} actions={actions} taken={taken?.[m.id] ?? 0} />
         ))}
       </div>
     </section>
   );
 }
 
-function Item({ m, number, token, today, actions }: { m: SubMaintenance; number: string; token: string; today: string; actions?: SubMaintenanceActions }) {
+function Item({ m, number, token, today, actions, taken }: { m: SubMaintenance; number: string; token: string; today: string; actions?: SubMaintenanceActions; taken: number }) {
   const t = useTranslations("subMaint");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -124,6 +124,7 @@ function Item({ m, number, token, today, actions }: { m: SubMaintenance; number:
 
       {m.status === "accepted" && <p className="text-[13px]">{m.visit_on ? t("acceptedOn", { date: fmt.payDay(m.visit_on) }) : t("accepted")}</p>}
       {m.status === "declined" && <p className="text-[13px] text-muted-foreground">{t("declined", { reason: iso(m.reason ?? "") })}</p>}
+      {m.status === "declined" && taken > 0 && <p className="text-[13px] font-semibold text-danger" data-testid="sub-maint-taken">{t("declinedTaken", { amount: fmt.money(taken) })}</p>}
       {m.status === "done" && <p className="text-[13px] text-success">{t("done", { date: fmt.payDay(m.done_on ?? m.sent_on) })}</p>}
 
       {/* what he can do next: one clay button (accept / finished), the other choice outline */}

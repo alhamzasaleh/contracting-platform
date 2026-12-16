@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { FormDialog, str, useActionRunner } from "@/components/forms/form-kit";
 import { useFormatter } from "@/components/formatter-provider";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
@@ -112,7 +113,8 @@ function ForwardLine({ f, r, canManage, withdraw, subHref, update }: {
               {t("fwdApprove")}
             </Button>
           )}
-          {canManage && forwardLive(f.status) && (
+          {/* once he finished and we approved it there is nothing to withdraw (Sara) */}
+          {canManage && forwardLive(f.status) && !(f.status === "done" && (r.status === "resolved" || r.status === "closed")) && (
             <Button size="sm" variant="ghost" disabled={pending} onClick={() => setOpen(true)} data-testid="mr-withdraw">
               {t("fwdWithdraw")}
             </Button>
@@ -128,9 +130,9 @@ function ForwardDialog({ r, onClose, forward, subHref }: { r: MaintenanceItem; o
   const t = useTranslations("maintenance");
   const { run, pending } = useActionRunner();
   const subs = r.forwardTo ?? [];
-  // only someone who can open it: a single one with a live link is picked at once
-  const open = subs.filter((s) => s.link_live);
-  const [sub, setSub] = React.useState(open.length === 1 ? open[0].id : "");
+  // picked at once only when he is the only subcontractor on the project and can open it — with two, the one
+  // whose work it is is the user's call, never "whoever has a link" (Sara, 4هـ-2)
+  const [sub, setSub] = React.useState(subs.length === 1 && subs[0].link_live ? subs[0].id : "");
   const [photos, setPhotos] = React.useState<string[]>((r.photo_paths ?? []).slice(0, 6));
   // the client's words without his phone (Munira): what is left is checked again as it is typed
   const [body, setBody] = React.useState(() => withoutPhones(r.body).slice(0, 1000));
@@ -147,7 +149,11 @@ function ForwardDialog({ r, onClose, forward, subHref }: { r: MaintenanceItem; o
           <label key={s.id} className="flex min-h-11 items-center gap-3 rounded-2xl border border-border px-4 py-2 text-sm has-[:checked]:border-primary">
             <input type="radio" name="sub" value={s.id} checked={sub === s.id} onChange={() => setSub(s.id)} className="size-5 shrink-0 accent-[var(--primary)]" />
             <span className="grid min-w-0">
-              <span>{s.name}</span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {s.name}
+                {/* said before he is picked (Sara) */}
+                {!s.link_live && <Badge tone="neutral" data-testid="fwd-no-link-badge">{t("fwdNoLinkBadge")}</Badge>}
+              </span>
               {/* the work he did on this project: the request goes to whoever did that work (Sara) */}
               {s.scope && <span className="text-[12px] text-muted-foreground" data-testid="fwd-scope">{s.scope}</span>}
             </span>

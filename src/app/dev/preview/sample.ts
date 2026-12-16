@@ -30,8 +30,10 @@ export const SAMPLE_SHELL: ShellData = {
   permissions: [...PERMISSIONS],
   notifications: {
     canDecide: true,
-    unread: 4,
+    unread: 5,
     items: [
+      // a repair cost to take off the subcontractor who declined it: decided from the bell (piece 4هـ-2)
+      { id: "nb", kind: "sub_backcharge", params: { approval_id: "bc2", number: "MR-2026-014", contract: "C-2026-002", name: "ورشة اللمسة للدهانات", amount: 480, project: "مجلس الملقا" }, link: "/maintenance?r=MR-2026-014", read: false, created_at: new Date(Date.now() - 3 * 60_000).toISOString() },
       { id: "n0", kind: "commission_due", params: { number: `C-${new Date().getFullYear()}-004`, marketer: "سعد بن فهد الدوسري", amount: 2300, project: "فلة الدكتور خالد" }, link: "/partners?k=k1", read: false, created_at: new Date(Date.now() - 5 * 60_000).toISOString() },
       { id: "n1", kind: "approval", params: { approval_id: "a1", kind: "quote_discount", number: `Q-${new Date().getFullYear()}-014`, project: "مجلس السهلي" }, link: `/quotations/Q-${new Date().getFullYear()}-014`, read: false, created_at: new Date(Date.now() - 12 * 60_000).toISOString() },
       { id: "n2", kind: "client_note", params: { number: `C-${new Date().getFullYear()}-007`, body: "نبغى نغير لون غرفة النوم الرئيسية للون أفتح" }, link: "/projects/C-2026-007", read: false, created_at: new Date(Date.now() - 95 * 60_000).toISOString() },

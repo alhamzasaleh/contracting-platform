@@ -275,11 +275,17 @@ begin
     return null;
   end if;
   return coalesce((
+    -- which request it was for, in the words he was sent (his declined forward — Sara: else he calls to ask);
+    -- never our MR number nor who repaired it
     select jsonb_agg(jsonb_build_object('id', b.id, 'agreement_id', b.agreement_id, 'amount', b.amount, 'status', b.status,
                                         'on', (b.decided_at at time zone 'Asia/Riyadh')::date,
-                                        'cancelled_on', (b.cancelled_at at time zone 'Asia/Riyadh')::date)
+                                        'cancelled_on', (b.cancelled_at at time zone 'Asia/Riyadh')::date,
+                                        'forward_id', f.id, 'about', left(f.body, 80))
                      order by b.decided_at)
     from public.subcontractor_backcharges b
+    left join lateral (select x.id, x.body from public.maintenance_forwards x
+                       where x.maintenance_id = b.maintenance_id and x.subcontractor_id = b.subcontractor_id and x.status = 'declined'
+                       order by x.created_at desc limit 1) f on true
     where b.subcontractor_id = l.subcontractor_id and (b.status = 'approved' or (b.status = 'cancelled' and b.decided_at is not null))
   ), '[]'::jsonb);
 end;

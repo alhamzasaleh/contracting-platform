@@ -17,7 +17,7 @@ import { lastValidDay } from "@/lib/contracts";
 import { awaitedInvoices, invoiceToWrite, portalPay, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
 import { DEFAULT_SUB_PAYDAY, nextPayday } from "@/lib/subcontractors/payday";
 import type { SubPortalData } from "@/lib/sub-portal";
-import { cn, ltr } from "@/lib/utils";
+import { cn, iso, ltr } from "@/lib/utils";
 
 /** The subcontractor's own page: his projects, the work recorded for him, his payments and his balance. */
 export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions }) {
@@ -73,7 +73,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
           )}
         </section>
         {/* warranty requests sent to him (piece 4هـ-1): an answer waits, so above his projects */}
-        <SubMaintenanceSection items={data.maintenance ?? []} number={data.subcontractor.number} token={token} today={data.today} actions={maintenanceActions} />
+        <SubMaintenanceSection items={data.maintenance ?? []} number={data.subcontractor.number} token={token} today={data.today} actions={maintenanceActions} taken={takenByForward(data.agreements)} />
         <div className="flex flex-wrap justify-center gap-4 print:hidden">
           <Link href={`${base}/statement`} target="_blank" className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline pointer-coarse:min-h-11">
             {ts("statement")}
@@ -133,6 +133,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                               {e.kind === "bc" ? (
                                 <span data-testid={`sub-backcharge-${e.b.status}`}>
                                   {ts("bcLineOwn")}
+                                  {e.b.about && <span className="block text-muted-foreground" data-testid="sub-backcharge-about">{ts("bcAbout", { about: iso(e.b.about) })}</span>}
                                   {e.b.status === "cancelled" && (
                                     <>
                                       {" "}
@@ -312,4 +313,11 @@ function PaydayLine({ data }: { data: SubPortalData }) {
         : t("paydayAllLate", { since: fmt.payDay(pay.late.since) }))}
     </p>
   );
+}
+
+/** approved deductions per maintenance request sent to him (his declined item says it was taken) */
+function takenByForward(agreements: { backcharges?: { amount: number; status: string; forward_id?: string | null }[] }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const g of agreements) for (const b of g.backcharges ?? []) if (b.status === "approved" && b.forward_id) out[b.forward_id] = (out[b.forward_id] ?? 0) + b.amount;
+  return out;
 }

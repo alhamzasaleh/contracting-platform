@@ -60,12 +60,13 @@ function BackchargeLine({ b, rights, actions, subHref }: { b: MaintenanceBackcha
   const v = { name: b.sub_name, amount: fmt.money(b.amount) };
   const decide = b.status === "pending" && rights?.decide && actions?.decideBackcharge;
   // a waiting one is withdrawn by finance, an approved one cancelled by the owner only (the sheet)
-  const canCancel = actions?.cancelBackcharge && ((b.status === "pending" && rights?.record) || (b.status === "approved" && rights?.owner));
+  // the one who decides it approves or rejects — no third button for him (Sara)
+  const canCancel = actions?.cancelBackcharge && ((b.status === "pending" && rights?.record && !decide) || (b.status === "approved" && rights?.owner));
   return (
     <div className="grid gap-1.5 rounded-xl border border-border px-3 py-2 text-[13px]" data-testid={`mr-backcharge-${b.status}`}>
       <p className="flex flex-wrap items-center gap-2">
         <span className="min-w-0">{t("bcLine", v)}</span>
-        <Badge tone={TONE[b.status]}>{t(`bc_${b.status}`)}</Badge>
+        <Badge tone={TONE[b.status]}>{b.status === "pending" && decide ? t("bcPendingYou") : t(`bc_${b.status}`)}</Badge>
         {subHref && (
           <Link href={subHref} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="mr-backcharge-sub">
             {t("fwdOpenSub")}

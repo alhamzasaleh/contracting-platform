@@ -33,12 +33,15 @@ describe("the repair's cost on the maintenance card (piece 4هـ-2)", () => {
   it("a waiting one: the owner approves or rejects it, finance may withdraw it; no second button for him", () => {
     const owner = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("pending")] }} rights={{ record: true, decide: true, owner: true }} actions={all} />));
     expect(owner).toContain("خصم 480.00 ر.س. من مستحق مؤسسة الإتقان");
-    expect(owner).toContain("بانتظار موافقة المالك");
+    // he decides it: «بانتظار موافقتك», approve or reject, no third button (Sara)
+    expect(owner).toContain("بانتظار موافقتك");
     expect(owner).toContain("اعتماد الخصم");
-    expect(owner).toContain("سحب الخصم");
+    expect(owner).not.toContain("سحب الخصم");
     expect(owner).not.toContain("خصم تكلفة الإصلاح من المقاول");
     const accountant = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("pending")] }} rights={{ record: true, decide: false, owner: false }} actions={all} />));
     expect(accountant).not.toContain("اعتماد الخصم");
+    expect(accountant).toContain("بانتظار موافقة المالك");
+    expect(accountant).toContain("سحب الخصم");
   });
   it("its subcontractor's name opens his page, as the forward line (integration review)", () => {
     const h = render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("approved")] }} rights={{ record: true, decide: true, owner: true }} actions={all} subLinks />);
@@ -78,5 +81,14 @@ describe("his page: the deduction with its day, never our request number", () =>
     expect(h).toContain("خصم تكاليف إصلاح");
     expect(h).not.toMatch(/MR-20\d\d/);
     expect(h).toContain("عندك طلب صيانة ينتظر ردك");
+  });
+  // Sara (4هـ-2): he knows which defect each deduction was for, and the request he declined says it was taken
+  it("names the defect of each deduction and marks the declined request it came from", () => {
+    const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_MAINTENANCE} logoUrl={null} token="t" />);
+    const h = text(html);
+    expect(h).toContain("عن: فقاعات في دهان سقف الصالة.");
+    expect(h).toContain("عن: تشقق في دهان جدار المدخل.");
+    expect(h).toMatch(/انخصمت تكلفة إصلاحه من مستحقك: 300\.00/);
+    expect(html.match(/data-testid="sub-maint-taken"/g)?.length).toBe(1);
   });
 });

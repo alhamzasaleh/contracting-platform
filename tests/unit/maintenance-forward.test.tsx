@@ -70,7 +70,7 @@ describe("the request card's history", () => {
   });
   it("a viewer who can't manage sees the history only", () => {
     const t = text(render(<MaintenanceForwards r={{ ...base, forwards: [fwd("sent")] }} canManage={false} />));
-    expect(t).toContain("حُوّل لـمقاول الجبس");
+    expect(t).toContain("حُوّل إلى مقاول الجبس");
     expect(t).not.toContain("سحب التحويل");
   });
   it("nothing at all when nothing was sent and it can't be", () => {

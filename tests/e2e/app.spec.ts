@@ -294,13 +294,17 @@ test.describe("payroll (design preview)", () => {
 test.describe("notifications (design preview)", () => {
   test("bell lists notifications, approves inline and marks all read", async ({ page }) => {
     await page.goto("/dev/preview");
-    const bell = page.getByRole("button", { name: /التنبيهات \(4 غير مقروء\)/ });
+    const bell = page.getByRole("button", { name: /التنبيهات \(5 غير مقروء\)/ });
     await expect(async () => {
       await bell.click();
       await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });
     }).toPass();
     await expect(page.getByText(/ملاحظة من العميل على/)).toBeVisible();
-    await expect(page.getByRole("menu").getByRole("button", { name: "موافقة" })).toBeVisible();
+    await expect(page.getByRole("menu").getByRole("button", { name: "موافقة" }).first()).toBeVisible();
+    // a repair deduction is decided from the bell too, with its project (piece 4هـ-2)
+    const bc = page.getByRole("menu").getByRole("listitem").filter({ hasText: /ورشة اللمسة/ });
+    await expect(bc).toContainText("مجلس الملقا");
+    await expect(bc.getByRole("button", { name: "موافقة" })).toBeVisible();
     await page.getByRole("button", { name: "تعليم الكل كمقروء" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "التنبيهات", exact: true })).toBeVisible();

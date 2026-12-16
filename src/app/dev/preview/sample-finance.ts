@@ -65,7 +65,7 @@ export const SAMPLE_FINANCE: OwnerFinance = {
     { id: "ap1", kind: "purchase_limit", entity: "purchase", entity_id: "x", details: { number: "PO-2026-003", total: 7245, pay_now_on: "2026-11-22", pay_now_from: "cash" }, created_at: "2026-11-22T10:00:00Z", link: "/purchases/detail" },
     { id: "ap4", kind: "quote_margin", entity: "quote", entity_id: "w", details: { number: "Q-2026-011", margin: 25.4, minMargin: 20, lines: [{ name: "تركيب وبرمجة وتشغيل", price: 480, computed: 625, margin: 6.25 }] }, created_at: "2026-11-22T12:30:00Z", link: null },
     // a repair cost to take off a subcontractor who declined the warranty request (piece 4هـ-2)
-    { id: "ap5", kind: "sub_backcharge", entity: "backcharge", entity_id: "bc2", details: { number: "MR-2026-014", title: "ورشة اللمسة للدهانات", total: 480 }, created_at: "2026-12-15T11:00:00Z", link: "/maintenance?r=MR-2026-014" },
+    { id: "ap5", kind: "sub_backcharge", entity: "backcharge", entity_id: "bc2", details: { number: "MR-2026-014", title: "ورشة اللمسة للدهانات", total: 480, contract: "C-2026-002", project: "أبو فهد · مجلس الملقا", reason: "مسافر هالأسبوع", note: "يومين عامل × 180 + مواد 120" }, created_at: "2026-12-15T11:00:00Z", link: "/maintenance?r=MR-2026-014" },
     { id: "ap3", kind: "addendum", entity: "addendum", entity_id: "z", details: { number: "AD-2026-002", title: "دهان سقف الملحق", total: 1400 }, created_at: "2026-11-22T13:00:00Z", link: null },
   ],
   teamCost: { monthly: 28500, allocated: 16200, toDate: 21900, unabsorbed: 5700 },

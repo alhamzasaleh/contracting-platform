@@ -99,20 +99,33 @@ function approvalRow(a: ApprovalDbRow): ApprovalRow {
 async function backchargeApprovals(supabase: Awaited<ReturnType<typeof createClient>>, session: SessionContext): Promise<ApprovalRow[]> {
   if (!can(session, "approvals.decide") || !can(session, "costs.view")) return [];
   const orgId = session.organization.id;
-  const { data, error } = await supabase.from("subcontractor_backcharges").select("id, maintenance_id, subcontractor_id, amount, created_at").eq("organization_id", orgId).eq("status", "pending").order("created_at");
+  const { data, error } = await supabase.from("subcontractor_backcharges").select("id, maintenance_id, subcontractor_id, contract_id, amount, note, created_at").eq("organization_id", orgId).eq("status", "pending").order("created_at");
   if (error) throw new Error(`backcharge approvals: ${error.code}`);
   if (!data?.length) return [];
-  const [{ data: reqs }, { data: subs }] = await Promise.all([
+  // what the owner needs to decide from his phone (Sara, 4هـ-2): the project, why he declined, what it cost —
+  // each read with its page's own rules (a part the approver can't read is left out)
+  const [{ data: reqs }, { data: subs }, { data: contracts }, { data: fwds }] = await Promise.all([
     supabase.from("maintenance_requests").select("id, number").in("id", data.map((b) => b.maintenance_id)),
     supabase.from("subcontractors").select("id, name").in("id", data.map((b) => b.subcontractor_id)),
+    supabase.from("contracts").select("id, number, client_id, title").in("id", data.map((b) => b.contract_id)),
+    // every forward, oldest first (projects.view + the project): his latest refusal's reason
+    supabase.rpc("maintenance_forward_list", { p_org: orgId }),
   ]);
+  const { data: clients } = contracts?.length ? await supabase.from("clients").select("id, name").in("id", contracts.map((c) => c.client_id)) : { data: [] as { id: string; name: string }[] };
   const num = new Map((reqs ?? []).map((r) => [r.id, r.number]));
   const name = new Map((subs ?? []).map((x) => [x.id, x.name]));
+  const clientName = new Map((clients ?? []).map((c) => [c.id, c.name]));
+  const contract = new Map((contracts ?? []).map((c) => [c.id, c]));
+  const reason = new Map<string, string | null>();
+  for (const f of fwds ?? []) if (f.status === "declined") reason.set(`${f.maintenance_id}|${f.subcontractor_id}`, f.decline_reason);
   return data.map((b) => {
     const number = num.get(b.maintenance_id) ?? null;
+    const c = contract.get(b.contract_id);
     return {
       id: b.id, kind: "sub_backcharge", entity: "backcharge", entity_id: b.id, created_at: b.created_at,
-      details: { number, title: name.get(b.subcontractor_id) ?? null, total: Number(b.amount) },
+      details: { number, title: name.get(b.subcontractor_id) ?? null, total: Number(b.amount),
+        contract: c?.number ?? null, project: c ? projectLabel(clientName.get(c.client_id) ?? "—", c.title) : null,
+        reason: reason.get(`${b.maintenance_id}|${b.subcontractor_id}`) ?? null, note: b.note },
       link: number ? `/maintenance?r=${number}` : "/maintenance",
     };
   });

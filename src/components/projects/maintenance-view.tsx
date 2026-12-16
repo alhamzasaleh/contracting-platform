@@ -44,6 +44,8 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
   // the numbers follow the ?contract= filter too
   // what the company pays (covered by the warranty); repairs charged to the client are not our cost
   const cost = companyPaidRepairs(scoped.filter((r) => r.created_at.startsWith(year)).map((r) => ({ ...r, cost: r.cost ?? 0 }))).reduce((s, r) => s + r.cost, 0);
+  // what was taken back off subcontractors who declined (approved deductions on this year's requests, Sara 4هـ-2)
+  const takenBack = scoped.filter((r) => r.created_at.startsWith(year)).flatMap((r) => r.backcharges ?? []).filter((b) => b.status === "approved").reduce((s, b) => s + b.amount, 0);
   const kpis = [
     { label: t("kOpen"), value: scoped.filter((r) => r.status === "open").length },
     { label: t("kProgress"), value: scoped.filter((r) => r.status === "in_progress").length },
@@ -64,6 +66,7 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
           <div className="@container col-span-2 flex flex-col rounded-3xl border border-border bg-surface p-4 lg:col-span-1">
             <p className="text-[13px] text-muted-foreground">{t("kCost", { year })}</p>
             <p className="mt-auto pt-1 text-[max(1rem,min(10cqi,1.375rem))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(cost)}</p>
+            {takenBack > 0.005 && <p className="text-[12px] text-muted-foreground" data-testid="k-cost-taken">{t("kCostTaken", { amount: fmt.money(takenBack) })}</p>}
           </div>
         )}
       </div>
