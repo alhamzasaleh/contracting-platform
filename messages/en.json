@@ -3410,7 +3410,8 @@
     "vatCol": "Of which VAT",
     "ofVat": "Of which VAT {vat}",
     "ofEstimated": "estimated {vat}",
-    "estimatedNote": "* Estimated VAT until the subcontractor's tax invoice arrives"
+    "estimatedNote": "* Estimated VAT until the subcontractor's tax invoice arrives",
+    "vatIncluded": "Including VAT"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4687,7 +4688,9 @@
     "copyDetails": "Copy the details",
     "copied": "Copied",
     "waitingTitle": "Payments awaiting your invoice",
-    "waitingVat": "{amount} · of which VAT {vat}"
+    "waitingVat": "{amount} · of which VAT {vat}",
+    "taxablePart": "Taxable part {amount}",
+    "waitingVatPart": "{amount} · taxable part {taxable} · of which VAT {vat}"
   },
   "addendumDoc": {
     "cr": "CR {n}",

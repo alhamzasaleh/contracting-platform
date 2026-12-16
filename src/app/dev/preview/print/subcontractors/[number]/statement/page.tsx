@@ -11,7 +11,7 @@ import { SAMPLE_SUB_STATEMENT, SAMPLE_SUB_STATEMENT_VAT } from "../../../../samp
 export default async function PreviewSubStatement({ params }: { params: Promise<{ number: string }> }) {
   if (!isDesignPreviewEnabled()) notFound();
   const { number } = await params;
-  // SC-2026-007 = a VAT-registered subcontractor (piece 2d); any other number the first sample
+  // SC-2026-010 = a VAT-registered subcontractor (piece 2d); any other number the first sample
   const data = decodeURIComponent(number) === SAMPLE_SUB_STATEMENT_VAT.sub.number ? SAMPLE_SUB_STATEMENT_VAT : SAMPLE_SUB_STATEMENT;
   return (
     <main className="min-h-dvh bg-background py-6">

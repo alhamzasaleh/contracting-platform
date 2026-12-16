@@ -34,7 +34,7 @@ test("not registered: nothing about VAT on his page", async ({ page }) => {
 });
 
 test("the statement of a registered subcontractor: a VAT column, estimated marked, value with VAT", async ({ page }) => {
-  await page.goto("/dev/preview/print/subcontractors/SC-2026-007/statement");
+  await page.goto("/dev/preview/print/subcontractors/SC-2026-010/statement");
   const doc = page.getByTestId("sub-statement");
   await expect(doc.getByTestId("statement-vat")).toHaveCount(5);
   await expect(doc.getByTestId("statement-estimated")).toBeVisible();

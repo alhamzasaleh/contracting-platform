@@ -1,3 +1,4 @@
+import { portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
 import { agreementTotal, type AgreementVat } from "@/lib/subcontractors";
 import { dueOfWork } from "@/lib/items/subcontractor";
 import "server-only";
@@ -206,7 +207,8 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
 export type SubStatementDoc = {
   sub: { number: string; name: string; phone: string | null; iban: string | null; vat_number: string | null };
   statement: ReturnType<typeof subStatement>;
-  agreements: { contract: string; client: string; scope: string; agreed: number; earned: number; paid: number }[];
+  /** vat = the words under the agreed value for a registered subcontractor (portalVatWords' value) */
+  agreements: { contract: string; client: string; scope: string; agreed: number; earned: number; paid: number; vat?: "due" | "inc" | null }[];
   today: string;
 };
 
@@ -216,8 +218,9 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const orgId = session.organization.id;
   const { data: s } = await supabase.from("subcontractors").select("id, number, name, phone, iban, vat_number, vat_since").eq("organization_id", orgId).eq("number", number).maybeSingle();
   if (!s) notFound();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const [{ data: ags }, vatRate] = await Promise.all([
-    supabase.from("subcontractor_agreements").select("id, contract_id, scope, basis, rate, quantity_m2, schedule, price_includes_vat").eq("subcontractor_id", s.id).order("created_at"),
+    supabase.from("subcontractor_agreements").select("id, contract_id, scope, basis, rate, quantity_m2, schedule, price_includes_vat, vat_review").eq("subcontractor_id", s.id).order("created_at"),
     loadVatRate(supabase, orgId),
   ]);
   const ids = (ags ?? []).map((g) => g.id);
@@ -239,7 +242,9 @@ export async function loadSubStatement(session: SessionContext, number: string):
     const c = con.get(g.contract_id);
     return { id: g.id, contract: c?.number ?? "—", client: projectLabel((c && cname.get(c.client_id)) ?? "—", c?.title), scope: g.scope, stages: g.schedule === "stages" };
   });
-  const w0 = (work ?? []).map((x) => ({ ...x, amount: n(x.amount), vat: n(x.vat ?? 0), quantity_m2: x.quantity_m2 == null ? null : n(x.quantity_m2), percent: x.percent == null ? null : n(x.percent) }));
+  // the statement is sent to him: VAT as he may see it (portalVatShown — none the owner hasn't settled)
+  const inReview = new Set((ags ?? []).filter((g) => g.vat_review).map((g) => g.id));
+  const w0 = (work ?? []).map((x) => ({ ...x, amount: n(x.amount), vat: portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "work", vat: n(x.vat ?? 0) }).vat, quantity_m2: x.quantity_m2 == null ? null : n(x.quantity_m2), percent: x.percent == null ? null : n(x.percent) }));
   // a work line of a stages agreement names the payment that fell due (Sara, Dec 2026)
   const dueRows = dues.map((d) => ({ ...d, amount: n(d.amount) }));
   const dueOf = new Map<(typeof w0)[number], (typeof dueRows)[number] | null>();
@@ -251,7 +256,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   }
   const w = w0.map((x) => ({ ...x, due: dueOf.get(x) ?? null }));
   // his VAT as stored (piece 2d): estimated while his tax invoice isn't in
-  const p = (pays ?? []).map(({ invoice_number, ...x }) => ({ ...x, amount: n(x.amount), vat: n(x.vat ?? 0), estimated: n(x.vat ?? 0) > 0 && !invoice_number }));
+  const p = (pays ?? []).map(({ invoice_number, ...x }) => ({ ...x, amount: n(x.amount), ...portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "payment", vat: n(x.vat ?? 0), invoice_number: invoice_number ?? null }) }));
   return {
     sub: { number: s.number, name: s.name, phone: s.phone, iban: s.iban, vat_number: s.vat_number },
     statement: subStatement(refs, w, p, voided),
@@ -264,8 +269,9 @@ export async function loadSubStatement(session: SessionContext, number: string):
       ),
       earned: Math.round(w.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
       paid: Math.round(p.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
+      vat: portalVatWords({ basis: g.basis, schedule: g.schedule, price_includes_vat: !!g.price_includes_vat, vat_review: !!g.vat_review }, { vat_number: s.vat_number, vat_since: s.vat_since ?? null }, today).value,
     })),
-    today: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }),
+    today,
   };
 }
 

@@ -17,6 +17,7 @@ export default async function SubStatementPage({ params }: { params: Promise<{ n
     contract: g.contract, client: g.client, scope: g.scope,
     // the same value as his page and the staff statement (piece 2d): with his VAT
     agreed: g.agreed,
+    vat: g.words.value,
     earned: Math.round(g.work.reduce((a, w) => a + w.amount, 0) * 100) / 100,
     paid: Math.round(g.payments.reduce((a, p) => a + p.amount, 0) * 100) / 100,
   }));

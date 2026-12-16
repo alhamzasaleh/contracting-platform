@@ -3410,7 +3410,8 @@
     "vatCol": "منها الضريبة",
     "ofVat": "منها ضريبة {vat}",
     "ofEstimated": "منها تقديرية {vat}",
-    "estimatedNote": "* ضريبة تقديرية حتى تصل الفاتورة الضريبية من المقاول"
+    "estimatedNote": "* ضريبة تقديرية حتى تصل الفاتورة الضريبية من المقاول",
+    "vatIncluded": "شامل الضريبة"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4687,7 +4688,9 @@
     "copyDetails": "نسخ البيانات",
     "copied": "انسخت",
     "waitingTitle": "دفعات ننتظر فاتورتك عليها",
-    "waitingVat": "{amount} · منها ضريبة {vat}"
+    "waitingVat": "{amount} · منها ضريبة {vat}",
+    "taxablePart": "الخاضع للضريبة {amount}",
+    "waitingVatPart": "{amount} · الخاضع للضريبة {taxable} · منها ضريبة {vat}"
   },
   "addendumDoc": {
     "cr": "س.ت {n}",

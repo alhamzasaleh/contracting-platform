@@ -186,7 +186,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
 };
 
 /** his page when his agreement is paid by the order's stages (an items order) */
-const CAMERAS = { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", vat_number: "310123456700003", vat_since: "2026-10-01", vat_since_estimated: false };
+const CAMERAS = { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", vat_number: "310123456700003", vat_since: "2026-01-01", vat_since_estimated: false };
 export const SAMPLE_SUB_PAGE_STAGES: SubPortalData = {
   ...SAMPLE_SUB_PAGE,
   subcontractor: CAMERAS,
@@ -197,15 +197,16 @@ export const SAMPLE_SUB_PAGE_STAGES: SubPortalData = {
     payments: [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", proof: true, vat: 361.96, taxable: 2775, invoice_number: "F-4471", invoice_date: "2026-12-12", estimated: false }],
     dues: STAGE_DUES,
   }, CAMERAS)],
+  // the statement from the agreement's own lines (with their VAT), as his page builds it
   statement: subStatement(
     [{ id: "g3", contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية", stages: true }],
-    [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: null, agreement_id: "g3", due: { seq: 1, event: "signing", stage: null } }],
-    [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", agreement_id: "g3" }],
+    [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, vat: 361.96, note: null, agreement_id: "g3", due: { seq: 1, event: "signing", stage: null } }],
+    [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", vat: 361.96, estimated: false, agreement_id: "g3" }],
   ),
 };
 
 /** a VAT-registered subcontractor's page (piece 2d, Abdulaziz's example A): 400 m² × 15 before VAT */
-const PLASTER = { number: "SC-2026-007", name: "مؤسسة الجبس الحديث", vat_number: "300000000000003", vat_since: "2026-10-01", vat_since_estimated: false };
+const PLASTER = { number: "SC-2026-010", name: "مؤسسة الجبس الحديث", vat_number: "300000000000003", vat_since: "2026-10-01", vat_since_estimated: false };
 const vatWork = [
   { work_date: "2026-11-26", quantity_m2: 150, percent: null, amount: 2587.5, net: 2250, vat: 337.5, note: null },
   { work_date: "2026-12-01", quantity_m2: 100, percent: null, amount: 1725, net: 1500, vat: 225, note: null },
@@ -254,7 +255,7 @@ export const SAMPLE_SUB_STATEMENT_VAT: SubStatementDoc = {
   sub: { number: PLASTER.number, name: PLASTER.name, phone: "966552223333", iban: null, vat_number: PLASTER.vat_number },
   statement: SAMPLE_SUB_PAGE_VAT.statement,
   agreements: SAMPLE_SUB_PAGE_VAT.agreements.map((g) => ({
-    contract: g.contract, client: g.client, scope: g.scope, agreed: g.agreed,
+    contract: g.contract, client: g.client, scope: g.scope, agreed: g.agreed, vat: g.words.value,
     earned: g.work.reduce((a, w) => a + w.amount, 0), paid: g.payments.reduce((a, p) => a + p.amount, 0),
   })),
   today: "2026-12-16",

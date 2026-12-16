@@ -196,7 +196,10 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                   <td className={`${cell} font-sans`}>
                     <bdi dir="ltr">{a.contract}</bdi> · {a.client} · {a.scope}
                   </td>
-                  <td className={`${cell} text-end`}>{fmt.money(a.agreed)}</td>
+                  <td className={`${cell} text-end`}>
+                    {fmt.money(a.agreed)}
+                    {a.vat && <span className="block font-sans text-[11px] text-doc-muted">{t(a.vat === "due" ? "vatIncludedDue" : "vatIncluded")}</span>}
+                  </td>
                   <td className={`${cell} text-end`}>{fmt.money(a.earned)}</td>
                   <td className={`${cell} text-end`}>{fmt.money(a.paid)}</td>
                 </tr>

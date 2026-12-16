@@ -7,7 +7,7 @@ import { TOKEN_RE } from "@/lib/portal-token";
 import { subStatement, SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
 import type { SubVoucherDoc } from "@/lib/data/subcontractors";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { portalAgreementValue, portalVatWords } from "@/lib/subcontractors/portal";
+import { portalAgreementValue, portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
 import { dueOfWork } from "@/lib/items/subcontractor";
 import type { SubDue } from "@/components/subcontractors/sub-dues";
 import type { DocOrg } from "@/components/subcontractors/documents";
@@ -74,8 +74,10 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     const shaped = {
       ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       price_includes_vat: g.price_includes_vat === true, vat_review: g.vat_review === true,
-      work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-      payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, vat: n(p.vat), taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null, estimated: p.estimated === true })),
+      // VAT as he may see it (portalVatShown): none the owner hasn't settled on a lump sum still in question
+      work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: portalVatShown({ vat_review: g.vat_review === true }, { kind: "work", vat: n(w.vat) }).vat, quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
+      payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null,
+        ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
     };

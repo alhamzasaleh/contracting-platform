@@ -1,14 +1,16 @@
 import { BrandStyle } from "@/components/brand-style";
 import { PrintButton } from "@/components/quotes/print-button";
 import { SubStatementDocument } from "@/components/subcontractors/documents";
-import { requirePermission } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
+import { can, requirePermission } from "@/lib/auth/session";
 import { loadSubStatement } from "@/lib/data/subcontractors";
 import { orgLogoUrl } from "@/lib/org";
 
-/** A subcontractor's statement of account (purchases.view, like the subcontractors page). */
+/** A subcontractor's statement of account (purchases.view + costs.view, like his page — his agreements need both). */
 export default async function PrintSubStatementPage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = await params;
   const session = await requirePermission("purchases.view");
+  if (!can(session, "costs.view")) redirect("/projects");
   const o = session.organization;
   const n = decodeURIComponent(number);
   const [doc, logoUrl] = await Promise.all([loadSubStatement(session, n), orgLogoUrl(o)]);

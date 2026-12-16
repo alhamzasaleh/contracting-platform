@@ -74,10 +74,10 @@ describe("each line's VAT on his page (piece 2d-2)", () => {
     expect(portalWorkVat({ work_date: "2026-12-11", vat: 0 }, { vat_number: reg.vat_number, vat_since: "2026-12-11" }, today)).toBeNull();
   });
   it("a voucher with his invoice: its VAT, number and date (criteria 3, 12)", () => {
-    expect(portalVoucherVat({ vat: 391.3, invoice_number: "INV-7781", invoice_date: "2026-12-02", estimated: false })).toEqual({ kind: "invoice", vat: 391.3, number: "INV-7781", date: "2026-12-02" });
+    expect(portalVoucherVat({ vat: 391.3, invoice_number: "INV-7781", invoice_date: "2026-12-02", estimated: false })).toEqual({ kind: "invoice", vat: 391.3, number: "INV-7781", date: "2026-12-02", taxable: null });
   });
   it("VAT on it, his invoice not in yet: «(تقديرية) · بانتظار فاتورتك» (criteria 3, 7)", () => {
-    expect(portalVoucherVat({ vat: 508.7, invoice_number: null, invoice_date: null, estimated: true })).toEqual({ kind: "estimated", vat: 508.7 });
+    expect(portalVoucherVat({ vat: 508.7, invoice_number: null, invoice_date: null, estimated: true })).toEqual({ kind: "estimated", vat: 508.7, taxable: null });
   });
   it("no VAT on it: nothing, even with an invoice number (criterion 18)", () => {
     expect(portalVoucherVat({ vat: 0, invoice_number: null, invoice_date: null, estimated: false })).toBeNull();
@@ -133,5 +133,29 @@ describe("the details his invoice needs and the vouchers awaiting it (piece 2d-4
     expect(portalRegistered(reg, today)).toBe(true);
     expect(portalRegistered(none, today)).toBe(false);
     expect(portalRegistered({ vat_number: reg.vat_number, vat_since: "2026-12-17" }, today)).toBe(false);
+  });
+});
+
+import { portalVatShown } from "@/lib/subcontractors/portal";
+
+describe("a lump sum whose question is open shows no VAT the owner hasn't settled (bug-hunter, 2d)", () => {
+  const g = { vat_review: true };
+  it("its work lines and its vouchers without his invoice carry no VAT on his page; an invoiced voucher keeps his invoice's", () => {
+    expect(portalVatShown(g, { kind: "work", vat: 586.96 })).toEqual({ vat: 0, estimated: false });
+    expect(portalVatShown(g, { kind: "payment", vat: 586.96, invoice_number: null })).toEqual({ vat: 0, estimated: false });
+    expect(portalVatShown(g, { kind: "payment", vat: 586.96, invoice_number: "F-1" })).toEqual({ vat: 586.96, estimated: false });
+  });
+  it("answered: as stored", () => {
+    expect(portalVatShown({ vat_review: false }, { kind: "work", vat: 675 })).toEqual({ vat: 675, estimated: false });
+    expect(portalVatShown({ vat_review: false }, { kind: "payment", vat: 300, invoice_number: null })).toEqual({ vat: 300, estimated: true });
+  });
+});
+
+describe("a voucher only part of which carries VAT (integration review, 2d)", () => {
+  it("says the taxable part, so he never invoices the whole amount", () => {
+    expect(portalVoucherVat({ vat: 130.43, invoice_number: null, invoice_date: null, estimated: true, amount: 3000, taxable: 1000 }))
+      .toEqual({ kind: "estimated", vat: 130.43, taxable: 1000 });
+    expect(portalVoucherVat({ vat: 391.3, invoice_number: "INV-7781", invoice_date: "2026-12-02", estimated: false, amount: 3000, taxable: 3000 }))
+      .toEqual({ kind: "invoice", vat: 391.3, number: "INV-7781", date: "2026-12-02", taxable: null });
   });
 });

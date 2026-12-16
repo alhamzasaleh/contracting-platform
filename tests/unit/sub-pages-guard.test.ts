@@ -29,10 +29,17 @@ vi.mock("@/lib/data/subcontractors", () => ({
     loaded();
     return { subs: [], agreements: [], projects: [], canManage: false, canPay: false };
   },
+  loadSubStatement: async () => {
+    loaded();
+    throw new Error("notFound");
+  },
 }));
+vi.mock("@/lib/org", () => ({ orgLogoUrl: async () => null }));
 vi.mock("@/app/(app)/purchases/actions", () => Object.fromEntries(["saveSubcontractor", "addSubPayment", "addSubPaymentProof", "cancelSubPayment", "addSubWork", "deleteSubWork", "issueSubLink", "revokeSubLinks", "saveAgreement", "setAgreementStatus"].map((k) => [k, async () => undefined])));
 
 const list = async () => (await import("@/app/(app)/projects/subcontractors/page")).default();
+// his statement (integration review, 2d): its agreements need costs.view too — never an empty statement
+const statement = async () => (await import("@/app/print/subcontractors/[number]/statement/page")).default({ params: Promise.resolve({ number: "SC-2026-001" }) });
 const one = async () => (await import("@/app/(app)/projects/subcontractors/[number]/page")).default({ params: Promise.resolve({ number: "SC-2026-001" }) });
 
 beforeEach(() => {
@@ -40,7 +47,7 @@ beforeEach(() => {
 });
 
 describe("who opens the subcontractors pages", () => {
-  for (const [name, open] of [["the list", list], ["his page", one]] as const) {
+  for (const [name, open] of [["the list", list], ["his page", one], ["his statement", statement]] as const) {
     it(`${name}: purchases.view without costs.view goes to /projects, nothing read`, async () => {
       perms = ["purchases.view", "projects.view"];
       await expect(open()).rejects.toThrow("redirect:/projects");

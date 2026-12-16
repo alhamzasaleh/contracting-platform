@@ -52,21 +52,37 @@ export function portalWorkVat(w: { work_date: string; vat: number }, sub: Portal
  * A voucher's VAT on his page, as the database fixed it: with his tax invoice — its number and date;
  * VAT on it and his invoice not in yet — «(تقديرية) · بانتظار فاتورتك الضريبية»; no VAT — nothing.
  */
-export function portalVoucherVat(p: { vat: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean }):
-  | { kind: "invoice"; vat: number; number: string; date: string | null }
-  | { kind: "estimated"; vat: number }
+export function portalVoucherVat(p: { vat: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; amount?: number; taxable?: number }):
+  | { kind: "invoice"; vat: number; number: string; date: string | null; taxable: number | null }
+  | { kind: "estimated"; vat: number; taxable: number | null }
   | null {
   if (!(p.vat > 0)) return null;
-  if (p.invoice_number) return { kind: "invoice", vat: p.vat, number: p.invoice_number, date: p.invoice_date };
-  return { kind: "estimated", vat: p.vat };
+  // only part of it carries VAT (work before his registration): say which part, so he never invoices the whole
+  const taxable = p.taxable != null && p.amount != null && p.taxable < p.amount ? p.taxable : null;
+  if (p.invoice_number) return { kind: "invoice", vat: p.vat, number: p.invoice_number, date: p.invoice_date, taxable };
+  return { kind: "estimated", vat: p.vat, taxable };
 }
 
 /** Registered for VAT today: his page offers the details his tax invoice to us must carry (piece 2d-4). */
 export const portalRegistered = (sub: PortalSub, today: string) => registeredOn(sub, today);
 
 /** His vouchers carrying VAT whose tax invoice we are still waiting for, oldest first (piece 2d-4). */
-export function awaitedInvoices<P extends { number: string; paid_on: string; amount: number; vat: number; estimated: boolean }>(agreements: { contract: string; payments: P[] }[]) {
+export function awaitedInvoices<P extends { number: string; paid_on: string; amount: number; vat: number; estimated: boolean; taxable?: number }>(agreements: { contract: string; payments: P[] }[]) {
   return agreements
     .flatMap((g) => g.payments.filter((p) => p.estimated && p.vat > 0).map((p) => ({ ...p, contract: g.contract })))
     .sort((a, b) => (a.paid_on === b.paid_on ? a.number.localeCompare(b.number) : a.paid_on < b.paid_on ? -1 : 1));
+}
+
+/**
+ * The VAT a line shows him: while the owner hasn't said whether a lump sum's price includes VAT (`vat_review`),
+ * its work lines and its vouchers without his invoice show none — their stored VAT assumes an answer not given
+ * yet (bug-hunter, 2d); a voucher with his own invoice keeps his invoice's VAT. Otherwise as stored.
+ */
+export function portalVatShown(
+  g: { vat_review: boolean },
+  line: { kind: "work"; vat: number } | { kind: "payment"; vat: number; invoice_number: string | null },
+): { vat: number; estimated: boolean } {
+  const invoiced = line.kind === "payment" && !!line.invoice_number;
+  if (g.vat_review && !invoiced) return { vat: 0, estimated: false };
+  return { vat: line.vat, estimated: line.kind === "payment" && !invoiced && line.vat > 0 };
 }

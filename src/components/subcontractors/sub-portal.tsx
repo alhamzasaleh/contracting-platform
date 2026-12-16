@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { lastValidDay } from "@/lib/contracts";
 import { awaitedInvoices, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
 import type { SubPortalData } from "@/lib/sub-portal";
-import { cn } from "@/lib/utils";
+import { cn, ltr } from "@/lib/utils";
 
 /** The subcontractor's own page: his projects, the work recorded for him, his payments and his balance. */
 export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; logoUrl: string | null; token: string }) {
@@ -35,8 +35,9 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
     if (!v) return null;
     return (
       <span className="block text-muted-foreground" data-testid="voucher-vat">
+        {v.taxable != null && <>{t("taxablePart", { amount: fmt.money(v.taxable) })} · </>}
         {v.kind === "invoice"
-          ? t(v.date ? "payInvoiceDated" : "payInvoice", { vat: fmt.money(v.vat), number: v.number, date: v.date ? fmt.date(v.date) : "" })
+          ? t(v.date ? "payInvoiceDated" : "payInvoice", { vat: fmt.money(v.vat), number: ltr(v.number), date: v.date ? fmt.date(v.date) : "" })
           : t("payEstimated", { vat: fmt.money(v.vat) })}
       </span>
     );
@@ -73,6 +74,8 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
               const agreed = g.agreed;
               const earned = g.work.reduce((a, w) => a + w.amount, 0);
               const paid = g.payments.reduce((a, p) => a + p.amount, 0);
+              // rounded before comparing: float sums never turn a settled account into «paid ahead 0.00»
+              const bal = Math.round((earned - paid) * 100) / 100;
               const place = [g.district, g.city].filter(Boolean).join(" · ");
               // paid by stages: a line names the payment that fell due, never «إنجاز 50%» (Sara, Dec 2026)
               const dueSeq = g.dues?.length ? dueOfWork(g.dues, g.work) : [];
@@ -96,7 +99,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                     <Stat label={ts("agreed")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "due" ? "valueVatDue" : "valueVatInc") : undefined} testId="sub-agreed" />
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
                     <Stat label={ts("paidOwn")} value={fmt.money(paid)} />
-                    <Stat label={earned - paid < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(earned - paid))} strong />
+                    <Stat label={bal < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
                   </div>
                   {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} own />}
                   {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0) && (
@@ -227,7 +230,9 @@ function InvoiceDetails({ data }: { data: SubPortalData }) {
                 <span>
                   <DocNo>{p.number}</DocNo> · {fmt.date(p.paid_on)} · <DocNo>{p.contract}</DocNo>
                 </span>
-                <span className="tabular-nums text-muted-foreground">{t("waitingVat", { amount: fmt.money(p.amount), vat: fmt.money(p.vat) })}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {p.taxable < p.amount ? t("waitingVatPart", { amount: fmt.money(p.amount), taxable: fmt.money(p.taxable), vat: fmt.money(p.vat) }) : t("waitingVat", { amount: fmt.money(p.amount), vat: fmt.money(p.vat) })}
+                </span>
               </li>
             ))}
           </ul>

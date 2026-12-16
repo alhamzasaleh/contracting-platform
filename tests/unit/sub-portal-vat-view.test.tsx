@@ -115,3 +115,60 @@ describe("the details his invoice needs (piece 2d-4)", () => {
     expect(render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="abcdefghijklmnop" />)).not.toContain("sub-invoice-details");
   });
 });
+
+describe("review fixes (bug-hunter, 2d)", () => {
+  it("a balance of zero by float sums reads «رصيدك المستحق 0.00», never «دفعات مقدمة»", () => {
+    const g = SAMPLE_SUB_PAGE.agreements[0];
+    const data = {
+      ...SAMPLE_SUB_PAGE,
+      agreements: [{ ...g, voids: [], work: [{ ...g.work[0], amount: 1725.3, net: 1725.3 }], payments: [
+        { ...g.payments[0], amount: 1000.1 }, { ...g.payments[0], number: "SP-2026-099", amount: 725.2 },
+      ] }],
+    };
+    const html = text(render(<SubPortalView data={data} logoUrl={null} token="abcdefghijklmnop" />));
+    expect(html).not.toContain("دفعات مقدمة");
+  });
+});
+
+describe("integration review fixes (2d)", () => {
+  it("B: the voucher awaiting his invoice names its taxable part (1,000 of 3,000)", async () => {
+    const { SAMPLE_SUB_PAGE_BEFORE_REG } = await import("@/app/dev/preview/sample-subs");
+    const html = text(render(<SubPortalView data={SAMPLE_SUB_PAGE_BEFORE_REG} logoUrl={null} token="abcdefghijklmnop" />));
+    expect(html.match(/الخاضع للضريبة 1,000\.00/g)?.length).toBe(2); // its line and the waiting list
+  });
+  it("his invoice number is isolated left-to-right in the Arabic sentence", () => {
+    const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_STAGES} logoUrl={null} token="abcdefghijklmnop" />);
+    expect(html).toMatch(/⁦F-4471⁩/);
+  });
+  it("stages preview: the totals carry the VAT its lines carry", () => {
+    const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_STAGES} logoUrl={null} token="abcdefghijklmnop" />);
+    expect(text(html.match(/data-testid="sub-total-earned"[\s\S]*?<\/div>/)?.[0] ?? "")).toMatch(/منها ضريبة 361\.96/);
+  });
+  it("the statement's projects table says the value includes the VAT due", async () => {
+    const { SAMPLE_SUB_STATEMENT_VAT } = await import("@/app/dev/preview/sample-subs");
+    const { SubStatementDocument } = await import("@/components/subcontractors/documents");
+    const org = { name: "x", legal_name: null, cr_number: null, city: null, logoUrl: null };
+    expect(text(render(<SubStatementDocument org={org} data={SAMPLE_SUB_STATEMENT_VAT} />))).toContain("شامل الضريبة المستحقة");
+  });
+});
+
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import en from "../../messages/en.json";
+import { FormatterProvider } from "@/components/formatter-provider";
+
+describe("his page in English (integration review, 2d)", () => {
+  it("A: the value, each line's VAT, the totals and the invoice details read in English", () => {
+    const html = text(renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Riyadh">
+        <FormatterProvider locale="en" numerals="latn"><SubPortalView data={SAMPLE_SUB_PAGE_VAT} logoUrl={null} token="abcdefghijklmnop" /></FormatterProvider>
+      </NextIntlClientProvider>,
+    ));
+    expect(html).toContain("Including the VAT due");
+    expect(html).toContain("per m² before VAT");
+    expect(html).toMatch(/Of which VAT .*337\.50/);
+    expect(html).toContain("(estimated) · awaiting your tax invoice");
+    expect(html).toContain("Your tax invoice to us");
+    expect(html).not.toMatch(/منها|ضريبة|بانتظار/);
+  });
+});
