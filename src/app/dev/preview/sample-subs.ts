@@ -1,6 +1,7 @@
 import type { PettyCashData, SubcontractorsData } from "@/lib/data/subcontractors";
+import { portalAgreementValue, portalVatWords } from "@/lib/subcontractors/portal";
 
-/** the cameras subcontractor's schedule (Abdulaziz's figures: 6,382.50 = 5,550 + 15 % VAT) */
+/** the cameras subcontractor's schedule: 5,550 including his VAT, paid 50 / 40 / 10 % on the order's stages */
 const STAGE_DUES = [
   { seq: 1, percent: 50, amount: 2775, event: "signing" as const, stage: null, due_at: "2026-12-11T09:00:00Z" },
   { seq: 2, percent: 40, amount: 2220, event: "stage" as const, stage: "توريد الأجهزة", due_at: null },
@@ -110,7 +111,7 @@ export const SAMPLE_PETTY: PettyCashData = {
 
 // --- the subcontractor's account (statement, voucher, his own page) ---------------------
 import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
-import type { SubPortalData } from "@/lib/sub-portal";
+import type { SubPortalAgreement, SubPortalData } from "@/lib/sub-portal";
 import { subStatement } from "@/lib/subcontractors/statement";
 
 const subAgreements = [{ id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", scope: "تركيب أسقف الدور الأرضي" }];
@@ -160,34 +161,70 @@ export const SAMPLE_SUB_VOUCHER_HEAVY: SubVoucherDoc = {
   agreement: { contract: "C-2026-014", client: "أبو سلطان القحطاني · فيلا الملقا", scope: "أسقف جبس وإضاءة مخفية للدورين" },
 };
 
+/** his page's agreement with its value and words worked out by the page's own rules (piece 2d) */
+const PAGE_TODAY = "2026-12-16";
+const onPage = <G extends Omit<SubPortalAgreement, "agreed" | "words">>(g: G, sub: SubPortalData["subcontractor"], rate = 15): G & Pick<SubPortalAgreement, "agreed" | "words"> =>
+  ({ ...g, agreed: portalAgreementValue(g, sub, rate, PAGE_TODAY), words: portalVatWords(g, sub, PAGE_TODAY) });
+const UNREGISTERED = { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", vat_number: null, vat_since: null, vat_since_estimated: false };
+const BUYER = { name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت", vat_number: "311111111111113", cr_number: "7012345678", address: "حي النرجس، طريق الملك فهد", city: "الرياض" };
+
 export const SAMPLE_SUB_PAGE: SubPortalData = {
   org: { name: "مؤسسة لاست كوت", legal_name: null, phone: "966500000000", brand: { primary: "#B5653E" } },
-  subcontractor: { number: "SC-2026-001", name: "مؤسسة الإتقان للجبس" },
+  subcontractor: UNREGISTERED,
+  vat_rate: 15,
+  buyer: BUYER,
   expires_at: "2027-11-20T10:00:00Z",
-  agreements: [{
+  agreements: [onPage({
     id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
-    schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z",
-    work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, note: null })),
-    payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof })),
+    schedule: "weekly", status: "active", created_at: "2026-11-20T10:00:00Z", price_includes_vat: false, vat_review: false,
+    work: subWork.map(({ work_date, quantity_m2, percent, amount }) => ({ work_date, quantity_m2, percent, amount, net: amount, vat: 0, note: null })),
+    payments: subPays.map(({ number, paid_on, amount, method, proof }) => ({ number, paid_on, amount, method, proof: !!proof, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false })),
     voids: (SAMPLE_SUBS.agreements[0].voids ?? []).map(({ number, paid_on, amount, cancelled_at }) => ({ number, paid_on, amount, cancelled_at })),
-  }],
+  }, UNREGISTERED)],
   statement: subStatement(subAgreements, subWork.map((w) => ({ ...w, note: null })), subPays, subVoids),
 };
 
 /** his page when his agreement is paid by the order's stages (an items order) */
+const CAMERAS = { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", vat_number: "310123456700003", vat_since: "2026-10-01", vat_since_estimated: false };
 export const SAMPLE_SUB_PAGE_STAGES: SubPortalData = {
   ...SAMPLE_SUB_PAGE,
-  subcontractor: { number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية" },
-  agreements: [{
+  subcontractor: CAMERAS,
+  agreements: [onPage({
     id: "g3", contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", city: "الرياض", district: "النرجس", scope: "كاميرات وأنظمة أمنية", basis: "lump", rate: 5550, quantity_m2: null,
-    schedule: "stages", status: "active", created_at: "2026-12-11T09:00:00Z",
-    work: [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: null }],
-    payments: [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", proof: true }],
+    schedule: "stages", status: "active", created_at: "2026-12-11T09:00:00Z", price_includes_vat: true, vat_review: false,
+    work: [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: null }],
+    payments: [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", proof: true, vat: 361.96, taxable: 2775, invoice_number: "F-4471", invoice_date: "2026-12-12", estimated: false }],
     dues: STAGE_DUES,
-  }],
+  }, CAMERAS)],
   statement: subStatement(
     [{ id: "g3", contract: "C-2026-012", client: "أبو محمد العتيبي · كاميرات فيلا النرجس", scope: "كاميرات وأنظمة أمنية", stages: true }],
     [{ work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, note: null, agreement_id: "g3", due: { seq: 1, event: "signing", stage: null } }],
     [{ number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", agreement_id: "g3" }],
+  ),
+};
+
+/** a VAT-registered subcontractor's page (piece 2d, Abdulaziz's example A): 400 m² × 15 before VAT */
+const PLASTER = { number: "SC-2026-007", name: "مؤسسة الجبس الحديث", vat_number: "300000000000003", vat_since: "2026-10-01", vat_since_estimated: false };
+const vatWork = [
+  { work_date: "2026-11-26", quantity_m2: 150, percent: null, amount: 2587.5, net: 2250, vat: 337.5, note: null },
+  { work_date: "2026-12-01", quantity_m2: 100, percent: null, amount: 1725, net: 1500, vat: 225, note: null },
+  { work_date: "2026-12-06", quantity_m2: 150, percent: null, amount: 2587.5, net: 2250, vat: 337.5, note: null },
+];
+const vatPays = [
+  { number: "SP-2026-010", paid_on: "2026-12-02", amount: 3000, method: "transfer", proof: false, vat: 391.3, taxable: 3000, invoice_number: "INV-7781", invoice_date: "2026-12-02", estimated: false },
+  { number: "SP-2026-011", paid_on: "2026-12-11", amount: 3900, method: "transfer", proof: false, vat: 508.7, taxable: 3900, invoice_number: null, invoice_date: null, estimated: true },
+];
+export const SAMPLE_SUB_PAGE_VAT: SubPortalData = {
+  ...SAMPLE_SUB_PAGE,
+  subcontractor: PLASTER,
+  agreements: [onPage({
+    id: "g7", contract: "C-2026-003", client: "شركة البناء المتقن · مجلس السهلي", city: "الرياض", district: "النرجس", scope: "أسقف جبس للمجلس", basis: "per_m2", rate: 15, quantity_m2: 400,
+    schedule: "weekly", status: "active", created_at: "2026-11-24T09:00:00Z", price_includes_vat: false, vat_review: false,
+    work: vatWork, payments: vatPays,
+  }, PLASTER)],
+  statement: subStatement(
+    [{ id: "g7", contract: "C-2026-003", client: "شركة البناء المتقن · مجلس السهلي", scope: "أسقف جبس للمجلس" }],
+    vatWork.map((w) => ({ ...w, agreement_id: "g7" })),
+    vatPays.map((p) => ({ ...p, agreement_id: "g7" })),
   ),
 };

@@ -7,6 +7,7 @@ import { TOKEN_RE } from "@/lib/portal-token";
 import { subStatement, SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
 import type { SubVoucherDoc } from "@/lib/data/subcontractors";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { portalAgreementValue, portalVatWords } from "@/lib/subcontractors/portal";
 import { dueOfWork } from "@/lib/items/subcontractor";
 import type { SubDue } from "@/components/subcontractors/sub-dues";
 import type { DocOrg } from "@/components/subcontractors/documents";
@@ -19,17 +20,25 @@ import type { DocOrg } from "@/components/subcontractors/documents";
 export type SubPortalAgreement = {
   id: string; contract: string; client: string; title?: string | null; city: string | null; district: string | null; scope: string; basis: "lump" | "per_m2"; rate: number;
   quantity_m2: number | null; schedule: "weekly" | "progress" | "stages"; status: "active" | "closed"; created_at: string;
+  /** his price includes his VAT; vat_review = the owner hasn't said yet for this lump sum (piece 2d) */
+  price_includes_vat: boolean; vat_review: boolean;
+  /** the value as the staff card shows it (recorded + what is left at today's VAT) and the words beside it */
+  agreed: number; words: ReturnType<typeof portalVatWords>;
   /** his schedule tied to the order's stages (stages agreements) */
   dues?: SubDue[];
-  work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; note?: string | null }[];
+  work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
-  payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean }[];
+  /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */
+  payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean }[];
   /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
   voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
 };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
-  subcontractor: { number: string; name: string };
+  subcontractor: { number: string; name: string; vat_number: string | null; vat_since: string | null; vat_since_estimated: boolean };
+  /** the company's VAT rate and the details his tax invoice to us must carry */
+  vat_rate: number;
+  buyer: { name: string; legal_name: string | null; vat_number: string | null; cr_number: string | null; address: string | null; city: string | null };
   expires_at: string;
   agreements: SubPortalAgreement[];
   statement: ReturnType<typeof subStatement>;
@@ -54,15 +63,22 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   }
   if (voidsRes.error) console.error("[sub-portal] voids failed", { code: voidsRes.error.code });
   const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string })[];
-  const raw = data as unknown as (Omit<SubPortalData, "statement" | "org"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null } }) | null;
+  const raw = data as unknown as (Omit<SubPortalData, "statement" | "org" | "agreements"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null }; agreements: Omit<SubPortalAgreement, "agreed" | "words">[] }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
-  const agreements = (raw.agreements ?? []).map((g) => ({
-    ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
-    work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-    payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true })),
-    voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
-    dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
-  }));
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const vatRate = raw.vat_rate == null ? 15 : n(raw.vat_rate);
+  const sub = { ...raw.subcontractor, vat_number: raw.subcontractor.vat_number ?? null, vat_since: raw.subcontractor.vat_since ?? null, vat_since_estimated: raw.subcontractor.vat_since_estimated === true };
+  const agreements = (raw.agreements ?? []).map((g) => {
+    const shaped = {
+      ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
+      price_includes_vat: g.price_includes_vat === true, vat_review: g.vat_review === true,
+      work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
+      payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, vat: n(p.vat), taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null, estimated: p.estimated === true })),
+      voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
+      dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
+    };
+    return { ...shaped, agreed: portalAgreementValue(shaped, sub, vatRate, today), words: portalVatWords(shaped, sub, today) };
+  });
   const statement = subStatement(
     agreements.map((g) => ({ id: g.id, contract: g.contract, client: g.client, scope: g.scope, stages: g.schedule === "stages" })),
     agreements.flatMap((g) => {
@@ -75,7 +91,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
     limited: false,
-    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: raw.subcontractor, expires_at: raw.expires_at, agreements, statement },
+    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, agreements, statement },
   };
 }
 

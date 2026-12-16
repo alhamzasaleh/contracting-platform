@@ -4662,7 +4662,11 @@
     "projects": "Projects",
     "statementPdf": "Download the statement (PDF)",
     "empty": "No projects recorded for you yet.",
-    "validUntil": "The link is valid until {date}"
+    "validUntil": "The link is valid until {date}",
+    "lumpEx": "Lump sum before VAT",
+    "lumpInc": "Lump sum including VAT",
+    "valueVatDue": "Including the VAT due",
+    "valueVatInc": "Including VAT"
   },
   "addendumDoc": {
     "cr": "CR {n}",

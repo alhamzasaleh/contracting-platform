@@ -45,7 +45,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
         ) : (
           <ul className="grid gap-3">
             {data.agreements.map((g) => {
-              const agreed = g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0);
+              const agreed = g.agreed;
               const earned = g.work.reduce((a, w) => a + w.amount, 0);
               const paid = g.payments.reduce((a, p) => a + p.amount, 0);
               const place = [g.district, g.city].filter(Boolean).join(" · ");
@@ -61,10 +61,14 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
                   </div>
                   <p className="text-[13px] text-muted-foreground">
                     {g.scope}
-                    {place && ` · ${place}`} · {g.basis === "per_m2" ? ts("perM2", { rate: fmt.money(g.rate) }) : ts("lump")}
+                    {place && ` · ${place}`} · {g.basis === "per_m2"
+                      ? ts(g.words.rate === "ex" ? "perM2Ex" : g.words.rate === "inc" ? "perM2In" : "perM2", { rate: fmt.money(g.rate) })
+                      : g.words.rate
+                        ? t(g.words.rate === "ex" ? "lumpEx" : "lumpInc")
+                        : ts("lump")}
                   </p>
                   <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
-                    <Stat label={ts("agreed")} value={fmt.money(agreed)} />
+                    <Stat label={ts("agreed")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "due" ? "valueVatDue" : "valueVatInc") : undefined} testId="sub-agreed" />
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
                     <Stat label={ts("paidOwn")} value={fmt.money(paid)} />
                     <Stat label={earned - paid < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(earned - paid))} strong />
@@ -123,12 +127,13 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
   );
 }
 
-function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Stat({ label, value, strong, note, testId }: { label: string; value: string; strong?: boolean; note?: string; testId?: string }) {
   return (
     // the amount stays on one line and shrinks with its box (a large phone font, owner Dec 2026)
-    <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5">
+    <div className="@container grid min-w-0 grid-rows-[1fr_auto] gap-0.5" data-testid={testId}>
       <span className="text-[12px] text-muted-foreground">{label}</span>
       <span className={cn("font-latin whitespace-nowrap tabular-nums", strong ? "text-[max(1rem,min(16px,12cqi))] font-extrabold" : "text-[max(1rem,min(15px,11cqi))] font-bold")}>{value}</span>
+      {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
     </div>
   );
 }

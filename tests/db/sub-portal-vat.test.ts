@@ -1,0 +1,115 @@
+import { createHash, randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, asAdmin, asServer, closePool, createUser, resetDatabase } from "./db";
+
+/**
+ * His VAT on his own page (piece 2d, Abdulaziz's sheet, Dec 2026): `subcontractor_portal_view` carries what he
+ * needs to see his account with VAT — and nothing more (criterion 19: the keys are an allow-list). Never his
+ * invoice's review state, our recount, Qoyod, closed quarters, staff notes, client prices or our costs.
+ */
+let owner: string, fin: string, org: string, contract: string, sub: string, subNumber: string, g: string, t: string;
+const VAT = "300000000000003";
+const token = () => randomBytes(12).toString("base64url");
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+
+beforeAll(async () => {
+  await resetDatabase();
+  owner = await createUser("966500007701");
+  fin = await createUser("966500007702");
+  org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('Org portal VAT') as id")).rows[0].id);
+  await as({ userId: owner }, async (q) => {
+    await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'finance')", [org, fin]);
+    await q("update public.organizations set legal_name = 'مؤسسة لاست كوت', vat_number = '311111111111113', cr_number = '7012345678', address = 'حي النرجس، الرياض' where id = $1", [org]);
+    const client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number) values ($1,'أبو فهد','966511117981','1099999998') returning id", [org])).rows[0].id;
+    const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'gypsum') returning id", [org, client])).rows[0].id;
+    await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',50000,50000)", [org, quote]);
+    await q("select public.issue_quote($1, null)", [quote]);
+    contract = (await q<{ id: string }>("insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status) values ($1,$2,1,$3,'gypsum',current_date - 30,60,50000,'sent') returning id", [org, quote, client])).rows[0].id;
+    await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'كامل',100,50000,'custom')", [org, contract]);
+  });
+  await asAdmin((q) => q("update public.contracts set status = 'accepted', accepted_at = now() - interval '30 days' where id = $1", [contract]));
+  const s = await as({ userId: owner }, async (q) =>
+    (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'مؤسسة الجبس',$2,current_date - 40) returning id, number", [org, VAT])).rows[0]);
+  sub = s.id;
+  subNumber = s.number;
+  g = await as({ userId: owner }, async (q) =>
+    (await q<{ id: string }>(
+      "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'أسقف','per_m2',15,400,'weekly',false,false) returning id",
+      [org, sub, contract],
+    )).rows[0].id);
+  await as({ userId: owner }, async (q) => {
+    for (const [m2, d] of [[150, 20], [100, 15], [150, 10]] as const)
+      await q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount, note) values ($1,$2,current_date - $3::int,$4,0,'ملاحظة داخلية')", [org, g, d, m2]);
+  });
+  await as({ userId: fin }, async (q) => {
+    await q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number, note) values ($1,$2,current_date - 14,3000,'transfer','INV-7781','ملاحظة')", [org, g]);
+    await q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date - 5,3900,'transfer')", [org, g]);
+  });
+  t = token();
+  await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [sub, hash(t)]));
+});
+afterAll(closePool);
+
+type View = {
+  org: Record<string, unknown>;
+  vat_rate: number;
+  buyer: Record<string, unknown>;
+  subcontractor: Record<string, unknown>;
+  agreements: (Record<string, unknown> & {
+    work: Record<string, unknown>[];
+    payments: Record<string, unknown>[];
+  })[];
+};
+const view = () => as("service_role", async (q) => (await q<{ v: View }>("select public.subcontractor_portal_view($1,$2) as v", [subNumber, t])).rows[0].v);
+const keys = (o: Record<string, unknown>) => Object.keys(o).sort();
+
+describe("his page carries his VAT (2d)", () => {
+  it("returns exactly the allowed keys (criterion 19)", async () => {
+    // filled values that must never reach him: our recount and his invoice's review state
+    await asAdmin((q) => q("update public.subcontractor_payments set invoice_review = true, invoice_vat_now = 1 where agreement_id = $1", [g]));
+    const v = await view();
+    expect(keys(v)).toEqual(["agreements", "buyer", "expires_at", "org", "subcontractor", "vat_rate"].sort());
+    expect(keys(v.org)).toEqual(["brand", "id", "legal_name", "logo_path", "name", "phone"].sort());
+    expect(keys(v.buyer)).toEqual(["address", "city", "cr_number", "legal_name", "name", "vat_number"].sort());
+    expect(keys(v.subcontractor)).toEqual(["name", "number", "vat_number", "vat_since", "vat_since_estimated"].sort());
+    expect(keys(v.agreements[0])).toEqual(
+      ["basis", "city", "client", "contract", "created_at", "district", "dues", "id", "payments", "price_includes_vat", "quantity_m2", "rate", "schedule", "scope", "status", "title", "vat_review", "work"].sort(),
+    );
+    for (const w of v.agreements[0].work) expect(keys(w)).toEqual(["amount", "net", "percent", "quantity_m2", "vat", "work_date"].sort());
+    for (const p of v.agreements[0].payments)
+      expect(keys(p)).toEqual(["amount", "estimated", "invoice_date", "invoice_number", "method", "number", "paid_on", "proof", "taxable", "vat"].sort());
+    const all = JSON.stringify(v);
+    for (const bad of ["invoice_review", "invoice_vat_now", "invoice_vat_estimate", "ملاحظة", "966511117981", "1099999998"]) expect(all).not.toContain(bad);
+  });
+
+  it("A: 400 m² × 15 before VAT — lines, vouchers and the basis (criteria 1–3)", async () => {
+    const v = await view();
+    expect(Number(v.vat_rate)).toBe(15);
+    expect(v.subcontractor.vat_number).toBe(VAT);
+    expect(v.subcontractor.vat_since_estimated).toBe(false);
+    const a = v.agreements[0];
+    expect(a.price_includes_vat).toBe(false);
+    expect(a.vat_review).toBe(false);
+    expect(a.work.map((w) => [Number(w.net), Number(w.vat), Number(w.amount)])).toEqual([
+      [2250, 337.5, 2587.5],
+      [1500, 225, 1725],
+      [2250, 337.5, 2587.5],
+    ]);
+    const [p1, p2] = a.payments;
+    expect([Number(p1.vat), p1.invoice_number, p1.estimated]).toEqual([391.3, "INV-7781", false]);
+    expect([Number(p2.vat), p2.invoice_number, p2.estimated]).toEqual([508.7, null, true]);
+    expect(v.buyer).toMatchObject({ legal_name: "مؤسسة لاست كوت", vat_number: "311111111111113", cr_number: "7012345678", address: "حي النرجس، الرياض" });
+  });
+
+  it("a voucher without VAT is never «estimated» (criterion 18)", async () => {
+    const s2 = await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name) values ($1,'عمالة يومية') returning id, number", [org])).rows[0]);
+    const g2 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule, auto_progress) values ($1,$2,$3,'دهان','lump',1000,'weekly',false) returning id", [org, s2.id, contract])).rows[0].id);
+    await as({ userId: fin }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,400,'cash')", [org, g2]));
+    const t2 = token();
+    await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [s2.id, hash(t2)]));
+    const v = await as("service_role", async (q) => (await q<{ v: View }>("select public.subcontractor_portal_view($1,$2) as v", [s2.number, t2])).rows[0].v);
+    expect(v.subcontractor.vat_number).toBeNull();
+    expect([Number(v.agreements[0].payments[0].vat), v.agreements[0].payments[0].estimated]).toEqual([0, false]);
+  });
+});

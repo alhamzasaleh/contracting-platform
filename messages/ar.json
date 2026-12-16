@@ -4662,7 +4662,11 @@
     "projects": "المشاريع",
     "statementPdf": "تحميل كشف الحساب PDF",
     "empty": "ما فيه مشاريع مسجّلة لك بعد.",
-    "validUntil": "الرابط صالح حتى {date}"
+    "validUntil": "الرابط صالح حتى {date}",
+    "lumpEx": "مقطوعية قبل الضريبة",
+    "lumpInc": "مقطوعية شاملة الضريبة",
+    "valueVatDue": "شامل الضريبة المستحقة",
+    "valueVatInc": "شامل الضريبة"
   },
   "addendumDoc": {
     "cr": "س.ت {n}",

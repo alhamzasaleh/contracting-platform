@@ -15,7 +15,8 @@ export default async function SubStatementPage({ params }: { params: Promise<{ n
   if (!data) notFound();
   const agreements = data.agreements.map((g) => ({
     contract: g.contract, client: g.client, scope: g.scope,
-    agreed: Math.round((g.basis === "lump" ? g.rate : g.rate * (g.quantity_m2 ?? 0)) * 100) / 100,
+    // the same value as his page and the staff statement (piece 2d): with his VAT
+    agreed: g.agreed,
     earned: Math.round(g.work.reduce((a, w) => a + w.amount, 0) * 100) / 100,
     paid: Math.round(g.payments.reduce((a, p) => a + p.amount, 0) * 100) / 100,
   }));
