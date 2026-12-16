@@ -120,26 +120,41 @@ export function SubAgreementDocument({ terms, version, logoUrl, natural = false 
           {terms.schedule === "stages" ? (
             <>
               <p>{t("payStages")}</p>
+              {natural ? (
+                // a phone (and a large font) reads one line per payment, never four columns side by side
+                <ol className="grid gap-2" data-testid="agreement-dues">
+                  {terms.dues.map((d) => (
+                    <li key={d.seq} className="grid gap-0.5 rounded-xl border border-sand px-3 py-2">
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span className="font-semibold">{t("dueSeq")} {d.seq} · {fmt.number(d.percent)}%</span>
+                        <span className="whitespace-nowrap font-semibold tabular-nums">{fmt.money(d.amount)}</span>
+                      </span>
+                      <span className="text-doc-muted">{when({ event: d.event === "signing" ? "signing" : "stage", stage: d.stage })}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
               <table className="w-full border-collapse text-[13px]" data-testid="agreement-dues">
                 <thead>
                   <tr className="border-b border-sand text-start text-doc-muted">
-                    <th className="py-1.5 text-start font-semibold">{t("dueSeq")}</th>
-                    <th className="py-1.5 text-start font-semibold">{t("duePercent")}</th>
-                    <th className="py-1.5 text-start font-semibold">{t("dueAmount")}</th>
-                    <th className="py-1.5 text-start font-semibold">{t("dueWhen")}</th>
+                    <th className="py-1.5 pe-[10px] text-start font-semibold">{t("dueSeq")}</th>
+                    <th className="py-1.5 pe-[10px] text-start font-semibold">{t("duePercent")}</th>
+                    <th className="py-1.5 pe-[10px] text-start font-semibold">{t("dueAmount")}</th>
+                    <th className="py-1.5 pe-[10px] text-start font-semibold">{t("dueWhen")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {terms.dues.map((d) => (
                     <tr key={d.seq} className="border-b border-sand/70 last:border-0 print:break-inside-avoid">
-                      <td className="py-1.5 tabular-nums">{d.seq}</td>
-                      <td className="py-1.5 tabular-nums">{fmt.number(d.percent)}%</td>
-                      <td className="py-1.5 whitespace-nowrap tabular-nums">{fmt.money(d.amount)}</td>
+                      <td className="py-1.5 pe-[10px] tabular-nums">{d.seq}</td>
+                      <td className="py-1.5 pe-[10px] tabular-nums">{fmt.number(d.percent)}%</td>
+                      <td className="py-1.5 pe-[10px] whitespace-nowrap tabular-nums">{fmt.money(d.amount)}</td>
                       <td className="py-1.5">{when({ event: d.event === "signing" ? "signing" : "stage", stage: d.stage })}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              )}
               <p>{t("stageMoved")}</p>
             </>
           ) : (
