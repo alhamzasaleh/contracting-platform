@@ -53,7 +53,7 @@ describe("a due settled by a repair deduction (piece 4هـ-2, integration review
   ];
   it("paid by a voucher → «مدفوعة»; covered only with the deduction → said as such, never «مدفوعة»", () => {
     const html = render(<SubDues dues={dues} paid={600} taken={480} payday={4} today="2026-12-16" />);
-    expect(html).toContain("سُوّيت بخصم تكلفة إصلاح");
+    expect(html).toContain("سُوّيت بخصم إصلاح عيب");
     expect(html).not.toContain("مدفوعة");
     expect(render(<SubDues dues={dues} paid={900} taken={480} payday={4} today="2026-12-16" />)).toContain("مدفوعة");
     expect(render(<SubDues dues={dues} paid={600} taken={480} own payday={4} today="2026-12-16" />)).toContain("انخصمت من مستحقك");

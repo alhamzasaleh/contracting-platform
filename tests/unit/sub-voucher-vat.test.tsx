@@ -147,12 +147,12 @@ describe("a repair cost taken off him before the voucher (piece 4هـ-2, bug-hun
     // Abdulaziz's example: 3,000 done, 480 taken off, the voucher pays the 2,520 left → nothing left
     const data = { ...SAMPLE_SUB_VOUCHER, voucher: { ...SAMPLE_SUB_VOUCHER.voucher, amount: 2520, earned_then: 3000, paid_before: 0, taken_then: 480 } };
     const box = plain(render(<SubVoucherDocument org={ORG} data={data} />)).match(/data-testid="voucher-account"[\s\S]*?<\/dl>/)?.[0] ?? "";
-    expect(box).toContain("خصم تكاليف إصلاح قبل هذا السند");
+    expect(box).toContain("خصومات إصلاح العيوب قبل هذا السند");
     expect(box).toContain("480.00");
     expect(box).toMatch(/الرصيد المستحق بعد هذا السند[\s\S]*0\.00/);
     expect(box).not.toMatch(/بعد هذا السند[\s\S]*480\.00[\s\S]*<\/dl>$/);
   });
   it("nothing taken off → no such line", () => {
-    expect(plain(render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER} />))).not.toContain("خصم تكاليف إصلاح");
+    expect(plain(render(<SubVoucherDocument org={ORG} data={SAMPLE_SUB_VOUCHER} />))).not.toContain("خصومات إصلاح العيوب");
   });
 });

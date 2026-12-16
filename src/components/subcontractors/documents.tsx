@@ -7,7 +7,7 @@ import { useFormatter } from "@/components/formatter-provider";
 import { useListSep } from "@/components/forms/form-kit";
 import type { SubStatementDoc, SubVoucherDoc } from "@/lib/data/subcontractors";
 import { amountInWords } from "@/lib/tafqeet";
-import { cn, ltr } from "@/lib/utils";
+import { cn, iso, ltr } from "@/lib/utils";
 import { formatIban } from "@/lib/validation/iban";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -164,6 +164,8 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
   const { fmt } = useFormatter();
   const { rows, totals } = data.statement;
   const cell = "px-2 py-1.5";
+  // a deduction on a project: its own column and the balance, so 4,500 − 3,500 − 300 = 700 reads on the line (Sara)
+  const withTakenCol = data.agreements.some((a) => (a.taken ?? 0) > 0.005);
   // his VAT (piece 2d): a column and the totals' VAT only when any line carries it — never a word on VAT otherwise
   const withVat = rows.some((r) => r.vat > 0);
   const withTaken = rows.some((r) => r.kind === "backcharge" || r.kind === "backcharge_void");
@@ -199,6 +201,12 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 <th className={`${cell} text-end font-semibold`}>{t("agreed")}</th>
                 <th className={`${cell} text-end font-semibold`}>{t("earned")}</th>
                 <th className={`${cell} text-end font-semibold`}>{t("paid")}</th>
+                {withTakenCol && (
+                  <>
+                    <th className={`${cell} text-end font-semibold`}>{t("bcTaken")}</th>
+                    <th className={`${cell} text-end font-semibold`}>{t("balanceCol")}</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody className="font-latin tabular-nums">
@@ -213,6 +221,12 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                   </td>
                   <td className={`${cell} text-end`}>{fmt.money(a.earned)}</td>
                   <td className={`${cell} text-end`}>{fmt.money(a.paid)}</td>
+                  {withTakenCol && (
+                    <>
+                      <td className={`${cell} text-end`} data-testid="statement-project-taken">{fmt.money(a.taken ?? 0)}</td>
+                      <td className={`${cell} text-end`}>{fmt.money(Math.round((a.earned - a.paid - (a.taken ?? 0)) * 100) / 100)}</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -257,6 +271,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                         : r.kind === "backcharge_void"
                           ? t("bcStatementVoid")
                           : t("paymentLine")}
+                  {r.about && <span className="block text-doc-muted" data-testid="statement-backcharge-about">{t("bcAbout", { about: iso(r.about) })}</span>}
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.voucher}</bdi></>}
                   {/* one project: its number and scope are in the table above (Sara, 2d) */}
                   {data.agreements.length > 1 && <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.contract}</bdi> · {r.scope}</span>}

@@ -65,8 +65,9 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
         {data.canSeeCost && (
           <div className="@container col-span-2 flex flex-col rounded-3xl border border-border bg-surface p-4 lg:col-span-1">
             <p className="text-[13px] text-muted-foreground">{t("kCost", { year })}</p>
-            <p className="mt-auto pt-1 text-[max(1rem,min(10cqi,1.375rem))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(cost)}</p>
-            {takenBack > 0.005 && <p className="text-[12px] text-muted-foreground" data-testid="k-cost-taken">{t("kCostTaken", { amount: fmt.money(takenBack) })}</p>}
+            {/* the company's own cost = repairs less what was taken back from subcontractors (Sara: the figure is the net) */}
+            <p className="mt-auto pt-1 text-[max(1rem,min(10cqi,1.375rem))] font-extrabold whitespace-nowrap tabular-nums" data-testid="k-cost">{fmt.money(Math.max(0, cost - takenBack))}</p>
+            {takenBack > 0.005 && <p className="text-[12px] text-muted-foreground" data-testid="k-cost-taken">{t("kCostTaken", { gross: fmt.money(cost), amount: fmt.money(takenBack) })}</p>}
           </div>
         )}
       </div>
@@ -175,7 +176,7 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
           {/* who did the work: called back to repair it within the project's warranty (piece 4c) */}
           {r.subs && r.subs.length > 0 && (
             <p className="text-[12px] text-muted-foreground" data-testid="mr-subs">
-              {t("doneBy")}{" "}
+              {t("doneBy", { n: r.subs.length })}{" "}
               {r.subs.map((x, i) => (
                 <React.Fragment key={x.number}>
                   {i > 0 && sep}

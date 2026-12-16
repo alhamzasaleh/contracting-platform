@@ -23,7 +23,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   canCancel: true,
   vatRate: 15,
   canSeeVouchers: true,
-  links: [{ subcontractor_id: "s1", created_at: "2026-11-20T10:00:00Z", expires_at: "2027-02-18T21:00:00Z" }],
+  links: [{ subcontractor_id: "s1", created_at: "2026-11-20T10:00:00Z", expires_at: "2027-02-18T21:00:00Z" }, { subcontractor_id: "s9", created_at: "2026-12-07T09:00:00Z", expires_at: "2027-03-07T21:00:00Z" }],
   projects,
   subs: [
     { id: "s1", number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", phone: "966551112222", services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: true },
@@ -65,6 +65,8 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
   ...SAMPLE_SUBS,
   today: "2026-12-15",
   allProjects: true,
+  // the owner's view: a waiting deduction is his to decide (Sara: «بانتظار موافقتك»)
+  decideBackcharges: true,
   projectLinks: { contracts: true, projects: true },
   subs: [
     ...SAMPLE_SUBS.subs,
@@ -75,6 +77,8 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
     { id: "s8", number: "SC-2026-008", name: "مقاول الجبس القديم", phone: null, services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: false },
     // the maintenance preview's painter on Abu Fahd's project (piece 4هـ-2)
     { id: "s9", number: "SC-2026-009", name: "ورشة اللمسة للدهانات", phone: "966550001199", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
+    // paid in full, then a repair he declined cost more than was left: he owes us back (Sara, 4هـ-2: «لنا عنده»)
+    { id: "s10", number: "SC-2026-010", name: "مؤسسة الواجهة للدهانات", phone: "966550001288", services: ["exterior"], iban: null, vat_number: null, notes: null, is_active: true },
   ],
   agreements: [
     ...SAMPLE_SUBS.agreements,
@@ -104,9 +108,14 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       backcharges: [
         { id: "bc1", amount: 300, status: "approved", note: null, request: "MR-2026-011", on: "2026-12-07", cancelled_on: null, cancel_reason: null, auto: true },
         { id: "bc2", amount: 480, status: "pending", note: "يومين عامل × 180 + مواد 120", request: "MR-2026-014", on: null, created_on: "2026-12-15", cancelled_on: null, cancel_reason: null, auto: false },
-        // taken off by mistake and given back (MR-2026-008's door was ours, not his)
-        { id: "bc3", amount: 60, status: "cancelled", note: null, request: "MR-2026-008", on: "2026-11-20", cancelled_on: "2026-11-24", cancel_reason: "العيب ما كان من أعماله", auto: true },
+        // taken off and given back (MR-2026-010: the crack came from the wall itself, not his paint)
+        { id: "bc3", amount: 60, status: "cancelled", note: null, request: "MR-2026-010", on: "2026-11-20", cancelled_on: "2026-11-24", cancel_reason: "الشق من الجدار نفسه، مو من الدهان", auto: true },
       ] },
+    { id: "g10", subcontractor_id: "s10", contract_id: "k1", scope: "دهان خارجي لسور المجلس", basis: "lump", rate: 1200, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
+      warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
+      work: [{ id: "w10", work_date: "2026-09-30", quantity_m2: null, percent: 100, amount: 1200, note: null, auto: false }],
+      payments: [{ id: "p10", number: "SP-2026-009", paid_on: "2026-10-05", amount: 1200, method: "transfer", reference: "FT-70031" }],
+      backcharges: [{ id: "bc10", amount: 180, status: "approved", note: "يوم عامل 120 + مواد 60", request: null, on: "2026-12-03", cancelled_on: null, cancel_reason: null, auto: true }] },
     // a finished project handed over in October: his warranty runs; the repair on C-2026-002 names him (maintenance preview)
     { id: "g8", subcontractor_id: "s8", contract_id: "k1", scope: "أسقف جبس المجلس", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
       warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
@@ -362,8 +371,8 @@ const MAJLIS = onPage({
   payments: [{ number: "SP-2026-008", paid_on: "2026-10-02", amount: 3500, method: "transfer", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false }],
   voids: [],
   backcharges: [
-    { id: "bc3", amount: 60, status: "cancelled" as const, on: "2026-11-20", cancelled_on: "2026-11-24", about: "تشقق في دهان جدار المدخل.", forward_id: "f0" },
-    { id: "bc1", amount: 300, status: "approved" as const, on: "2026-12-07", cancelled_on: null, about: "فقاعات في دهان سقف الصالة.", forward_id: "f4" },
+    { id: "bc3", amount: 60, status: "cancelled" as const, on: "2026-11-20", cancelled_on: "2026-11-24", about: "تشقق في دهان جدار مدخل المجلس.", forward_id: "f8" },
+    { id: "bc1", amount: 300, status: "approved" as const, on: "2026-12-07", cancelled_on: null, about: "فقاعات في دهان سقف المجلس.", forward_id: "f4" },
   ],
 }, PAINT_SUB);
 export const SAMPLE_SUB_PAGE_MAINTENANCE: SubPortalData = {
@@ -378,10 +387,14 @@ export const SAMPLE_SUB_PAGE_MAINTENANCE: SubPortalData = {
     MAJLIS.backcharges!.map((b) => ({ ...b, agreement_id: MAJLIS.id })),
   ),
   maintenance: [
-    { id: "f1", body: "تقشر في دهان دورة المياه، حوالي متر فوق المغسلة.", photos: [mph("#d9cbb5"), mph("#b5653e")], status: "sent", visit_on: null, reason: null, done_on: null, sent_on: "2026-12-15", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
-    { id: "f2", body: "بقع في دهان جدار الممر.", photos: [], status: "accepted", visit_on: "2026-12-19", reason: null, done_on: null, sent_on: "2026-12-12", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
-    { id: "f3", body: "بقعة رطوبة تحت الشباك.", photos: [mph("#6f6459")], status: "done", visit_on: "2026-12-08", reason: null, done_on: "2026-12-08", sent_on: "2026-12-06", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
-    { id: "f4", body: "فقاعات في دهان سقف الصالة.", photos: [], status: "declined", visit_on: null, reason: "عندي مشروع ثاني هالأسبوع", done_on: null, sent_on: "2026-12-01", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    // the same requests as the maintenance preview (MR-2026-015, 013, 009, 014, 012, 011, 010), in his words
+    { id: "f1", body: "تقشر في دهان جدار المجلس فوق الشباك.", photos: [mph("#d9cbb5"), mph("#b5653e")], status: "sent", visit_on: null, reason: null, done_on: null, sent_on: "2026-12-15", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "f2", body: "بقع في دهان جدار المجلس جهة الباب.", photos: [], status: "accepted", visit_on: "2026-12-19", reason: null, done_on: null, sent_on: "2026-12-12", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "f5", body: "بقعة رطوبة تحت شباك المجلس.", photos: [mph("#6f6459")], status: "done", visit_on: "2026-12-08", reason: null, done_on: "2026-12-10", sent_on: "2026-12-07", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "f3", body: "تشقق في دهان جدار المجلس الشمالي، حوالي 2 متر.", photos: [], status: "declined", visit_on: null, reason: "مسافر هالأسبوع", done_on: null, sent_on: "2026-12-11", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "f7", body: "تموّج في دهان جدار المجلس خلف التلفزيون.", photos: [], status: "declined", visit_on: null, reason: "ما عندي عمالة متاحة", done_on: null, sent_on: "2026-12-09", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "f4", body: "فقاعات في دهان سقف المجلس.", photos: [], status: "declined", visit_on: null, reason: "عندي مشروع ثاني هالأسبوع", done_on: null, sent_on: "2026-12-01", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "f8", body: "تشقق في دهان جدار مدخل المجلس.", photos: [], status: "declined", visit_on: null, reason: "مشغول بمشروع ثاني", done_on: null, sent_on: "2026-11-15", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
   ],
 };
 
@@ -407,14 +420,14 @@ export const samplePayPage = (today = "2026-12-16"): SubPortalData => {
  *  (piece 4هـ-2) and one given back; the waiting one isn't on a statement */
 const PAINT_G9 = SAMPLE_SUB_LIST.agreements.find((g) => g.id === "g9")!;
 export const SAMPLE_SUB_STATEMENT_BACKCHARGE: SubStatementDoc = {
-  sub: { number: "SC-2026-009", name: "ورشة اللمسة للدهانات", phone: "966554443322", iban: null, vat_number: null },
+  sub: { number: "SC-2026-009", name: "ورشة اللمسة للدهانات", phone: "966550001199", iban: null, vat_number: null },
   statement: subStatement(
     [{ id: PAINT_G9.id, contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: PAINT_G9.scope, stages: false }],
     PAINT_G9.work.map((w) => ({ ...w, agreement_id: PAINT_G9.id })),
     PAINT_G9.payments.map((x) => ({ ...x, agreement_id: PAINT_G9.id })),
     [],
-    (PAINT_G9.backcharges ?? []).filter((b) => b.status !== "pending" && b.on).map((b) => ({ agreement_id: PAINT_G9.id, on: b.on!, amount: b.amount, status: b.status as "approved" | "cancelled", cancelled_on: b.cancelled_on })),
+    (PAINT_G9.backcharges ?? []).filter((b) => b.status !== "pending" && b.on).map((b) => ({ agreement_id: PAINT_G9.id, on: b.on!, amount: b.amount, status: b.status as "approved" | "cancelled", cancelled_on: b.cancelled_on, about: MAJLIS.backcharges!.find((x) => x.id === b.id)?.about ?? null })),
   ),
-  agreements: [{ contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: PAINT_G9.scope, agreed: 4500, earned: 4500, paid: 3500 }],
+  agreements: [{ contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: PAINT_G9.scope, agreed: 4500, earned: 4500, paid: 3500, taken: 300 }],
   today: "2026-12-16",
 };

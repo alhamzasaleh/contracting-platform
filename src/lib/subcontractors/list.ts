@@ -97,7 +97,9 @@ export function subListTotals(rows: SubListRow[]) {
   return {
     owed: r2(rows.reduce((a, r) => a + Math.max(0, r.balance), 0)),
     /** what they hold of ours in advance (said apart: never netted against what another is owed) */
-    ahead: r2(rows.reduce((a, r) => a + Math.max(0, -r.balance), 0)),
+    ahead: r2(rows.reduce((a, r) => a + (r.owesUs ? 0 : Math.max(0, -r.balance)), 0)),
+    /** below zero because of repair deductions: money they owe us back, never «paid ahead» (Sara, 4هـ-2) */
+    owesUs: r2(rows.reduce((a, r) => a + (r.owesUs ? Math.max(0, -r.balance) : 0), 0)),
     earned: r2(rows.reduce((a, r) => a + r.earned, 0)),
     paid: r2(rows.reduce((a, r) => a + r.paid, 0)),
   };

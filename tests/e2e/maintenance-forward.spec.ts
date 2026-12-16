@@ -31,6 +31,9 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   await expect(dialog).toHaveCount(0);
   // the repair costs taken back off subcontractors this year, under the company's cost (Sara, 4هـ-2)
   await expect(page.getByTestId("k-cost-taken")).toContainText("300.00");
+  // the figure is the company's own cost: repairs less what was taken back (Sara, round 2)
+  const gross = Number((await page.getByTestId("k-cost-taken").innerText()).replace(/[^\d.]+/g, " ").trim().split(/\s+/)[0]);
+  await expect(page.getByTestId("k-cost")).toContainText((gross - 300).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","));
 
   // with him: seen from the list (Sara), every step with its day
   const sent = page.locator("article#MR-2026-015");
@@ -87,8 +90,19 @@ test("a repair he declined: the cost taken off him, waiting for the owner (piece
   await expect(page.getByTestId("backcharge-approved")).toContainText("MR-2026-011");
   // the line adds up: 4,500 − 3,500 − 300 = 700 (Sara)
   await expect(page.getByTestId("sub-head-taken")).toContainText("300.00");
-  await expect(page.getByTestId("backcharge-pending")).toContainText("بانتظار موافقة المالك");
+  await expect(page.getByTestId("backcharge-pending")).toContainText("بانتظار موافقتك");
   await expect(page.getByTestId("sub-agreement")).toContainText("700.00");
+  // a deduction waiting for approval is said before paying him, with what to pay if it is approved (Sara, round 2)
+  await expect(page.getByTestId("sub-head-pending-bc")).toContainText("480.00");
+  await page.getByTestId("sub-next").click();
+  const pay = page.getByRole("dialog");
+  await expect(pay.getByTestId("pay-pending-bc")).toContainText(/220\.00/);
+  await pay.getByTestId("pay-pending-bc-use").click();
+  await expect(pay.getByTestId("pay-amount")).toHaveValue("220.00");
+  await page.keyboard.press("Escape");
+  // the list says deductions they owe us apart from money paid ahead
+  await page.goto("/dev/preview/projects/subcontractors");
+  await expect(page.getByTestId("sub-list-owes-us")).toContainText("180.00");
 });
 
 test("the subcontractor answers on his own page: accept with a day, decline with a reason", async ({ page }) => {
@@ -113,6 +127,6 @@ test("the subcontractor answers on his own page: accept with a day, decline with
   // what declining means for him, said before he sends it (Sara)
   await expect(waiting.getByTestId("sub-maint-decline-note")).toContainText("تُخصم تكلفته");
   // a deduction on his account: listed with its day, no request number (piece 4هـ-2)
-  await expect(page.getByTestId("sub-backcharge-approved")).toContainText("خصم تكلفة إصلاح عيب");
+  await expect(page.getByTestId("sub-backcharge-approved")).toContainText("خصم إصلاح عيب");
   await expect(page.getByTestId("sub-total-taken")).toContainText("300.00");
 });

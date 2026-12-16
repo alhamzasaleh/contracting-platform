@@ -1,3 +1,4 @@
+import { takenOf } from "@/lib/subcontractors/statement";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BrandStyle } from "@/components/brand-style";
@@ -20,6 +21,7 @@ export default async function SubStatementPage({ params }: { params: Promise<{ n
     vat: g.words.value,
     earned: Math.round(g.work.reduce((a, w) => a + w.amount, 0) * 100) / 100,
     paid: Math.round(g.payments.reduce((a, p) => a + p.amount, 0) * 100) / 100,
+    taken: takenOf([g]),
   }));
   return (
     <main className="min-h-dvh bg-background py-6 print:bg-white print:py-0">

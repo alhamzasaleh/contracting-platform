@@ -77,8 +77,8 @@ describe("Sara's notes on the forward (4هـ-1)", () => {
 describe("his page: the deduction with its day, never our request number", () => {
   it("lists it and lowers his balance", () => {
     const h = text(render(<SubPortalView data={SAMPLE_SUB_PAGE_MAINTENANCE} logoUrl={null} token="t" />));
-    expect(h).toContain("خصم تكلفة إصلاح عيب في أعمالك");
-    expect(h).toContain("خصم تكاليف إصلاح");
+    expect(h).toContain("خصم إصلاح عيب في أعمالك");
+    expect(h).toContain("خصومات إصلاح العيوب");
     expect(h).not.toMatch(/MR-20\d\d/);
     expect(h).toContain("عندك طلب صيانة ينتظر ردك");
   });
@@ -86,8 +86,8 @@ describe("his page: the deduction with its day, never our request number", () =>
   it("names the defect of each deduction and marks the declined request it came from", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_MAINTENANCE} logoUrl={null} token="t" />);
     const h = text(html);
-    expect(h).toContain("عن: فقاعات في دهان سقف الصالة.");
-    expect(h).toContain("عن: تشقق في دهان جدار المدخل.");
+    expect(h).toContain("عن: فقاعات في دهان سقف المجلس.");
+    expect(h).toContain("عن: تشقق في دهان جدار مدخل المجلس.");
     expect(h).toMatch(/انخصمت تكلفة إصلاحه من مستحقك: 300\.00/);
     expect(html.match(/data-testid="sub-maint-taken"/g)?.length).toBe(1);
   });

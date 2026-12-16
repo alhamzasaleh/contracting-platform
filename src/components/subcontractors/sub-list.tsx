@@ -39,6 +39,7 @@ export function SubList({ data, base = "", actions, initialView = "all" }: { dat
         <p className="font-latin text-[max(22px,min(8cqi,32px))] font-extrabold whitespace-nowrap tabular-nums">{fmt.money(totals.owed)}</p>
         {/* only what adds up (Sara, Dec 2026): what we owe, and apart what they hold of ours in advance */}
         {totals.ahead > 0.005 && <p className="text-[12px] opacity-80" data-testid="sub-list-ahead">{t("listAheadAll", { amount: fmt.money(totals.ahead) })}</p>}
+        {totals.owesUs > 0.005 && <p className="text-[12px] opacity-80" data-testid="sub-list-owes-us">{t("listOwesUsAll", { amount: fmt.money(totals.owesUs) })}</p>}
         {/* when they are paid (Sara, 4d): the weekday, set in the home's «الرصيد ومواعيد الصرف» */}
         <p className="text-[12px] opacity-80" data-testid="sub-list-payday">{t("listPayday", { day: String(data.payday ?? DEFAULT_SUB_PAYDAY) })}</p>
       </section>

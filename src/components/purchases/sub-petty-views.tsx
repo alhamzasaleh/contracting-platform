@@ -13,7 +13,7 @@ import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
-import { payDue, subTotals, takenOf } from "@/lib/subcontractors/statement";
+import { payDue, pendingTakenOf, subTotals, takenOf } from "@/lib/subcontractors/statement";
 import { projectHref } from "@/lib/finance";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -82,8 +82,8 @@ function reviewDocHref(review: string | null | undefined, data: SubcontractorsDa
  * His page's head (Sara, Dec 2026): what he is owed (or was paid ahead) first, as on the list; his phone and
  * IBAN to pay him; ONE clay button = the next step (review an agreement, else pay what he is owed).
  */
-function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjects, onEdit, onEditPhone, onAgreement, onPay, onReview }: {
-  s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; today?: string; /** the subcontractors' weekday (piece 4d) */ payday?: number; canManage: boolean; canPay: boolean; noProjects: boolean;
+function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjects, decider = false, onEdit, onEditPhone, onAgreement, onPay, onReview }: {
+  s: SubcontractorsData["subs"][number]; own: SubAgreementView[]; all: boolean; base: string; today?: string; /** the subcontractors' weekday (piece 4d) */ payday?: number; canManage: boolean; canPay: boolean; noProjects: boolean; /** the viewer decides repair deductions */ decider?: boolean;
   onEdit: () => void; /** open his dialog on the phone field */ onEditPhone?: () => void; onAgreement: () => void; onPay: (g: SubAgreementView) => void; onReview: (g: SubAgreementView) => void;
 }) {
   const t = useTranslations("subs");
@@ -132,6 +132,12 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
           {/* the line adds up to the balance (Sara, 4هـ-2): what was taken off him for repairs */}
           {x.taken > 0.005 && <span data-testid="sub-head-taken">{t("subsTakenShort", { v: fmt.money(x.taken) })}</span>}
         </p>
+        {/* a deduction waiting for approval moves nothing yet, but must be seen before paying him (Sara, 4هـ-2) */}
+        {pendingTakenOf(own) > 0.005 && (
+          <p className="text-[13px] font-bold text-sand" data-testid="sub-head-pending-bc">
+            {t(decider ? "headPendingBcYou" : "headPendingBc", { amount: fmt.money(pendingTakenOf(own)) })}
+          </p>
+        )}
         <p className="text-[12px] opacity-80">
           {t("listProjects", { n: running.length })}
           {!all && <> · {t("accountTitleSeenShort")}</>}
@@ -390,8 +396,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
   const [today0] = React.useState(today);
 
   return (
-    // his page: the floating assistant steps aside up to 1150 px, as on the list (Sara)
-    <div className="grid gap-4 [&>*]:min-w-0" data-editor={single ? "" : undefined}>
+    // his page: the floating assistant steps aside — up to 1440 px, it covered his deductions' amounts (Sara, 4هـ-2)
+    <div className="grid gap-4 [&>*]:min-w-0" data-editor={single ? "" : undefined} data-sub-page={single ? "" : undefined}>
       {data.canManage && !single && (
         <Button className="justify-self-start" onClick={() => setSubDialog({ services: [], is_active: true })}>
           <Plus /> {t("newSub")}
@@ -419,6 +425,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   canManage={data.canManage}
                   canPay={data.canPay}
                   noProjects={!data.projects.length}
+                  decider={data.decideBackcharges}
                   onEdit={() => setSubDialog(s)}
                   onEditPhone={() => { setFocusPhone(true); setSubDialog(s); }}
                   onAgreement={() => setAgreementFor(s.id)}
@@ -582,7 +589,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0) && (
                       <Movements>
                         {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
-                        {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} /> })),
+                        {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} /> })),
                           ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
                           .map((e) => ({ date: e.date, el: (
                             <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
@@ -719,7 +726,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
         <AgreementDialog subId={editAgreement.subcontractor_id} projects={data.projects} initial={editAgreement} vatRate={subVatRate(data, editAgreement.subcontractor_id)} reviewDoc={reviewDocHref(editAgreement.review, data, base)} onClose={() => setEditAgreement(null)} save={actions?.saveAgreement} />
       )}
       {workFor && <WorkDialog agreement={workFor} today={today0} onClose={() => setWorkFor(null)} save={actions?.addWork} />}
-      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => g.payments)} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
+      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => g.payments)} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} pendingTaken={pendingTakenOf(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id))} decider={data.decideBackcharges} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
 }
@@ -1306,7 +1313,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
   );
 }
 
-function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; /** what we owe him over all his agreements: a deduction on another one lowers it (bug-hunter) */ overallDue?: number; balanceDays?: SubcontractorsData["balanceDays"]; /** his vouchers on every agreement (the same invoice number twice is said) */ allPayments?: SubAgreementView["payments"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
+function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pendingTaken = 0, decider = false, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; /** what we owe him over all his agreements: a deduction on another one lowers it (bug-hunter) */ overallDue?: number; /** repair deductions of his waiting for approval (Sara) */ pendingTaken?: number; decider?: boolean; balanceDays?: SubcontractorsData["balanceDays"]; /** his vouchers on every agreement (the same invoice number twice is said) */ allPayments?: SubAgreementView["payments"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
@@ -1391,6 +1398,20 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, on
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount" />
         </Field>
       </div>
+      {/* a deduction waiting for approval: paid in full now, approved after = money he owes us back (Sara, 4هـ-2) — warn, don't block */}
+      {pendingTaken > 0.005 && sum.due > 0.005 && (
+        <div className="grid gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-pending-bc">
+          <p className="flex gap-2">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            {t(decider ? "payPendingBcYou" : "payPendingBc", { amount: fmt.money(pendingTaken), after: fmt.money(Math.max(0, sum.due - pendingTaken)) })}
+          </p>
+          {sum.due - pendingTaken > 0.005 && Math.abs(num(amount) - (sum.due - pendingTaken)) > 0.005 && (
+            <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => setAmount((Math.round((sum.due - pendingTaken) * 100) / 100).toFixed(2))} data-testid="pay-pending-bc-use">
+              {t("payPendingBcUse", { after: fmt.money(sum.due - pendingTaken) })}
+            </Button>
+          )}
+        </div>
+      )}
       {(twin || twinRef) && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-twin">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {twinRef ? t("payTwinRef", { number: ltr(twinRef.number) }) : t("payTwin", { number: ltr(twin!.number) })}
@@ -1660,7 +1681,7 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
  * Repair costs taken off his balance on this agreement (piece 4هـ-2): approved ones lower what is due, those
  * waiting / refused / cancelled are said and move nothing. Recorded and decided from the maintenance request.
  */
-function BackchargeLine({ b, base }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string }) {
+function BackchargeLine({ b, base, decider = false }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string; decider?: boolean }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const TONE = { pending: "warning", approved: "neutral", rejected: "neutral", cancelled: "danger" } as const;
@@ -1675,7 +1696,7 @@ function BackchargeLine({ b, base }: { b: NonNullable<SubAgreementView["backchar
                 <DocNo>{b.request}</DocNo>
               </Link>
             )}
-            {b.status !== "approved" && <Badge tone={TONE[b.status]} className="ms-1.5">{t(`bc_${b.status}`)}</Badge>}
+            {b.status !== "approved" && <Badge tone={TONE[b.status]} className="ms-1.5">{t(b.status === "pending" && decider ? "bc_pendingYou" : `bc_${b.status}`)}</Badge>}
             {b.status === "cancelled" && b.cancel_reason && <span className="block text-muted-foreground">{b.cancel_reason}</span>}
           </span>
           {/* struck only when it moves nothing any more; a waiting one is faint, never struck (Sara) */}

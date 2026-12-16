@@ -138,8 +138,12 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                                   {e.b.status === "cancelled" && (
                                     <>
                                       {" "}
-                                      <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger">{ts("cancelled")}</span>
-                                      {e.b.cancelled_on && <span className="block text-muted-foreground">{ts("cancelledOn", { date: fmt.date(e.b.cancelled_on) })}</span>}
+                                      {/* «ملغى في …» says it once (Sara): the badge only when the day is unknown */}
+                                      {e.b.cancelled_on ? (
+                                        <span className="block font-semibold text-danger">{ts("cancelledOn", { date: fmt.date(e.b.cancelled_on) })}</span>
+                                      ) : (
+                                        <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger">{ts("cancelled")}</span>
+                                      )}
                                     </>
                                   )}
                                 </span>

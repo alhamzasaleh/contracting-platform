@@ -20,11 +20,15 @@ export type StatementVoid = { agreement_id: string; number: string; paid_on: str
  * a repair cost taken off his balance (piece 4هـ-2): approved = lowers the balance on its day like a payment
  * (never counted as paid); cancelled after approval = listed «ملغى», moves nothing
  */
-export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null; /** when it was decided */ at?: string | null };
+export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null; /** when it was decided */ at?: string | null; /** the defect, in his own request's words */ about?: string | null };
 
 /** what was taken off his balance on these agreements (approved repair deductions only) */
 export const takenOf = (agreements: { backcharges?: { amount: number; status: string }[] }[]) =>
   r2(agreements.reduce((a, g) => a + (g.backcharges ?? []).reduce((b, x) => b + (x.status === "approved" ? x.amount : 0), 0), 0));
+
+/** repair deductions recorded and waiting for the owner's approval: they move nothing yet (Sara: said before paying) */
+export const pendingTakenOf = (agreements: { backcharges?: { amount: number; status: string }[] }[]) =>
+  r2(agreements.reduce((a, g) => a + (g.backcharges ?? []).reduce((b, x) => b + (x.status === "pending" ? x.amount : 0), 0), 0));
 
 export type StatementRow = {
   date: string;
@@ -44,6 +48,8 @@ export type StatementRow = {
   paid: number;
   /** a repair cost taken off his balance (piece 4هـ-2) */
   taken: number;
+  /** the defect a deduction was for (Sara) */
+  about?: string | null;
   balance: number;
   /** the VAT within this line's amount, as stored — never worked out again from a total */
   vat: number;
@@ -104,6 +110,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
       voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
+      about: i.kind === "backcharge" || i.kind === "backcharge_void" ? i.b.about ?? null : null,
       earned: e, paid: p, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
     };
   });

@@ -21,7 +21,7 @@ describe("the subcontractors list", () => {
   });
 
   it("the header sums only what we owe (an advance to one never lowers what another is owed)", () => {
-    expect(subListTotals(rows)).toEqual({ owed: 6900, ahead: 0, earned: 11475, paid: 4575 });
+    expect(subListTotals(rows)).toEqual({ owed: 6900, ahead: 0, owesUs: 0, earned: 11475, paid: 4575 });
     const ahead = rows.map((r) => (r.number === "SC-2026-003" ? { ...r, paid: r.paid + 2220, balance: -2220 } : r));
     expect(subListTotals(ahead).owed).toBe(6900);
     // what he holds of ours is said apart, never netted (Sara: the header has to add up)
@@ -112,9 +112,12 @@ describe("the subcontractors list", () => {
       ["SC-2026-007", "due"],
       ["SC-2026-006", "none"],
       ["SC-2026-003", null],
+      // paid in full, then a repair deduction: he owes us 180.00 (Sara, 4هـ-2)
+      ["SC-2026-010", null],
       ["SC-2026-005", null],
       ["SC-2026-008", "stopped"],
     ]);
+    expect(rows.find((r) => r.number === "SC-2026-010")).toMatchObject({ balance: -180, owesUs: true });
     expect(rows.find((r) => r.number === "SC-2026-005")!.balance).toBe(-1000);
     // «يحتاج إجراء»: late money; Thursday's payment isn't an action on Tuesday (piece 4d)
     expect(subListFilter(rows, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001", "SC-2026-004", "SC-2026-009"]);
@@ -148,6 +151,11 @@ describe("the subcontractors list", () => {
       const owes = one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 300]], bc(180) as never)]);
       expect(owes).toMatchObject({ balance: -180, owesUs: true });
       expect(one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 480]])])).toMatchObject({ balance: -180, owesUs: false });
+    });
+    it("the header says deductions they owe apart from money paid ahead (Sara, 4هـ-2)", () => {
+      const bc = { backcharges: [{ id: "b", amount: 180, status: "approved" as const, maintenance: "MR-2026-014", on: "2026-12-14", cancelled_on: null }] };
+      const rows = [one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 300]], bc as never)]), one([ag("a", "weekly", [["2026-12-01", 300]], [["2026-12-02", 480]])])];
+      expect(subListTotals(rows)).toMatchObject({ ahead: 180, owesUs: 180 });
     });
     it("paid ahead overall is never late, nor under «يحتاج إجراء»", () => {
       const r = one([ag("a", "weekly", [["2026-11-01", 1000]], [["2026-11-02", 6000]]), ag("b", "weekly", [["2026-11-20", 1000]], [])]);

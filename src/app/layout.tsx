@@ -7,6 +7,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
+import { DirectionProvider } from "@radix-ui/react-direction";
 import { getMessages, getTranslations } from "next-intl/server";
 import { Providers } from "@/components/providers";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
@@ -43,10 +44,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} dir={dirOf(locale)} suppressHydrationWarning className="h-full">
       <body className="min-h-full">
         <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Riyadh">
-          <Providers nonce={nonce} locale={locale} numerals={numerals}>
-            {children}
-            <ServiceWorkerRegister />
-          </Providers>
+          {/* Radix menus / popovers read the direction from here, not from <html dir> (Sara: the bell read left to right) */}
+          <DirectionProvider dir={dirOf(locale)}>
+            <Providers nonce={nonce} locale={locale} numerals={numerals}>
+              {children}
+              <ServiceWorkerRegister />
+            </Providers>
+          </DirectionProvider>
         </NextIntlClientProvider>
       </body>
     </html>

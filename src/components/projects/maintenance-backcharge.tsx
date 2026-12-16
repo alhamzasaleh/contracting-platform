@@ -81,7 +81,7 @@ function BackchargeLine({ b, rights, actions, subHref }: { b: MaintenanceBackcha
             ? t("bcRejectedOn", { date: fmt.date(b.decided_at) })
             : b.status === "cancelled"
               ? t("bcCancelledOn", { date: fmt.date(b.cancelled_at ?? b.created_at), reason: b.cancel_reason ?? "" })
-              : t("bcWaiting", { date: fmt.date(b.created_at) })}
+              : t(decide ? "bcWaitingYou" : "bcWaiting", { date: fmt.date(b.created_at) })}
       </p>
       {(decide || canCancel) && (
         <div className="flex flex-wrap gap-2">

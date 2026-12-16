@@ -305,6 +305,8 @@ test.describe("notifications (design preview)", () => {
     const bc = page.getByRole("menu").getByRole("listitem").filter({ hasText: /ورشة اللمسة/ });
     await expect(bc).toContainText("مجلس الملقا");
     await expect(bc.getByRole("button", { name: "موافقة" })).toBeVisible();
+    // the menu reads right to left in Arabic (Sara: Radix took «ltr» without a DirectionProvider)
+    await expect(page.getByRole("menu")).toHaveAttribute("dir", "rtl");
     await page.getByRole("button", { name: "تعليم الكل كمقروء" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "التنبيهات", exact: true })).toBeVisible();
