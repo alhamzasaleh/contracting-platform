@@ -38,7 +38,7 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   // the repair costs taken back off subcontractors this year, under the company's cost (Sara, 4هـ-2)
   await expect(page.getByTestId("k-cost-taken")).toContainText("300.00");
   // the figure is the company's own cost: repairs less what was taken back (Sara, round 2)
-  const gross = Number((await page.getByTestId("k-cost-taken").innerText()).replace(/[^\d.]+/g, " ").trim().split(/\s+/)[0]);
+  const gross = Number((await page.getByTestId("k-cost-taken").innerText()).replace(/,/g, "").replace(/[^\d.]+/g, " ").trim().split(/\s+/)[0]);
   await expect(page.getByTestId("k-cost")).toContainText((gross - 300).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","));
 
   // with him: seen from the list (Sara), every step with its day

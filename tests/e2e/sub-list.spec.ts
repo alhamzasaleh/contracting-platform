@@ -11,8 +11,8 @@ test("the short list: late money first, then Thursday's payday, each opens his p
   // what they hold of ours is said apart, so the header adds up (Sara)
   await expect(page.getByTestId("sub-list-ahead")).toContainText(/1,000\.00/);
   const rows = page.getByTestId("sub-row");
-  // the settled stopped one is only under «موقوفون»
-  await expect(rows).toHaveCount(8);
+  // the settled stopped one is only under «موقوفون»; «مؤسسة الواجهة» owes us a repair deduction (piece 4هـ-2)
+  await expect(rows).toHaveCount(9);
   // Tuesday 15 Dec: work of 10 Nov missed Thursday 12 Nov (33 days)
   await expect(rows.nth(0)).toContainText("ورشة الألوان");
   await expect(rows.nth(0).getByTestId("sub-flag")).toContainText("متأخر من الخميس 12 نوفمبر (33 يوماً)");
