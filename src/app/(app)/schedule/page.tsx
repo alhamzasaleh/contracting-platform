@@ -1,9 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { ScheduleView } from "@/components/schedule/schedule-view";
 import { PageHeader } from "@/components/shell/app-shell";
-import { requirePermission } from "@/lib/auth/session";
+import { can, requirePermission } from "@/lib/auth/session";
 import { loadSchedule } from "@/lib/data/schedule";
 import { deleteEntry, saveEntry, saveTeam } from "./actions";
+import { findSubByPhone } from "../purchases/actions";
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ contract?: string; team?: string }> }) {
   const session = await requirePermission("schedule.view");
@@ -20,7 +21,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         today={today}
         openContract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : undefined}
         openTeam={typeof team === "string" && /^[0-9a-f-]{36}$/i.test(team) ? team : undefined}
-        actions={{ saveTeam, saveEntry, deleteEntry }}
+        actions={{ saveTeam, saveEntry, deleteEntry, ...(can(session, "purchases.manage") ? { findSubPhone: findSubByPhone } : {}) }}
       />
     </div>
   );

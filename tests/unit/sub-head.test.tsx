@@ -83,9 +83,56 @@ describe("his page link on his card (piece 4b)", () => {
   });
   it("a live link says until when and that it is extended", () => {
     const html = withLink(new Date(Date.now() + 60 * 86_400_000).toISOString());
-    expect(html).toContain("ويتمدّد مع كل حركة على حسابه");
+    expect(html).toContain("ويتمدّد مع كل عمل أو دفعة تُسجَّل له");
   });
-  it("ending within two weeks while he works: the days left", () => {
-    expect(withLink(new Date(Date.now() + 5 * 86_400_000).toISOString())).toContain("ينتهي رابطه خلال");
+  it("ending within two weeks while he works: the days left, asks for a new link, no reminder", () => {
+    const html = withLink(new Date(Date.now() + 5 * 86_400_000).toISOString());
+    expect(html).toContain("ينتهي رابطه خلال");
+    expect(html).toContain("أرسل له رابطاً جديداً");
+    expect(html).not.toContain("تذكير بالواتساب");
+  });
+  it("its last day: «ينتهي رابطه اليوم», never «خلال 0»", () => {
+    const end = new Date(Date.now() + 3 * 3600_000);
+    end.setUTCHours(21, 0, 0, 0); // Riyadh midnight after today
+    if (end.getTime() <= Date.now()) end.setUTCDate(end.getUTCDate() + 1);
+    const html = withLink(end.toISOString());
+    expect(html).toContain("ينتهي رابطه اليوم");
+    expect(html).not.toContain("خلال 0");
+  });
+  it("says it is extended by every work or payment recorded for him, not «حركة»", () => {
+    const html = withLink(new Date(Date.now() + 60 * 86_400_000).toISOString());
+    expect(html).toContain("كل عمل أو دفعة تُسجَّل له");
+    expect(html).not.toContain("حركة");
+  });
+});
+
+describe("expired link of someone with nothing running (Sara)", () => {
+  it("said in the normal colour: nothing to chase", () => {
+    const sub = SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-005")!;
+    const data = { ...SAMPLE_SUB_LIST, canManage: true, allProjects: true, links: [{ subcontractor_id: sub.id, created_at: "2026-09-01T07:00:00Z", expires_at: "2026-12-01T21:00:00Z" }], subs: [sub], agreements: [] };
+    const html = render(<SubcontractorsView single data={data} />);
+    const line = html.slice(html.indexOf('data-testid="sub-link-state"') - 120, html.indexOf('data-testid="sub-link-state"'));
+    expect(line).not.toContain("text-warning");
+  });
+});
+
+describe("a landline: no WhatsApp, no tel:+0 (Sara, round 2)", () => {
+  const withPhone = (phone: string | null) => {
+    const sub = { ...SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-005")!, phone };
+    const data = { ...SAMPLE_SUB_LIST, canManage: true, allProjects: true, links: [{ subcontractor_id: sub.id, created_at: "2026-12-01T07:00:00Z", expires_at: new Date(Date.now() + 60 * 86_400_000).toISOString() }], subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
+    return render(<SubcontractorsView single data={data} />);
+  };
+  it("the call link dials it as typed; no wa.me link at all", () => {
+    const html = withPhone("0114567890");
+    expect(html).toContain('href="tel:0114567890"');
+    expect(html).not.toContain("tel:+0");
+    expect(html).not.toContain("wa.me/0");
+  });
+  it("his link card says to copy the link instead", () => {
+    expect(withPhone("0114567890")).toContain('data-testid="sub-link-no-wa"');
+    expect(withPhone("966557778888")).not.toContain('data-testid="sub-link-no-wa"');
+  });
+  it("the landline line shows it as people write it", () => {
+    expect(withPhone("0114567890")).toContain("011 456 7890");
   });
 });

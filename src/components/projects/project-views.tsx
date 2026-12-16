@@ -1,4 +1,5 @@
 "use client";
+import { telHref } from "@/lib/phone-display";
 import { ProfitLine } from "@/components/purchases/purchase-views";
 import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
@@ -334,7 +335,7 @@ export function ProjectView({
               <IconAction kind="map" href={site ? mapLink(site) : data.client.location_url!} label={t("openMap")} newTab />
             )}
             {data.client.phone && (
-              <IconAction kind="call" href={`tel:+${data.client.phone}`} label={t("call")} />
+              <IconAction kind="call" href={telHref(data.client.phone)!} label={t("call")} />
             )}
             <WhatsAppButton
               phone={data.client.phone}

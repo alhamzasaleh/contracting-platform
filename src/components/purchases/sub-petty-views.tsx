@@ -1,9 +1,11 @@
 "use client";
 import { m2Digits } from "@/lib/subcontractors/portal";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
-import { contactPhone, phoneForInput, phoneProblem } from "@/lib/validation/client-phone";
+import { phoneForInput } from "@/lib/validation/client-phone";
 import { formatIban } from "@/lib/validation/iban";
-import { displayPhone } from "@/lib/phone-display";
+import { displayPhone, telHref } from "@/lib/phone-display";
+import { waPhone } from "@/lib/whatsapp-link";
+import { SubPhoneNotes, useSubPhone, type FindSubPhone } from "@/components/subcontractors/sub-phone-field";
 import { subListRows } from "@/lib/subcontractors/list";
 import { subLinkState } from "@/lib/subcontractors/link";
 import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
@@ -133,7 +135,7 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
           )}
           {s.services.length > 0 && <span>· {s.services.map((k) => tp(`kind_${k}`)).join(sep)}</span>}
           {s.phone && (
-            <a href={`tel:+${s.phone}`} className="inline-flex min-h-11 items-center gap-1 text-foreground underline-offset-2 hover:underline" dir="ltr" data-testid="sub-phone">
+            <a href={telHref(s.phone)!} className="inline-flex min-h-11 items-center gap-1 text-foreground underline-offset-2 hover:underline" dir="ltr" data-testid="sub-phone">
               <Phone className="size-3.5" aria-hidden /> {displayPhone(s.phone)}
             </a>
           )}
@@ -143,9 +145,9 @@ function SubHead({ s, own, all, base, today, canManage, canPay, noProjects, onEd
         {row?.noPhone && (
           <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] font-semibold text-warning" data-testid="sub-no-phone">
             <AlertTriangle className="size-4 shrink-0" aria-hidden />
-            <span>{s.phone ? t("phoneLandline", { phone: ltr(phoneForInput(s.phone)) }) : t("noPhone")}</span>
+            <span>{s.phone ? t("phoneLandline", { phone: ltr(displayPhone(s.phone) ?? s.phone) }) : t("noPhone")}</span>
             {canManage && (
-              <button type="button" onClick={onEditPhone ?? onEdit} className="inline-flex min-h-11 items-center underline" data-testid="sub-no-phone-fix">
+              <button type="button" onClick={onEditPhone ?? onEdit} className="inline-flex min-h-11 min-w-11 items-center justify-center underline" data-testid="sub-no-phone-fix">
                 {s.phone ? t("phoneLandlineFix") : t("noPhoneFix")}
               </button>
             )}
@@ -251,7 +253,7 @@ function AgreementStatus({ id, closed, name, dues, set }: { id: string; closed: 
   );
 }
 
-function SubLink({ s, link, orgName, actions, working }: { s: SubcontractorsData["subs"][number]; link: { expires_at: string } | null; orgName: string; actions?: SubActions; /** he works on a project now */ working: boolean }) {
+function SubLink({ s, link, orgName, actions, working, owed = false }: { s: SubcontractorsData["subs"][number]; link: { expires_at: string } | null; orgName: string; actions?: SubActions; /** he works on a project now */ working: boolean; /** we owe him money: an ended link is worth chasing */ owed?: boolean }) {
   const autoToast = useAutoSentToast();
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
@@ -271,7 +273,8 @@ function SubLink({ s, link, orgName, actions, working }: { s: SubcontractorsData
       <p className="flex items-center gap-2 text-[13px] font-bold">
         <Link2 className="size-4" /> {t("pageTitle")}
       </p>
-      <p className={cn("text-[12px]", state.kind === "soon" || state.kind === "expired" ? "font-semibold text-warning" : "text-muted-foreground")} data-testid="sub-link-state">
+      {/* an ended link is a warning only when he still has something to follow — work running or money owed (Sara) */}
+      <p className={cn("text-[12px]", state.kind === "soon" || (state.kind === "expired" && (working || owed)) ? "font-semibold text-warning" : "text-muted-foreground")} data-testid="sub-link-state">
         {state.kind === "none"
           ? t("linkNone")
           : state.kind === "expired"
@@ -280,6 +283,11 @@ function SubLink({ s, link, orgName, actions, working }: { s: SubcontractorsData
               ? t("linkSoon", { n: state.days, date: fmt.date(state.until!) })
               : t("linkActive", { date: fmt.date(state.until!) })}
       </p>
+      {!waPhone(s.phone) && (
+        <p className="text-[12px] text-muted-foreground" data-testid="sub-link-no-wa">
+          {t("linkNoWa")}
+        </p>
+      )}
       {url && (
         <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3">
           <p className="text-[12px] text-warning">{t("linkOnce")}</p>
@@ -320,7 +328,8 @@ function SubLink({ s, link, orgName, actions, working }: { s: SubcontractorsData
         >
           <Send /> {live ? t("renewLink") : t("issueLink")}
         </Button>
-        {live && !url && <WhatsAppButton phone={s.phone} text={text} label={t("remindWhatsapp")} />}
+        {/* ending soon: a new link, not a reminder of the one about to end (Sara) */}
+        {state.kind === "active" && !url && <WhatsAppButton phone={s.phone} text={text} label={t("remindWhatsapp")} />}
         {live && (
           <Button size="sm" variant="ghost" loading={pending} onClick={() => run(actions?.revokeLinks && (() => actions.revokeLinks!({ id: s.id })), { onSuccess: () => setUrl(null) })}>
             <XCircle /> {t("revokeLink")}
@@ -444,7 +453,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                   </Button>
                 </div>
               )}
-              {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} />}
+              {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} owed={due > 0.005} />}
               {own.length === 0 && <p className="text-[13px] text-muted-foreground">{t("noAgreements")}</p>}
               {own.map((g) => {
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
@@ -664,7 +673,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                 );
               })}
               {/* his page's link: a rare tool, after his agreements (Sara) */}
-              {single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} />}
+              {single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active")} owed={due > 0.005} />}
             </section>
           );
         })
@@ -854,40 +863,14 @@ function VatQuestion({ g, canAnswer, answer }: { g: SubAgreementView; canAnswer:
   );
 }
 
-export function SubDialog({ initial, onClose, save, findPhone, focusPhone = false, base = "" }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }>; findPhone?: SubActions["findPhone"]; /** opened from «أضفه / عدّله»: the phone field takes the focus */ focusPhone?: boolean; base?: string }) {
+export function SubDialog({ initial, onClose, save, findPhone, focusPhone = false, base = "" }: { initial: Partial<SubcontractorsData["subs"][number]>; onClose: () => void; save?: Act<{ id: string }>; findPhone?: FindSubPhone; /** opened from «أضفه / عدّله»: the phone field takes the focus */ focusPhone?: boolean; base?: string }) {
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
   const { run, pending, fieldText } = useActionRunner();
   const [name, setName] = React.useState(initial.name ?? "");
-  const [phone, setPhone] = React.useState(phoneForInput(initial.phone));
-  // the number typed already belongs to another subcontractor: said, never blocked (piece 4a)
-  const [dup, setDup] = React.useState<{ number: string; name: string } | null>(null);
-  const asked = React.useRef(0);
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // a typed number WhatsApp can't reach is said while typing, once it is long enough (Sara)
-  const typedDigits = phone.replace(/\D/g, "");
-  const typedProblem = phone !== phoneForInput(initial.phone) && typedDigits.length >= 9 && !contactPhone.safeParse(phone).success;
-  const checkPhone = (typed: string) => {
-    setDup(null);
-    clearTimeout(timer.current);
-    const ask = ++asked.current;
-    const parsed = contactPhone.safeParse(typed);
-    if (!findPhone || !parsed.success || !parsed.data) return;
-    const p = parsed.data;
-    timer.current = setTimeout(() => {
-      void settle(() => findPhone({ phone: p, ...(initial.id ? { except: initial.id } : {}) })).then((r) => {
-        if (ask === asked.current && r.ok) setDup(r.data ?? null);
-      });
-    }, 350);
-  };
-  React.useEffect(() => {
-    const ref = asked;
-    const tm = timer;
-    return () => {
-      ref.current++;
-      clearTimeout(tm.current);
-    };
-  }, []);
+  // his WhatsApp phone: the same check as his team in the schedule (piece 4a, Sara round 2)
+  const ph = useSubPhone({ initial: initial.phone, findPhone, except: initial.id });
+  const phone = ph.phone;
   const [services, setServices] = React.useState<ServiceKind[]>(initial.services ?? []);
   const [vat, setVat] = React.useState(initial.vat_number ?? "");
   const [vatSince, setVatSince] = React.useState(initial.vat_since ?? "");
@@ -901,7 +884,7 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
     <FormDialog
       open
       onOpenChange={(v) => !v && onClose()}
-      title={initial.id ? t("edit") : t("newSub")}
+      title={initial.id ? t("editNamed", { name: initial.name ?? "" }) : t("newSub")}
       pending={pending}
       submitDisabled={!!vat.trim() && (!vatSince || vatSince > todayDay())}
       onSubmit={() =>
@@ -916,29 +899,12 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
       <Field
         id="sb-phone"
         label={t("phone")}
-        hint={dup || typedProblem ? undefined : initial.id && phoneProblem(initial.phone) && phone === phoneForInput(initial.phone) ? undefined : t("phoneHint")}
+        hint={ph.quiet ? undefined : t("phoneHint")}
         error={errors.phone === "required" ? t("required") : errors.phone ? t("phoneInvalid") : undefined}
       >
-        <Input value={phone} onChange={(e) => { setPhone(e.target.value); checkPhone(e.target.value); }} inputMode="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" autoFocus={focusPhone} data-testid="sub-phone-input" />
+        <Input value={phone} onChange={(e) => ph.setPhone(e.target.value)} inputMode="tel" dir="ltr" className="font-latin rtl:text-right" placeholder="05xxxxxxxx" autoFocus={focusPhone} data-testid="sub-phone-input" />
       </Field>
-      {!errors.phone && (typedProblem || (initial.id && phoneProblem(initial.phone) && phone === phoneForInput(initial.phone))) && (
-        <p className="-mt-2 text-[13px] text-warning" data-testid="sub-phone-warn">
-          {typedProblem ? t("phoneInvalid") : phoneProblem(initial.phone) === "none" ? t("phoneAddHint") : t("phoneInvalid")}
-        </p>
-      )}
-      {dup && (
-        <p className="-mt-2 text-[13px] text-warning" data-testid="sub-phone-taken">
-          {t.rich("phoneTaken", {
-            name: dup.name,
-            number: ltr(dup.number),
-            n: (chunks) => (
-              <Link href={`${base}/projects/subcontractors/${dup.number}`} className="inline-flex min-h-11 items-center whitespace-nowrap underline" target="_blank">
-                {chunks}
-              </Link>
-            ),
-          })}
-        </p>
-      )}
+      <SubPhoneNotes check={ph} base={base} shown={!errors.phone} />
       <div className="flex flex-wrap gap-2">
         {(["gypsum", "interior", "exterior"] as const).map((s) => (
           <button
@@ -946,7 +912,7 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
             type="button"
             aria-pressed={services.includes(s)}
             onClick={() => setServices(services.includes(s) ? services.filter((x) => x !== s) : [...services, s])}
-            className={cn("h-10 rounded-full px-4 text-[14px] ring-1", services.includes(s) ? "bg-primary text-primary-foreground ring-primary" : "bg-surface ring-border")}
+            className={cn("h-11 rounded-full px-4 text-[14px] ring-1", services.includes(s) ? "bg-primary text-primary-foreground ring-primary" : "bg-surface ring-border")}
           >
             {tp(`kind_${s}`)}
           </button>

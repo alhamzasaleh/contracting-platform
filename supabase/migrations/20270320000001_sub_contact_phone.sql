@@ -43,7 +43,7 @@ begin
     if tg_op = 'INSERT' or old.phone is not null then
       raise exception 'subcontractor phone required' using errcode = '23502';
     end if;
-  elsif (tg_op = 'INSERT' or new.phone is distinct from old.phone) and new.phone !~ '^[1-9][0-9]{7,14}$' then
+  elsif (tg_op = 'INSERT' or new.phone is distinct from old.phone) and (new.phone !~ '^[1-9][0-9]{7,14}$' or new.phone like '9660%') then
     raise exception 'subcontractor phone invalid' using errcode = '23514';
   end if;
   return new;
@@ -72,7 +72,7 @@ begin
     raise exception 'subcontractor phone required' using errcode = '23502';
   end if;
   if new.contact_phone is not null and (tg_op = 'INSERT' or new.contact_phone is distinct from old.contact_phone)
-     and new.contact_phone !~ '^[1-9][0-9]{7,14}$' then
+     and (new.contact_phone !~ '^[1-9][0-9]{7,14}$' or new.contact_phone like '9660%') then
     raise exception 'team phone invalid' using errcode = '23514';
   end if;
   return new;

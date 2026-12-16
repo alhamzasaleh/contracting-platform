@@ -22,7 +22,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   canCancel: true,
   vatRate: 15,
   canSeeVouchers: true,
-  links: [{ subcontractor_id: "s1", created_at: "2026-11-20T10:00:00Z", expires_at: "2027-11-20T10:00:00Z" }],
+  links: [{ subcontractor_id: "s1", created_at: "2026-11-20T10:00:00Z", expires_at: "2027-02-18T21:00:00Z" }],
   projects,
   subs: [
     { id: "s1", number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", phone: "966551112222", services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: true },
@@ -175,7 +175,7 @@ export const SAMPLE_SUB_PAGE: SubPortalData = {
   subcontractor: UNREGISTERED,
   vat_rate: 15,
   buyer: BUYER,
-  expires_at: "2027-11-20T10:00:00Z",
+  expires_at: "2027-02-18T21:00:00Z",
   today: PAGE_TODAY,
   agreements: [onPage({
     id: "g1", contract: "C-2026-003", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس", scope: "تركيب أسقف الدور الأرضي", basis: "per_m2", rate: 15, quantity_m2: 400,
@@ -280,4 +280,19 @@ export const SAMPLE_SUB_STATEMENT_BEFORE_REG: SubStatementDoc = {
 export function subsWithPhones(phone: string | undefined): typeof SAMPLE_SUB_LIST {
   if (phone !== "none") return SAMPLE_SUB_LIST;
   return { ...SAMPLE_SUB_LIST, subs: SAMPLE_SUB_LIST.subs.map((s) => (s.number === "SC-2026-005" ? { ...s, phone: null } : s.number === "SC-2026-007" ? { ...s, phone: "0114567890" } : s)) };
+}
+
+/**
+ * `?link=soon|lastday|expired` on a subcontractor's preview page (Sara, round 2 of piece 4): his page link
+ * ending in five days, ending tonight (Riyadh), or ended — relative to now, as the card reads the clock.
+ */
+export function withLinkState<T extends { subs: { id: string }[]; links?: { subcontractor_id: string; created_at: string; expires_at: string }[] }>(data: T, state: string | undefined, subId: string): T {
+  if (state !== "soon" && state !== "lastday" && state !== "expired") return data;
+  const now = Date.now();
+  // Riyadh midnight after today = 21:00 UTC (no DST)
+  const tonight = new Date(now + 3 * 3600_000);
+  tonight.setUTCHours(0, 0, 0, 0);
+  const end = tonight.getTime() + 21 * 3600_000;
+  const exp = state === "lastday" ? end : state === "soon" ? end + 5 * 86_400_000 : end - 10 * 86_400_000;
+  return { ...data, links: [{ subcontractor_id: subId, created_at: new Date(exp - 91 * 86_400_000).toISOString(), expires_at: new Date(exp).toISOString() }] };
 }

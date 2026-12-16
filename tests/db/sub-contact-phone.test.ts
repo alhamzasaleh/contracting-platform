@@ -25,7 +25,7 @@ describe("the subcontractor's contact phone", () => {
     expect((await add("أبو فهد", "966551234567")).rows).toHaveLength(1);
   });
   it("a number WhatsApp can't reach is refused", async () => {
-    for (const p of ["0112345678", "00966551234567", "0551234567"]) await expectDenied(add(`رقم ${p}`, p), /subcontractor phone invalid/);
+    for (const p of ["0112345678", "00966551234567", "0551234567", "9660551234567"]) await expectDenied(add(`رقم ${p}`, p), /subcontractor phone invalid/);
     expect((await add("مقاول دبي", "971501234567")).rows).toHaveLength(1);
   });
   it("his phone can't be emptied; other edits still work", async () => {

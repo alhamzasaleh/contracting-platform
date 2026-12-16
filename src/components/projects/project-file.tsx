@@ -1,5 +1,6 @@
 "use client";
 
+import { telHref } from "@/lib/phone-display";
 import { fadeMask, useMoreSides } from "@/components/ui/more-sides";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -252,7 +253,7 @@ export function ProjectFile({
             {/* the client at one tap: call, WhatsApp, the site on the map · icons, the name as a tooltip */}
             {(client.phone || whatsapp || mapHref) && (
               <span className="flex items-center gap-2" data-testid="file-contact">
-                {client.phone && <IconAction kind="call" href={`tel:+${client.phone}`} label={t("call")} />}
+                {client.phone && <IconAction kind="call" href={telHref(client.phone)!} label={t("call")} />}
                 {whatsapp && <IconAction kind="whatsapp" href={whatsapp} label={t("whatsapp")} newTab />}
                 {mapHref && <IconAction kind="map" href={mapHref} label={t("map")} newTab />}
               </span>

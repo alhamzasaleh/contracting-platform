@@ -37,7 +37,7 @@ type SaveClient = (i: Record<string, unknown>) => Promise<ActionResult<{ number:
 type FindPhone = (i: { phone: string; except?: string }) => Promise<ActionResult<{ number: string; name: string } | null>>;
 
 export { displayPhone } from "@/lib/phone-display";
-import { displayPhone } from "@/lib/phone-display";
+import { displayPhone, telHref } from "@/lib/phone-display";
 
 function ClientDialog({
   client,
@@ -353,7 +353,7 @@ export function ClientDetailView({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {client.phone && <IconAction kind="call" href={`tel:+${client.phone}`} label={t("call")} />}
+          {client.phone && <IconAction kind="call" href={telHref(client.phone)!} label={t("call")} />}
           {wa && <IconAction kind="whatsapp" href={wa} label={t("whatsapp")} newTab />}
           {detail.waThread && (
             <Button asChild variant="secondary" size="sm">

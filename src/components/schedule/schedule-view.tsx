@@ -17,6 +17,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import type { ActionResult } from "@/lib/actions";
+import { SubPhoneNotes, useSubPhone, type FindSubPhone } from "@/components/subcontractors/sub-phone-field";
 import type { ScheduleData, ScheduleEntry, ScheduleProject, ScheduleTeam } from "@/lib/data/schedule";
 import type { ServiceKind, QuoteService } from "@/lib/pricing";
 import { addDays, conflicts, daysBetween, earliestStart, overlaps, weekStart, windowDays, type Day } from "@/lib/schedule";
@@ -24,7 +25,7 @@ import { projectHref } from "@/lib/finance";
 import { cn, ltr } from "@/lib/utils";
 
 type Save = (i: Record<string, unknown>) => Promise<ActionResult<{ id: string }>>;
-export type ScheduleActions = { saveTeam: Save; saveEntry: Save; deleteEntry: (i: { id: string }) => Promise<ActionResult> };
+export type ScheduleActions = { saveTeam: Save; saveEntry: Save; deleteEntry: (i: { id: string }) => Promise<ActionResult>; /** another subcontractor with the typed number (purchases.manage) */ findSubPhone?: FindSubPhone };
 
 const SERVICES: ServiceKind[] = ["gypsum", "interior", "exterior"];
 const COLORS = ["#9A5231", "#22262A", "#55654F", "#3B5B7A", "#6B4E71", "#75654E"];
@@ -108,7 +109,7 @@ export function ScheduleView({
       )}
 
       {entry && <EntryDialog data={data} today={today} base={base} initial={entry} onClose={() => setEntry(null)} actions={actions} />}
-      {team && <TeamDialog data={data} initial={team} onClose={() => setTeam(null)} actions={actions} />}
+      {team && <TeamDialog data={data} base={base} initial={team} onClose={() => setTeam(null)} actions={actions} />}
     </div>
   );
 }
@@ -593,7 +594,7 @@ function Teams({ data, onEdit }: { data: ScheduleData; onEdit?: (t: Partial<Sche
   );
 }
 
-function TeamDialog({ data, initial, onClose, actions }: { data: ScheduleData; initial: Partial<ScheduleTeam>; onClose: () => void; actions?: ScheduleActions }) {
+function TeamDialog({ data, base = "", initial, onClose, actions }: { data: ScheduleData; base?: string; initial: Partial<ScheduleTeam>; onClose: () => void; actions?: ScheduleActions }) {
   const t = useTranslations("schedule");
   const tp = useTranslations("pricing");
   const router = useRouter();
@@ -602,7 +603,9 @@ function TeamDialog({ data, initial, onClose, actions }: { data: ScheduleData; i
   const [kind, setKind] = React.useState<ScheduleTeam["kind"]>(initial.kind ?? "inhouse");
   const [services, setServices] = React.useState<ServiceKind[]>(initial.services ?? []);
   const [color, setColor] = React.useState(initial.color ?? COLORS[0]);
-  const [phone, setPhone] = React.useState(phoneForInput(initial.contact_phone));
+  // the subcontractor's WhatsApp phone: the same check as his own dialog (Sara, round 2)
+  const ph = useSubPhone({ initial: initial.contact_phone, findPhone: actions?.findSubPhone, except: initial.subcontractor_id, existing: !!initial.id && initial.kind === "external" });
+  const phone = ph.phone;
   const [members, setMembers] = React.useState<string[]>(initial.members ?? []);
   const [active, setActive] = React.useState(initial.is_active ?? true);
   const [notes, setNotes] = React.useState(initial.notes ?? "");
@@ -665,7 +668,7 @@ function TeamDialog({ data, initial, onClose, actions }: { data: ScheduleData; i
               type="button"
               aria-pressed={services.includes(s)}
               onClick={() => setServices(toggle(services, s))}
-              className={cn("h-10 rounded-full px-4 text-[14px] ring-1", services.includes(s) ? "bg-primary text-primary-foreground ring-primary" : "bg-surface ring-border")}
+              className={cn("h-11 rounded-full px-4 text-[14px] ring-1", services.includes(s) ? "bg-primary text-primary-foreground ring-primary" : "bg-surface ring-border")}
             >
               {tp(`kind_${s}`)}
             </button>
@@ -715,12 +718,13 @@ function TeamDialog({ data, initial, onClose, actions }: { data: ScheduleData; i
           id="tm-phone"
           label={t("contactPhone")}
           optional={initial.id && !initial.contact_phone ? t("optional") : undefined}
-          hint={t("phoneHint")}
+          hint={ph.quiet ? undefined : t("phoneHint")}
           error={errors.contact_phone === "required" ? (initial.contact_phone ? t("phoneKeep") : t("required")) : errors.contact_phone ? t("phoneInvalid") : undefined}
         >
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="font-latin rtl:text-right" />
+          <Input value={phone} onChange={(e) => ph.setPhone(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="font-latin rtl:text-right" data-testid="team-phone-input" />
         </Field>
       )}
+      {kind === "external" && <SubPhoneNotes check={ph} base={base} shown={!errors.contact_phone} />}
       <label className="flex items-center justify-between gap-3 text-[14px]">
         <span>{t("active")}</span>
         <Switch checked={active} onCheckedChange={setActive} />
