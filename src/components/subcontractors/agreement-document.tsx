@@ -109,8 +109,12 @@ export function SubAgreementDocument({ terms, version, logoUrl, natural = false 
           <p data-testid="agreement-vat">
             {terms.registered
               ? inclusive
-                ? v && t("vatIncluded", { rate: fmt.number(terms.vat_rate), net: fmt.money(v.net), vat: fmt.money(v.vat) })
-                : v && t("vatAdded", { rate: fmt.number(terms.vat_rate), vat: fmt.money(v.vat), total: fmt.money(v.total) })
+                ? v
+                  ? t("vatIncluded", { rate: fmt.number(terms.vat_rate), net: fmt.money(v.net), vat: fmt.money(v.vat) })
+                  : t("vatIncludedNoValue", { rate: fmt.number(terms.vat_rate) })
+                : v
+                  ? t("vatAdded", { rate: fmt.number(terms.vat_rate), vat: fmt.money(v.vat), total: fmt.money(v.total) })
+                  : t("vatAddedNoValue", { rate: fmt.number(terms.vat_rate) })
               : t("vatNotRegistered", { inc: String(inclusive) })}
           </p>
           {terms.registered && <p>{t("vatInvoice")}</p>}

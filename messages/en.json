@@ -5889,6 +5889,8 @@
     "signedOn": "Signed on {date}",
     "awaitingSign": "Awaiting the second party's signature",
     "signatureLine": "Signature",
-    "signatureAlt": "Second party's signature"
+    "signatureAlt": "Second party's signature",
+    "vatIncludedNoValue": "The price includes VAT at {rate}%.",
+    "vatAddedNoValue": "VAT at {rate}% is added to the price on the value of the work executed."
   }
 }

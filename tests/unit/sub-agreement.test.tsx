@@ -155,6 +155,17 @@ describe("Abdulaziz's figures", () => {
   });
 });
 
+describe("a registered subcontractor per m² with no quantity yet (Abdulaziz's match, ق7)", () => {
+  it("the VAT sentence stays, without amounts: added to the price, or included in it", () => {
+    const noQty = { ...SAMPLE_AGREEMENT_PER_M2_VAT, quantity_m2: null, value: null };
+    const added = read(render(<SubAgreementDocument terms={noQty} version={null} />));
+    expect(added).toContain("يُضاف إلى السعر ضريبة القيمة المضافة 15%");
+    const included = read(render(<SubAgreementDocument terms={{ ...noQty, price_includes_vat: true }} version={null} />));
+    expect(included).toContain("السعر شامل ضريبة القيمة المضافة 15%");
+    expect(read(render(<SubAgreementDocument terms={noQty} version={null} />, "en"))).toContain("VAT at 15% is added to the price");
+  });
+});
+
 describe("his page", () => {
   it("an agreement waiting for him: its number, «راجع الاتفاقية ووقّعها» as the clay button, and no warranty line yet", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="previewtoken0001" />);

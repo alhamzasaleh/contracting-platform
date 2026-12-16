@@ -5889,6 +5889,8 @@
     "signedOn": "وقّع في {date}",
     "awaitingSign": "بانتظار توقيع الطرف الثاني",
     "signatureLine": "التوقيع",
-    "signatureAlt": "توقيع الطرف الثاني"
+    "signatureAlt": "توقيع الطرف الثاني",
+    "vatIncludedNoValue": "السعر شامل ضريبة القيمة المضافة {rate}%.",
+    "vatAddedNoValue": "يُضاف إلى السعر ضريبة القيمة المضافة {rate}% على قيمة الأعمال المنفذة."
   }
 }
