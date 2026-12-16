@@ -11,16 +11,16 @@ export const SAMPLE_INPUT_VAT: InputVatData = {
   noNumber: 312,
   noInvoice: { amount: 450, count: 1, subs: [{ number: "SC-2026-002", name: "ورشة الألوان", href: "/projects/subcontractors/SC-2026-002" }] },
   beforeReg: 230,
-  today: "2026-12-01",
+  today: "2026-12-16",
   canManage: true,
   periods: [
-    { period: "2026-10-01", amount: 1920, subs: 900, review: 1, reviewSubs: [{ number: "SC-2026-001", name: "مؤسسة الإتقان للجبس", href: "/projects/subcontractors/SC-2026-001" }], closed: null, late: 0, canClose: false },
+    { period: "2026-10-01", amount: 1920, subs: 900, review: 1, reviewSubs: [{ number: "SC-2026-003", name: "مؤسسة عدسة رؤيا الأمنية", href: "/projects/subcontractors/SC-2026-003" }], closed: null, late: 0, canClose: false },
     { period: "2026-07-01", amount: 2145, subs: 0, review: 0, reviewSubs: [], closed: null, late: 0, canClose: true },
     { period: "2026-04-01", amount: 3000, subs: 600, review: 0, reviewSubs: [], closed: { id: "q2", period: "2026-04-01", expected: 3000, expected_subs: 600, recovered: 2850, recovered_on: "2026-08-20", closed_at: "2026-08-20T09:00:00Z", note: null }, late: 120, canClose: false },
   ],
   projects: [
-    { key: "c3", number: "C-2026-003", client: "أبو محمد العتيبي", href: "/contracts/C-2026-003", open: 2460, recovered: 1900 },
-    { key: "c1", number: "C-2026-001", client: "أم خالد", href: "/contracts/C-2026-001", open: 1365, recovered: 950 },
+    { key: "c3", number: "C-2026-003", client: "شركة البناء المتقن · مجلس السهلي", href: "/projects/C-2026-003", open: 2460, recovered: 1900 },
+    { key: "c1", number: "C-2026-001", client: "أم خالد · فيلا النرجس", href: "/projects/C-2026-001", open: 1365, recovered: 950 },
     { key: "", number: null, client: null, href: null, open: 360, recovered: 0 },
   ],
 };

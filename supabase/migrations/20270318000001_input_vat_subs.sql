@@ -26,8 +26,13 @@ update public.subcontractor_payments set invoice_set_at = now() where invoice_nu
 
 alter table public.input_vat_periods add column expected_purchases numeric(14, 2) not null default 0 check (expected_purchases >= 0);
 alter table public.input_vat_periods add column expected_subs numeric(14, 2) not null default 0 check (expected_subs >= 0);
--- quarters closed before: purchases only
-update public.input_vat_periods set expected_purchases = expected;
+-- the company's VAT registration day when the quarter was closed: its subcontractors' vouchers were counted
+-- from it, and only those are covered by it (Munira: the closing and the lock follow one rule; removing the
+-- VAT number later changes nothing). Null = not registered then (no voucher counted).
+alter table public.input_vat_periods add column vat_since date;
+-- quarters closed before: purchases only (no voucher was counted; their invoices are taken as written now below)
+update public.input_vat_periods r set expected_purchases = r.expected,
+  vat_since = (select (o.vat_since at time zone 'Asia/Riyadh')::date from public.organizations o where o.id = r.organization_id);
 
 -- the claimable tax of one voucher's quarter (null = not claimable): his invoice, VAT, on or after our registration
 create or replace function private.sub_voucher_vat_quarter(p public.subcontractor_payments)
@@ -44,8 +49,9 @@ as $$
 $$;
 revoke all on function private.sub_voucher_vat_quarter(public.subcontractor_payments) from public;
 
--- a closed quarter covers this voucher (his invoice with VAT, written before the closing) — whatever the
--- company's registration is now (removing its VAT number never unlocks it — integration review)
+-- a closed quarter covers this voucher: his invoice with VAT, written before the closing, dated on or after the
+-- registration day saved with it — exactly what the closing counted (Munira); the company's registration now
+-- doesn't matter (removing its VAT number never unlocks it — integration review)
 create or replace function private.sub_voucher_closed(p public.subcontractor_payments)
 returns boolean
 language sql
@@ -56,6 +62,7 @@ as $$
   select p.invoice_number is not null and p.vat > 0 and exists (
     select 1 from public.input_vat_periods r
     where r.organization_id = p.organization_id and r.period = date_trunc('quarter', coalesce(p.invoice_date, p.paid_on))::date
+      and r.vat_since is not null and coalesce(p.invoice_date, p.paid_on) >= r.vat_since
       and p.invoice_set_at <= r.closed_at)
 $$;
 revoke all on function private.sub_voucher_closed(public.subcontractor_payments) from public;
@@ -172,8 +179,9 @@ begin
   end if;
   begin
     -- closed at the moment after the locks (a voucher written while it waited stamps after it)
-    insert into public.input_vat_periods (organization_id, period, expected, expected_purchases, expected_subs, recovered, recovered_on, note, closed_at)
-    values (p_org, p_period, v_parts.purchases + v_parts.subs, v_parts.purchases, v_parts.subs, p_recovered, p_on, nullif(btrim(coalesce(p_note, '')), ''), clock_timestamp())
+    insert into public.input_vat_periods (organization_id, period, expected, expected_purchases, expected_subs, recovered, recovered_on, note, closed_at, vat_since)
+    values (p_org, p_period, v_parts.purchases + v_parts.subs, v_parts.purchases, v_parts.subs, p_recovered, p_on, nullif(btrim(coalesce(p_note, '')), ''), clock_timestamp(),
+            (select (o.vat_since at time zone 'Asia/Riyadh')::date from public.organizations o where o.id = p_org))
     returning id into v_id;
   exception when unique_violation then
     raise exception 'this quarter is closed already' using errcode = '22023';
@@ -332,8 +340,7 @@ end;
 $$;
 revoke all on function private.sub_vat_recompute(uuid, boolean, boolean, uuid) from public;
 
--- which of his vouchers a closed VAT quarter covers, for the subcontractor's card (its readers: purchases.view
--- or finance.view, like the vouchers): cancelling it or changing his invoice waits for the quarter's reopening
+-- which of his vouchers a closed VAT quarter covers, for the subcontractor's card (the vouchers' readers): cancelling it or changing his invoice waits for the quarter's reopening
 create or replace function public.sub_vouchers_closed(p_org uuid)
 returns table (id uuid, period date)
 language plpgsql
@@ -342,7 +349,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not (private.has_permission(p_org, 'purchases.view') or private.has_permission(p_org, 'finance.view')) then
+  -- the vouchers' own readers (finance.view, or purchases.view + costs.view): never the field supervisor
+  if not (private.has_permission(p_org, 'finance.view') or (private.has_permission(p_org, 'purchases.view') and private.has_permission(p_org, 'costs.view'))) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
   if not exists (select 1 from public.input_vat_periods r where r.organization_id = p_org) then

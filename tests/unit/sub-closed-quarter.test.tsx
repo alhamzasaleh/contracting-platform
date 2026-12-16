@@ -40,8 +40,12 @@ describe("his card says a voucher is in a closed VAT quarter", () => {
     const { render } = await import("./helpers/render");
     const sub = SAMPLE_SUB_LIST.subs.find((x) => x.number === "SC-2026-003")!;
     const agreements = SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id).map((g) => ({ ...g, payments: g.payments.map((p) => ({ ...p, closedQuarter: "2026-10-01" })) }));
-    const html = render(React.createElement(SubcontractorsView, { single: true, data: { ...SAMPLE_SUB_LIST, canPay: true, canCancel: true, subs: [sub], agreements }, actions: { setInvoice: async () => ({ ok: true as const }), cancelPayment: async () => ({ ok: true as const }) } as never }));
+    const html = render(React.createElement(SubcontractorsView, { single: true, data: { ...SAMPLE_SUB_LIST, canPay: true, canCancel: true, canSeeVouchers: true, subs: [sub], agreements }, actions: { setInvoice: async () => ({ ok: true as const }), cancelPayment: async () => ({ ok: true as const }) } as never }));
     expect(html).toContain('data-testid="pay-closed-quarter"');
-    expect(html).toContain("داخل ربع ضريبة مقفل");
+    expect(html).toContain("ضمن الربع 4، 2026 في ضريبة المشتريات (مقفل)");
+    // «راجع فاتورته» stays said, but no way to change it while the quarter is closed (Sara)
+    expect(html).toContain('data-testid="pay-invoice-review"');
+    expect(html).not.toContain("راجع الضريبة");
+    expect(html).toContain('data-testid="pay-closed-quarter-link"');
   });
 });

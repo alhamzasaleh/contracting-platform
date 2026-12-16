@@ -215,6 +215,21 @@ describe("closing a quarter takes them in", () => {
     }
   });
 
+  it("an invoice dated before the registration, in a closed quarter, was never counted: not covered, can be cancelled (Munira)", async () => {
+    const prev = (await asAdmin((q) => q<{ p: string }>("select (date_trunc('quarter', $1::date))::date::text as p", [plus(Q, -45)]))).rows[0].p;
+    const s = await newSub("مقاول قبل التسجيل", plus(Q, -120));
+    const g = await newAgreement(s, 10, 100);
+    await work(g, 100, plus(Q, -50));
+    const p = await pay(g, 1150, plus(Q, -44), "INV-6");
+    const id = await close(fin, prev, 0);
+    const saved = await asAdmin((q) => q<{ s: string; d: string | null }>("select expected_subs as s, vat_since::text as d from public.input_vat_periods where id = $1", [id])).then((r) => r.rows[0]);
+    expect([Number(saved.s), saved.d]).toEqual([0, plus(Q, -30)]);
+    const closedIds = await as({ userId: fin }, (q) => q<{ id: string }>("select id from public.sub_vouchers_closed($1)", [org])).then((r) => r.rows.map((x) => x.id));
+    expect(closedIds).not.toContain(p);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1, 'قبل التسجيل')", [p]));
+    await as({ userId: fin }, (q) => q("select public.reopen_input_vat_period($1)", [id]));
+  });
+
   it("after reopening the quarter it can change again", async () => {
     await as({ userId: fin }, (q) => q("select public.reopen_input_vat_period($1)", [period]));
     await setInvoice(fin, main, "INV-778", 850);
@@ -239,5 +254,14 @@ describe("the tab's list of vouchers", () => {
     const viewer = await createUser("966500007503");
     await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, viewer]));
     await expectDenied(as({ userId: viewer }, (q) => q("select * from public.input_vat_vouchers($1)", [org])), /not allowed/);
+  });
+});
+
+describe("the field supervisor never reads them (Munira)", () => {
+  it("both functions refuse him (no finance.view, no costs.view)", async () => {
+    const field = await createUser("966500007504");
+    await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'field')", [org, field]));
+    await expectDenied(as({ userId: field }, (q) => q("select * from public.input_vat_vouchers($1)", [org])), /not allowed/);
+    await expectDenied(as({ userId: field }, (q) => q("select * from public.sub_vouchers_closed($1)", [org])), /not allowed/);
   });
 });

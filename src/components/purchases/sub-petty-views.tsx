@@ -320,6 +320,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
   const sep = useListSep();
   const t = useTranslations("subs");
   const tp = useTranslations("pricing");
+  const quarterName = useVatQuarterName();
   const { fmt } = useFormatter();
   const dueWhen = useSubDueWhen();
   const [subDialog, setSubDialog] = React.useState<Partial<SubcontractorsData["subs"][number]> | null>(null);
@@ -559,7 +560,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 {e.type === "pay" && e.invoice_review && (
                                   <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="pay-invoice-review">
                                     <span className="font-semibold text-warning">{t("invoiceReview")}</span>
-                                    {data.canPay && actions?.setInvoice && !e.inQoyod && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} cap={invoiceVatCap(g.vat, e.paid_on, e.amount)} review />}
+                                    {data.canPay && actions?.setInvoice && !e.inQoyod && !e.closedQuarter && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} cap={invoiceVatCap(g.vat, e.paid_on, e.amount)} review />}
                                   </span>
                                 )}
                                 {e.type === "pay" && (e.vat ?? 0) > 0 && !e.invoice_number && (
@@ -570,7 +571,17 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 )}
 
                                 {e.type === "pay" && e.closedQuarter && (data.canPay || data.canCancel) && (
-                                  <span className="block text-[13px] text-muted-foreground" data-testid="pay-closed-quarter">{t("payClosedQuarter")}</span>
+                                  <span className="block text-[13px] text-muted-foreground" data-testid="pay-closed-quarter">
+                                    {t("payClosedQuarter", { quarter: quarterName(e.closedQuarter) })}
+                                    {data.canSeeVouchers && (
+                                      <>
+                                        {" "}
+                                        <Link href={`${base}/reports?tab=vat`} className="font-semibold text-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="pay-closed-quarter-link">
+                                          {t("openPurchaseVat")}
+                                        </Link>
+                                      </>
+                                    )}
+                                  </span>
                                 )}
                                 {e.type === "work" && !e.due && g.vat?.since && e.date < g.vat.since && (
                                   <span className="block text-muted-foreground" data-testid="work-no-vat">{t("workBeforeReg")}</span>
@@ -656,10 +667,17 @@ function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgree
   );
 }
 
+/** «الربع 4، 2026» from the quarter's first day */
+function useVatQuarterName() {
+  const tf = useTranslations("finance");
+  return (period: string) => tf("vatQuarter", { q: Math.floor((Number(period.slice(5, 7)) - 1) / 3) + 1, y: period.slice(0, 4) });
+}
+
 function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
   const t = useTranslations("subs");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
+  const quarterName = useVatQuarterName();
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [ask, setAsk] = React.useState(false);
@@ -688,7 +706,7 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: strin
             </DropdownMenuItem>
           )}
           {cancel && entry.inQoyod && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground">{t("cancelInQoyod")}</p>}
-          {cancel && !entry.inQoyod && entry.closedQuarter && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground" data-testid="cancel-closed-quarter">{t("cancelClosedQuarter")}</p>}
+          {cancel && !entry.inQoyod && entry.closedQuarter && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground" data-testid="cancel-closed-quarter">{t("cancelClosedQuarter", { quarter: quarterName(entry.closedQuarter) })}</p>}
         </DropdownMenuContent>
       </DropdownMenu>
       <FormDialog

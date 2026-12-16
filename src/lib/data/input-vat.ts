@@ -30,7 +30,7 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
   const orgId = session.organization.id;
   const [{ data: purchases, error }, { data: periods, error: pErr }, { data: me }, vouchers, vatSince] = await Promise.all([
     supabase.from("purchases").select("id, number, contract_id, supplier_vat, invoice_date, recorded_at, vat, vat_in_cost").eq("organization_id", orgId).eq("status", "recorded").gt("vat", 0).limit(20000),
-    supabase.from("input_vat_periods").select("id, period, expected, expected_subs, recovered, recovered_on, closed_at, note").eq("organization_id", orgId),
+    supabase.from("input_vat_periods").select("id, period, expected, expected_subs, vat_since, recovered, recovered_on, closed_at, note").eq("organization_id", orgId),
     // closing covers every project (the database refuses a member limited to some): offered only then
     supabase.from("memberships").select("role, project_scope").eq("organization_id", orgId).eq("user_id", session.userId).maybeSingle(),
     loadVatVouchers(supabase, orgId),

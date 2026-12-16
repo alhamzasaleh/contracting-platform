@@ -132,10 +132,12 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     // his VAT rate (the database's split uses the same; 15 by default)
     loadVatRate(supabase, orgId),
     // vouchers a closed VAT quarter covers (piece 2c-1): cancelling / changing his invoice waits for its reopening
-    supabase.rpc("sub_vouchers_closed", { p_org: orgId }).then(({ data, error }) => {
-      if (error) throw error;
-      return new Map((data ?? []).map((r) => [r.id, r.period]));
-    }),
+    can(session, "finance.view") || can(session, "costs.view")
+      ? supabase.rpc("sub_vouchers_closed", { p_org: orgId }).then(({ data, error }) => {
+          if (error) throw error;
+          return new Map((data ?? []).map((r) => [r.id, r.period]));
+        })
+      : Promise.resolve(new Map<string, string>()),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {

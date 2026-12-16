@@ -24,7 +24,7 @@ test("the purchase VAT tab: per quarter, per project, and closing an ended quart
   await expect(dialog.getByRole("heading")).toContainText("الربع 3، 2026");
   const amount = dialog.getByLabel("المبلغ اللي انسترد");
   await expect(amount).toHaveValue("2145");
-  const save = dialog.getByRole("button", { name: "حفظ" });
+  const save = dialog.getByRole("button", { name: "إقفال الربع" });
   // an empty amount never closes the quarter on 0
   await amount.fill("");
   await save.click();
@@ -52,7 +52,7 @@ test("subcontractors' vouchers in the purchase VAT tab: his share of a quarter, 
   const q4 = tab.getByTestId("vat-period").filter({ hasText: "الربع 4، 2026" });
   await expect(q4.getByTestId("vat-subs-part")).toHaveText(/منها مقاولو الباطن\s+\u200f?900\.00/);
   await expect(q4.getByTestId("vat-review")).toContainText("سند واحد فاتورته تحتاج مراجعة");
-  await expect(q4.getByTestId("vat-review").getByRole("link", { name: "مؤسسة الإتقان للجبس" })).toHaveAttribute("href", /\/projects\/subcontractors\/SC-2026-001$/);
+  await expect(q4.getByTestId("vat-review").getByRole("link", { name: "مؤسسة عدسة رؤيا الأمنية" })).toHaveAttribute("href", /\/projects\/subcontractors\/SC-2026-003$/);
   // a closed quarter keeps its subcontractors' part as saved
   await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 2، 2026" }).getByTestId("vat-subs-part")).toHaveText(/600\.00/);
   const none = tab.getByTestId("vat-no-invoice");
@@ -61,5 +61,7 @@ test("subcontractors' vouchers in the purchase VAT tab: his share of a quarter, 
   await expect(tab.getByTestId("vat-before-reg")).toContainText("قبل تسجيلكم في الضريبة");
   // closing says what it locks
   await tab.getByTestId("vat-close").click();
-  await expect(page.getByRole("dialog").getByTestId("vat-close-locks")).toContainText("ما تنلغى ولا تتعدّل فاتورتها");
+  // the third quarter carries no subcontractor: nothing to say it locks
+  await expect(page.getByRole("dialog").getByTestId("vat-close-locks")).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("button", { name: "إقفال الربع" })).toBeVisible();
 });

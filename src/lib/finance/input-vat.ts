@@ -18,7 +18,7 @@ export type VatPurchase = {
   vat: number;
   vat_in_cost: boolean | null;
 };
-export type VatPeriod = { id: string; period: string; expected: number; expected_subs?: number; recovered: number; recovered_on: string; closed_at: string; note: string | null };
+export type VatPeriod = { id: string; period: string; expected: number; expected_subs?: number; /** the company's VAT registration day when it was closed (its subcontractors' vouchers counted from it) */ vat_since?: string | null; recovered: number; recovered_on: string; closed_at: string; note: string | null };
 
 /**
  * A subcontractor's voucher (piece 2c-1): its `vat` follows his tax invoice once its number is written;
@@ -40,6 +40,14 @@ export type VatVoucher = {
 
 /** his invoice's date, else the voucher's day */
 export const voucherTaxDay = (v: Pick<VatVoucher, "invoice_date" | "paid_on">) => v.invoice_date ?? v.paid_on;
+
+/** the closed quarter that covers a voucher: his invoice with VAT, written before the closing, dated on or after
+ * the registration day saved with it (the same rule the closing counted by — Munira) */
+function voucherCoveredBy(v: VatVoucher, c: VatPeriod | undefined): VatPeriod | null {
+  if (!c || !v.invoice_number || !(Number(v.vat) > 0) || !v.invoice_set_at || !c.vat_since) return null;
+  if (voucherTaxDay(v) < c.vat_since) return null;
+  return new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime() ? c : null;
+}
 
 type VoucherKind = "claimable" | "noInvoice" | "beforeReg" | null;
 function voucherKind(v: VatVoucher, vatSince: string | null): VoucherKind {
@@ -147,8 +155,9 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
     const q = vatQuarter(voucherTaxDay(v));
     const c = closed.get(q);
     // a closed quarter covers it whatever the company's registration is now (as the database)
-    const covered = v.invoice_number && c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime() ? c : null;
-    const kind = covered ? "claimable" : voucherKind(v, vatSince);
+    const covered = voucherCoveredBy(v, c);
+    // a closed quarter's registration day decides its vouchers (removing the VAT number later changes nothing)
+    const kind = covered ? "claimable" : voucherKind(v, c?.vat_since !== undefined && c ? c.vat_since : vatSince);
     if (kind === "beforeReg") {
       beforeReg += vat;
       continue;
@@ -242,7 +251,7 @@ export function purchaseVatState(p: VatPurchase, periods: VatPeriod[]): "open" |
 /** one voucher's state for the accountant's file */
 export function voucherVatState(v: VatVoucher, periods: VatPeriod[], vatSince: string | null): "open" | "closed" | "noInvoice" | "beforeReg" {
   const c = periods.find((q) => q.period === vatQuarter(voucherTaxDay(v)));
-  if (v.invoice_number && c && v.invoice_set_at && new Date(v.invoice_set_at).getTime() <= new Date(c.closed_at).getTime()) return "closed";
-  const kind = voucherKind(v, vatSince) ?? (v.invoice_number ? "claimable" : "noInvoice");
+  if (voucherCoveredBy(v, c)) return "closed";
+  const kind = voucherKind(v, c && c.vat_since !== undefined ? c.vat_since : vatSince) ?? (v.invoice_number ? "claimable" : "noInvoice");
   return kind === "claimable" ? "open" : kind;
 }

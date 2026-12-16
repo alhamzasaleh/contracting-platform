@@ -751,6 +751,8 @@ export type InputVatPeriodRow = {
   /** its parts when closed (piece 2c: purchases / subcontractors' vouchers) */
   expected_purchases: number;
   expected_subs: number;
+  /** the company's VAT registration day when it was closed */
+  vat_since: string | null;
   recovered: number;
   recovered_on: string;
   note: string | null;

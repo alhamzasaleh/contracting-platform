@@ -132,7 +132,7 @@ describe("subcontractors' vouchers (2c-1)", () => {
     expect(s.periods[0]).toMatchObject({ amount: 900, review: 1 });
   });
   it("a closed quarter keeps its saved parts; a voucher whose invoice was written after the closing is late", () => {
-    const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 4350, expected_subs: 900, recovered: 4350, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
+    const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 4350, expected_subs: 900, vat_since: "2026-09-01", recovered: 4350, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
     const s = inputVatSummary([p({ vat: 3450, invoice_date: "2026-11-05", recorded_at: "2026-11-05T09:00:00Z" })], [q], "2027-01-25",
       [v({}), v({ id: "b", vat: 150, invoice_date: "2026-12-15", invoice_set_at: "2027-01-22T09:00:00Z" })], since);
     expect(s.periods[0]).toMatchObject({ amount: 4350, subs: 900, late: 150 });
@@ -140,7 +140,7 @@ describe("subcontractors' vouchers (2c-1)", () => {
     expect(s.projects.get("c1")).toEqual({ open: 150, recovered: 4350 });
   });
   it("the voucher's state for the accountant's file", () => {
-    const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 900, recovered: 900, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
+    const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 900, vat_since: "2026-09-01", recovered: 900, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
     expect(voucherVatState(v({}), [q], since)).toBe("closed");
     expect(voucherVatState(v({}), [], since)).toBe("open");
     expect(voucherVatState(v({ invoice_number: null }), [], since)).toBe("noInvoice");
@@ -149,7 +149,7 @@ describe("subcontractors' vouchers (2c-1)", () => {
 });
 
 describe("2c-1 review fixes", () => {
-  const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 4350, expected_subs: 900, recovered: 4350, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
+  const q: VatPeriod = { id: "q", period: "2026-10-01", expected: 4350, expected_subs: 900, vat_since: "2026-09-01", recovered: 4350, recovered_on: "2027-01-20", closed_at: "2027-01-20T09:00:00Z", note: null };
   it("a voucher a closed quarter covers stays recovered even once the company has no VAT number", () => {
     const s = inputVatSummary([], [q], "2027-01-25", [v({})], null);
     expect([s.beforeReg, s.projects.get("c1")?.recovered]).toEqual([0, 900]);
@@ -158,5 +158,18 @@ describe("2c-1 review fixes", () => {
   it("a quarter names the subcontractors whose invoice needs a review", () => {
     const s = inputVatSummary([], [], "2026-12-16", [v({ invoice_review: true }), v({ id: "b", invoice_review: true })], "2026-09-01");
     expect(s.periods[0].reviewSubs).toEqual([{ number: "SC-2026-002", name: "مؤسسة الإتقان للجبس" }]);
+  });
+});
+
+describe("2c-1 Munira: a closing covers only what it counted", () => {
+  it("an invoice before the registration saved with the closing stays «before registration», never recovered", () => {
+    const q: VatPeriod = { id: "q", period: "2026-04-01", expected: 3450, expected_subs: 0, vat_since: "2026-06-01", recovered: 3450, recovered_on: "2026-07-20", closed_at: "2026-07-20T09:00:00Z", note: null };
+    const voucher = v({ invoice_date: "2026-05-17", paid_on: "2026-05-17", invoice_set_at: "2026-05-17T09:00:00Z", vat: 150 });
+    const s = inputVatSummary([], [q], "2026-12-16", [voucher], "2026-06-01");
+    expect([s.beforeReg, s.projects.get("c1")?.recovered ?? 0]).toEqual([150, 0]);
+    expect(voucherVatState(voucher, [q], "2026-06-01")).toBe("beforeReg");
+    // the company's VAT number removed later: what the closing counted stays covered
+    const counted = v({ invoice_date: "2026-06-10", paid_on: "2026-06-10", invoice_set_at: "2026-06-10T09:00:00Z", vat: 150 });
+    expect(voucherVatState(counted, [q], null)).toBe("closed");
   });
 });

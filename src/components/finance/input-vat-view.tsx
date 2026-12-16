@@ -56,7 +56,7 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
             {data.noInvoice.subs.map((x) => (
               <li key={x.number}>
                 {x.href ? (
-                  <Link href={`${base}${x.href}`} className="font-semibold text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                  <Link href={`${base}${x.href}`} className="font-semibold text-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                     {x.name}
                   </Link>
                 ) : (
@@ -100,7 +100,7 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
                       <React.Fragment key={x.number}>
                         {i > 0 && sep}
                         {x.href ? (
-                          <Link href={`${base}${x.href}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{x.name}</Link>
+                          <Link href={`${base}${x.href}`} className="text-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{x.name}</Link>
                         ) : (
                           x.name
                         )}
@@ -185,6 +185,8 @@ export function InputVatView({ data, actions, base = "" }: { data: InputVatData;
           onOpenChange={(v) => !v && setReopening(null)}
           title={t("vatReopenTitle", { quarter: quarter(reopening.period) })}
           description={t("vatReopenConfirm")}
+          submitLabel={t("vatReopen")}
+          cancelLabel={t("back")}
           pending={pending}
           onSubmit={() => run(() => actions.reopen!({ id: reopening.closed!.id }), { onSuccess: () => setReopening(null) })}
         >
@@ -215,6 +217,7 @@ function CloseDialog({ period, label, today, onClose, submit }: { period: VatSum
       onOpenChange={(v) => !v && onClose()}
       title={t("vatCloseTitle", { quarter: label })}
       description={t("vatCloseHint", { amount: fmt.money(period.amount) })}
+      submitLabel={t("vatCloseQuarter")}
       pending={pending}
       onSubmit={() => {
         setTried(true);
@@ -231,7 +234,7 @@ function CloseDialog({ period, label, today, onClose, submit }: { period: VatSum
           <Input type="date" value={on} max={today} onChange={(e) => setOn(e.target.value)} />
         </Field>
       </div>
-      <p className="text-[13px] text-muted-foreground" data-testid="vat-close-locks">{t("vatCloseLocks")}</p>
+      {period.subs > 0 && <p className="text-[13px] text-muted-foreground" data-testid="vat-close-locks">{t("vatCloseLocks", { amount: fmt.money(period.subs) })}</p>}
       {period.review > 0 && <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="vat-close-review">{t("vatCloseReview", { count: period.review })}</p>}
       <Field id="vat-n" label={t("vatNote")} optional={t("optional")}>
         <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
