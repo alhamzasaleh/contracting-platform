@@ -54,10 +54,11 @@ async function project(months: number) {
 }
 
 describe("his warranty follows the project's", () => {
-  it("his own page never says the months (Saleh, 16 Dec 2026: kept for staff until it is written in his agreement)", async () => {
+  it("his own page never says the months before he signs his agreement (Saleh, 16 Dec 2026: «لين تنكتب في اتفاقيته»; piece 5ب)", async () => {
     const p = await project(6);
     await p.handOver("2027-01-14T10:00:00+03:00");
-    expect(p.page ? Object.keys(await p.page()) : []).not.toContain("warranty");
+    const page = p.page ? await p.page() : {};
+    expect((page as { warranty?: unknown }).warranty ?? null).toBeNull();
   });
   it("before the handover: the months only; after it: from the handover to the client's own end", async () => {
     const p = await project(6);
