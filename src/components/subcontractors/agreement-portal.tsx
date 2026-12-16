@@ -95,7 +95,7 @@ export function AgreementPortalLine({ number, sign, changed, base, primary }: { 
         {sign.remarked ? t("agRemarked", { number: ltr(number) }) : t("agSent", { number: ltr(number) })}
       </p>
       {!sign.remarked && <p className="text-muted-foreground">{t("agSentHint", { date: fmt.date(sign.sent_at) })}</p>}
-      <Link href={href} className={cn(buttonVariants({ variant: primary && !sign.remarked ? "primary" : "secondary", size: "sm" }), "w-full justify-center sm:w-fit")} data-testid="agreement-portal-review">
+      <Link href={href} className={cn(buttonVariants({ variant: primary && !sign.remarked ? "primary" : "secondary", size: "sm" }), "min-h-11 w-full justify-center sm:w-fit")} data-testid="agreement-portal-review">
         {t("agReview")}
       </Link>
     </div>
@@ -251,7 +251,7 @@ function SignForm({ number, token, agreement, version, idNeeded, remark, remarkA
       ) : (
         <>
           <Field id="ag-remark" label={t("agRemark")} hint={t("agRemarkHint")}>
-            <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3} data-testid="agreement-remark" />
+            <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3} data-testid="agreement-remark-text" />
           </Field>
           {msg && <p className="text-[13px] font-semibold text-danger" role="alert">{msg}</p>}
           <div className="flex flex-wrap gap-2">

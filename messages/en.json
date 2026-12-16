@@ -5838,7 +5838,7 @@
     "dueAmount": "Amount",
     "dueWhen": "Due",
     "stageMoved": "If a stage is removed from the project, its payment moves to the final handover stage.",
-    "payHow": "Paid by transfer to the second party's account on file with the first party, or in cash, with a payment voucher for each payment; no amount is retained from its dues as a guarantee.",
+    "payHow": "Paid by transfer to the second party's account on file with the first party, or in cash, with a payment voucher for each payment; no part of its dues is retained.",
     "s_time": "{n}. Duration",
     "timeText": "Work starts on {start} and ends no later than {end}; the second party shall inform the first party at once of anything delaying it.",
     "s_duties": "{n}. Second party's obligations",

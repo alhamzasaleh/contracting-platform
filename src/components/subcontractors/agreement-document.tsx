@@ -200,7 +200,7 @@ export function SubAgreementDocument({ terms, version, logoUrl }: { terms: Agree
             ) : (
               <>
                 <p className="text-[13px]">{terms.sub.name}</p>
-                {!withdrawn && <p className="text-[12px] text-doc-muted" data-testid="agreement-awaiting">{t("awaitingSign")}</p>}
+                {!withdrawn && !draft && <p className="text-[12px] text-doc-muted" data-testid="agreement-awaiting">{t("awaitingSign")}</p>}
                 <div className="mt-auto pt-8"><p className="border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted">{t("signatureLine")}</p></div>
               </>
             )}
