@@ -142,8 +142,8 @@ function RecordDialog({ r, targets, owner, onClose, record }: { r: MaintenanceIt
       <Field
         id={`bc-amount-${r.id}`}
         label={t("bcAmount")}
-        hint={over ? undefined : t("bcAmountHint", { cost: fmt.money(left) })}
-        error={over ? t("bcOver", { cost: fmt.money(left) }) : undefined}
+        hint={over ? undefined : (r.cost ?? 0) - left > 0.005 ? t("bcAmountHintLeft", { cost: fmt.money(r.cost ?? 0), left: fmt.money(left) }) : t("bcAmountHint", { cost: fmt.money(left) })}
+        error={over ? t((r.cost ?? 0) - left > 0.005 ? "bcOverLeft" : "bcOver", { cost: fmt.money(left) }) : undefined}
       >
         <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="bc-amount" />
       </Field>

@@ -68,6 +68,13 @@ describe("a voucher that may be in Qoyod can't be cancelled (the database's own 
     expect(s.totals).toMatchObject({ earned: 3000, paid: 0, taken: 480, balance: 2520 });
   });
 
+  it("a deduction and a voucher on the same day: the deduction first, as the voucher counted it (Munira)", () => {
+    const s = subStatement(ag, [{ agreement_id: "a", work_date: "2026-12-07", quantity_m2: 200, percent: null, amount: 3000, note: null }],
+      [{ agreement_id: "a", number: "SP-2026-020", paid_on: "2026-12-16", amount: 2520, method: "cash" }], [],
+      [{ agreement_id: "a", on: "2026-12-16", amount: 480, status: "approved" }]);
+    expect(s.rows.map((r) => [r.kind, r.balance])).toEqual([["work", 3000], ["backcharge", 2520], ["payment", 0]]);
+  });
+
   it("cancelled after approval: listed, moves nothing — the balance goes back to 3,000.00 (sheet case 9)", () => {
     const s = subStatement(ag, [{ agreement_id: "a", work_date: "2026-12-07", quantity_m2: 200, percent: null, amount: 3000, note: null }], [], [], [{ agreement_id: "a", on: "2026-12-16", amount: 480, status: "cancelled", cancelled_on: "2026-12-18" }]);
     expect(s.rows.map((r) => [r.kind, r.taken, r.balance])).toEqual([["work", 0, 3000], ["backcharge_void", 480, 3000]]);

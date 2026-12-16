@@ -159,7 +159,7 @@ describe("recording a repair deduction", () => {
     await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,5520,'transfer')", [org, p.agreement]));
   });
 
-  it("a request charged to the client, or a contract with no warranty, has no deduction", async () => {
+  it("a request charged to the client has no deduction (a contract with no warranty takes no request at all)", async () => {
     const p = await ready();
     await asAdmin((q) => q("update public.maintenance_requests set covered = false where id = $1", [p.request.id]));
     await expect(record(owner, p)).rejects.toThrow(/not covered/);
@@ -231,7 +231,7 @@ describe("bug-hunter's review", () => {
     const feed = (await as({ userId: owner }, (q) => q<{ kind: string; project: string | null }>("select kind, project from public.notification_feed($1, 50)", [org]))).rows;
     expect(feed.find((r) => r.kind === "sub_backcharge")?.project).toBe("مجلس الملقا");
   });
-  it("«paid him more than he earned» counts a deduction like a payment (integration review)", async () => {
+  it("«paid him more than he earned» counts a deduction like a payment: the rule, and both alerts read it (a guard — a sheet or a cancelled order on a project with a deduction is too long to stage here)", async () => {
     // 3,000 done, 2,600 paid, 480 taken off; a sheet trims his work to 2,800 → 2,600 + 480 − 2,800 = 280 over
     const p = await ready();
     await record(owner, p);
@@ -255,6 +255,33 @@ describe("bug-hunter's review", () => {
     // his own copy carries it
     const mine = (await svc<{ v: { voucher: { taken_then: number } } }>("select public.subcontractor_portal_voucher($1,$2,$3) as v", [p.sub.number, p.link, v.number]))[0].v;
     expect(Number(mine.voucher.taken_then)).toBe(480);
+  });
+});
+
+describe("Munira's review", () => {
+  it("approving re-checks the request: reopened and sent to him again, he fixed it himself → refused", async () => {
+    const p = await ready();
+    const id = await record(finance, p);
+    await asAdmin((q) => q("update public.maintenance_requests set status = 'in_progress' where id = $1", [p.request.id]));
+    await as({ userId: owner }, (q) => q("select public.forward_maintenance($1,$2,$3,$4)", [p.request.id, p.sub.id, "تشققات في سقف المجلس", []]));
+    await expect(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id]))).rejects.toThrow(/repair not done|did not decline/);
+    // rejecting it stays possible
+    await as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, false)", [id]));
+    expect(await row(id)).toMatchObject({ status: "rejected" });
+  });
+  it("cancelling a deduction gives it back on the vouchers paid after it: «left after» = his statement", async () => {
+    const p = await ready();
+    const id = await record(owner, p);
+    const v = (await as({ userId: finance }, (q) => q<{ number: string }>(
+      "insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date,1000,'cash') returning number", [org, p.agreement]))).rows[0];
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1, 'خصم بالخطأ')", [id]));
+    const t = (await asAdmin((q) => q<{ t: string }>("select taken_then::text as t from public.subcontractor_payments where number = $1", [v.number]))).rows[0].t;
+    expect(t).toBe("0.00");
+  });
+  it("a VAT registration dated on or before an approved deduction is refused (it was taken without VAT)", async () => {
+    const p = await ready();
+    await record(owner, p);
+    await expect(as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p.sub.id]))).rejects.toThrow(/vat date has backcharges/);
   });
 });
 

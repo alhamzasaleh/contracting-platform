@@ -58,7 +58,8 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     ...work.filter((w) => ag.has(w.agreement_id)).map((w) => ({ date: w.work_date, order: 0, kind: "work" as const, a: base(w.agreement_id), w })),
     ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, kind: "payment" as const, a: base(p.agreement_id), p })),
     ...voids.filter((v) => ag.has(v.agreement_id)).map((v) => ({ date: v.paid_on, order: 2, kind: "void" as const, a: base(v.agreement_id), v })),
-    ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 1, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
+    // a deduction before a voucher of its day: the voucher counted it (its «taken_then», Munira)
+    ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 0.5, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
   ].sort((x, y) => (x.date === y.date ? x.order - y.order : x.date < y.date ? -1 : 1));
   let balance = 0;
   let earned = 0;

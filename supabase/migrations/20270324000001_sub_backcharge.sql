@@ -178,6 +178,17 @@ begin
   if b.status <> 'pending' then
     raise exception 'already decided' using errcode = '22023';
   end if;
+  -- approving re-checks what recording checked (Munira): the repair done, covered, and his LAST word on the
+  -- request a refusal — reopened and sent to him again, he may have fixed it himself
+  if p_approve then
+    if not exists (select 1 from public.maintenance_requests m where m.id = b.maintenance_id and m.status in ('resolved', 'closed') and m.covered) then
+      raise exception 'repair not done' using errcode = '22023';
+    end if;
+    if coalesce((select f.status from public.maintenance_forwards f where f.maintenance_id = b.maintenance_id and f.subcontractor_id = b.subcontractor_id
+                 order by f.created_at desc limit 1), '') <> 'declined' then
+      raise exception 'he did not decline it' using errcode = '22023';
+    end if;
+  end if;
   -- registered since it was recorded: it waits for the tax document like a new one (bug-hunter)
   if p_approve and exists (select 1 from public.subcontractors s where s.id = b.subcontractor_id and s.vat_number is not null) then
     raise exception 'registered subcontractor awaits the tax document' using errcode = '22023';
@@ -214,6 +225,14 @@ begin
   update public.subcontractor_backcharges
   set status = 'cancelled', cancel_reason = v_reason, cancelled_at = now(), cancelled_by = auth.uid()
   where id = b.id;
+  -- an approved one cancelled: the vouchers that counted it count it no more, so «left after» stays his
+  -- statement's (Munira) — as cancelling a voucher lowers paid_before of the later ones
+  if b.status = 'approved' then
+    perform set_config('app.sub_taken', 'on', true);
+    update public.subcontractor_payments p set taken_then = private.sub_taken_at(p.agreement_id, p.paid_on, p.created_at)
+    where p.agreement_id = b.agreement_id and p.taken_then > 0;
+    perform set_config('app.sub_taken', 'off', true);
+  end if;
 end;
 $$;
 revoke all on function public.cancel_sub_backcharge(uuid, text) from public, anon;
@@ -526,6 +545,20 @@ $$;
 -- (bug-hunter: «left after this voucher» read 480.00 where his statement says 0). Approved deductions decided
 -- on or before the voucher's day (Riyadh), fixed when it is entered like earned_then / paid_before.
 alter table public.subcontractor_payments add column taken_then numeric(14,2) not null default 0;
+-- approved deductions on an agreement a voucher counts: decided on or before its day, and by the time it was entered
+create or replace function private.sub_taken_at(p_agreement uuid, p_day date, p_at timestamptz)
+returns numeric
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(b.amount), 0) from public.subcontractor_backcharges b
+  where b.agreement_id = p_agreement and b.status = 'approved' and b.decided_at <= p_at
+    and (b.decided_at at time zone 'Asia/Riyadh')::date <= p_day
+$$;
+revoke all on function private.sub_taken_at(uuid, date, timestamptz) from public;
+
 create or replace function private.sub_payment_taken()
 returns trigger
 language plpgsql
@@ -534,12 +567,13 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'UPDATE' then
-    new.taken_then := old.taken_then;
+    -- only cancelling a deduction recounts it (users never write it)
+    if coalesce(current_setting('app.sub_taken', true), '') <> 'on' then
+      new.taken_then := old.taken_then;
+    end if;
     return new;
   end if;
-  new.taken_then := (select coalesce(sum(b.amount), 0) from public.subcontractor_backcharges b
-                     where b.agreement_id = new.agreement_id and b.status = 'approved'
-                       and (b.decided_at at time zone 'Asia/Riyadh')::date <= new.paid_on);
+  new.taken_then := private.sub_taken_at(new.agreement_id, new.paid_on, now());
   return new;
 end;
 $$;
@@ -767,3 +801,27 @@ begin
 end;
 $$;
 revoke all on function private.sub_dues_on_cancel() from public;
+
+
+-- a VAT registration dated on or before an approved deduction: it was taken without VAT, so it would be
+-- wrong after the fact (Munira) — refused, cancel the deduction first (as «vat date has vouchers»)
+create or replace function private.sub_vat_since_backcharge()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.vat_number is not null and new.vat_since is not null
+     and (tg_op = 'INSERT' or old.vat_number is null or new.vat_since is distinct from old.vat_since)
+     and exists (select 1 from public.subcontractor_backcharges b where b.subcontractor_id = new.id and b.status = 'approved'
+                 and (b.decided_at at time zone 'Asia/Riyadh')::date >= new.vat_since) then
+    raise exception 'vat date has backcharges' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.sub_vat_since_backcharge() from public;
+-- after subcontractors_vat_since (before triggers fire by name), which fills the day
+create trigger subcontractors_vat_zz_backcharge before update of vat_number, vat_since on public.subcontractors
+  for each row execute function private.sub_vat_since_backcharge();
