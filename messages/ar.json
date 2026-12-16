@@ -345,7 +345,8 @@
       "subcontractor_dues": "دفعات مقاول الباطن",
       "quote_sub_terms": "شروط دفعات مقاول العرض",
       "subcontractor_payments_void": "سندات صرف ملغاة",
-      "maintenance_forwards": "تحويل صيانة لمقاول"
+      "maintenance_forwards": "تحويل صيانة لمقاول",
+      "subcontractor_backcharges": "خصم تكلفة إصلاح من مقاول"
     },
     "fields": {
       "vat_since": "تاريخ التسجيل في الضريبة",
@@ -1142,7 +1143,18 @@
     "subNotAccepted": "اقبل الطلب أولاً.",
     "subVisitPast": "يوم الزيارة قبل اليوم.",
     "subForwardGone": "الطلب ما عاد عندك، سحبته الشركة.",
-    "forwardPhone": "في النص رقم جوال. احذفه، جوال العميل ما يوصل للمقاول."
+    "forwardPhone": "في النص رقم جوال. احذفه، جوال العميل ما يوصل للمقاول.",
+    "backchargeOverCost": "الخصم أكبر من تكلفة الإصلاح",
+    "backchargeRegistered": "الخصم لمقاول مسجّل في الضريبة ينتظر قرار المستند الضريبي",
+    "backchargeNotDeclined": "المقاول ما اعتذر عن هذا الطلب",
+    "backchargeNotDone": "الخصم بعد ما ينتهي الإصلاح",
+    "backchargeNotCovered": "الطلب مو مشمول بالضمان",
+    "backchargeTwice": "فيه خصم على هذا المقاول لنفس الطلب",
+    "backchargeNoAgreement": "ما له اتفاقية على هذا المشروع",
+    "backchargeDecided": "الخصم انبتّ فيه قبل",
+    "backchargeReason": "اكتب السبب (3 أحرف على الأقل)",
+    "backchargeCostBelow": "تكلفة الإصلاح ما تنزل تحت الخصم المسجّل عليه من المقاول",
+    "forwardNoLink": "ما له رابط صفحة شغّال. أنشئ له رابطاً من صفحته أولاً."
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -2998,7 +3010,8 @@
     "addedToTemplateRateWas": "تحدّثت في قالب الخدمة: {rate} لكل م² بدل {was}",
     "profitNoLabour": "الربح بدون تكلفة فريقنا، ما عندك صلاحية رؤية الرواتب، فهو أعلى من الحقيقي",
     "profitSoFar": "الفرق حتى الآن",
-    "profitSoFarNote": "المشروع ما سُلّم، فالتكاليف ما اكتملت. الربح الفعلي يظهر بعد التسليم."
+    "profitSoFarNote": "المشروع ما سُلّم، فالتكاليف ما اكتملت. الربح الفعلي يظهر بعد التسليم.",
+    "backchargedCost": "خصم من مقاول الباطن"
   },
   "projects": {
     "startDate": "البدء",
@@ -3129,7 +3142,8 @@
     "costPartLabour": "عمالة فريقنا",
     "costPartMaintenance": "صيانة الضمان (على حسابنا)",
     "costPartRewards": "مكافأة شريك النجاح",
-    "stageWaitsFor": "تُسلَّم للعميل بعد «{stage}»"
+    "stageWaitsFor": "تُسلَّم للعميل بعد «{stage}»",
+    "costPartBackcharged": "خصم من مقاول الباطن"
   },
   "addenda": {
     "estimate": "التكلفة التقديرية",
@@ -3464,7 +3478,17 @@
     "linkNoPhone": "ما له جوال، انسخ الرابط وأرسله له بطريقة ثانية",
     "newLink": "رابط جديد",
     "headLate": "منها متأخر {amount} من {date}",
-    "headNext": "الصرف الجاي {date}: {amount}"
+    "headNext": "الصرف الجاي {date}: {amount}",
+    "bcLine": "خصم تكلفة إصلاح",
+    "bcTaken": "خصم تكاليف إصلاح",
+    "bc_pending": "بانتظار موافقة المالك",
+    "bc_approved": "معتمد",
+    "bc_rejected": "مرفوض",
+    "bc_cancelled": "ملغى",
+    "bcStatement": "خصم تكلفة إصلاح عيب",
+    "bcStatementVoid": "خصم تكلفة إصلاح عيب (ملغى)",
+    "bcTakenOwn": "خصم تكاليف إصلاح",
+    "bcLineOwn": "خصم تكلفة إصلاح عيب في أعمالك"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -3693,7 +3717,8 @@
     "vatCloseQuarter": "إقفال الربع",
     "back": "رجوع",
     "subPayday": "يوم صرف مقاولي الباطن",
-    "subPaydayHint": "كل أسبوع. الأعمال المسجّلة قبله تُصرف فيه، وتغييره يغيّر مواعيد كل المستحقات."
+    "subPaydayHint": "كل أسبوع. الأعمال المسجّلة قبله تُصرف فيه، وتغييره يغيّر مواعيد كل المستحقات.",
+    "ap_sub_backcharge": "خصم تكلفة إصلاح من مستحق مقاول باطن"
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
@@ -3892,7 +3917,9 @@
     "sub_payday": "صرف مقاولي الباطن اليوم: {n, plural, =1 {مقاول واحد} =2 {مقاولين} few {# مقاولين} many {# مقاولاً} other {# مقاول}}، المجموع {amount}",
     "sub_payday_late": "صرف مقاولي الباطن اليوم: {n, plural, =1 {مقاول واحد} =2 {مقاولين} few {# مقاولين} many {# مقاولاً} other {# مقاول}}، المجموع {amount} ومنها متأخر {late}",
     "k_subcontractor_payday": "يوم صرف مقاولي الباطن",
-    "k_maintenance_sub_reply": "ردود مقاولي الباطن على طلبات الصيانة"
+    "k_maintenance_sub_reply": "ردود مقاولي الباطن على طلبات الصيانة",
+    "sub_backcharge": "خصم {amount} من مستحق مقاول الباطن {name}: إصلاح طلب الصيانة {number} على {contract} بعد اعتذاره، ينتظر موافقتك",
+    "k_sub_backcharge": "خصم تكلفة إصلاح من مقاول باطن"
   },
   "qoyod": {
     "title": "الربط مع قيود",
@@ -4087,19 +4114,17 @@
     "fwdTitle": "تحويل {number} لمقاول الباطن",
     "fwdIntro": "يوصله الطلب في صفحته ليقبله أو يعتذر، وتوصلك ردوده هنا.",
     "fwdWho": "المقاول اللي نفّذ الأعمال",
-    "fwdNoPhone": "ما عندنا جواله، فما توصله رسالة. أرسل له رابط صفحته بنفسك.",
-    "fwdNoLink": "ما له رابط صفحة شغّال، أنشئ له رابطاً من صفحته عشان يشوف الطلب.",
+    "fwdNoPhone": "ما عندنا جواله، فما توصله رسالة واتساب. بلّغه بنفسك يفتح صفحته.",
     "fwdBody": "المطلوب منه",
     "fwdBodyHint": "يوصله كما هو في صفحته وفي الواتساب، فلا تكتب فيه جوال العميل أو كلام خاص.",
     "fwdPhotos": "الصور اللي يشوفها",
     "fwdPhoto": "الصورة {n}",
     "fwdSend": "تحويل",
-    "fwdSent": "حُوّل لـ{name} يوم {date}، بانتظار رده",
     "fwdAccepted": "قبله {name}",
     "fwdAcceptedOn": "قبله {name}، وزيارته يوم {date}",
     "fwdDeclined": "اعتذر {name}: {reason}",
     "fwdDone": "أنهاه {name} يوم {date}",
-    "fwdDoneHint": "راجع الإصلاح، ثم غيّر حالة الطلب إلى «تم الإصلاح» ليوصل العميل.",
+    "fwdDoneHint": "راجع صور الإصلاح، وإذا تمام اعتمده ويوصل العميل يؤكده.",
     "fwdWithdrawn": "سُحب من {name}: {reason}",
     "fwdWithdraw": "سحب التحويل",
     "fwdWithdrawTitle": "سحب الطلب من {name}",
@@ -4107,7 +4132,47 @@
     "fwdWithdrawReason": "السبب",
     "fwdPhone": "في النص رقم جوال. احذفه، جوال العميل ما يوصل للمقاول.",
     "fwdWithdrawnClosed": "سُحب من {name}: أُغلق الطلب",
-    "fwdWithdrawnCharged": "سُحب من {name}: صار الطلب على حساب العميل"
+    "fwdWithdrawnCharged": "سُحب من {name}: صار الطلب على حساب العميل",
+    "bcButton": "خصم تكلفة الإصلاح من المقاول",
+    "bcLine": "خصم {amount} من مستحق {name}",
+    "bc_pending": "بانتظار موافقة المالك",
+    "bc_approved": "معتمد",
+    "bc_rejected": "مرفوض",
+    "bc_cancelled": "ملغى",
+    "bcApprovedAuto": "اعتمده المالك مع الحفظ في {date}",
+    "bcApprovedOn": "اعتُمد في {date}",
+    "bcRejectedOn": "رفضه المالك في {date}",
+    "bcCancelledOn": "ألغي في {date}: {reason}",
+    "bcWaiting": "سُجّل في {date}، وينقص رصيده بعد موافقة المالك",
+    "bcApprove": "اعتماد الخصم",
+    "bcReject": "رفض",
+    "bcWithdraw": "سحب الخصم",
+    "bcCancel": "إلغاء الخصم",
+    "bcTitle": "خصم تكلفة إصلاح {number} من المقاول",
+    "bcIntro": "المقاول اعتذر عن الإصلاح وصلّحه غيره. الخصم ينقص مستحقه بعد موافقة المالك.",
+    "bcIntroOwner": "المقاول اعتذر عن الإصلاح وصلّحه غيره. يُعتمد الخصم باسمك مع الحفظ وينقص مستحقه.",
+    "bcSave": "إرسال للمالك",
+    "bcSaveOwner": "اعتماد الخصم",
+    "bcWho": "المقاول",
+    "bcWhoOne": "المقاول: {name}",
+    "bcAmount": "مبلغ الخصم",
+    "bcAmountHint": "تكلفة الإصلاح المسجلة قبل الضريبة: {cost}",
+    "bcOver": "أكبر من تكلفة الإصلاح ({cost})",
+    "bcNote": "ملاحظة (اختياري)",
+    "bcCancelTitle": "إلغاء خصم {amount} من {name}",
+    "bcWithdrawTitle": "سحب خصم {amount} من {name}",
+    "bcCancelIntro": "يرجع {amount} لرصيده، والسطر يبقى في كشفه «ملغى».",
+    "bcReason": "السبب",
+    "fwdSentNow": "حُوّل لـ{name}، بانتظار رده",
+    "fwdStepSent": "حُوّل {date}",
+    "fwdStepDeclined": "اعتذر {date}",
+    "fwdStepAccepted": "قبل {date}",
+    "fwdStepVisit": "زيارته {date}",
+    "fwdStepWithdrawn": "سُحب {date}",
+    "fwdOpenSub": "صفحة المقاول",
+    "fwdApprove": "اعتمد الإصلاح وأبلغ العميل",
+    "fwdNoLinkBlock": "ما له رابط صفحة شغّال، فما راح يوصله الطلب. أنشئ له رابطاً من صفحته وأرسله، أو نفّذ الإصلاح بفريقك.",
+    "withSub": "عند المقاول"
   },
   "warranty": {
     "title": "الضمان والصيانة",
@@ -4762,7 +4827,7 @@
   "subPage": {
     "payday": "موعد الصرف: كل {day, select, 0 {أحد} 1 {اثنين} 2 {ثلاثاء} 3 {أربعاء} 4 {خميس} 5 {جمعة} other {سبت}}",
     "paydayNext": ". الصرف الجاي <b>{date}</b>: <b>{amount}</b>",
-    "paydayLate": " (منها {amount} موعدها كان {since})",
+    "paydayLate": " (منها {amount} متأخرة من {since})",
     "intro": "هذي صفحتك تتابع فيها مشاريعك معنا، الشغل المسجّل لك، ودفعاتك ورصيدك",
     "projects": "المشاريع",
     "statementPdf": "تحميل كشف الحساب PDF",
@@ -4794,7 +4859,7 @@
     "valueVatMixed": "شامل الضريبة على أعمالك بعد تسجيلك",
     "agreedOwn": "قيمة اتفاقيتك",
     "paydayToday": ". الصرف <b>اليوم</b>: <b>{amount}</b>",
-    "paydayAllLate": " (موعدها كان {since})"
+    "paydayAllLate": " (متأخرة من {since})"
   },
   "addendumDoc": {
     "cr": "س.ت {n}",
@@ -5536,6 +5601,8 @@
     "photosHint": "أرفق صور الإصلاح بعد الانتهاء (حتى 4).",
     "addPhoto": "إضافة صورة",
     "removePhoto": "حذف الصورة",
-    "finishSend": "تأكيد الانتهاء"
+    "finishSend": "تأكيد الانتهاء",
+    "declineNote": "الإصلاح ضمن ضمان أعمالك. إذا اعتذرت تصلّحه الشركة، وقد تُخصم تكلفته من مستحقك بعد موافقة المالك.",
+    "waiting": "عندك {n, plural, one {طلب صيانة ينتظر ردك} two {طلبا صيانة ينتظران ردك} few {# طلبات صيانة تنتظر ردك} other {# طلب صيانة ينتظر ردك}}"
   }
 }

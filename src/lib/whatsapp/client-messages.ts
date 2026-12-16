@@ -19,6 +19,19 @@ export type ClientMessageKind =
 const c = ar.contract as Record<string, string>;
 const s = (v: unknown) => (v == null ? "" : String(v));
 
+/**
+ * A quoted text inside a template: at most `max` letters cut at a word with «…», never ending on its own full
+ * stop or comma (the template closes the quote itself — Sara, 4هـ-1).
+ */
+export function waExcerpt(text: string, max: number): string {
+  const tidy = (x: string) => x.replace(/[\s.،,؛;:!؟?…\-–]+$/u, "");
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return tidy(t);
+  const cut = t.slice(0, max);
+  const at = cut.lastIndexOf(" ");
+  return `${tidy(at > max / 2 ? cut.slice(0, at) : cut)}…`;
+}
+
 /** «12,000.00 ر.س» (Western digits, as everywhere in the app). */
 export function waMoney(v: unknown): string {
   const n = Number(v ?? 0);
@@ -193,7 +206,7 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
           `يوم ${waPayday(p.payday)}`],
       };
     case "sub_warranty":
-      return { name: "lcp_sub_warranty", values: [name, waPartnerProject(p), s(p.body)] };
+      return { name: "lcp_sub_warranty", values: [name, waPartnerProject(p), waExcerpt(s(p.body), 100)] };
     case "sub_agreement":
       return { name: "lcp_sub_agreement", values: [name, waPartnerProject(p)] };
     case "salary_paid":

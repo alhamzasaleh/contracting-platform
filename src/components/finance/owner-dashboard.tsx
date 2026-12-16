@@ -174,7 +174,7 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
             <p key={i} className="flex justify-between gap-2">
               <span>
                 {x.kind === "supplier_unpaid" || x.kind === "purchase" ? (
-                  <Link href={`${base}/purchases/${encodeURIComponent(x.label)}`} className="hover:text-primary hover:underline">
+                  <Link href={`${base}/purchases/${encodeURIComponent(x.label)}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                     {t(`out_${x.kind}` as "out_payroll", { label: x.label })}
                   </Link>
                 ) : x.kind === "client" ? (
@@ -182,7 +182,7 @@ function CashFlow({ f, actions, base = "" }: { f: OwnerFinance; actions?: Financ
                 ) : x.kind === "subcontractors" ? (
                   // every figure opens its details (Sara, 4و): who is owed (the list's guard = purchases.view + costs.view)
                   f.links.costs ? (
-                    <Link href={`${base}/projects/subcontractors?view=owed`} className="hover:text-primary hover:underline" data-testid="flow-subs">
+                    <Link href={`${base}/projects/subcontractors?view=owed`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="flow-subs">
                       {x.label === "late" ? t("out_subsLate") : t("out_subsPayday", { date: fmt.payDay(x.date) })}
                     </Link>
                   ) : x.label === "late" ? t("out_subsLate") : t("out_subsPayday", { date: fmt.payDay(x.date) })

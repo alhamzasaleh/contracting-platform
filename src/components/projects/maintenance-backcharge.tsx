@@ -1,0 +1,171 @@
+"use client";
+import { MinusCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { FormDialog, NumberInput, str, useActionRunner } from "@/components/forms/form-kit";
+import { useFormatter } from "@/components/formatter-provider";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { ActionResult } from "@/lib/actions";
+import type { MaintenanceBackcharge, MaintenanceItem } from "@/lib/data/maintenance";
+import { backchargeLeft, backchargeTargets } from "@/lib/maintenance-backcharge";
+import { toNumber } from "@/lib/validation/numbers";
+
+export type BackchargeActions = {
+  recordBackcharge?: (i: unknown) => Promise<ActionResult>;
+  decideBackcharge?: (i: unknown) => Promise<ActionResult>;
+  cancelBackcharge?: (i: unknown) => Promise<ActionResult>;
+};
+export type BackchargeRights = { record: boolean; decide: boolean; owner: boolean };
+
+const TONE = { pending: "warning", approved: "success", rejected: "neutral", cancelled: "neutral" } as const;
+
+/**
+ * The repair's cost taken off the subcontractor who declined it (piece 4هـ-2, Saleh: a manual entry the owner
+ * approves, never automatic). Its lines, and the button while someone can still be charged.
+ */
+export function MaintenanceBackcharges({ r, rights, actions }: { r: MaintenanceItem; rights?: BackchargeRights; actions?: BackchargeActions }) {
+  const t = useTranslations("maintenance");
+  const [open, setOpen] = React.useState(false);
+  const list = r.backcharges ?? [];
+  const targets = rights?.record && actions?.recordBackcharge ? backchargeTargets(r) : [];
+  if (!list.length && !targets.length) return null;
+  return (
+    <div className="grid gap-2" data-testid="mr-backcharges">
+      {list.map((b) => (
+        <BackchargeLine key={b.id} b={b} rights={rights} actions={actions} />
+      ))}
+      {targets.length > 0 && (
+        <>
+          <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => setOpen(true)} data-testid="mr-backcharge">
+            <MinusCircle /> {t("bcButton")}
+          </Button>
+          {open && <RecordDialog r={r} targets={targets} owner={!!rights?.owner} onClose={() => setOpen(false)} record={actions!.recordBackcharge!} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function BackchargeLine({ b, rights, actions }: { b: MaintenanceBackcharge; rights?: BackchargeRights; actions?: BackchargeActions }) {
+  const t = useTranslations("maintenance");
+  const { fmt } = useFormatter();
+  const { run, pending } = useActionRunner();
+  const [cancel, setCancel] = React.useState(false);
+  const v = { name: b.sub_name, amount: fmt.money(b.amount) };
+  const decide = b.status === "pending" && rights?.decide && actions?.decideBackcharge;
+  // a waiting one is withdrawn by finance, an approved one cancelled by the owner only (the sheet)
+  const canCancel = actions?.cancelBackcharge && ((b.status === "pending" && rights?.record) || (b.status === "approved" && rights?.owner));
+  return (
+    <div className="grid gap-1.5 rounded-xl border border-border px-3 py-2 text-[13px]" data-testid={`mr-backcharge-${b.status}`}>
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0">{t("bcLine", v)}</span>
+        <Badge tone={TONE[b.status]}>{t(`bc_${b.status}`)}</Badge>
+      </p>
+      {b.note && <p className="text-muted-foreground">{b.note}</p>}
+      <p className="text-[12px] text-muted-foreground">
+        {b.status === "approved" && b.decided_at
+          ? t(b.auto ? "bcApprovedAuto" : "bcApprovedOn", { date: fmt.date(b.decided_at) })
+          : b.status === "rejected" && b.decided_at
+            ? t("bcRejectedOn", { date: fmt.date(b.decided_at) })
+            : b.status === "cancelled"
+              ? t("bcCancelledOn", { date: fmt.date(b.cancelled_at ?? b.created_at), reason: b.cancel_reason ?? "" })
+              : t("bcWaiting", { date: fmt.date(b.created_at) })}
+      </p>
+      {(decide || canCancel) && (
+        <div className="flex flex-wrap gap-2">
+          {decide && (
+            <>
+              <Button size="sm" loading={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: true }))} data-testid="mr-backcharge-approve">
+                {t("bcApprove")}
+              </Button>
+              <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: false }))} data-testid="mr-backcharge-reject">
+                {t("bcReject")}
+              </Button>
+            </>
+          )}
+          {canCancel && (
+            <Button size="sm" variant="ghost" disabled={pending} onClick={() => setCancel(true)} data-testid="mr-backcharge-cancel">
+              {t(b.status === "pending" ? "bcWithdraw" : "bcCancel")}
+            </Button>
+          )}
+        </div>
+      )}
+      {cancel && <CancelDialog b={b} onClose={() => setCancel(false)} cancel={actions!.cancelBackcharge!} />}
+    </div>
+  );
+}
+
+function RecordDialog({ r, targets, owner, onClose, record }: { r: MaintenanceItem; targets: { id: string; name: string }[]; owner: boolean; onClose: () => void; record: (i: unknown) => Promise<ActionResult> }) {
+  const t = useTranslations("maintenance");
+  const { fmt } = useFormatter();
+  const { run, pending } = useActionRunner();
+  const left = backchargeLeft(r);
+  const [sub, setSub] = React.useState(targets[0].id);
+  const [amount, setAmount] = React.useState(String(left));
+  const n = toNumber(amount);
+  const value = typeof n === "number" ? Math.round(n * 100) / 100 : NaN;
+  const over = value > left + 0.005;
+  const bad = !(value > 0) || over;
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("bcTitle", { number: r.number })}
+      description={t(owner ? "bcIntroOwner" : "bcIntro")}
+      pending={pending}
+      submitDisabled={bad}
+      submitLabel={t(owner ? "bcSaveOwner" : "bcSave")}
+      onSubmit={(fd) => run(() => record({ request: r.id, sub, amount: value, note: str(fd, "note").trim() || null }), { onSuccess: onClose })}
+    >
+      {targets.length > 1 ? (
+        <Field id={`bc-sub-${r.id}`} label={t("bcWho")}>
+          <NativeSelect value={sub} onChange={(e) => setSub(e.target.value)} data-testid="bc-sub">
+            {targets.map((x) => (
+              <option key={x.id} value={x.id}>{x.name}</option>
+            ))}
+          </NativeSelect>
+        </Field>
+      ) : (
+        <p className="text-[14px]">{t("bcWhoOne", { name: targets[0].name })}</p>
+      )}
+      <Field
+        id={`bc-amount-${r.id}`}
+        label={t("bcAmount")}
+        hint={over ? undefined : t("bcAmountHint", { cost: fmt.money(left) })}
+        error={over ? t("bcOver", { cost: fmt.money(left) }) : undefined}
+      >
+        <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="bc-amount" />
+      </Field>
+      <Field id={`bc-note-${r.id}`} label={t("bcNote")}>
+        <Textarea name="note" rows={2} maxLength={500} data-testid="bc-note" />
+      </Field>
+    </FormDialog>
+  );
+}
+
+function CancelDialog({ b, onClose, cancel }: { b: MaintenanceBackcharge; onClose: () => void; cancel: (i: unknown) => Promise<ActionResult> }) {
+  const t = useTranslations("maintenance");
+  const { fmt } = useFormatter();
+  const { run, pending } = useActionRunner();
+  const approved = b.status === "approved";
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t(approved ? "bcCancelTitle" : "bcWithdrawTitle", { name: b.sub_name, amount: fmt.money(b.amount) })}
+      description={approved ? t("bcCancelIntro", { amount: fmt.money(b.amount) }) : undefined}
+      pending={pending}
+      danger
+      submitLabel={t(approved ? "bcCancel" : "bcWithdraw")}
+      onSubmit={(fd) => run(() => cancel({ id: b.id, reason: str(fd, "reason").trim() }), { onSuccess: onClose })}
+    >
+      <Field id={`bc-reason-${b.id}`} label={t("bcReason")}>
+        <Textarea name="reason" rows={2} minLength={3} maxLength={300} required data-testid="bc-reason" />
+      </Field>
+    </FormDialog>
+  );
+}

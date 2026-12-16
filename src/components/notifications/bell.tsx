@@ -173,6 +173,8 @@ export function useNotificationText() {
         if (p.action === "done") return t("sub_reply_done", v);
         return t("sub_reply_waiting", v);
       }
+      case "sub_backcharge":
+        return t("sub_backcharge", { number: doc(s("number")), contract: p.contract ? withProject(s("contract")) : "", name: s("name"), amount: fmt.money(Number(p.amount ?? 0)) });
       case "subcontractor_payday":
         return Number(p.late) > 0.005
           ? t("sub_payday_late", { n: Number(p.count ?? 0), amount: fmt.money(Number(p.amount ?? 0)), late: fmt.money(Number(p.late)) })

@@ -3,17 +3,18 @@ import { expect, test } from "@playwright/test";
 /* Piece 4هـ-1 (Abdulaziz's sheet): a client's warranty request sent to the subcontractor who did the works. */
 test("staff send a warranty request to the subcontractor and see his answers", async ({ page }) => {
   await page.goto("/dev/preview/maintenance");
-  const open = page.locator("article#MR-2026-003");
+  const open = page.locator("article#MR-2026-016");
   await open.getByTestId("mr-forward").click();
   const dialog = page.getByRole("dialog");
-  // nothing picked yet when there are two: the button says so
-  await expect(dialog.getByRole("button", { name: "تحويل", exact: true })).toBeDisabled();
-  await dialog.getByLabel("مؤسسة الإتقان للدهانات").check();
-  // no mobile and no live page link: said before sending
-  await expect(dialog.getByTestId("fwd-no-phone")).toBeVisible();
-  await expect(dialog.getByTestId("fwd-no-link")).toBeVisible();
+  // each name with the work he did there (Sara): the request goes to whoever did that work
+  await expect(dialog.getByTestId("fwd-scope").first()).toContainText("أسقف جبس المجلس");
+  // the one with a live link is picked at once; the other can't be reached: sending is refused, one line why (Sara)
+  await expect(dialog.getByLabel("ورشة اللمسة للدهانات")).toBeChecked();
   await dialog.getByLabel("مقاول الجبس القديم").check();
-  await expect(dialog.getByTestId("fwd-no-phone")).toHaveCount(0);
+  await expect(dialog.getByTestId("fwd-no-link")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "تحويل", exact: true })).toBeDisabled();
+  await dialog.getByLabel("ورشة اللمسة للدهانات").check();
+  await expect(dialog.getByTestId("fwd-no-link")).toHaveCount(0);
   // the client's words are there to edit, his photos ticked
   await expect(dialog.locator("textarea[name=body]")).toHaveValue(/شق بسيط/);
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
@@ -27,17 +28,50 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   await dialog.getByRole("button", { name: "تحويل", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
-  // a request that went to him: his refusal, then done with photos — never offered again while it's with him
-  const done = page.locator("article#MR-2026-002");
-  await expect(done.getByTestId("mr-forward-declined")).toContainText("مسافر هالأسبوع");
-  await expect(done.getByTestId("mr-forward-done")).toContainText("أنهاه مؤسسة الإتقان للدهانات");
-  await expect(done.getByTestId("mr-forward")).toHaveCount(0);
-  // he said it's done, staff found it incomplete: taken back with a reason (Munira)
-  await done.getByTestId("mr-withdraw").click();
+  // with him: seen from the list (Sara), every step with its day
+  const sent = page.locator("article#MR-2026-015");
+  await expect(sent.getByTestId("mr-with-sub")).toBeVisible();
+  await expect(sent.getByTestId("mr-forward-steps")).toContainText("حُوّل");
+  const accepted = page.locator("article#MR-2026-013");
+  await expect(accepted.getByTestId("mr-forward-accepted")).toContainText("وزيارته يوم");
+  // he finished: approve it from the line, no status to hunt for (Sara)
+  const done = page.locator("article#MR-2026-009");
+  await expect(done.getByTestId("mr-forward-done")).toContainText("أنهاه");
+  await expect(done.getByTestId("mr-forward-done")).toContainText("ورشة اللمسة للدهانات");
+  await expect(done.getByTestId("mr-forward-steps")).toContainText("زيارته");
+  // the reason is required before «سحب التحويل» can be pressed (Sara)
+  await page.locator("article#MR-2026-015").getByTestId("mr-withdraw").click();
   const wd = page.getByRole("dialog");
-  await wd.locator("textarea[name=reason]").fill("الإصلاح ناقص، الشق ظاهر");
+  await expect(wd.getByRole("button", { name: "سحب التحويل" })).toBeDisabled();
+  await wd.locator("textarea[name=reason]").fill("ما رد من يومين");
   await wd.getByRole("button", { name: "سحب التحويل" }).click();
   await expect(wd).toHaveCount(0);
+});
+
+test("a repair he declined: the cost taken off him, waiting for the owner (piece 4هـ-2)", async ({ page }) => {
+  await page.goto("/dev/preview/maintenance?r=MR-2026-014");
+  const card = page.locator("article#MR-2026-014");
+  await expect(card.getByTestId("mr-forward-declined")).toContainText("مسافر هالأسبوع");
+  const line = card.getByTestId("mr-backcharge-pending");
+  await expect(line).toContainText("480.00");
+  await expect(line).toContainText("بانتظار موافقة المالك");
+  await line.getByTestId("mr-backcharge-approve").click();
+  // an approved one is cancelled by the owner only, with a reason
+  await page.goto("/dev/preview/maintenance?r=MR-2026-011");
+  const approved = page.locator("article#MR-2026-011").getByTestId("mr-backcharge-approved");
+  await expect(approved).toContainText("اعتمده المالك مع الحفظ");
+  await approved.getByTestId("mr-backcharge-cancel").click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg).toContainText(/يرجع ‏?300\.00/);
+  await dlg.getByTestId("bc-reason").fill("اتفقنا يصلّح بنفسه المرة الجاية");
+  await dlg.getByRole("button", { name: "إلغاء الخصم" }).click();
+  await expect(dlg).toHaveCount(0);
+
+  // his card: the deduction lowers what he is owed (4,500 − 3,500 − 300 = 700), the waiting one moves nothing
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-009");
+  await expect(page.getByTestId("sub-backcharges")).toContainText("MR-2026-011");
+  await expect(page.getByTestId("backcharge-pending")).toContainText("بانتظار موافقة المالك");
+  await expect(page.getByTestId("sub-agreement")).toContainText("700.00");
 });
 
 test("the subcontractor answers on his own page: accept with a day, decline with a reason", async ({ page }) => {
@@ -59,4 +93,9 @@ test("the subcontractor answers on his own page: accept with a day, decline with
   await expect(section.getByTestId("sub-maint-finish-send")).toBeVisible();
   // never the client's phone or our numbers
   await expect(section).not.toContainText(/MR-20\d\d|9665\d{8}/);
+  // what declining means for him, said before he sends it (Sara)
+  await expect(waiting.getByTestId("sub-maint-decline-note")).toContainText("تُخصم تكلفته");
+  // a deduction on his account: listed with its day, no request number (piece 4هـ-2)
+  await expect(page.getByTestId("sub-backcharge-approved")).toContainText("خصم تكلفة إصلاح عيب");
+  await expect(page.getByTestId("sub-total-taken")).toContainText("300.00");
 });

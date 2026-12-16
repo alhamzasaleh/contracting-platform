@@ -271,4 +271,18 @@ describe("review fixes", () => {
     expect(v.status).toBe("declined");
     expect(v.photos).toEqual([]);
   });
+
+  it("never to a subcontractor without a live page link: he couldn't open it, so it proves nothing (Sara, 4هـ-1)", async () => {
+    const p = await project();
+    await as({ userId: owner }, (q) => q("select public.revoke_subcontractor_links($1)", [p.itqan.id]));
+    await expectDenied(forward(owner, p, p.itqan.id), /no live link/);
+    // nothing written, nothing queued
+    expect((await asAdmin((q) => q("select 1 from public.maintenance_forwards where maintenance_id = $1", [p.request.id]))).rows).toHaveLength(0);
+    // the choices say so, with his scope of work on the project under his name
+    const c = await as({ userId: owner }, async (q) => (await q<{ subcontractor_id: string; link_live: boolean; scope: string }>("select subcontractor_id, link_live, scope from public.maintenance_forward_choices($1) where contract_id = $2", [org, p.contract.id])).rows);
+    expect(c.find((x) => x.subcontractor_id === p.itqan.id)).toMatchObject({ link_live: false, scope: "دهان" });
+    // his link issued again → it goes
+    await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [p.itqan.id, hash(token())]));
+    await forward(owner, p, p.itqan.id);
+  });
 });

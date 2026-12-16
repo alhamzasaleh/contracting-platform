@@ -15,10 +15,19 @@ export type StatementWork = { agreement_id: string; work_date: string; quantity_
 export type StatementPayment = { agreement_id: string; number: string; paid_on: string; amount: number; method: string; vat?: number; estimated?: boolean; invoice_number?: string | null };
 /** a voucher the owner cancelled: listed under its number, counted nowhere (no amount, balance unchanged) */
 export type StatementVoid = { agreement_id: string; number: string; paid_on: string; cancelled_at: string };
+/**
+ * a repair cost taken off his balance (piece 4هـ-2): approved = lowers the balance on its day like a payment
+ * (never counted as paid); cancelled after approval = listed «ملغى», moves nothing
+ */
+export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null };
+
+/** what was taken off his balance on these agreements (approved repair deductions only) */
+export const takenOf = (agreements: { backcharges?: { amount: number; status: string }[] }[]) =>
+  r2(agreements.reduce((a, g) => a + (g.backcharges ?? []).reduce((b, x) => b + (x.status === "approved" ? x.amount : 0), 0), 0));
 
 export type StatementRow = {
   date: string;
-  kind: "work" | "payment" | "void";
+  kind: "work" | "payment" | "void" | "backcharge" | "backcharge_void";
   contract: string;
   client: string;
   scope: string;
@@ -32,6 +41,8 @@ export type StatementRow = {
   stages?: boolean;
   earned: number;
   paid: number;
+  /** a repair cost taken off his balance (piece 4هـ-2) */
+  taken: number;
   balance: number;
   /** the VAT within this line's amount, as stored — never worked out again from a total */
   vat: number;
@@ -40,17 +51,19 @@ export type StatementRow = {
   invoice: string | null;
 };
 
-export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = []) {
+export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = []) {
   const ag = new Map(agreements.map((a) => [a.id, a]));
   const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
     ...work.filter((w) => ag.has(w.agreement_id)).map((w) => ({ date: w.work_date, order: 0, kind: "work" as const, a: base(w.agreement_id), w })),
     ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, kind: "payment" as const, a: base(p.agreement_id), p })),
     ...voids.filter((v) => ag.has(v.agreement_id)).map((v) => ({ date: v.paid_on, order: 2, kind: "void" as const, a: base(v.agreement_id), v })),
+    ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 1, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
   ].sort((x, y) => (x.date === y.date ? x.order - y.order : x.date < y.date ? -1 : 1));
   let balance = 0;
   let earned = 0;
   let paid = 0;
+  let taken = 0;
   let earnedVat = 0;
   let paidVat = 0;
   let estimatedVat = 0;
@@ -62,22 +75,24 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     if (estimated) estimatedVat = r2(estimatedVat + vat);
     const e = i.kind === "work" ? r2(i.w.amount) : 0;
     const p = i.kind === "payment" ? r2(i.p.amount) : 0;
+    const k = i.kind === "backcharge" ? r2(i.b.amount) : 0;
     earned = r2(earned + e);
     paid = r2(paid + p);
-    balance = r2(balance + e - p);
+    taken = r2(taken + k);
+    balance = r2(balance + e - p - k);
     return {
       date: i.date, kind: i.kind, contract: i.a.contract, client: i.a.client, scope: i.a.scope,
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
       voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
-      earned: e, paid: p, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
+      earned: e, paid: p, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
     };
   });
-  return { rows, totals: { earned, paid, balance, earnedVat, paidVat, estimatedVat } };
+  return { rows, totals: { earned, paid, taken, balance, earnedVat, paidVat, estimatedVat } };
 }
 
 /** One subcontractor's totals over all his projects (agreed, earned, paid, due now). */
-export function subTotals(agreements: (Agreement & { work: { quantity_m2?: number | null; percent?: number | null; amount: number }[]; payments: { amount: number }[] })[]) {
+export function subTotals(agreements: (Agreement & { work: { quantity_m2?: number | null; percent?: number | null; amount: number }[]; payments: { amount: number }[]; backcharges?: { amount: number; status: string }[] })[]) {
   let agreed = 0;
   let earned = 0;
   let paid = 0;
@@ -87,7 +102,9 @@ export function subTotals(agreements: (Agreement & { work: { quantity_m2?: numbe
     earned += g.work.reduce((a, w) => a + w.amount, 0);
     paid += g.payments.reduce((a, p) => a + p.amount, 0);
   }
-  return { agreed: r2(agreed), earned: r2(earned), paid: r2(paid), due: r2(earned - paid), projects: agreements.length };
+  // an approved repair deduction lowers what we owe him, never what he was paid (piece 4هـ-2)
+  const taken = takenOf(agreements);
+  return { agreed: r2(agreed), earned: r2(earned), paid: r2(paid), taken, due: r2(earned - paid - taken), projects: agreements.length };
 }
 
 export const SUB_NUMBER_RE = /^SC-\d{4}-\d{3,6}$/;

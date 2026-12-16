@@ -70,6 +70,13 @@ export type SubAgreementView = {
     /** a closed VAT quarter covers it (its first day): no cancelling nor changing his invoice until reopened */ closedQuarter?: string | null }[];
   /** vouchers the owner cancelled: kept with their number and reason, counted nowhere */
   voids?: SubVoid[];
+  /** repair costs taken off his balance (piece 4هـ-2): approved ones count like a payment, the rest are said */
+  backcharges?: SubBackcharge[];
+};
+export type SubBackcharge = {
+  id: string; amount: number; status: "pending" | "approved" | "rejected" | "cancelled"; note: string | null;
+  /** the request it is for (staff only) and the Riyadh day it was approved / cancelled */
+  request: string | null; on: string | null; cancelled_on: string | null; cancel_reason: string | null; auto: boolean;
 };
 export type SubVoid = { id: string; number: string; paid_on: string; amount: number; method: string; reason: string; cancelled_at: string; /** its transfer proof stays reachable */ proof?: boolean };
 export type SubcontractorsData = {
@@ -104,7 +111,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -156,6 +163,15 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       if (error) throw error;
       return typeof data === "number" ? data : DEFAULT_SUB_PAYDAY;
     }),
+    // repair costs taken off his balance (piece 4هـ-2; read like his vouchers, within the viewer's projects)
+    supabase.from("subcontractor_backcharges").select("id, agreement_id, maintenance_id, amount, status, note, auto, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at").then(async ({ data, error }) => {
+      if (error) throw error;
+      const ids = [...new Set((data ?? []).map((b) => b.maintenance_id))];
+      // the request's number where the viewer reads requests (projects.view)
+      const mr = ids.length ? await rows(supabase.from("maintenance_requests").select("id, number").in("id", ids)) : [];
+      const num = new Map(mr.map((m) => [m.id, m.number]));
+      return (data ?? []).map((b) => ({ ...b, request: num.get(b.maintenance_id) ?? null }));
+    }),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -173,6 +189,11 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
       warranty: warranties.get(g.id) ?? null,
+      backcharges: backcharges.filter((b) => b.agreement_id === g.id).map((b) => ({
+        id: b.id, amount: n(b.amount), status: b.status as SubBackcharge["status"], note: b.note, auto: b.auto,
+        request: b.request,
+        on: b.decided_at ? riyadhDay(b.decided_at) : null, cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null, cancel_reason: b.cancel_reason,
+      })),
     })),
     projects: projectList,
     canManage: can(session, "purchases.manage"),
@@ -244,7 +265,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   ]);
   const ids = (ags ?? []).map((g) => g.id);
   const cids = [...new Set((ags ?? []).map((g) => g.contract_id))];
-  const [{ data: work }, { data: pays }, { data: cons }, dues, voided] = await Promise.all([
+  const [{ data: work }, { data: pays }, { data: cons }, dues, voided, taken] = await Promise.all([
     ids.length ? supabase.from("subcontractor_work").select("agreement_id, work_date, quantity_m2, percent, amount, vat, note").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
     ids.length ? supabase.from("subcontractor_payments").select("agreement_id, number, paid_on, amount, method, vat, invoice_number").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
     cids.length ? supabase.from("contracts").select("id, number, client_id, title").in("id", cids) : Promise.resolve({ data: [] as { id: string; number: string; client_id: string; title: string | null }[] }),
@@ -252,6 +273,8 @@ export async function loadSubStatement(session: SessionContext, number: string):
     ids.length ? rows(supabase.from("subcontractor_dues").select("agreement_id, seq, amount, event, stage, due_at").in("agreement_id", ids)) : Promise.resolve([]),
     // his cancelled vouchers: listed under their number, counted nowhere (integration review)
     ids.length ? rows(supabase.from("subcontractor_payments_void").select("agreement_id, number, paid_on, cancelled_at").in("agreement_id", ids)) : Promise.resolve([]),
+    // repair costs taken off his balance (piece 4هـ-2): approved, and those cancelled after approval
+    ids.length ? rows(supabase.from("subcontractor_backcharges").select("agreement_id, amount, status, decided_at, cancelled_at").in("agreement_id", ids).in("status", ["approved", "cancelled"])) : Promise.resolve([]),
   ]);
   const clientIds = [...new Set((cons ?? []).map((c) => c.client_id))];
   const { data: clients } = clientIds.length ? await supabase.from("clients").select("id, name").in("id", clientIds) : { data: [] as { id: string; name: string }[] };
@@ -278,7 +301,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const p = (pays ?? []).map(({ invoice_number, ...x }) => ({ ...x, invoice_number: invoice_number ?? null, amount: n(x.amount), ...portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "payment", vat: n(x.vat ?? 0), invoice_number: invoice_number ?? null }) }));
   return {
     sub: { number: s.number, name: s.name, phone: s.phone, iban: s.iban, vat_number: s.vat_number },
-    statement: subStatement(refs, w, p, voided),
+    statement: subStatement(refs, w, p, voided, taken.filter((b) => b.decided_at != null).map((b) => ({ agreement_id: b.agreement_id, amount: n(b.amount), status: b.status as "approved" | "cancelled", on: riyadhDay(b.decided_at!), cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null }))),
     agreements: (ags ?? []).map((g, i) => ({
       contract: refs[i].contract, client: refs[i].client, scope: g.scope,
       // the same value as his card: recorded work as recorded + what is left at today's VAT

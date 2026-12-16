@@ -36,6 +36,8 @@ export type SubPortalAgreement = {
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean }[];
   /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
   voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
+  /** repair costs taken off his balance (piece 4هـ-2): approved ones count, cancelled ones are said; no request number */
+  backcharges?: { id: string; amount: number; status: "approved" | "cancelled"; on: string; cancelled_on: string | null }[];
 };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
@@ -68,10 +70,11 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   if (rl === "limited") return { data: null, logoUrl: null, limited: true };
   if (rl !== "ok") return { data: null, logoUrl: null, limited: false, unavailable: true };
   const admin = createAdminClient();
-  const [{ data, error }, voidsRes, maintRes] = await Promise.all([
+  const [{ data, error }, voidsRes, maintRes, bcRes] = await Promise.all([
     admin.rpc("subcontractor_portal_view", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_voids", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_maintenance", { p_number: number, p_token: token }),
+    admin.rpc("subcontractor_portal_backcharges", { p_number: number, p_token: token }),
   ]);
   if (error) {
     console.error("[sub-portal] view failed", { code: error.code }); // never the message (it may hold the token)
@@ -79,6 +82,12 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   }
   if (voidsRes.error) console.error("[sub-portal] voids failed", { code: voidsRes.error.code });
   if (maintRes.error) console.error("[sub-portal] maintenance failed", { code: maintRes.error.code });
+  // a deduction lowers what he is owed: a failed read must not show him more than his balance
+  if (bcRes.error) {
+    console.error("[sub-portal] backcharges failed", { code: bcRes.error.code });
+    return { data: null, logoUrl: null, limited: false, unavailable: true };
+  }
+  const bcs = (Array.isArray(bcRes.data) ? bcRes.data : []) as unknown as { id: string; agreement_id: string; amount: unknown; status: "approved" | "cancelled"; on: string; cancelled_on: string | null }[];
   const maintRaw = (Array.isArray(maintRes.data) ? maintRes.data : []) as unknown as (Omit<SubMaintenance, "client"> & { client: string; title: string | null })[];
   // the request's photos for 10 minutes (only those the company chose to show him)
   const photoPaths = [...new Set(maintRaw.flatMap((m) => m.photos ?? []))];
@@ -105,6 +114,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
+      backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null })),
     };
     return { ...shaped, agreed: portalAgreementValue(shaped, sub, vatRate, today), words: portalVatWords(shaped, sub, today) };
   });
@@ -116,6 +126,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     }),
     agreements.flatMap((g) => g.payments.map((p) => ({ ...p, agreement_id: g.id }))),
     agreements.flatMap((g) => (g.voids ?? []).map((v) => ({ ...v, agreement_id: g.id }))),
+    agreements.flatMap((g) => g.backcharges.map((b) => ({ ...b, agreement_id: g.id }))),
   );
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),

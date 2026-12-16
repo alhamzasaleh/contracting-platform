@@ -101,7 +101,7 @@ describe("his statement carries the stored VAT (piece 2d-3)", () => {
   ];
   it("A: earned 6,900 of which 900; paid 6,900 of which 900, 508.70 estimated; balance 0 (criterion 4)", () => {
     const s = subStatement(ag, work, pays);
-    expect(s.totals).toEqual({ earned: 6900, paid: 6900, balance: 0, earnedVat: 900, paidVat: 900, estimatedVat: 508.7 });
+    expect(s.totals).toEqual({ earned: 6900, paid: 6900, taken: 0, balance: 0, earnedVat: 900, paidVat: 900, estimatedVat: 508.7 });
   });
   it("A: the running balance and each row's VAT (criterion 5)", () => {
     const s = subStatement(ag, work, pays);

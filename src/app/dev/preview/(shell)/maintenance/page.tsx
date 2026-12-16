@@ -9,22 +9,48 @@ const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
 const ph = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="${c}"/></svg>`)}`;
 const inDays = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
 
+const GYPSUM = { number: "SC-2026-008", name: "مقاول الجبس القديم", scope: "أسقف جبس المجلس" };
+const PAINT = { number: "SC-2026-009", name: "ورشة اللمسة للدهانات", scope: "دهانات داخلية للمجلس" };
+type Fwd = NonNullable<MaintenancePageData["requests"][number]["forwards"]>[number];
+const fwd = (id: string, body: string, status: Fwd["status"], o: Partial<Fwd> & { sub?: typeof PAINT } = {}): Fwd => {
+  const { sub = PAINT, ...rest } = o;
+  return {
+    id, sub_id: sub === PAINT ? "s9" : "s8", sub_name: sub.name, sub_number: sub.number, body, status, visit_on: null, decline_reason: null, answered_at: null, done_at: null, done_photos: [],
+    withdraw_reason: null, withdrawn_at: null, created_at: ago(1), ...rest,
+  };
+};
+
 const DATA: MaintenancePageData = {
   canManage: true,
   canSeeCost: true,
   subLinks: true,
   members: [{ id: "u1", name: "صالح العتيبي" }, { id: "u2", name: "محمد القحطاني · مشرف" }],
   names: { u1: "صالح العتيبي", u2: "محمد القحطاني · مشرف" },
+  backcharge: { record: true, decide: true, owner: true },
+  // one story (Sara, 4هـ-1), the same as the subcontractors' preview: C-2026-002 «أبو فهد · مجلس الملقا», handed over in
+  // October — gypsum ceilings by «مقاول الجبس القديم» (stopped, no mobile, no live link: the request can't go to him),
+  // interior paint by «ورشة اللمسة للدهانات»; each request goes to whoever did that work. C-2026-001 «أم خالد» has none.
   requests: [
-    { id: "m1", number: "MR-2026-003", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "ظهر شق بسيط في سقف المجلس جهة الشباك.", photos: [ph("#d9cbb5"), ph("#b5653e")], photo_paths: ["o/c/client/1.jpg", "o/c/client/2.jpg"], source: "client", status: "open", assigned_to: null, covered: true, cost: 0, reply: null, internal_note: null, created_at: ago(0.2), resolved_at: null, client_confirmed_at: null, subs: [{ number: "SC-2026-008", name: "مقاول الجبس القديم", scope: "أسقف جبس المجلس" }],
-      warrantyActive: true, forwardTo: [{ id: "s8", name: "مقاول الجبس القديم", reachable: true, link_live: true }, { id: "s9", name: "مؤسسة الإتقان للدهانات", reachable: false, link_live: false }], forwards: [] },
-    { id: "m2", number: "MR-2026-002", contract: "C-2026-001", client: "أم خالد", client_phone: "966537000055", body: "تقشر في دهان دورة المياه.", photos: [], source: "client", status: "in_progress", assigned_to: "u2", covered: true, cost: 180, reply: "بنمر الأحد الصبح", internal_note: "رطوبة من السباكة، نتأكد قبل الدهان", created_at: ago(3), resolved_at: null, client_confirmed_at: null, warrantyActive: true,
-      forwardTo: [{ id: "s7", name: "مؤسسة الإتقان للدهانات", reachable: true, link_live: true }],
-      forwards: [
-        { id: "f1", sub_name: "مؤسسة الإتقان للدهانات", sub_number: "SC-2026-007", body: "تقشر في دهان دورة المياه.", status: "declined", visit_on: null, decline_reason: "مسافر هالأسبوع", answered_at: ago(2.5), done_at: null, done_photos: [], withdraw_reason: null, withdrawn_at: null, created_at: ago(2.8) },
-        { id: "f2", sub_name: "مؤسسة الإتقان للدهانات", sub_number: "SC-2026-007", body: "تقشر في دهان دورة المياه.", status: "done", visit_on: inDays(-1), decline_reason: null, answered_at: ago(2), done_at: ago(0.5), done_photos: [ph("#efebe3")], withdraw_reason: null, withdrawn_at: null, created_at: ago(2.2) },
-      ] },
-    { id: "m3", number: "MR-2026-001", contract: "C-2026-001", client: "أم خالد", client_phone: "966537000055", body: "باب الصيانة في الممر ما يقفل.", photos: [], source: "staff", status: "closed", assigned_to: "u2", covered: true, cost: 60, reply: "تم تعديل باب الصيانة", internal_note: null, created_at: ago(20), resolved_at: ago(18), client_confirmed_at: ago(17), closed_at: ago(17) },
+    { id: "m1", number: "MR-2026-016", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "ظهر شق بسيط في سقف المجلس جهة الشباك.", photos: [ph("#d9cbb5"), ph("#b5653e")], photo_paths: ["o/c/client/1.jpg", "o/c/client/2.jpg"], source: "client", status: "open", assigned_to: null, covered: true, cost: 0, reply: null, internal_note: null, created_at: ago(0.2), resolved_at: null, client_confirmed_at: null, subs: [GYPSUM, PAINT],
+      warrantyActive: true, forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }], forwards: [] },
+    { id: "m2", number: "MR-2026-015", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "تقشر في دهان دورة المياه.", photos: [], source: "client", status: "in_progress", assigned_to: "u2", covered: true, cost: 0, reply: "حوّلناه لمقاول الدهان", internal_note: null, created_at: ago(2), resolved_at: null, client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
+      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
+      forwards: [fwd("f1", "تقشر في دهان دورة المياه.", "sent", { created_at: ago(1.8) })] },
+    { id: "m3", number: "MR-2026-013", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "بقع في دهان جدار الممر.", photos: [], source: "client", status: "in_progress", assigned_to: "u2", covered: true, cost: 0, reply: null, internal_note: null, created_at: ago(4), resolved_at: null, client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
+      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
+      forwards: [fwd("f2", "بقع في دهان جدار الممر.", "accepted", { created_at: ago(3.8), answered_at: ago(3.5), visit_on: inDays(2) })] },
+    // Abdulaziz's example: he declined on the 13th, our team fixed it for 480.00, the accountant recorded the deduction
+    { id: "m6", number: "MR-2026-014", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "تشقق في دهان جدار غرفة النوم الشمالية، حوالي 2 متر.", photos: [ph("#8a7f72")], photo_paths: ["o/c/client/3.jpg"], source: "client", status: "resolved", assigned_to: "u2", covered: true, cost: 480, reply: "تم الإصلاح بفريقنا", internal_note: "يومين عامل × 180 + مواد 120", created_at: ago(5), resolved_at: ago(1), client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
+      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
+      forwards: [fwd("f3", "تشقق في دهان جدار غرفة النوم الشمالية، حوالي 2 متر.", "declined", { created_at: ago(4.5), answered_at: ago(3), decline_reason: "مسافر هالأسبوع" })],
+      backcharges: [{ id: "b1", sub_id: "s9", sub_name: PAINT.name, amount: 480, note: "يومين عامل × 180 + مواد 120", status: "pending", auto: false, created_at: ago(1), decided_at: null, cancelled_at: null, cancel_reason: null }] },
+    { id: "m7", number: "MR-2026-011", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "فقاعات في دهان سقف الصالة.", photos: [], source: "client", status: "closed", assigned_to: "u2", covered: true, cost: 300, reply: "تم الإصلاح", internal_note: null, created_at: ago(15), resolved_at: ago(11), client_confirmed_at: ago(10), closed_at: ago(10), warrantyActive: true, subs: [GYPSUM, PAINT],
+      forwards: [fwd("f4", "فقاعات في دهان سقف الصالة.", "declined", { created_at: ago(14.5), answered_at: ago(14), decline_reason: "عندي مشروع ثاني" })],
+      backcharges: [{ id: "b2", sub_id: "s9", sub_name: PAINT.name, amount: 300, note: null, status: "approved", auto: true, created_at: ago(9), decided_at: ago(9), cancelled_at: null, cancel_reason: null }] },
+    { id: "m8", number: "MR-2026-009", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "بقعة رطوبة تحت الشباك.", photos: [], source: "client", status: "resolved", assigned_to: "u2", covered: true, cost: 0, reply: "انتهى المقاول من الإصلاح", internal_note: null, created_at: ago(9), resolved_at: ago(6), client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
+      forwards: [fwd("f5", "بقعة رطوبة تحت الشباك.", "done", { created_at: ago(8.5), answered_at: ago(8), visit_on: inDays(-7), done_at: ago(6), done_photos: [ph("#6f6459")] })] },
+    { id: "m9", number: "MR-2026-008", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "باب الصيانة في الممر ما يقفل.", photos: [], source: "staff", status: "closed", assigned_to: "u2", covered: true, cost: 60, reply: "تم تعديل باب الصيانة", internal_note: null, created_at: ago(20), resolved_at: ago(18), client_confirmed_at: ago(17), closed_at: ago(17), subs: [GYPSUM, PAINT],
+      forwards: [fwd("f6", "باب الصيانة في الممر ما يقفل.", "withdrawn", { sub: GYPSUM, created_at: ago(19.8), withdraw_reason: "صلّحناه بفريقنا بنفس اليوم", withdrawn_at: ago(19) })] },
     { id: "m4", number: "MR-2026-005", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "صوت طقطقة في السقف المعلّق.", photos: [], source: "client", status: "closed", assigned_to: "u2", covered: true, cost: 0, reply: "تمت المعاينة: تمدد حراري طبيعي، لا يحتاج إصلاح", internal_note: null, created_at: ago(30), resolved_at: null, client_confirmed_at: null, closed_at: ago(29), closed_by: "u2" },
     { id: "m5", number: "MR-2026-004", contract: "C-2026-001", client: "أم خالد", client_phone: "966552223344", body: "خدش في دهان الصالة بعد نقل الأثاث.", photos: [], source: "client", status: "rejected", assigned_to: "u1", covered: false, cost: 0, reply: "الخدش من نقل الأثاث وليس عيباً في التنفيذ، ونقدر نصلحه بتكلفة بسيطة.", internal_note: null, created_at: ago(8), resolved_at: null, client_confirmed_at: null, closed_at: ago(7), closed_by: "u1" },
   ],
@@ -41,7 +67,7 @@ export default async function PreviewMaintenance({ searchParams }: { searchParam
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
       <ProjectsTabs base="/dev/preview" subs />
-      <MaintenanceView data={DATA} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop }} />
+      <MaintenanceView data={DATA} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop, recordBackcharge: previewNoop, decideBackcharge: previewNoop, cancelBackcharge: previewNoop }} />
     </div>
   );
 }

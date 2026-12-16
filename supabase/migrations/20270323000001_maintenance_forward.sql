@@ -241,6 +241,10 @@ begin
   if exists (select 1 from public.maintenance_forwards f where f.maintenance_id = r.id and f.status in ('sent', 'accepted', 'done')) then
     raise exception 'already forwarded' using errcode = '22023';
   end if;
+  -- a request he can't open is never «sent» (Sara, 4هـ-1): it is the proof he was asked, which a deduction rests on
+  if not exists (select 1 from public.subcontractor_portal_links l where l.subcontractor_id = s.id and l.revoked_at is null and l.expires_at > now()) then
+    raise exception 'no live link' using errcode = '22023';
+  end if;
   insert into public.maintenance_forwards (organization_id, maintenance_id, contract_id, subcontractor_id, body, photos, created_by)
   values (r.organization_id, r.id, r.contract_id, s.id, v_body, coalesce(p_photos, '{}'), auth.uid())
   returning id into v_id;
@@ -329,21 +333,24 @@ grant execute on function public.maintenance_forward_list(uuid) to authenticated
 -- staff: whom a request of each contract can go to (names only), whether WhatsApp reaches him and
 -- whether his page link is live (else «أرسل له رابطاً جديداً»)
 create or replace function public.maintenance_forward_choices(p_org uuid)
-returns table (contract_id uuid, subcontractor_id uuid, number text, name text, reachable boolean, link_live boolean)
+returns table (contract_id uuid, subcontractor_id uuid, number text, name text, reachable boolean, link_live boolean, scope text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select distinct g.contract_id, s.id, s.number, s.name,
+  -- his scope of work on the project under his name: the request goes to whoever did that work (Sara, 4هـ-1)
+  select g.contract_id, s.id, s.number, s.name,
          (s.phone ~ '^[1-9][0-9]{7,14}$' and s.phone not like '9660%'),
-         exists (select 1 from public.subcontractor_portal_links l where l.subcontractor_id = s.id and l.revoked_at is null and l.expires_at > now())
+         exists (select 1 from public.subcontractor_portal_links l where l.subcontractor_id = s.id and l.revoked_at is null and l.expires_at > now()),
+         string_agg(distinct g.scope, ' · ')
   from public.subcontractor_agreements g
   join public.subcontractors s on s.id = g.subcontractor_id
   where g.organization_id = p_org and private.has_permission(p_org, 'projects.manage')
     and private.can_access_contract(p_org, g.contract_id)
     and s.id in (select private.forward_candidates(g.contract_id))
-    and exists (select 1 from public.maintenance_requests m where m.contract_id = g.contract_id);
+    and exists (select 1 from public.maintenance_requests m where m.contract_id = g.contract_id)
+  group by g.contract_id, s.id, s.number, s.name, s.phone;
 $$;
 revoke all on function public.maintenance_forward_choices(uuid) from public, anon;
 grant execute on function public.maintenance_forward_choices(uuid) to authenticated;

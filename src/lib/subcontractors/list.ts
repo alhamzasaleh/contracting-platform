@@ -53,7 +53,8 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     // his paydays over every project the viewer sees, all schedules alike: oldest first (piece 4d)
     const pay = subPayState(
       own.flatMap((g) => g.work.map((w) => ({ day: w.work_date, recorded: w.recorded ?? w.work_date, amount: w.amount }))),
-      own.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0),
+      // an approved repair deduction covers his oldest work like a payment (piece 4هـ-2)
+      own.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0) + t.taken,
       payday,
       today,
     );

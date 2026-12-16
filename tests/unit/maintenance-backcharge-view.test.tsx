@@ -1,0 +1,76 @@
+import { describe, expect, it, vi } from "vitest";
+import { MaintenanceBackcharges } from "@/components/projects/maintenance-backcharge";
+import { MaintenanceForwards } from "@/components/projects/maintenance-forward";
+import { SubPortalView } from "@/components/subcontractors/sub-portal";
+import { SAMPLE_SUB_PAGE_MAINTENANCE } from "@/app/dev/preview/sample-subs";
+import type { MaintenanceItem } from "@/lib/data/maintenance";
+import { render } from "./helpers/render";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), usePathname: () => "/" }));
+
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[⁠‏‎⁦-⁩]/g, "").replace(/ /g, " ").replace(/\s+/g, " ");
+const noop = async () => ({ ok: true as const });
+
+/* Piece 4هـ-2 (Abdulaziz's example): MR-2026-014 declined by «مؤسسة الإتقان», fixed by our team for 480.00. */
+const r: MaintenanceItem = {
+  id: "m6", number: "MR-2026-014", contract: "C-2026-002", client: "أبو فهد", client_phone: null, body: "تشقق في دهان الجدار.", photos: [], source: "client",
+  status: "resolved", assigned_to: null, covered: true, cost: 480, reply: null, internal_note: null, created_at: "2026-12-11T09:00:00Z", resolved_at: "2026-12-15T09:00:00Z", client_confirmed_at: null,
+  forwards: [{ id: "f1", sub_id: "s7", sub_name: "مؤسسة الإتقان", sub_number: "SC-2026-007", body: "تشقق", status: "declined", visit_on: null, decline_reason: "مسافر", answered_at: "2026-12-13T09:00:00Z", done_at: null, done_photos: [], withdraw_reason: null, withdrawn_at: null, created_at: "2026-12-12T09:00:00Z" }],
+  backcharges: [],
+};
+const bc = (status: "pending" | "approved" | "rejected" | "cancelled", extra = {}) => ({
+  id: `b-${status}`, sub_id: "s7", sub_name: "مؤسسة الإتقان", amount: 480, note: null, status, auto: false, created_at: "2026-12-15T09:00:00Z",
+  decided_at: status === "pending" ? null : "2026-12-16T09:00:00Z", cancelled_at: status === "cancelled" ? "2026-12-18T09:00:00Z" : null, cancel_reason: status === "cancelled" ? "اتفقنا يصلّح بنفسه المرة الجاية" : null, ...extra,
+});
+const all = { recordBackcharge: noop, decideBackcharge: noop, cancelBackcharge: noop };
+
+describe("the repair's cost on the maintenance card (piece 4هـ-2)", () => {
+  it("the button for finance once the repair is done, never for anyone else (sheet case 10: the field supervisor sees nothing)", () => {
+    expect(text(render(<MaintenanceBackcharges r={r} rights={{ record: true, decide: false, owner: false }} actions={all} />))).toContain("خصم تكلفة الإصلاح من المقاول");
+    expect(render(<MaintenanceBackcharges r={r} rights={{ record: false, decide: false, owner: false }} actions={all} />)).toBe("");
+    expect(render(<MaintenanceBackcharges r={{ ...r, status: "in_progress" }} rights={{ record: true, decide: true, owner: true }} actions={all} />)).toBe("");
+  });
+  it("a waiting one: the owner approves or rejects it, finance may withdraw it; no second button for him", () => {
+    const owner = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("pending")] }} rights={{ record: true, decide: true, owner: true }} actions={all} />));
+    expect(owner).toContain("خصم 480.00 ر.س. من مستحق مؤسسة الإتقان");
+    expect(owner).toContain("بانتظار موافقة المالك");
+    expect(owner).toContain("اعتماد الخصم");
+    expect(owner).toContain("سحب الخصم");
+    expect(owner).not.toContain("خصم تكلفة الإصلاح من المقاول");
+    const accountant = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("pending")] }} rights={{ record: true, decide: false, owner: false }} actions={all} />));
+    expect(accountant).not.toContain("اعتماد الخصم");
+  });
+  it("approved: only the owner cancels it; cancelled: its reason, and the button comes back", () => {
+    expect(text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("approved")] }} rights={{ record: true, decide: false, owner: false }} actions={all} />))).not.toContain("إلغاء الخصم");
+    expect(text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("approved", { auto: true })] }} rights={{ record: true, decide: true, owner: true }} actions={all} />))).toMatch(/اعتمده المالك مع الحفظ.*إلغاء الخصم/);
+    const c = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("cancelled")] }} rights={{ record: true, decide: true, owner: true }} actions={all} />));
+    expect(c).toContain("اتفقنا يصلّح بنفسه المرة الجاية");
+    expect(c).toContain("خصم تكلفة الإصلاح من المقاول");
+  });
+});
+
+describe("Sara's notes on the forward (4هـ-1)", () => {
+  it("every step with its day, the visit with its weekday, and «اعتمد الإصلاح» once he finished", () => {
+    const done = { ...r.forwards![0], status: "done" as const, decline_reason: null, visit_on: "2026-12-19", done_at: "2026-12-19T12:00:00Z" };
+    const h = text(render(<MaintenanceForwards r={{ ...r, status: "in_progress", forwards: [done] }} canManage update={noop} />));
+    expect(h).toContain("حُوّل السبت 12 ديسمبر");
+    expect(h).toContain("قبل الأحد 13 ديسمبر");
+    expect(h).toContain("زيارته السبت 19 ديسمبر");
+    expect(h).toContain("اعتمد الإصلاح وأبلغ العميل");
+    expect(h).not.toContain("تم الإصلاح»");
+  });
+  it("in English an Arabic name and reason never turn the line around", () => {
+    const h = render(<MaintenanceForwards r={{ ...r, status: "in_progress" }} canManage />, "en");
+    expect(h).toContain("⁨مؤسسة الإتقان⁩ declined: ⁨مسافر⁩");
+  });
+});
+
+describe("his page: the deduction with its day, never our request number", () => {
+  it("lists it and lowers his balance", () => {
+    const h = text(render(<SubPortalView data={SAMPLE_SUB_PAGE_MAINTENANCE} logoUrl={null} token="t" />));
+    expect(h).toContain("خصم تكلفة إصلاح عيب في أعمالك");
+    expect(h).toContain("خصم تكاليف إصلاح");
+    expect(h).not.toMatch(/MR-20\d\d/);
+    expect(h).toContain("عندك طلب صيانة ينتظر ردك");
+  });
+});

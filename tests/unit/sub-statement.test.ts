@@ -24,7 +24,7 @@ describe("subcontractor statement", () => {
     expect(subTotals([
       { basis: "per_m2", rate: 20, quantity_m2: 100, work: [{ amount: 1000 }], payments: [{ amount: 800 }] },
       { basis: "lump", rate: 5000, quantity_m2: null, work: [{ amount: 2500 }], payments: [] },
-    ])).toEqual({ agreed: 7000, earned: 3500, paid: 800, due: 2700, projects: 2 });
+    ])).toEqual({ agreed: 7000, earned: 3500, paid: 800, taken: 0, due: 2700, projects: 2 });
   });
 
   it("a cancelled voucher stays listed by its number but moves nothing: earned, paid and the balance are as without it", () => {
@@ -53,5 +53,32 @@ describe("a voucher that may be in Qoyod can't be cancelled (the database's own 
     // claimed once, back in the queue after a retry: it may have posted
     expect(voucherInQoyod([job("queued", "2026-11-01", "timeout")])).toBe(true);
     expect(voucherInQoyod([job("failed", "2026-11-01", "500 server error")])).toBe(true);
+  });
+
+  // piece 4هـ-2, Abdulaziz's figures: «مؤسسة الإتقان» owed 3,000.00; a 480.00 repair taken off on 16 Dec
+  it("an approved repair deduction lowers the running balance on its day (3,000.00 → 2,520.00), never counted as paid", () => {
+    const s = subStatement(
+      ag,
+      [{ agreement_id: "a", work_date: "2026-12-07", quantity_m2: 200, percent: null, amount: 3000, note: null }],
+      [],
+      [],
+      [{ agreement_id: "a", on: "2026-12-16", amount: 480, status: "approved" }, { agreement_id: "x", on: "2026-12-16", amount: 99, status: "approved" }],
+    );
+    expect(s.rows.map((r) => [r.date, r.kind, r.paid, r.taken, r.balance])).toEqual([["2026-12-07", "work", 0, 0, 3000], ["2026-12-16", "backcharge", 0, 480, 2520]]);
+    expect(s.totals).toMatchObject({ earned: 3000, paid: 0, taken: 480, balance: 2520 });
+  });
+
+  it("cancelled after approval: listed, moves nothing — the balance goes back to 3,000.00 (sheet case 9)", () => {
+    const s = subStatement(ag, [{ agreement_id: "a", work_date: "2026-12-07", quantity_m2: 200, percent: null, amount: 3000, note: null }], [], [], [{ agreement_id: "a", on: "2026-12-16", amount: 480, status: "cancelled", cancelled_on: "2026-12-18" }]);
+    expect(s.rows.map((r) => [r.kind, r.taken, r.balance])).toEqual([["work", 0, 3000], ["backcharge_void", 480, 3000]]);
+    expect(s.totals).toMatchObject({ taken: 0, balance: 3000 });
+  });
+
+  it("more than his balance: he owes us 180.00, and his next work of 1,200.00 leaves 1,020.00 due (sheet case 5)", () => {
+    const g = { basis: "per_m2" as const, rate: 15, quantity_m2: 400, work: [{ amount: 300 }], payments: [] as { amount: number }[], backcharges: [{ amount: 480, status: "approved" }] };
+    expect(subTotals([g]).due).toBe(-180);
+    expect(subTotals([{ ...g, work: [{ amount: 300 }, { amount: 1200 }] }]).due).toBe(1020);
+    // a waiting one moves nothing (sheet case 1: the balance stays 3,000.00 until the owner approves)
+    expect(subTotals([{ ...g, work: [{ amount: 3000 }], backcharges: [{ amount: 480, status: "pending" }] }]).due).toBe(3000);
   });
 });

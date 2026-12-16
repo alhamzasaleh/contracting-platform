@@ -13,7 +13,7 @@ import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
-import { subTotals } from "@/lib/subcontractors/statement";
+import { subTotals, takenOf } from "@/lib/subcontractors/statement";
 import { projectHref } from "@/lib/finance";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -60,10 +60,11 @@ function SubAccount({ own, all }: { own: SubAgreementView[]; all: boolean }) {
   return (
     <div className="grid gap-2 rounded-2xl border border-border p-3">
       <p className="text-[13px] font-bold">{all ? t("accountTitle", { n: x.projects }) : t("accountTitleSeen", { n: x.projects })}</p>
-      <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
+      <div className={cn("grid grid-cols-2 gap-3 text-[13px]", x.taken > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
         <Stat label={t("agreed")} value={fmt.money(x.agreed)} />
         <Stat label={t("earned")} value={fmt.money(x.earned)} />
         <Stat label={t("paid")} value={fmt.money(x.paid)} />
+        {x.taken > 0 && <Stat label={t("bcTaken")} value={fmt.money(x.taken)} />}
         <Stat label={x.due < 0 ? t("paidAhead") : t("due")} value={fmt.money(Math.abs(x.due))} strong />
       </div>
     </div>
@@ -97,7 +98,7 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
   const review = canManage ? running.find((g) => g.review && g.schedule !== "stages") : undefined;
   // pay the agreement he is owed most on (a closed one still owing him too) — only while he is owed overall (Munira)
   const owed = (x.due > 0.005 ? own : [])
-    .map((g) => ({ g, left: g.work.reduce((a, w) => a + w.amount, 0) - g.payments.reduce((a, p) => a + p.amount, 0) }))
+    .map((g) => ({ g, left: g.work.reduce((a, w) => a + w.amount, 0) - g.payments.reduce((a, p) => a + p.amount, 0) - takenOf([g]) }))
     .filter((r) => r.left > 0.005)
     .sort((a, b) => b.left - a.left)[0];
   return (
@@ -473,7 +474,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
               {own.map((g) => {
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
                 const paid = g.payments.reduce((a, p) => a + p.amount, 0);
-                const sum = subSummary(g, earned, paid);
+                // an approved repair deduction lowers what is due on it, like a payment (piece 4هـ-2)
+                const sum = subSummary(g, earned, paid, takenOf([g]));
                 // paid by stages: each line names the payment that fell due, never «إنجاز 50%» (Sara, Dec 2026)
                 const dueSeq = g.dues?.length ? dueOfWork(g.dues, g.work) : [];
                 const fromDue = dueSeq.map((q) => (q == null ? null : g.dues!.find((d) => d.seq === q) ?? null));
@@ -534,13 +536,14 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     )}
                     {/* his agreement priced before the VAT question existed: answered here, with the figures (Sara) */}
                     {g.vat_review && g.status === "active" && <VatQuestion g={g} canAnswer={data.canManage && !!actions?.answerVat} answer={actions?.answerVat} />}
-                    <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
+                    <div className={cn("grid grid-cols-2 gap-3 text-[13px]", sum.taken > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
                       <Stat label={t("agreed")} value={fmt.money(sum.total)} note={g.vat?.since && g.vat.since <= today0 && !g.vat_review ? t("vatIncludedDue") : undefined} />
                       <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
                       <Stat label={t("paid")} value={fmt.money(sum.paid)} />
+                      {sum.taken > 0 && <Stat label={t("bcTaken")} value={fmt.money(sum.taken)} />}
                       {/* paid beyond the work: said as an advance, never «owed 0» (Abdulaziz's match, Dec 2026) */}
                       {sum.overpaid ? (
-                        <Stat label={t("paidAhead")} value={fmt.money(sum.paid - sum.earned)} strong />
+                        <Stat label={t("paidAhead")} value={fmt.money(sum.paid + sum.taken - sum.earned)} strong />
                       ) : (
                         <Stat label={t("due")} value={fmt.money(sum.due)} strong />
                       )}
@@ -561,7 +564,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         <AlertTriangle className="size-3.5" /> {t("overEarned")}
                       </p>
                     )}
-                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid} payday={data.payday} today={data.today} />}
+                    {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={sum.paid + sum.taken} payday={data.payday} today={data.today} />}
                     <div className="flex flex-wrap gap-2">
                       {data.canManage && s.is_active && g.status === "active" && g.schedule !== "stages" && (
                         <Button size="sm" variant="secondary" onClick={() => setWorkFor(g)}>
@@ -687,6 +690,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                           ))}
                       </Movements>
                     )}
+                    {(g.backcharges?.length ?? 0) > 0 && (
+                      <BackchargeLines g={g} base={base} />
+                    )}
                   </div>
                 );
               })}
@@ -747,7 +753,7 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: strin
   // what his account becomes without this voucher, said before (as deleting work does)
   const earned = g.work.reduce((a, w) => a + w.amount, 0);
   const paid = Math.round((g.payments.reduce((a, p) => a + p.amount, 0) - entry.amount) * 100) / 100;
-  const left = Math.round((earned - paid) * 100) / 100;
+  const left = Math.round((earned - paid - takenOf([g])) * 100) / 100;
   return (
     <>
       {/* a rare money action of the owner's: in the line's menu with its words, never a bare icon (Sara) */}
@@ -806,7 +812,7 @@ function DeleteWork({ entry, g, del }: { entry: { id: string; work_date: string;
   const { run, pending } = useActionRunner();
   const [ask, setAsk] = React.useState(false);
   // never at one tap (Sara / Abdulaziz, Dec 2026): what goes and what his account becomes, first
-  const after = afterWorkDeleted(g.work, g.payments.reduce((a, p) => a + p.amount, 0), entry.id);
+  const after = afterWorkDeleted(g.work, g.payments.reduce((a, p) => a + p.amount, 0) + takenOf([g]), entry.id);
   const what = entry.quantity_m2 != null ? t("workM2", { n: fmt.number(entry.quantity_m2, m2Digits(entry.quantity_m2)) }) : t("workPct", { n: fmt.number(entry.percent ?? 0, 0) });
   return (
     <>
@@ -1303,7 +1309,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
-  const sum = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0));
+  const sum = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0), takenOf([g]));
   // today when the dialog opens (a page left open overnight never keeps yesterday's limit)
   const [todayNow] = React.useState(today);
   const [date, setDate] = React.useState(todayNow);
@@ -1369,7 +1375,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, onClose, save,
       open
       onOpenChange={(v) => !v && onClose()}
       title={t("addPayment")}
-      description={<>{who}<br />{sum.overpaid ? t("listAhead", { amount: fmt.money(sum.paid - sum.earned) }) : t("dueNow", { amount: fmt.money(sum.due) })}</>}
+      description={<>{who}<br />{sum.overpaid ? t("listAhead", { amount: fmt.money(sum.paid + sum.taken - sum.earned) }) : t("dueNow", { amount: fmt.money(sum.due) })}</>}
       pending={pending}
       submitDisabled={!date || future || !(num(amount) > 0) || invoiceVatOver || invoiceVatEmpty || (!!invoiceNumber && !invoiceDate) || invoiceDateFuture}
       onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
@@ -1644,5 +1650,37 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
         <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t(`descHint_${kind}`)} />
       </Field>
     </FormDialog>
+  );
+}
+
+/**
+ * Repair costs taken off his balance on this agreement (piece 4هـ-2): approved ones lower what is due, those
+ * waiting / refused / cancelled are said and move nothing. Recorded and decided from the maintenance request.
+ */
+function BackchargeLines({ g, base }: { g: SubAgreementView; base: string }) {
+  const t = useTranslations("subs");
+  const { fmt } = useFormatter();
+  const TONE = { pending: "warning", approved: "neutral", rejected: "neutral", cancelled: "danger" } as const;
+  return (
+    <ul className="grid gap-1 text-[12px]" data-testid="sub-backcharges">
+      {(g.backcharges ?? []).map((b) => (
+        <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1" data-testid={`backcharge-${b.status}`}>
+          <span className="min-w-0">
+            {b.on && `${fmt.date(b.on)} · `}
+            {t("bcLine")}
+            {b.request && (
+              <Link href={`${base}/maintenance?r=${b.request}`} className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <DocNo>{b.request}</DocNo>
+              </Link>
+            )}
+            {b.status !== "approved" && <Badge tone={TONE[b.status]} className="ms-1.5">{t(`bc_${b.status}`)}</Badge>}
+            {b.status === "cancelled" && b.cancel_reason && <span className="block text-muted-foreground">{b.cancel_reason}</span>}
+          </span>
+          <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", b.status !== "approved" && "text-muted-foreground line-through")}>
+            {"−\u00a0"}{fmt.money(b.amount)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

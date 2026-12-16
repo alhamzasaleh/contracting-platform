@@ -345,7 +345,8 @@
       "subcontractor_dues": "Subcontractor payments",
       "quote_sub_terms": "Quote subcontractor's payment terms",
       "subcontractor_payments_void": "Cancelled payment vouchers",
-      "maintenance_forwards": "Maintenance sent to a subcontractor"
+      "maintenance_forwards": "Maintenance sent to a subcontractor",
+      "subcontractor_backcharges": "Repair cost deducted from a subcontractor"
     },
     "fields": {
       "vat_since": "VAT registration date",
@@ -1142,7 +1143,18 @@
     "subNotAccepted": "Accept the request first.",
     "subVisitPast": "The visit day is before today.",
     "subForwardGone": "The request is no longer with you; the company took it back.",
-    "forwardPhone": "The text holds a phone number. Remove it; the client's mobile never goes to the subcontractor."
+    "forwardPhone": "The text holds a phone number. Remove it; the client's mobile never goes to the subcontractor.",
+    "backchargeOverCost": "The deduction is more than the repair cost",
+    "backchargeRegistered": "A deduction from a VAT-registered subcontractor waits for the tax document decision",
+    "backchargeNotDeclined": "The subcontractor didn't decline this request",
+    "backchargeNotDone": "Deduct once the repair is done",
+    "backchargeNotCovered": "The request isn't covered by the warranty",
+    "backchargeTwice": "This subcontractor already has a deduction for this request",
+    "backchargeNoAgreement": "He has no agreement on this project",
+    "backchargeDecided": "The deduction was already decided",
+    "backchargeReason": "Write the reason (at least 3 letters)",
+    "backchargeCostBelow": "The repair cost can't go below what was deducted from the subcontractor for it",
+    "forwardNoLink": "He has no live page link. Create one from his page first."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2998,7 +3010,8 @@
     "addedToTemplateRateWas": "Updated in the service template: {rate} per m² instead of {was}",
     "profitNoLabour": "Profit without our team's cost — you can't see salaries, so it reads higher than it is",
     "profitSoFar": "Difference so far",
-    "profitSoFarNote": "Not handed over yet, so costs aren't complete. The actual profit shows after handover."
+    "profitSoFarNote": "Not handed over yet, so costs aren't complete. The actual profit shows after handover.",
+    "backchargedCost": "Deducted from a subcontractor"
   },
   "projects": {
     "startDate": "Start",
@@ -3129,7 +3142,8 @@
     "costPartLabour": "In-house labour",
     "costPartMaintenance": "Warranty maintenance (our cost)",
     "costPartRewards": "Success partner reward",
-    "stageWaitsFor": "Handed over after the {stage} stage"
+    "stageWaitsFor": "Handed over after the {stage} stage",
+    "costPartBackcharged": "Deducted from a subcontractor"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -3464,7 +3478,17 @@
     "linkNoPhone": "He has no mobile — copy the link and send it to him another way",
     "newLink": "New link",
     "headLate": "of which {amount} late since {date}",
-    "headNext": "Next payday {date}: {amount}"
+    "headNext": "Next payday {date}: {amount}",
+    "bcLine": "Repair cost deduction",
+    "bcTaken": "Repair deductions",
+    "bc_pending": "Awaiting the owner",
+    "bc_approved": "Approved",
+    "bc_rejected": "Rejected",
+    "bc_cancelled": "Cancelled",
+    "bcStatement": "Defect repair cost deducted",
+    "bcStatementVoid": "Defect repair cost deducted (cancelled)",
+    "bcTakenOwn": "Repair deductions",
+    "bcLineOwn": "Cost of repairing a defect in your work, deducted"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -3693,7 +3717,8 @@
     "vatCloseQuarter": "Close the quarter",
     "back": "Back",
     "subPayday": "Subcontractors' payday",
-    "subPaydayHint": "Every week. Work recorded before it is paid on it; changing it moves every due date."
+    "subPaydayHint": "Every week. Work recorded before it is paid on it; changing it moves every due date.",
+    "ap_sub_backcharge": "Repair cost to deduct from a subcontractor"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -3892,7 +3917,9 @@
     "sub_payday": "Subcontractors' payday today: {n, plural, one {# subcontractor} other {# subcontractors}}, total {amount}",
     "sub_payday_late": "Subcontractors' payday today: {n, plural, one {# subcontractor} other {# subcontractors}}, total {amount}, of which {late} late",
     "k_subcontractor_payday": "Subcontractors' payday",
-    "k_maintenance_sub_reply": "Subcontractors' answers to maintenance requests"
+    "k_maintenance_sub_reply": "Subcontractors' answers to maintenance requests",
+    "sub_backcharge": "Deduct {amount} from subcontractor {name}: repair of maintenance request {number} on {contract} after he declined; waiting for your approval",
+    "k_sub_backcharge": "Repair cost deducted from a subcontractor"
   },
   "qoyod": {
     "title": "Qoyod accounting",
@@ -4087,19 +4114,17 @@
     "fwdTitle": "Send {number} to the subcontractor",
     "fwdIntro": "It reaches his page to accept or decline, and his answers come back here.",
     "fwdWho": "The subcontractor who did the works",
-    "fwdNoPhone": "We have no mobile for him, so no message reaches him. Send him his page link yourself.",
-    "fwdNoLink": "He has no live page link. Create one from his page so he sees the request.",
+    "fwdNoPhone": "We don't have his mobile, so no WhatsApp reaches him. Tell him yourself to open his page.",
     "fwdBody": "What he's asked to do",
     "fwdBodyHint": "He gets it as written on his page and on WhatsApp, so leave out the client's mobile and anything private.",
     "fwdPhotos": "Photos he sees",
     "fwdPhoto": "Photo {n}",
     "fwdSend": "Send",
-    "fwdSent": "Sent to {name} on {date}, waiting for his answer",
     "fwdAccepted": "Accepted by {name}",
     "fwdAcceptedOn": "Accepted by {name}, visiting on {date}",
     "fwdDeclined": "{name} declined: {reason}",
     "fwdDone": "Finished by {name} on {date}",
-    "fwdDoneHint": "Check the repair, then set the request to «Resolved» so the client is told.",
+    "fwdDoneHint": "Check the repair photos; if all is well, approve it and the client is asked to confirm.",
     "fwdWithdrawn": "Taken back from {name}: {reason}",
     "fwdWithdraw": "Take it back",
     "fwdWithdrawTitle": "Take the request back from {name}",
@@ -4107,7 +4132,47 @@
     "fwdWithdrawReason": "Reason",
     "fwdPhone": "The text holds a phone number. Remove it; the client's mobile never goes to the subcontractor.",
     "fwdWithdrawnClosed": "Taken back from {name}: the request was closed",
-    "fwdWithdrawnCharged": "Taken back from {name}: the request is now charged to the client"
+    "fwdWithdrawnCharged": "Taken back from {name}: the request is now charged to the client",
+    "bcButton": "Deduct the repair cost from the subcontractor",
+    "bcLine": "{amount} deducted from {name}'s balance",
+    "bc_pending": "Awaiting the owner",
+    "bc_approved": "Approved",
+    "bc_rejected": "Rejected",
+    "bc_cancelled": "Cancelled",
+    "bcApprovedAuto": "Approved by the owner on saving, {date}",
+    "bcApprovedOn": "Approved on {date}",
+    "bcRejectedOn": "Rejected by the owner on {date}",
+    "bcCancelledOn": "Cancelled on {date}: {reason}",
+    "bcWaiting": "Recorded on {date}; lowers his balance once the owner approves",
+    "bcApprove": "Approve the deduction",
+    "bcReject": "Reject",
+    "bcWithdraw": "Withdraw the deduction",
+    "bcCancel": "Cancel the deduction",
+    "bcTitle": "Deduct the cost of repairing {number} from the subcontractor",
+    "bcIntro": "The subcontractor declined the repair and someone else did it. The deduction lowers his balance once the owner approves.",
+    "bcIntroOwner": "The subcontractor declined the repair and someone else did it. Saving approves it in your name and lowers his balance.",
+    "bcSave": "Send to the owner",
+    "bcSaveOwner": "Approve the deduction",
+    "bcWho": "Subcontractor",
+    "bcWhoOne": "Subcontractor: {name}",
+    "bcAmount": "Amount to deduct",
+    "bcAmountHint": "Repair cost recorded before VAT: {cost}",
+    "bcOver": "More than the repair cost ({cost})",
+    "bcNote": "Note (optional)",
+    "bcCancelTitle": "Cancel the {amount} deduction from {name}",
+    "bcWithdrawTitle": "Withdraw the {amount} deduction from {name}",
+    "bcCancelIntro": "{amount} goes back to his balance; the line stays on his statement as «cancelled».",
+    "bcReason": "Reason",
+    "fwdSentNow": "Sent to {name}, awaiting his answer",
+    "fwdStepSent": "sent {date}",
+    "fwdStepDeclined": "declined {date}",
+    "fwdStepAccepted": "accepted {date}",
+    "fwdStepVisit": "visit {date}",
+    "fwdStepWithdrawn": "withdrawn {date}",
+    "fwdOpenSub": "Subcontractor's page",
+    "fwdApprove": "Approve the repair and tell the client",
+    "fwdNoLinkBlock": "He has no live page link, so the request won't reach him. Create a link from his page and send it, or have your team do the repair.",
+    "withSub": "With the subcontractor"
   },
   "warranty": {
     "title": "Warranty & maintenance",
@@ -4762,7 +4827,7 @@
   "subPage": {
     "payday": "Payday: every {day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
     "paydayNext": ". Next payday <b>{date}</b>: <b>{amount}</b>",
-    "paydayLate": " (of which {amount} was due on {since})",
+    "paydayLate": " (of which {amount} overdue since {since})",
     "intro": "This is your page to follow your projects with us, the work recorded for you, your payments and balance.",
     "projects": "Projects",
     "statementPdf": "Download the statement (PDF)",
@@ -4793,8 +4858,8 @@
     "writeRounding": "A one-halala VAT difference from rounding is fine.",
     "valueVatMixed": "Including VAT on your work after your registration",
     "agreedOwn": "Your agreement value",
-    "paydayToday": ". Paid <b>today</b>: <b>{amount}</b>",
-    "paydayAllLate": " (due on {since})"
+    "paydayToday": ". Payday <b>today</b>: <b>{amount}</b>",
+    "paydayAllLate": " (overdue since {since})"
   },
   "addendumDoc": {
     "cr": "CR {n}",
@@ -5536,6 +5601,8 @@
     "photosHint": "Attach photos of the repair once done (up to 4).",
     "addPhoto": "Add a photo",
     "removePhoto": "Remove the photo",
-    "finishSend": "Confirm it's done"
+    "finishSend": "Confirm it's done",
+    "declineNote": "The repair is under your work's warranty. If you decline, the company repairs it and its cost may be deducted from your balance once the owner approves.",
+    "waiting": "{n, plural, one {A maintenance request awaits your answer} other {# maintenance requests await your answer}}"
   }
 }

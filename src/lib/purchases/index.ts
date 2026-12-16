@@ -525,6 +525,8 @@ export type ProjectCostInput = {
   vatRecovered?: Map<string, number>;
   /** success partners' rewards PAID per project (a cost once paid — owner) */
   commissions?: { contract_id: string | null; amount: Num }[];
+  /** repair costs taken off a subcontractor who declined them, approved (piece 4هـ-2): lower the subcontractors' cost */
+  backcharges?: { contract_id: string; amount: Num }[];
 };
 
 /**
@@ -557,6 +559,7 @@ export function projectCostRows(d: ProjectCostInput) {
   const repairs = sumBy(d.repairs, (m) => m.contract_id, (m) => n(m.cost));
   const labourOf = d.labour ? sumBy(d.labour, (l) => l.contract_id, (l) => n(l.labour)) : null;
   const rewards = sumBy(d.commissions ?? [], (k) => k.contract_id, (k) => n(k.amount));
+  const taken = sumBy(d.backcharges ?? [], (b) => b.contract_id, (b) => n(b.amount));
   return d.contracts.map((c) => {
     const mat = materials.get(c.id) ?? 0;
     const exp = expenses.get(c.id) ?? 0;
@@ -566,12 +569,13 @@ export function projectCostRows(d: ProjectCostInput) {
     const labour = labourOf ? labourOf.get(c.id) ?? 0 : null;
     const commission = rewards.get(c.id) ?? 0;
     const recovered = d.vatRecovered?.get(c.id) ?? 0;
+    const backcharged = taken.get(c.id) ?? 0;
     return {
       id: c.id, number: c.number, client: projectLabel(names.get(c.client_id) ?? "—", c.title), status: c.status,
       estimated: d.estimates.get(c.id) ?? null, materials: r(mat), expenses: r(exp), subcontractors: r(sub), petty: r(pet),
       materialsActual: r(mat + exp + pet - recovered),
-      actual: r(mat + exp + pet - recovered + sub + maintenance + (labour ?? 0) + commission), pending: r(pending.get(c.id) ?? 0),
-      labour: labour == null ? null : r(labour), maintenance: r(maintenance), commission: r(commission), vatRecovered: r(recovered),
+      actual: r(mat + exp + pet - recovered + sub - backcharged + maintenance + (labour ?? 0) + commission), pending: r(pending.get(c.id) ?? 0),
+      labour: labour == null ? null : r(labour), maintenance: r(maintenance), commission: r(commission), vatRecovered: r(recovered), backcharged: r(backcharged),
     };
   });
 }

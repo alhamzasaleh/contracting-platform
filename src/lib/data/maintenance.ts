@@ -21,12 +21,19 @@ export type MaintenanceItem = {
   /** forwarded to a subcontractor (piece 4هـ-1): every forward, oldest first */
   forwards?: MaintenanceForward[];
   /** whom it can go to (projects.manage): the subcontractors on its project */
-  forwardTo?: { id: string; name: string; reachable: boolean; link_live: boolean }[];
+  forwardTo?: { id: string; name: string; reachable: boolean; link_live: boolean; /** his scope of work on the project (Sara) */ scope?: string | null; number?: string }[];
   /** the project's warranty still runs today (Riyadh) */
   warrantyActive?: boolean;
+  /** repair costs taken off a subcontractor who declined it (piece 4هـ-2): finance.view, or purchases.view + costs.view */
+  backcharges?: MaintenanceBackcharge[];
+};
+export type MaintenanceBackcharge = {
+  id: string; sub_id: string; sub_name: string; amount: number; note: string | null;
+  status: "pending" | "approved" | "rejected" | "cancelled"; auto: boolean;
+  created_at: string; decided_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
 };
 export type MaintenanceForward = {
-  id: string; sub_name: string; sub_number: string; body: string; status: "sent" | "accepted" | "declined" | "done" | "withdrawn";
+  id: string; sub_id?: string; sub_name: string; sub_number: string; body: string; status: "sent" | "accepted" | "declined" | "done" | "withdrawn";
   visit_on: string | null; decline_reason: string | null; answered_at: string | null; done_at: string | null; done_photos: string[];
   withdraw_reason: string | null; withdrawn_at: string | null; created_at: string;
 };
@@ -43,6 +50,8 @@ export type MaintenancePageData = {
   canManage: boolean;
   /** repair cost and «covered by the warranty» (costs.view) */
   canSeeCost: boolean;
+  /** piece 4هـ-2: record a deduction (finance.manage + costs.view), decide one (approvals.decide + costs.view), the owner cancels an approved one */
+  backcharge?: { record: boolean; decide: boolean; owner: boolean };
   /** signs the ready WhatsApp messages */
   orgName?: string;
 };
@@ -108,6 +117,11 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     forwardsP,
     can(session, "projects.manage") ? rows(supabase.rpc("maintenance_forward_choices", { p_org: orgId })) : [],
   ]);
+  // repair costs taken off a subcontractor (piece 4هـ-2): its own read rule; a failed read says nothing rather than «none»
+  const bcRows = can(session, "finance.view") || (can(session, "purchases.view") && can(session, "costs.view"))
+    ? await supabase.from("subcontractor_backcharges").select("id, maintenance_id, subcontractor_id, amount, note, status, auto, created_at, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at")
+    : { data: [], error: null };
+  if (bcRows.error) throw new Error(`maintenance backcharges: ${bcRows.error.code}`);
   const repairCost = new Map(costRows.map((c) => [c.id, c.cost]));
   const list = list0 ?? [];
   const contract = new Map(contracts.map((c) => [c.id, c]));
@@ -119,10 +133,17 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   const forwardsOf = new Map<string, MaintenanceForward[]>();
   for (const f of forwards ?? [])
     forwardsOf.set(f.maintenance_id, [...(forwardsOf.get(f.maintenance_id) ?? []), {
-      id: f.id, sub_name: f.subcontractor_name, sub_number: f.subcontractor_number, body: f.body, status: f.status as MaintenanceForward["status"],
+      id: f.id, sub_id: f.subcontractor_id, sub_name: f.subcontractor_name, sub_number: f.subcontractor_number, body: f.body, status: f.status as MaintenanceForward["status"],
       visit_on: f.visit_on, decline_reason: f.decline_reason, answered_at: f.answered_at, done_at: f.done_at,
       done_photos: (f.done_photos ?? []).map((x) => url.get(x)).filter((u): u is string => !!u),
       withdraw_reason: f.withdraw_reason, withdrawn_at: f.withdrawn_at, created_at: f.created_at,
+    }]);
+  const subName = new Map((forwards ?? []).map((f) => [f.subcontractor_id, f.subcontractor_name]));
+  const backchargesOf = new Map<string, MaintenanceBackcharge[]>();
+  for (const b of bcRows.data ?? [])
+    backchargesOf.set(b.maintenance_id, [...(backchargesOf.get(b.maintenance_id) ?? []), {
+      id: b.id, sub_id: b.subcontractor_id, sub_name: subName.get(b.subcontractor_id) ?? "—", amount: Number(b.amount), note: b.note,
+      status: b.status as MaintenanceBackcharge["status"], auto: b.auto === true, created_at: b.created_at, decided_at: b.decided_at, cancelled_at: b.cancelled_at, cancel_reason: b.cancel_reason,
     }]);
   return {
     requests: list.map((r) => {
@@ -135,8 +156,9 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
         covered: r.covered, cost: repairCost.has(r.id) ? Number(repairCost.get(r.id)) : null, reply: r.reply, internal_note: r.internal_note, created_at: r.created_at, resolved_at: r.resolved_at, client_confirmed_at: r.client_confirmed_at,
         closed_at: r.closed_at, closed_by: r.closed_by, subs: subsOf.get(r.contract_id) ?? [],
         forwards: forwardsOf.get(r.id) ?? [],
-        forwardTo: choices.filter((x) => x.contract_id === r.contract_id).map((x) => ({ id: x.subcontractor_id, name: x.name, reachable: x.reachable, link_live: x.link_live })),
+        forwardTo: choices.filter((x) => x.contract_id === r.contract_id).map((x) => ({ id: x.subcontractor_id, name: x.name, reachable: x.reachable, link_live: x.link_live, scope: x.scope, number: x.number })),
         warrantyActive: c ? activeWarranty.has(c.number) : false,
+        backcharges: backchargesOf.get(r.id) ?? [],
       };
     }),
     warranties: (warranties ?? [])
@@ -147,6 +169,11 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     names: Object.fromEntries(staff),
     canManage: can(session, "projects.manage"),
     canSeeCost: can(session, "costs.view"),
+    backcharge: {
+      record: can(session, "finance.manage") && can(session, "costs.view"),
+      decide: can(session, "approvals.decide") && can(session, "costs.view"),
+      owner: session.role === "owner",
+    },
     subLinks: can(session, "purchases.view") && can(session, "costs.view"),
     orgName: session.organization.name,
   };

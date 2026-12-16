@@ -1,5 +1,6 @@
 "use server";
 
+import { backchargeError } from "@/lib/maintenance-backcharge";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
@@ -163,7 +164,15 @@ export async function decideFromDashboard(input: unknown): Promise<ActionResult>
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
   const { data: a } = await supabase.from("approvals").select("entity").eq("id", parsed.data.approval_id).eq("organization_id", session.organization.id).maybeSingle();
-  if (!a) return { ok: false, error: "invalid" };
+  if (!a) {
+    // a repair cost waiting to be taken off a subcontractor (piece 4هـ-2): its own table, its own function
+    const { data: b } = await supabase.from("subcontractor_backcharges").select("id").eq("id", parsed.data.approval_id).eq("organization_id", session.organization.id).maybeSingle();
+    if (!b) return { ok: false, error: "invalid" };
+    const { error } = await supabase.rpc("decide_sub_backcharge", { p_id: b.id, p_approve: parsed.data.decision === "approved" });
+    if (error) return { ok: false, error: backchargeError(error.message) };
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
   if (a.entity === "quote") {
     const r = await decideApproval({ id: parsed.data.approval_id, decision: parsed.data.decision, note: null });
     if (r.ok) revalidatePath("/", "layout");

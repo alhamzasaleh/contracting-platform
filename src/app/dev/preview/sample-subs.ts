@@ -73,6 +73,8 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
     { id: "s6", number: "SC-2026-006", name: "مؤسسة الزخرفة الحديثة", phone: "966558889999", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
     { id: "s7", number: "SC-2026-007", name: "شركة الأمان للأنظمة", phone: "966559990000", services: [], iban: null, vat_number: "310987654300003", vat_since: "2026-01-01", notes: null, is_active: true },
     { id: "s8", number: "SC-2026-008", name: "مقاول الجبس القديم", phone: null, services: ["gypsum"], iban: null, vat_number: null, notes: null, is_active: false },
+    // the maintenance preview's painter on Abu Fahd's project (piece 4هـ-2)
+    { id: "s9", number: "SC-2026-009", name: "ورشة اللمسة للدهانات", phone: "966550001199", services: ["interior"], iban: null, vat_number: null, notes: null, is_active: true },
   ],
   agreements: [
     ...SAMPLE_SUBS.agreements,
@@ -92,6 +94,16 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       dues: [
         { seq: 1, percent: 30, amount: 1200, event: "signing" as const, stage: null, due_at: "2026-12-13T09:00:00Z" },
         { seq: 2, percent: 70, amount: 2800, event: "stage" as const, stage: "التسليم", due_at: null },
+      ] },
+    // Abu Fahd's interior paint (the maintenance preview's story): he declined two warranty repairs; MR-2026-011 was
+    // taken off him (300.00, the owner's own), MR-2026-014 (480.00) waits for the owner (piece 4هـ-2)
+    { id: "g9", subcontractor_id: "s9", contract_id: "k1", scope: "دهانات داخلية للمجلس", basis: "per_m2", rate: 15, quantity_m2: 300, schedule: "weekly", status: "closed", auto_progress: false,
+      warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
+      work: [{ id: "w9", work_date: "2026-09-28", quantity_m2: 300, percent: null, amount: 4500, note: null, auto: false }],
+      payments: [{ id: "p5", number: "SP-2026-008", paid_on: "2026-10-02", amount: 3500, method: "transfer", reference: "FT-70002" }],
+      backcharges: [
+        { id: "bc1", amount: 300, status: "approved", note: null, request: "MR-2026-011", on: "2026-12-07", cancelled_on: null, cancel_reason: null, auto: true },
+        { id: "bc2", amount: 480, status: "pending", note: "يومين عامل × 180 + مواد 120", request: "MR-2026-014", on: null, cancelled_on: null, cancel_reason: null, auto: false },
       ] },
     // a finished project handed over in October: his warranty runs; the repair on C-2026-002 names him (maintenance preview)
     { id: "g8", subcontractor_id: "s8", contract_id: "k1", scope: "أسقف جبس المجلس", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
@@ -339,12 +351,33 @@ export function withPayState<T extends { today?: string; agreements: { subcontra
 
 /** his page with warranty requests sent to him (piece 4هـ-1) */
 const mph = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="${c}"/></svg>`)}`;
+// one story (Sara, 4هـ-1): «مؤسسة الإتقان للجبس» did the gypsum ceilings of فيلا الياسمين, handed over on 1 Nov — 6
+// months' warranty; every request is on that work. He declined one on 2 Dec; our team fixed it for 300.00, deducted (4هـ-2).
+const YASMIN = onPage({
+  id: "g9", contract: "C-2026-005", client: "فيلا الياسمين", city: "الرياض", district: "الياسمين", scope: "أسقف جبس المجلس والصالة", basis: "per_m2" as const, rate: 15, quantity_m2: 300,
+  schedule: "weekly" as const, status: "closed" as const, created_at: "2026-09-20T10:00:00Z", price_includes_vat: false, vat_review: false,
+  warranty: { months: 6, handover_on: "2026-11-01", ends_on: "2027-05-01" },
+  work: [{ work_date: "2026-10-10", quantity_m2: 300, percent: null, amount: 4500, net: 4500, vat: 0, note: null }],
+  payments: [{ number: "SP-2026-009", paid_on: "2026-10-15", amount: 4000, method: "transfer", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false }],
+  voids: [],
+  backcharges: [{ id: "bc1", amount: 300, status: "approved" as const, on: "2026-12-09", cancelled_on: null }],
+}, UNREGISTERED);
+const maintAgreements = [...SAMPLE_SUB_PAGE.agreements, YASMIN];
 export const SAMPLE_SUB_PAGE_MAINTENANCE: SubPortalData = {
   ...SAMPLE_SUB_PAGE,
+  agreements: maintAgreements,
+  statement: subStatement(
+    [...subAgreements, { id: YASMIN.id, contract: YASMIN.contract, client: YASMIN.client, scope: YASMIN.scope, stages: false }],
+    [...subWork.map((w) => ({ ...w, note: null })), ...YASMIN.work.map((w) => ({ ...w, agreement_id: YASMIN.id }))],
+    [...subPays, ...YASMIN.payments.map((x) => ({ ...x, agreement_id: YASMIN.id }))],
+    subVoids,
+    YASMIN.backcharges!.map((b) => ({ ...b, agreement_id: YASMIN.id })),
+  ),
   maintenance: [
-    { id: "f1", body: "تشققات في دهان سقف المجلس، الجهة الشمالية، حوالي 2 متر.", photos: [mph("#d9cbb5"), mph("#b5653e")], status: "sent", visit_on: null, reason: null, done_on: null, sent_on: "2026-12-15", client: "أبو فهد · فلة حي الملقا", city: "الرياض", district: "الملقا" },
-    { id: "f2", body: "فاصل في حافة الجبس فوق باب الصالة.", photos: [], status: "accepted", visit_on: "2026-12-19", reason: null, done_on: null, sent_on: "2026-12-12", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس" },
-    { id: "f3", body: "شق شعري في زاوية غرفة النوم.", photos: [], status: "done", visit_on: "2026-12-08", reason: null, done_on: "2026-12-08", sent_on: "2026-12-06", client: "شركة البناء المتقن · برج الأعمال", city: "الرياض", district: "النرجس" },
+    { id: "f1", body: "تشققات في جبس سقف المجلس، الجهة الشمالية، حوالي 2 متر.", photos: [mph("#d9cbb5"), mph("#b5653e")], status: "sent", visit_on: null, reason: null, done_on: null, sent_on: "2026-12-15", client: YASMIN.client, city: "الرياض", district: "الياسمين" },
+    { id: "f2", body: "فاصل في حافة الجبس فوق باب الصالة.", photos: [], status: "accepted", visit_on: "2026-12-19", reason: null, done_on: null, sent_on: "2026-12-12", client: YASMIN.client, city: "الرياض", district: "الياسمين" },
+    { id: "f3", body: "شق شعري في زاوية سقف الصالة.", photos: [mph("#6f6459")], status: "done", visit_on: "2026-12-08", reason: null, done_on: "2026-12-08", sent_on: "2026-12-06", client: YASMIN.client, city: "الرياض", district: "الياسمين" },
+    { id: "f4", body: "تموّج في سقف الممر.", photos: [], status: "declined", visit_on: null, reason: "عندي مشروع ثاني هالأسبوع", done_on: null, sent_on: "2026-12-01", client: YASMIN.client, city: "الرياض", district: "الياسمين" },
   ],
 };
 

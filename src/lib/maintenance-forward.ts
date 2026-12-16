@@ -6,6 +6,7 @@
 
 const FORWARD_ERRORS: [string, string][] = [
   ["phone in the text", "forwardPhone"],
+  ["no live link", "forwardNoLink"],
   ["already forwarded", "forwardAlready"],
   ["subcontractor not on this project", "forwardNotOnProject"],
   ["warranty ended", "forwardWarrantyEnded"],

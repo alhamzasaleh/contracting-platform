@@ -1,4 +1,5 @@
 "use client";
+import { takenOf } from "@/lib/subcontractors/statement";
 import { SubWarrantyLine } from "@/components/subcontractors/sub-warranty";
 import { SubMaintenanceSection, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
 import { m2Digits } from "@/lib/subcontractors/portal";
@@ -23,6 +24,8 @@ import { cn, ltr } from "@/lib/utils";
 export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions }) {
   const t = useTranslations("subPage");
   const ts = useTranslations("subs");
+  const tm = useTranslations("subMaint");
+  const waiting = (data.maintenance ?? []).filter((m) => m.status === "sent").length;
   const { fmt } = useFormatter();
   const dueWhen = useSubDueWhen();
   const base = `/s/${encodeURIComponent(data.subcontractor.number)}/${token}`;
@@ -59,9 +62,16 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
             note={tot.paidVat > 0 ? ts("ofVat", { vat: fmt.money(tot.paidVat) }) : undefined}
             testId="sub-total-paid"
           />
+          {tot.taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(tot.taken)} testId="sub-total-taken" />}
           <Stat label={tot.balance < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
           {/* when he is paid, inside the figures card (Sara: a box of its own read like an empty field) */}
           <PaydayLine data={data} />
+          {/* a request waiting for his answer sits below the first screen: one line down to it (Sara, 4هـ-1) */}
+          {waiting > 0 && (
+            <a href="#maintenance" className="col-span-full inline-flex min-h-11 items-center gap-2 border-t border-border pt-3 text-[14px] font-semibold text-primary hover:underline" data-testid="sub-maint-waiting">
+              {tm("waiting", { n: waiting })}
+            </a>
+          )}
         </section>
         {/* warranty requests sent to him (piece 4هـ-1): an answer waits, so above his projects */}
         <SubMaintenanceSection items={data.maintenance ?? []} number={data.subcontractor.number} token={token} today={data.today} actions={maintenanceActions} />
@@ -82,8 +92,10 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
               const agreed = g.agreed;
               const earned = g.work.reduce((a, w) => a + w.amount, 0);
               const paid = g.payments.reduce((a, p) => a + p.amount, 0);
+              // a repair cost taken off his balance (piece 4هـ-2): lowers what he is owed, said on its own
+              const taken = takenOf([g]);
               // rounded before comparing: float sums never turn a settled account into «paid ahead 0.00»
-              const bal = Math.round((earned - paid) * 100) / 100;
+              const bal = Math.round((earned - paid - taken) * 100) / 100;
               const place = [g.district, g.city].filter(Boolean).join(" · ");
               // paid by stages: a line names the payment that fell due, never «إنجاز 50%» (Sara, Dec 2026)
               const dueSeq = g.dues?.length ? dueOfWork(g.dues, g.work) : [];
@@ -108,18 +120,30 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                     <Stat label={t("agreedOwn")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "mixed" ? "valueVatMixed" : "valueVatInc") : undefined} testId="sub-agreed" />
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
                     <Stat label={ts("paidOwn")} value={fmt.money(paid)} />
+                    {taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(taken)} />}
                     <Stat label={bal < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
                   </div>
-                  {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid} own payday={data.payday} today={data.today} />}
-                  {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0) && (
+                  {g.dues && g.dues.length > 0 && <SubDues dues={g.dues} paid={paid + taken} own payday={data.payday} today={data.today} />}
+                  {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0) && (
                     <ul className="grid gap-1 text-[12px]">
-                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p })), ...(g.voids ?? []).map((v) => ({ key: v.number, date: v.paid_on, kind: "void" as const, v }))]
+                      {[...g.work.map((w, i) => ({ key: `w${i}`, date: w.work_date, kind: "work" as const, w, due: dueSeq[i] == null ? null : g.dues!.find((d) => d.seq === dueSeq[i]) ?? null })), ...g.payments.map((p) => ({ key: p.number, date: p.paid_on, kind: "pay" as const, p })), ...(g.voids ?? []).map((v) => ({ key: v.number, date: v.paid_on, kind: "void" as const, v })), ...(g.backcharges ?? []).map((b) => ({ key: b.id, date: b.on, kind: "bc" as const, b }))]
                         .sort((a, b) => (a.date < b.date ? 1 : -1))
                         .map((e) => (
                           <li key={e.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                             <span>
                               {fmt.date(e.date)} ·{" "}
-                              {e.kind === "void" ? (
+                              {e.kind === "bc" ? (
+                                <span data-testid={`sub-backcharge-${e.b.status}`}>
+                                  {ts("bcLineOwn")}
+                                  {e.b.status === "cancelled" && (
+                                    <>
+                                      {" "}
+                                      <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger">{ts("cancelled")}</span>
+                                      {e.b.cancelled_on && <span className="block text-muted-foreground">{ts("cancelledOn", { date: fmt.date(e.b.cancelled_on) })}</span>}
+                                    </>
+                                  )}
+                                </span>
+                              ) : e.kind === "void" ? (
                                 <>
                                   <DocNo>{e.v.number}</DocNo>{" "}
                                   <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger" data-testid="voucher-cancelled">{ts("cancelled")}</span>
@@ -148,9 +172,9 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions }: { da
                                 </>
                               )}
                             </span>
-                            <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", e.kind === "void" && "text-muted-foreground line-through")}>
-                              {e.kind === "pay" ? "−\u00a0" : e.kind === "work" ? "+\u00a0" : ""}
-                              {fmt.money(e.kind === "pay" ? e.p.amount : e.kind === "void" ? e.v.amount : e.w.amount)}
+                            <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", (e.kind === "void" || (e.kind === "bc" && e.b.status === "cancelled")) && "text-muted-foreground line-through")}>
+                              {e.kind === "pay" || (e.kind === "bc" && e.b.status === "approved") ? "−\u00a0" : e.kind === "work" ? "+\u00a0" : ""}
+                              {fmt.money(e.kind === "pay" ? e.p.amount : e.kind === "void" ? e.v.amount : e.kind === "bc" ? e.b.amount : e.w.amount)}
                             </span>
                           </li>
                         ))}

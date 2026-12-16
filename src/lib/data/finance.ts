@@ -92,11 +92,40 @@ function approvalRow(a: ApprovalDbRow): ApprovalRow {
   return { id: a.id, kind: a.kind, entity: a.entity, entity_id: a.entity_id, details: d, created_at: a.created_at, link };
 }
 
+/**
+ * Repair costs waiting to be taken off a subcontractor (piece 4هـ-2): approvals of their own table, shown on the
+ * same card (kind `sub_backcharge`, entity `backcharge`, id = the deduction's) — approvals.decide + costs.view.
+ */
+async function backchargeApprovals(supabase: Awaited<ReturnType<typeof createClient>>, session: SessionContext): Promise<ApprovalRow[]> {
+  if (!can(session, "approvals.decide") || !can(session, "costs.view")) return [];
+  const orgId = session.organization.id;
+  const { data, error } = await supabase.from("subcontractor_backcharges").select("id, maintenance_id, subcontractor_id, amount, created_at").eq("organization_id", orgId).eq("status", "pending").order("created_at");
+  if (error) throw new Error(`backcharge approvals: ${error.code}`);
+  if (!data?.length) return [];
+  const [{ data: reqs }, { data: subs }] = await Promise.all([
+    supabase.from("maintenance_requests").select("id, number").in("id", data.map((b) => b.maintenance_id)),
+    supabase.from("subcontractors").select("id, name").in("id", data.map((b) => b.subcontractor_id)),
+  ]);
+  const num = new Map((reqs ?? []).map((r) => [r.id, r.number]));
+  const name = new Map((subs ?? []).map((x) => [x.id, x.name]));
+  return data.map((b) => {
+    const number = num.get(b.maintenance_id) ?? null;
+    return {
+      id: b.id, kind: "sub_backcharge", entity: "backcharge", entity_id: b.id, created_at: b.created_at,
+      details: { number, title: name.get(b.subcontractor_id) ?? null, total: Number(b.amount) },
+      link: number ? `/maintenance?r=${number}` : "/maintenance",
+    };
+  });
+}
+
 /** Pending approvals for the home card of someone who decides them without finance.view. */
 export async function loadPendingApprovals(session: SessionContext): Promise<ApprovalRow[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("approvals").select("id, kind, entity, entity_id, details, created_at").eq("organization_id", session.organization.id).eq("status", "pending").order("created_at");
-  return (data ?? []).map(approvalRow);
+  const [{ data }, backcharges] = await Promise.all([
+    supabase.from("approvals").select("id, kind, entity, entity_id, details, created_at").eq("organization_id", session.organization.id).eq("status", "pending").order("created_at"),
+    backchargeApprovals(supabase, session),
+  ]);
+  return [...(data ?? []).map(approvalRow), ...backcharges];
 }
 
 /** Everything the owner's home needs (§3.16). finance.view; each part follows its own permission via RLS. */
@@ -167,6 +196,8 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
           supabase.from("subcontractor_agreements").select("id, subcontractor_id, status").eq("organization_id", orgId).limit(20000),
           // an items order's payments to its subcontractor not due yet (purchases.view + costs.view — the dues' own read)
           supabase.from("subcontractor_dues").select("id, agreement_id, seq, contract_id, amount, event, stage, due_at").eq("organization_id", orgId).is("due_at", null).limit(5000),
+          // repair costs taken off a subcontractor (piece 4هـ-2): approved ones count as paid to him (oldest work first)
+          supabase.from("subcontractor_backcharges").select("agreement_id, amount").eq("organization_id", orgId).eq("status", "approved").limit(20000),
         ])
       : Promise.resolve(null),
     loadProjectCosts(session),
@@ -257,7 +288,10 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     outflows.push(...payrollFlows(paydays(today, payday, horizon), runNets, payroll, statutory));
   }
   if (spend) {
-    const [{ data: work }, { data: paid }, { data: pending }, { data: petty }, { data: subAgreements }, { data: subDues }] = spend;
+    const [{ data: work }, { data: paid0 }, { data: pending }, { data: petty }, { data: subAgreements }, { data: subDues }, { data: taken, error: takenErr }] = spend;
+    if (takenErr) throw new Error(`backcharges: ${takenErr.code}`);
+    // an approved repair deduction lowers what he is owed exactly as a payment does (the database's sub_pay_due too)
+    const paid = [...(paid0 ?? []), ...(taken ?? [])];
     // what each subcontractor is owed (earned − received, all his projects): one paid ahead never lowers another's due
     const subOf = new Map((subAgreements ?? []).map((g) => [g.id, g.subcontractor_id]));
     // …on its payday (piece 4d): late money today, the rest on the Thursday it is paid
@@ -385,7 +419,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     profits,
     delayed,
     overBudget,
-    approvals: (approvals ?? []).map(approvalRow),
+    approvals: [...(approvals ?? []).map(approvalRow), ...(await backchargeApprovals(supabase, session))],
     teamCost,
     labourHidden: can(session, "costs.view") && !can(session, "hr.view"),
     owedToClients: r2(refunds),

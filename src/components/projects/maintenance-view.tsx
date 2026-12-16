@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { MaintenanceBackcharges, type BackchargeActions } from "@/components/projects/maintenance-backcharge";
 import { MaintenanceForwards, type ForwardActions } from "@/components/projects/maintenance-forward";
 import { useListSep } from "@/components/forms/form-kit";
 import { useFormatter } from "@/components/formatter-provider";
@@ -25,7 +26,7 @@ import { cn, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 
-type Actions = { update: (i: unknown) => Promise<ActionResult>; create: (i: unknown) => Promise<ActionResult> } & ForwardActions;
+type Actions = { update: (i: unknown) => Promise<ActionResult>; create: (i: unknown) => Promise<ActionResult> } & ForwardActions & BackchargeActions;
 const STATUSES: MaintenanceStatus[] = ["open", "in_progress", "resolved", "closed", "rejected"];
 const TONE = { open: "warning", in_progress: "info", resolved: "primary", closed: "success", rejected: "neutral" } as const;
 
@@ -203,10 +204,14 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
               })}
             />
           )}
+          {/* with a subcontractor now: seen from the list without opening it (Sara) */}
+          {(r.status === "open" || r.status === "in_progress") && (r.forwards ?? []).some((f) => f.status === "sent" || f.status === "accepted") && (
+            <Badge tone="info" data-testid="mr-with-sub">{t("withSub")}</Badge>
+          )}
           <Badge tone={TONE[r.status]}>{t(`st_${r.status}`)}</Badge>
         </span>
       </div>
-      <p className="whitespace-pre-line text-sm">{r.body}</p>
+      <p className="whitespace-pre-line text-sm" dir="auto">{r.body}</p>
       {r.photos.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {r.photos.map((u) => (
@@ -218,7 +223,9 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
         </div>
       )}
       {/* sent to the subcontractor who did the works (piece 4هـ-1) */}
-      <MaintenanceForwards r={r} canManage={data.canManage} actions={actions} />
+      <MaintenanceForwards r={r} canManage={data.canManage} actions={actions} subLinks={data.subLinks} base={base} update={actions?.update} />
+      {/* his share of the repair's cost when he declined it (piece 4هـ-2) */}
+      <MaintenanceBackcharges r={r} rights={data.backcharge} actions={actions} />
       {r.reply && !edit && <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm">↳ {r.reply}</p>}
       {r.client_confirmed_at && <p className="text-[12px] text-success">{t("confirmed", { date: fmt.dateTime(r.client_confirmed_at) })}</p>}
       {(r.status === "closed" || r.status === "rejected") && r.closed_by && r.closed_at && (

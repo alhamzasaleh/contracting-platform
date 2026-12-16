@@ -394,6 +394,8 @@ export type ProjectCost = ProjectRef & {
   commission?: number;
   /** purchase VAT recovered in closed quarters that had been carried as this project's cost (taken off) */
   vatRecovered?: number;
+  /** a repair's cost taken off the subcontractor who declined it, approved (piece 4هـ-2): lowers the subcontractors' cost */
+  backcharged?: number;
   /** accepted contracts only, finance.view: revenue before VAT (the same rule as /reports) — the card's actual profit */
   revenue?: number | null;
 };
@@ -419,6 +421,7 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
   // expense lines of recorded project purchases (filtered in the database through the purchase)
   let expenseQ = supabase.from("purchase_lines").select("purchase_id, amount, purchases!inner(contract_id, status)").eq("organization_id", orgId).eq("kind", "expense").eq("purchases.status", "recorded").not("purchases.contract_id", "is", null);
   let rewardsQ = supabase.from("commission_payments").select("contract_id, amount").eq("organization_id", orgId);
+  let backchargesQ = supabase.from("subcontractor_backcharges").select("contract_id, amount").eq("organization_id", orgId).eq("status", "approved");
   let adCostsQ = supabase.from("addendum_costs").select("contract_id, material_cost, addenda!inner(status)").eq("organization_id", orgId).eq("addenda.status", "accepted");
   if (only) {
     contractsQ = contractsQ.eq("id", only);
@@ -430,10 +433,11 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
     expenseQ = expenseQ.eq("purchases.contract_id", only);
     adCostsQ = adCostsQ.eq("contract_id", only);
     rewardsQ = rewardsQ.eq("contract_id", only);
+    backchargesQ = backchargesQ.eq("contract_id", only);
   }
   const contractsP = Promise.resolve(contractsQ.order("created_at", { ascending: false }));
   const agreementsP = Promise.resolve(agreementsQ);
-  const [{ data: contracts }, { data: clients }, { data: moves }, { data: purchases }, { data: subWork }, { data: subAgreements }, { data: petty }, { data: repairs }, { data: labourRows }, { data: expenseLines }, estimates, { data: rewards }, { data: vatRows, error: vatErr }] = await Promise.all([
+  const [{ data: contracts }, { data: clients }, { data: moves }, { data: purchases }, { data: subWork }, { data: subAgreements }, { data: petty }, { data: repairs }, { data: labourRows }, { data: expenseLines }, estimates, { data: rewards }, { data: vatRows, error: vatErr }, { data: backcharges, error: bcErr }] = await Promise.all([
     contractsP,
     supabase.from("clients").select("id, name").eq("organization_id", orgId),
     movesQ.limit(20000),
@@ -473,8 +477,11 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
     // quarters closed as «حصّلتها»: the recovered VAT that had been carried as each project's cost — computed by
     // the database (the same rule as the profit alerts: material moved out of a project takes its share with it)
     supabase.rpc("project_vat_recovered", { p_org: orgId }),
+    // approved repair deductions (piece 4هـ-2) — the same rule as project_actuals
+    backchargesQ.limit(20000),
   ]);
   if (vatErr) throw vatErr;
+  if (bcErr) throw bcErr;
   // the VAT and additional works come from the quote version / addenda (quotes.view): without them the
   // value would include VAT — no profit line rather than a wrong one
   const revenue = opts.revenue && can(session, "finance.view") && can(session, "quotes.view") ? await loadRevenue(supabase, orgId, contractsP) : null;
@@ -491,7 +498,7 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
   return projectCostRows({
     contracts: contracts ?? [], clients: clients ?? [], moves: moves ?? [], purchases: purchases ?? [], subWork: (subWork ?? []).map((w) => ({ agreement_id: w.agreement_id, amount: subWorkCost(w, session.organization.vat_since ?? null) })), agreements: subAgreements ?? [],
     petty: petty ?? [], repairs: repairs ?? [], labour: labourRows ?? null, expenseLines: expenseLines ?? [], estimates, vatRegistered: !!session.organization.vat_number, vatRecovered,
-    commissions: rewards ?? [],
+    commissions: rewards ?? [], backcharges: backcharges ?? [],
   }).map((r) => (revenue ? { ...r, revenue: revenue.get(r.id) ?? null, handedOver: !!handed?.has(r.id) } : r));
 }
 

@@ -182,4 +182,14 @@ describe("the subcontractor's «a warranty request reached you»", () => {
     expect(text).not.toMatch(/\b(SC|C|Q|MR)-20\d\d/);
     expect(text).not.toMatch(/9665\d{8}/);
   });
+  it("a long request is cut at a word with «…», its own full stop never doubles the template's (Sara, 4هـ-1)", () => {
+    const long = "تشققات في دهان سقف المجلس جهة الشباك الشمالي، وتقشر بسيط في زاوية الممر، وبقعة رطوبة تحت النافذة في غرفة النوم الثانية بعد المطر";
+    const v = clientTemplate("sub_warranty", { name: "شركة الأمان", body: long, project: "C-2026-004" })!.values[2];
+    expect(v.length).toBeLessThanOrEqual(101);
+    expect(v.endsWith("…")).toBe(true);
+    expect(long.startsWith(v.slice(0, -1).trimEnd())).toBe(true);
+    expect(v.slice(0, -1).trimEnd().split(" ").every((w) => long.split(/\s+/).includes(w))).toBe(true);
+    expect(clientTemplate("sub_warranty", { name: "x", body: "تشقق في السقف.", project: "C-2026-004" })!.values[2]).toBe("تشقق في السقف");
+    expect(renderTemplate("lcp_sub_warranty", ["x", "y", "z"])).toContain("خلال يومين");
+  });
 });

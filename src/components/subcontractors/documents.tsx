@@ -177,13 +177,14 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
           </span>
         )}
       </p>
-      <div className="grid gap-3 rounded-2xl bg-gypsum p-4 text-[13px] grid-cols-3">
+      <div className={`grid gap-3 rounded-2xl bg-gypsum p-4 text-[13px] ${totals.taken > 0 ? "grid-cols-4" : "grid-cols-3"}`}>
         <Total label={t("earned")} value={fmt.money(totals.earned)} note={withVat && (totals.earnedVat ?? 0) > 0 ? t("ofVat", { vat: fmt.money(totals.earnedVat ?? 0) }) : undefined} />
         <Total
           label={t("paid")}
           value={fmt.money(totals.paid)}
           note={withVat && (totals.paidVat ?? 0) > 0 ? [t("ofVat", { vat: fmt.money(totals.paidVat ?? 0) }), (totals.estimatedVat ?? 0) > 0 ? t("ofEstimated", { vat: fmt.money(totals.estimatedVat ?? 0) }) : null].filter(Boolean).join(" · ") : undefined}
         />
+        {totals.taken > 0 && <Total label={t("bcTaken")} value={fmt.money(totals.taken)} />}
         <Total label={totals.balance < 0 ? t("paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
       </div>
       {data.agreements.length > 0 && (
@@ -246,7 +247,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                       : t("workPct", { n: fmt.number(r.percent ?? 0, 0) })
                     : r.kind === "void"
                       ? t("voidLine")
-                      : t("paymentLine")}
+                      : r.kind === "backcharge"
+                        ? t("bcStatement")
+                        : r.kind === "backcharge_void"
+                          ? t("bcStatementVoid")
+                          : t("paymentLine")}
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.voucher}</bdi></>}
                   {/* one project: its number and scope are in the table above (Sara, 2d) */}
                   {data.agreements.length > 1 && <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.contract}</bdi> · {r.scope}</span>}
@@ -262,6 +267,10 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 </td>
                 <td className={`${cell} text-end font-latin`}>
                   {r.paid ? fmt.money(r.paid) : ""}
+                  {/* a repair cost taken off his balance sits with what he received; a cancelled one is struck (piece 4هـ-2) */}
+                  {(r.kind === "backcharge" || r.kind === "backcharge_void") && (
+                    <span className={r.kind === "backcharge_void" ? "text-doc-muted line-through" : undefined} data-testid={`statement-${r.kind}`}>{fmt.money(r.taken)}</span>
+                  )}
                   {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
                 </td>
                 <td className={`${cell} text-end font-latin font-bold`}>{fmt.money(r.balance)}</td>

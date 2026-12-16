@@ -13,7 +13,7 @@ import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import { shrinkImage } from "@/lib/client/image";
 import type { SubMaintenance } from "@/lib/sub-portal";
-import { cn } from "@/lib/utils";
+import { cn, iso } from "@/lib/utils";
 
 export type SubMaintenanceActions = {
   answer?: (i: unknown) => Promise<ActionResult>;
@@ -102,7 +102,7 @@ function Item({ m, number, token, today, actions }: { m: SubMaintenance; number:
     <article className="grid gap-3 rounded-2xl border border-border p-4" data-testid={`sub-maint-${m.status}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-bold">{m.client}</p>
+          <p className="font-bold" dir="auto">{m.client}</p>
           <p className="text-[12px] text-muted-foreground">
             {place && `${place} · `}
             {t("sentOn", { date: fmt.date(m.sent_on) })}
@@ -110,7 +110,7 @@ function Item({ m, number, token, today, actions }: { m: SubMaintenance; number:
         </div>
         <Badge tone={TONE[m.status]}>{t(`st_${m.status}`)}</Badge>
       </div>
-      <p className="whitespace-pre-line text-sm">{m.body}</p>
+      <p className="whitespace-pre-line text-sm" dir="auto">{m.body}</p>
       {m.photos.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {m.photos.map((u) => (
@@ -122,9 +122,9 @@ function Item({ m, number, token, today, actions }: { m: SubMaintenance; number:
         </div>
       )}
 
-      {m.status === "accepted" && <p className="text-[13px]">{m.visit_on ? t("acceptedOn", { date: fmt.date(m.visit_on) }) : t("accepted")}</p>}
-      {m.status === "declined" && <p className="text-[13px] text-muted-foreground">{t("declined", { reason: m.reason ?? "" })}</p>}
-      {m.status === "done" && <p className="text-[13px] text-success">{t("done", { date: fmt.date(m.done_on ?? m.sent_on) })}</p>}
+      {m.status === "accepted" && <p className="text-[13px]">{m.visit_on ? t("acceptedOn", { date: fmt.payDay(m.visit_on) }) : t("accepted")}</p>}
+      {m.status === "declined" && <p className="text-[13px] text-muted-foreground">{t("declined", { reason: iso(m.reason ?? "") })}</p>}
+      {m.status === "done" && <p className="text-[13px] text-success">{t("done", { date: fmt.payDay(m.done_on ?? m.sent_on) })}</p>}
 
       {/* what he can do next: one clay button (accept / finished), the other choice outline */}
       {mode === "none" && m.status === "sent" && (
@@ -154,7 +154,12 @@ function Item({ m, number, token, today, actions }: { m: SubMaintenance; number:
       )}
       {mode === "decline" && (
         <div className="grid gap-2">
-          <Textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} aria-label={t("reason")} placeholder={t("reason")} data-testid="sub-maint-reason" />
+          {/* what declining means for him, said before he sends it (Sara; Saleh: the cost is deducted, approved by the owner) */}
+          <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="sub-maint-decline-note">{t("declineNote")}</p>
+          <label className="grid gap-1 text-sm">
+            <span className="font-medium">{t("reason")}</span>
+            <Textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="sub-maint-reason" />
+          </label>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => answer("decline")} loading={pending} disabled={reason.trim().length < 3} data-testid="sub-maint-decline-send">{t("declineSend")}</Button>
             <Button variant="ghost" onClick={() => setMode("none")}>{tc("cancel")}</Button>

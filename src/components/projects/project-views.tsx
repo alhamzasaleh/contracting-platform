@@ -770,6 +770,13 @@ function ProjectCostCard({ data, base }: { data: ProjectDetail; base: string }) 
             <span className="font-latin font-bold tabular-nums">{fmt.money(v ?? 0)}</span>
           </span>
         ))}
+      {/* a repair's cost taken off the subcontractor who declined it (piece 4هـ-2) */}
+      {(cost.parts?.backcharged ?? 0) > 0 && (
+        <span className="flex flex-wrap justify-between gap-2" data-testid="cost-part-backcharged">
+          <span className="text-muted-foreground">{t("costPartBackcharged")}</span>
+          <span className="font-latin font-bold whitespace-nowrap tabular-nums">{"−\u00a0"}{fmt.money(cost.parts?.backcharged ?? 0)}</span>
+        </span>
+      )}
       <span className="flex flex-wrap justify-between gap-2 border-t border-border pt-2">
         <span className="font-bold">{t("costActualTotal")}</span>
         <span className="font-latin font-bold tabular-nums">{fmt.money(cost.actual)}</span>

@@ -1,6 +1,7 @@
 /**
  * His own page (piece 2d, Abdulaziz's sheet, Dec 2026) — pure rules shared by the page and his statement.
  */
+import { takenOf } from "@/lib/subcontractors/statement";
 import { agreementTotal } from "@/lib/subcontractors";
 import { DEFAULT_SUB_PAYDAY, subPayState } from "@/lib/subcontractors/payday";
 
@@ -109,9 +110,10 @@ export const m2Digits = (x: number) => (Number.isInteger(x) ? 0 : Number.isInteg
  */
 export function portalPay(data: {
   today: string; payday?: number | null;
-  agreements: { work: { work_date: string; recorded?: string | null; amount: number }[]; payments: { amount: number }[] }[];
+  agreements: { work: { work_date: string; recorded?: string | null; amount: number }[]; payments: { amount: number }[]; backcharges?: { amount: number; status: string }[] }[];
 }) {
   const work = data.agreements.flatMap((g) => g.work.map((w) => ({ day: w.work_date, recorded: w.recorded ?? w.work_date, amount: w.amount })));
-  const paid = data.agreements.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0);
+  // an approved repair deduction covers his oldest work like a payment (piece 4هـ-2)
+  const paid = data.agreements.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0) + takenOf(data.agreements);
   return subPayState(work, paid, data.payday ?? DEFAULT_SUB_PAYDAY, data.today);
 }

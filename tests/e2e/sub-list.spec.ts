@@ -4,22 +4,23 @@ import { expect, test } from "@playwright/test";
 test("the short list: late money first, then Thursday's payday, each opens his page (piece 4d)", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors");
   await expect(page.getByRole("tab", { name: "مقاولو الباطن" }).or(page.getByRole("link", { name: "مقاولو الباطن" })).first()).toBeVisible();
-  // the header sums what we owe: 4,500 + 2,400 + 1,200 (stopped, still owed) + 1,200 (a stage payment due);
-  // the cancelled SP-2026-003 counts nowhere and the advance to «ورشة الدقة» lowers no one
-  await expect(page.getByTestId("sub-list-totals")).toContainText(/9,300\.00/);
+  // the header sums what we owe: 4,500 + 2,400 + 1,200 (stopped, still owed) + 1,200 (a stage payment due) + 700
+  // (Abu Fahd's painter, a 300.00 repair taken off him — piece 4هـ-2); the cancelled SP-2026-003 counts nowhere and
+  // the advance to «ورشة الدقة» lowers no one
+  await expect(page.getByTestId("sub-list-totals")).toContainText(/10,000\.00/);
   // what they hold of ours is said apart, so the header adds up (Sara)
   await expect(page.getByTestId("sub-list-ahead")).toContainText(/1,000\.00/);
   const rows = page.getByTestId("sub-row");
   // the settled stopped one is only under «موقوفون»
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   // Tuesday 15 Dec: work of 10 Nov missed Thursday 12 Nov (33 days)
   await expect(rows.nth(0)).toContainText("ورشة الألوان");
   await expect(rows.nth(0).getByTestId("sub-flag")).toContainText("متأخر من الخميس 12 نوفمبر (33 يوماً)");
   await expect(rows.nth(1)).toContainText("مؤسسة الإتقان للجبس");
   await expect(rows.nth(1)).toContainText(/2,400\.00/);
   // the advance of Sunday 13 Dec: paid on Thursday 17
-  await expect(rows.nth(3)).toContainText("شركة الأمان للأنظمة");
-  await expect(rows.nth(3).getByTestId("sub-flag")).toContainText("يُصرف الخميس 17 ديسمبر");
+  await expect(rows.nth(4)).toContainText("شركة الأمان للأنظمة");
+  await expect(rows.nth(4).getByTestId("sub-flag")).toContainText("يُصرف الخميس 17 ديسمبر");
   await expect(page.getByText(/دفعات مقدمة/).first()).toBeVisible();
   await expect(page.getByTestId("sub-nothing").first()).toContainText("ما له رصيد");
   // more than six: a search box
@@ -28,7 +29,7 @@ test("the short list: late money first, then Thursday's payday, each opens his p
   await page.getByTestId("sub-search").fill("");
   // «يحتاج إجراء»: the late ones (one of them also to review, one stopped) — Thursday's isn't an action on Tuesday
   await page.getByTestId("sub-view-review").click();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   await page.getByTestId("sub-view-all").click();
   await rows.nth(1).click();
   await expect(page).toHaveURL(/\/dev\/preview\/projects\/subcontractors\/SC-2026-001$/);

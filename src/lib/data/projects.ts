@@ -151,7 +151,7 @@ export type ProjectDetail = {
   cost?: {
     estimated: number | null; materials: number; actual: number; reward?: ContractCommission; revenue?: number | null; labourHidden?: boolean;
     /** what the actual cost is made of (Sara, Dec 2026): purchases + expenses, petty cash, subcontractors earned, our team, warranty repairs, rewards paid */
-    parts?: { purchases: number; petty: number; subcontractors: number; labour: number | null; maintenance: number; commission: number };
+    parts?: { purchases: number; petty: number; subcontractors: number; labour: number | null; maintenance: number; commission: number; /** piece 4هـ-2 */ backcharged?: number };
   } | null;
   /** the team priced on the quote (G1) — pre-selected when opening the schedule */
   bookTeam?: string | null;
@@ -310,7 +310,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
     // the estimate covers materials only: compare it with actual materials; the full actual apart
     cost: own ? {
       estimated: own.estimated, materials: own.materialsActual, actual: own.actual, reward, revenue: own.revenue ?? null, labourHidden: !can(session, "hr.view"),
-      parts: { purchases: own.materialsActual - own.petty, petty: own.petty, subcontractors: own.subcontractors, labour: own.labour ?? null, maintenance: own.maintenance ?? 0, commission: own.commission ?? 0 },
+      parts: { purchases: own.materialsActual - own.petty, petty: own.petty, subcontractors: own.subcontractors, labour: own.labour ?? null, maintenance: own.maintenance ?? 0, commission: own.commission ?? 0, backcharged: own.backcharged ?? 0 },
     } : null,
     bookTeam,
     openMaintenance,
