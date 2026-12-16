@@ -3323,7 +3323,7 @@
     "view_review": "Needs action",
     "view_stopped": "Stopped",
     "flag_review": "Review quantity · {number}",
-    "flag_due": "Paid on {date}",
+    "flag_due": "To be paid on {date}",
     "flag_stopped": "Stopped",
     "flag_none": "No agreements",
     "listProjects": "{n, plural, =0 {No running projects} one {# running project} other {# running projects}}",
@@ -4704,6 +4704,9 @@
     "lessNotCharged": "Fewer m² than the contract aren't deducted; the client sees the contract's m² for them."
   },
   "subPage": {
+    "payday": "Payday: every {day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
+    "paydayNext": ". Next payday {date}: {amount}",
+    "paydayLate": " · plus late from before: {amount}",
     "intro": "This is your page to follow your projects with us, the work recorded for you, your payments and balance.",
     "projects": "Projects",
     "statementPdf": "Download the statement (PDF)",

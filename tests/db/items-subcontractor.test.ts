@@ -502,13 +502,20 @@ describe("review fixes (Dec 2026)", () => {
   });
 
   it("a payment falling due says its payday; the 7 / 14 / 30-day reminders stopped — the payday notice names what is late (piece 4d)", async () => {
-    const { contract } = await acceptedOrder(await plain(), null, "m");
+    // a subcontractor of his own (the shared one was paid ahead by other tests: coverage is per subcontractor)
+    const { contract } = await acceptedOrder((await ensure(owner, { name: "مؤسسة يوم الصرف" })).id, null, "m");
     const first = await asAdmin((q) => q<{ payday: string; d: string }>("select params ->> 'payday' as payday, private.next_payday((now() at time zone 'Asia/Riyadh')::date, 4)::text as d from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 and params ->> 'seq' = '1' limit 1", [contract.number]));
     expect(first.rows[0].payday).toBe(first.rows[0].d);
     await asAdmin((q) => q("update public.subcontractor_dues set due_at = (((now() at time zone 'Asia/Riyadh')::date - 7) + time '23:59') at time zone 'Asia/Riyadh' where contract_id = $1 and seq = 1", [contract.id]));
     await svc<{ n: number }>("select public.run_sub_due_reminders() as n", []);
     const reminders = await asAdmin((q) => q("select 1 from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1 and params ? 'days'", [contract.number]));
     expect(reminders.rows).toHaveLength(0);
+    // a stage payment whose payday passed is late in what the payday notice sums (criterion 17)
+    await asAdmin(async (q) => q("select set_config('app.sub_due', 'on', true)").then(() => q("update public.subcontractor_work w set work_date = w.work_date - 10, created_at = w.created_at - interval '10 days' from public.subcontractor_dues d where d.work_id = w.id and d.contract_id = $1 and d.seq = 1", [contract.id])));
+    const late = await asAdmin((q) => q<{ late: number; amount: number }>(
+      `select x.late::float as late, d.amount::float as amount from public.subcontractor_dues d join public.subcontractor_agreements a on a.id = d.agreement_id
+         cross join lateral private.sub_pay_due(a.subcontractor_id, 4, (now() at time zone 'Asia/Riyadh')::date) x where d.contract_id = $1 and d.seq = 1`, [contract.id]));
+    expect(late.rows[0].late).toBeCloseTo(late.rows[0].amount, 2);
   });
 
   it("finance members without costs.view aren't told of his dues (the amounts and the page need it)", async () => {
@@ -579,6 +586,88 @@ describe("review fixes (Dec 2026)", () => {
       await q("rollback to savepoint s2");
     });
     await expectDenied(as({ userId: owner }, (q) => q("select * from public.save_items_quote($1,null,'{}'::jsonb,'{}'::jsonb,null,null)", [owner])), /permission denied/);
+  });
+
+  // ---- piece 4و (Abdulaziz's sheet; Saleh: «موافق»): «استحقت لك دفعة» to the subcontractor on WhatsApp
+  describe("his «a payment fell due» WhatsApp (piece 4و)", () => {
+    let k = 0;
+    /** a subcontractor with a mobile WhatsApp reaches */
+    const withPhone = async (phone?: string) => {
+      k++;
+      const id = (await ensure(owner, { name: `مؤسسة الاستحقاق ${k}` })).id;
+      await asAdmin((q) => q("update public.subcontractors set phone = $2 where id = $1", [id, phone ?? `96655300${String(k).padStart(4, "0")}`]));
+      return id;
+    };
+    const msgs = (sub: string) =>
+      asAdmin((q) => q<{ phone: string; contract_id: string | null; dedupe_key: string; params: Record<string, string | number> }>(
+        `select m.phone, m.contract_id, m.dedupe_key, m.params from public.client_messages m
+          where m.kind = 'sub_due' and m.phone = (select phone from public.subcontractors where id = $1) order by m.created_at, m.id`, [sub])).then((r) => r.rows);
+    const payday = () => asAdmin((q) => q<{ d: string }>("select private.next_payday((now() at time zone 'Asia/Riyadh')::date, 4)::text as d")).then((r) => r.rows[0].d);
+    beforeAll(() => asAdmin((q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org])));
+    afterAll(() => asAdmin((q) => q("update public.organizations set whatsapp_auto = false where id = $1", [org])));
+
+    it("the advance at the client's acceptance, then a stage's payment when the client receives it: amount, project, why, payday — never our numbers", async () => {
+      const sub = await withPhone();
+      const { contract } = await acceptedOrder(sub, null, "w1");
+      let m = await msgs(sub);
+      expect(m).toHaveLength(1);
+      const day = await payday();
+      expect(m[0].contract_id).toBeNull();
+      expect(m[0].dedupe_key).toMatch(/^sub_due_wa:/);
+      expect(m[0].params).toMatchObject({ amount: 3330, event: "signing", payday: day, project: contract.number, name: expect.stringContaining("مؤسسة الاستحقاق") });
+      await confirmStage(contract.id, "التسليم");
+      m = await msgs(sub);
+      expect(m).toHaveLength(2);
+      expect(m[1].params).toMatchObject({ amount: 2220, event: "stage", stage: "التسليم", payday: day });
+      // once per payment: the same due never queues twice
+      await asAdmin((q) => q("select private.mark_sub_due(id) from public.subcontractor_dues where contract_id = $1", [contract.id]));
+      expect(await msgs(sub)).toHaveLength(2);
+    });
+
+    it("paid ahead: what is left of it (criterion 3); all of it covered: no message, as finance (criterion 4)", async () => {
+      const sub = await withPhone();
+      const { contract } = await acceptedOrder(sub, TERMS, "w2");
+      const ag = await agreementOf(contract.id);
+      // 2,775 due at acceptance; he had 3,700 → 925 ahead; the supply payment 2,220 → 1,295 left
+      await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,3700)", [org, ag]));
+      await confirmStage(contract.id, "توريد الأجهزة");
+      expect((await msgs(sub)).map((x) => Number(x.params.amount))).toEqual([2775, 1295]);
+      await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,1850)", [org, ag]));
+      await confirmStage(contract.id, "التسليم");
+      expect(await msgs(sub)).toHaveLength(2);
+    });
+
+    it("no message: a landline, WhatsApp sending off, a stopped subcontractor — finance is still told", async () => {
+      const landline = await withPhone("0114567890");
+      const a = await acceptedOrder(landline, null, "w3");
+      expect((await asAdmin((q) => q("select 1 from public.client_messages where kind = 'sub_due' and phone = '0114567890'"))).rows).toHaveLength(0);
+      const told = await asAdmin((q) => q("select 1 from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1", [a.contract.number]));
+      expect(told.rows.length).toBeGreaterThan(0);
+
+      const stopped = await withPhone();
+      const b = await acceptedOrder(stopped, null, "w4");
+      await asAdmin((q) => q("update public.subcontractors set is_active = false where id = $1", [stopped]));
+      await confirmStage(b.contract.id, "التسليم");
+      expect(await msgs(stopped)).toHaveLength(1);
+
+      await asAdmin((q) => q("update public.organizations set whatsapp_auto = false where id = $1", [org]));
+      try {
+        const off = await withPhone();
+        const c = await acceptedOrder(off, null, "w5");
+        expect(await msgs(off)).toHaveLength(0);
+        expect((await asAdmin((q) => q("select 1 from public.notifications where kind = 'subcontractor_due' and params ->> 'number' = $1", [c.contract.number]))).rows.length).toBeGreaterThan(0);
+      } finally {
+        await asAdmin((q) => q("update public.organizations set whatsapp_auto = true where id = $1", [org]));
+      }
+    });
+
+    it("the project the message names is read when sending (client · project), as his other messages", async () => {
+      const sub = await withPhone();
+      await acceptedOrder(sub, null, "w6");
+      const id = (await asAdmin((q) => q<{ id: string }>("select m.id from public.client_messages m where m.kind = 'sub_due' and m.phone = (select phone from public.subcontractors where id = $1)", [sub]))).rows[0].id;
+      const r = await svc<{ p: { client: string } }>("select public.client_message_project($1) as p", [id]);
+      expect(r.rows[0].p.client).toBe("الشيخ صالح");
+    });
   });
 });
 

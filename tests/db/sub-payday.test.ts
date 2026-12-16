@@ -83,6 +83,9 @@ describe("the payday notice", () => {
     const { d: today, dow } = await todayRiyadh();
     await asAdmin((q) => q("insert into public.finance_settings (organization_id, sub_payday) values ($1,$2) on conflict (organization_id) do update set sub_payday = excluded.sub_payday", [org, dow]));
     await asAdmin((q) => q("delete from public.notifications where kind = 'subcontractor_payday'"));
+    // what subcontractors of earlier tests already owe today (so this test's own part is checked exactly)
+    const before = (await asAdmin((q) => q<{ n: number; total: number; late: number }>(
+      "select count(*) filter (where x.due > 0.005)::int as n, coalesce(sum(x.due), 0)::float as total, coalesce(sum(x.late), 0)::float as late from public.subcontractors s cross join lateral private.sub_pay_due(s.id, $2, $3::date) x where s.organization_id = $1", [org, dow, today]))).rows[0];
     // A: 2,400 late (its payday a week ago), B (stopped, still owed): 1,500 due today
     const a = await sub();
     await a.work(ago(today, 10), 2400);
@@ -97,10 +100,50 @@ describe("the payday notice", () => {
     const rows = (await asAdmin((q) => q<{ user_id: string; params: { count: number; amount: number; late: number }; link: string }>("select user_id, params, link from public.notifications where kind = 'subcontractor_payday'"))).rows;
     expect(rows.map((r) => r.user_id)).toEqual([owner]);
     expect(rows[0].link).toBe("/projects/subcontractors?view=owed");
-    // other subcontractors of earlier tests are counted too: check this test's own part is there
-    expect(rows[0].params.count).toBeGreaterThanOrEqual(2);
-    expect(Number(rows[0].params.late)).toBeGreaterThanOrEqual(2400);
-    expect(Number(rows[0].params.amount)).toBeGreaterThanOrEqual(3900);
+    // exactly: A 2,400 (late) + B 1,500 (due today), C paid ahead counts nothing
+    expect(Number(rows[0].params.count)).toBe(before.n + 2);
+    expect(Number(rows[0].params.late)).toBeCloseTo(before.late + 2400, 2);
+    expect(Number(rows[0].params.amount)).toBeCloseTo(before.total + 3900, 2);
+  });
+
+  it("the payday with nothing owed: no notice (criterion 14)", async () => {
+    const { d: today, dow } = await todayRiyadh();
+    const n = await asAdmin(async (q) => {
+      // everyone paid what he is owed, in a transaction rolled back after
+      const owed = (await q<{ agreement_id: string; due: number }>(
+        `select (select a.id from public.subcontractor_agreements a where a.subcontractor_id = s.id order by a.created_at limit 1) as agreement_id, x.due::float as due
+           from public.subcontractors s cross join lateral private.sub_pay_due(s.id, $2, $3::date) x where s.organization_id = $1 and x.due > 0.005`, [org, dow, today])).rows;
+      for (const o of owed) await q("insert into public.subcontractor_payments (organization_id, agreement_id, amount) values ($1,$2,$3)", [org, o.agreement_id, o.due]);
+      await q("delete from public.notifications where kind = 'subcontractor_payday'");
+      await q("select public.run_sub_payday()");
+      const r = (await q<{ n: number }>("select count(*)::int as n from public.notifications where kind = 'subcontractor_payday'")).rows[0].n;
+      await q("rollback; begin");
+      return r;
+    });
+    expect(n).toBe(0);
+  });
+
+  it("only to members who can open the list it links (purchases.view too)", async () => {
+    const { d: today, dow } = await todayRiyadh();
+    const fin = await createUser("966500007304");
+    await as({ userId: owner }, (q) => q(`insert into public.memberships (organization_id, user_id, role, project_scope, permission_overrides) values ($1,$2,'finance','all','{"grant":["costs.view"],"deny":["purchases.view"]}')`, [org, fin]));
+    const a = await sub();
+    await a.work(ago(today, 10), 700);
+    await asAdmin((q) => q("delete from public.notifications where kind = 'subcontractor_payday'"));
+    await svc("select public.run_sub_payday()");
+    const to = (await asAdmin((q) => q<{ user_id: string }>("select user_id from public.notifications where kind = 'subcontractor_payday'"))).rows.map((r) => r.user_id);
+    expect(to).toContain(owner);
+    expect(to).not.toContain(fin);
+    void dow;
+  });
+
+  it("changing the payday is in the audit log (criterion 16)", async () => {
+    const { dow } = await todayRiyadh();
+    await as({ userId: owner }, (q) => q("update public.finance_settings set sub_payday = $2 where organization_id = $1", [org, (dow + 3) % 7]));
+    const r = await asAdmin((q) => q<{ before: number; after: number }>(
+      "select (before ->> 'sub_payday')::int as before, (after ->> 'sub_payday')::int as after from public.audit_log where table_name = 'finance_settings' and organization_id = $1 order by id desc limit 1", [org]));
+    expect(r.rows[0]).toEqual({ before: dow, after: (dow + 3) % 7 });
+    await as({ userId: owner }, (q) => q("update public.finance_settings set sub_payday = $2 where organization_id = $1", [org, dow]));
   });
 
   it("not the payday: no notice (criterion 14: nothing owed is the same total ≤ 0 check)", async () => {

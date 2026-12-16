@@ -14,7 +14,7 @@ export type ClientMessageKind =
   | "payment_request" | "payment_late" | "transfer_rejected" | "stage_done" | "stage_update" | "stage_final" | "measurement" | "addendum"
   | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid"
   | "maintenance_update" | "stage_received" | "handover_done" | "warranty_ending" | "credit_due" | "refund_paid"
-  | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "salary_paid" | "document_expiry";
+  | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "sub_due" | "salary_paid" | "document_expiry";
 
 const c = ar.contract as Record<string, string>;
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -42,6 +42,23 @@ const monthFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { month: 
 export function waDay(day: unknown): string {
   const d = s(day).slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? fullDateFmt.format(new Date(`${d}T00:00:00Z`)) : "—";
+}
+
+const paydayFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/** «الخميس 24 ديسمبر» for a payday (YYYY-MM-DD): no year, no comma (piece 4و). */
+export function waPayday(day: unknown): string {
+  const d = s(day).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return "—";
+  return paydayFmt.formatToParts(new Date(`${d}T00:00:00Z`)).map((x) => (x.type === "literal" ? x.value.replace("،", " ") : x.value)).join("").replace(/\s+/g, " ").trim();
+}
+
+/** A subcontractor's payday that passed while his message waited for the sending hours (Riyadh): never sent late. */
+export function paydayPassed(p: { payday?: unknown }, now: Date = new Date()): boolean {
+  const d = s(p.payday).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return true;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return d < today;
 }
 
 /** «نوفمبر 2026» for a payroll month (YYYY-MM or a date in it). */
@@ -168,6 +185,13 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
       return { name: "lcp_contract_reminder", values: [name, waProject(p)] };
     case "partner_reward_due":
       return { name: "lcp_partner_reward_due", values: [name, waMoney(p.amount), waPartnerProject(p)] };
+    case "sub_due":
+      return {
+        name: "lcp_sub_due",
+        values: [name, waMoney(p.amount), waPartnerProject(p),
+          p.event === "stage" && s(p.stage) ? `بعد استلام العميل مرحلة «${s(p.stage)}»` : "عن مقدّم الاتفاقية",
+          `يوم ${waPayday(p.payday)}`],
+      };
     case "sub_agreement":
       return { name: "lcp_sub_agreement", values: [name, waPartnerProject(p)] };
     case "salary_paid":

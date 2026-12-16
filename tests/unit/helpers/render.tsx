@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 import type * as React from "react";
 import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
 import { FormatterProvider } from "@/components/formatter-provider";
 
 /**
@@ -9,10 +10,10 @@ import { FormatterProvider } from "@/components/formatter-provider";
  * check which links a view shows. Tests that render a view using `useRouter` mock
  * `next/navigation` themselves (vi.mock is hoisted per test file).
  */
-export function render(node: React.ReactNode): string {
+export function render(node: React.ReactNode, locale: "ar" | "en" = "ar"): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="ar" messages={ar} timeZone="Asia/Riyadh">
-      <FormatterProvider locale="ar" numerals="latn">
+    <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="Asia/Riyadh">
+      <FormatterProvider locale={locale} numerals="latn">
         {node}
       </FormatterProvider>
     </NextIntlClientProvider>,

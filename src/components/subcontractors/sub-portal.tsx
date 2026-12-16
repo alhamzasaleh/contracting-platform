@@ -13,7 +13,8 @@ import { useFormatter } from "@/components/formatter-provider";
 import { PortalHero } from "@/components/portal/portal-view";
 import { Badge } from "@/components/ui/badge";
 import { lastValidDay } from "@/lib/contracts";
-import { awaitedInvoices, invoiceToWrite, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
+import { awaitedInvoices, invoiceToWrite, portalPay, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
+import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
 import type { SubPortalData } from "@/lib/sub-portal";
 import { cn, ltr } from "@/lib/utils";
 
@@ -59,6 +60,7 @@ export function SubPortalView({ data, logoUrl, token }: { data: SubPortalData; l
           />
           <Stat label={tot.balance < 0 ? ts("paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
         </section>
+        <PaydayLine data={data} />
         <div className="flex flex-wrap justify-center gap-4 print:hidden">
           <Link href={`${base}/statement`} target="_blank" className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline pointer-coarse:min-h-11">
             {ts("statement")}
@@ -262,5 +264,19 @@ function Amount({ label, value, strong }: { label: string; value: string; strong
       <dt className="text-muted-foreground">{label}</dt>
       <dd className={cn("font-latin whitespace-nowrap tabular-nums", strong && "font-bold")}>{value}</dd>
     </div>
+  );
+}
+
+/** When he is paid (piece 4و): «موعد الصرف: كل خميس. الصرف الجاي الخميس 17 ديسمبر: 3,000.00 ر.س · ومتأخر من قبل: …». */
+function PaydayLine({ data }: { data: SubPortalData }) {
+  const t = useTranslations("subPage");
+  const { fmt } = useFormatter();
+  const pay = portalPay(data);
+  return (
+    <p className="rounded-2xl border border-border bg-surface px-4 py-3 text-[14px] leading-6" data-testid="sub-payday">
+      {t("payday", { day: String(data.payday ?? DEFAULT_SUB_PAYDAY) })}
+      {pay.next && t("paydayNext", { date: fmt.payDay(pay.next.payday), amount: fmt.money(pay.next.amount) })}
+      {pay.late && t("paydayLate", { amount: fmt.money(pay.late.amount) })}
+    </p>
   );
 }

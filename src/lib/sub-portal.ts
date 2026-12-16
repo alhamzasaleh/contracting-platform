@@ -29,7 +29,8 @@ export type SubPortalAgreement = {
   dues?: SubDue[];
   /** his warranty follows the project's (piece 4c); null = the contract has none */
   warranty?: SubWarrantyRow | null;
-  work: { work_date: string; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
+  /** recorded = the Riyadh day it was entered (piece 4d: due from the later of the two) */
+  work: { work_date: string; recorded?: string | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean }[];
@@ -43,6 +44,8 @@ export type SubPortalData = {
   vat_rate: number;
   buyer: { name: string; legal_name: string | null; vat_number: string | null; cr_number: string | null; address: string | null; city: string | null };
   expires_at: string;
+  /** the weekday he is paid on (0 = Sunday; piece 4و) */
+  payday?: number;
   /** Riyadh day the page was read (what «before your registration» is judged against) */
   today: string;
   agreements: SubPortalAgreement[];
@@ -98,7 +101,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
     limited: false,
-    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, today, agreements, statement },
+    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, payday: raw.payday == null ? undefined : n(raw.payday), today, agreements, statement },
   };
 }
 

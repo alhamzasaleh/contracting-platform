@@ -81,7 +81,7 @@ export function createFormatter(locale: Locale, numerals: Numerals) {
     payDay: (d: Date | string) =>
       df("pd", { weekday: "long", day: "numeric", month: "long" })
         .formatToParts(new Date(d))
-        .map((p) => (p.type === "literal" && /^[،,]\s*$/.test(p.value) ? " " : p.value))
+        .map((p) => (p.type === "literal" && /^،\s*$/.test(p.value) ? " " : p.value))
         .join(""),
     dateTime: (d: Date | string) =>
       df("dt", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(

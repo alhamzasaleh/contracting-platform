@@ -2,6 +2,7 @@
  * His own page (piece 2d, Abdulaziz's sheet, Dec 2026) — pure rules shared by the page and his statement.
  */
 import { agreementTotal } from "@/lib/subcontractors";
+import { DEFAULT_SUB_PAYDAY, subPayState } from "@/lib/subcontractors/payday";
 
 type PortalSub = { vat_number: string | null; vat_since: string | null };
 type PortalWork = { quantity_m2: number | null; percent: number | null; amount: number };
@@ -100,3 +101,17 @@ export function invoiceToWrite(p: { amount: number; taxable: number; vat: number
 
 /** Decimals for an area: «150 م²», «122.5 م²», «123.48 م²» — never «150.0» (Sara, 2d). */
 export const m2Digits = (x: number) => (Number.isInteger(x) ? 0 : Number.isInteger(Math.round(x * 1000) / 100) ? 1 : 2);
+
+/**
+ * When he is paid (piece 4و): the same rule the staff see (piece 4d) over every line of his page — each
+ * work line due from the later of its date and the day it was recorded, paid on the first payday after;
+ * his payments cover the oldest first.
+ */
+export function portalPay(data: {
+  today: string; payday?: number | null;
+  agreements: { work: { work_date: string; recorded?: string | null; amount: number }[]; payments: { amount: number }[] }[];
+}) {
+  const work = data.agreements.flatMap((g) => g.work.map((w) => ({ day: w.work_date, recorded: w.recorded ?? w.work_date, amount: w.amount })));
+  const paid = data.agreements.reduce((a, g) => a + g.payments.reduce((b, p) => b + p.amount, 0), 0);
+  return subPayState(work, paid, data.payday ?? DEFAULT_SUB_PAYDAY, data.today);
+}

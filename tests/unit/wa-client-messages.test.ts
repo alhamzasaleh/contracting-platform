@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clientTemplate, waPartnerProject, waProject, waDay, waMoney, waMoment, waMonth, waPaymentLine, waVisit } from "@/lib/whatsapp/client-messages";
-import { WA_TEMPLATES } from "@/lib/whatsapp/templates";
+import { clientTemplate, paydayPassed, waPartnerProject, waProject, waDay, waMoney, waMoment, waMonth, waPaymentLine, waVisit } from "@/lib/whatsapp/client-messages";
+import { WA_TEMPLATES, renderTemplate } from "@/lib/whatsapp/templates";
 
 /** Every kind the database queues becomes its approved template with the right number of values. */
 const KINDS: [string, Record<string, unknown>][] = [
@@ -34,6 +34,7 @@ const KINDS: [string, Record<string, unknown>][] = [
   ["contract_pending", { contract: "C-2026-001" }],
   ["partner_reward_due", { amount: 1500, contract: "C-2026-001" }],
   ["sub_agreement", { project: "C-2026-001" }],
+  ["sub_due", { amount: 2553, event: "stage", stage: "التركيب", payday: "2026-12-24", project: "C-2026-001" }],
   ["salary_paid", { month: "2026-11-01", amount: 4200 }],
   ["document_expiry", { doc: "id", expires: "2026-12-30" }],
 ];
@@ -133,5 +134,36 @@ describe("a supply-and-install contract's payment messages use its own wording",
     expect(t.values[1]).not.toContain("توقيع العقد");
     expect(clientTemplate("payment_late", { name: "محمد", label: "الثانية", due_event: "material_supply", project_service: "items", amount: 100, days: 7 })!.values[1]).toContain("عند توريد الأجهزة");
     expect(clientTemplate("payment_request", { name: "محمد", label: "الأولى", due_event: "signing", project_service: "interior", amount: 100 })!.values[1]).toContain("توقيع العقد");
+  });
+});
+
+// piece 4و (Abdulaziz's sheet, criteria 1, 2, 6, 7): «استحقت لك دفعة» to the subcontractor
+describe("the subcontractor's «a payment fell due»", () => {
+  const project = { project: "C-2026-004", project_title: "فلة حي النرجس", project_client: "خالد العتيبي" };
+  it("a stage's payment: amount, client · project, after which stage, its payday", () => {
+    const t = clientTemplate("sub_due", { name: "شركة الأمان", amount: 2553, event: "stage", stage: "التركيب", payday: "2026-12-24", ...project })!;
+    expect(t.name).toBe("lcp_sub_due");
+    expect(t.values).toEqual(["شركة الأمان", "2,553.00 ر.س", "خالد العتيبي · فلة حي النرجس", "بعد استلام العميل مرحلة «التركيب»", "يوم الخميس 24 ديسمبر"]);
+  });
+  it("the advance", () => {
+    const t = clientTemplate("sub_due", { name: "شركة الأمان", amount: 3191.25, event: "signing", stage: null, payday: "2026-12-03", ...project })!;
+    expect(t.values.slice(1)).toEqual(["3,191.25 ر.س", "خالد العتيبي · فلة حي النرجس", "عن مقدّم الاتفاقية", "يوم الخميس 3 ديسمبر"]);
+  });
+  it("never our numbers nor «الدفعة n» in what he reads", () => {
+    const t = clientTemplate("sub_due", { name: "شركة الأمان", amount: 2553, event: "stage", stage: "التركيب", payday: "2026-12-24", seq: 2, ...project })!;
+    const text = renderTemplate(t.name, t.values);
+    expect(text).not.toMatch(/\b(SC|C|Q)-20\d\d/);
+    expect(text).not.toContain("الدفعة 2");
+    expect(text).toContain("وموعد صرفها يوم الخميس 24 ديسمبر");
+  });
+  it("its payday passed while it waited for the sending hours: dropped (criterion 7)", () => {
+    // Friday 25 Dec 2026, 08:00 Riyadh
+    const fri = new Date("2026-12-25T05:00:00Z");
+    expect(paydayPassed({ payday: "2026-12-24" }, fri)).toBe(true);
+    expect(paydayPassed({ payday: "2026-12-25" }, fri)).toBe(false);
+    expect(paydayPassed({ payday: "2026-12-31" }, fri)).toBe(false);
+    // Thursday 24 at 07:00 Riyadh: its own day still counts
+    expect(paydayPassed({ payday: "2026-12-24" }, new Date("2026-12-24T04:00:00Z"))).toBe(false);
+    expect(paydayPassed({}, fri)).toBe(true);
   });
 });
