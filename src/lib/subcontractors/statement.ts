@@ -63,6 +63,8 @@ export type StatementRow = {
   stages?: boolean;
   earned: number;
   paid: number;
+  /** money he gave back (piece 5ج-1): its own column */
+  back: number;
   /** a repair cost taken off his balance (piece 4هـ-2) */
   taken: number;
   /** the defect a deduction was for (Sara) */
@@ -113,6 +115,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
   let earned = 0;
   let paid = 0;
   let taken = 0;
+  let back = 0;
   let earnedVat = 0;
   let paidVat = 0;
   let estimatedVat = 0;
@@ -124,23 +127,26 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     if (estimated) estimatedVat = r2(estimatedVat + vat);
     const e = i.kind === "work" ? r2(i.w.amount) : 0;
     // money he gave back: a minus in the paid column (piece 5ج-1)
-    const p = i.kind === "payment" ? r2(i.p.amount) : i.kind === "receipt" ? -r2(i.r.amount) : 0;
+    const p = i.kind === "payment" ? r2(i.p.amount) : 0;
+    // money he gave back: its own column, never a minus inside what he was paid (Sara, 5ج-1)
+    const rc = i.kind === "receipt" ? r2(i.r.amount) : 0;
     const k = i.kind === "backcharge" ? r2(i.b.amount) : 0;
     earned = r2(earned + e);
     paid = r2(paid + p);
     taken = r2(taken + k);
-    balance = r2(balance + e - p - k);
+    back = r2(back + rc);
+    balance = r2(balance + e - p - k + rc);
     return {
       date: i.date, kind: i.kind, contract: i.a.contract, client: i.a.client, scope: i.a.scope,
       quantity_m2: i.kind === "work" ? i.w.quantity_m2 : null, percent: i.kind === "work" ? i.w.percent : null,
       voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : i.kind === "receipt" || i.kind === "receipt_void" ? i.r.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
       about: i.kind === "backcharge" || i.kind === "backcharge_void" ? i.b.about ?? null : null,
-      earned: e, paid: p, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
+      earned: e, paid: p, back: i.kind === "receipt" || i.kind === "receipt_void" ? r2(i.r.amount) : 0, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : null,
       received: i.kind === "payment" ? i.p.received_at ?? null : null,
     };
   });
-  return { rows, totals: { earned, paid, taken, balance, earnedVat, paidVat, estimatedVat } };
+  return { rows, totals: { earned, paid, back, taken, balance, earnedVat, paidVat, estimatedVat } };
 }
 
 /** One subcontractor's totals over all his projects (agreed, earned, paid, due now). */
@@ -157,7 +163,9 @@ export function subTotals(agreements: (Agreement & { work: { quantity_m2?: numbe
   paid = paidOf(agreements);
   // an approved repair deduction lowers what we owe him, never what he was paid (piece 4هـ-2)
   const taken = takenOf(agreements);
-  return { agreed: r2(agreed), earned: r2(earned), paid: r2(paid), taken, due: r2(earned - paid - taken), projects: agreements.length };
+  // shown apart (Sara, 5ج-1): «إجمالي المدفوع» = his vouchers, «المقبوض منه» = what he gave back; `paid` stays net for the math
+  const received = receivedOf(agreements);
+  return { agreed: r2(agreed), earned: r2(earned), paid: r2(paid), vouchers: r2(paid + received), received, taken, due: r2(earned - paid - taken), projects: agreements.length };
 }
 
 /** what the payment dialog offers on one agreement: never more than we owe him over all of them —

@@ -7,8 +7,12 @@ import { expect, test } from "@playwright/test";
  */
 test("staff: the receipt among his movements, and «سند قبض» offers what he still holds", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-010");
-  const line = page.getByTestId("receipt-line");
-  await expect(line).toContainText("SR-2026-001");
+  const line = page.getByTestId("receipt-line").filter({ hasText: "SR-2026-001" });
+  await expect(line).toContainText("سند قبض");
+  // the one entered twice: struck, with its reason, and «أبلغه بالإلغاء»
+  const dead = page.getByTestId("receipt-line").filter({ hasText: "SR-2026-002" });
+  await expect(dead.getByTestId("receipt-cancelled")).toBeVisible();
+  await expect(dead).toContainText("سُجّل مرتين");
   await expect(line).toContainText("100.00");
   await expect(line.getByRole("link", { name: "SR-2026-001" })).toHaveAttribute("href", "/dev/preview/print/sub-receipts/SR-2026-001");
 
@@ -29,6 +33,16 @@ test("his page: «استلمنا منك» with the voucher; the printed receipt 
   const line = page.getByTestId("sub-receipt-live");
   await expect(line).toContainText("استلمنا منك");
   await expect(line.getByRole("link", { name: "SR-2026-001" })).toBeVisible();
+  await expect(page.getByTestId("sub-receipt-cancelled")).toBeVisible();
+  // «paid to you» stays his vouchers; what he gave back apart; how to give the rest back (Sara)
+  await expect(page.getByTestId("sub-total-paid")).toContainText("1,200.00");
+  await expect(page.getByTestId("sub-total-back")).toContainText("100.00");
+  await expect(page.getByTestId("sub-owed-iban")).toContainText("SA03");
+  await expect(page.getByTestId("sub-payday")).toHaveCount(0);
+
+  await page.goto("/dev/preview/print/subcontractors/SC-2026-010/statement");
+  await expect(page.getByTestId("statement-receipt")).toContainText("100.00");
+  await expect(page.getByTestId("statement-project-back")).toContainText("100.00");
 
   await page.goto("/dev/preview/print/sub-receipts/SR-2026-001");
   await expect(page.getByTestId("receipt-words")).toContainText("مائة ريال");

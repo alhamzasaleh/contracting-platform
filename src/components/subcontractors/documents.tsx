@@ -108,7 +108,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
         {!v.cancelled && v.invoice_number && <Row label={t("subInvoice")}><bdi dir="ltr" className="font-latin">{v.invoice_number}</bdi></Row>}
         {!v.cancelled && v.invoice_number && v.invoice_date && <Row label={t("subInvoiceDate")}>{fmt.date(v.invoice_date)}</Row>}
         <Row label={t("for")}>
-          {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
+          {ts("voucherFor", { scope: iso(data.agreement.scope), client: iso(data.agreement.client) })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
         </Row>
         <Row label={t("method")}>{t(`m_${v.method}` as "m_cash")}</Row>
         {v.reference && <Row label={t("reference")}><bdi dir="ltr" className="font-latin">{v.reference}</bdi></Row>}
@@ -171,7 +171,7 @@ export function SubReceiptDocument({ org, data }: { org: DocOrg; data: SubReceip
               {tv("voidStamp")}
             </span>
             <p className="rounded-2xl border-2 border-danger px-5 py-3 text-[14px] font-bold text-danger">
-              {t("voidNotValid")} · {r.cancelled.reason ? ts("cancelledBy", { date: fmt.date(r.cancelled.on), reason: r.cancelled.reason }) : tv("voidWhen", { date: fmt.date(r.cancelled.on) })}
+              {r.cancelled.reason ? ts("cancelledBy", { date: fmt.date(r.cancelled.on), reason: r.cancelled.reason }) : tv("voidWhen", { date: fmt.date(r.cancelled.on) })}
             </p>
           </>
         )}
@@ -187,9 +187,9 @@ export function SubReceiptDocument({ org, data }: { org: DocOrg; data: SubReceip
           {data.sub.vat_number && <Row label={tv("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
           <Row label={t("for")}><span data-testid="receipt-about">{t(r.about === "repair" ? "aboutRepair" : "aboutRefund")}</span></Row>
           <Row label={t("project")}>
-            {ts("voucherFor", { scope: data.agreement.scope, client: data.agreement.client })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
+            {ts("voucherFor", { scope: iso(data.agreement.scope), client: iso(data.agreement.client) })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
           </Row>
-          <Row label={tv("method")}>{tv(`m_${r.method}` as "m_cash")}</Row>
+          <Row label={t("method")}>{tv(`m_${r.method}` as "m_cash")}</Row>
           {r.reference && <Row label={tv("reference")}><bdi dir="ltr" className="font-latin">{r.reference}</bdi></Row>}
         </dl>
         <div className="grid gap-6 print:gap-3 print:break-inside-avoid">
@@ -199,6 +199,8 @@ export function SubReceiptDocument({ org, data }: { org: DocOrg; data: SubReceip
               <Row label={t("paidBefore")}><span className="block text-end tabular-nums">{fmt.money(r.paid_before)}</span></Row>
               {r.received_before > 0.005 && <Row label={t("receivedBefore")}><span className="block text-end tabular-nums">{fmt.money(r.received_before)}</span></Row>}
               {r.taken_then > 0.005 && <Row label={tv("takenBefore")}><span className="block text-end tabular-nums">{fmt.money(r.taken_then)}</span></Row>}
+              {/* the sum adds up on the paper: this receipt's own line (Sara) */}
+              <Row label={t("thisReceipt")}><span className="block text-end tabular-nums" data-testid="receipt-this">{fmt.money(r.amount)}</span></Row>
               <Row label={after < -0.005 ? t("holdsAfter") : t("leftAfter")}><strong className="block text-end tabular-nums" data-testid="receipt-after">{fmt.money(Math.abs(after))}</strong></Row>
             </dl>
           )}
@@ -244,9 +246,13 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
   const cell = "px-2 py-1.5";
   // a deduction on a project: its own column and the balance, so 4,500 − 3,500 − 300 = 700 reads on the line (Sara)
   const withTakenCol = data.agreements.some((a) => (a.taken ?? 0) > 0.005);
+  // money he gave back (piece 5ج-1): its own column, «المدفوع» stays his vouchers (Sara)
+  const withBackCol = data.agreements.some((a) => (a.back ?? 0) > 0.005);
+  const withBalanceCol = withTakenCol || withBackCol;
   // his VAT (piece 2d): a column and the totals' VAT only when any line carries it — never a word on VAT otherwise
   const withVat = rows.some((r) => r.vat > 0);
   const withTaken = rows.some((r) => r.kind === "backcharge" || r.kind === "backcharge_void");
+  const withBack = rows.some((r) => r.kind === "receipt" || r.kind === "receipt_void");
   return (
     <Paper>
       <article className={ARTICLE} data-testid="sub-statement">
@@ -260,15 +266,16 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
           </span>
         )}
       </p>
-      <div className={`grid gap-3 rounded-2xl bg-gypsum p-4 text-[13px] ${totals.taken > 0 ? "grid-cols-4" : "grid-cols-3"}`}>
+      <div className={`grid gap-3 rounded-2xl bg-gypsum p-4 text-[13px] ${["grid-cols-3", "grid-cols-4", "grid-cols-5"][(totals.taken > 0 ? 1 : 0) + ((totals.back ?? 0) > 0 ? 1 : 0)]}`}>
         <Total label={t("earned")} value={fmt.money(totals.earned)} note={withVat && (totals.earnedVat ?? 0) > 0 ? t("ofVat", { vat: fmt.money(totals.earnedVat ?? 0) }) : undefined} />
         <Total
           label={t("paid")}
           value={fmt.money(totals.paid)}
           note={withVat && (totals.paidVat ?? 0) > 0 ? [t("ofVat", { vat: fmt.money(totals.paidVat ?? 0) }), (totals.estimatedVat ?? 0) > 0 ? t("ofEstimated", { vat: fmt.money(totals.estimatedVat ?? 0) }) : null].filter(Boolean).join(" · ") : undefined}
         />
+        {(totals.back ?? 0) > 0 && <Total label={t("backTotal")} value={fmt.money(totals.back ?? 0)} />}
         {totals.taken > 0 && <Total label={t("bcTaken")} value={fmt.money(totals.taken)} />}
-        <Total label={totals.balance < 0 ? t(totals.paid <= totals.earned ? "owedToUs" : "paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
+        <Total label={totals.balance < 0 ? t(totals.paid - (totals.back ?? 0) <= totals.earned ? "owedToUs" : "paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
       </div>
       {data.agreements.length > 0 && (
         <div className="-mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
@@ -279,12 +286,9 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 <th className={`${cell} text-end font-semibold`}>{t("agreed")}</th>
                 <th className={`${cell} text-end font-semibold`}>{t("earned")}</th>
                 <th className={`${cell} text-end font-semibold`}>{t("paid")}</th>
-                {withTakenCol && (
-                  <>
-                    <th className={`${cell} text-end font-semibold`}>{t("bcTaken")}</th>
-                    <th className={`${cell} text-end font-semibold`}>{t("balanceCol")}</th>
-                  </>
-                )}
+                {withBackCol && <th className={`${cell} text-end font-semibold`}>{t("backColumn")}</th>}
+                {withTakenCol && <th className={`${cell} text-end font-semibold`}>{t("bcTaken")}</th>}
+                {withBalanceCol && <th className={`${cell} text-end font-semibold`}>{t("balanceCol")}</th>}
               </tr>
             </thead>
             <tbody className="font-latin tabular-nums">
@@ -299,12 +303,9 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                   </td>
                   <td className={`${cell} text-end`}>{fmt.money(a.earned)}</td>
                   <td className={`${cell} text-end`}>{fmt.money(a.paid)}</td>
-                  {withTakenCol && (
-                    <>
-                      <td className={`${cell} text-end`} data-testid="statement-project-taken">{fmt.money(a.taken ?? 0)}</td>
-                      <td className={`${cell} text-end`}>{fmt.money(Math.round((a.earned - a.paid - (a.taken ?? 0)) * 100) / 100)}</td>
-                    </>
-                  )}
+                  {withBackCol && <td className={`${cell} text-end`} data-testid="statement-project-back">{fmt.money(a.back ?? 0)}</td>}
+                  {withTakenCol && <td className={`${cell} text-end`} data-testid="statement-project-taken">{fmt.money(a.taken ?? 0)}</td>}
+                  {withBalanceCol && <td className={`${cell} text-end`}>{fmt.money(Math.round((a.earned - a.paid + (a.back ?? 0) - (a.taken ?? 0)) * 100) / 100)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -320,6 +321,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
               <th className={`${cell} text-end font-semibold`}>{t("earned")}</th>
               <th className={`${cell} text-end font-semibold`}>{t("paid")}</th>
               {/* repair costs taken off him: their own column, never with what he received (Sara, 4هـ-2) */}
+              {withBack && <th className={`${cell} text-end font-semibold`}>{t("backColumn")}</th>}
               {withTaken && <th className={`${cell} text-end font-semibold`}>{t("bcColumn")}</th>}
               <th className={`${cell} text-end font-semibold`}>{t("balance")}</th>
             </tr>
@@ -327,7 +329,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
           <tbody className="tabular-nums">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={withTaken ? 6 : 5} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
+                <td colSpan={5 + (withTaken ? 1 : 0) + (withBack ? 1 : 0)} className={`${cell} text-doc-muted`}>{t("statementEmpty")}</td>
               </tr>
             )}
             {rows.map((r, i) => (
@@ -369,9 +371,16 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                   {r.kind === "work" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} />}
                 </td>
                 <td className={`${cell} text-end font-latin`}>
-                  {r.paid ? <span data-testid={r.kind === "receipt" ? "statement-receipt" : undefined}>{fmt.money(r.paid)}</span> : ""}
+                  {r.paid ? fmt.money(r.paid) : ""}
                   {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
                 </td>
+                {withBack && (
+                  <td className={`${cell} text-end font-latin`}>
+                    {(r.kind === "receipt" || r.kind === "receipt_void") && (
+                      <span className={r.kind === "receipt_void" ? "text-doc-muted line-through" : undefined} data-testid={r.kind === "receipt" ? "statement-receipt" : "statement-receipt_void"}>{fmt.money(r.back)}</span>
+                    )}
+                  </td>
+                )}
                 {withTaken && (
                   <td className={`${cell} text-end font-latin`}>
                     {/* a cancelled one is struck in its own column (piece 4هـ-2) */}

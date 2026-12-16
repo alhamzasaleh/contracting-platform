@@ -15,7 +15,7 @@ import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
-import { payableAfterPending, payDue, pendingTakenOf, subTotals, takenOf, paidOf } from "@/lib/subcontractors/statement";
+import { payableAfterPending, payDue, pendingTakenOf, subTotals, takenOf, paidOf, receivedOf } from "@/lib/subcontractors/statement";
 import { projectHref } from "@/lib/finance";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -66,10 +66,12 @@ function SubAccount({ own, all }: { own: SubAgreementView[]; all: boolean }) {
   return (
     <div className="grid gap-2 rounded-2xl border border-border p-3">
       <p className="text-[13px] font-bold">{all ? t("accountTitle", { n: x.projects }) : t("accountTitleSeen", { n: x.projects })}</p>
-      <div className={cn("grid grid-cols-2 gap-3 text-[13px]", x.taken > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
+      <div className={cn("grid grid-cols-2 gap-3 text-[13px]", ["sm:grid-cols-4", "sm:grid-cols-5", "sm:grid-cols-6"][(x.taken > 0 ? 1 : 0) + (x.received > 0 ? 1 : 0)])}>
         <Stat label={t("agreed")} value={fmt.money(x.agreed)} />
         <Stat label={t("earned")} value={fmt.money(x.earned)} />
-        <Stat label={t("paid")} value={fmt.money(x.paid)} />
+        {/* his vouchers; what he gave back apart (Sara, 5ج-1) */}
+        <Stat label={t("paid")} value={fmt.money(x.vouchers)} />
+        {x.received > 0 && <Stat label={t("backTotal")} value={fmt.money(x.received)} />}
         {x.taken > 0 && <Stat label={t("bcTaken")} value={fmt.money(x.taken)} />}
         <Stat label={x.due < 0 ? t("paidAhead") : t("due")} value={fmt.money(Math.abs(x.due))} strong />
       </div>
@@ -213,9 +215,10 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
         ) : canPay && owed ? (
           <Button onClick={() => onPay(owed.g)} data-testid="sub-next"><Banknote /> {t("addPayment")}</Button>
         ) : null}
-        {/* he holds money of ours: a receipt when he gives it back — outline, the rule is his next payment (Saleh, 2b) */}
+        {/* he holds money of ours: a receipt when he gives it back — outline while he still works for us (the rule is his
+            next payment, Saleh 2b); the one clay step when nothing of his is running (Sara, piece 5c-1) */}
         {canPay && onReceive && receiptTarget(own) && (
-          <Button variant="secondary" onClick={() => onReceive(receiptTarget(own)!)} data-testid="sub-receive"><Receipt /> {t("receiveButton")}</Button>
+          <Button variant={running.length === 0 && !review && !owed ? "primary" : "secondary"} onClick={() => onReceive(receiptTarget(own)!)} data-testid="sub-receive"><Receipt /> {t("receiveButton")}</Button>
         )}
         <Button asChild variant="secondary">
           <Link href={`${base}/print/subcontractors/${s.number}/statement`} target="_blank">
@@ -631,7 +634,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     <div className={cn("grid grid-cols-2 gap-3 text-[13px]", sum.taken > 0 ? (sum.ahead > 0.005 && sum.owesUs > 0.005 ? "sm:grid-cols-6" : "sm:grid-cols-5") : "sm:grid-cols-4")}>
                       <Stat label={t("agreed")} value={fmt.money(sum.total)} note={g.vat?.since && g.vat.since <= today0 && !g.vat_review ? t("vatIncludedDue") : undefined} />
                       <Stat label={t(g.schedule === "stages" ? "earnedDue" : "earned")} value={fmt.money(sum.earned)} />
-                      <Stat label={t("paid")} value={fmt.money(sum.paid)} />
+                      {/* his vouchers; what he gave back apart (Sara, 5ج-1) */}
+                      <Stat label={t("paid")} value={fmt.money(sum.paid + receivedOf([g]))} />
+                      {receivedOf([g]) > 0 && <Stat label={t("backTotal")} value={fmt.money(receivedOf([g]))} />}
                       {sum.taken > 0 && <Stat label={t("bcTaken")} value={fmt.money(sum.taken)} />}
                       {/* paid beyond the work: said as an advance, never «owed 0» (Abdulaziz's match, Dec 2026) */}
                       {sum.ahead > 0.005 || sum.owesUs > 0.005 ? (

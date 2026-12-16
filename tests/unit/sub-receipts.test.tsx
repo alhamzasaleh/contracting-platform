@@ -66,23 +66,21 @@ describe("his account with a receipt", () => {
   const ag = [{ id: "g1", contract: "C-2026-001", client: "خالد", scope: "دهانات", stages: false }];
   const work = [{ agreement_id: "g1", work_date: "2026-11-30", quantity_m2: 380, percent: null, amount: 5700, note: null }];
   const pays = [{ agreement_id: "g1", number: "SP-2026-001", paid_on: "2026-11-01", amount: 6000, method: "transfer" }];
-  it("the statement: a minus in the paid column, balance back to 0", () => {
+  it("the statement: his vouchers stay «paid», what he gave back has its own column (Sara); balance back to 0", () => {
     const st = subStatement(ag, work, pays, [], [], [{ agreement_id: "g1", number: "SR-2026-001", on: "2026-12-10", amount: 300, status: "live" }]);
     const r = st.rows.find((x) => x.kind === "receipt")!;
     expect(r.voucher).toBe("SR-2026-001");
-    expect(r.paid).toBe(-300);
-    expect(st.totals.balance).toBe(0);
-    expect(st.totals.paid).toBe(5700);
+    expect([r.paid, r.back]).toEqual([0, 300]);
+    expect(st.totals).toMatchObject({ paid: 6000, back: 300, balance: 0 });
   });
   it("a cancelled receipt is listed and moves nothing", () => {
     const st = subStatement(ag, work, pays, [], [], [{ agreement_id: "g1", number: "SR-2026-001", on: "2026-12-10", amount: 300, status: "cancelled" }]);
     expect(st.rows.find((x) => x.kind === "receipt_void")!.paid).toBe(0);
-    expect(st.totals.balance).toBe(-300);
+    expect(st.totals).toMatchObject({ back: 0, balance: -300 });
   });
-  it("his totals: paid net of what he gave back", () => {
+  it("his totals: the net for the math, his vouchers and what he gave back to show", () => {
     const t = subTotals([{ ...A, work: [{ amount: 5700, quantity_m2: 380 }], receipts: [{ amount: 300, status: "live" }] }]);
-    expect(t.paid).toBe(5700);
-    expect(t.due).toBe(0);
+    expect(t).toMatchObject({ paid: 5700, vouchers: 6000, received: 300, due: 0 });
   });
 });
 
@@ -93,8 +91,11 @@ describe("the printed receipt voucher", () => {
     expect(html).toContain("SR-2026-001");
     expect(html).toContain(amountInWords(100, "ar"));
     expect(html).toMatch(/data-testid="receipt-about"[^>]*>[^<]*إصلاح/);
-    // 1,200 earned − 1,200 paid − 180 taken + 100 received → he still holds 80.00 of ours
+    // 1,200 earned − 1,200 paid − 180 taken + 100 this receipt → he still holds 80.00 of ours; the sum is on the paper (Sara)
+    expect(html).toMatch(/data-testid="receipt-this"[^>]*>100\.00/);
     expect(html).toMatch(/data-testid="receipt-after"[^>]*>80\.00/);
+    expect(html).toContain("طريقة القبض");
+    expect(html).not.toContain("طريقة الصرف");
     expect(html).toContain("receipt-sign");
   });
   it("a cancelled one: stamped, no account lines, no signature line", () => {

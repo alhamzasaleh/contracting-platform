@@ -173,7 +173,14 @@ describe("a receipt in every reader of his balance", () => {
   });
 
   it("cancelling: the owner only, with a reason; the balance and the bank come back; later vouchers count it again (criterion 13)", async () => {
-    const x = await exampleA();
+    // an agreement with room (500 m²): the later voucher stays within it after the cancellation
+    const c = await contract();
+    const s = await sub();
+    const a = await agreement(s.id, c, 500);
+    const w = await work(a, 400);
+    const p0 = await pay(a, 6000);
+    await asAdmin((q) => q("update public.subcontractor_work set quantity_m2 = 380 where id = $1", [w]));
+    const x = { a, s, p: p0 };
     const n = await receive(owner, x.a, 300, "transfer", `${TODAY} - 5`);
     const id = (await asAdmin((q) => q<{ id: string }>("select id from public.subcontractor_receipts where number = $1", [n]))).rows[0].id;
     await work(x.a, 20, `${TODAY} - 3`);
@@ -190,6 +197,43 @@ describe("a receipt in every reader of his balance", () => {
     const b = (await asAdmin((q) => q<{ b: string }>("select paid_before::text b from public.subcontractor_payments where id = $1", [p.id]))).rows[0].b;
     expect(b).toBe("6000.00");
     await expect(as({ userId: owner }, (q) => q("select public.cancel_sub_receipt($1,'مرة ثانية')", [id]))).rejects.toThrow(/already cancelled/);
+  });
+
+  it("a receipt whose room a later voucher used can't be cancelled: it names that voucher (Munira, 5ج-1)", async () => {
+    const x = await exampleA();
+    const n = await receive(owner, x.a, 300, "transfer", `${TODAY} - 5`);
+    await work(x.a, 20, `${TODAY} - 3`);
+    const p = await pay(x.a, 300, `${TODAY} - 1`);
+    const id = (await asAdmin((q) => q<{ id: string }>("select id from public.subcontractor_receipts where number = $1", [n]))).rows[0].id;
+    await expect(as({ userId: owner }, (q) => q("select public.cancel_sub_receipt($1,'حوالة رجعت')", [id]))).rejects.toThrow(new RegExp(`a payment relies on it:${p.number}`));
+  });
+
+  it("a receipt never predates the money it returns: refused, and the voucher before it stays (Munira, 5ج-1)", async () => {
+    const x = await exampleA();
+    await expect(receive(owner, x.a, 300, "transfer", `${TODAY} - 30`)).rejects.toThrow(/more than owed that day:0.00/);
+    // on the voucher's own day it's fine; the voucher can't be cancelled while it stands
+    const n = await receive(owner, x.a, 300, "transfer", `${TODAY} - 15`);
+    await expect(as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1,'خطأ')", [x.p.id]))).rejects.toThrow(new RegExp(`cancel the receipt first:${n}`));
+  });
+
+  it("its account line follows a voucher cancelled before it and an earlier receipt cancelled (Munira, 5ج-1)", async () => {
+    const c = await contract();
+    const s = await sub();
+    const a = await agreement(s.id, c, 500);
+    const w = await work(a, 400);
+    await pay(a, 6000, `${TODAY} - 15`);
+    const extra = await pay(a, 1000, `${TODAY} - 12`);
+    await asAdmin((q) => q("update public.subcontractor_work set quantity_m2 = 380 where id = $1", [w]));
+    const n1 = await receive(owner, a, 100, "transfer", `${TODAY} - 6`);
+    const n2 = await receive(owner, a, 200, "transfer", `${TODAY} - 5`);
+    const snap = async (n: string) => (await asAdmin((q) => q<{ b: string; r: string }>("select paid_before::text b, received_before::text r from public.subcontractor_receipts where number = $1", [n]))).rows[0];
+    expect(await snap(n2)).toEqual({ b: "7000.00", r: "100.00" });
+    const id1 = (await asAdmin((q) => q<{ id: string }>("select id from public.subcontractor_receipts where number = $1", [n1]))).rows[0].id;
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_receipt($1,'سُجّل غلط')", [id1]));
+    expect((await snap(n2)).r).toBe("0.00");
+    // the 1,000 voucher was a mistake: still 6,000 paid against 5,700 of work, so the 200 receipt stands on it
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1,'مكرر')", [extra.id]));
+    expect((await snap(n2)).b).toBe("6000.00");
   });
 
   it("the payment cap and «paid him more» alerts after a measurement count what he gave back", async () => {

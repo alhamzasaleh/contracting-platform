@@ -69,7 +69,7 @@ describe("his page carries his VAT (2d)", () => {
     await asAdmin((q) => q("update public.subcontractor_payments set invoice_review = true, invoice_vat_now = 1 where agreement_id = $1", [g]));
     const v = await view();
     expect(keys(v)).toEqual(["agreements", "buyer", "expires_at", "org", "payday", "subcontractor", "vat_rate"].sort());
-    expect(keys(v.org)).toEqual(["brand", "id", "legal_name", "logo_path", "name", "phone"].sort());
+    expect(keys(v.org)).toEqual(["bank_account_name", "bank_iban", "bank_name", "brand", "id", "legal_name", "logo_path", "name", "phone"].sort());
     expect(keys(v.buyer)).toEqual(["address", "city", "cr_number", "legal_name", "name", "vat_number"].sort());
     expect(keys(v.subcontractor)).toEqual(["name", "number", "vat_number", "vat_since", "vat_since_estimated"].sort());
     expect(keys(v.agreements[0])).toEqual(

@@ -42,8 +42,10 @@ export function receiptAbout(g: Ag): "refund" | "repair" {
 }
 
 /** the database's refusals of a receipt → the screen's message key (null = not one of them) */
-export function receiptError(message: string): "receiptOverAll" | "receiptOverHere" | "futureDate" | "receiptKeyChanged" | "invalid" | "subReceiptAlreadyCancelled" | null {
+export function receiptError(message: string): "receiptOverAll" | "receiptOverHere" | "receiptOverDay" | "futureDate" | "receiptKeyChanged" | "invalid" | "subReceiptAlreadyCancelled" | "receiptRelied" | null {
   if (message.includes("more than he owes us")) return "receiptOverAll";
+  if (message.includes("more than owed that day")) return "receiptOverDay";
+  if (message.includes("a payment relies on it")) return "receiptRelied";
   if (message.includes("more than owed here")) return "receiptOverHere";
   if (message.includes("future date")) return "futureDate";
   if (message.includes("key changed")) return "receiptKeyChanged";

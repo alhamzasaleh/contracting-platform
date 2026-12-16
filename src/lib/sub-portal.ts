@@ -52,7 +52,7 @@ export type SubPortalAgreement = {
 };
 export type SubPortalReceipt = { number: string; received_on: string; amount: number; method: "cash" | "transfer"; about: "refund" | "repair"; status: "live" | "cancelled"; cancelled_on: string | null; at?: string | null };
 export type SubPortalData = {
-  org: { name: string; legal_name: string | null; phone: string | null; brand: Brand };
+  org: { name: string; legal_name: string | null; phone: string | null; brand: Brand; /** the company's account (money he owes us) */ bank?: { name: string; account_name: string; iban: string } | null };
   subcontractor: { number: string; name: string; vat_number: string | null; vat_since: string | null; vat_since_estimated: boolean };
   /** the company's VAT rate and the details his tax invoice to us must carry */
   vat_rate: number;
@@ -115,7 +115,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     photos: (m.photos ?? []).map((x) => photoUrl.get(x)).filter((u): u is string => !!u),
   }));
   const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string })[];
-  const raw = data as unknown as (Omit<SubPortalData, "statement" | "org" | "agreements" | "today"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null }; agreements: Omit<SubPortalAgreement, "agreed" | "words">[] }) | null;
+  const raw = data as unknown as (Omit<SubPortalData, "statement" | "org" | "agreements" | "today"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null; bank_name?: string | null; bank_account_name?: string | null; bank_iban?: string | null }; agreements: Omit<SubPortalAgreement, "agreed" | "words">[] }) | null;
   if (!raw) return { data: null, logoUrl: null, limited: false };
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const vatRate = raw.vat_rate == null ? 15 : n(raw.vat_rate);
@@ -149,7 +149,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
     limited: false,
-    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, payday: raw.payday == null ? undefined : n(raw.payday), today, agreements, statement, maintenance },
+    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand, bank: raw.org.bank_iban ? { name: raw.org.bank_name ?? "", account_name: raw.org.bank_account_name ?? "", iban: raw.org.bank_iban } : null }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, payday: raw.payday == null ? undefined : n(raw.payday), today, agreements, statement, maintenance },
   };
 }
 

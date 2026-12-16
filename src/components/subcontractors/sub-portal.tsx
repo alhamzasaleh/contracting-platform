@@ -1,5 +1,5 @@
 "use client";
-import { paidOf, takenOf } from "@/lib/subcontractors/statement";
+import { paidOf, receivedOf, takenOf } from "@/lib/subcontractors/statement";
 import { SubMaintenanceSection, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
 import { SubReceipt, type SubReceiptAction } from "@/components/subcontractors/sub-receipt";
 import { newestUnanswered } from "@/lib/subcontractors/receipt";
@@ -15,7 +15,9 @@ import { DocNo } from "@/components/doc-no";
 import { useFormatter } from "@/components/formatter-provider";
 import { PortalHero } from "@/components/portal/portal-view";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { lastValidDay } from "@/lib/contracts";
+import { formatIban } from "@/lib/validation/iban";
 import { awaitedInvoices, invoiceToWrite, portalPay, portalRegistered, portalVoucherVat, portalWorkVat } from "@/lib/subcontractors/portal";
 import { DEFAULT_SUB_PAYDAY, nextPayday } from "@/lib/subcontractors/payday";
 import type { SubPortalData } from "@/lib/sub-portal";
@@ -67,11 +69,13 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
             note={tot.paidVat > 0 ? ts("ofVat", { vat: fmt.money(tot.paidVat) }) : undefined}
             testId="sub-total-paid"
           />
+          {(tot.back ?? 0) > 0 && <Stat label={ts("backOwn")} value={fmt.money(tot.back ?? 0)} testId="sub-total-back" />}
           {tot.taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(tot.taken)} testId="sub-total-taken" />}
           {/* below zero because of a repair deduction (paid no more than earned) = he owes us, not a payment ahead (Munira) */}
-          <Stat label={tot.balance < 0 ? ts(tot.paid <= tot.earned ? "owedByYou" : "paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
+          <Stat label={tot.balance < 0 ? ts(tot.paid - (tot.back ?? 0) <= tot.earned ? "owedByYou" : "paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
           {/* when he is paid, inside the figures card (Sara: a box of its own read like an empty field) */}
-          <PaydayLine data={data} />
+          {/* money of ours with him: how to give it back, never «موعد الصرف» (Sara, 5ج-1) */}
+          {tot.balance < -0.005 ? <OwedLine data={data} amount={-tot.balance} /> : <PaydayLine data={data} />}
           {/* a request waiting for his answer sits below the first screen: one line down to it (Sara, 4هـ-1) */}
           {waiting > 0 && (
             <a href="#maintenance" className="col-span-full inline-flex min-h-11 items-center gap-2 border-t border-border pt-3 text-[14px] font-semibold text-primary hover:underline" data-testid="sub-maint-waiting">
@@ -130,7 +134,9 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3 text-[13px]">
                     <Stat label={t("agreedOwn")} value={fmt.money(agreed)} note={g.words.value ? t(g.words.value === "mixed" ? "valueVatMixed" : "valueVatInc") : undefined} testId="sub-agreed" />
                     <Stat label={ts(g.schedule === "stages" ? "earnedDueOwn" : "earnedOwn")} value={fmt.money(earned)} />
-                    <Stat label={ts("paidOwn")} value={fmt.money(paid)} />
+                    {/* his vouchers; what he gave back apart (Sara, 5ج-1) */}
+                    <Stat label={ts("paidOwn")} value={fmt.money(paid + receivedOf([g]))} />
+                    {receivedOf([g]) > 0 && <Stat label={ts("backOwn")} value={fmt.money(receivedOf([g]))} />}
                     {taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(taken)} />}
                     <Stat label={bal < 0 ? ts(paid <= earned ? "owedByYou" : "paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(bal))} strong />
                   </div>
@@ -345,6 +351,41 @@ function PaydayLine({ data }: { data: SubPortalData }) {
         ? t("paydayLate", { amount: fmt.money(pay.late.amount), since: fmt.payDay(pay.late.since) })
         : t("paydayAllLate", { since: fmt.payDay(pay.late.since) }))}
     </p>
+  );
+}
+
+/** he holds money of ours: a running agreement takes it off his next payment (rule 2b); else the company's account */
+function OwedLine({ data, amount }: { data: SubPortalData; amount: number }) {
+  const t = useTranslations("subPage");
+  const { fmt } = useFormatter();
+  const [copied, setCopied] = useState(false);
+  const running = data.agreements.some((g) => g.status === "active");
+  const bank = data.org.bank;
+  return (
+    <div className="col-span-full grid gap-1.5 border-t border-border pt-3 text-[14px] leading-6" data-testid="sub-owed">
+      {running ? (
+        <p>{t("owedNext", { amount: fmt.money(amount) })}</p>
+      ) : bank ? (
+        <>
+          <p>{t("owedTransfer", { amount: fmt.money(amount) })}</p>
+          <p className="text-[13px] text-muted-foreground">{bank.name} · {bank.account_name}</p>
+          <p className="flex flex-wrap items-center gap-2">
+            <bdi dir="ltr" className="font-latin font-bold tabular-nums" data-testid="sub-owed-iban">{formatIban(bank.iban)}</bdi>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void navigator.clipboard?.writeText(bank.iban).then(() => setCopied(true), () => setCopied(false));
+              }}
+            >
+              {copied ? <Check /> : <Copy />} {t(copied ? "copied" : "copyIban")}
+            </Button>
+          </p>
+        </>
+      ) : (
+        <p>{t("owedContact", { amount: fmt.money(amount) })}</p>
+      )}
+    </div>
   );
 }
 

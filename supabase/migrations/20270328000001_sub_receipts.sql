@@ -192,6 +192,7 @@ declare
   v_here numeric;
   v_all numeric;
   v_ahead numeric;
+  v_byday numeric;
   v_ext text;
 begin
   select * into g from public.subcontractor_agreements where id = p_agreement;
@@ -226,11 +227,21 @@ begin
   v_here := private.agreement_owed_us(g.id);
   v_all := greatest(0, -private.sub_balance(g.subcontractor_id));
   if p_amount > v_all + 0.005 then
-    -- what he is owed over his other projects covers it (or nothing is owed at all)
-    raise exception 'more than he owes us:%', to_char(v_all, 'FM999999999990.00') using errcode = '22023';
+    -- what he is owed over his other projects covers it (or nothing is owed at all); the figure only to
+    -- someone who sees all his projects (it is his whole account)
+    raise exception 'more than he owes us:%', case when private.sees_every_project(g.organization_id) then to_char(v_all, 'FM999999999990.00') else '' end using errcode = '22023';
   end if;
   if p_amount > v_here + 0.005 then
     raise exception 'more than owed here:%', to_char(v_here, 'FM999999999990.00') using errcode = '22023';
+  end if;
+  -- and by its own day: money paid to him (and repairs taken off him) by then, less what he gave back by then
+  -- and all his work — a receipt never predates the money it returns (Munira, 5ج-1)
+  v_byday := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id and p.paid_on <= p_day), 0)
+           + private.sub_taken_at(g.id, p_day, now())
+           - coalesce((select sum(x.amount) from public.subcontractor_receipts x where x.agreement_id = g.id and x.status = 'live' and x.received_on <= p_day), 0)
+           - coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
+  if p_amount > greatest(v_byday, 0) + 0.005 then
+    raise exception 'more than owed that day:%', to_char(greatest(v_byday, 0), 'FM999999999990.00') using errcode = '22023';
   end if;
   if p_proof_path is not null then
     v_ext := case p_proof_type when 'image/jpeg' then 'jpg' when 'image/png' then 'png' when 'application/pdf' then 'pdf' end;
@@ -273,6 +284,8 @@ set search_path = ''
 as $$
 declare
   r public.subcontractor_receipts;
+  g public.subcontractor_agreements;
+  v_cap numeric;
 begin
   select * into r from public.subcontractor_receipts where id = p_id;
   if r.id is null or not private.is_owner(r.organization_id) or not private.can_access_contract(r.organization_id, r.contract_id) then
@@ -286,6 +299,18 @@ begin
   if r.status <> 'live' then
     raise exception 'already cancelled' using errcode = '22023';
   end if;
+  -- a voucher paid in the room it made would leave his vouchers over the agreement (Munira, 5ج-1)
+  select * into g from public.subcontractor_agreements where id = r.agreement_id;
+  v_cap := case when g.status = 'closed' and g.schedule = 'stages'
+                then (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = g.id)
+                else private.agreement_value_vat(g.id) end;
+  if coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0)
+     + coalesce((select sum(b.amount) from public.subcontractor_backcharges b where b.agreement_id = g.id and b.status = 'approved'), 0)
+     - (private.agreement_received(g.id) - r.amount) > v_cap + 0.005 then
+    raise exception 'a payment relies on it:%', coalesce((select p.number from public.subcontractor_payments p
+                                                           where p.agreement_id = g.id and p.created_at > r.created_at
+                                                           order by p.created_at desc limit 1), '') using errcode = '22023';
+  end if;
   update public.subcontractor_receipts set status = 'cancelled', cancel_reason = btrim(p_reason), cancelled_at = now(), cancelled_by = auth.uid()
   where id = r.id;
   -- the WhatsApp not sent yet (one being sent right now is left to the sender)
@@ -298,6 +323,10 @@ begin
   where x.agreement_id = r.agreement_id and x.paid_before is not null
     and x.paid_on >= r.received_on and x.created_at > r.created_at;
   perform set_config('app.sub_void', 'off', true);
+  -- and the receipts after it that counted it
+  update public.subcontractor_receipts x set received_before = x.received_before - r.amount
+  where x.agreement_id = r.agreement_id and x.id <> r.id and x.status = 'live'
+    and x.received_on >= r.received_on and x.created_at > r.created_at;
   return r.number;
 end;
 $$;
@@ -320,7 +349,7 @@ begin
   if tg_op = 'UPDATE' and old.status = 'cancelled' then
     raise exception 'already cancelled' using errcode = '22023';
   end if;
-  return new;
+  return coalesce(new, old);
 end;
 $$;
 revoke all on function private.guard_sub_receipt() from public;
@@ -343,7 +372,8 @@ begin
     and (select coalesce(sum(x.amount), 0) from public.subcontractor_receipts x
          where x.agreement_id = old.agreement_id and x.status = 'live' and x.received_on <= r.received_on)
       > (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p
-         where p.agreement_id = old.agreement_id and p.id <> old.id and p.paid_on <= r.received_on) + 0.005
+         where p.agreement_id = old.agreement_id and p.id <> old.id and p.paid_on <= r.received_on)
+        + private.sub_taken_at(old.agreement_id, r.received_on, now()) + 0.005
   order by r.received_on desc, r.created_at desc limit 1;
   if v_last is not null then
     raise exception 'cancel the receipt first:%', v_last using errcode = '22023';
@@ -354,6 +384,43 @@ $$;
 revoke all on function private.sub_payment_receipt_guard() from public;
 create trigger subcontractor_payments_receipt_guard before delete on public.subcontractor_payments
   for each row execute function private.sub_payment_receipt_guard();
+
+-- a receipt's own account line counted them: a voucher cancelled / a repair deduction cancelled come off it
+-- (as cancelling a voucher corrects the later vouchers — Munira, 5ج-1)
+create or replace function private.sub_receipt_snap_on_void()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.subcontractor_receipts x set paid_before = x.paid_before - old.amount
+  where x.agreement_id = old.agreement_id and x.status = 'live' and x.received_on >= old.paid_on and x.created_at > old.created_at;
+  return old;
+end;
+$$;
+revoke all on function private.sub_receipt_snap_on_void() from public;
+create trigger subcontractor_payments_receipt_snap after delete on public.subcontractor_payments
+  for each row execute function private.sub_receipt_snap_on_void();
+
+create or replace function private.sub_receipt_snap_on_backcharge()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status = 'approved' and new.status is distinct from 'approved' and old.decided_at is not null then
+    update public.subcontractor_receipts x set taken_then = greatest(0, x.taken_then - old.amount)
+    where x.agreement_id = old.agreement_id and x.status = 'live'
+      and x.received_on >= (old.decided_at at time zone 'Asia/Riyadh')::date and x.created_at > old.decided_at;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.sub_receipt_snap_on_backcharge() from public;
+create trigger subcontractor_backcharges_receipt_snap after update of status on public.subcontractor_backcharges
+  for each row execute function private.sub_receipt_snap_on_backcharge();
 
 -- an agreement holding a receipt stays on its project (as with payments, cancelled vouchers and work; latest 20270315000003)
 create or replace function private.guard_agreement_contract()

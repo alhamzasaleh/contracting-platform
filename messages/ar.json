@@ -1213,7 +1213,9 @@
     "receiptOverHere": "المبلغ أكثر من اللي لنا عنده في هذا المشروع",
     "receiptKeyChanged": "هذي النافذة سجّلت سند القبض من قبل بمبلغ آخر. سكّرها وراجع السند",
     "subReceiptAlreadyCancelled": "سند القبض ملغى من قبل",
-    "subReceiptFirst": "على هذي الاتفاقية سند قبض يعتمد على هذا السند: ألغِ سند القبض أولاً"
+    "subReceiptFirst": "على هذي الاتفاقية سند قبض يعتمد على هذا السند: ألغِ سند القبض أولاً",
+    "receiptOverDay": "المبلغ أكثر من اللي كان لنا عنده في ذاك اليوم. سند القبض ما يسبق الدفعة اللي يرجّعها.",
+    "receiptRelied": "انصرفت له دفعة بعد هذا السند على اعتباره. ألغِ تلك الدفعة أولاً."
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3648,15 +3650,23 @@
     "receiveRunning": "اتفاقيته شغّالة: الأصل ينخصم الزايد من دفعته الجاية",
     "receiveBeforeBank": "التاريخ في يوم رصيد البنك المُدخل ({day}) أو قبله، فلا ينضاف له",
     "receiveBeforeBox": "التاريخ في يوم رصيد الصندوق المُدخل ({day}) أو قبله، فلا ينضاف له",
-    "receiveMethod_transfer": "تحويل",
-    "receiveMethod_cash": "نقد",
-    "receiptMove": "رجّع مبلغاً · {method} · سند قبض",
+    "receiveMethod_transfer": "تحويل للبنك",
+    "receiveMethod_cash": "نقد للصندوق",
+    "receiptMove": "سند قبض · {method}",
     "waRefundButton": "أبلغه بالاستلام",
     "waRefund": "أهلاً {name}، استلمنا منك {amount} عن مشروع «{project}»، وسند القبض عندنا. شكراً لك.\n{org}",
     "cancelReceipt": "إلغاء سند القبض",
     "cancelReceiptTitle": "إلغاء سند القبض {number}",
-    "cancelReceiptWhat": "استلمنا منه {amount} يوم {date}. بعد الإلغاء يرجع المبلغ لنا عنده، ويطلع من البنك أو الصندوق.",
-    "receiptOwnLine": "استلمنا منك · {method}"
+    "receiptOwnLine": "استلمنا منك · {method}",
+    "backColumn": "المقبوض منه",
+    "backTotal": "المقبوض منه",
+    "backOwn": "المقبوض منك",
+    "receiveRef": "رقم الحوالة",
+    "cancelReceiptWhat_bank": "استلمنا منه {amount} يوم {date}. بعد الإلغاء يرجع المبلغ لنا عنده، ويطلع من البنك.",
+    "cancelReceiptWhat_box": "استلمنا منه {amount} يوم {date}. بعد الإلغاء يرجع المبلغ لنا عنده، ويطلع من الصندوق.",
+    "cancelReceiptHidden": "سبب الإلغاء ما يظهر للمقاول.",
+    "waRefundCancelButton": "أبلغه بالإلغاء",
+    "waRefundCancel": "أهلاً {name}، تم إلغاء سند القبض بمبلغ {amount} عن مشروع «{project}». ولأي استفسار رد على هذي الرسالة.\n{org}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -3889,7 +3899,8 @@
     "subPaydayHint": "كل أسبوع. الأعمال المسجّلة قبله تُصرف فيه، وتغييره يغيّر مواعيد كل المستحقات.",
     "bcDeclined": "اعتذر: {reason}",
     "ap_sub_backcharge": "خصم تكلفة إصلاح من مستحق مقاول باطن",
-    "csvKindSubCredit": "إشعار دائن من مقاول"
+    "csvKindSubCredit": "إشعار دائن من مقاول",
+    "proofHintReceipt": "صورة أو PDF من البنك، ينحفظ مع السند"
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
@@ -5112,7 +5123,11 @@
     "agSignDone": "اضغط «أوافق وأوقّع الاتفاقية» تحت لإتمام التوقيع",
     "agIdLabel": "رقم هويتك أو إقامتك",
     "agIdHint": "يُكتب في الاتفاقية مرة وحدة، وما ينطلب منك مرة ثانية",
-    "agRemarkNext": "الشركة بتتواصل معك، والاتفاقية تبقى بانتظار توقيعك متى ما ناسبتك."
+    "agRemarkNext": "الشركة بتتواصل معك، والاتفاقية تبقى بانتظار توقيعك متى ما ناسبتك.",
+    "owedNext": "لنا عندك {amount}، ينخصم من دفعتك الجاية.",
+    "owedTransfer": "لنا عندك {amount}. حوّله على حساب الشركة:",
+    "owedContact": "لنا عندك {amount}. تواصل معنا لسداده.",
+    "copyIban": "نسخ الآيبان"
   },
   "addendumDoc": {
     "cr": "س.ت {n}",
@@ -5926,13 +5941,15 @@
     "from": "استلمنا من",
     "for": "البيان",
     "aboutRefund": "استرداد مبلغ مدفوع زائد عن الأعمال المنفذة",
-    "aboutRepair": "سداد تكلفة إصلاح عيب خُصمت من مستحقاتكم",
+    "aboutRepair": "سداد تكلفة إصلاح عيب خُصمت من مستحقاته",
     "project": "المشروع",
-    "paidBefore": "المدفوع لك قبله",
-    "receivedBefore": "المقبوض منك قبله",
-    "leftAfter": "الرصيد المستحق لك بعد السند",
-    "holdsAfter": "الباقي لنا عندك بعد السند",
+    "paidBefore": "المدفوع له قبله",
+    "receivedBefore": "المقبوض منه قبله",
+    "leftAfter": "الرصيد المستحق له بعد السند",
+    "holdsAfter": "الرصيد المستحق لنا بعد السند",
     "receivedBy": "المستلم",
-    "voidNotValid": "سند قبض ملغى، لا يُعتدّ به"
+    "voidNotValid": "سند قبض ملغى، لا يُعتدّ به",
+    "method": "طريقة القبض",
+    "thisReceipt": "هذا السند"
   }
 }

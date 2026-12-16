@@ -1213,7 +1213,9 @@
     "receiptOverHere": "More than he holds of ours on this project",
     "receiptKeyChanged": "This dialog already recorded the receipt with another amount. Close it and check the receipt",
     "subReceiptAlreadyCancelled": "The receipt was already cancelled",
-    "subReceiptFirst": "A receipt on this agreement leans on this voucher: cancel the receipt first"
+    "subReceiptFirst": "A receipt on this agreement leans on this voucher: cancel the receipt first",
+    "receiptOverDay": "More than he held of ours on that day. A receipt can't come before the payment it returns.",
+    "receiptRelied": "A later payment to him relied on this receipt. Cancel that payment first."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3648,15 +3650,23 @@
     "receiveRunning": "His agreement is still running: the rule is to take it off his next payment",
     "receiveBeforeBank": "Dated on or before the day of the bank balance entered ({day}), so it isn't added to it",
     "receiveBeforeBox": "Dated on or before the day of the box balance entered ({day}), so it isn't added to it",
-    "receiveMethod_transfer": "Transfer",
-    "receiveMethod_cash": "Cash",
-    "receiptMove": "Gave money back · {method} · receipt",
+    "receiveMethod_transfer": "Transfer to the bank",
+    "receiveMethod_cash": "Cash to the box",
+    "receiptMove": "Receipt · {method}",
     "waRefundButton": "Tell him it was received",
     "waRefund": "Hello {name}, we received {amount} from you for the project «{project}», and the receipt is with us. Thank you.\n{org}",
     "cancelReceipt": "Cancel the receipt",
     "cancelReceiptTitle": "Cancel receipt {number}",
-    "cancelReceiptWhat": "We received {amount} from him on {date}. Once cancelled, he holds it again and it leaves the bank or the box.",
-    "receiptOwnLine": "We received from you · {method}"
+    "receiptOwnLine": "We received from you · {method}",
+    "backColumn": "Received from him",
+    "backTotal": "Received from him",
+    "backOwn": "Received from you",
+    "receiveRef": "Transfer reference",
+    "cancelReceiptWhat_bank": "We received {amount} from him on {date}. Cancelling puts it back on his account as owed to us and takes it out of the bank.",
+    "cancelReceiptWhat_box": "We received {amount} from him on {date}. Cancelling puts it back on his account as owed to us and takes it out of the box.",
+    "cancelReceiptHidden": "The reason is not shown to the subcontractor.",
+    "waRefundCancelButton": "Tell him it was cancelled",
+    "waRefundCancel": "Hello {name}, the receipt for {amount} on the «{project}» project was cancelled. Reply here with any question.\n{org}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -3889,7 +3899,8 @@
     "subPaydayHint": "Every week. Work recorded before it is paid on it; changing it moves every due date.",
     "bcDeclined": "declined: {reason}",
     "ap_sub_backcharge": "Repair cost to deduct from a subcontractor",
-    "csvKindSubCredit": "Subcontractor credit note"
+    "csvKindSubCredit": "Subcontractor credit note",
+    "proofHintReceipt": "A photo or PDF from the bank, kept with the receipt"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -5112,7 +5123,11 @@
     "agSignDone": "Press “I agree and sign the agreement” below to complete signing",
     "agIdLabel": "Your ID or iqama number",
     "agIdHint": "Written into the agreement once; you won’t be asked again",
-    "agRemarkNext": "The company will contact you; the agreement stays waiting for your signature whenever suits you."
+    "agRemarkNext": "The company will contact you; the agreement stays waiting for your signature whenever suits you.",
+    "owedNext": "You hold {amount} of ours; it comes off your next payment.",
+    "owedTransfer": "You hold {amount} of ours. Transfer it to the company's account:",
+    "owedContact": "You hold {amount} of ours. Contact us to settle it.",
+    "copyIban": "Copy IBAN"
   },
   "addendumDoc": {
     "cr": "CR {n}",
@@ -5926,13 +5941,15 @@
     "from": "Received from",
     "for": "For",
     "aboutRefund": "Refund of an amount paid beyond the work done",
-    "aboutRepair": "Settlement of a defect repair cost taken off your dues",
+    "aboutRepair": "Settling a defect-repair cost taken off his dues",
     "project": "Project",
-    "paidBefore": "Paid to you before it",
-    "receivedBefore": "Received from you before it",
-    "leftAfter": "Balance due to you after it",
-    "holdsAfter": "Still owed to us after it",
+    "paidBefore": "Paid to him before it",
+    "receivedBefore": "Received from him before it",
+    "leftAfter": "Balance due to him after it",
+    "holdsAfter": "Balance due to us after it",
     "receivedBy": "Received by",
-    "voidNotValid": "Cancelled receipt, not valid"
+    "voidNotValid": "Cancelled receipt, not valid",
+    "method": "Received by",
+    "thisReceipt": "This receipt"
   }
 }

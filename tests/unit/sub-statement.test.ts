@@ -24,7 +24,7 @@ describe("subcontractor statement", () => {
     expect(subTotals([
       { basis: "per_m2", rate: 20, quantity_m2: 100, work: [{ amount: 1000 }], payments: [{ amount: 800 }] },
       { basis: "lump", rate: 5000, quantity_m2: null, work: [{ amount: 2500 }], payments: [] },
-    ])).toEqual({ agreed: 7000, earned: 3500, paid: 800, taken: 0, due: 2700, projects: 2 });
+    ])).toEqual({ agreed: 7000, earned: 3500, paid: 800, vouchers: 800, received: 0, taken: 0, due: 2700, projects: 2 });
   });
 
   it("a cancelled voucher stays listed by its number but moves nothing: earned, paid and the balance are as without it", () => {

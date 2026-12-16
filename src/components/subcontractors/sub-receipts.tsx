@@ -44,6 +44,7 @@ export function ReceiveDialog({ agreements, start, who, project, balanceDays, on
 }) {
   const t = useTranslations("subs");
   const te = useTranslations("errors");
+  const tf = useTranslations("finance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const choices = agreements.filter((g) => owedUsOn(g) > 0.005);
@@ -87,6 +88,7 @@ export function ReceiveDialog({ agreements, start, who, project, balanceDays, on
       pending={pending}
       submitLabel={t("receiveSave")}
       submitDisabled={!date || future || !(num(amount) > 0) || over || cents}
+      noAutoFocus
       onSubmit={() => run(send, { onSuccess: onClose })}
     >
       {choices.length > 1 && (
@@ -120,10 +122,10 @@ export function ReceiveDialog({ agreements, start, who, project, balanceDays, on
       <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash"] as const).map((m) => ({ value: m, label: t(`receiveMethod_${m}`) }))} />
       {method === "transfer" && (
         <>
-          <Field id="rc-r" label={t("transferRef")} optional={t("optional")}>
+          <Field id="rc-r" label={t("receiveRef")} optional={t("optional")}>
             <Input value={ref} maxLength={80} onChange={(e) => setRef(e.target.value)} />
           </Field>
-          {actions.addProof && <ProofPicker id="rc-f" file={file} onChange={setFile} />}
+          {actions.addProof && <ProofPicker id="rc-f" file={file} onChange={setFile} hint={tf("proofHintReceipt")} />}
         </>
       )}
     </FormDialog>
@@ -140,8 +142,8 @@ export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName
   const dead = r.status === "cancelled";
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1" data-testid="receipt-line">
-      <span>
-        {fmt.date(r.received_on)} · {t("receiptMove", { method: t(`receiveMethod_${r.method}`) })}
+      <span className="min-w-0 flex-1">
+        {fmt.date(r.received_on)} · <span className="whitespace-nowrap">{t("receiptMove", { method: t(`receiveMethod_${r.method}`) })}</span>
         {canSeeVouchers ? (
           <Link href={`${base}/print/sub-receipts/${r.number}`} target="_blank" className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
             <DocNo>{r.number}</DocNo>
@@ -161,15 +163,18 @@ export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName
           </>
         )}
       </span>
-      <span className="flex flex-wrap items-center gap-1">
-        <span className={cn("font-latin whitespace-nowrap tabular-nums", dead && "text-muted-foreground line-through")}>
+      <span className="flex items-center gap-1">
+        {dead ? (
+          <WhatsAppButton phone={sub.phone} label={t("waRefundCancelButton")} text={t("waRefundCancel", { name: sub.name, amount: fmt.money(r.amount), project, org: orgName })} />
+        ) : (
+          <WhatsAppButton phone={sub.phone} label={t("waRefundButton")} text={t("waRefund", { name: sub.name, amount: fmt.money(r.amount), project, org: orgName })} />
+        )}
+        {/* the amount in its own column at the edge, «⋯» last (Sara, 5ج-1) */}
+        <span className={cn("min-w-[6.5rem] text-end font-latin whitespace-nowrap tabular-nums", dead && "text-muted-foreground line-through")}>
           {dead ? "" : "+\u00a0"}
           {fmt.money(r.amount)}
         </span>
-        {!dead && (
-          <WhatsAppButton phone={sub.phone} label={t("waRefundButton")} text={t("waRefund", { name: sub.name, amount: fmt.money(r.amount), project, org: orgName })} />
-        )}
-        {!dead && cancel && <CancelReceipt r={r} cancel={cancel} />}
+        {!dead && cancel ? <CancelReceipt r={r} cancel={cancel} /> : cancel ? <span className="w-11 pointer-fine:w-9" aria-hidden /> : null}
       </span>
     </li>
   );
@@ -208,8 +213,8 @@ function CancelReceipt({ r, cancel }: { r: SubReceipt; cancel: (i: { id: string;
         onSubmit={() => run(() => cancel({ id: r.id, reason: reason.trim() }), { onSuccess: () => setAsk(false), onFieldErrors: (e) => setErr(e.reason ? te("reasonShort") : null) })}
       >
         <div className="grid gap-3 text-[14px]" data-testid="cancel-receipt-confirm">
-          <p>{t("cancelReceiptWhat", { date: fmt.date(r.received_on), amount: fmt.money(r.amount) })}</p>
-          <p className="text-[13px] text-muted-foreground">{t("cancelVoucherKeeps")}</p>
+          <p>{t(r.method === "cash" ? "cancelReceiptWhat_box" : "cancelReceiptWhat_bank", { date: fmt.date(r.received_on), amount: fmt.money(r.amount) })}</p>
+          <p className="text-[13px] text-muted-foreground">{t("cancelReceiptHidden")}</p>
           <Field id="cancel-receipt-reason" label={t("cancelReason")} error={err ?? undefined}>
             <Textarea id="cancel-receipt-reason" value={reason} onChange={(ev) => setReason(ev.target.value)} maxLength={300} rows={2} />
           </Field>

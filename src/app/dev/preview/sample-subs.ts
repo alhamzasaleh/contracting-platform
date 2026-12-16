@@ -132,7 +132,11 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       payments: [{ id: "p10", number: "SP-2026-009", paid_on: "2026-10-05", amount: 1200, method: "transfer", reference: "FT-70031" }],
       backcharges: [{ id: "bc10", amount: 180, status: "approved", note: "يوم عامل 120 + مواد 60", request: null, on: "2026-12-03", cancelled_on: null, cancel_reason: null, auto: true }],
       // piece 5ج-1: the repair was taken off after he was paid in full, so he owed us 180.00; he gave back 100.00 (80.00 left)
-      receipts: [{ id: "r10", number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", status: "live", cancel_reason: null, cancelled_on: null, proof: false, created_at: "2026-12-10T09:20:00Z" }] },
+      receipts: [
+        { id: "r10", number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", status: "live", cancel_reason: null, cancelled_on: null, proof: false, created_at: "2026-12-10T09:20:00Z" },
+        // entered twice by mistake, cancelled the next day
+        { id: "r11", number: "SR-2026-002", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", status: "cancelled", cancel_reason: "سُجّل مرتين", cancelled_on: "2026-12-11", proof: false, created_at: "2026-12-10T09:25:00Z" },
+      ] },
     // a finished project handed over in October: his warranty runs; the repair on C-2026-002 names him (maintenance preview)
     { id: "g8", subcontractor_id: "s8", contract_id: "k1", scope: "أسقف جبس المجلس", basis: "lump", rate: 2500, quantity_m2: null, schedule: "weekly", status: "closed", auto_progress: false,
       warranty: { months: 6, handover_on: "2026-10-08", ends_on: "2027-04-08" },
@@ -259,7 +263,7 @@ export const SAMPLE_SUB_PAGE_STAGES: SubPortalData = {
 };
 
 /** a VAT-registered subcontractor's page (piece 2d, Abdulaziz's example A): 400 m² × 15 before VAT */
-const PLASTER = { number: "SC-2026-010", name: "مؤسسة الجبس الحديث", vat_number: "300000000000003", vat_since: "2026-10-01", vat_since_estimated: false };
+const PLASTER = { number: "SC-2026-014", name: "مؤسسة الجبس الحديث", vat_number: "300000000000003", vat_since: "2026-10-01", vat_since_estimated: false };
 const vatWork = [
   { work_date: "2026-11-26", quantity_m2: 150, percent: null, amount: 2587.5, net: 2250, vat: 337.5, note: null },
   { work_date: "2026-12-01", quantity_m2: 100, percent: null, amount: 1725, net: 1500, vat: 225, note: null },
@@ -480,10 +484,14 @@ const FENCE = onPage({
   payments: [{ number: "SP-2026-009", paid_on: "2026-10-05", amount: 1200, method: "transfer", proof: false, vat: 0, taxable: 0, invoice_number: null, invoice_date: null, estimated: false }],
   voids: [],
   backcharges: [{ id: "bc10", amount: 180, status: "approved" as const, on: "2026-12-03", cancelled_on: null, about: "تقشر في دهان السور جهة الباب.", forward_id: null }],
-  receipts: [{ number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash" as const, about: "repair" as const, status: "live" as const, cancelled_on: null, at: "2026-12-10T09:20:00Z" }],
+  receipts: [
+    { number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash" as const, about: "repair" as const, status: "live" as const, cancelled_on: null, at: "2026-12-10T09:20:00Z" },
+    { number: "SR-2026-002", received_on: "2026-12-10", amount: 100, method: "cash" as const, about: "repair" as const, status: "cancelled" as const, cancelled_on: "2026-12-11", at: "2026-12-10T09:25:00Z" },
+  ],
 }, FACADE_SUB);
 export const SAMPLE_SUB_PAGE_REFUND: SubPortalData = {
   ...SAMPLE_SUB_PAGE,
+  org: { ...SAMPLE_SUB_PAGE.org, bank: { name: "البنك الأهلي السعودي", account_name: "مؤسسة لاست كوت", iban: "SA0310000001234567890123" } },
   subcontractor: FACADE_SUB,
   agreements: [FENCE],
   statement: subStatement(
@@ -500,4 +508,11 @@ export const SAMPLE_SUB_RECEIPT: SubReceiptDoc = {
   receipt: { number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", earned_then: 1200, paid_before: 1200, received_before: 0, taken_then: 180, cancelled: null },
   sub: { number: "SC-2026-010", name: "مؤسسة الواجهة للدهانات", vat_number: null },
   agreement: { contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: "دهان خارجي لسور المجلس" },
+};
+/** the same story's statement (staff copy, `/print/subcontractors/SC-2026-010/statement`) */
+export const SAMPLE_SUB_STATEMENT_REFUND: SubStatementDoc = {
+  sub: { number: FACADE_SUB.number, name: FACADE_SUB.name, phone: "966550001288", iban: null, vat_number: null },
+  statement: SAMPLE_SUB_PAGE_REFUND.statement,
+  agreements: [{ contract: FENCE.contract, client: FENCE.client, scope: FENCE.scope, agreed: 1200, earned: 1200, paid: 1200, back: 100, taken: 180 }],
+  today: "2026-12-16",
 };

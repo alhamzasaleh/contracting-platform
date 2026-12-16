@@ -726,7 +726,9 @@ begin
   select * into s from public.subcontractors where id = l.subcontractor_id;
   select * into o from public.organizations where id = l.organization_id;
   return jsonb_build_object(
-    'org', jsonb_build_object('id', o.id, 'name', o.name, 'legal_name', o.legal_name, 'phone', o.phone, 'logo_path', o.logo_path, 'brand', o.brand),
+    -- the company's account, for money he owes us (Sara, 5ج-1): shown only when his balance is ours
+    'org', jsonb_build_object('id', o.id, 'name', o.name, 'legal_name', o.legal_name, 'phone', o.phone, 'logo_path', o.logo_path, 'brand', o.brand,
+                              'bank_name', o.bank_name, 'bank_account_name', o.bank_account_name, 'bank_iban', o.bank_iban),
     'subcontractor', jsonb_build_object('number', s.number, 'name', s.name, 'vat_number', s.vat_number, 'vat_since', s.vat_since, 'vat_since_estimated', s.vat_since_estimated),
     'vat_rate', coalesce((select ps.vat_percent from public.pricing_settings ps where ps.organization_id = o.id), 15),
     'buyer', jsonb_build_object('name', o.name, 'legal_name', o.legal_name, 'vat_number', o.vat_number, 'cr_number', o.cr_number, 'address', o.address, 'city', o.city),

@@ -304,7 +304,7 @@ export type SubStatementDoc = {
   sub: { number: string; name: string; phone: string | null; iban: string | null; vat_number: string | null };
   statement: ReturnType<typeof subStatement>;
   /** vat = the words under the agreed value for a registered subcontractor (portalVatWords' value) */
-  agreements: { contract: string; client: string; scope: string; agreed: number; earned: number; paid: number; /** approved defect-repair deductions (Sara: the table adds up to the balance) */ taken?: number; vat?: "inc" | "mixed" | null }[];
+  agreements: { contract: string; client: string; scope: string; agreed: number; earned: number; /** his vouchers */ paid: number; /** money he gave back (piece 5ج-1) */ back?: number; /** approved defect-repair deductions (Sara: the table adds up to the balance) */ taken?: number; vat?: "inc" | "mixed" | null }[];
   today: string;
 };
 
@@ -381,9 +381,9 @@ export async function loadSubStatement(session: SessionContext, number: string):
         w.filter((x) => x.agreement_id === g.id),
       ),
       earned: Math.round(w.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
-      // net of the money he gave back (piece 5ج-1)
-      paid: Math.round((p.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0)
-                        - back.filter((r) => r.agreement_id === g.id && r.status === "live").reduce((a, r) => a + n(r.amount), 0)) * 100) / 100,
+      // his vouchers; what he gave back in its own column (piece 5ج-1, Sara)
+      paid: Math.round(p.filter((x) => x.agreement_id === g.id).reduce((a, x) => a + x.amount, 0) * 100) / 100,
+      back: Math.round(back.filter((r) => r.agreement_id === g.id && r.status === "live").reduce((a, r) => a + n(r.amount), 0) * 100) / 100,
       taken: Math.round(taken.filter((b) => b.agreement_id === g.id && b.status === "approved").reduce((a, b) => a + n(b.amount), 0) * 100) / 100,
       vat: portalVatWords({ basis: g.basis, schedule: g.schedule, price_includes_vat: !!g.price_includes_vat, vat_review: !!g.vat_review, work: w.filter((x) => x.agreement_id === g.id) }, { vat_number: s.vat_number, vat_since: s.vat_since ?? null }, today).value,
     })),

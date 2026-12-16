@@ -729,8 +729,13 @@ export async function addSubReceipt(input: unknown): Promise<ActionResult> {
   const d = parsed.data;
   const { error } = await supabase.rpc("record_sub_receipt", { p_agreement: d.agreement_id, p_day: d.received_on, p_amount: d.amount, p_method: d.method, p_reference: d.method === "transfer" ? d.reference : null, p_key: d.key });
   if (error) {
+    // two sends of one dialog at once: the second waits for the first and may fail on what it already did (Munira)
+    if (await sameReceipt(supabase, session.organization.id, d)) {
+      after(runBackground);
+      return done();
+    }
     const key = receiptError(error.message ?? "");
-    if (key) return { ok: false, error: key, fieldErrors: key === "receiptOverAll" || key === "receiptOverHere" ? { amount: key } : undefined };
+    if (key) return { ok: false, error: key, fieldErrors: key === "receiptOverAll" || key === "receiptOverHere" || key === "receiptOverDay" ? { amount: key } : undefined };
     return fail(error, "sub receipt");
   }
   after(runBackground);
@@ -765,16 +770,26 @@ export async function addSubReceiptProof(fd: FormData): Promise<ActionResult> {
   if (error) {
     // the same dialog sent again finds its receipt by the key: the file stays with it
     const { data: mine } = await supabase.from("subcontractor_receipts").select("proof_path").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
+    if (mine?.proof_path === path && (await sameReceipt(supabase, orgId, d))) {
+      after(runBackground);
+      return done();
+    }
     if (mine?.proof_path !== path) {
       const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
       if (rm) console.error("[subs] receipt proof not removed", rm.message);
     }
     const key = receiptError(error.message ?? "");
-    if (key) return { ok: false, error: key, fieldErrors: key === "receiptOverAll" || key === "receiptOverHere" ? { amount: key } : undefined };
+    if (key) return { ok: false, error: key, fieldErrors: key === "receiptOverAll" || key === "receiptOverHere" || key === "receiptOverDay" ? { amount: key } : undefined };
     return fail(error, "sub receipt proof");
   }
   after(runBackground);
   return done();
+}
+
+/** the receipt this dialog's key made, if it is the one asked for */
+async function sameReceipt(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, d: { key: string; agreement_id: string; received_on: string; amount: number }) {
+  const { data } = await supabase.from("subcontractor_receipts").select("agreement_id, received_on, amount").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
+  return !!data && data.agreement_id === d.agreement_id && data.received_on === d.received_on && Math.abs(Number(data.amount) - d.amount) < 0.005;
 }
 
 /** The owner cancels a receipt with a reason (its line stays «ملغى»). */
@@ -788,6 +803,7 @@ export async function cancelSubReceipt(input: unknown): Promise<ActionResult> {
   if (error) {
     if ((error.message ?? "").includes("reason required")) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
     if ((error.message ?? "").includes("already cancelled")) return { ok: false, error: "subReceiptAlreadyCancelled" };
+    if ((error.message ?? "").includes("a payment relies on it")) return { ok: false, error: "receiptRelied" };
     return fail(error, "cancel sub receipt");
   }
   return done();
