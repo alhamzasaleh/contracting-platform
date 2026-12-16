@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { subStatement, subTotals } from "@/lib/subcontractors/statement";
+import { subStatement, subTotals, payableAfterPending } from "@/lib/subcontractors/statement";
 import { voucherInQoyod } from "@/lib/subcontractors";
 
 const ag = [
@@ -85,6 +85,37 @@ describe("a voucher that may be in Qoyod can't be cancelled (the database's own 
     expect(morning.rows.map((r) => [r.kind, r.balance])).toEqual([["work", 3000], ["payment", 2000], ["backcharge", 1520]]);
     const evening = subStatement(ag, work, [{ ...pay, at: "2026-12-16T16:00:00Z" }], [], [{ ...bc, at: "2026-12-16T15:00:00Z" }]);
     expect(evening.rows.map((r) => [r.kind, r.balance])).toEqual([["work", 3000], ["backcharge", 2520], ["payment", 1520]]);
+  });
+
+  it("two vouchers and a deduction between them on one day: the same order whatever order the rows arrive in (Munira, round 3)", () => {
+    const work = [{ agreement_id: "a", work_date: "2026-12-07", quantity_m2: 200, percent: null, amount: 3000, note: null }];
+    const p1 = { agreement_id: "a", number: "SP-2026-021", paid_on: "2026-12-16", amount: 1000, method: "transfer", at: "2026-12-16T06:00:00Z" };
+    const p2 = { agreement_id: "a", number: "SP-2026-022", paid_on: "2026-12-16", amount: 500, method: "transfer", at: "2026-12-16T16:00:00Z" };
+    const bc = { agreement_id: "a", on: "2026-12-16", amount: 480, status: "approved" as const, at: "2026-12-16T15:00:00Z" };
+    // the printed vouchers: SP-021 leaves 2,000.00, SP-022 leaves 1,020.00
+    const want = [["work", 3000], ["payment", 2000], ["backcharge", 1520], ["payment", 1020]];
+    expect(subStatement(ag, work, [p1, p2], [], [bc]).rows.map((r) => [r.kind, r.balance])).toEqual(want);
+    expect(subStatement(ag, work, [p2, p1], [], [bc]).rows.map((r) => [r.kind, r.balance])).toEqual(want);
+    // two deductions around a voucher (05:00 and 15:00, the voucher at 06:00), rows in any order
+    const early = { ...bc, amount: 100, at: "2026-12-16T05:00:00Z" };
+    const rows = (bcs: (typeof bc)[]) => subStatement(ag, work, [p1], [], bcs).rows.map((r) => [r.kind, r.balance]);
+    const two = [["work", 3000], ["backcharge", 2900], ["payment", 1900], ["backcharge", 1420]];
+    expect(rows([bc, early])).toEqual(two);
+    expect(rows([early, bc])).toEqual(two);
+    // older data without times: the deduction first, vouchers by number
+    const plain = subStatement(ag, work, [{ ...p2, at: null }, { ...p1, at: null }], [], [{ ...bc, at: null }]).rows.map((r) => r.voucher ?? r.kind);
+    expect(plain).toEqual(["work", "backcharge", "SP-2026-021", "SP-2026-022"]);
+  });
+
+  it("what can be paid on one agreement once his waiting deductions are approved (Munira, round 3)", () => {
+    // agreement A owes 1,000, B owes 2,000 with 480 waiting on B: paying on A stays 1,000 (his whole due after it = 2,520)
+    expect(payableAfterPending(1000, 3000, 0, 480)).toBe(1000);
+    // the deduction on A itself: 520
+    expect(payableAfterPending(1000, 3000, 480, 480)).toBe(520);
+    // his whole due is lower than A's (paid ahead on B): bounded by it
+    expect(payableAfterPending(1000, 600, 0, 480)).toBe(120);
+    // more than he is owed: he would owe us 180
+    expect(payableAfterPending(300, 300, 480, 480)).toBe(-180);
   });
 
   it("cancelled after approval: listed, moves nothing — the balance goes back to 3,000.00 (sheet case 9)", () => {

@@ -3511,6 +3511,8 @@
     "headPendingBcYou": "A deduction of {amount} awaits your approval",
     "payPendingBc": "A deduction of {amount} awaits the owner's approval; once approved, he is owed {after}",
     "payPendingBcYou": "A deduction of {amount} awaits your approval; once you approve it, he is owed {after}",
+    "payPendingBcOwes": "A {amount} deduction is waiting for the owner's approval. Once approved he would owe us {after}",
+    "payPendingBcOwesYou": "A {amount} deduction is waiting for your approval. Once approved he would owe us {after}",
     "payPendingBcUse": "Pay {after}",
     "bc_pendingYou": "Awaiting your approval",
     "bc_approved": "Approved",

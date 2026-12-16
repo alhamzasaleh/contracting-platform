@@ -58,22 +58,25 @@ export type StatementRow = {
   invoice: string | null;
 };
 
-type Ordered = { date: string; order: number; at?: string | null };
+type Ordered = { date: string; order: number; at?: string | null; key?: string };
 /**
- * Oldest first; on one day: work, then vouchers and deductions as they happened — a deduction decided before
- * a voucher was entered is counted by it (its taken_then, `private.sub_taken_at`), one decided after is not
- * (Munira, 4هـ-2: «paid in the morning, deduction in the evening» printed two balances) — then cancelled ones.
- * Without both times (older data) a deduction goes first.
+ * Oldest first; on one day: work, then vouchers and deductions together as they happened — a deduction decided
+ * before a voucher was entered is counted by it (its taken_then, `private.sub_taken_at`), one decided after is not
+ * (Munira, 4هـ-2) — then cancelled ones. One fixed key so the order never depends on how rows arrived (Munira,
+ * round 3): day, group, time (none = first), a deduction before a voucher at the same time, then the voucher's number.
  */
 export function sameDay(x: Ordered, y: Ordered) {
   if (x.date !== y.date) return x.date < y.date ? -1 : 1;
-  const mixed = (x.order === 0.5 && y.order === 1) || (x.order === 1 && y.order === 0.5);
-  if (mixed && x.at && y.at) {
-    const [b, p] = x.order === 0.5 ? [x.at, y.at] : [y.at, x.at];
-    const deductionFirst = Date.parse(b) <= Date.parse(p);
-    return x.order === 0.5 ? (deductionFirst ? -1 : 1) : deductionFirst ? 1 : -1;
-  }
-  return x.order - y.order;
+  const group = (o: Ordered) => (o.order === 0 ? 0 : o.order === 2 ? 2 : 1);
+  if (group(x) !== group(y)) return group(x) - group(y);
+  const time = (o: Ordered) => (o.at ? Date.parse(o.at) : -Infinity);
+  const tx = time(x);
+  const ty = time(y);
+  if (tx !== ty) return tx < ty ? -1 : 1;
+  if (x.order !== y.order) return x.order - y.order;
+  const kx = x.key ?? "";
+  const ky = y.key ?? "";
+  return kx === ky ? 0 : kx < ky ? -1 : 1;
 }
 
 export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = []) {
@@ -81,7 +84,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
   const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
     ...work.filter((w) => ag.has(w.agreement_id)).map((w) => ({ date: w.work_date, order: 0, kind: "work" as const, a: base(w.agreement_id), w })),
-    ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, at: p.at ?? null, kind: "payment" as const, a: base(p.agreement_id), p })),
+    ...payments.filter((p) => ag.has(p.agreement_id)).map((p) => ({ date: p.paid_on, order: 1, at: p.at ?? null, key: p.number, kind: "payment" as const, a: base(p.agreement_id), p })),
     ...voids.filter((v) => ag.has(v.agreement_id)).map((v) => ({ date: v.paid_on, order: 2, kind: "void" as const, a: base(v.agreement_id), v })),
     ...backcharges.filter((b) => ag.has(b.agreement_id)).map((b) => ({ date: b.on, order: 0.5, at: b.at ?? null, kind: b.status === "approved" ? ("backcharge" as const) : ("backcharge_void" as const), a: base(b.agreement_id), b })),
   ].sort(sameDay);
@@ -137,6 +140,14 @@ export function subTotals(agreements: (Agreement & { work: { quantity_m2?: numbe
  *  a repair cost taken off him on another project lowers it (piece 4هـ-2, bug-hunter) */
 export const payDue = (agreementDue: number, overallDue?: number) =>
   overallDue == null ? agreementDue : Math.max(0, Math.min(agreementDue, overallDue));
+
+/**
+ * What can still be paid on one agreement once his deductions waiting for approval are approved (Munira, 4هـ-2):
+ * the agreement's own due less the deductions on it, never more than his whole due less every deduction waiting.
+ * Below zero = he would owe us the difference.
+ */
+export const payableAfterPending = (agreementDue: number, overallDue: number | undefined, pendingThis: number, pendingAll: number) =>
+  r2(Math.min(agreementDue - pendingThis, overallDue == null ? Infinity : overallDue - pendingAll));
 
 export const SUB_NUMBER_RE = /^SC-\d{4}-\d{3,6}$/;
 export const SUB_VOUCHER_RE = /^SP-\d{4}-\d{3,6}$/;

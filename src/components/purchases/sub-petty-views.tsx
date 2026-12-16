@@ -13,7 +13,7 @@ import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
-import { payDue, pendingTakenOf, subTotals, takenOf } from "@/lib/subcontractors/statement";
+import { payableAfterPending, payDue, pendingTakenOf, subTotals, takenOf } from "@/lib/subcontractors/statement";
 import { projectHref } from "@/lib/finance";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -1360,6 +1360,9 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
   const { run, pending } = useActionRunner();
   const sum0 = subSummary(g, g.work.reduce((a, w) => a + w.amount, 0), g.payments.reduce((a, p) => a + p.amount, 0), takenOf([g]));
   const sum = { ...sum0, due: payDue(sum0.due, overallDue) };
+  // what is left to pay here once his deductions waiting for approval are approved: those on this agreement,
+  // within his whole due less all of them (Munira, round 3: one on another agreement doesn't lower this one alone)
+  const after = payableAfterPending(sum0.due, overallDue, pendingTakenOf([g]), pendingTaken);
   // today when the dialog opens (a page left open overnight never keeps yesterday's limit)
   const [todayNow] = React.useState(today);
   const [date, setDate] = React.useState(todayNow);
@@ -1439,15 +1442,17 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
         </Field>
       </div>
       {/* a deduction waiting for approval: paid in full now, approved after = money he owes us back (Sara, 4هـ-2) — warn, don't block */}
-      {pendingTaken > 0.005 && sum.due > 0.005 && (
+      {pendingTaken > 0.005 && sum.due > 0.005 && Math.abs(after - sum.due) > 0.005 && (
         <div className="grid gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="pay-pending-bc">
           <p className="flex gap-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            {t(decider ? "payPendingBcYou" : "payPendingBc", { amount: fmt.money(pendingTaken), after: fmt.money(Math.max(0, sum.due - pendingTaken)) })}
+            {after < -0.005
+              ? t(decider ? "payPendingBcOwesYou" : "payPendingBcOwes", { amount: fmt.money(pendingTaken), after: fmt.money(-after) })
+              : t(decider ? "payPendingBcYou" : "payPendingBc", { amount: fmt.money(pendingTaken), after: fmt.money(Math.max(0, after)) })}
           </p>
-          {sum.due - pendingTaken > 0.005 && Math.abs(num(amount) - (sum.due - pendingTaken)) > 0.005 && (
-            <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => setAmount((Math.round((sum.due - pendingTaken) * 100) / 100).toFixed(2))} data-testid="pay-pending-bc-use">
-              {t("payPendingBcUse", { after: fmt.money(sum.due - pendingTaken) })}
+          {after > 0.005 && Math.abs(num(amount) - after) > 0.005 && (
+            <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => setAmount(after.toFixed(2))} data-testid="pay-pending-bc-use">
+              {t("payPendingBcUse", { after: fmt.money(after) })}
             </Button>
           )}
         </div>
