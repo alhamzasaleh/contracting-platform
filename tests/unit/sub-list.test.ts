@@ -108,19 +108,22 @@ describe("the subcontractors list", () => {
       ["SC-2026-004", "late"],
       // Abu Fahd's painter: 4,500 − 3,500 paid − 300 repair taken off him (piece 4هـ-2) = 700 owed since September
       ["SC-2026-009", "late"],
+      // he says SP-2026-004 never reached him: a money dispute, right after late money (Sara, 5أ)
+      ["SC-2026-005", null],
       // the advance of Sunday 13 Dec: paid on Thursday 17
       ["SC-2026-007", "due"],
       ["SC-2026-006", "none"],
       ["SC-2026-003", null],
       // paid in full, then a repair deduction: he owes us 180.00 (Sara, 4هـ-2)
       ["SC-2026-010", null],
-      ["SC-2026-005", null],
       ["SC-2026-008", "stopped"],
     ]);
     expect(rows.find((r) => r.number === "SC-2026-010")).toMatchObject({ balance: -180, owesUs: true });
     expect(rows.find((r) => r.number === "SC-2026-005")!.balance).toBe(-1000);
     // «يحتاج إجراء»: late money; Thursday's payment isn't an action on Tuesday (piece 4d)
-    expect(subListFilter(rows, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001", "SC-2026-004", "SC-2026-009"]);
+    expect(subListFilter(rows, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001", "SC-2026-004", "SC-2026-009", "SC-2026-005"]);
+    expect(rows.find((r) => r.number === "SC-2026-005")!.reported).toBe("SP-2026-004");
+    expect(rows.filter((r) => r.reported).map((r) => r.number)).toEqual(["SC-2026-005"]);
     expect(subListFilter(rowsOn(SAMPLE_SUB_LIST, "2026-12-17"), "review", "").map((r) => r.number)).toContain("SC-2026-007");
     expect(subListTotals(rows).owed).toBe(4500 + 2400 + 1200 + 1200 + 700);
     expect(rows.find((r) => r.number === "SC-2026-009")!.balance).toBe(700);

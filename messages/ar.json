@@ -346,7 +346,9 @@
       "quote_sub_terms": "شروط دفعات مقاول العرض",
       "subcontractor_payments_void": "سندات صرف ملغاة",
       "maintenance_forwards": "تحويل صيانة لمقاول",
-      "subcontractor_backcharges": "خصم تكلفة إصلاح من مقاول"
+      "subcontractor_backcharges": "خصم تكلفة إصلاح من مقاول",
+      "subcontractor_payment_acks": "رد المقاول على سند الصرف",
+      "subcontractor_agreement_versions": "نسخة اتفاقية المقاول"
     },
     "fields": {
       "cancel_reason": "سبب الإلغاء",
@@ -462,14 +464,40 @@
       "expected_purchases": "المتوقع من المشتريات",
       "expected_subs": "المتوقع من المقاولين",
       "invoice_set_at": "وقت كتابة فاتورته",
-      "sub_payday": "يوم صرف مقاولي الباطن"
+      "sub_payday": "يوم صرف مقاولي الباطن",
+      "amount": "المبلغ",
+      "status": "الحالة",
+      "subcontractor": "المقاول",
+      "voucher": "السند",
+      "user_agent": "الجهاز",
+      "visit_on": "يوم الزيارة",
+      "photos": "الصور",
+      "agreement": "الاتفاقية",
+      "version": "النسخة",
+      "signed_name": "اسم الموقّع",
+      "remark": "الملاحظة"
     },
     "client_accept": "وافق العميل على العقد",
     "client_accept_quote": "وافق العميل على العرض",
     "client_id_number": "أضاف العميل رقم هويته",
     "client_quote_changes": "طلب العميل تعديل العرض",
     "client_reject_quote": "اعتذر العميل عن العرض",
-    "clientPage": "العميل من صفحته"
+    "clientPage": "العميل من صفحته",
+    "subPage": "المقاول من صفحته",
+    "subcontractor_payment_received": "أكّد المقاول استلام السند",
+    "subcontractor_payment_not_received": "بلّغ المقاول أن السند ما وصله",
+    "subcontractor_maintenance_accepted": "قبل المقاول طلب الصيانة",
+    "subcontractor_maintenance_declined": "اعتذر المقاول عن طلب الصيانة",
+    "subcontractor_maintenance_done": "أنهى المقاول الصيانة",
+    "subcontractor_agreement_signed": "وقّع المقاول الاتفاقية",
+    "subcontractor_agreement_remark": "كتب المقاول ملاحظة على الاتفاقية",
+    "values": {
+      "status_received": "استلمه",
+      "status_reported": "قال إنه ما وصله",
+      "status_sent": "بانتظار توقيعه",
+      "status_signed": "موقّعة",
+      "status_withdrawn": "مسحوبة"
+    }
   },
   "permissions": {
     "groups": {
@@ -1153,7 +1181,7 @@
     "subReceiptAlready": "أكّدت استلام هذا السند من قبل.",
     "subReceiptReported": "بلّغت عن هذا السند من قبل.",
     "subReceiptNote": "الملاحظة من 3 إلى 300 حرف.",
-    "subReceiptNotFound": "السند غير موجود. حدّث الصفحة.",
+    "subReceiptNotFound": "هذا السند أُلغي أو ما عاد موجوداً.",
     "subVisitPast": "يوم الزيارة قبل اليوم.",
     "subForwardGone": "الطلب ما عاد عندك، سحبته الشركة.",
     "forwardPhone": "في النص رقم جوال. احذفه، جوال العميل ما يوصل للمقاول.",
@@ -3483,7 +3511,7 @@
     "vatUnder": "ضريبة {vat}",
     "statementInvoice": "فاتورته {n}",
     "statementAwaiting": "بانتظار فاتورته الضريبية",
-    "statementReceived": "استُلم {date}",
+    "statementReceived": "أكّد استلامه {date}",
     "receiptDone": "أكّد الاستلام {date}",
     "receiptAfterReport": "كان بلّغ إنها ما وصلته {date}",
     "receiptReported": "يقول ما وصلته · {date}",
@@ -3536,7 +3564,11 @@
     "bcStatementVoid": "خصم إصلاح عيب (ملغى)",
     "bcTakenOwn": "خصومات إصلاح العيوب",
     "bcLineOwn": "خصم إصلاح عيب في أعمالك",
-    "bcAbout": "عن: {about}"
+    "bcAbout": "عن: {about}",
+    "flag_reported": "يقول ما وصله {number}",
+    "headReported": "يقول إن السند {number} ما وصله",
+    "waReportedButton": "ردّ على بلاغه",
+    "waReported": "أهلاً {name}، بخصوص السند {voucher} بمبلغ {amount} بتاريخ {date} اللي بلّغت إنه ما وصلك: نراجعه الحين ونرد عليك. {org}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4614,7 +4646,7 @@
     "earnedThenStages": "الدفعات المستحقة حتى تاريخه",
     "voidStamp": "ملغى",
     "voidNotValid": "سند ملغى، لا يُعتدّ به",
-    "receivedOnline": "أكّد المستلم استلام المبلغ من رابط صفحته في {date}",
+    "receivedOnline": "أكّد الاستلام من صفحته · {date}",
     "voidWhen": "أُلغي في {date}",
     "beforeVat": "المبلغ (قبل الضريبة)",
     "vatIn": "ضريبة القيمة المضافة {rate}%",
@@ -4907,9 +4939,9 @@
     "receiptDone": "أكّدت استلامها في {date}",
     "receiptReported": "بلّغت إنها ما وصلتك في {date}",
     "receiptConfirmTitle": "تأكيد الاستلام",
-    "receiptConfirmBody": "{voucher} · {method} {date} · {amount}. تأكيدك نهائي، ما يمكن التراجع عنه.",
+    "receiptConfirmBody": "{voucher} · {method} {date}",
     "receiptReportTitle": "الدفعة ما وصلتك؟",
-    "receiptReportBody": "نبلّغ الشركة إن السند {voucher} ({amount}) ما وصلك. تقدر تأكد استلامه بعدين لما يوصل.",
+    "receiptReportBody": "يوصل بلاغك للشركة إن السند {voucher} ({amount}) ما وصلك. تقدر تأكد استلامه بعدين لما يوصل.",
     "receiptNote": "ملاحظة (اختياري)",
     "receiptNotePh": "مثلاً: المبلغ ناقص 500",
     "receiptReportSend": "إرسال البلاغ",
@@ -4939,7 +4971,8 @@
     "valueVatMixed": "شامل الضريبة على أعمالك بعد تسجيلك",
     "agreedOwn": "قيمة اتفاقيتك",
     "paydayToday": ". الصرف <b>اليوم</b>: <b>{amount}</b>",
-    "paydayAllLate": " (متأخرة من {since})"
+    "paydayAllLate": " (متأخرة من {since})",
+    "receiptFinal": "تأكيدك نهائي، ما يمكن التراجع عنه."
   },
   "addendumDoc": {
     "cr": "س.ت {n}",

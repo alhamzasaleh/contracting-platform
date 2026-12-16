@@ -43,7 +43,8 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       payments: [{ id: "p1", number: "SP-2026-001", paid_on: "2026-11-22", amount: 1800, method: "transfer", reference: "FT-88124", proof: true,
         ack: { status: "received", received_at: "2026-12-17T18:14:00Z", reported_at: null, note: null, user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" } }],
       // the same transfer entered twice by mistake: the owner cancelled the second (counted nowhere)
-      voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23" }],
+      // he had confirmed it before it was cancelled (piece 5أ: «كان أكّد استلامه»)
+      voids: [{ id: "v1", number: "SP-2026-003", paid_on: "2026-11-22", amount: 1800, method: "transfer", reason: "مكرر، نفس حوالة SP-2026-001", cancelled_at: "2026-11-23", received_at: "2026-11-22T18:00:00Z" }],
     },
     { id: "g2", subcontractor_id: "s2", contract_id: "k2", scope: "دهان الواجهات بالرش", basis: "lump", rate: 9000, quantity_m2: null, schedule: "progress", status: "active", auto_progress: true, review: "AD-2026-001",
       // registered in December, after this work: his work before it carries no VAT; the price's basis waits for the owner
@@ -53,7 +54,8 @@ export const SAMPLE_SUBS: SubcontractorsData = {
       vat: { rate: 15, inclusive: true, since: "2026-01-01" },
       // his payment of 2,775 including his VAT: 2,413.04 + 361.96
       work: [{ id: "w4", work_date: "2026-12-11", quantity_m2: null, percent: 50, amount: 2775, net: 2413.04, vat: 361.96, note: "الدفعة 1 · عند الموافقة على العرض", auto: true }],
-      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "F-4471", invoice_vat: 361.96, invoice_review: true, invoice_vat_now: 320.87 }],
+      // entered after the piece was published, no answer yet: «بانتظار تأكيده» (Sara, 5أ)
+      payments: [{ id: "p2", number: "SP-2026-002", paid_on: "2026-12-12", amount: 2775, method: "transfer", reference: "FT-90311", proof: true, vat: 361.96, invoice_number: "F-4471", invoice_vat: 361.96, invoice_review: true, invoice_vat_now: 320.87, created_at: "2026-12-17T09:00:00Z" }],
       dues: STAGE_DUES },
   ],
 };

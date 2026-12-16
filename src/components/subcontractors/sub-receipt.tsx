@@ -103,19 +103,24 @@ export function SubReceipt({ number, token, voucher, amount, method, paidOn, at,
         open={open === "received"}
         onOpenChange={(v) => !v && setOpen(null)}
         title={t("receiptConfirmTitle")}
-        description={t("receiptConfirmBody", { voucher: ltr(voucher), method: ts(`method_${method}` as "method_cash"), date: fmt.date(paidOn), amount: fmt.money(amount) })}
+        description={t("receiptConfirmBody", { voucher: ltr(voucher), method: ts(`method_${method}` as "method_cash"), date: fmt.date(paidOn) })}
         pending={pending}
         submitLabel={t("receiptYes")}
         cancelLabel={t("receiptBack")}
-        noAutoFocus
-        // an older voucher's link: the other answer from the same window
-        footerExtra={!cur && !asked ? (
-          <Button type="button" variant="secondary" size="sm" className="min-h-11" onClick={() => show("reported")} data-testid="sub-receipt-no">
-            {t("receiptNo")}
-          </Button>
-        ) : undefined}
+        focusCancel
         onSubmit={() => send("received")}
       >
+        {/* the amount he confirms, on its own line, then that it is final (Sara, 5أ) */}
+        <p className="grid gap-1">
+          <span className="font-latin text-[22px] font-extrabold whitespace-nowrap tabular-nums" data-testid="sub-receipt-amount">{fmt.money(amount)}</span>
+          <span className="text-[13px] text-muted-foreground">{t("receiptFinal")}</span>
+        </p>
+        {/* an older voucher's link: the other answer from the same window */}
+        {!cur && !asked && (
+          <Button type="button" variant="secondary" className="min-h-11 w-full sm:w-fit" onClick={() => show("reported")} data-testid="sub-receipt-no">
+            {t("receiptNo")}
+          </Button>
+        )}
         {msg && <p role="alert" className="text-[13px] font-semibold text-danger">{msg}</p>}
       </FormDialog>
       <FormDialog

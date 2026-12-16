@@ -61,10 +61,11 @@ describe("his page", () => {
     const no = html.match(/<button[^>]*data-testid="sub-receipt-no"[^>]*>/)![0];
     expect(no).not.toMatch(/text-muted-foreground hover:bg-surface-2/);
   });
-  it("his statement marks the confirmed voucher «استُلم», nothing under the others", () => {
+  it("his statement marks the confirmed voucher «أكّد استلامه» (never «استُلم»: the money's own day is the voucher's — Sara), nothing under the others", () => {
     const html = render(<SubStatementDocument org={{ name: "مؤسسة لاست كوت", legal_name: null, cr_number: null, vat_number: null, city: null, address: null, signatory_name: null, signatory_title: null, logoUrl: null }} data={{ sub: { number: "SC-2026-001", name: "x", phone: null, iban: null, vat_number: null }, statement: SAMPLE_SUB_PAGE_RECEIPTS.statement, agreements: [], today: "2026-12-16" }} />);
     expect(count(html, "statement-received")).toBe(1);
-    expect(html).toContain("استُلم");
+    expect(html).toContain("أكّد استلامه 17 ديسمبر");
+    expect(html).not.toContain("استُلم");
   });
   it("a voucher issued before the piece: a quiet link to confirm, no clay button", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE} logoUrl={null} token="previewtoken0001" />);
@@ -87,6 +88,15 @@ describe("staff", () => {
     const his = render(<SubcontractorsView single data={{ ...SAMPLE_SUB_LIST, subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === "s5") }} />);
     expect(his).toContain('data-testid="pay-receipt-reported"');
     expect(his).toContain("المبلغ ناقص 500");
+    // his report is in the head of his page too, and the voucher's message answers it — never «انصرف لك» (Sara, round 2)
+    expect(his).toMatch(/data-testid="sub-head-reported"[^>]*>[^<]*يقول إن السند[^<]*SP-2026-004/);
+    expect(his).toContain("ردّ على بلاغه");
+    expect(his).not.toContain("أبلغه بالدفعة");
+  });
+  it("the list badges the subcontractor who says a voucher never reached him (Sara, round 2)", async () => {
+    const { SubList } = await import("@/components/subcontractors/sub-list");
+    const html = render(<SubList data={SAMPLE_SUB_LIST} />);
+    expect(html).toMatch(/data-testid="sub-flag-reported"[^>]*>[^<]*يقول ما وصله[^<]*SP-2026-004/);
   });
   it("a voucher he says never reached him stays above the fold however old (Sara)", () => {
     const sub = SAMPLE_SUB_LIST.subs.find((x) => x.id === "s5")!;

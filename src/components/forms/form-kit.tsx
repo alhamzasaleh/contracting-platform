@@ -98,6 +98,7 @@ export function FormDialog({
   danger,
   cancelLabel,
   noAutoFocus,
+  focusCancel,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -117,11 +118,14 @@ export function FormDialog({
   cancelLabel?: string;
   /** a decision, not typing (e.g. a review): no field takes the focus — the phone's keyboard stays down (Sara) */
   noAutoFocus?: boolean;
+  /** a final step: the dismiss button takes the focus, so one Enter never confirms it (Sara, 5أ) */
+  focusCancel?: boolean;
 }) {
   const t = useTranslations("common");
+  const cancelRef = React.useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={t("close")} className={cn("flex max-h-[92dvh] flex-col", wide && "max-w-2xl")} onOpenAutoFocus={noAutoFocus ? (e) => e.preventDefault() : undefined}>
+      <DialogContent closeLabel={t("close")} className={cn("flex max-h-[92dvh] flex-col", wide && "max-w-2xl")} onOpenAutoFocus={focusCancel ? (e) => { e.preventDefault(); cancelRef.current?.focus(); } : noAutoFocus ? (e) => e.preventDefault() : undefined}>
         <form
           className="flex min-h-0 flex-1 flex-col"
           noValidate
@@ -137,7 +141,7 @@ export function FormDialog({
           <DialogBody className="scroll-fade grid min-h-0 flex-1 gap-5 overflow-y-auto">{children}</DialogBody>
           <DialogFooter className="items-center">
             {footerExtra && <div className="me-auto">{footerExtra}</div>}
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button ref={cancelRef} type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               {cancelLabel ?? t("cancel")}
             </Button>
             <Button type="submit" variant={danger ? "danger" : "primary"} loading={pending} disabled={submitDisabled}>

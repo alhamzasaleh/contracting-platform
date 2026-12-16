@@ -346,7 +346,9 @@
       "quote_sub_terms": "Quote subcontractor's payment terms",
       "subcontractor_payments_void": "Cancelled payment vouchers",
       "maintenance_forwards": "Maintenance sent to a subcontractor",
-      "subcontractor_backcharges": "Repair cost deducted from a subcontractor"
+      "subcontractor_backcharges": "Repair cost deducted from a subcontractor",
+      "subcontractor_payment_acks": "Subcontractor's answer on a voucher",
+      "subcontractor_agreement_versions": "Subcontractor agreement version"
     },
     "fields": {
       "cancel_reason": "Cancellation reason",
@@ -462,14 +464,40 @@
       "expected_purchases": "Expected from purchases",
       "expected_subs": "Expected from subcontractors",
       "invoice_set_at": "His invoice written at",
-      "sub_payday": "Subcontractors' payday"
+      "sub_payday": "Subcontractors' payday",
+      "amount": "Amount",
+      "status": "Status",
+      "subcontractor": "Subcontractor",
+      "voucher": "Voucher",
+      "user_agent": "Device",
+      "visit_on": "Visit day",
+      "photos": "Photos",
+      "agreement": "Agreement",
+      "version": "Version",
+      "signed_name": "Signed by",
+      "remark": "Comment"
     },
     "client_accept": "Client accepted the contract",
     "client_accept_quote": "Client accepted the quote",
     "client_id_number": "Client added their ID number",
     "client_quote_changes": "Client asked for quote changes",
     "client_reject_quote": "Client declined the quote",
-    "clientPage": "Client (from their page)"
+    "clientPage": "Client (from their page)",
+    "subPage": "The subcontractor, from his page",
+    "subcontractor_payment_received": "Subcontractor confirmed the voucher",
+    "subcontractor_payment_not_received": "Subcontractor reported the voucher not received",
+    "subcontractor_maintenance_accepted": "Subcontractor accepted the repair",
+    "subcontractor_maintenance_declined": "Subcontractor declined the repair",
+    "subcontractor_maintenance_done": "Subcontractor finished the repair",
+    "subcontractor_agreement_signed": "Subcontractor signed the agreement",
+    "subcontractor_agreement_remark": "Subcontractor commented on the agreement",
+    "values": {
+      "status_received": "Received",
+      "status_reported": "Reported not received",
+      "status_sent": "Awaiting his signature",
+      "status_signed": "Signed",
+      "status_withdrawn": "Withdrawn"
+    }
   },
   "permissions": {
     "groups": {
@@ -1153,7 +1181,7 @@
     "subReceiptAlready": "You already confirmed this voucher.",
     "subReceiptReported": "You already reported this voucher.",
     "subReceiptNote": "The note is 3 to 300 letters.",
-    "subReceiptNotFound": "Voucher not found. Refresh the page.",
+    "subReceiptNotFound": "This voucher was cancelled or no longer exists.",
     "subVisitPast": "The visit day is before today.",
     "subForwardGone": "The request is no longer with you; the company took it back.",
     "forwardPhone": "The text holds a phone number. Remove it; the client's mobile never goes to the subcontractor.",
@@ -3483,7 +3511,7 @@
     "vatUnder": "VAT {vat}",
     "statementInvoice": "His invoice {n}",
     "statementAwaiting": "Awaiting his tax invoice",
-    "statementReceived": "Received {date}",
+    "statementReceived": "Confirmed by him {date}",
     "receiptDone": "Confirmed received {date}",
     "receiptAfterReport": "Had reported it missing {date}",
     "receiptReported": "Says it didn't reach him · {date}",
@@ -3536,7 +3564,11 @@
     "bcStatementVoid": "Defect-repair deduction (cancelled)",
     "bcTakenOwn": "Defect-repair deductions",
     "bcLineOwn": "Defect-repair deduction on your work",
-    "bcAbout": "For: {about}"
+    "bcAbout": "For: {about}",
+    "flag_reported": "Says {number} didn’t reach him",
+    "headReported": "He says voucher {number} didn’t reach him",
+    "waReportedButton": "Answer his report",
+    "waReported": "Hello {name}, about voucher {voucher} of {amount} dated {date} that you reported hasn’t reached you: we are checking it now and will get back to you. {org}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4614,7 +4646,7 @@
     "earnedThenStages": "Payments due to date",
     "voidStamp": "CANCELLED",
     "voidNotValid": "Cancelled voucher, not valid",
-    "receivedOnline": "The receiver confirmed receiving the amount from his page link on {date}",
+    "receivedOnline": "Confirmed received from his page · {date}",
     "voidWhen": "Cancelled on {date}",
     "beforeVat": "Amount (before VAT)",
     "vatIn": "VAT {rate}%",
@@ -4905,11 +4937,11 @@
     "receiptLink": "Confirm receipt",
     "receiptBack": "Back",
     "receiptDone": "You confirmed receiving it on {date}",
-    "receiptReported": "You reported it hadn't reached you on {date}",
+    "receiptReported": "Reported not received · {date}",
     "receiptConfirmTitle": "Confirm receipt",
-    "receiptConfirmBody": "{voucher} · {method} {date} · {amount}. Your confirmation is final and can't be undone.",
+    "receiptConfirmBody": "{voucher} · {method} {date}",
     "receiptReportTitle": "Payment not received?",
-    "receiptReportBody": "We'll tell the company that voucher {voucher} ({amount}) hasn't reached you. You can confirm it later when it arrives.",
+    "receiptReportBody": "Your report that voucher {voucher} ({amount}) hasn’t reached you goes to the company. You can confirm it later when it arrives.",
     "receiptNote": "Note (optional)",
     "receiptNotePh": "e.g. 500 short",
     "receiptReportSend": "Send the report",
@@ -4939,7 +4971,8 @@
     "valueVatMixed": "Including VAT on your work after your registration",
     "agreedOwn": "Your agreement value",
     "paydayToday": ". Payday <b>today</b>: <b>{amount}</b>",
-    "paydayAllLate": " (overdue since {since})"
+    "paydayAllLate": " (overdue since {since})",
+    "receiptFinal": "Your confirmation is final and can’t be undone."
   },
   "addendumDoc": {
     "cr": "CR {n}",

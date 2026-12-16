@@ -134,6 +134,12 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
           {/* the line adds up to the balance (Sara, 4هـ-2): what was taken off him for repairs */}
           {x.taken > 0.005 && <span data-testid="sub-head-taken">{t("subsTakenShort", { v: fmt.money(x.taken) })}</span>}
         </p>
+        {/* a voucher he says never reached him: a money dispute, seen before anything else is paid (Sara, 5أ) */}
+        {row?.reported && (
+          <p className="text-[13px] font-bold text-sand" data-testid="sub-head-reported">
+            {t("headReported", { number: ltr(row.reported) })}
+          </p>
+        )}
         {/* a deduction waiting for approval moves nothing yet, but must be seen before paying him (Sara, 4هـ-2) */}
         {pendingTakenOf(own) > 0.005 && (
           <p className="text-[13px] font-bold text-sand" data-testid="sub-head-pending-bc">
@@ -747,7 +753,15 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 {e.type === "work" && data.canManage && actions && g.schedule !== "stages" && (
                                   <DeleteWork entry={e} g={g} del={actions.deleteWork} />
                                 )}
-                                {e.type === "pay" && (
+                                {/* he said it never reached him: answer his report, never «انصرف لك» again (Sara, 5أ) */}
+                                {e.type === "pay" && e.ack?.status === "reported" && (
+                                  <WhatsAppButton
+                                    phone={s.phone}
+                                    label={t("waReportedButton")}
+                                    text={t("waReported", { name: s.name, amount: fmt.money(e.amount), voucher: ltr(e.number), date: fmt.date(e.paid_on), org: orgName })}
+                                  />
+                                )}
+                                {e.type === "pay" && e.ack?.status !== "reported" && (
                                   <WhatsAppButton
                                     phone={s.phone}
                                     label={t("waPaidButton")}

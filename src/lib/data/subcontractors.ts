@@ -178,7 +178,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     }),
     // his answers on his vouchers from his page (piece 5أ; read like his vouchers, never the IP)
     // a failed read throws: never «بانتظار تأكيده» on a voucher he confirmed (Munira)
-    supabase.from("subcontractor_payment_acks").select("payment_id, status, received_at, reported_at, note, user_agent").eq("organization_id", orgId).then(({ data, error }) => {
+    supabase.from("subcontractor_payment_acks").select("payment_id, status, received_at, reported_at, note, user_agent").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(5000).then(({ data, error }) => {
       if (error) throw error;
       return new Map((data ?? []).map(({ payment_id, ...a }) => [payment_id, a as ReceiptAck]));
     }),
@@ -366,9 +366,13 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const p = live ?? gone;
   if (!p) notFound();
   const cancelled = !live && gone ? { on: new Date(gone.cancelled_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }), reason: gone.reason } : null;
-  const [{ data: g }, { data: ack }] = await Promise.all([
+  const [{ data: g }, ack] = await Promise.all([
     supabase.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope, schedule").eq("id", p.agreement_id).maybeSingle(),
-    supabase.from("subcontractor_payment_acks").select("received_at").eq("payment_id", p.id).maybeSingle(),
+    // a failed read never prints the voucher as if he hadn't confirmed it (Munira, 5أ)
+    supabase.from("subcontractor_payment_acks").select("received_at").eq("payment_id", p.id).maybeSingle().then(({ data, error }) => {
+      if (error) throw error;
+      return data;
+    }),
   ]);
   const [{ data: s }, { data: c }] = await Promise.all([
     g ? supabase.from("subcontractors").select("number, name, iban, vat_number").eq("id", g.subcontractor_id).maybeSingle() : Promise.resolve({ data: null }),

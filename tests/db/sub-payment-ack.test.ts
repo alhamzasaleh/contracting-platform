@@ -179,6 +179,12 @@ describe("who reads the answers", () => {
     expect(await audit(field)).toEqual([]);
     const sAudit = await audit(scoped);
     expect(sAudit).not.toContain(p.id);
+    // …and does see his own project's (Munira: a member who sees nothing would also pass the line above)
+    expect(sAudit).toContain(p2.id);
+  });
+  it("an empty answer is refused, never taken as a report (Munira)", async () => {
+    const p = await pay(agreement, 15);
+    expect(await err(as("service_role", (q) => q("select public.subcontractor_portal_payment_ack($1,$2,$3,null,null,null,null)", [subNumber, tok, p.number])))).toContain("invalid action");
   });
   it("the functions are the server's only", async () => {
     expect(await err(as({ userId: owner }, (q) => q("select public.subcontractor_portal_payment_ack($1,$2,'SP-2026-001','received',null,null,null)", [subNumber, tok])))).toContain("permission denied");

@@ -90,7 +90,7 @@ begin
   if l.id is null then
     return null;
   end if;
-  if p_action not in ('received', 'reported') then
+  if p_action is null or p_action not in ('received', 'reported') then
     raise exception 'invalid action' using errcode = '22023';
   end if;
   -- his own live voucher only (a cancelled one, another's, or none: the same answer, nothing said about it)

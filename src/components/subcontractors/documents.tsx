@@ -119,14 +119,15 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
       <div className="grid gap-6 print:gap-3 print:break-inside-avoid">
       {!v.cancelled && v.earned_then != null && v.paid_before != null && <VoucherAccount earned={v.earned_then} before={v.paid_before} taken={v.taken_then ?? 0} amount={v.amount} stages={data.agreement.schedule === "stages"} withVat={withVat && v.earned_vat !== false} />}
       <footer className="grid gap-6 border-t border-sand pt-5 print:pt-3 print:break-inside-avoid grid-cols-2">
-        <div className="grid content-start gap-1">
+        {/* both signature lines at one height, whatever stands above them (Sara, 5أ) */}
+        <div className="flex flex-col gap-1">
           <p className="font-bold">{t("payer")}</p>
           <p className="text-[13px]">{org.legal_name ?? org.name}</p>
           {org.signatory_name && <p className="text-[13px] text-doc-muted">{[org.signatory_name, org.signatory_title].filter(Boolean).join(" · ")}</p>}
           {/* the payer signs too (Sara, round 4) */}
-          {!v.cancelled && <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted print:mt-4">{t("signatureStamp")}</p>}
+          {!v.cancelled && <div className="mt-auto pt-6 print:pt-4"><p className="border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted" data-testid="voucher-sign-payer">{t("signatureStamp")}</p></div>}
         </div>
-        <div className="grid content-start gap-1">
+        <div className="flex flex-col gap-1">
           <p className="font-bold">{t("receiver")}</p>
           <p className="text-[13px]">{data.sub.name}</p>
           {v.cancelled ? (
@@ -135,7 +136,7 @@ export function SubVoucherDocument({ org, data }: { org: DocOrg; data: SubVouche
             <>
               {/* he confirmed it from his page (piece 5أ): his own testimony, in his box above his signature line (Sara) */}
               {v.received_at && <p className="mt-2 text-[12px] text-doc-muted" data-testid="voucher-received">{t("receivedOnline", { date: keepTime(fmt.dateTime(v.received_at)) })}</p>}
-              <p className="mt-6 border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted print:mt-4">{t("signature")}</p>
+              <div className="mt-auto pt-6 print:pt-4"><p className="border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted" data-testid="voucher-sign-receiver">{t("signature")}</p></div>
             </>
           )}
         </div>

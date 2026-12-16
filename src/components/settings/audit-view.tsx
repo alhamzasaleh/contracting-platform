@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useFormatter } from "@/components/formatter-provider";
+import { deviceLabel } from "@/lib/device-label";
 import { Avatar } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -30,18 +31,35 @@ function show(v: unknown): string {
   return String(v);
 }
 
+type Translator = { (key: string): string; has(key: string): boolean };
+
+/** How a stored audit row reads: its action, table, actor, fields and values in words (never the raw code). */
+export function auditText(t: Translator) {
+  return {
+    tableLabel: (table: string) => (t.has(`audit.tables.${table}`) ? t(`audit.tables.${table}`) : table),
+    actionLabel: (a: string) => (t.has(`audit.${a}`) ? t(`audit.${a}`) : a),
+    // the client's own answers on his page have no staff actor, and the subcontractor's (his vouchers,
+    // repairs, agreement) are his, from his page
+    actorless: (a: string) =>
+      a.startsWith("client_") ? t("audit.clientPage") : a.startsWith("subcontractor_") ? t("audit.subPage") : t("settings.system"),
+    // column names that have a label (e.g. the success partner's reward); others stay as stored
+    fieldLabel: (f: string) => (t.has(`audit.fields.${f}`) ? t(`audit.fields.${f}`) : f),
+    // a stored code read as words (his answer «received»), the browser as a device
+    valueText: (f: string, v: unknown) => {
+      if (f === "user_agent" && typeof v === "string" && v) return deviceLabel(v) || show(v);
+      if (typeof v === "string" && t.has(`audit.values.${f}_${v}`)) return t(`audit.values.${f}_${v}`);
+      return show(v);
+    },
+  };
+}
+
 /** `limited`: the reader isn't the owner — the log shows only what his own permissions show */
 export function AuditView({ items, limited = false }: { items: AuditItem[]; limited?: boolean }) {
   const t = useTranslations();
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState<number | null>(null);
 
-  const tableLabel = (table: string) => (t.has(`audit.tables.${table}`) ? t(`audit.tables.${table}`) : table);
-  const actionLabel = (a: string) => (t.has(`audit.${a}`) ? t(`audit.${a}`) : a);
-  // column names that have a label (e.g. the success partner's reward); others stay as stored
-  // the client's own answers on his page have no staff actor
-  const actorless = (a: string) => (a.startsWith("client_") ? t("audit.clientPage") : t("settings.system"));
-  const fieldLabel = (f: string) => (t.has(`audit.fields.${f}`) ? t(`audit.fields.${f}`) : f);
+  const { tableLabel, actionLabel, actorless, fieldLabel, valueText } = auditText(t);
 
   return (
     <Card>
@@ -103,11 +121,11 @@ export function AuditView({ items, limited = false }: { items: AuditItem[]; limi
                               <dd className="min-w-0 break-words">
                                 {e.action === "update" && (
                                   <>
-                                    <span className="text-danger line-through decoration-danger/40">{show(c.before)}</span>
+                                    <span className="text-danger line-through decoration-danger/40">{valueText(c.field, c.before)}</span>
                                     <span className="mx-1.5 text-subtle-foreground">←</span>
                                   </>
                                 )}
-                                <span className={e.action === "delete" ? "text-danger" : "text-success"}>{show(e.action === "delete" ? c.before : c.after)}</span>
+                                <span className={e.action === "delete" ? "text-danger" : "text-success"}>{valueText(c.field, e.action === "delete" ? c.before : c.after)}</span>
                               </dd>
                             </div>
                           ))}

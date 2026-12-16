@@ -18,18 +18,20 @@ test("the short list: late money first, then Thursday's payday, each opens his p
   await expect(rows.nth(0).getByTestId("sub-flag")).toContainText("متأخر من الخميس 12 نوفمبر (33 يوماً)");
   await expect(rows.nth(1)).toContainText("مؤسسة الإتقان للجبس");
   await expect(rows.nth(1)).toContainText(/2,400\.00/);
-  // the advance of Sunday 13 Dec: paid on Thursday 17
-  await expect(rows.nth(4)).toContainText("شركة الأمان للأنظمة");
-  await expect(rows.nth(4).getByTestId("sub-flag")).toContainText("يُصرف الخميس 17 ديسمبر");
+  // after the late money, the one who says a voucher never reached him (Sara, 5أ); then the advance of
+  // Sunday 13 Dec, paid on Thursday 17
+  await expect(rows.nth(4).getByTestId("sub-flag-reported")).toContainText("SP-2026-004");
+  await expect(rows.nth(5)).toContainText("شركة الأمان للأنظمة");
+  await expect(rows.nth(5).getByTestId("sub-flag")).toContainText("يُصرف الخميس 17 ديسمبر");
   await expect(page.getByText(/دفعات مقدمة/).first()).toBeVisible();
   await expect(page.getByTestId("sub-nothing").first()).toContainText("ما له رصيد");
   // more than six: a search box
   await page.getByTestId("sub-search").fill("الدقة");
   await expect(rows).toHaveCount(1);
   await page.getByTestId("sub-search").fill("");
-  // «يحتاج إجراء»: the late ones (one of them also to review, one stopped) — Thursday's isn't an action on Tuesday
+  // «يحتاج إجراء»: the late ones (one of them also to review, one stopped) and the report — Thursday's isn't an action on Tuesday
   await page.getByTestId("sub-view-review").click();
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
   await page.getByTestId("sub-view-all").click();
   await rows.nth(1).click();
   await expect(page).toHaveURL(/\/dev\/preview\/projects\/subcontractors\/SC-2026-001$/);
