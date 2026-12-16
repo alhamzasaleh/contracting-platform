@@ -76,11 +76,22 @@ describe("no contact phone on his page (piece 4a)", () => {
 });
 
 describe("his page link on his card (piece 4b)", () => {
-  const withLink = (expires_at: string) => {
+  const withLink = (expires_at: string | null, extend = false) => {
     const sub = SAMPLE_SUB_LIST.subs.find((s) => s.number === "SC-2026-005")!;
-    const data = { ...SAMPLE_SUB_LIST, canManage: true, allProjects: true, links: [{ subcontractor_id: sub.id, created_at: "2026-12-01T07:00:00Z", expires_at }], subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
-    return render(<SubcontractorsView single data={data} />);
+    const data = { ...SAMPLE_SUB_LIST, canManage: true, allProjects: true, links: expires_at ? [{ subcontractor_id: sub.id, created_at: "2026-12-01T07:00:00Z", expires_at }] : [], subs: [sub], agreements: SAMPLE_SUB_LIST.agreements.filter((g) => g.subcontractor_id === sub.id) };
+    const noop = async () => ({ ok: true as const });
+    return render(<SubcontractorsView single data={data} actions={extend ? ({ extendLink: async () => ({ ok: true as const, data: { until: "2027-03-16", changed: true } }), issueLink: noop } as never) : undefined} />);
   };
+  // piece 4ح: «مدّد الرابط 90 يوم» keeps the same link — live or expired, never when there is none
+  it("offers to extend a live or an expired link (outline), says when it is already at its longest", () => {
+    const end90 = new Date(Date.parse(`${new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00+03:00`) + 91 * 86_400_000).toISOString();
+    expect(withLink(new Date(Date.now() + 20 * 86_400_000).toISOString(), true)).toContain("مدّد الرابط 90 يوم");
+    expect(withLink("2026-12-01T21:00:00Z", true)).toContain("مدّد الرابط 90 يوم");
+    const max = withLink(end90, true);
+    expect(max).toContain("ممدّد لأقصى مدة");
+    expect(max).toMatch(/data-testid="sub-link-extend"[^>]*disabled|disabled[^>]*data-testid="sub-link-extend"/);
+    expect(withLink(null, true)).not.toContain("مدّد الرابط");
+  });
   it("an expired link is said with its day and asks for a new one; no reminder of a dead link", () => {
     const html = withLink("2026-12-01T21:00:00Z");
     expect(html).toContain("انتهى رابطه في");
@@ -90,10 +101,10 @@ describe("his page link on his card (piece 4b)", () => {
     const html = withLink(new Date(Date.now() + 60 * 86_400_000).toISOString());
     expect(html).toContain("ويتمدّد مع كل عمل أو دفعة تُسجَّل له");
   });
-  it("ending within two weeks while he works: the days left, asks for a new link, no reminder", () => {
+  it("ending within two weeks while he works: the days left, asks to extend the same link (piece 4ح), no reminder", () => {
     const html = withLink(new Date(Date.now() + 5 * 86_400_000).toISOString());
     expect(html).toContain("ينتهي رابطه خلال");
-    expect(html).toContain("أرسل له رابطاً جديداً");
+    expect(html).toContain("مدّده ويبقى نفس الرابط");
     expect(html).not.toContain("تذكير بالواتساب");
   });
   it("its last day: «ينتهي رابطه اليوم», never «خلال 0»", () => {

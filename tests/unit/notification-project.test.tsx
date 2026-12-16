@@ -61,4 +61,11 @@ describe("the project's name on notifications", () => {
     expect(whatsappText("sub_backcharge", { number: "MR-2026-014", contract: "C-2026-002", name: "مؤسسة الإتقان", amount: 480, project: "مجلس الملقا" })).toContain("على C-2026-002 · مجلس الملقا");
     expect(whatsappText("sub_backcharge", { number: "MR-2026-014", contract: "C-2026-002", name: "x", amount: 480, project: "مجلس الملقا" })).not.toContain("MR-2026-014 ·");
   });
+  it("a subcontractor's link about to end names him and the day (piece 4ح)", () => {
+    const text = whatsappText("sub_link_expiring", { name: "أبو فهد", number: "SC-2026-009", day: "2026-12-23" });
+    expect(text).toContain("أبو فهد");
+    expect(text).toContain("الأربعاء");
+    expect(text).toContain("23 ديسمبر");
+    expect(text).toContain("مدّده");
+  });
 });

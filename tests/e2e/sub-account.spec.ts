@@ -47,3 +47,13 @@ test("project page: its subcontractors, linked to their card", async ({ page }) 
   const box = page.getByTestId("project-subs");
   await expect(box.getByRole("link", { name: /مؤسسة الإتقان للجبس/ })).toHaveAttribute("href", "/dev/preview/projects/subcontractors/SC-2026-001");
 });
+
+test("an expired link is extended 90 days and stays the same link (piece 4ح)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-001?link=expired");
+  const link = page.getByTestId("sub-link").first();
+  await expect(page.getByText(/انتهى رابطه في/).first()).toBeVisible();
+  await link.getByTestId("sub-link-extend").click();
+  await expect(link.getByTestId("sub-link-extended")).toBeVisible();
+  // extended to the most it can: the button says so and can't be pressed again
+  await expect(link.getByTestId("sub-link-extend")).toBeDisabled();
+});

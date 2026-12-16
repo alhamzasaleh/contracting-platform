@@ -916,7 +916,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring";
 export type WaThreadRow = {
   id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
   last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
@@ -1277,7 +1277,7 @@ export type Database = {
         Args: { p_org: string };
         Returns: { id: string; maintenance_id: string; subcontractor_id: string; subcontractor_number: string; subcontractor_name: string; body: string; photos: string[]; status: string; visit_on: string | null; decline_reason: string | null; answered_at: string | null; done_photos: string[]; done_at: string | null; withdraw_reason: string | null; withdrawn_at: string | null; created_at: string }[];
       };
-      maintenance_forward_choices: { Args: { p_org: string }; Returns: { contract_id: string; subcontractor_id: string; number: string; name: string; reachable: boolean; link_live: boolean; scope: string | null }[] };
+      maintenance_forward_choices: { Args: { p_org: string }; Returns: { contract_id: string; subcontractor_id: string; number: string; name: string; reachable: boolean; link_live: boolean; scope: string | null; link_extendable: boolean }[] };
       subcontractor_portal_maintenance: { Args: { p_number: string; p_token: string }; Returns: Json };
       subcontractor_portal_forward_target: { Args: { p_number: string; p_token: string; p_forward: string }; Returns: Json };
       subcontractor_portal_answer_maintenance: { Args: { p_number: string; p_token: string; p_forward: string; p_action: string; p_visit: string | null; p_reason: string | null; p_photos: string[] }; Returns: boolean };
@@ -1312,7 +1312,6 @@ export type Database = {
       issue_subcontractor_link: { Args: { p_sub: string; p_token_hash: string }; Returns: string };
       revoke_subcontractor_links: { Args: { p_sub: string }; Returns: number };
       extend_subcontractor_link: { Args: { p_sub: string }; Returns: { id: string; expires_at: string; changed: boolean } };
-      subcontractor_portal_link_until: { Args: { p_number: string; p_token: string }; Returns: string | null };
       client_message_sub_link: { Args: { p_message: string }; Returns: { found: boolean; until: string | null }[] };
       run_sub_link_reminders: { Args: Record<string, never>; Returns: number };
       subcontractor_portal_view: { Args: { p_number: string; p_token: string }; Returns: Json };

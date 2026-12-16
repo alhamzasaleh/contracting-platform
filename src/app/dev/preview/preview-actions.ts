@@ -53,6 +53,14 @@ export async function previewSubLink(_input?: unknown): Promise<ActionResult<{ u
   return { ok: true, data: { url: "https://example.test/s/SC-2026-001/preview" } };
 }
 
+/** Design preview only: «مدّد الرابط 90 يوم» (piece 4ح) — the same link to the end of the 90th day from today. */
+export async function previewExtendSubLink(_input?: unknown): Promise<ActionResult<{ until: string; changed: boolean; autoSent?: boolean }>> {
+  void _input;
+  const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+  const until = new Date(Date.parse(`${today}T00:00:00Z`) + 90 * 86_400_000).toISOString().slice(0, 10);
+  return { ok: true, data: { until, changed: true, autoSent: false } };
+}
+
 /** Design preview only: «أرسل الطلب» on the public site answers with a sample request number. */
 export async function previewSiteRequest(_input?: unknown): Promise<ActionResult<{ number: string }>> {
   void _input;

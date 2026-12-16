@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/shell/app-shell";
 import { ProjectsTabs } from "@/components/projects/project-views";
 import { MaintenanceView } from "@/components/projects/maintenance-view";
 import type { MaintenancePageData } from "@/lib/data/maintenance";
-import { previewNoop } from "../../preview-actions";
+import { previewExtendSubLink, previewNoop } from "../../preview-actions";
 
 const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
 const ph = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="${c}"/></svg>`)}`;
@@ -24,6 +24,7 @@ const DATA: MaintenancePageData = {
   canManage: true,
   canSeeCost: true,
   subLinks: true,
+  canExtendLinks: true,
   members: [{ id: "u1", name: "صالح العتيبي" }, { id: "u2", name: "محمد القحطاني · مشرف" }],
   names: { u1: "صالح العتيبي", u2: "محمد القحطاني · مشرف" },
   backcharge: { record: true, decide: true, owner: true },
@@ -32,16 +33,16 @@ const DATA: MaintenancePageData = {
   // interior paint by «ورشة اللمسة للدهانات»; each request goes to whoever did that work. C-2026-001 «أم خالد» has none.
   requests: [
     { id: "m1", number: "MR-2026-016", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "ظهر شق بسيط في سقف المجلس جهة الشباك.", photos: [ph("#d9cbb5"), ph("#b5653e")], photo_paths: ["o/c/client/1.jpg", "o/c/client/2.jpg"], source: "client", status: "open", assigned_to: null, covered: true, cost: 0, reply: null, internal_note: null, created_at: ago(0.2), resolved_at: null, client_confirmed_at: null, subs: [GYPSUM, PAINT],
-      warrantyActive: true, forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }], forwards: [] },
+      warrantyActive: true, forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false, link_extendable: true }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }], forwards: [] },
     { id: "m2", number: "MR-2026-015", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "تقشر في دهان جدار المجلس فوق الشباك.", photos: [], source: "client", status: "in_progress", assigned_to: "u2", covered: true, cost: 0, reply: "حوّلناه لمقاول الدهان", internal_note: null, created_at: ago(2), resolved_at: null, client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
-      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
+      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false, link_extendable: true }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
       forwards: [fwd("f1", "تقشر في دهان جدار المجلس فوق الشباك.", "sent", { created_at: ago(1.8) })] },
     { id: "m3", number: "MR-2026-013", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "بقع في دهان جدار المجلس جهة الباب.", photos: [], source: "client", status: "in_progress", assigned_to: "u2", covered: true, cost: 0, reply: null, internal_note: null, created_at: ago(4), resolved_at: null, client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
-      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
+      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false, link_extendable: true }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
       forwards: [fwd("f2", "بقع في دهان جدار المجلس جهة الباب.", "accepted", { created_at: ago(3.8), answered_at: ago(3.5), visit_on: inDays(2) })] },
     // Abdulaziz's example: he declined on the 13th, our team fixed it for 480.00, the accountant recorded the deduction
     { id: "m6", number: "MR-2026-014", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "تشقق في دهان جدار المجلس الشمالي، حوالي 2 متر.", photos: [ph("#8a7f72")], photo_paths: ["o/c/client/3.jpg"], source: "client", status: "resolved", assigned_to: "u2", covered: true, cost: 480, reply: "تم الإصلاح بفريقنا", internal_note: "يومين عامل × 180 + مواد 120", created_at: ago(5), resolved_at: ago(1), client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
-      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
+      forwardTo: [{ id: "s8", name: GYPSUM.name, number: GYPSUM.number, scope: GYPSUM.scope, reachable: false, link_live: false, link_extendable: true }, { id: "s9", name: PAINT.name, number: PAINT.number, scope: PAINT.scope, reachable: true, link_live: true }],
       forwards: [fwd("f3", "تشقق في دهان جدار المجلس الشمالي، حوالي 2 متر.", "declined", { created_at: ago(4.5), answered_at: ago(3), decline_reason: "مسافر هالأسبوع" })],
       backcharges: [{ id: "b1", sub_id: "s9", sub_name: PAINT.name, amount: 480, note: "يومين عامل × 180 + مواد 120", status: "pending", auto: false, created_at: ago(1), decided_at: null, cancelled_at: null, cancel_reason: null }] },
     // repaired by our team after he declined, nothing taken off him yet: the accountant's «خصم تكلفة الإصلاح» (Sara, 4هـ-2)
@@ -75,7 +76,7 @@ export default async function PreviewMaintenance({ searchParams }: { searchParam
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
       <ProjectsTabs base="/dev/preview" subs />
-      <MaintenanceView data={DATA} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop, recordBackcharge: previewNoop, decideBackcharge: previewNoop, cancelBackcharge: previewNoop }} />
+      <MaintenanceView data={DATA} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop, extendLink: previewExtendSubLink, recordBackcharge: previewNoop, decideBackcharge: previewNoop, cancelBackcharge: previewNoop }} />
     </div>
   );
 }

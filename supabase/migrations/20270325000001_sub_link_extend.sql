@@ -126,20 +126,6 @@ $$;
 revoke all on function public.client_message_sub_link(uuid) from public, anon, authenticated;
 grant execute on function public.client_message_sub_link(uuid) to service_role;
 
--- the page itself says until when its link opens
-create or replace function public.subcontractor_portal_link_until(p_number text, p_token text)
-returns date
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select ((l.expires_at - interval '1 millisecond') at time zone 'Asia/Riyadh')::date
-  from private.subcontractor_link(p_number, p_token) l
-  where l.id is not null
-$$;
-revoke all on function public.subcontractor_portal_link_until(text, text) from public, anon, authenticated;
-grant execute on function public.subcontractor_portal_link_until(text, text) to service_role;
 
 alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check check (kind in (

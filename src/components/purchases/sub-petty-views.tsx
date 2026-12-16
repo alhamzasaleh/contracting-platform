@@ -7,8 +7,8 @@ import { displayPhone, telHref } from "@/lib/phone-display";
 import { waPhone } from "@/lib/whatsapp-link";
 import { SubPhoneNotes, useSubPhone, type FindSubPhone } from "@/components/subcontractors/sub-phone-field";
 import { subListRows } from "@/lib/subcontractors/list";
-import { subLinkState } from "@/lib/subcontractors/link";
-import { AlertTriangle, Banknote, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
+import { subLinkAtMax, subLinkExpiry, subLinkState } from "@/lib/subcontractors/link";
+import { AlertTriangle, Banknote, CalendarClock, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
@@ -285,8 +285,12 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
   // 90 days, extended by every movement on his account (piece 4b); an expired one is said, never live
   // the moment the card opened (read once: a render never reads the clock)
   const [now] = React.useState(() => Date.now());
-  const state = subLinkState(link, new Date(now), working);
+  const [extended, setExtended] = React.useState<string | null>(null);
+  const shown = extended ? { expires_at: subLinkExpiry(extended) } : link;
+  const state = subLinkState(shown, new Date(now), working);
   const live = state.kind === "active" || state.kind === "soon";
+  // already at its longest: the end of the 90th day from today
+  const atMax = subLinkAtMax(state.until, new Date(now));
   // a new link runs to the end of the 90th day from today
   const newUntil = new Date(now + 3 * 3600_000 + 90 * 86_400_000).toISOString().slice(0, 10);
   const text = url ? t("waLink", { name: s.name, org: orgName, url, date: fmt.date(newUntil) }) : t("waReminder", { name: s.name, org: orgName, date: fmt.date(state.until ?? newUntil) });
@@ -331,7 +335,34 @@ function SubLink({ s, link, orgName, actions, working, owed = false }: { s: Subc
           </div>
         </div>
       )}
+      {extended && (
+        <div className="grid gap-2 rounded-2xl bg-surface-sunken p-3" data-testid="sub-link-extended">
+          <p className="text-[12px] font-semibold">{t("extendedTo", { date: fmt.date(extended) })}</p>
+          <WhatsAppButton phone={s.phone} text={t("waExtended", { name: s.name, org: orgName, date: fmt.date(extended) })} label={t("sendWhatsapp")} />
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
+        {/* piece 4ح: the SAME link, live or expired, to 90 days from today — never longer; not the card's main step (outline) */}
+        {state.kind !== "none" && actions?.extendLink && !url && (
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={pending}
+            disabled={atMax}
+            data-testid="sub-link-extend"
+            onClick={() =>
+              run(() => actions.extendLink!({ id: s.id }), {
+                silent: true,
+                onSuccess: (r) => {
+                  if (r.ok && r.data) setExtended(r.data.until);
+                  autoToast(r);
+                },
+              })
+            }
+          >
+            <CalendarClock /> {atMax ? t("extendMax", { date: fmt.date(state.until!) }) : t("extendLink")}
+          </Button>
+        )}
         <Button
           size="sm"
           loading={pending}
@@ -371,6 +402,8 @@ export type SubActions = {
   setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>;
   /** his own page (purchases.manage): a new link (shown once) / revoke */
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
+  /** piece 4ح: the same link 90 days from today (purchases.manage + costs.view) */
+  extendLink?: (i: { id: string }) => Promise<ActionResult<{ until: string; changed: boolean; autoSent?: boolean }>>;
 };
 
 export function SubcontractorsView({ data, actions, base = "", orgName = "", single = false }: {
@@ -384,6 +417,13 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
   const tp = useTranslations("pricing");
   const quarterName = useVatQuarterName();
   const { fmt } = useFormatter();
+  // piece 4ح: his page named in a text only while his link opens (the last day it does)
+  const [nowMs] = React.useState(() => Date.now());
+  const liveUntil = (subId: string) => {
+    const l = (data.links ?? []).find((x) => x.subcontractor_id === subId);
+    const st = subLinkState(l ?? null, new Date(nowMs), false);
+    return st.kind === "active" || st.kind === "soon" ? st.until : null;
+  };
   const dueWhen = useSubDueWhen();
   const [subDialog, setSubDialog] = React.useState<Partial<SubcontractorsData["subs"][number]> | null>(null);
   // «أضفه / عدّله» under his head opens the dialog on his phone (Sara)
@@ -692,7 +732,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   <WhatsAppButton
                                     phone={s.phone}
                                     label={t("waPaidButton")}
-                                    text={t("waPaid", { name: s.name, amount: fmt.money(e.amount), voucher: ltr(e.number), project: p ? p.client : "", org: orgName })}
+                                    text={liveUntil(s.id) ? t("waPaid", { name: s.name, amount: fmt.money(e.amount), voucher: ltr(e.number), project: p ? p.client : "", org: orgName, date: fmt.date(liveUntil(s.id)!) }) : t("waPaidNoLink", { name: s.name, amount: fmt.money(e.amount), voucher: ltr(e.number), project: p ? p.client : "", org: orgName })}
                                   />
                                 )}
                               </span>

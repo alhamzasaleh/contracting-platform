@@ -289,10 +289,21 @@ describe("review fixes", () => {
     // nothing written, nothing queued
     expect((await asAdmin((q) => q("select 1 from public.maintenance_forwards where maintenance_id = $1", [p.request.id]))).rows).toHaveLength(0);
     // the choices say so, with his scope of work on the project under his name
-    const c = await as({ userId: owner }, async (q) => (await q<{ subcontractor_id: string; link_live: boolean; scope: string }>("select subcontractor_id, link_live, scope from public.maintenance_forward_choices($1) where contract_id = $2", [org, p.contract.id])).rows);
-    expect(c.find((x) => x.subcontractor_id === p.itqan.id)).toMatchObject({ link_live: false, scope: "دهان" });
+    const c = await as({ userId: owner }, async (q) => (await q<{ subcontractor_id: string; link_live: boolean; scope: string; link_extendable: boolean }>("select subcontractor_id, link_live, scope, link_extendable from public.maintenance_forward_choices($1) where contract_id = $2", [org, p.contract.id])).rows);
+    expect(c.find((x) => x.subcontractor_id === p.itqan.id)).toMatchObject({ link_live: false, scope: "دهان", link_extendable: false });
     // his link issued again → it goes
     await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [p.itqan.id, hash(token())]));
+        await forward(owner, p, p.itqan.id);
+  });
+
+  it("an expired link (never revoked) is offered to extend in the dialog; extended, the request goes (piece 4ح)", async () => {
+    const p = await project();
+    await asAdmin((q) => q("update public.subcontractor_portal_links set expires_at = now() - interval '2 days' where subcontractor_id = $1 and revoked_at is null", [p.itqan.id]));
+    const pick = async () => (await as({ userId: owner }, async (q) => (await q<{ subcontractor_id: string; link_live: boolean; link_extendable: boolean }>("select subcontractor_id, link_live, link_extendable from public.maintenance_forward_choices($1) where contract_id = $2", [org, p.contract.id])).rows)).find((x) => x.subcontractor_id === p.itqan.id);
+    expect(await pick()).toMatchObject({ link_live: false, link_extendable: true });
+    await expectDenied(forward(owner, p, p.itqan.id), /no live link/);
+    await as({ userId: owner }, (q) => q("select public.extend_subcontractor_link($1)", [p.itqan.id]));
+    expect(await pick()).toMatchObject({ link_live: true, link_extendable: true });
     await forward(owner, p, p.itqan.id);
   });
 });

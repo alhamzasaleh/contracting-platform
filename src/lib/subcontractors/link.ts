@@ -12,6 +12,15 @@ export type SubLinkState = { kind: "none" | "active" | "soon" | "expired"; until
 
 const DAY = 86_400_000;
 
+/** piece 4ح: «مدّد الرابط 90 يوم» runs to the end of the 90th day from today — the database's `private.sub_link_end` */
+export const SUB_LINK_DAYS = 90;
+/** the last day a link extended today opens (Riyadh) */
+export const subLinkMaxUntil = (now: Date) => riyadhDay(new Date(Date.parse(`${riyadhDay(now.toISOString())}T00:00:00Z`) + SUB_LINK_DAYS * DAY).toISOString());
+/** already at its longest: extending would change nothing (the button says so) */
+export const subLinkAtMax = (until: string | null, now: Date) => !!until && until >= subLinkMaxUntil(now);
+/** `expires_at` of a link whose last day is `until` (Riyadh midnight after it) */
+export const subLinkExpiry = (until: string) => new Date(Date.parse(`${until}T00:00:00+03:00`) + DAY).toISOString();
+
 /** `hasActive` = he works on a project now (a running agreement) */
 export function subLinkState(link: { expires_at: string } | null, now: Date, hasActive: boolean): SubLinkState {
   if (!link) return { kind: "none", until: null, days: 0 };

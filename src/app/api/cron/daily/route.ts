@@ -44,6 +44,9 @@ export async function GET(req: Request) {
   // warranty requests forwarded to a subcontractor with no answer after two working days (piece 4هـ-1): one reminder to staff
   const { error: fwdError } = await admin.rpc("run_maintenance_forward_reminders");
   if (fwdError) console.error("[cron] maintenance forward reminders failed", { code: fwdError.code });
+  // a subcontractor's page link ending in 7 days while he still has something to follow there (piece 4ح): staff only
+  const { error: linkError } = await admin.rpc("run_sub_link_reminders");
+  if (linkError) console.error("[cron] subcontractor link reminders failed", { code: linkError.code });
   // clients' short map links still to read run alongside (≤ 25 s), never ahead of the Qoyod queue
   const pins = readPendingPins({ orgId: null, limit: 50, budgetMs: 25_000 });
   await Promise.allSettled([flushWhatsApp(200), flushPush(200), ensureBackgroundHook(), fetchPendingMedia(50), ensureWaWebhook(), ensureWaTemplates()]);

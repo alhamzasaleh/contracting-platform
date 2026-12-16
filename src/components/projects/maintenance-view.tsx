@@ -227,7 +227,7 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
         </div>
       )}
       {/* sent to the subcontractor who did the works (piece 4هـ-1) */}
-      <MaintenanceForwards r={r} canManage={data.canManage} actions={actions} subLinks={data.subLinks} base={base} update={actions?.update} />
+      <MaintenanceForwards r={r} canManage={data.canManage} actions={actions} subLinks={data.subLinks} canExtend={data.canExtendLinks} base={base} update={actions?.update} />
       {/* his share of the repair's cost when he declined it (piece 4هـ-2) */}
       <MaintenanceBackcharges r={r} rights={data.backcharge} actions={actions} subLinks={data.subLinks} base={base} />
       {r.reply && !edit && <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm">↳ {r.reply}</p>}

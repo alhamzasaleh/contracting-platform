@@ -175,6 +175,9 @@ export function useNotificationText() {
       }
       case "sub_backcharge":
         return t("sub_backcharge", { number: doc(s("number")), contract: p.contract ? withProject(s("contract")) : "", name: s("name"), amount: fmt.money(Number(p.amount ?? 0)) });
+      case "sub_link_expiring":
+        // a day that can't be read never breaks the bell: the line without it
+        return t("sub_link_expiring", { name: s("name"), date: /^\d{4}-\d{2}-\d{2}$/.test(s("day")) ? fmt.payDay(s("day")) : "" });
       case "subcontractor_payday":
         return Number(p.late) > 0.005
           ? t("sub_payday_late", { n: Number(p.count ?? 0), amount: fmt.money(Number(p.amount ?? 0)), late: fmt.money(Number(p.late)) })

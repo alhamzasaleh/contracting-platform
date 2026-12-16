@@ -144,7 +144,9 @@ describe("piece 4ح: extending his link", () => {
     expect((await extend()).changed).toBe(true);
     expect(await atEnd(id)).toBe(true);
     expect((await as("service_role", (q) => q<{ v: unknown }>("select public.subcontractor_portal_view($1,$2) v", [subNumber, t]))).rows[0].v).not.toBeNull();
-    expect((await as("service_role", (q) => q<{ d: string | null }>("select public.subcontractor_portal_link_until($1,$2)::text d", [subNumber, t]))).rows[0].d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // his page says until when it opens: the extended end (rule 11)
+    const v = (await as("service_role", (q) => q<{ e: string }>("select (public.subcontractor_portal_view($1,$2)->>'expires_at')::timestamptz = (select expires_at from public.subcontractor_portal_links where id = $3) e", [subNumber, t, id]))).rows[0].e;
+    expect(v).toBe(true);
   });
   it("a revoked link never comes back; with two links only the newer one is extended", async () => {
     const a = await issue();

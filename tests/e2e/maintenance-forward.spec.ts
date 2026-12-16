@@ -12,11 +12,17 @@ test("staff send a warranty request to the subcontractor and see his answers", a
   await expect(dialog.getByLabel("ورشة اللمسة للدهانات")).not.toBeChecked();
   await expect(dialog.getByTestId("fwd-no-link-badge")).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "تحويل", exact: true })).toBeDisabled();
+  await expect(dialog.getByTestId("fwd-no-link-badge")).toHaveText("رابطه منتهي");
   await dialog.getByLabel("مقاول الجبس القديم").check();
-  await expect(dialog.getByTestId("fwd-no-link")).toBeVisible();
+  // his link expired (never revoked): extended here, the same link opens again (piece 4ح)
+  await expect(dialog.getByTestId("fwd-link-expired")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "تحويل", exact: true })).toBeDisabled();
+  await dialog.getByTestId("fwd-extend").click();
+  await expect(dialog.getByTestId("fwd-extended")).toContainText("رابطه صالح حتى");
+  await expect(dialog.getByTestId("fwd-link-expired")).toHaveCount(0);
+  await expect(dialog.getByTestId("fwd-no-link-badge")).toHaveCount(0);
   await dialog.getByLabel("ورشة اللمسة للدهانات").check();
-  await expect(dialog.getByTestId("fwd-no-link")).toHaveCount(0);
+  await expect(dialog.getByTestId("fwd-extended")).toHaveCount(0);
   // the client's words are there to edit, his photos ticked
   await expect(dialog.locator("textarea[name=body]")).toHaveValue(/شق بسيط/);
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);

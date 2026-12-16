@@ -21,7 +21,7 @@ export type MaintenanceItem = {
   /** forwarded to a subcontractor (piece 4هـ-1): every forward, oldest first */
   forwards?: MaintenanceForward[];
   /** whom it can go to (projects.manage): the subcontractors on its project */
-  forwardTo?: { id: string; name: string; reachable: boolean; link_live: boolean; /** his scope of work on the project (Sara) */ scope?: string | null; number?: string }[];
+  forwardTo?: { id: string; name: string; reachable: boolean; link_live: boolean; /** never revoked: «مدّد الرابط» opens it again (4ح) */ link_extendable?: boolean; /** his scope of work on the project (Sara) */ scope?: string | null; number?: string }[];
   /** the project's warranty still runs today (Riyadh) */
   warrantyActive?: boolean;
   /** repair costs taken off a subcontractor who declined it (piece 4هـ-2): finance.view, or purchases.view + costs.view */
@@ -43,6 +43,8 @@ export type MaintenancePageData = {
   warranties: WarrantyItem[];
   /** his name opens his page (the subcontractors pages' guard: purchases.view + costs.view) */
   subLinks?: boolean;
+  /** may extend a subcontractor's expired link from the forward dialog (4ح) */
+  canExtendLinks?: boolean;
   /** who can be assigned: active members only */
   members: { id: string; name: string }[];
   /** names of every member (a suspended assignee / closer keeps his name) */
@@ -156,7 +158,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
         covered: r.covered, cost: repairCost.has(r.id) ? Number(repairCost.get(r.id)) : null, reply: r.reply, internal_note: r.internal_note, created_at: r.created_at, resolved_at: r.resolved_at, client_confirmed_at: r.client_confirmed_at,
         closed_at: r.closed_at, closed_by: r.closed_by, subs: subsOf.get(r.contract_id) ?? [],
         forwards: forwardsOf.get(r.id) ?? [],
-        forwardTo: choices.filter((x) => x.contract_id === r.contract_id).map((x) => ({ id: x.subcontractor_id, name: x.name, reachable: x.reachable, link_live: x.link_live, scope: x.scope, number: x.number })),
+        forwardTo: choices.filter((x) => x.contract_id === r.contract_id).map((x) => ({ id: x.subcontractor_id, name: x.name, reachable: x.reachable, link_live: x.link_live, link_extendable: x.link_extendable, scope: x.scope, number: x.number })),
         warrantyActive: c ? activeWarranty.has(c.number) : false,
         backcharges: backchargesOf.get(r.id) ?? [],
       };
@@ -175,6 +177,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
       owner: session.role === "owner",
     },
     subLinks: can(session, "purchases.view") && can(session, "costs.view"),
+    canExtendLinks: can(session, "purchases.manage") && can(session, "costs.view"),
     orgName: session.organization.name,
   };
 }

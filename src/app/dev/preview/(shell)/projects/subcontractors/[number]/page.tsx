@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { ChevronRight } from "lucide-react";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
 import { PageHeader } from "@/components/shell/app-shell";
-import { previewFindSubPhone, previewNoop, previewSubLink } from "../../../../preview-actions";
+import { previewFindSubPhone, previewNoop, previewExtendSubLink, previewSubLink } from "../../../../preview-actions";
 import { subsWithPhones, withLinkState, withPayState } from "../../../../sample-subs";
 
 /** A subcontractor's page with the sample data (any SC- number of the sample; any other number shows the first — the layout check opens it with a sample number). */
@@ -27,7 +27,7 @@ export default async function P({ params, searchParams }: { params: Promise<{ nu
         data={{ ...SAMPLE_SUBS, subs: [sub], agreements: SAMPLE_SUBS.agreements.filter((g) => g.subcontractor_id === sub.id), links: (SAMPLE_SUBS.links ?? []).filter((l) => l.subcontractor_id === sub.id) }}
         base="/dev/preview"
         orgName="مؤسسة لاست كوت"
-        actions={{ saveSub: previewNoop as never, findPhone: previewFindSubPhone, saveAgreement: previewNoop, answerVat: previewNoop, setAgreementStatus: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, addPaymentProof: previewNoop, cancelPayment: previewNoop, setInvoice: previewNoop, issueLink: previewSubLink, revokeLinks: previewNoop }}
+        actions={{ saveSub: previewNoop as never, findPhone: previewFindSubPhone, saveAgreement: previewNoop, answerVat: previewNoop, setAgreementStatus: previewNoop, addWork: previewNoop, deleteWork: previewNoop, addPayment: previewNoop, addPaymentProof: previewNoop, cancelPayment: previewNoop, setInvoice: previewNoop, issueLink: previewSubLink, extendLink: previewExtendSubLink, revokeLinks: previewNoop }}
       />
     </div>
   );

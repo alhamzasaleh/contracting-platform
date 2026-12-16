@@ -333,7 +333,7 @@ grant execute on function public.maintenance_forward_list(uuid) to authenticated
 -- staff: whom a request of each contract can go to (names only), whether WhatsApp reaches him and
 -- whether his page link is live (else «أرسل له رابطاً جديداً»)
 create or replace function public.maintenance_forward_choices(p_org uuid)
-returns table (contract_id uuid, subcontractor_id uuid, number text, name text, reachable boolean, link_live boolean, scope text)
+returns table (contract_id uuid, subcontractor_id uuid, number text, name text, reachable boolean, link_live boolean, scope text, link_extendable boolean)
 language sql
 stable
 security definer
@@ -343,7 +343,9 @@ as $$
   select g.contract_id, s.id, s.number, s.name,
          (s.phone ~ '^[1-9][0-9]{7,14}$' and s.phone not like '9660%'),
          exists (select 1 from public.subcontractor_portal_links l where l.subcontractor_id = s.id and l.revoked_at is null and l.expires_at > now()),
-         string_agg(distinct g.scope, ' · ')
+         string_agg(distinct g.scope, ' · '),
+         -- a link never revoked (live or expired): «مدّد الرابط» opens the same one again (4ح)
+         exists (select 1 from public.subcontractor_portal_links l where l.subcontractor_id = s.id and l.revoked_at is null)
   from public.subcontractor_agreements g
   join public.subcontractors s on s.id = g.subcontractor_id
   where g.organization_id = p_org and private.has_permission(p_org, 'projects.manage')
