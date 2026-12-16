@@ -4219,6 +4219,7 @@
     "fwdNoLinkBadge": "بدون رابط",
     "fwdLinkExpiredBadge": "رابطه منتهي",
     "fwdLinkExpired": "رابطه منتهي، مدّده ويرجع نفس الرابط اللي عنده يفتح.",
+    "fwdLinkExpiredAsk": "رابطه منتهي، اطلب من المالك أو المحاسب يمدّده من صفحة المقاول.",
     "fwdExtend": "مدّد الرابط 90 يوم",
     "fwdExtended": "رابطه صالح حتى {date}",
     "withSub": "عند المقاول"

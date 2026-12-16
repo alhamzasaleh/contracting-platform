@@ -113,9 +113,19 @@ describe("his page link: 90 days", () => {
  */
 describe("piece 4ح: extending his link", () => {
   let viewer: string;
+  let field: string;
+  let scoped: string;
   beforeAll(async () => {
     viewer = await createUser("966500007103");
-    await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, viewer]));
+    field = await createUser("966500007104");
+    scoped = await createUser("966500007105");
+    await as({ userId: owner }, async (q) => {
+      await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'viewer')", [org, viewer]);
+      // the field supervisor: purchases.manage without costs.view
+      await q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'field')", [org, field]);
+      // finance limited to chosen projects, none of his
+      await q("insert into public.memberships (organization_id, user_id, role, project_scope) values ($1,$2,'finance','assigned')", [org, scoped]);
+    });
   });
   const extend = (user = owner) => as({ userId: user }, async (q) => (await q<{ r: { id: string; expires_at: string; changed: boolean } }>("select public.extend_subcontractor_link($1) as r", [sub])).rows[0].r);
   const auditRows = async (id: string) => Number((await asAdmin((q) => q<{ n: string }>("select count(*) n from public.audit_log where table_name = 'subcontractor_portal_links' and record_id = $1 and action = 'update'", [id]))).rows[0].n);
@@ -166,6 +176,15 @@ describe("piece 4ح: extending his link", () => {
     await expect(extend()).rejects.toThrow(/subcontractor inactive/);
     await as({ userId: owner }, (q) => q("update public.subcontractors set is_active = true where id = $1", [sub]));
   });
+  it("refused to the field supervisor (no costs.view) and to a member who doesn't see every project he works on (Munira)", async () => {
+    await issue();
+    await expect(extend(field)).rejects.toThrow(/not allowed/);
+    await expect(extend(scoped)).rejects.toThrow(/not allowed/);
+    // the same member once he sees that project: allowed
+    await as({ userId: owner }, (q) => q("insert into public.project_members (organization_id, contract_id, user_id) values ($1,$2,$3)", [org, contract, scoped]));
+    expect((await extend(scoped)).id).toBeTruthy();
+    await asAdmin((q) => q("delete from public.project_members where user_id = $1", [scoped]));
+  });
   it("messages read until when his page opens when sent; none live → none", async () => {
     const { id } = await issue();
     await setExpiry(id, "now() + interval '30 days'");
@@ -189,11 +208,27 @@ describe("piece 4ح: extending his link", () => {
     const owners = (await asAdmin((q) => q<{ u: string; link: string; params: { name: string } }>("select user_id u, link, params from public.notifications where kind = 'sub_link_expiring' and dedupe_key like $1", [`sub_link_expiring:${id}:%`]))).rows;
     expect(owners.map((o) => o.u)).toContain(owner);
     expect(owners.map((o) => o.u)).not.toContain(viewer); // no purchases.manage / costs.view
+    expect(owners.map((o) => o.u)).not.toContain(field); // no costs.view
+    expect(owners.map((o) => o.u)).not.toContain(scoped); // doesn't see his project
     expect(owners[0].link).toBe(`/projects/subcontractors/${subNumber}`);
     expect(owners[0].params.name).toBe("مقاول الجبس");
     const n = await count();
     await as("service_role", (q) => q("select public.run_sub_link_reminders()"));
     expect(await count()).toBe(n);
+    // extended: nothing again, neither for the old day nor the new one (90 days away)
+    await extend();
+    await as("service_role", (q) => q("select public.run_sub_link_reminders()"));
+    expect(await count()).toBe(n);
+  });
+  it("also told when his agreement is closed but money is left between us (acceptance case 14)", async () => {
+    const s3 = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'ورشة الرصيد','966500009494') returning id", [org])).rows[0]);
+    const g = await as({ userId: owner }, async (q) => (await q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress) values ($1,$2,$3,'دهان','per_m2',10,100,'weekly',false) returning id", [org, s3.id, contract])).rows[0].id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2) values ($1,$2,current_date - 1,20)", [org, g]));
+    await as({ userId: owner }, (q) => q("update public.subcontractor_agreements set status = 'closed' where id = $1", [g]));
+    const l = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.issue_subcontractor_link($1,$2) as id", [s3.id, hash(token())])).rows[0].id);
+    await setExpiry(l, "(((now() at time zone 'Asia/Riyadh')::date + 5)::timestamp at time zone 'Asia/Riyadh')");
+    await as("service_role", (q) => q("select public.run_sub_link_reminders()"));
+    expect(Number((await asAdmin((q) => q<{ n: string }>("select count(*) n from public.notifications where kind = 'sub_link_expiring' and dedupe_key like $1 and user_id = $2", [`sub_link_expiring:${l}:%`, owner]))).rows[0].n)).toBe(1);
   });
   it("nothing when he has nothing to follow there (no active agreement, nothing owed either way, no request open)", async () => {
     const s2 = (await as({ userId: owner }, async (q) => (await q<{ id: string; number: string }>("insert into public.subcontractors (organization_id, name, phone) values ($1,'ورشة هادئة','966500009393') returning id, number", [org])).rows[0]));

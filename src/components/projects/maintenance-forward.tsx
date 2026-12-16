@@ -25,10 +25,8 @@ export type ForwardActions = {
  * A warranty request sent to the subcontractor who did the works (piece 4هـ-1):
  * what happened to it, and «تحويل للمقاول» while it can go to him.
  */
-export function MaintenanceForwards({ r, canManage, actions, subLinks, base = "", update, canExtend = false }: {
+export function MaintenanceForwards({ r, canManage, actions, subLinks, base = "", update }: {
   r: MaintenanceItem; canManage: boolean; actions?: ForwardActions; /** his name opens his page (purchases.view + costs.view) */ subLinks?: boolean; base?: string;
-  /** may extend his link (purchases.manage + costs.view; the database checks his projects too) */
-  canExtend?: boolean;
   /** «اعتمد الإصلاح وأبلغ العميل» once he finished: the card's own update, status → resolved */
   update?: (i: unknown) => Promise<ActionResult>;
 }) {
@@ -47,7 +45,7 @@ export function MaintenanceForwards({ r, canManage, actions, subLinks, base = ""
           <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => setOpen(true)} data-testid="mr-forward">
             <Forward /> {t("fwdButton")}
           </Button>
-          {open && <ForwardDialog r={r} onClose={() => setOpen(false)} forward={actions?.forward} extendLink={canExtend ? actions?.extendLink : undefined} subHref={subLinks ? (n: string) => `${base}/projects/subcontractors/${n}` : null} />}
+          {open && <ForwardDialog r={r} onClose={() => setOpen(false)} forward={actions?.forward} extendLink={actions?.extendLink} subHref={subLinks ? (n: string) => `${base}/projects/subcontractors/${n}` : null} />}
         </>
       )}
     </div>
@@ -172,8 +170,9 @@ function ForwardDialog({ r, onClose, forward, extendLink, subHref }: { r: Mainte
       {/* his link expired: the same link opens again with one tap (4ح); revoked or none: a new one from his page */}
       {picked && !picked.link_live && picked.link_extendable && (
         <div className="grid gap-2" role="alert" data-testid="fwd-link-expired">
-          <p className="text-[13px] text-danger">{t("fwdLinkExpired")}</p>
-          {extendLink ? (
+          {/* who can't extend it is told who can, never asked to do what he can't (Munira) */}
+          <p className="text-[13px] text-danger">{t(extendLink && picked.can_extend ? "fwdLinkExpired" : "fwdLinkExpiredAsk")}</p>
+          {extendLink && picked.can_extend ? (
             <Button type="button" size="sm" variant="secondary" className="justify-self-start" disabled={extender.pending}
               onClick={() => extender.run(() => extendLink({ id: picked.id }), { silent: true, onSuccess: (res) => setExtended((x) => ({ ...x, [picked.id]: (res.ok && res.data?.until) || "" })) })}
               data-testid="fwd-extend">

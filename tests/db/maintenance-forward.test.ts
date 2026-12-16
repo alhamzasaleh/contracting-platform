@@ -306,4 +306,13 @@ describe("review fixes", () => {
     expect(await pick()).toMatchObject({ link_live: true, link_extendable: true });
     await forward(owner, p, p.itqan.id);
   });
+
+  it("the dialog offers «مدّد» only to who may extend it — the function's own rule (Munira, 4ح)", async () => {
+    const p = await project();
+    const canExtend = async (user: string) => (await as({ userId: user }, async (q) => (await q<{ subcontractor_id: string; can_extend: boolean }>("select subcontractor_id, can_extend from public.maintenance_forward_choices($1) where contract_id = $2", [org, p.contract.id])).rows)).find((x) => x.subcontractor_id === p.itqan.id)?.can_extend;
+    expect(await canExtend(owner)).toBe(true);
+    // the field supervisor forwards requests but has no costs.view: told to ask, no button
+    expect(await canExtend(field)).toBe(false);
+    await expectDenied(as({ userId: field }, (q) => q("select public.extend_subcontractor_link($1)", [p.itqan.id])), /not allowed/);
+  });
 });

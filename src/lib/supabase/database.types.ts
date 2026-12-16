@@ -1277,7 +1277,7 @@ export type Database = {
         Args: { p_org: string };
         Returns: { id: string; maintenance_id: string; subcontractor_id: string; subcontractor_number: string; subcontractor_name: string; body: string; photos: string[]; status: string; visit_on: string | null; decline_reason: string | null; answered_at: string | null; done_photos: string[]; done_at: string | null; withdraw_reason: string | null; withdrawn_at: string | null; created_at: string }[];
       };
-      maintenance_forward_choices: { Args: { p_org: string }; Returns: { contract_id: string; subcontractor_id: string; number: string; name: string; reachable: boolean; link_live: boolean; scope: string | null; link_extendable: boolean }[] };
+      maintenance_forward_choices: { Args: { p_org: string }; Returns: { contract_id: string; subcontractor_id: string; number: string; name: string; reachable: boolean; link_live: boolean; scope: string | null; link_extendable: boolean; can_extend: boolean }[] };
       subcontractor_portal_maintenance: { Args: { p_number: string; p_token: string }; Returns: Json };
       subcontractor_portal_forward_target: { Args: { p_number: string; p_token: string; p_forward: string }; Returns: Json };
       subcontractor_portal_answer_maintenance: { Args: { p_number: string; p_token: string; p_forward: string; p_action: string; p_visit: string | null; p_reason: string | null; p_photos: string[] }; Returns: boolean };

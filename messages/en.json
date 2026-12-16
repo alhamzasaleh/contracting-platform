@@ -4219,6 +4219,7 @@
     "fwdNoLinkBadge": "No link",
     "fwdLinkExpiredBadge": "Link expired",
     "fwdLinkExpired": "His link has expired. Extend it and the same link he has opens again.",
+    "fwdLinkExpiredAsk": "His link has expired. Ask the owner or the accountant to extend it from his page.",
     "fwdExtend": "Extend the link 90 days",
     "fwdExtended": "His link is valid until {date}",
     "withSub": "With the subcontractor"
