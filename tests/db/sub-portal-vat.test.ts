@@ -97,6 +97,9 @@ describe("his page carries his VAT (2d)", () => {
     ]);
     const [p1, p2] = a.payments;
     expect([Number(p1.vat), p1.invoice_number, p1.estimated]).toEqual([391.3, "INV-7781", false]);
+    // his invoice's VAT on a fully taxable voucher: all of it is taxable — never 2,999.97 worked back from
+    // the rounded VAT (Munira, 2d: «الخاضع للضريبة 2,999.97» contradicted his invoice)
+    expect([Number(p1.taxable), Number(p2.taxable)]).toEqual([3000, 3900]);
     expect([Number(p2.vat), p2.invoice_number, p2.estimated]).toEqual([508.7, null, true]);
     expect(v.buyer).toMatchObject({ legal_name: "مؤسسة لاست كوت", vat_number: "311111111111113", cr_number: "7012345678", address: "حي النرجس، الرياض" });
   });
@@ -111,5 +114,25 @@ describe("his page carries his VAT (2d)", () => {
     const v = await as("service_role", async (q) => (await q<{ v: View }>("select public.subcontractor_portal_view($1,$2) as v", [s2.number, t2])).rows[0].v);
     expect(v.subcontractor.vat_number).toBeNull();
     expect([Number(v.agreements[0].payments[0].vat), v.agreements[0].payments[0].estimated]).toEqual([0, false]);
+  });
+
+  it("typing his invoice with the VAT we estimated never moves the taxable part (Munira, 2d)", async () => {
+    // registered after part of the work: 200 m² before, then a voucher partly taxable
+    const s3 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractors (organization_id, name, vat_number, vat_since) values ($1,'ورشة الدقة','300765432100003',current_date - 3) returning id", [org])).rows[0].id);
+    const g3 = await as({ userId: owner }, async (q) =>
+      (await q<{ id: string }>(
+        "insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',10,300,'weekly',false,false) returning id",
+        [org, s3, contract],
+      )).rows[0].id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,current_date - 4,123.481,0)", [org, g3]));
+    const id = await as({ userId: fin }, async (q) =>
+      (await q<{ id: string }>("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,current_date - 1,2654.81,'cash') returning id", [org, g3])).rows[0].id);
+    const read = () => as({ userId: fin }, async (q) => (await q<{ taxable: string; vat: string }>("select taxable, vat from public.subcontractor_payments where id = $1", [id])).rows[0]);
+    const before = await read();
+    await as({ userId: fin }, (q) => q("select public.set_sub_invoice_number($1,'INV-55',$2,null)", [id, Number(before.vat)]));
+    const after = await read();
+    // the advance beyond 1,234.80 of untaxed work: 1,420.01 — before and after his invoice
+    expect([Number(before.taxable), Number(after.taxable), Number(after.vat)]).toEqual([1420.01, 1420.01, Number(before.vat)]);
   });
 });
