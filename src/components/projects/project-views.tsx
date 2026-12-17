@@ -1,6 +1,6 @@
 "use client";
 import { telHref } from "@/lib/phone-display";
-import { kindKey } from "@/lib/items";
+import { SUPPLY_STAGE, kindKey } from "@/lib/items";
 import { SupplyItems } from "@/components/items/supply-items";
 import { ProfitLine } from "@/components/purchases/purchase-views";
 import { RewardLine } from "@/components/marketers/reward-line";
@@ -423,7 +423,7 @@ export function ProjectView({
       <div className="grid gap-5 min-[1150px]:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
         {/* stages */}
         <section className="grid content-start gap-3">
-          <p className="text-[15px] font-bold">{t("stages")}</p>
+          <p className="text-[15px] font-bold">{t(data.contract.supply ? "supplyStages" : "stages")}</p>
           <StageSyncCard contractId={data.contract.id} sync={data.stageSync ?? null} canManage={data.canManage} resync={actions?.resyncStages} />
           {data.stages.map((s) => (
             <React.Fragment key={s.id}>
@@ -1050,7 +1050,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 font-bold">
             {s.status === "confirmed" ? <CheckCircle2 className="size-5 text-success" /> : <span className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-[12px]">{s.seq}</span>}
-            <bdi>{s.name}</bdi>
+            {/* the supply stage is the system's own name: said in the page's language */}
+            <bdi>{supply && s.name === SUPPLY_STAGE ? t("supplyStages") : s.name}</bdi>
             {s.is_final && !supply && <Badge tone="info">{t("finalStage")}</Badge>}
           </p>
           {/* taken as received (no signer) is never «أكّدها العميل» (Sara, round 2); supply has its own words */}
@@ -1073,7 +1074,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
         <div className="px-5 pb-5">
           {/* outline: the clay button of the screen is the file's own next step */}
           <Button variant="secondary" onClick={onToggle} data-testid="open-stage-form">
-            {t("addUpdate")}
+            {t(supply ? "supplyTitle" : "addUpdate")}
           </Button>
         </div>
       )}

@@ -1,7 +1,7 @@
 "use client";
 import { addendumBeforeVat } from "@/lib/quotes/before-vat";
 import { useItemsServiceName } from "@/components/items/items-document";
-import { isItemsView, viewSupply, type ItemsClientView } from "@/lib/items";
+import { SUPPLY_STAGE, isItemsView, viewSupply, type ItemsClientView } from "@/lib/items";
 import { PortalReadOnly, usePortalReadOnly } from "@/components/portal/read-only";
 import { opensProjectList, projectsListHref } from "@/lib/client-page-shared";
 import { Rights } from "@/components/rights";
@@ -479,7 +479,7 @@ function WorkProgress({ supply = false, items, warranty = true, stages, notes = 
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-2 font-bold">
                 {s.status === "confirmed" ? <CheckCircle2 className="size-5 text-success" /> : <span className="flex size-6 items-center justify-center rounded-full bg-surface text-[12px]">{s.seq}</span>}
-                {s.name}
+                {supply && s.name === SUPPLY_STAGE ? t("supplyStageName") : s.name}
               </p>
               {!supply && <span className="font-latin text-[13px] font-bold tabular-nums">{s.status === "confirmed" ? 100 : s.progress}%</span>}
             </div>

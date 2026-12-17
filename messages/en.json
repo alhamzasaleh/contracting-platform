@@ -2861,7 +2861,8 @@
     "supplyRemarksHeld": "Your remarks on the delivery (the deadline is on hold until resolved)",
     "remarkResolved": "Resolved",
     "remarkWaiting": "Awaiting our reply",
-    "remarkReply": "Our reply: {reply}"
+    "remarkReply": "Our reply: {reply}",
+    "supplyStageName": "Delivery & receipt"
   },
   "schedule": {
     "view": "View",
@@ -3173,6 +3174,7 @@
     "gpsUnavailable": "This device can't share its location — the visit was saved without it.",
     "gpsDenied": "Location wasn't allowed — the visit was saved without it. Allow location in the browser settings next time.",
     "stages": "Stages",
+    "supplyStages": "Delivery & receipt",
     "clientNotes": "Client notes",
     "noNotes": "No notes from the client.",
     "visits": "Site visits",
@@ -3198,6 +3200,7 @@
     "st_awaiting_clientSupply": "Awaiting client receipt",
     "st_confirmedSupply": "Received by client",
     "st_deemedSupply": "Deemed received",
+    "supplyStRemarked": "The client has a remark; the deadline is on hold",
     "confirmedBy": "Confirmed by {name} — {date}",
     "addUpdate": "Stage update",
     "progress": "Progress",
@@ -5785,6 +5788,7 @@
     "stageNow": "Current stage: {name}",
     "tab_now": "Now",
     "tab_execution": "Execution",
+    "tab_executionSupply": "Delivery & receipt",
     "tab_payments": "Payments",
     "tab_contract": "Contract",
     "tab_costs": "Costs",

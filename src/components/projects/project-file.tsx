@@ -22,7 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useFormatter } from "@/components/formatter-provider";
 import { mapLink } from "@/lib/geo";
 import { waHref } from "@/lib/whatsapp-link";
-import { stageFlow, workingStage, overallProgress } from "@/lib/execution";
+import { stageFlow, stageRemarked, workingStage, overallProgress } from "@/lib/execution";
 import { hasWarranty, moneySummary } from "@/lib/contracts";
 import { deliveryLate, fileNeeds, fileTabs, headerDates, lateRows, openTab, showsQuantities, type FileState, type FileTab, type NeedItem } from "@/lib/project-file";
 import { waProjectName } from "@/lib/project-label";
@@ -307,7 +307,13 @@ export function ProjectFile({
           </div>
         </div>
 
-        {status === "accepted" && p && !handedOver && (
+        {status === "accepted" && p && !handedOver && supplyOnly && stages[0] && (
+          // «توريد فقط»: where the delivery stands, never a % (Sara, round 2)
+          <p className="text-[14px] font-bold" data-testid="file-supply-status">
+            {stages[0].status === "awaiting_client" && stageRemarked(stages[0], p.notes) ? tpr("supplyStRemarked") : tpr(`st_${stages[0].status}Supply` as "st_pendingSupply")}
+          </p>
+        )}
+        {status === "accepted" && p && !handedOver && !supplyOnly && (
           // handed over: «سُلّم في» says it — no 100 % bar repeating it (Sara, Dec 2026)
           <div className="grid gap-1.5">
             <div className="flex justify-between text-[14px]">
@@ -390,7 +396,7 @@ export function ProjectFile({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {t(`tab_${k}`)}
+                {t(k === "execution" && supplyOnly ? "tab_executionSupply" : `tab_${k}`)}
                 {count > 0 && <span className="rounded-full bg-basalt px-1.5 text-[12px] font-bold text-gypsum">{fmt.number(count)}</span>}
               </button>
             );
@@ -454,7 +460,7 @@ export function ProjectFile({
               </ul>
             )}
           </section>
-          {p && stages.length > 0 && (
+          {p && stages.length > 0 && !supplyOnly && (
             <section className="grid gap-3 rounded-3xl border border-border bg-surface p-5 text-[13px]" data-testid="file-flow-card">
               <p className="text-[15px] font-bold">{t("flow_title")}</p>
               {p && stages.length > 0 && !flow.now && handedAt && (
@@ -477,13 +483,14 @@ export function ProjectFile({
           <aside className="grid content-start gap-3 self-start rounded-3xl border border-border bg-surface p-5 text-[13px]">
             <p className="text-[15px] font-bold">{t("summary")}</p>
             {d && d.canSeeMoney && <MoneySummary d={d} plain />}
-            {p && (
+            {/* «توريد فقط»: one delivery, no site visits — neither count means anything (Sara, round 2) */}
+            {p && !supplyOnly && (
               <p className="flex justify-between gap-2">
                 <span className="text-muted-foreground">{t("stagesDone")}</span>
                 <span className="font-latin font-bold tabular-nums"><bdi dir="ltr">{fmt.number(stages.filter((s) => s.status === "confirmed").length)} / {fmt.number(stages.length)}</bdi></span>
               </p>
             )}
-            {p && (
+            {p && !supplyOnly && (
               <p className="flex justify-between gap-2">
                 <span className="text-muted-foreground">{t("lastVisit")}</span>
                 <span className="font-bold">{p.visits[0] ? fmt.dateTime(p.visits[0].checked_in_at) : "—"}</span>

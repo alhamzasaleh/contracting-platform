@@ -2861,7 +2861,8 @@
     "supplyRemarksHeld": "ملاحظاتك على التوريد (المهلة متوقفة لين نحلها)",
     "remarkResolved": "تمت المعالجة",
     "remarkWaiting": "تنتظر ردنا",
-    "remarkReply": "ردّنا: {reply}"
+    "remarkReply": "ردّنا: {reply}",
+    "supplyStageName": "التسليم والاستلام"
   },
   "schedule": {
     "view": "العرض",
@@ -3173,6 +3174,7 @@
     "gpsUnavailable": "الجهاز ما يدعم تحديد الموقع، سُجّلت الزيارة بدون موقع.",
     "gpsDenied": "ما سمحت بتحديد الموقع، سُجّلت الزيارة بدون موقع. فعّل الموقع من إعدادات المتصفح للمرة الجاية.",
     "stages": "المراحل",
+    "supplyStages": "التوريد والاستلام",
     "clientNotes": "ملاحظات العميل",
     "noNotes": "ما فيه ملاحظات من العميل.",
     "visits": "زيارات الموقع",
@@ -3198,6 +3200,7 @@
     "st_awaiting_clientSupply": "بانتظار استلام العميل",
     "st_confirmedSupply": "استلمها العميل",
     "st_deemedSupply": "اعتُبرت مستلمة",
+    "supplyStRemarked": "عند العميل ملاحظة، المهلة متوقفة",
     "confirmedBy": "أكّدها {name}، {date}",
     "addUpdate": "تحديث المرحلة",
     "progress": "نسبة الإنجاز",
@@ -5785,6 +5788,7 @@
     "stageNow": "المرحلة الحالية: {name}",
     "tab_now": "الآن",
     "tab_execution": "التنفيذ",
+    "tab_executionSupply": "التوريد والاستلام",
     "tab_payments": "الدفعات",
     "tab_contract": "العقد",
     "tab_costs": "التكاليف",

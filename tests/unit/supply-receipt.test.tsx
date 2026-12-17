@@ -123,6 +123,19 @@ describe("the screens", () => {
     expect(contract).not.toContain("عقد توريد وتركيب");
   });
 
+  it("Sara, round 2 (م-ب1): a supply file is no execution file — a status, no %, no flow, no stages count, no visits", () => {
+    const html = render(<ProjectFile onSite={false} today="2026-12-17" contract={contractSide(supplyContract("delivered"))} project={projectSide(supplyProject("delivered"))} />);
+    const t = text(html);
+    expect(html).toContain('data-testid="file-supply-status"');
+    expect(t).toContain("بانتظار استلام العميل");
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).not.toContain('data-testid="file-flow-card"');
+    expect(t).not.toContain("المراحل المستلمة");
+    expect(t).not.toContain("آخر زيارة");
+    expect(t).toContain("التوريد والاستلام");
+    expect(t).not.toContain(">التنفيذ<");
+  });
+
   it("the client page: the items listed above his signature; his remark said at the top and inside the delivery", () => {
     const d = render(<PortalView data={supplyPortal("delivered")} logoUrl={null} number="C-2026-013" token="t" />);
     expect(d).toContain('data-testid="supply-items"');
