@@ -1333,7 +1333,7 @@ export type Database = {
       withdraw_sub_order: { Args: { p_order: string; p_reason: string }; Returns: undefined };
       sub_order_list: {
         Args: { p_org: string };
-        Returns: { id: string; addendum_id: string; maintenance_id: string | null; contract_id: string; subcontractor_id: string; subcontractor_name: string; subcontractor_number: string; scope: string; amount: number; price_includes_vat: boolean; net: number; vat: number; total: number; status: string; answered_at: string | null; decline_reason: string | null; withdraw_reason: string | null; agreement_id: string | null; created_at: string }[];
+        Returns: { id: string; addendum_id: string; maintenance_id: string | null; contract_id: string; subcontractor_id: string; subcontractor_name: string; subcontractor_number: string; scope: string; amount: number; price_includes_vat: boolean; net: number; vat: number; total: number; cost: number; status: string; answered_at: string | null; decline_reason: string | null; withdraw_reason: string | null; agreement_id: string | null; created_at: string }[];
       };
       subcontractor_portal_orders: { Args: { p_number: string; p_token: string }; Returns: Json };
       subcontractor_portal_answer_order: { Args: { p_number: string; p_token: string; p_order: string; p_accept: boolean; p_reason: string | null }; Returns: boolean };

@@ -9,15 +9,17 @@ const pgRound2 = (x: number) => Math.sign(x) * Math.round(Number((Math.abs(x) * 
 
 export type OrderStatus = "offered" | "accepted" | "declined" | "withdrawn";
 
-/** His price as the agreement carries it → what he is paid (with his VAT when registered today) and our cost before it. */
-export function orderSplit(amount: number, includesVat: boolean, registered: boolean, rate: number): { net: number; vat: number; total: number } {
-  if (!registered || rate <= 0) return { net: pgRound2(amount), vat: 0, total: pgRound2(amount) };
+/** His price as the agreement carries it → what he is paid (with his VAT when registered) and what it costs us:
+ *  before his VAT only when we recover it (the company is VAT-registered), else all of it (= private.sub_order_split). */
+export function orderSplit(amount: number, includesVat: boolean, registered: boolean, rate: number, companyRegistered = true): { net: number; vat: number; total: number; cost: number } {
+  const out = (net: number, vat: number, total: number) => ({ net, vat, total, cost: companyRegistered ? net : total });
+  if (!registered || rate <= 0) return out(pgRound2(amount), 0, pgRound2(amount));
   if (includesVat) {
     const net = pgRound2(amount / (1 + rate / 100));
-    return { net, vat: pgRound2(amount - net), total: pgRound2(amount) };
+    return out(net, pgRound2(amount - net), pgRound2(amount));
   }
   const vat = pgRound2((amount * rate) / 100);
-  return { net: pgRound2(amount), vat, total: pgRound2(amount + vat) };
+  return out(pgRound2(amount), vat, pgRound2(amount + vat));
 }
 
 /** The order's margin on the client's price before VAT (null when the client's price is 0). */

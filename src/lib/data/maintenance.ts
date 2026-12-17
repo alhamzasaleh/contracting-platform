@@ -38,7 +38,7 @@ export type ExtraWork = {
   orders: SubOrderView[];
 };
 export type SubOrderView = {
-  id: string; sub_name: string; sub_number: string; scope: string; amount: number; includes_vat: boolean; net: number; vat: number; total: number;
+  id: string; sub_name: string; sub_number: string; scope: string; amount: number; includes_vat: boolean; net: number; vat: number; total: number; /** what it costs us (before his VAT only when we recover it) */ cost: number;
   status: "offered" | "accepted" | "declined" | "withdrawn"; answered_at: string | null; decline_reason: string | null; withdraw_reason: string | null; created_at: string;
 };
 export type MaintenanceBackcharge = {
@@ -73,7 +73,7 @@ export type MaintenancePageData = {
   /** signs the ready WhatsApp messages */
   orgName?: string;
   /** piece 4ز: price a request to the client (quotes.manage), offer it to a subcontractor (quotes.manage + costs.view + purchases.view) */
-  extraWork?: { price: boolean; order: boolean; seeCost: boolean; minMargin: number | null; vatRate: number; subs: { id: string; number: string; name: string; registered: boolean; link_live: boolean | null }[] };
+  extraWork?: { price: boolean; order: boolean; seeCost: boolean; companyRegistered?: boolean; minMargin: number | null; vatRate: number; subs: { id: string; number: string; name: string; registered: boolean; link_live: boolean | null }[] };
 };
 
 /** every column but `cost` (costs.view only — read through maintenance_costs) */
@@ -176,7 +176,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     if (!o.maintenance_id) continue;
     ordersOf.set(o.maintenance_id, [...(ordersOf.get(o.maintenance_id) ?? []), {
       id: o.id, sub_name: o.subcontractor_name, sub_number: o.subcontractor_number, scope: o.scope, amount: Number(o.amount), includes_vat: o.price_includes_vat,
-      net: Number(o.net), vat: Number(o.vat), total: Number(o.total), status: o.status as SubOrderView["status"], answered_at: o.answered_at,
+      net: Number(o.net), vat: Number(o.vat), total: Number(o.total), cost: Number(o.cost ?? o.net), status: o.status as SubOrderView["status"], answered_at: o.answered_at,
       decline_reason: o.decline_reason, withdraw_reason: o.withdraw_reason, created_at: o.created_at,
     }]);
   }
@@ -249,7 +249,8 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     subLinks: can(session, "purchases.view") && can(session, "costs.view"),
     orgName: session.organization.name,
     extraWork: {
-      price: can(session, "quotes.manage"),
+      price: can(session, "quotes.manage") && can(session, "costs.view"),
+      companyRegistered: !!session.organization.vat_number,
       order: offer,
       seeCost: can(session, "costs.view"),
       minMargin: settings.data?.min_margin_percent != null ? Number(settings.data.min_margin_percent) : null,

@@ -26,6 +26,10 @@ declare
   r public.maintenance_requests;
 begin
   if tg_op = 'UPDATE' and new.maintenance_request_id is not distinct from old.maintenance_request_id then
+    -- the days alone changed on a linked addendum (its editor in the project file): still none (Munira)
+    if new.maintenance_request_id is not null and new.extra_days <> 0 then
+      raise exception 'no extra days for a repair order' using errcode = '22023';
+    end if;
     return new;
   end if;
   -- set when the addendum is made (or while it is still a draft); a request never moves once sent
@@ -302,8 +306,8 @@ revoke all on function public.client_message_sub_link(uuid) from public, anon, a
 grant execute on function public.client_message_sub_link(uuid) to service_role;
 
 -- 3) his figures: what he is paid (with his VAT when registered today) and what it costs us (before it)
-create or replace function private.sub_order_split(p_sub uuid, p_org uuid, p_includes boolean, p_amount numeric,
-                                                   out net numeric, out vat numeric, out total numeric)
+create or replace function private.sub_order_split(p_sub uuid, p_org uuid, p_includes boolean, p_amount numeric, p_day date,
+                                                   out net numeric, out vat numeric, out total numeric, out cost numeric)
 language plpgsql
 stable
 security definer
@@ -316,16 +320,19 @@ declare
 begin
   select s.vat_number, s.vat_since into v_number, v_since from public.subcontractors s where s.id = p_sub;
   select coalesce((select ps.vat_percent from public.pricing_settings ps where ps.organization_id = p_org), 15) into v_rate;
-  if v_number is null or v_since is null or v_since > (now() at time zone 'Asia/Riyadh')::date or v_rate <= 0 then
+  if v_number is null or v_since is null or v_since > p_day or v_rate <= 0 then
     net := p_amount; vat := 0; total := p_amount;
   elsif p_includes then
     total := p_amount; net := round(p_amount / (1 + v_rate / 100), 2); vat := total - net;
   else
     net := p_amount; vat := round(p_amount * v_rate / 100, 2); total := net + vat;
   end if;
+  -- what it costs us: before his VAT only when we recover it (the company is VAT-registered), else all of it —
+  -- as the project's actual cost counts it (Munira)
+  cost := case when exists (select 1 from public.organizations o where o.id = p_org and o.vat_number is not null) then net else total end;
 end;
 $$;
-revoke all on function private.sub_order_split(uuid, uuid, boolean, numeric) from public;
+revoke all on function private.sub_order_split(uuid, uuid, boolean, numeric, date) from public;
 
 -- 4) staff offer the order (the client accepted the addendum first)
 create or replace function public.offer_sub_order(p_addendum uuid, p_sub uuid, p_scope text, p_amount numeric, p_includes_vat boolean)
@@ -343,7 +350,7 @@ declare
   v_id uuid;
 begin
   select * into a from public.addenda where id = p_addendum for update;
-  if a.id is null or not private.has_permission(a.organization_id, 'quotes.manage') or not private.has_permission(a.organization_id, 'costs.view')
+  if a.id is null or not private.has_permission(a.organization_id, 'quotes.manage') or not private.has_permission(a.organization_id, 'costs.view') or not private.has_permission(a.organization_id, 'purchases.view')
      or not private.can_access_contract(a.organization_id, a.contract_id) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
@@ -375,7 +382,7 @@ begin
     raise exception 'no live link' using errcode = '22023';
   end if;
   -- «with VAT» means something only for a subcontractor registered today
-  select * into v_split from private.sub_order_split(s.id, a.organization_id, v_includes, p_amount);
+  select * into v_split from private.sub_order_split(s.id, a.organization_id, v_includes, p_amount, (now() at time zone 'Asia/Riyadh')::date);
   if v_split.vat = 0 then
     v_includes := false;
   end if;
@@ -384,7 +391,7 @@ begin
   returning id into v_id;
   -- his cost before the VAT we recover is the addendum's estimated cost (the project's estimate and the margin read it)
   insert into public.addendum_costs (addendum_id, organization_id, contract_id, other_cost, created_by)
-  values (a.id, a.organization_id, a.contract_id, v_split.net, auth.uid())
+  values (a.id, a.organization_id, a.contract_id, v_split.cost, auth.uid())
   on conflict (addendum_id) do update set other_cost = excluded.other_cost, updated_at = now();
   perform private.message_to(a.organization_id, null, s.phone, s.name, 'sub_order',
     jsonb_build_object('project', (select c.number from public.contracts c where c.id = a.contract_id), 'amount', v_split.total),
@@ -406,7 +413,7 @@ declare
   v_reason text := btrim(coalesce(p_reason, ''));
 begin
   select * into o from public.subcontractor_orders where id = p_order for update;
-  if o.id is null or not private.has_permission(o.organization_id, 'quotes.manage') or not private.has_permission(o.organization_id, 'costs.view')
+  if o.id is null or not private.has_permission(o.organization_id, 'quotes.manage') or not private.has_permission(o.organization_id, 'costs.view') or not private.has_permission(o.organization_id, 'purchases.view')
      or not private.can_access_contract(o.organization_id, o.contract_id) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
@@ -449,17 +456,17 @@ create trigger addenda_orders_follow after update of status on public.addenda
 create or replace function public.sub_order_list(p_org uuid)
 returns table (id uuid, addendum_id uuid, maintenance_id uuid, contract_id uuid, subcontractor_id uuid, subcontractor_name text,
                subcontractor_number text, scope text, amount numeric, price_includes_vat boolean, net numeric, vat numeric, total numeric,
-               status text, answered_at timestamptz, decline_reason text, withdraw_reason text, agreement_id uuid, created_at timestamptz)
+               cost numeric, status text, answered_at timestamptz, decline_reason text, withdraw_reason text, agreement_id uuid, created_at timestamptz)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
   select o.id, o.addendum_id, o.maintenance_id, o.contract_id, o.subcontractor_id, s.name, s.number, o.scope, o.amount, o.price_includes_vat,
-         x.net, x.vat, x.total, o.status, o.answered_at, o.decline_reason, o.withdraw_reason, o.agreement_id, o.created_at
+         x.net, x.vat, x.total, x.cost, o.status, o.answered_at, o.decline_reason, o.withdraw_reason, o.agreement_id, o.created_at
   from public.subcontractor_orders o
   join public.subcontractors s on s.id = o.subcontractor_id
-  cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount) x
+  cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount, (coalesce(o.answered_at, now()) at time zone 'Asia/Riyadh')::date) x
   where o.organization_id = p_org
     and private.has_permission(p_org, 'purchases.view') and private.has_permission(p_org, 'costs.view')
     and private.can_access_contract(p_org, o.contract_id)
@@ -495,7 +502,7 @@ begin
       from public.subcontractor_orders o
       join public.contracts c on c.id = o.contract_id
       join public.clients cl on cl.id = c.client_id
-      cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount) x
+      cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount, (coalesce(o.answered_at, now()) at time zone 'Asia/Riyadh')::date) x
       where o.subcontractor_id = l.subcontractor_id and o.status <> 'withdrawn'
     ) y
     where y.open or y.rn <= 10

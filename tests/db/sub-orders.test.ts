@@ -131,6 +131,8 @@ describe("the work order to the subcontractor", () => {
 
   it("a VAT-registered subcontractor sees his price with VAT; the project's cost stays before it (criterion 7)", async () => {
     const p = await project();
+    // Last Coat is VAT-registered: his VAT is recovered, so it is no cost of ours (Munira: when it isn't, it is)
+    await asAdmin((q) => q("update public.organizations set vat_number = '310000000000003' where id = $1", [org]));
     await asAdmin((q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p.sub.id]));
     const ad = await addendum(p);
     await accept(ad);
@@ -202,5 +204,57 @@ describe("the work order to the subcontractor", () => {
     const id = await offer(owner, p, ad);
     await asAdmin((q) => q("update public.addenda set status = 'cancelled' where id = $1", [ad]));
     expect((await order(id)).status).toBe("withdrawn");
+  });
+});
+
+describe("Munira's review of 4ز, round 1", () => {
+  it("a linked draft can't get extra days by changing the days alone", async () => {
+    const p = await project();
+    const ad = await addendum(p);
+    await expect(as({ userId: owner }, (q) => q("update public.addenda set extra_days = 5 where id = $1", [ad]))).rejects.toThrow(/no extra days/);
+  });
+
+  it("a member with every permission but outside the project can't offer, withdraw nor read the orders", async () => {
+    const p = await project();
+    await asAdmin((q) => q(`update public.memberships set permission_overrides = '{"grant":["quotes.manage","costs.view","purchases.view","purchases.manage"]}' where organization_id = $1 and user_id = $2`, [org, outsider]));
+    const ad = await addendum(p);
+    await accept(ad);
+    await expectDenied(offer(outsider, p, ad));
+    const id = await offer(owner, p, ad);
+    await expectDenied(as({ userId: outsider }, (q) => q("select public.withdraw_sub_order($1,'سبب كافي')", [id])));
+    expect(await as({ userId: outsider }, async (q) => (await q("select * from public.sub_order_list($1)", [org])).rows)).toHaveLength(0);
+    expect(await as({ userId: outsider }, async (q) => (await q("select * from public.subcontractor_orders")).rows)).toHaveLength(0);
+  });
+
+  it("company registered, his price with VAT 1,495: his work 1,495, the estimate and the project's cost 1,300", async () => {
+    const p = await project();
+    await asAdmin((q) => q("update public.organizations set vat_number = '310000000000003' where id = $1", [org]));
+    await asAdmin((q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p.sub.id]));
+    const ad = await addendum(p);
+    await accept(ad);
+    const id = await offer(owner, p, ad, 1495, true);
+    expect((await asAdmin((q) => q<{ c: string }>("select other_cost::text as c from public.addendum_costs where addendum_id = $1", [ad]))).rows[0].c).toBe("1300.00");
+    await answer(p, id, true);
+    const o = await order(id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,(now() at time zone 'Asia/Riyadh')::date,100,0)", [org, o.agreement_id]));
+    expect((await asAdmin((q) => q<{ a: string }>("select amount::text as a from public.subcontractor_work where agreement_id = $1", [o.agreement_id]))).rows[0].a).toBe("1495.00");
+    expect((await asAdmin((q) => q<{ s: string }>("select subcontractors::text as s from private.project_actuals($1)", [p.contract.id]))).rows[0].s).toBe("1300.00");
+  });
+
+  it("company NOT registered, he is (1,300 before VAT): the estimate is what it really costs, 1,495", async () => {
+    const p = await project();
+    await asAdmin((q) => q("update public.organizations set vat_number = null where id = $1", [org]));
+    await asAdmin((q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p.sub.id]));
+    const ad = await addendum(p);
+    await accept(ad);
+    const id = await offer(owner, p, ad, 1300, false);
+    const est = (await asAdmin((q) => q<{ c: string }>("select other_cost::text as c from public.addendum_costs where addendum_id = $1", [ad]))).rows[0].c;
+    expect(est).toBe("1495.00");
+    await answer(p, id, true);
+    const o = await order(id);
+    await as({ userId: owner }, (q) => q("insert into public.subcontractor_work (organization_id, agreement_id, work_date, percent, amount) values ($1,$2,(now() at time zone 'Asia/Riyadh')::date,100,0)", [org, o.agreement_id]));
+    expect((await asAdmin((q) => q<{ s: string }>("select subcontractors::text as s from private.project_actuals($1)", [p.contract.id]))).rows[0].s).toBe(est);
+    const listed = (await as({ userId: owner }, async (q) => (await q<{ cost: string }>("select cost::text from public.sub_order_list($1) where id = $2", [org, id])).rows))[0];
+    expect(listed.cost).toBe("1495.00");
   });
 });

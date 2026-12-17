@@ -44,7 +44,8 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
   const [withdrawing, setWithdrawing] = React.useState<SubOrderView | null>(null);
   const extra = r.extra ?? { addendum: null, orders: [] };
   const step = extraWorkStep({ covered: r.covered, status: r.status, items: r.items, warrantyActive: r.warrantyActive, addendum: extra.addendum, orders: extra.orders });
-  if (!step && !extra.addendum && extra.orders.length === 0) return null;
+  // nothing priced yet: only for whoever can price it (a field supervisor saw an empty box — Munira)
+  if (!extra.addendum && extra.orders.length === 0 && !(step === "price" && rights?.price && actions?.priceExtra)) return null;
   const a = extra.addendum;
   const accepted = extra.orders.find((o) => o.status === "accepted");
   const canPrice = step === "price" && rights?.price && actions?.priceExtra;
@@ -64,7 +65,7 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
       {step === "send" && rights?.price && actions?.sendExtra && a && (
         <Button size="sm" variant="secondary" className="justify-self-start" disabled={pending} onClick={() => run(() => actions.sendExtra!({ id: a.id }))} data-testid="mr-extra-send">{t("xwSend")}</Button>
       )}
-      {step === "approve" && <p className="text-muted-foreground" data-testid="mr-extra-approval">{t("xwAwaitApproval")}</p>}
+      {step === "approve" && <p className="text-muted-foreground" data-testid="mr-extra-approval">{t(a?.status === "draft" ? "xwDraft" : "xwAwaitApproval")}</p>}
       {step === "client" && <p className="text-muted-foreground">{t("xwAfterClient")}</p>}
       {extra.orders.map((o) => (
         <p key={o.id} className="flex flex-wrap items-center gap-2" data-testid={`mr-order-${o.status}`}>
@@ -86,7 +87,7 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
       {/* the order's profit (costs.view): the client's price before VAT less his cost before the VAT we recover */}
       {rights?.seeCost && a?.status === "accepted" && accepted && (
         <p className="text-muted-foreground" data-testid="mr-extra-profit">
-          {t("xwProfit", { revenue: fmt.money(a.amount), cost: fmt.money(accepted.net), profit: fmt.money(a.amount - accepted.net) })}
+          {t("xwProfit", { revenue: fmt.money(a.amount), cost: fmt.money(accepted.cost), profit: fmt.money(a.amount - accepted.cost) })}
         </p>
       )}
       {pricing && <PriceDialog r={r} rights={rights!} onClose={() => setPricing(false)} save={actions!.priceExtra!} />}
@@ -174,7 +175,7 @@ function OrderDialog({ r, addendum, rights, onClose, offer }: { r: MaintenanceIt
   const [includes, setIncludes] = React.useState(false);
   const chosen = subs.find((x) => x.id === sub);
   const value = money2(amount);
-  const split = value > 0 && chosen ? orderSplit(value, includes, chosen.registered, rights.vatRate) : null;
+  const split = value > 0 && chosen ? orderSplit(value, includes, chosen.registered, rights.vatRate, rights.companyRegistered !== false) : null;
   const noLink = chosen?.link_live === false;
   return (
     <FormDialog
@@ -216,7 +217,7 @@ function OrderDialog({ r, addendum, rights, onClose, offer }: { r: MaintenanceIt
           {split.vat > 0 ? t("xwSplitVat", { total: fmt.money(split.total), vat: fmt.money(split.vat), net: fmt.money(split.net) }) : t("xwSplitNone", { total: fmt.money(split.total) })}
         </p>
       )}
-      {split && <MarginLine clientNet={addendum.amount} subNet={split.net} min={rights.minMargin} />}
+      {split && <MarginLine clientNet={addendum.amount} subNet={split.cost} min={rights.minMargin} />}
     </FormDialog>
   );
 }

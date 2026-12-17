@@ -91,7 +91,7 @@ function withTax(d: MaintenancePageData, tax: "taxed" | "no_address", held = fal
 const XW_BASE = { contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", photos: [], source: "client" as const, assigned_to: "u2", covered: false, cost: 0, reply: null, internal_note: null, resolved_at: null, client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT] };
 const xwAd = (id: string, number: string, status: string, o: { amount: number; cost?: number }) => ({ id, number, title: "دهان غرفة السائق", description: "دهان جدران وسقف غرفة السائق، لونين.", status, amount: o.amount, total: Math.round(o.amount * 115) / 100, cost: o.cost ?? null });
 const xwOrder = (id: string, status: "offered" | "accepted", o: { amount: number; answered?: number }) => ({
-  id, sub_name: PAINT.name, sub_number: PAINT.number, scope: "دهان جدران وسقف غرفة السائق، لونين.", amount: o.amount, includes_vat: false, net: o.amount, vat: 0, total: o.amount,
+  id, sub_name: PAINT.name, sub_number: PAINT.number, scope: "دهان جدران وسقف غرفة السائق، لونين.", amount: o.amount, includes_vat: false, net: o.amount, vat: 0, total: o.amount, cost: o.amount,
   status, answered_at: o.answered != null ? ago(o.answered) : null, decline_reason: null, withdraw_reason: null, created_at: ago(1),
 });
 const EXTRA_REQUESTS: MaintenancePageData["requests"] = [
@@ -106,7 +106,7 @@ const EXTRA_REQUESTS: MaintenancePageData["requests"] = [
     orders: [{ ...xwOrder("o6", "offered", { amount: 1300 }), status: "declined" as const, answered_at: ago(2), decline_reason: "ما عندي عمالة متاحة هالأسبوع", scope: "نزلة جبس مع إنارة مخفية فوق المغسلة." }] } },
 ];
 const EXTRA_RIGHTS: NonNullable<MaintenancePageData["extraWork"]> = {
-  price: true, order: true, seeCost: true, minMargin: 20, vatRate: 15,
+  price: true, order: true, seeCost: true, minMargin: 20, vatRate: 15, companyRegistered: true,
   // «ورشة اللمسة» isn't VAT-registered (as on his own page's preview); the gypsum one is, with no live link
   subs: [{ id: "s9", number: PAINT.number, name: PAINT.name, registered: false, link_live: true }, { id: "s8", number: GYPSUM.number, name: GYPSUM.name, registered: true, link_live: false }],
 };

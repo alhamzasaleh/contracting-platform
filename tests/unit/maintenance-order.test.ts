@@ -3,10 +3,10 @@ import { extraWorkStep, orderError, orderMargin, orderSplit } from "@/lib/mainte
 
 describe("piece 4ز: the work order's figures (Abdulaziz's sheet)", () => {
   it("not registered: 1,300.00 as is; registered before VAT: 1,495.00 with 195.00; registered VAT-inclusive: 1,300 holds 169.57", () => {
-    expect(orderSplit(1300, false, false, 15)).toEqual({ net: 1300, vat: 0, total: 1300 });
-    expect(orderSplit(1300, true, false, 15)).toEqual({ net: 1300, vat: 0, total: 1300 });
-    expect(orderSplit(1300, false, true, 15)).toEqual({ net: 1300, vat: 195, total: 1495 });
-    expect(orderSplit(1300, true, true, 15)).toEqual({ net: 1130.43, vat: 169.57, total: 1300 });
+    expect(orderSplit(1300, false, false, 15)).toMatchObject({ net: 1300, vat: 0, total: 1300 });
+    expect(orderSplit(1300, true, false, 15)).toMatchObject({ net: 1300, vat: 0, total: 1300 });
+    expect(orderSplit(1300, false, true, 15)).toMatchObject({ net: 1300, vat: 195, total: 1495 });
+    expect(orderSplit(1300, true, true, 15)).toMatchObject({ net: 1130.43, vat: 169.57, total: 1300 });
   });
 
   it("the margin on the client's price before VAT: 35.0 %, 30.0 % with the second subcontractor, 13.3 % under the minimum", () => {
@@ -48,5 +48,26 @@ describe("piece 4ز: his answer's refusals, as his page says them", () => {
     expect(orderAnswerError("order not found")).toBe("subOrderGone");
     expect(orderAnswerError("subcontractor inactive")).toBe("linkInvalid");
     expect(orderAnswerError("boom")).toBe("error");
+  });
+});
+
+describe("piece 4ز: what the order costs us (Munira, round 1)", () => {
+  it("before his VAT only when the company recovers it; all of it when the company isn't VAT-registered", async () => {
+    const { orderSplit } = await import("@/lib/maintenance-order");
+    expect(orderSplit(1300, false, true, 15, true).cost).toBe(1300);
+    expect(orderSplit(1300, false, true, 15, false).cost).toBe(1495);
+    expect(orderSplit(1495, true, true, 15, false).cost).toBe(1495);
+    expect(orderSplit(1300, false, false, 15, false).cost).toBe(1300);
+  });
+
+  it("his WhatsApp names the project and his price, never AD / MR / C numbers (criterion 14)", async () => {
+    const { clientTemplate } = await import("@/lib/whatsapp/client-messages");
+    const { renderTemplate } = await import("@/lib/whatsapp/templates");
+    const t = clientTemplate("sub_order", { name: "أبو فهد", project_client: "خالد العتيبي", project_title: "فلة حي النرجس", amount: 1495, link_until: "2027-03-01", contract: "C-2026-003" })!;
+    expect(t.name).toBe("lcp_sub_order");
+    const text = renderTemplate(t.name, t.values);
+    expect(text).toContain("فلة حي النرجس");
+    expect(text).toMatch(/1,495/);
+    expect(text).not.toMatch(/AD-|MR-|C-20/);
   });
 });

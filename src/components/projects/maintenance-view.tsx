@@ -264,10 +264,13 @@ function RequestCard({ r, data, open, actions, base }: { r: MaintenanceItem; dat
                 <Field id={`co-${r.id}`} label={t("cost")} hint={t("costHint")}>
                   <Input inputMode="decimal" value={v.cost} onChange={(e) => setV({ ...v, cost: e.target.value.replace(/[^\d.]/g, "") })} dir="ltr" />
                 </Field>
+                {/* priced to the client as additional works: it can't turn «covered» (the database refuses — Munira) */}
+                {!r.extra?.addendum && (
                 <label className="flex items-center justify-between gap-3 self-end rounded-2xl border border-border px-4 py-3 text-sm">
                   <span>{t("covered")}</span>
                   <Switch checked={v.covered} onCheckedChange={(c) => setV({ ...v, covered: c })} aria-label={t("covered")} />
                 </label>
+                )}
               </>
             )}
             <Field id={`re-${r.id}`} label={t("reply")} hint={t("replyHint")} className="sm:col-span-2">
