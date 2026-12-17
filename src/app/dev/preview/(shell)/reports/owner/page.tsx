@@ -9,7 +9,7 @@ export default function P() {
   return (
     <>
       <FinanceTabs permissions={SAMPLE_SHELL.permissions} owner ownerTab basePath="/dev/preview" />
-      <OwnerAccountView data={SAMPLE_OWNER} actions={{ record: previewNoop as never, cancel: previewNoop }} />
+      <OwnerAccountView data={SAMPLE_OWNER} base="/dev/preview" actions={{ record: previewNoop as never, cancel: previewNoop }} />
     </>
   );
 }

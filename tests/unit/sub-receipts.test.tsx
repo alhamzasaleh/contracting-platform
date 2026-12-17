@@ -132,11 +132,15 @@ describe("every balance reader counts his receipts", () => {
       expect(text, rel).not.toMatch(/\bagreement\.payments\.reduce\(/);
     }
   });
-  it("loaders that read his payments for a balance read his receipts", () => {
-    for (const rel of ["src/lib/data/finance.ts", "src/lib/data/projects.ts", "src/lib/data/subcontractors.ts"]) {
-      const text = readFileSync(join(process.cwd(), rel), "utf8");
-      expect(text, rel).toContain('"subcontractor_payments"');
-      expect(text, rel).toContain('"subcontractor_receipts"');
+  // every file that reads his payments (Abdulaziz: a fixed list would miss a new one); the few that read a single
+  // voucher (its proof, its Qoyod job) and never a balance are named here on purpose
+  it("every file reading his payments reads his receipts, unless it never makes a balance", () => {
+    const noBalance = new Set(["src/app/api/sub-payments/[id]/route.ts", "src/lib/data/qoyod.ts", "src/lib/qoyod/sync.ts"]);
+    const readers = src.filter((f) => readFileSync(f, "utf8").includes('"subcontractor_payments"')).map((f) => f.slice(process.cwd().length + 1));
+    expect(readers).toEqual(expect.arrayContaining(["src/lib/data/finance.ts", "src/lib/data/projects.ts", "src/lib/data/subcontractors.ts"]));
+    for (const rel of readers) {
+      if (noBalance.has(rel)) continue;
+      expect(readFileSync(join(process.cwd(), rel), "utf8"), rel).toContain('"subcontractor_receipts"');
     }
   });
 });

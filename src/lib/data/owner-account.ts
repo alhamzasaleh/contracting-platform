@@ -43,3 +43,14 @@ export async function loadOwnerAccount(session: SessionContext, today: string): 
     today,
   };
 }
+
+/** one voucher for its print page (the owner only; RLS says the same) */
+export async function loadOwnerVoucher(session: SessionContext, number: string) {
+  if (session.role !== "owner" || !/^OD-\d{4}-\d{3,6}$/.test(number)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("owner_movements").select("number, kind, account, amount, moved_on, reference, note, due_on, status, cancel_reason, cancelled_at").eq("organization_id", session.organization.id).eq("number", number).maybeSingle();
+  if (error) throw new Error("owner voucher failed");
+  if (!data) return null;
+  const { cancelled_at, ...rest } = data;
+  return { ...rest, amount: n(rest.amount), cancelled_on: cancelled_at ? new Date(cancelled_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) : null } as import("@/components/finance/owner-voucher").OwnerVoucherDoc;
+}

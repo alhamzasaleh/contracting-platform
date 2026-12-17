@@ -78,3 +78,20 @@ test("cancelling: an advance a repayment relies on asks for the repayment first 
   await dialog.getByTestId("owner-cancel-reason").fill("انسجّل مرتين");
   await expect(dialog.getByRole("button", { name: "إلغاء السند" })).toBeEnabled();
 });
+
+test("the printed voucher: out / in titles, the amount in words, a cancelled one stamped (criterion 19)", async ({ page }) => {
+  await page.goto("/dev/preview/reports/owner");
+  await expect(page.getByTestId("owner-voucher-link").first()).toHaveAttribute("href", "/dev/preview/print/owner/OD-2026-005");
+  await page.goto("/dev/preview/print/owner/OD-2026-001");
+  const doc = page.getByTestId("owner-voucher");
+  await expect(doc).toContainText("سند صرف للمالك");
+  await expect(doc).toContainText("سحب من الأرباح");
+  await expect(page.getByTestId("owner-voucher-words")).toContainText("عشرون ألف");
+  await expect(page.getByTestId("owner-voucher-sign")).toBeVisible();
+  await page.goto("/dev/preview/print/owner/OD-2026-004");
+  await expect(page.getByTestId("owner-voucher")).toContainText("سند قبض من المالك");
+  await page.goto("/dev/preview/print/owner/OD-2026-009");
+  await expect(page.getByTestId("owner-void-mark")).toBeVisible();
+  await expect(page.getByTestId("owner-voucher")).toContainText("انسجّل مرتين");
+  await expect(page.getByTestId("owner-voucher-sign")).toHaveCount(0);
+});

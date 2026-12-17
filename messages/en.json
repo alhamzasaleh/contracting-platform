@@ -6092,5 +6092,20 @@
     "repayFirst": "Cancel the repayment {number} first",
     "repayBefore": "A repayment can't be before the advance's day ({day})",
     "negativeOk": "I know the balance goes below zero, record it"
+  },
+  "ownerVoucher": {
+    "titleOut": "Payment voucher to the owner",
+    "titleIn": "Receipt voucher from the owner",
+    "amount": "Amount",
+    "kind": "Type",
+    "from": "From",
+    "into": "Into",
+    "reference": "Reference",
+    "receiver": "Received by",
+    "payer": "Paid by",
+    "signature": "Signature",
+    "cancelled": "Cancelled on {date}: {reason}",
+    "voidNotValid": "Cancelled voucher, not valid",
+    "open": "Voucher"
   }
 }

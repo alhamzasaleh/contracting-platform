@@ -6092,5 +6092,20 @@
     "repayFirst": "ألغِ إرجاع السلفة {number} أولاً",
     "repayBefore": "الإرجاع ما يكون قبل يوم السلفة ({day})",
     "negativeOk": "أعرف إن الرصيد يصير بالسالب، سجّلها"
+  },
+  "ownerVoucher": {
+    "titleOut": "سند صرف للمالك",
+    "titleIn": "سند قبض من المالك",
+    "amount": "المبلغ",
+    "kind": "النوع",
+    "from": "من",
+    "into": "إلى",
+    "reference": "المرجع",
+    "receiver": "المستلم",
+    "payer": "الدافع",
+    "signature": "التوقيع",
+    "cancelled": "أُلغي في {date}: {reason}",
+    "voidNotValid": "سند ملغى، لا يُعتدّ به",
+    "open": "السند"
   }
 }

@@ -5,6 +5,7 @@
  * each voucher (cash_movements kind `owner`). Never edited: a mistake is cancelled with a reason, then recorded again.
  */
 import { AlertTriangle, MoreHorizontal, Plus, XCircle } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { DocNo } from "@/components/doc-no";
@@ -31,7 +32,7 @@ export type OwnerActions = {
 
 const num = (v: string) => (typeof toNumber(v) === "number" ? (toNumber(v) as number) : 0);
 
-export function OwnerAccountView({ data, actions }: { data: OwnerAccountData; actions?: OwnerActions }) {
+export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAccountData; actions?: OwnerActions; /** "/dev/preview" in the preview */ base?: string }) {
   const t = useTranslations("owner");
   const { fmt } = useFormatter();
   const thisYear = data.today.slice(0, 4);
@@ -93,7 +94,7 @@ export function OwnerAccountView({ data, actions }: { data: OwnerAccountData; ac
           <p className="p-4 text-center text-[14px] text-muted-foreground">{t("empty")}</p>
         ) : (
           <ul className="grid">
-            {list.map((m) => <OwnerLine key={m.id} m={m} moves={data.moves} cancel={actions?.cancel} />)}
+            {list.map((m) => <OwnerLine key={m.id} m={m} moves={data.moves} base={base} cancel={actions?.cancel} />)}
           </ul>
         )}
       </Card>
@@ -103,7 +104,7 @@ export function OwnerAccountView({ data, actions }: { data: OwnerAccountData; ac
   );
 }
 
-function OwnerLine({ m, moves, cancel }: { m: OwnerMove; moves: readonly OwnerMove[]; cancel?: OwnerActions["cancel"] }) {
+function OwnerLine({ m, moves, base, cancel }: { m: OwnerMove; moves: readonly OwnerMove[]; base: string; cancel?: OwnerActions["cancel"] }) {
   const t = useTranslations("owner");
   const { fmt } = useFormatter();
   const dead = m.status === "cancelled";
@@ -113,7 +114,8 @@ function OwnerLine({ m, moves, cancel }: { m: OwnerMove; moves: readonly OwnerMo
       <div className="grid min-w-0 basis-full gap-0.5 sm:basis-0 sm:flex-1">
         <span className={cn("text-[14px] font-semibold", dead && "text-muted-foreground line-through")}>{t(`kind_${m.kind}`)}</span>
         <span className="text-[12px] text-muted-foreground">
-          <DocNo>{m.number}</DocNo> · {t(`account_${m.account}`)} · {fmt.date(m.moved_on)}
+          {/* its printed voucher (piece 5د-2) */}
+          <Link href={`${base}/print/owner/${encodeURIComponent(m.number)}`} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11 sm:min-h-0" data-testid="owner-voucher-link"><DocNo>{m.number}</DocNo></Link> · {t(`account_${m.account}`)} · {fmt.date(m.moved_on)}
           {m.due_on && !dead ? <> · {t("advanceDue", { day: fmt.date(m.due_on) })}</> : null}
           {m.reference ? <> · {ltr(m.reference)}</> : null}
         </span>
