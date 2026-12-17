@@ -49,7 +49,8 @@ test("the list says it needs action", async ({ page }) => {
 test("his page: the note we wait for with what to write, then the one recorded; his statement", async ({ page }) => {
   await page.goto("/dev/preview/sub-page/credit");
   const wait = page.getByTestId("sub-credit-expected");
-  await expect(wait).toContainText("ننتظر منك إشعاراً دائناً على فاتورتك F-1207");
+  await expect(wait).toContainText("ننتظر منك إشعاراً دائناً على فاتورتك");
+  await expect(wait).toContainText("F-1207");
   await expect(wait).toContainText("300.00");
   await expect(wait).toContainText("345.00");
   await page.goto("/dev/preview/sub-page/credit?recorded=1");

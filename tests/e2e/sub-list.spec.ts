@@ -11,8 +11,9 @@ test("the short list: late money first, then Thursday's payday, each opens his p
   // what they hold of ours is said apart, so the header adds up (Sara)
   await expect(page.getByTestId("sub-list-ahead")).toContainText(/1,000\.00/);
   const rows = page.getByTestId("sub-row");
-  // the settled stopped one is only under «موقوفون»; «مؤسسة الواجهة» owes us a repair deduction (piece 4هـ-2)
-  await expect(rows).toHaveCount(9);
+  // the settled stopped one is only under «موقوفون»; «مؤسسة الواجهة» owes us a repair deduction (piece 4هـ-2);
+  // «مؤسسة الجبس الحديث» settled, his credit note expected (piece 5ج-2)
+  await expect(rows).toHaveCount(10);
   // Tuesday 15 Dec: work of 10 Nov missed Thursday 12 Nov (33 days)
   await expect(rows.nth(0)).toContainText("ورشة الألوان");
   await expect(rows.nth(0).getByTestId("sub-flag")).toContainText("متأخر من الخميس 12 نوفمبر (33 يوماً)");
@@ -29,9 +30,10 @@ test("the short list: late money first, then Thursday's payday, each opens his p
   await page.getByTestId("sub-search").fill("الدقة");
   await expect(rows).toHaveCount(1);
   await page.getByTestId("sub-search").fill("");
-  // «يحتاج إجراء»: the late ones (one of them also to review, one stopped) and the report — Thursday's isn't an action on Tuesday
+  // «يحتاج إجراء»: the late ones (one of them also to review, one stopped), the report and the credit note
+  // expected — Thursday's isn't an action on Tuesday
   await page.getByTestId("sub-view-review").click();
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   await page.getByTestId("sub-view-all").click();
   await rows.nth(1).click();
   await expect(page).toHaveURL(/\/dev\/preview\/projects\/subcontractors\/SC-2026-001$/);
