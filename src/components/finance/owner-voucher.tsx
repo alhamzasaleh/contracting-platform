@@ -54,7 +54,8 @@ export function OwnerVoucherDocument({ org, data: m }: { org: DocOrg; data: Owne
         </div>
         <footer className="grid gap-1 border-t border-sand pt-5 print:pt-3 print:break-inside-avoid">
           <p className="font-bold">{t(out ? "receiver" : "payer")}</p>
-          <p className="text-[13px]">{org.signatory_name ?? org.legal_name ?? org.name}</p>
+          {/* the owner by name, else left for his hand (Abdulaziz: never the company receiving from itself) */}
+          {org.signatory_name ? <p className="text-[13px]">{org.signatory_name}</p> : null}
           {dead ? (
             <p className="mt-6 text-[12px] font-bold text-danger">{t("voidNotValid")}</p>
           ) : (
