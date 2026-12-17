@@ -14,13 +14,13 @@ describe("qoyod payloads", () => {
       contactId: 7, reference: invoiceRef("C-2026-001", 2), description: "C-2026-001 — بعد توريد المواد", issueDate: "2026-11-20", dueDate: "2026-11-10",
       status: "Draft", inventoryId: 1, productId: 33, lineDescription: "بعد توريد المواد", gross: 11500, vatPercent: 15,
     });
-    expect(b.invoice.reference).toBe("C-2026-001/2");
+    expect(b.invoice.reference).toBe("C-2026-001-2");
     expect(b.invoice.due_date).toBe("2026-11-20"); // never before the issue date
     expect(b.invoice.line_items).toEqual([{ product_id: 33, description: "بعد توريد المواد", quantity: 1, unit_price: 11500, tax_percent: 15, is_inclusive: true }]);
   });
 
   it("payments carry a unique reference per cumulative amount", () => {
-    expect(paymentRef("C-2026-001/2", 5000)).toBe("C-2026-001/2/PAY-5000.00");
+    expect(paymentRef("C-2026-001-2", 5000)).toBe("C-2026-001-2-P500000");
     expect(invoicePaymentBody({ reference: "x", invoiceId: 9, accountId: 7, date: "2026-11-21", amount: 5000.004 }).invoice_payment.amount).toBe(5000);
   });
 

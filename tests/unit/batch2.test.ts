@@ -113,8 +113,8 @@ describe("G2/G3 a purchase from the quote's purchase list", () => {
 
 describe("G4 subcontractor payments and petty cash in Qoyod", () => {
   it("readable, unique references; a simple bill without VAT", () => {
-    expect(subcontractorBillRef("3f2a9c1e-5b7d-4e8a-9c0d-112233445566")).toBe("SUB-3F2A9C1E5B7D");
-    expect(pettyBillRef("3f2a9c1e-5b7d-4e8a-9c0d-112233445566")).toBe("PC-3F2A9C1E5B7D");
+    expect(subcontractorBillRef("SP-2026-003")).toBe("SP-2026-003");
+    expect(pettyBillRef("3f2a9c1e-5b7d-4e8a-9c0d-112233445566")).toMatch(/^PC-\d+$/);
     const b = simpleBillBody({ contactId: 5, reference: "SUB-1", issueDate: "2026-11-02", status: "Draft", inventoryId: 1, expenseAccountId: 55, description: "x", subtotal: 1500, vat: 0, total: 1500 });
     expect(b.simple_bill.simple_bill_items_attributes[0]).toMatchObject({ expense_category_id: 55, total_amount: 1500, tax_id: "2" });
   });

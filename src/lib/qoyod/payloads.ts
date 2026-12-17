@@ -503,20 +503,24 @@ export function autoSetupNext(cur: Partial<SetupState> | null | undefined, auto:
     addendum_product_id: cur?.addendum_product_id ?? auto.addendum_product_id,
   };
 }
-export const billPaymentRef = (purchaseNumber: string) => `${purchaseNumber}/PAID`;
-/** Petty-cash expenses have no document number: a short, unique id. Subcontractor payments keep it as their
- * reference (jobs already sent must be found again); their SP- voucher number leads the description. */
-const shortId = (uuid: string) => uuid.replace(/-/g, "").slice(0, 12).toUpperCase();
-export const subcontractorBillRef = (paymentId: string) => `SUB-${shortId(paymentId)}`;
-export const pettyBillRef = (entryId: string) => `PC-${shortId(entryId)}`;
+/** Qoyod's rules for a document reference (Saleh, 17 Dec 2026: our number is the official one and goes to
+ * Qoyod as the reference): letters, digits, hyphen and underscore only, no slash, ending with a digit, ≤ 50. */
+export const qoyodRefOk = (ref: string) => /^[A-Za-z0-9_-]{0,49}[0-9]$/.test(ref);
+/** A bill's payment: PAY- before the bill's own reference (which ends with a digit). */
+export const billPaymentRef = (billReference: string) => `PAY-${billReference}`;
+/** A subcontractor's voucher goes to Qoyod by its own number (SP-…). */
+export const subcontractorBillRef = (voucherNumber: string) => voucherNumber;
+/** Petty-cash expenses have no document number: the entry's id in decimal digits (unique, ends with a digit). */
+export const pettyBillRef = (entryId: string) => `PC-${BigInt(`0x${entryId.replace(/-/g, "")}`).toString()}`;
 /** A reward paid to a success partner: its payment voucher number (PV-…) is the bill's reference. */
 export const commissionBillRef = (voucherNumber: string) => voucherNumber;
 /** The vendor used for petty-cash expenses with no supplier name on the receipt. */
 export const PETTY_VENDOR = "مصروفات نثرية";
 
-/** Readable, unique references in Qoyod (C-2026-001 payment 2 → "C-2026-001/2"). */
-export const invoiceRef = (contractNumber: string, seq: number) => `${contractNumber}/${seq}`;
-export const paymentRef = (invoiceReference: string, paidSoFar: number) => `${invoiceReference}/PAY-${r2(paidSoFar).toFixed(2)}`;
+/** Readable, unique references in Qoyod: a payment without an app invoice (C-2026-001 payment 2 → "C-2026-001-2"),
+ * and a payment received on an invoice by what was paid so far, in halalas ("INV-2026-014-P500000"). */
+export const invoiceRef = (contractNumber: string, seq: number) => `${contractNumber}-${seq}`;
+export const paymentRef = (invoiceReference: string, paidSoFar: number) => `${invoiceReference}-P${Math.round(r2(paidSoFar) * 100)}`;
 
 /** Pull a short, log-safe message out of a Qoyod error body. */
 export function errorText(status: number, body: unknown): string {

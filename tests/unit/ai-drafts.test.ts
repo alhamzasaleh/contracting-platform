@@ -81,7 +81,7 @@ describe("Qoyod payroll & supplier payment payloads", async () => {
   });
   it("pays a simple bill by id with a unique reference", () => {
     expect(simpleBillPaymentBody({ reference: billPaymentRef("PO-2026-004"), billId: 24, accountId: 8, date: "2026-11-20", amount: 1150, description: "x" })).toEqual({
-      simple_bill_payment: { reference: "PO-2026-004/PAID", description: "x", simple_bill_id: "24", account_id: "8", date: "2026-11-20", amount: "1150.00" },
+      simple_bill_payment: { reference: "PAY-PO-2026-004", description: "x", simple_bill_id: "24", account_id: "8", date: "2026-11-20", amount: "1150.00" },
     });
   });
 });

@@ -213,8 +213,7 @@ async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
     // deducted only on his tax invoice (Abdulaziz)
     const amounts = subcontractorBill(Number(pay.amount), pay.invoice_number ? Number(pay.taxable ?? 0) : 0, await companyVatPercent(ctx), pay.invoice_number ? Number(pay.vat ?? 0) : null);
     return {
-      reference: subcontractorBillRef(pay.id), contactId, issueDate: subBillDate(pay), expenseAccountId,
-      // the voucher number first (SP-…) so it is found in Qoyod; the reference stays the earlier one (no duplicates for jobs already sent)
+      reference: subcontractorBillRef(pay.number), contactId, issueDate: subBillDate(pay), expenseAccountId,
       // his tax invoice number when written by the time it is sent (Munira)
       description: [pay.number, c?.number, agr.scope, pay.reference, pay.invoice_number].filter(Boolean).join(" — ").slice(0, 250), ...amounts,
     };
@@ -257,8 +256,8 @@ async function billPayment(ctx: Ctx, job: QoyodJobRow): Promise<{ billRef: strin
   if (job.entity_type === "subcontractor_payment") {
     const { data: p } = await admin.from("subcontractor_payments").select("id, number, paid_on, amount, method, reference, invoice_number, invoice_date").neq("method", "offset").eq("id", job.entity_id).single();
     const pay = need(p, "subcontractor_payment");
-    const ref = subcontractorBillRef(pay.id);
-    return { billRef: `sb:${pay.id}`, reference: billPaymentRef(ref), from: pay.method === "cash" ? "cash" : "bank", date: subPaymentDate(pay), amount: Number(job.amount ?? pay.amount), description: [pay.number, ref, pay.reference].filter(Boolean).join(" — ") };
+    const ref = subcontractorBillRef(pay.number);
+    return { billRef: `sb:${pay.id}`, reference: billPaymentRef(ref), from: pay.method === "cash" ? "cash" : "bank", date: subPaymentDate(pay), amount: Number(job.amount ?? pay.amount), description: [ref, pay.reference].filter(Boolean).join(" — ") };
   }
   if (job.entity_type === "commission_payment") {
     const { data: p } = await admin.from("commission_payments").select("id, number, paid_on, amount, method, reference").eq("id", job.entity_id).single();
