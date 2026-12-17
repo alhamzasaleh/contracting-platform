@@ -78,6 +78,12 @@ export type SubPortalData = {
   statement: ReturnType<typeof subStatement>;
   /** warranty requests the company sent him (piece 4هـ-1): open ones first, then the last 10 finished */
   maintenance?: SubMaintenance[];
+  /** paid extra work offered to him from a maintenance request (piece 4ز): his price only */
+  orders?: SubOrder[];
+};
+export type SubOrder = {
+  id: string; scope: string; status: "offered" | "accepted" | "declined"; total: number; vat: number; net: number;
+  sent_on: string; answered_on: string | null; reason: string | null; client: string; city: string | null; district: string | null;
 };
 export type SubMaintenance = {
   id: string; body: string; photos: string[]; status: "sent" | "accepted" | "declined" | "done";
@@ -94,12 +100,13 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   if (rl === "limited") return { data: null, logoUrl: null, limited: true };
   if (rl !== "ok") return { data: null, logoUrl: null, limited: false, unavailable: true };
   const admin = createAdminClient();
-  const [{ data, error }, voidsRes, maintRes, bcRes, acksRes] = await Promise.all([
+  const [{ data, error }, voidsRes, maintRes, bcRes, acksRes, ordersRes] = await Promise.all([
     admin.rpc("subcontractor_portal_view", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_voids", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_maintenance", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_backcharges", { p_number: number, p_token: token }),
     admin.rpc("subcontractor_portal_payment_acks", { p_number: number, p_token: token }),
+    admin.rpc("subcontractor_portal_orders", { p_number: number, p_token: token }),
   ]);
   if (error) {
     console.error("[sub-portal] view failed", { code: error.code }); // never the message (it may hold the token)
@@ -125,6 +132,12 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     id: m.id, body: m.body, status: m.status, visit_on: m.visit_on ?? null, reason: m.reason ?? null, done_on: m.done_on ?? null, sent_on: m.sent_on,
     client: projectLabel(m.client, m.title), city: m.city ?? null, district: m.district ?? null,
     photos: (m.photos ?? []).map((x) => photoUrl.get(x)).filter((u): u is string => !!u),
+  }));
+  // an order he can accept: a failed read hides the section (nothing in it moves his money until he answers)
+  if (ordersRes.error) console.error("[sub-portal] orders failed", { code: ordersRes.error.code });
+  const orders: SubOrder[] = ((Array.isArray(ordersRes.data) ? ordersRes.data : []) as unknown as (Omit<SubOrder, "client" | "total" | "vat" | "net"> & { client: string; title: string | null; total: unknown; vat: unknown; net: unknown })[]).map((o) => ({
+    id: o.id, scope: o.scope, status: o.status, total: Number(o.total), vat: Number(o.vat), net: Number(o.net), sent_on: o.sent_on, answered_on: o.answered_on ?? null,
+    reason: o.reason ?? null, client: projectLabel(o.client, o.title), city: o.city ?? null, district: o.district ?? null,
   }));
   const voids = (Array.isArray(voidsRes.data) ? voidsRes.data : []) as unknown as ({ agreement_id: string; number: string; paid_on: string; amount: unknown; cancelled_at: string })[];
   const raw = data as unknown as (Omit<SubPortalData, "statement" | "org" | "agreements" | "today"> & { org: SubPortalData["org"] & { id: string; logo_path: string | null; bank_name?: string | null; bank_account_name?: string | null; bank_iban?: string | null }; agreements: Omit<SubPortalAgreement, "agreed" | "words">[] }) | null;
@@ -177,7 +190,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),
     limited: false,
-    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand, bank: raw.org.bank_iban ? { name: raw.org.bank_name ?? "", account_name: raw.org.bank_account_name ?? "", iban: raw.org.bank_iban } : null }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, payday: raw.payday == null ? undefined : n(raw.payday), today, agreements, statement, maintenance },
+    data: { org: { name: raw.org.name, legal_name: raw.org.legal_name, phone: raw.org.phone, brand: raw.org.brand, bank: raw.org.bank_iban ? { name: raw.org.bank_name ?? "", account_name: raw.org.bank_account_name ?? "", iban: raw.org.bank_iban } : null }, subcontractor: sub, vat_rate: vatRate, buyer: raw.buyer, expires_at: raw.expires_at, payday: raw.payday == null ? undefined : n(raw.payday), today, agreements, statement, maintenance, orders },
   };
 }
 

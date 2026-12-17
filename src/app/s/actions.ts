@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { runBackground } from "@/lib/background";
 import { answerError } from "@/lib/maintenance-forward";
+import { orderAnswerError } from "@/lib/maintenance-order";
 import { TOKEN_RE } from "@/lib/portal-token";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
@@ -188,4 +189,33 @@ export async function signSubAgreementPortal(input: unknown): Promise<ActionResu
   if (!data) return { ok: false, error: "linkInvalid" };
   after(runBackground);
   return { ok: true, data: data as unknown as SubAgreementAnswer };
+}
+
+const orderSchema = z
+  .object({
+    number: z.string().regex(SUB_NUMBER_RE),
+    token: z.string().regex(TOKEN_RE),
+    order: z.uuid(),
+    accept: z.boolean(),
+    reason: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict();
+
+/** He accepts an extra-work order (an agreement on that project is made for its amount) or declines it with a reason. */
+export async function answerSubOrder(input: unknown): Promise<ActionResult> {
+  const parsed = orderSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  if (!v.accept && (v.reason?.length ?? 0) < 3) return { ok: false, error: "subReasonNeeded" };
+  if ((await rateLimit(`sub:order:${await clientIp()}`, 10, 600)) !== "ok") return { ok: false, error: "rateLimited" };
+  const { data, error } = await createAdminClient().rpc("subcontractor_portal_answer_order", {
+    p_number: v.number, p_token: v.token, p_order: v.order, p_accept: v.accept, p_reason: v.accept ? null : (v.reason ?? null),
+  });
+  if (error) {
+    console.error("[sub-portal] order answer failed", { code: error.code }); // never the message
+    return { ok: false, error: orderAnswerError(error.message) };
+  }
+  if (!data) return { ok: false, error: "linkInvalid" };
+  after(runBackground);
+  return { ok: true };
 }

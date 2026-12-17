@@ -1,6 +1,7 @@
 "use client";
 import { paidOf, receivedOf, takenOf } from "@/lib/subcontractors/statement";
 import { SubMaintenanceSection, type Taken, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
+import { SubOrdersSection, type SubOrderAction } from "@/components/subcontractors/sub-orders";
 import { SubReceipt, type SubReceiptAction } from "@/components/subcontractors/sub-receipt";
 import { newestUnanswered } from "@/lib/subcontractors/receipt";
 import { m2Digits } from "@/lib/subcontractors/portal";
@@ -26,11 +27,13 @@ import { AgreementPortalLine } from "@/components/subcontractors/agreement-porta
 import { SubWarrantyLine } from "@/components/subcontractors/sub-warranty";
 
 /** The subcontractor's own page: his projects, the work recorded for him, his payments and his balance. */
-export function SubPortalView({ data, logoUrl, token, maintenanceActions, receiptAction }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions; receiptAction?: SubReceiptAction }) {
+export function SubPortalView({ data, logoUrl, token, maintenanceActions, receiptAction, orderAction }: { data: SubPortalData; logoUrl: string | null; token: string; maintenanceActions?: SubMaintenanceActions; receiptAction?: SubReceiptAction; orderAction?: SubOrderAction }) {
   const t = useTranslations("subPage");
   const ts = useTranslations("subs");
   const tm = useTranslations("subMaint");
   const waiting = (data.maintenance ?? []).filter((m) => m.status === "sent").length;
+  const ordersWaiting = (data.orders ?? []).filter((o) => o.status === "offered").length;
+  const to = useTranslations("subOrder");
   const { fmt } = useFormatter();
   const dueWhen = useSubDueWhen();
   const base = `/s/${encodeURIComponent(data.subcontractor.number)}/${token}`;
@@ -85,9 +88,16 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
               {tm("waiting", { n: waiting })}
             </a>
           )}
+          {ordersWaiting > 0 && (
+            <a href="#orders" className="col-span-full inline-flex min-h-11 items-center gap-2 border-t border-border pt-3 text-[14px] font-semibold text-primary hover:underline" data-testid="sub-orders-waiting">
+              {to("waiting", { n: ordersWaiting })}
+            </a>
+          )}
         </section>
         {/* warranty requests sent to him (piece 4هـ-1): an answer waits, so above his projects */}
         <SubMaintenanceSection items={data.maintenance ?? []} number={data.subcontractor.number} token={token} today={data.today} actions={maintenanceActions} taken={takenByForward(data.agreements)} />
+        {/* paid extra work offered to him (piece 4ز): an answer waits, so above his projects too */}
+        <SubOrdersSection items={data.orders ?? []} number={data.subcontractor.number} token={token} action={orderAction} />
         <div className="flex flex-wrap justify-center gap-4 print:hidden">
           <Link href={`${base}/statement`} target="_blank" className="inline-flex items-center gap-2 text-[14px] font-semibold text-primary hover:underline pointer-coarse:min-h-11">
             {ts("statement")}

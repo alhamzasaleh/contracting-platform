@@ -59,3 +59,12 @@ export function orderError(message: string | null | undefined): string {
   const m = message ?? "";
   return ERRORS.find(([re]) => re.test(m))?.[1] ?? "invalid";
 }
+
+/** the database's refusals of his answer to an extra-work order on his own page */
+export function orderAnswerError(message: string): string {
+  if (message.includes("already answered")) return "subOrderAnswered";
+  if (message.includes("a reason is required")) return "subReasonNeeded";
+  if (message.includes("order not found")) return "subOrderGone";
+  if (message.includes("subcontractor inactive")) return "linkInvalid";
+  return "error";
+}

@@ -1245,7 +1245,9 @@
     "ownerRepayBefore": "A repayment can't be before the day of your oldest advance still owed",
     "backchargeNoAddress": "Add the subcontractor's address to his card first: the tax invoice needs it",
     "backchargeTaxChanged": "His tax standing changed after the deduction was recorded: cancel it and record it again",
-    "backchargeOffsetInvoiced": "The subcontractor's invoice is on the offset: remove it first and put it on his next voucher"
+    "backchargeOffsetInvoiced": "The subcontractor's invoice is on the offset: remove it first and put it on his next voucher",
+    "subOrderAnswered": "You already answered this work.",
+    "subOrderGone": "This work is no longer offered to you."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3758,7 +3760,9 @@
     "bcOurInvoice": "our invoice <number></number>",
     "bcCreditNote": "credit note <number></number>",
     "bcVatOf": "incl. our VAT {vat} on a cost of {net}",
-    "bcVatIn": "incl. our VAT {vat}"
+    "bcVatIn": "incl. our VAT {vat}",
+    "offsetUnderHis": "of which {amount} settled his work, its VAT {vat}",
+    "addInvoiceNoteOffset": "It can be corrected or removed while the deduction stands."
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4549,7 +4553,9 @@
     "bcInvoice": "Our invoice <number></number>",
     "bcCreditNote": "Credit note <number></number>",
     "bcNoAddress": "Add the subcontractor's address to his card first: the tax invoice needs it",
-    "bcOpenSub": "His card"
+    "bcOpenSub": "His card",
+    "bcReasonDoc": "Reason (printed on the credit note)",
+    "bcReasonHint": "Short and formal, e.g.: the defect proved not to be in his work."
   },
   "warranty": {
     "title": "Warranty & maintenance",
@@ -6076,6 +6082,25 @@
     "finishSend": "Confirm it's done",
     "declineNote": "The repair is under your work's warranty. If you decline, the company repairs it and its cost may be deducted from your balance once the owner approves.",
     "waiting": "{n, plural, one {A maintenance request awaits your answer} other {# maintenance requests await your answer}}"
+  },
+  "subOrder": {
+    "title": "Extra work offered to you",
+    "intro": "New work at an agreed amount, not warranty. Accept it, or decline with a reason.",
+    "sentOn": "Sent {date}",
+    "st_offered": "Waiting for you",
+    "st_accepted": "Accepted",
+    "st_declined": "Declined",
+    "amount": "Amount {amount}",
+    "amountVat": "Amount {amount} incl. VAT ({net} + VAT {vat})",
+    "accept": "Accept the work",
+    "decline": "Decline",
+    "acceptNote": "Accepting records an agreement for this amount on the project; it is paid once its progress is recorded.",
+    "acceptSend": "Confirm",
+    "reason": "Reason",
+    "declineSend": "Send",
+    "acceptedOn": "Accepted on {date}; it is now one of your agreements.",
+    "declinedOn": "Declined on {date}: {reason}",
+    "waiting": "{n, plural, one {# extra work waits for your answer} other {# extra works wait for your answer}}"
   },
   "subAgreement": {
     "title": "Subcontract agreement",

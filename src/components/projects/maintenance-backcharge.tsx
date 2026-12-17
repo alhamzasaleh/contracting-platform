@@ -226,7 +226,7 @@ function CancelDialog({ b, onClose, cancel }: { b: MaintenanceBackcharge; onClos
       submitLabel={t(approved ? "bcCancel" : "bcWithdraw")}
       onSubmit={(fd) => run(() => cancel({ id: b.id, reason: str(fd, "reason").trim() }), { onSuccess: onClose })}
     >
-      <Field id={`bc-reason-${b.id}`} label={t("bcReason")}>
+      <Field id={`bc-reason-${b.id}`} label={approved && b.invoice ? t("bcReasonDoc") : t("bcReason")} hint={approved && b.invoice ? t("bcReasonHint") : undefined}>
         <Textarea name="reason" rows={2} minLength={3} maxLength={300} required data-testid="bc-reason" />
       </Field>
     </FormDialog>

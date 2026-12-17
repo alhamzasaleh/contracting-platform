@@ -1491,7 +1491,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, lab
                     : t((pay.invoice_vat ?? 0) > estimate ? "invoiceDiffCredit" : "invoiceDiffDebit", { diff: fmt.money(Math.abs((pay.invoice_vat ?? 0) - estimate)) })}
                 </span>
               </>
-            : <>{label ?? ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
+            : <>{label ?? ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <><br />{t(pay.method === "offset" ? "addInvoiceNoteOffset" : "addInvoiceNote")}</> : null}</>}
           submitLabel={review && !vatChanged && !dateChanged && shown === (pay.invoice_number ?? "") ? t("invoiceKeep") : undefined}
           noAutoFocus={review}
           pending={pending}
