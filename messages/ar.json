@@ -6075,10 +6075,10 @@
     "yearAll": "كل السنوات",
     "empty": "ما فيه حركات بعد",
     "more": "المزيد",
-    "after_bank": "البنك الحين {now}، بعدها {amount}",
-    "after_cash": "الصندوق الحين {now}، بعدها {amount}",
-    "negative_bank": "البنك الحين {now}، ويصير {amount} بعد هذي الحركة",
-    "negative_cash": "الصندوق الحين {now}، ويصير {amount} بعد هذي الحركة",
+    "after_bank": "البنك: الحين {now} ← بعدها {amount}",
+    "after_cash": "الصندوق: الحين {now} ← بعدها {amount}",
+    "negative_bank": "البنك: الحين {now} ← بعدها {amount}",
+    "negative_cash": "الصندوق: الحين {now} ← بعدها {amount}",
     "covered_bank": "رصيد البنك المكتوب (يوم {day}) يشملها، فما يتغير",
     "covered_cash": "رصيد الصندوق المكتوب (يوم {day}) يشملها، فما يتغير",
     "noBalance_bank": "رصيد البنك ما انكتب بعد، فما نقدر نقول كم يصير",
@@ -6096,9 +6096,9 @@
     "totalsYear": "مجاميع {year}",
     "totalsAll": "مجاميع كل السنوات",
     "cents": "المبلغ بمنزلتين عشريتين بس",
-    "cancelAfter_bank": "البنك الحين {now}، بعد الإلغاء {after}",
-    "cancelAfter_cash": "الصندوق الحين {now}، بعد الإلغاء {after}",
-    "cancelOwed": "عليك من السلف الحين {now}، بعد الإلغاء {after}"
+    "cancelAfter_bank": "البنك: الحين {now} ← بعد الإلغاء {after}",
+    "cancelAfter_cash": "الصندوق: الحين {now} ← بعد الإلغاء {after}",
+    "cancelOwed": "عليك من السلف: الحين {now} ← بعد الإلغاء {after}"
   },
   "ownerVoucher": {
     "titleOut": "سند صرف للمالك",

@@ -71,6 +71,7 @@ export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAcco
             </Button>
           )}
         </div>
+        {data.moves.length > 0 && (<>
         <p className="-mb-2 text-[13px] font-semibold text-muted-foreground" data-testid="owner-totals-title">{year === "all" ? t("totalsAll") : t("totalsYear", { year })}</p>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2" data-testid="owner-totals">
           {OWNER_KINDS.map((k) => (
@@ -80,15 +81,16 @@ export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAcco
             </div>
           ))}
         </div>
+        </>)}
       </Card>
 
-      <div className="grid gap-2 sm:flex sm:items-center sm:justify-between">
-        <Segmented name={t("filter")} value={kind} onChange={setKind} className="flex w-full sm:inline-flex sm:w-auto" options={(["all", "drawing", "advance", "deposit"] as const).map((k) => ({ value: k, label: t(`filter_${k}`) }))} />
+      {data.moves.length > 0 && <div className="grid gap-2 sm:flex sm:items-center sm:justify-between">
+        <Segmented natural name={t("filter")} value={kind} onChange={setKind} className="flex w-full sm:inline-flex sm:w-auto" options={(["all", "drawing", "advance", "deposit"] as const).map((k) => ({ value: k, label: t(`filter_${k}`) }))} />
         <NativeSelect aria-label={t("year")} value={year} onChange={(e) => setYear(e.target.value)} className="w-full sm:w-auto" data-testid="owner-year">
           {ownerYears(data.moves, thisYear).map((y) => <option key={y} value={y}>{y}</option>)}
           <option value="all">{t("yearAll")}</option>
         </NativeSelect>
-      </div>
+      </div>}
 
       <Card className="p-2" data-testid="owner-list">
         {list.length === 0 ? (
@@ -212,6 +214,7 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
   const future = !!day && day > data.today;
   const cents = amount.trim() !== "" && Math.round(value * 100) / 100 !== value;
   const over = kind === "repay" && value > 0 ? repayError(data.moves, value) : null;
+  const nothingOwed = kind === "repay" && ownerAdvances(data.moves).owed <= 0.005;
   const { owed: owedNow, open: openAdvances } = ownerAdvances(data.moves);
   // money can't come back before it went out (Munira): never before the oldest advance still owed
   const repayEarly = kind === "repay" && !!day && openAdvances.length > 0 && day < openAdvances[0].moved_on;
@@ -236,13 +239,18 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
     >
       <Segmented name={t("kind")} value={kind} onChange={setKind} options={OWNER_KINDS.map((k) => ({ value: k, label: t(`kind_${k}`) }))} />
       {kind === "repay" && owedNow <= 0.005 && <p className="text-[13px] text-muted-foreground" data-testid="owner-nothing-owed">{t("nothingOwed")}</p>}
-      <Field id="om-a" label={t("amount")} error={over ? t("moreThanOwed", { amount: fmt.money(over.owed) }) : cents ? t("cents") : undefined}>
+      <Field id="om-a" label={t("amount")} error={over && !nothingOwed ? t("moreThanOwed", { amount: fmt.money(over.owed) }) : cents ? t("cents") : undefined}>
         <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="owner-amount-input" />
       </Field>
       <Segmented name={t("account")} value={account} onChange={setAccount} options={(["bank", "cash"] as const).map((a) => ({ value: a, label: t(`account_${a}`) }))} />
       {after && !after.covered && (
         <p className={cn("text-[13px]", after.negative ? "font-semibold text-danger" : "text-muted-foreground")} data-testid="owner-after">
           {t(after.negative ? `negative_${account}` : `after_${account}`, { now: fmt.money(side!.now), amount: fmt.money(after.after) })}
+        </p>
+      )}
+      {!side && value > 0 && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="owner-no-balance">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(`noBalance_${account}`)}
         </p>
       )}
       {after?.negative && (
@@ -257,11 +265,6 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
       {after?.covered && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="owner-covered">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(`covered_${account}`, { day: fmt.date(side!.on) })}
-        </p>
-      )}
-      {!side && value > 0 && (
-        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="owner-no-balance">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(`noBalance_${account}`)}
         </p>
       )}
       {kind === "advance" && (

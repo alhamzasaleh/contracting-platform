@@ -59,7 +59,6 @@ test("the dialog: balance after it, a repayment above what he owes, the typed da
   await dialog.getByRole("radio", { name: "سلفة", exact: true }).click();
   await dialog.getByRole("radio", { name: "الصندوق" }).click();
   await dialog.getByTestId("owner-amount-input").fill("1500");
-  await expect(dialog.getByTestId("owner-after")).toContainText(/ويصير/);
   await expect(dialog.getByTestId("owner-after")).toContainText(/300\.00/);
   // saved only once confirmed (criterion 9)
   await expect(dialog.getByRole("button", { name: "تسجيل" })).toBeDisabled();
@@ -107,13 +106,16 @@ test("the printed voucher: out / in titles, the amount in words, a cancelled one
   await expect(page.getByTestId("owner-voucher-sign")).toHaveCount(0);
 });
 
-test("Sara, 5د-1: the filter fits a phone, a cancelled line, the empty list, totals of every year", async ({ page }) => {
+test("Sara, 5د-1: the filter fits a phone, a cancelled line, the empty list, totals of every year", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/dev/preview/reports/owner/cancelled");
-  // every filter choice keeps its label on one line inside its own box
-  for (const r of await page.getByRole("radiogroup", { name: "عرض" }).getByRole("radio").all()) {
-    const fits = await r.evaluate((b) => [...b.querySelectorAll("span span")].every((s) => (s as HTMLElement).scrollWidth <= b.clientWidth + 1));
-    expect(fits).toBe(true);
+  // every filter choice keeps its label inside its own box, Arabic and English (Sara: «Advances» needs 75 px)
+  for (const [lang, name] of [["en", "Show"], ["ar", "عرض"]] as const) {
+    await page.context().addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseURL! }]);
+    await page.goto("/dev/preview/reports/owner/cancelled");
+    for (const r of await page.getByRole("radiogroup", { name }).getByRole("radio").all()) {
+      const fits = await r.evaluate((b) => [...b.querySelectorAll("span span")].every((s) => (s as HTMLElement).scrollWidth <= b.clientWidth + 1 && s.getBoundingClientRect().right <= b.getBoundingClientRect().right + 1));
+      expect(fits, `${lang}`).toBe(true);
+    }
   }
   const dead = page.getByTestId("owner-line").filter({ hasText: "OD-2026-006" });
   await expect(dead.getByTestId("owner-cancelled")).toContainText("انسجّل مرتين");
@@ -123,5 +125,8 @@ test("Sara, 5د-1: the filter fits a phone, a cancelled line, the empty list, to
   await expect(page.getByTestId("owner-totals-title")).toContainText("كل السنوات");
   await page.goto("/dev/preview/reports/owner/empty");
   await expect(page.getByTestId("owner-list")).toContainText("ما فيه حركات بعد");
+  // nothing recorded: no zero totals, no filter (Sara, round 2)
+  await expect(page.getByTestId("owner-totals")).toHaveCount(0);
+  await expect(page.getByTestId("owner-year")).toHaveCount(0);
   await expect(page.getByTestId("owner-owed")).toContainText("ما عليك سلف");
 });
