@@ -145,7 +145,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
     { id: "g14", subcontractor_id: "s14", contract_id: "k1", scope: "أسقف جبس للمجلس", basis: "per_m2", rate: 15, quantity_m2: 380, schedule: "weekly", status: "closed", auto_progress: false,
       vat: { rate: 15, inclusive: false, since: "2026-10-01" },
       work: [{ id: "w14", work_date: "2026-11-24", quantity_m2: 380, percent: null, amount: 6555, net: 5700, vat: 855, note: null, auto: false }],
-      payments: [{ id: "p14", number: "SP-2026-012", paid_on: "2026-12-02", amount: 6900, method: "transfer", reference: "FT-88120", vat: 900, invoice_number: "F-1207", invoice_vat: 900, invoice_date: "2026-12-02", created_at: "2026-12-02T08:00:00Z" }],
+      payments: [{ id: "p14", number: "SP-2026-012", paid_on: "2026-12-02", amount: 6900, method: "transfer", reference: "FT-88120", vat: 900, invoice_number: "F-1207", invoice_vat: 900, invoice_date: "2026-12-02", invoice_file: true, created_at: "2026-12-02T08:00:00Z" }],
       receipts: [{ id: "r14", number: "SR-2026-003", received_on: "2026-12-14", amount: 345, method: "transfer", reference: "FT-91240", about: "refund", status: "live", cancel_reason: null, cancelled_on: null, proof: true, created_at: "2026-12-14T10:00:00Z" }],
       credit_due: { vat: 45, net: 300, payment_id: "p14", invoice_number: "F-1207", invoice_date: "2026-12-02" },
       // recorded with a wrong number and removed the same day: the expected note stands

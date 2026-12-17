@@ -1247,7 +1247,8 @@
     "backchargeTaxChanged": "تغيّرت حالته الضريبية بعد تسجيل الخصم، ألغه وسجّله من جديد",
     "backchargeOffsetInvoiced": "فاتورة المقاول مسجّلة على المقاصة، أزلها أولاً وسجّلها على سنده الجاي",
     "subOrderAnswered": "رددت على هذا العمل من قبل.",
-    "subOrderGone": "هذا العمل ما عاد مطلوباً منك."
+    "subOrderGone": "هذا العمل ما عاد مطلوباً منك.",
+    "subInvoiceFileNotAttached": "انحفظ السند، وما انرفق ملف الفاتورة. اضغط «حفظ» مرة ثانية أو أرفقه من سطر السند."
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3524,7 +3525,7 @@
     "vatIncludedDue": "شامل الضريبة المستحقة",
     "payVat": "منها ضريبة {vat}",
     "payInvoice": "فاتورته {number}",
-    "invoiceNumber": "رقم فاتورته الضريبية",
+    "invoiceNumber": "رقم فاتورة المقاول على هذه الدفعة",
     "payVatEstimate": "منها ضريبة تقريباً {vat}",
     "transferRef": "رقم الحوالة أو الشيك",
     "payNoInvoice": "بدون فاتورة ضريبية",
@@ -3533,7 +3534,7 @@
     "offsetFrom": "من خصم إصلاح على «{project}» · فاتورتنا <inv></inv>",
     "offsetFromNoInvoice": "من خصم إصلاح على «{project}»",
     "payVatHis": "ضريبة شغله {vat}",
-    "addInvoice": "إضافة رقم فاتورته",
+    "addInvoice": "إضافة رقم فاتورة المقاول",
     "addInvoiceNote": "يُصحَّح لين ما يوصل السند لقيود.",
     "invoiceNumberHint": "الرقم المكتوب على فاتورته؛ بدونه ما تُسترد ضريبة هذي الدفعة",
     "payVatZero": "بدون ضريبة: يغطي أعمالاً قبل تسجيله",
@@ -3541,7 +3542,7 @@
     "invoiceAlsoOffset": "نفس رقم فاتورته على تسوية المقاصة، وهذا متوقع إذا فاتورته تشمل الشغل كله.",
     "invoiceAlsoVoucher": "نفس رقم فاتورته على السند {voucher}، وهذا متوقع إذا فاتورته تشمل الشغل كله.",
     "invoiceTwice": "نفس رقم الفاتورة على السند {voucher}",
-    "editInvoice": "تعديل رقم فاتورته",
+    "editInvoice": "تعديل رقم فاتورة المقاول",
     "removeInvoice": "إزالة الرقم",
     "payVatBeforeReg": "بدون ضريبة: قبل تسجيله",
     "removeInvoiceSure": "تأكيد إزالة {number}",
@@ -3553,7 +3554,7 @@
     "invoiceVatEmpty": "اكتب ضريبة فاتورته (0 إذا ما فيها ضريبة)، تقديرنا ({vat})",
     "invoiceReviewTitle": "مراجعة فاتورته",
     "invoiceKeep": "اعتمدها كما هي",
-    "invoiceDialog": "فاتورته الضريبية",
+    "invoiceDialog": "فاتورة المقاول الضريبية",
     "payVatInvoice": "منها ضريبة فاتورته {vat}",
     "invoiceCompareInvoice": "في فاتورته {vat}",
     "invoiceCompareNow": "على أعمالها الحين {vat}",
@@ -3762,7 +3763,15 @@
     "bcVatOf": "منها ضريبتنا {vat} على تكلفة {net}",
     "bcVatIn": "ضريبة فاتورتنا {vat}",
     "offsetUnderHis": "منها مقاصة لشغله {amount}، ضريبتها {vat}",
-    "addInvoiceNoteOffset": "يُصحَّح أو يُزال ما دام الخصم قائماً."
+    "addInvoiceNoteOffset": "يُصحَّح أو يُزال ما دام الخصم قائماً.",
+    "invoiceFileOpen": "ملف فاتورته",
+    "invoiceFilePick": "إرفاق فاتورته",
+    "invoiceFileTitle": "ملف فاتورة المقاول",
+    "invoiceFileLabel": "صورة فاتورة المقاول",
+    "invoiceFileHint": "صورة أو PDF من فاتورته، ينحفظ مع السند",
+    "invoiceFileChange": "تغيير ملف فاتورته",
+    "invoiceFileRemove": "إزالة الملف",
+    "invoiceFileRemoveSure": "تأكيد إزالة الملف"
   },
   "petty": {
     "newAccount": "عهدة جديدة",

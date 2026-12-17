@@ -439,6 +439,8 @@ export type SubActions = {
   cancelPayment?: (i: { id: string; reason: string }) => Promise<ActionResult>;
   /** his tax invoice number after the voucher, once (finance.manage) */
   setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>;
+  /** the file of his tax invoice on a voucher (Saleh, Dec 2026): `id` or the pay dialog's `key`, a `file` — none = remove */
+  setInvoiceFile?: (fd: FormData) => Promise<ActionResult>;
   /** his own page (purchases.manage): a new link (shown once) / revoke */
   issueLink?: Act<{ url: string }>; revokeLinks?: Act;
   /** piece 4ح: the same link 90 days from today (purchases.manage + costs.view) */
@@ -769,6 +771,12 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                     {[(e.vat ?? 0) > 0 ? t("payVat", { vat: fmt.money(e.vat!) }) : null, e.invoice_number ? t("payInvoice", { number: ltr(e.invoice_number) }) : null].filter(Boolean).join(" · ")}
                                   </span>
                                 )}
+                                {(e.type === "pay" || e.type === "void") && e.invoice_file && data.canSeeVouchers && (
+                                  <a href={`/api/sub-payments/${e.id}/invoice`} target="_blank" rel="noreferrer" className="me-2 inline-flex items-center gap-0.5 text-[13px] font-semibold text-foreground underline pointer-coarse:min-h-11" data-testid="sub-invoice-file">
+                                    <FileText className="size-3" aria-hidden /> {t("invoiceFileOpen")}
+                                  </a>
+                                )}
+                                {e.type === "pay" && e.invoice_number && !e.invoice_file && data.canPay && actions?.setInvoiceFile && <InvoiceFile pay={e} save={actions.setInvoiceFile} />}
                                 {e.type === "pay" && e.invoice_review && (
                                   <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="pay-invoice-review">
                                     <span className="font-semibold text-warning">{t("invoiceReview")}</span>
@@ -817,6 +825,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                     others={hisPayments}
                                     cancel={data.canCancel ? actions?.cancelPayment : undefined}
                                     setInvoice={data.canPay && e.invoice_number && !e.inQoyod && !e.closedQuarter ? actions?.setInvoice : undefined}
+                                    setInvoiceFile={data.canPay && e.invoice_file ? actions?.setInvoiceFile : undefined}
                                   />
                                 )}
                                 {e.type === "void" && (
@@ -886,20 +895,22 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
           actions={{ add: actions.addReceipt, addProof: actions.addReceiptProof }}
         />
       )}
-      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => [...g.payments, ...(g.offsets ?? [])])} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} pendingTaken={pendingTakenOf(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id))} decider={data.decideBackcharges} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
+      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => [...g.payments, ...(g.offsets ?? [])])} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} pendingTaken={pendingTakenOf(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id))} decider={data.decideBackcharges} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} saveInvoiceFile={data.canPay ? actions?.setInvoiceFile : undefined} />}
     </div>
   );
 }
 
 /** A voucher's «⋯»: correct his invoice number (finance, until Qoyod) and cancel it (the owner). */
-function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgreementView["payments"][number]; g: SubAgreementView; others: SubAgreementView["payments"]; cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult> }) {
+function PayLineMenu({ entry, g, others, cancel, setInvoice, setInvoiceFile }: { entry: SubAgreementView["payments"][number]; g: SubAgreementView; others: SubAgreementView["payments"]; cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>; /** change / remove the attached file of his invoice */ setInvoiceFile?: (fd: FormData) => Promise<ActionResult> }) {
   const [edit, setEdit] = React.useState(false);
-  if (!cancel && !setInvoice) return null;
+  const [editFile, setEditFile] = React.useState(false);
+  if (!cancel && !setInvoice && !setInvoiceFile) return null;
   // his live credit note lowers this voucher's invoice: neither the invoice nor the voucher moves under it (Munira, 5ج-2 round 2)
   const noteOn = g.credit_notes?.find((c) => c.payment_id === entry.id && !c.removed)?.number ?? null;
   return (
     <>
-      <CancelVoucher entry={entry} g={g} cancel={cancel} noteOn={noteOn} onEditInvoice={setInvoice ? () => setEdit(true) : undefined} />
+      <CancelVoucher entry={entry} g={g} cancel={cancel} noteOn={noteOn} onEditInvoice={setInvoice ? () => setEdit(true) : undefined} onEditInvoiceFile={setInvoiceFile ? () => setEditFile(true) : undefined} />
+      {setInvoiceFile && <InvoiceFile pay={entry} save={setInvoiceFile} open={editFile} onClose={() => setEditFile(false)} />}
       {setInvoice && <AddInvoice pay={entry} others={others} save={setInvoice} cap={invoiceVatMax(g.vat, entry.paid_on, entry.amount, entry.invoice_vat_now ?? entry.vat ?? 0)} open={edit} onClose={() => setEdit(false)} />}
     </>
   );
@@ -911,7 +922,7 @@ function useVatQuarterName() {
   return (period: string) => tf("vatQuarter", { q: Math.floor((Number(period.slice(5, 7)) - 1) / 3) + 1, y: period.slice(0, 4) });
 }
 
-function CancelVoucher({ entry, g, cancel, onEditInvoice, noteOn = null }: { /** his live credit note on this voucher's invoice */ noteOn?: string | null; entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null; ack?: ReceiptAck | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
+function CancelVoucher({ entry, g, cancel, onEditInvoice, onEditInvoiceFile, noteOn = null }: { /** change / remove the file of his invoice (Saleh, Dec 2026) */ onEditInvoiceFile?: () => void; /** his live credit note on this voucher's invoice */ noteOn?: string | null; entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null; ack?: ReceiptAck | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
   const t = useTranslations("subs");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -936,6 +947,11 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice, noteOn = null }: { /**
           {onEditInvoice && (
             <DropdownMenuItem disabled={!!noteOn} onSelect={onEditInvoice} data-testid="edit-invoice">
               <FileText /> {t("editInvoice")}
+            </DropdownMenuItem>
+          )}
+          {onEditInvoiceFile && (
+            <DropdownMenuItem onSelect={onEditInvoiceFile} data-testid="edit-invoice-file">
+              <Paperclip /> {t("invoiceFileChange")}
             </DropdownMenuItem>
           )}
           {cancel && (
@@ -1441,6 +1457,60 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
   );
 }
 
+/**
+ * «إرفاق فاتورته» (Saleh, Dec 2026): the photo / PDF of his tax invoice beside its number on the voucher —
+ * attached any time (no figure changes, so Qoyod doesn't hold it), changed or removed from the voucher's «⋯».
+ */
+function InvoiceFile({ pay, save, open: openAt, onClose }: { pay: SubAgreementView["payments"][number]; save: (fd: FormData) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void }) {
+  const t = useTranslations("subs");
+  const { fmt } = useFormatter();
+  const [own, setOwn] = React.useState(false);
+  const controlled = openAt !== undefined;
+  const open = controlled ? openAt : own;
+  const close = () => (controlled ? onClose?.() : setOwn(false));
+  const [file, setFile] = React.useState<File | null>(null);
+  const [confirmRemove, setConfirmRemove] = React.useState(false);
+  const { run, pending } = useActionRunner();
+  const send = async (f: File | null) => {
+    const fd = new FormData();
+    fd.set("id", pay.id);
+    if (f) {
+      const body = await proofBody(f);
+      if (!(body instanceof Blob)) return body;
+      fd.set("file", body);
+    }
+    return save(fd);
+  };
+  return (
+    <>
+      {!controlled && (
+        <button type="button" className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11" onClick={() => setOwn(true)} data-testid="attach-invoice-file">
+          <Paperclip className="size-3" aria-hidden /> {t("invoiceFilePick")}
+        </button>
+      )}
+      {open && (
+        <FormDialog
+          open
+          onOpenChange={(v) => { if (!v) { close(); setFile(null); setConfirmRemove(false); } }}
+          title={t("invoiceFileTitle")}
+          description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <> · {t("payInvoice", { number: ltr(pay.invoice_number) })}</> : null}</>}
+          pending={pending}
+          submitDisabled={!file}
+          onSubmit={() => run(() => send(file), { onSuccess: () => { close(); setFile(null); } })}
+        >
+          <ProofPicker id={`inv-file-${pay.id}`} file={file} onChange={setFile} label={t("invoiceFileLabel")} button={t("invoiceFilePick")} hint={t("invoiceFileHint")} />
+          {pay.invoice_file && (
+            <Button type="button" variant={confirmRemove ? "danger" : "secondary"} size="sm" className="justify-self-start" disabled={pending}
+              onClick={() => (confirmRemove ? run(() => send(null), { onSuccess: close }) : setConfirmRemove(true))} data-testid="remove-invoice-file">
+              {confirmRemove ? t("invoiceFileRemoveSure") : t("invoiceFileRemove")}
+            </Button>
+          )}
+        </FormDialog>
+      )}
+    </>
+  );
+}
+
 /** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — corrected until the voucher reaches Qoyod (Sara). */
 function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, label }: { /** an offset (4هـ-3) has no voucher number: named by `label` */ label?: string; pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatMax`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
   const t = useTranslations("subs");
@@ -1533,7 +1603,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, lab
   );
 }
 
-function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pendingTaken = 0, decider = false, onClose, save, saveProof }: { agreement: SubAgreementView; who: string; /** what we owe him over all his agreements: a deduction on another one lowers it (bug-hunter) */ overallDue?: number; /** repair deductions of his waiting for approval (Sara) */ pendingTaken?: number; decider?: boolean; balanceDays?: SubcontractorsData["balanceDays"]; /** his vouchers on every agreement (the same invoice number twice is said) */ allPayments?: SubAgreementView["payments"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
+function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pendingTaken = 0, decider = false, onClose, save, saveProof, saveInvoiceFile }: { /** the file of his invoice, attached right after the voucher is saved (Saleh, Dec 2026) */ saveInvoiceFile?: (fd: FormData) => Promise<ActionResult>; agreement: SubAgreementView; who: string; /** what we owe him over all his agreements: a deduction on another one lowers it (bug-hunter) */ overallDue?: number; /** repair deductions of his waiting for approval (Sara) */ pendingTaken?: number; decider?: boolean; balanceDays?: SubcontractorsData["balanceDays"]; /** his vouchers on every agreement (the same invoice number twice is said) */ allPayments?: SubAgreementView["payments"]; onClose: () => void; save?: Act; saveProof?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("subs");
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
@@ -1557,6 +1627,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
   // his invoice's own date (Saleh, Dec 2026): the payment day until typed
   const [invDate, setInvDate] = React.useState<string | null>(null);
   const [file, setFile] = React.useState<File | null>(null);
+  const [invFile, setInvFile] = React.useState<File | null>(null);
   // one key per dialog: sending again after a lost answer is recognised as the same payment
   const [key] = React.useState(() => crypto.randomUUID());
   const over = num(amount) > sum.due + 0.005;
@@ -1605,6 +1676,19 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
     fd.set("file", body);
     return saveProof!(fd);
   };
+  // his invoice's file goes right after the voucher, found by this dialog's key; a file too large is said
+  // before anything is saved, and a failed attach is said (saving again finds the voucher and attaches)
+  const sendAll = async () => {
+    const attach = invoiceNumber && invFile && saveInvoiceFile ? await proofBody(invFile) : null;
+    if (attach && !(attach instanceof Blob)) return attach;
+    const r = await send();
+    if (!r.ok || !(attach instanceof Blob)) return r;
+    const fd = new FormData();
+    fd.set("key", key);
+    fd.set("file", attach);
+    const a = await settle(() => saveInvoiceFile!(fd));
+    return a.ok ? a : ({ ok: false, error: "subInvoiceFileNotAttached" } as ActionResult);
+  };
   return (
     <FormDialog
       open
@@ -1615,7 +1699,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
           : t("dueNow", { amount: fmt.money(sum.due) })}</>}
       pending={pending}
       submitDisabled={!date || future || !(num(amount) > 0) || invoiceVatOver || invoiceVatEmpty || (!!invoiceNumber && !invoiceDate) || invoiceDateFuture}
-      onSubmit={() => run((withProof ? saveProof : save) && send, { onSuccess: onClose })}
+      onSubmit={() => run((withProof ? saveProof : save) && sendAll, { onSuccess: onClose })}
     >
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id="py-d" label={t("date")} error={future ? te("futureDate") : undefined}>
@@ -1683,6 +1767,7 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
           </Field>
         </div>
       )}
+      {invoiceNumber && saveInvoiceFile && <ProofPicker id="py-inv-file" file={invFile} onChange={setInvFile} label={t("invoiceFileLabel")} button={t("invoiceFilePick")} hint={t("invoiceFileHint")} />}
       {invoiceDup?.method === "offset" ? (
         <p className="rounded-2xl bg-muted px-4 py-2 text-[13px] text-muted-foreground" data-testid="invoice-twin-offset">{t("invoiceAlsoOffset")}</p>
       ) : invoiceDup && (

@@ -728,6 +728,65 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   return done();
 }
 
+/**
+ * His tax invoice's file on a voucher (Saleh, 17 Dec 2026): a photo or PDF attached beside its invoice
+ * number — when paying (found by the dialog's key, right after the voucher is saved) or later (by the
+ * voucher's id). No file = remove it. The server uploads under the agreement's project
+ * (transfer-proofs/<org>/<contract>/subinv-<uuid>.<ext>); `set_sub_invoice_file` (finance.manage + the
+ * project) names it and returns the file it replaced, removed here. A refused attach removes the new file.
+ */
+export async function setSubInvoiceFile(fd: FormData): Promise<ActionResult> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = z
+    .object({ id: id.nullable(), key: id.nullable() })
+    .strict()
+    .refine((v) => !!v.id !== !!v.key)
+    .safeParse({ id: (fd.get("id") as string | null) || null, key: (fd.get("key") as string | null) || null });
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const orgId = session.organization.id;
+  const admin = createAdminClient();
+  // the voucher and its project's folder (this organization only; the function checks the user's access)
+  const base = admin.from("subcontractor_payments").select("id, agreement_id").neq("method", "offset").eq("organization_id", orgId);
+  const { data: pay } = await (parsed.data.id ? base.eq("id", parsed.data.id) : base.eq("client_key", parsed.data.key!)).maybeSingle();
+  if (!pay) return { ok: false, error: parsed.data.id ? "subPayAlreadyCancelled" : "error" };
+  const supabase = await createClient();
+  const refused = (message: string | undefined) => {
+    if ((message ?? "").includes("payment cancelled")) return { ok: false as const, error: "subPayAlreadyCancelled" };
+    if ((message ?? "").includes("not allowed")) return { ok: false as const, error: "noAccess" };
+    return null;
+  };
+  const removeFile = async (path: string | null | undefined) => {
+    if (!path) return;
+    const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
+    if (rm) console.error("[subs] invoice file not removed", rm.message);
+  };
+  const raw = fd.get("file");
+  if (raw == null || raw === "") {
+    const { data: old, error } = await supabase.rpc("set_sub_invoice_file", { p_payment: pay.id, p_path: null, p_type: null });
+    if (error) return refused(error.message) ?? fail(error, "sub invoice file remove");
+    await removeFile(old as string | null);
+    return done();
+  }
+  const file = await transferFile(raw);
+  if (!file.ok) return file;
+  const { data: g } = await admin.from("subcontractor_agreements").select("contract_id").eq("id", pay.agreement_id).eq("organization_id", orgId).maybeSingle();
+  if (!g?.contract_id) return { ok: false, error: "noAccess" };
+  const path = `${orgId}/${g.contract_id}/subinv-${randomUUID()}.${transferFileExt(file.type)}`;
+  const up = await admin.storage.from("transfer-proofs").upload(path, file.bytes, { contentType: file.type, upsert: false });
+  if (up.error) {
+    console.error("[subs] invoice file upload failed");
+    return { ok: false, error: "error" };
+  }
+  const { data: old, error } = await supabase.rpc("set_sub_invoice_file", { p_payment: pay.id, p_path: path, p_type: file.type });
+  if (error) {
+    await removeFile(path);
+    return refused(error.message) ?? fail(error, "sub invoice file");
+  }
+  await removeFile(old as string | null);
+  return done();
+}
+
 // --- Money a subcontractor gives back (piece 5ج-1) ---------------------------------
 
 const receiptInput = z.object({ key: id, agreement_id: id, received_on: day, amount: z.number().positive().max(100_000_000), method: z.enum(["transfer", "cash"]), reference: optText(80) }).strict();

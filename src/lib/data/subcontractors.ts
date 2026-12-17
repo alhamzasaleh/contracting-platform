@@ -66,7 +66,7 @@ export type SubAgreementView = {
   vat_review?: boolean;
   /** amount = the total (his balance counts it); net + vat its split */
   work: { id: string; work_date: string; /** the Riyadh day it was recorded: due from the later of the two (piece 4d) */ recorded?: string; /** each later increase on its own day (Abdulaziz, Dec 2026) */ raises?: WorkRaise[]; quantity_m2: number | null; percent: number | null; amount: number; net?: number; vat?: number; note: string | null; auto: boolean }[];
-  payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean;
+  payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean; /** the file of his tax invoice is attached (Saleh, Dec 2026) */ invoice_file?: boolean;
     /** his VAT within it (database, piece 2b) and his tax invoice number */ vat?: number; invoice_number?: string | null;
     /** the VAT on his invoice (Saleh, «أ»): the voucher carries it; review = the estimate moved since («راجع فاتورته») */
     invoice_vat?: number | null; invoice_review?: boolean; invoice_vat_now?: number | null; /** his invoice's own date */ invoice_date?: string | null;
@@ -113,7 +113,7 @@ export type SubCreditNote = {
   removed: boolean; removed_on: string | null; removed_reason: string | null; /** a closed VAT quarter covers it (its first day) */ closedQuarter?: string | null;
 };
 export type SubCreditDue = { vat: number; net: number; payment_id: string; invoice_number: string; invoice_date: string };
-export type SubVoid = { id: string; number: string; paid_on: string; amount: number; method: string; reason: string; cancelled_at: string; /** its transfer proof stays reachable */ proof?: boolean; /** he had confirmed it from his page before it was cancelled (piece 5أ) */ received_at?: string | null };
+export type SubVoid = { id: string; number: string; paid_on: string; amount: number; method: string; reason: string; cancelled_at: string; /** its transfer proof stays reachable */ proof?: boolean; /** and the file of his invoice */ invoice_file?: boolean; /** he had confirmed it from his page before it was cancelled (piece 5أ) */ received_at?: string | null };
 export type SubcontractorsData = {
   /** the viewer decides repair deductions (approvals.decide + costs.view) */
   decideBackcharges?: boolean;
@@ -161,7 +161,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, number, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review, supplies, starts_on, ends_on, created_at, terms_edited").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions, deliveries, receipts, creditNotes, creditDue, creditClosed, fromOrders] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions, deliveries, receipts, creditNotes, creditDue, creditClosed, fromOrders, invoiceFiles] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, address, city, cr_number, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at, raises").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -265,6 +265,8 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       if (error) throw error;
       return new Map((data ?? []).map((o) => [o.agreement_id as string, o.answered_at as string]));
     }),
+    // vouchers carrying the file of his tax invoice (Saleh, Dec 2026; read like his vouchers)
+    rows(supabase.from("subcontractor_invoice_files").select("payment_id").eq("organization_id", orgId).limit(10000)).then((r) => new Set(r.map((f) => f.payment_id))),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -281,9 +283,9 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map(({ created_at, raises, ...w }) => ({ ...w, recorded: riyadhDay(created_at), raises: workRaisesOf(raises), amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-      payments: (payments ?? []).filter((p) => p.agreement_id === g.id && p.method !== "offset").map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
+      payments: (payments ?? []).filter((p) => p.agreement_id === g.id && p.method !== "offset").map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, invoice_file: invoiceFiles.has(p.id), inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
       offsets: (payments ?? []).filter((p) => p.agreement_id === g.id && p.method === "offset").map(({ proof_type, ...p }) => ({ ...p, number: p.number ?? "", backcharge_id: p.backcharge_id ?? "", amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
-      voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null, received_at: acks.get(v.id)?.received_at ?? null })),
+      voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null, invoice_file: invoiceFiles.has(v.id), received_at: acks.get(v.id)?.received_at ?? null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
       warranty: warranties.get(g.id) ?? null,
       receipts: receipts.filter((r) => r.agreement_id === g.id).map(({ agreement_id: _r, proof_type, cancelled_at, ...r }) => ({ ...r, amount: n(r.amount), proof: proof_type != null, cancelled_on: cancelled_at ? riyadhDay(cancelled_at) : null })),
