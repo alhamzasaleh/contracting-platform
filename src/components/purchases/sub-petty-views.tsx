@@ -138,7 +138,9 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
         ) : null}
         <p className="flex flex-wrap gap-x-3 text-[12px] opacity-80">
           <span>{t("subsEarnedShort", { v: fmt.money(x.earned) })}</span>
-          <span>{t("subsPaidShort", { v: fmt.money(x.paid) })}</span>
+          {/* «المدفوع» = his vouchers, as on the agreement and the statement; what he gave back apart (Sara, 5ج-1 round 2) */}
+          <span>{t("subsPaidShort", { v: fmt.money(x.vouchers) })}</span>
+          {x.received > 0.005 && <span data-testid="sub-head-back">{t("subsBackShort", { v: fmt.money(x.received) })}</span>}
           {/* the line adds up to the balance (Sara, 4هـ-2): what was taken off him for repairs */}
           {x.taken > 0.005 && <span data-testid="sub-head-taken">{t("subsTakenShort", { v: fmt.money(x.taken) })}</span>}
         </p>
@@ -559,7 +561,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
               )}
               {!single && data.canManage && s.is_active && data.allProjects !== false && <SubLink s={s} link={(data.links ?? []).find((l) => l.subcontractor_id === s.id) ?? null} orgName={orgName} actions={actions} working={own.some((g) => g.status === "active") || Math.abs(due) > 0.005} owed={due > 0.005} />}
               {own.length === 0 && <p className="text-[13px] text-muted-foreground">{t("noAgreements")}</p>}
-              {own.map((g) => {
+              {own.map((g, gi) => {
                 const earned = g.work.reduce((a, w) => a + w.amount, 0);
                 const paid = paidOf([g]);
                 // an approved repair deduction lowers what is due on it, like a payment (piece 4هـ-2)
@@ -670,6 +672,9 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     {/* his credit note expected (piece 5ج-2): asked, recorded here */}
                     <CreditDueLine
                       g={g}
+                      // the page's one clay step when nothing weighs more: nothing owed to him, nothing of ours to
+                      // collect, no agreement to review (Sara, 5ج-2: he is listed under «يحتاج إجراء» for it)
+                      primary={own.findIndex((x) => x.credit_due) === gi && due <= 0.005 && !receiptTarget(own) && !own.some((x) => x.status === "active" && x.review)}
                       sub={{ name: s.name, phone: s.phone }}
                       project={p?.client ?? ""}
                       orgName={orgName}
@@ -683,7 +688,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                           <Plus /> {t("addWork")}
                         </Button>
                       )}
-                      {data.canPay && (
+                      {/* a closed agreement takes a payment only while something is owed to him on it (Sara, 5ج-1 round 2) */}
+                      {data.canPay && (g.status === "active" || sum.due > 0.005) && (
                         <Button size="sm" variant="secondary" onClick={() => setPayFor(g)}>
                           <Banknote /> {t("addPayment")}
                         </Button>
@@ -717,7 +723,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                   <span className="ms-1.5"><DocNo>{e.number}</DocNo></span>
                                 ))}
                                 {e.type !== "work" && e.proof && data.canSeeVouchers && (
-                                  <a href={`/api/sub-payments/${e.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 text-primary hover:underline pointer-coarse:min-h-11" data-testid="sub-proof">
+                                  <a href={`/api/sub-payments/${e.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 font-semibold text-foreground underline pointer-coarse:min-h-11" data-testid="sub-proof">
                                     <Paperclip className="size-3" aria-hidden /> {t("proofOpen")}
                                   </a>
                                 )}

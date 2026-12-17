@@ -23,7 +23,10 @@ import type { ActionResult } from "@/lib/actions";
 import type { SubAgreementView, SubCreditNote } from "@/lib/data/subcontractors";
 import { creditInvoices, creditPrefill, creditVatFits } from "@/lib/subcontractors/credit-notes";
 import { toNumber } from "@/lib/validation/numbers";
-import { cn, iso, ltr } from "@/lib/utils";
+import { cn, ltr } from "@/lib/utils";
+
+/** a document number that never breaks at its hyphen, isolated LTR (Sara, 5ج-2: «F-\n1207») */
+const nowrapLtr = (x: string) => ltr(x.replace(/-/g, "\u2060-\u2060"));
 
 export type CreditActions = {
   record: (i: Record<string, unknown>) => Promise<ActionResult>;
@@ -36,9 +39,10 @@ const todayRiyadh = () => new Date(Date.now() + 3 * 3_600_000).toISOString().sli
 const cents = (v: string) => v.trim() !== "" && Math.round(num(v) * 100) / 100 !== num(v);
 
 /** «ينتظر إشعاره الدائن: ضريبة 45.00 على فاتورته F-1207» + record + ask on WhatsApp (only when one is expected) */
-export function CreditDueLine({ g, sub, project, orgName, rate, actions }: {
+export function CreditDueLine({ g, sub, project, orgName, rate, actions, primary = false }: {
   g: SubAgreementView; sub: { name: string; phone: string | null }; project: string; orgName: string; rate: number;
   /** finance.manage only */ actions?: CreditActions;
+  /** the page's one clay step (Sara, 5ج-2) */ primary?: boolean;
 }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
@@ -49,19 +53,19 @@ export function CreditDueLine({ g, sub, project, orgName, rate, actions }: {
     <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-[13px]" data-testid="credit-due">
       <AlertTriangle className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 basis-[calc(100%-2rem)]">
-        {t("creditDue", { vat: fmt.money(due.vat), invoice: ltr(due.invoice_number) })}
-        <span className="block text-muted-foreground">{t("creditDueHint")}</span>
+        {t("creditDue", { vat: fmt.money(due.vat), invoice: nowrapLtr(due.invoice_number) })}
       </span>
-      <WhatsAppButton
-        phone={sub.phone}
-        label={t("creditAskButton")}
-        text={t("waCreditAsk", { name: sub.name, invoice: ltr(due.invoice_number), vat: fmt.money(due.vat), net: fmt.money(due.net), project, org: orgName })}
-      />
+      {/* recording it first, asking him after (Sara, 5ج-2); what it moves is said once, in the dialog */}
       {actions && (
-        <Button size="sm" variant="secondary" onClick={() => setOpen(true)} data-testid="credit-record">
+        <Button size="sm" variant={primary ? "primary" : "secondary"} onClick={() => setOpen(true)} data-testid="credit-record">
           {t("creditRecord")}
         </Button>
       )}
+      <WhatsAppButton
+        phone={sub.phone}
+        label={t("creditAskButton")}
+        text={t("waCreditAsk", { name: sub.name, invoice: ltr(due.invoice_number), vat: fmt.money(due.vat), net: fmt.money(due.net), total: fmt.money(Math.round((due.net + due.vat) * 100) / 100), project, org: orgName })}
+      />
       {open && actions && <CreditNoteDialog g={g} who={sub.name} rate={rate} onClose={() => setOpen(false)} actions={actions} />}
     </div>
   );
@@ -76,7 +80,7 @@ export function CreditNoteDialog({ g, who, rate, onClose, actions }: {
   const { run, pending } = useActionRunner();
   const due = g.credit_due!;
   const invoices = creditInvoices(g.payments, g.credit_notes);
-  const start = creditPrefill(due.vat, rate);
+  const start = creditPrefill(due, rate);
   const [todayNow] = React.useState(todayRiyadh);
   const [key] = React.useState(() => crypto.randomUUID());
   const [payment, setPayment] = React.useState(invoices.some((p) => p.id === due.payment_id) ? due.payment_id : (invoices[0]?.id ?? ""));
@@ -119,11 +123,18 @@ export function CreditNoteDialog({ g, who, rate, onClose, actions }: {
       onSubmit={() => run(send, { onSuccess: onClose, onFieldErrors: setErrs })}
     >
       <Field id="cn-inv" label={t("creditInvoice")} error={err("payment_id")}>
-        <NativeSelect id="cn-inv" value={payment} onChange={(e) => setPayment(e.target.value)} data-testid="credit-invoice">
-          {invoices.map((p) => (
-            <option key={p.id} value={p.id}>{ltr(p.invoice_number ?? "")} · {ltr(p.number)} · {t("creditInvoiceLeft", { vat: fmt.money(p.left) })}</option>
-          ))}
-        </NativeSelect>
+        {/* one invoice: said, not a list cut on a phone (Sara, 5ج-2) */}
+        {invoices.length === 1 ? (
+          <p className="text-[14px]" data-testid="credit-invoice-one">
+            <span className="whitespace-nowrap">{ltr(invoices[0].invoice_number ?? "")}</span> · <DocNo>{invoices[0].number}</DocNo> · {t("creditInvoiceLeft", { vat: fmt.money(invoices[0].left) })}
+          </p>
+        ) : (
+          <NativeSelect id="cn-inv" value={payment} onChange={(e) => setPayment(e.target.value)} data-testid="credit-invoice">
+            {invoices.map((p) => (
+              <option key={p.id} value={p.id}>{ltr(p.invoice_number ?? "")} · {ltr(p.number)} · {t("creditInvoiceLeft", { vat: fmt.money(p.left) })}</option>
+            ))}
+          </NativeSelect>
+        )}
       </Field>
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id="cn-no" label={t("creditNumber")} error={err("number")}>
@@ -151,7 +162,7 @@ export function CreditNoteDialog({ g, who, rate, onClose, actions }: {
         </Field>
       </div>
       <p className="text-[13px]" data-testid="credit-total">{t("creditTotal", { amount: fmt.money(Math.round((vNet + vVat) * 100) / 100) })}</p>
-      {actions.recordFile && <ProofPicker id="cn-f" file={file} onChange={setFile} label={t("creditFile")} />}
+      {actions.recordFile && <ProofPicker id="cn-f" file={file} onChange={setFile} label={t("creditFile")} hint={t("creditFileHint")} button={t("creditFileButton")} />}
       <p className="text-[13px] text-muted-foreground">{t("creditNoBalance")}</p>
     </FormDialog>
   );
@@ -165,11 +176,11 @@ export function CreditNoteLine({ c, canSeeFile, remove }: {
   const { fmt } = useFormatter();
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1" data-testid="credit-line">
-      <span className="min-w-0 flex-1">
-        {fmt.date(c.date)} · {t("creditMove")} <bdi dir="ltr">{c.number}</bdi>
-        {c.invoice_number && <> · {t("creditOn", { invoice: ltr(c.invoice_number) })}</>}
+      <span className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <span className="whitespace-nowrap">{fmt.date(c.date)}</span> · {t("creditMove")} <bdi dir="ltr" className="whitespace-nowrap">{c.number}</bdi>
+        {c.invoice_number && <> · {t("creditOn", { invoice: nowrapLtr(c.invoice_number) })}</>}
         {c.file && canSeeFile && (
-          <a href={`/api/sub-credit-notes/${c.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 text-primary hover:underline pointer-coarse:min-h-11" data-testid="credit-file">
+          <a href={`/api/sub-credit-notes/${c.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 font-semibold text-foreground underline pointer-coarse:min-h-11" data-testid="credit-file">
             <Paperclip className="size-3" aria-hidden /> {t("creditFileOpen")}
           </a>
         )}
@@ -178,16 +189,18 @@ export function CreditNoteLine({ c, canSeeFile, remove }: {
         </span>
         {c.removed && (
           <>
-            <span className="ms-1.5 rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger" data-testid="credit-removed">{t("creditRemoved")}</span>
+            {/* 12 px and the darker red: AA on its soft ground (Sara, 5ج-2) */}
+            <span className="ms-1.5 rounded-full px-2 py-0.5 text-[12px] font-bold text-danger ring-1 ring-danger/40 bg-surface" data-testid="credit-removed">{t("creditRemoved")}</span>
             <span className="block text-muted-foreground"><bdi>{t("creditRemovedBy", { date: fmt.date(c.removed_on ?? c.date), reason: c.removed_reason ?? "" })}</bdi></span>
           </>
         )}
         {!c.removed && c.closedQuarter && <span className="block text-[12px] text-muted-foreground">{t("creditClosed")}</span>}
       </span>
-      <span className="flex items-center gap-1">
-        {/* his balance never moves: the column says the VAT it lowers, muted */}
-        <span className={cn("min-w-[6.5rem] text-end font-latin whitespace-nowrap tabular-nums text-muted-foreground", c.removed && "line-through")}>
-          {iso(t("creditVatShort", { vat: fmt.money(c.vat) }))}
+      <span className="ms-auto flex items-center gap-1">
+        {/* his balance never moves: the column says the VAT it lowers, muted; a removed one strikes the amount only (Sara) */}
+        <span className="text-end whitespace-nowrap text-muted-foreground">
+          {t("creditVatWord")}{" "}
+          <span className={cn("font-latin tabular-nums", c.removed && "line-through")}>{"−\u00a0"}{fmt.money(c.vat)}</span>
         </span>
         {!c.removed && remove && !c.closedQuarter ? <RemoveCredit c={c} remove={remove} /> : remove ? <span className="w-11 pointer-fine:w-9" aria-hidden /> : null}
       </span>

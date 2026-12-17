@@ -115,20 +115,22 @@ describe("the subcontractors list", () => {
       ["SC-2026-007", "due"],
       // his credit note expected on a closed agreement (piece 5ج-2): after the reviews, before what only awaits his signature
       ["SC-2026-014", null],
+      // paid in full, then a repair deduction of 180.00 (Sara, 4هـ-2); he gave back 100.00 (SR-2026-001, 5ج-1):
+      // 80.00 of ours with nothing of his running to take it from — to collect, above the settled (Sara, 5ج-1 round 2)
+      ["SC-2026-010", null],
       // an agreement waiting for his signature (piece 5ب) comes before one with no agreement at all
       ["SC-2026-006", "none"],
       ["SC-2026-003", null],
-      // paid in full, then a repair deduction of 180.00 (Sara, 4هـ-2); he gave back 100.00 (SR-2026-001, 5ج-1)
-      ["SC-2026-010", null],
       ["SC-2026-008", "stopped"],
     ]);
-    expect(rows.find((r) => r.number === "SC-2026-010")).toMatchObject({ balance: -80, owesUs: true });
+    expect(rows.find((r) => r.number === "SC-2026-010")).toMatchObject({ balance: -80, owesUs: true, collect: true });
+    expect(subListFilter(rows, "review", "").some((r) => r.number === "SC-2026-010")).toBe(true);
     expect(rows.find((r) => r.number === "SC-2026-005")!.balance).toBe(-1000);
     // he gave back the advance (SR-2026-003): settled, and his note for 45.00 is expected — «يحتاج إجراء»
     expect(rows.find((r) => r.number === "SC-2026-014")).toMatchObject({ balance: 0, creditDue: { vat: 45, invoice: "F-1207" } });
     expect(subListFilter(rows, "review", "").some((r) => r.number === "SC-2026-014")).toBe(true);
     // «يحتاج إجراء»: late money; Thursday's payment isn't an action on Tuesday (piece 4d)
-    expect(subListFilter(rows, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001", "SC-2026-004", "SC-2026-009", "SC-2026-005", "SC-2026-014"]);
+    expect(subListFilter(rows, "review", "").map((r) => r.number)).toEqual(["SC-2026-002", "SC-2026-001", "SC-2026-004", "SC-2026-009", "SC-2026-005", "SC-2026-014", "SC-2026-010"]);
     expect(rows.find((r) => r.number === "SC-2026-005")!.reported).toBe("SP-2026-004");
     expect(rows.filter((r) => r.reported).map((r) => r.number)).toEqual(["SC-2026-005"]);
     expect(subListFilter(rowsOn(SAMPLE_SUB_LIST, "2026-12-17"), "review", "").map((r) => r.number)).toContain("SC-2026-007");

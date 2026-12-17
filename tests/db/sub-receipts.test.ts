@@ -216,6 +216,25 @@ describe("a receipt in every reader of his balance", () => {
     await expect(as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1,'خطأ')", [x.p.id]))).rejects.toThrow(new RegExp(`cancel the receipt first:${n}`));
   });
 
+  it("a receipt dated back is checked on every later receipt's day too; a voucher's cancellation against the work (Munira, 5ج-1 round 2)", async () => {
+    // work 5,700; 6,000 paid on −15; 200 back on −10; 500 paid on −5
+    const c = await contract();
+    const s = await sub();
+    const a = await agreement(s.id, c, 500);
+    const w = await work(a, 400);
+    await pay(a, 6000, `${TODAY} - 15`);
+    await asAdmin((q) => q("update public.subcontractor_work set quantity_m2 = 380 where id = $1", [w]));
+    await receive(owner, a, 200, "transfer", `${TODAY} - 10`);
+    const late = await pay(a, 500, `${TODAY} - 5`);
+    // 300 dated −14: on −10 it would make 500 back against 300 paid ahead then
+    await expect(receive(owner, a, 300, "transfer", `${TODAY} - 14`)).rejects.toThrow(/more than owed that day:100.00/);
+    await receive(owner, a, 100, "transfer", `${TODAY} - 14`);
+    // 500 more ahead since −5; 400 of it back today, then that voucher can't be cancelled under it
+    const n = await receive(owner, a, 400, "transfer", TODAY);
+    await expect(as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1,'خطأ')", [late.id]))).rejects.toThrow(new RegExp(`cancel the receipt first:${n}`));
+    expect(await balance(s.id)).toBeCloseTo(-100, 2);
+  });
+
   it("its account line follows a voucher cancelled before it and an earlier receipt cancelled (Munira, 5ج-1)", async () => {
     const c = await contract();
     const s = await sub();

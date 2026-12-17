@@ -20,8 +20,10 @@ create table public.subcontractor_credit_notes (
   subcontractor_id uuid not null references public.subcontractors (id) on delete restrict,
   agreement_id uuid not null references public.subcontractor_agreements (id) on delete restrict,
   contract_id uuid not null references public.contracts (id) on delete restrict,
-  -- the voucher carrying the tax invoice it lowers
-  payment_id uuid not null references public.subcontractor_payments (id) on delete restrict,
+  -- the voucher carrying the tax invoice it lowers (a removed note lets go of it when that voucher is cancelled)
+  payment_id uuid references public.subcontractor_payments (id) on delete restrict,
+  -- his invoice's number as it was when the note was written (kept after the voucher is cancelled)
+  invoice_number text not null check (char_length(invoice_number) between 1 and 40),
   note_number text not null check (char_length(note_number) between 1 and 40),
   note_date date not null,
   net numeric(14, 2) not null check (net > 0),
@@ -37,7 +39,8 @@ create table public.subcontractor_credit_notes (
   created_at timestamptz not null default now(),
   created_by uuid references auth.users (id) on delete set null,
   constraint subcontractor_credit_notes_file check ((file_path is null) = (file_type is null)),
-  constraint subcontractor_credit_notes_removed check ((removed_at is null) = (removed_reason is null))
+  constraint subcontractor_credit_notes_removed check ((removed_at is null) = (removed_reason is null)),
+  constraint subcontractor_credit_notes_live_payment check (removed_at is not null or payment_id is not null)
 );
 -- his number once per subcontractor among live notes (another subcontractor may use the same)
 create unique index subcontractor_credit_notes_number on public.subcontractor_credit_notes (subcontractor_id, lower(note_number)) where removed_at is null;
@@ -113,6 +116,107 @@ end;
 $$;
 revoke all on function private.sub_credit_expected(uuid) from public;
 
+-- the amount before VAT his note should carry (criterion 21, Munira): the money behind the VAT expected, i.e. his
+-- invoices' taxable parts (which include their VAT) − his notes − what our net payments cover, less that VAT —
+-- 900.00 paid ahead with 117.39 → 782.61, never 117.39 × 100 / 15 = 782.60 (a total of 899.99). When those
+-- don't give a pair at the rate (an invoice above its work's VAT), the VAT worked back at the rate.
+create or replace function private.sub_credit_expected_net(p_agreement uuid, p_vat numeric)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  g public.subcontractor_agreements;
+  v_rate numeric;
+  v_taxable numeric;
+  v_noted numeric;
+  v_paid numeric;
+  v_work numeric;
+  v_cov numeric;
+  v_net numeric;
+begin
+  select * into g from public.subcontractor_agreements where id = p_agreement;
+  v_rate := private.sub_vat_rate(g.organization_id);
+  if g.id is null or p_vat is null or p_vat <= 0 or v_rate <= 0 then
+    return 0;
+  end if;
+  select coalesce(sum(p.taxable), 0) into v_taxable from public.subcontractor_payments p
+  where p.agreement_id = g.id and p.invoice_number is not null and p.vat > 0;
+  select coalesce(sum(n.net + n.vat), 0) into v_noted from public.subcontractor_credit_notes n where n.agreement_id = g.id and n.removed_at is null;
+  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_received(g.id);
+  v_work := coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
+  if g.status = 'closed' then
+    v_paid := least(v_paid, v_work);
+  end if;
+  select c.taxable into v_cov from private.sub_vat_covered(g.id, greatest(v_paid, 0), (now() at time zone 'Asia/Riyadh')::date) c;
+  v_net := round(v_taxable - v_noted - coalesce(v_cov, 0) - p_vat, 2);
+  if v_net > 0 and abs(p_vat - round(v_net * v_rate / 100, 2)) <= 0.01 then
+    return v_net;
+  end if;
+  return round(p_vat * 100 / v_rate, 2);
+end;
+$$;
+revoke all on function private.sub_credit_expected_net(uuid, numeric) from public;
+
+-- what lies behind it, for his page (Sara): money he gave back (its latest receipt), else the agreement closed, else his work
+create or replace function private.sub_credit_reason(p_agreement uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when r.id is not null then jsonb_build_object('reason', 'refund', 'refund', jsonb_build_object('number', r.number, 'amount', r.amount))
+    when g.status = 'closed' then jsonb_build_object('reason', 'closed', 'refund', null)
+    else jsonb_build_object('reason', 'work', 'refund', null)
+  end
+  from public.subcontractor_agreements g
+  left join lateral (
+    select x.id, x.number, x.amount from public.subcontractor_receipts x
+    where x.agreement_id = g.id and x.status = 'live' order by x.received_on desc, x.created_at desc limit 1
+  ) r on true
+  where g.id = p_agreement
+$$;
+revoke all on function private.sub_credit_reason(uuid) from public;
+
+-- notes above what his invoices less our net payments may carry (0 when sound): what a change that
+-- moves our net payments (a receipt cancelled, an agreement reopened) must never leave
+create or replace function private.sub_credit_excess(p_agreement uuid)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  g public.subcontractor_agreements;
+  v_invoiced numeric;
+  v_noted numeric;
+  v_paid numeric;
+  v_work numeric;
+  v_covered numeric;
+begin
+  select * into g from public.subcontractor_agreements where id = p_agreement;
+  select coalesce(sum(n.vat), 0) into v_noted from public.subcontractor_credit_notes n where n.agreement_id = p_agreement and n.removed_at is null;
+  if g.id is null or v_noted <= 0 then
+    return 0;
+  end if;
+  select coalesce(sum(p.vat), 0) into v_invoiced from public.subcontractor_payments p
+  where p.agreement_id = g.id and p.invoice_number is not null and p.vat > 0;
+  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_received(g.id);
+  v_work := coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
+  if g.status = 'closed' then
+    v_paid := least(v_paid, v_work);
+  end if;
+  select c.vat into v_covered from private.sub_vat_covered(g.id, greatest(v_paid, 0), (now() at time zone 'Asia/Riyadh')::date) c;
+  return greatest(0, round(v_noted - (v_invoiced - coalesce(v_covered, 0)), 2));
+end;
+$$;
+revoke all on function private.sub_credit_excess(uuid) from public;
+
 -- for the screens: every agreement the viewer sees with a note expected, and the invoice to name
 create or replace function public.sub_credits_expected(p_org uuid)
 returns table (agreement_id uuid, subcontractor_id uuid, vat numeric, net numeric, payment_id uuid, invoice_number text, invoice_date date)
@@ -128,7 +232,7 @@ begin
     raise exception 'not allowed' using errcode = '42501';
   end if;
   return query
-  select e.id, e.subcontractor_id, e.v, round(e.v * 100 / nullif(v_rate, 0), 2), i.id, i.invoice_number, coalesce(i.invoice_date, i.paid_on)
+  select e.id, e.subcontractor_id, e.v, private.sub_credit_expected_net(e.id, e.v), i.id, i.invoice_number, coalesce(i.invoice_date, i.paid_on)
   from (
     select g.id, g.subcontractor_id, private.sub_credit_expected(g.id) as v
     from public.subcontractor_agreements g
@@ -231,9 +335,9 @@ begin
   elsif p_file_type is not null then
     raise exception 'invalid file' using errcode = '22023';
   end if;
-  insert into public.subcontractor_credit_notes (organization_id, subcontractor_id, agreement_id, contract_id, payment_id, note_number, note_date,
+  insert into public.subcontractor_credit_notes (organization_id, subcontractor_id, agreement_id, contract_id, payment_id, invoice_number, note_number, note_date,
                                                  net, vat, file_path, file_type, client_key, created_by)
-  values (g.organization_id, g.subcontractor_id, g.id, g.contract_id, p.id, v_number, p_date, p_net, p_vat, p_file_path, p_file_type, p_key, auth.uid())
+  values (g.organization_id, g.subcontractor_id, g.id, g.contract_id, p.id, p.invoice_number, v_number, p_date, p_net, p_vat, p_file_path, p_file_type, p_key, auth.uid())
   returning * into n;
   return n.id;
 end;
@@ -325,6 +429,53 @@ revoke all on function private.sub_agreement_reopen_credit() from public;
 create trigger subcontractor_agreements_reopen_credit before update of status on public.subcontractor_agreements
   for each row execute function private.sub_agreement_reopen_credit();
 
+-- 4b) a receipt his note relies on can't be cancelled (Munira, 5ج-2 round 1): cancelling it would leave his
+-- note taking off VAT our net payments still carry (an advance on a running agreement) — remove the note first
+create or replace function private.sub_receipt_cancel_credit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_note text;
+begin
+  if old.status = 'live' and new.status = 'cancelled' and private.sub_credit_excess(new.agreement_id) > 0.005 then
+    select n.note_number into v_note from public.subcontractor_credit_notes n
+    where n.agreement_id = new.agreement_id and n.removed_at is null order by n.note_date desc, n.recorded_at desc limit 1;
+    raise exception 'credit note relies on it:%', v_note using errcode = '55000';
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.sub_receipt_cancel_credit() from public;
+create trigger subcontractor_receipts_zz_credit after update of status on public.subcontractor_receipts
+  for each row execute function private.sub_receipt_cancel_credit();
+
+-- 4c) a voucher whose invoice his live note lowers can't be cancelled until the note is removed; a removed
+-- note lets go of it (it keeps his invoice's number) — Munira: the voucher stayed locked for good
+create or replace function private.sub_payment_delete_credit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_note text;
+begin
+  select n.note_number into v_note from public.subcontractor_credit_notes n
+  where n.payment_id = old.id and n.removed_at is null order by n.note_date desc, n.recorded_at desc limit 1;
+  if v_note is not null then
+    raise exception 'credit note on it:%', v_note using errcode = '55000';
+  end if;
+  update public.subcontractor_credit_notes set payment_id = null where payment_id = old.id and removed_at is not null;
+  return old;
+end;
+$$;
+revoke all on function private.sub_payment_delete_credit() from public;
+create trigger subcontractor_payments_credit_guard before delete on public.subcontractor_payments
+  for each row execute function private.sub_payment_delete_credit();
+
 -- 5) the 2b chain reads receipts and notes; it runs again when one is written ---------------------
 create or replace function private.sub_vat_on_receipt_or_note()
 returns trigger
@@ -357,7 +508,7 @@ begin
     raise exception 'not allowed' using errcode = '42501';
   end if;
   return query
-  select n.id, n.note_number, n.note_date, n.recorded_at, n.net, n.vat, n.contract_id, s.number, s.name, s.vat_number, p.invoice_number, p.number
+  select n.id, n.note_number, n.note_date, n.recorded_at, n.net, n.vat, n.contract_id, s.number, s.name, s.vat_number, n.invoice_number, p.number
   from public.subcontractor_credit_notes n
   join public.subcontractors s on s.id = n.subcontractor_id
   join public.subcontractor_payments p on p.id = n.payment_id
@@ -434,10 +585,15 @@ begin
     where x.agreement_id = p_agreement and x.status = 'live' and (x.received_on, x.created_at) < (p.paid_on, p.created_at);
     select coalesce(sum(x.net), 0), coalesce(sum(x.vat), 0) into v_ntax, v_nvat from public.subcontractor_credit_notes x
     where x.agreement_id = p_agreement and x.removed_at is null and (x.note_date, x.recorded_at) < (p.paid_on, p.created_at);
-    -- «راجع فاتورته» compares his invoice less its notes
-    v_pnoted := private.sub_payment_noted(p.id);
-    v_est := p.invoice_vat_estimate - v_pnoted;
     select * into r from private.sub_payment_share(p_agreement, v_paid - v_recv, p.paid_on, p.amount, v_taxable - v_ntax, v_vat - v_nvat);
+    -- «راجع فاتورته» compares his invoice less its notes — a note counts here only for the part of the work's VAT
+    -- the chain sees gone; the rest of it answers money given back / an agreement closed after this voucher,
+    -- which the chain never reads (Munira, 5ج-2 round 1: a sound invoice was flagged once his note came)
+    v_pnoted := private.sub_payment_noted(p.id);
+    v_est := p.invoice_vat_estimate;
+    if v_est is not null and v_pnoted > 0 and v_est > r.vat then
+      v_est := greatest(r.vat, v_est - v_pnoted);
+    end if;
     -- a voucher with his invoice: its VAT = his invoice's, never above what it may carry that day
     if p.invoice_vat is not null then
       v_cap := private.sub_invoice_vat_max(p_agreement, p.paid_on, p.amount, r.taxable, r.vat);
@@ -765,10 +921,10 @@ begin
                              from public.subcontractor_receipts r where r.agreement_id = g.id), '[]'::jsonb),
         -- his credit notes (piece 5ج-2): live ones only, never the reason a note was removed
         'credit_notes', coalesce((select jsonb_agg(jsonb_build_object('note_number', n.note_number, 'note_date', n.note_date, 'net', n.net, 'vat', n.vat,
-                                                     'invoice_number', p.invoice_number) order by n.note_date, n.recorded_at)
-                                  from public.subcontractor_credit_notes n join public.subcontractor_payments p on p.id = n.payment_id
+                                                     'invoice_number', n.invoice_number) order by n.note_date, n.recorded_at)
+                                  from public.subcontractor_credit_notes n
                                   where n.agreement_id = g.id and n.removed_at is null), '[]'::jsonb),
-        'credit_expected', (select jsonb_build_object('vat', e.v, 'net', round(e.v * 100 / nullif(private.sub_vat_rate(g.organization_id), 0), 2),
+        'credit_expected', (select jsonb_build_object('vat', e.v, 'net', private.sub_credit_expected_net(g.id, e.v)) || private.sub_credit_reason(g.id) || jsonb_build_object(
                                                       'invoice_number', (select p.invoice_number from public.subcontractor_payments p
                                                                          where p.agreement_id = g.id and p.invoice_number is not null and p.vat > 0
                                                                          order by p.vat - private.sub_payment_noted(p.id) desc, coalesce(p.invoice_date, p.paid_on) desc, p.created_at desc limit 1))

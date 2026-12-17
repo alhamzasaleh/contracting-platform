@@ -142,8 +142,9 @@ export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName
   const dead = r.status === "cancelled";
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1" data-testid="receipt-line">
-      <span className="min-w-0 flex-1">
-        {fmt.date(r.received_on)} · <span className="whitespace-nowrap">{t("receiptMove", { method: t(`receiveMethod_${r.method}`) })}</span>
+      {/* on a phone the text takes the whole line, its buttons and amount the next (Sara, 5ج-1 round 2) */}
+      <span className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <span className="whitespace-nowrap">{fmt.date(r.received_on)}</span> · <span className="whitespace-nowrap">{t("receiptMove", { method: t(`receiveMethod_${r.method}`) })}</span>
         {canSeeVouchers ? (
           <Link href={`${base}/print/sub-receipts/${r.number}`} target="_blank" className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
             <DocNo>{r.number}</DocNo>
@@ -152,7 +153,7 @@ export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName
           <span className="ms-1.5"><DocNo>{r.number}</DocNo></span>
         )}
         {r.proof && canSeeVouchers && (
-          <a href={`/api/sub-receipts/${r.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 text-primary hover:underline pointer-coarse:min-h-11" data-testid="receipt-proof">
+          <a href={`/api/sub-receipts/${r.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 font-semibold text-foreground underline pointer-coarse:min-h-11" data-testid="receipt-proof">
             <Paperclip className="size-3" aria-hidden /> {t("proofOpen")}
           </a>
         )}
@@ -163,7 +164,7 @@ export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName
           </>
         )}
       </span>
-      <span className="flex items-center gap-1">
+      <span className="ms-auto flex items-center gap-1">
         {dead ? (
           <WhatsAppButton phone={sub.phone} label={t("waRefundCancelButton")} text={t("waRefundCancel", { name: sub.name, amount: fmt.money(r.amount), project, org: orgName })} />
         ) : (

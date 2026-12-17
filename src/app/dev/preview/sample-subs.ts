@@ -141,7 +141,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
       ] },
     // 400 m² × 15 before VAT; a measurement sheet cut it to 380 m² after his voucher of 6,900.00 (F-1207, VAT 900.00):
     // 5,700 + 855 = 6,555 earned, closed, he gave back 345.00 → his credit note for 45.00 is expected (300 + 45)
-    { id: "g14", subcontractor_id: "s14", contract_id: "k2", scope: "أسقف جبس للمجلس", basis: "per_m2", rate: 15, quantity_m2: 380, schedule: "weekly", status: "closed", auto_progress: false,
+    { id: "g14", subcontractor_id: "s14", contract_id: "k1", scope: "أسقف جبس للمجلس", basis: "per_m2", rate: 15, quantity_m2: 380, schedule: "weekly", status: "closed", auto_progress: false,
       vat: { rate: 15, inclusive: false, since: "2026-10-01" },
       work: [{ id: "w14", work_date: "2026-11-24", quantity_m2: 380, percent: null, amount: 6555, net: 5700, vat: 855, note: null, auto: false }],
       payments: [{ id: "p14", number: "SP-2026-012", paid_on: "2026-12-02", amount: 6900, method: "transfer", reference: "FT-88120", vat: 900, invoice_number: "F-1207", invoice_vat: 900, invoice_date: "2026-12-02", created_at: "2026-12-02T08:00:00Z" }],
@@ -543,7 +543,7 @@ const creditAgreement = (recorded: boolean) => onPage({
   voids: [],
   receipts: [{ number: "SR-2026-003", received_on: "2026-12-14", amount: 345, method: "transfer" as const, about: "refund" as const, status: "live" as const, cancelled_on: null, at: "2026-12-14T10:00:00Z" }],
   credit_notes: recorded ? [{ number: "CN-0042", date: "2026-12-16", net: 300, vat: 45, invoice_number: "F-1207" }] : [],
-  credit_expected: recorded ? null : { vat: 45, net: 300, invoice_number: "F-1207" },
+  credit_expected: recorded ? null : { vat: 45, net: 300, invoice_number: "F-1207", reason: "refund" as const, refund: { number: "SR-2026-003", amount: 345 } },
 }, GYPSUM_SUB);
 export function sampleSubPageCredit(recorded: boolean): SubPortalData {
   const g = creditAgreement(recorded);

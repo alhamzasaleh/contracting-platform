@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inputVatSummary, taxDay, vatQuarter, voucherVatState, type VatPeriod, type VatPurchase, type VatVoucher } from "@/lib/finance/input-vat";
+import { creditVatState, inputVatSummary, taxDay, vatQuarter, voucherVatState, type VatCredit, type VatPeriod, type VatPurchase, type VatVoucher } from "@/lib/finance/input-vat";
 
 /**
  * Purchase VAT («ضريبة المشتريات», owner, Dec 2026): what each project is expected to get back, the
@@ -171,5 +171,29 @@ describe("2c-1 Munira: a closing covers only what it counted", () => {
     // the company's VAT number removed later: what the closing counted stays covered
     const counted = v({ invoice_date: "2026-06-10", paid_on: "2026-06-10", invoice_set_at: "2026-06-10T09:00:00Z", vat: 150 });
     expect(voucherVatState(counted, [q], null)).toBe("closed");
+  });
+});
+
+describe("5ج-2 Munira: his credit notes in the quarters", () => {
+  const n = (x: Partial<VatCredit>): VatCredit => ({
+    id: "n1", note_number: "CN-0042", note_date: "2026-12-30", recorded_at: "2027-01-20T09:00:00Z", net: 300, vat: 45, contract_id: "c1",
+    sub: { number: "SC-2026-014", name: "مؤسسة الجبس الحديث" }, sub_vat: "300000000000003", invoice_number: "F-1207", payment_number: "SP-2026-012", ...x,
+  });
+  const q4: VatPeriod = { id: "q4", period: "2026-10-01", expected: 900, expected_subs: 900, vat_since: "2026-01-01", recovered: 900, recovered_on: "2027-01-15", closed_at: "2027-01-15T09:00:00Z", note: null };
+  it("criterion 26: a note dated in a closed quarter and recorded after the closing is late there; the closed figure stays", () => {
+    const s = inputVatSummary([], [q4], "2027-01-25", [], "2026-01-01", [n({})]);
+    const row = s.periods.find((x) => x.period === "2026-10-01")!;
+    expect(row.late).toBe(-45);
+    expect(row.closed?.recovered).toBe(900);
+    expect(s.open).toBe(-45);
+    expect(creditVatState(n({}), [q4], "2026-01-01")).toBe("open");
+    // recorded before the closing: covered by it
+    expect(creditVatState(n({ recorded_at: "2027-01-10T09:00:00Z" }), [q4], "2026-01-01")).toBe("closed");
+  });
+  it("criterion 30: a note before the company's registration is said apart, never counted", () => {
+    const s = inputVatSummary([], [], "2027-02-10", [], "2027-02-01", [n({ note_date: "2027-01-10", recorded_at: "2027-01-10T09:00:00Z" })]);
+    expect(s.beforeReg).toBe(-45);
+    expect(s.open).toBe(0);
+    expect(s.periods.every((x) => x.credits === 0)).toBe(true);
   });
 });

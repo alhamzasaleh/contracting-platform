@@ -99,7 +99,7 @@ export type SubReceipt = {
   status: "live" | "cancelled"; cancel_reason: string | null; cancelled_on: string | null; /** the bank's proof is attached */ proof?: boolean; created_at: string;
 };
 export type SubCreditNote = {
-  id: string; payment_id: string; number: string; date: string; net: number; vat: number; /** his file is attached */ file: boolean;
+  id: string; payment_id: string | null; number: string; date: string; net: number; vat: number; /** his file is attached */ file: boolean;
   /** his invoice it lowers */ invoice_number: string | null;
   removed: boolean; removed_on: string | null; removed_reason: string | null; /** a closed VAT quarter covers it (its first day) */ closedQuarter?: string | null;
 };
@@ -234,7 +234,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       return data ?? [];
     }),
     // his credit notes (piece 5ج-2): read like his receipts, removed ones kept with their reason
-    supabase.from("subcontractor_credit_notes").select("id, agreement_id, payment_id, note_number, note_date, net, vat, file_type, removed_at, removed_reason, created_at").eq("organization_id", orgId).order("note_date", { ascending: false }).limit(5000).then(({ data, error }) => {
+    supabase.from("subcontractor_credit_notes").select("id, agreement_id, payment_id, invoice_number, note_number, note_date, net, vat, file_type, removed_at, removed_reason, created_at").eq("organization_id", orgId).order("note_date", { ascending: false }).limit(5000).then(({ data, error }) => {
       if (error) throw error;
       return data ?? [];
     }),
@@ -270,7 +270,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       receipts: receipts.filter((r) => r.agreement_id === g.id).map(({ agreement_id: _r, proof_type, cancelled_at, ...r }) => ({ ...r, amount: n(r.amount), proof: proof_type != null, cancelled_on: cancelled_at ? riyadhDay(cancelled_at) : null })),
       credit_notes: creditNotes.filter((c) => c.agreement_id === g.id).map((c) => ({
         id: c.id, payment_id: c.payment_id, number: c.note_number, date: c.note_date, net: n(c.net), vat: n(c.vat), file: c.file_type != null,
-        invoice_number: (payments ?? []).find((p) => p.id === c.payment_id)?.invoice_number ?? null,
+        invoice_number: c.invoice_number ?? null,
         removed: c.removed_at != null, removed_on: c.removed_at ? riyadhDay(c.removed_at) : null, removed_reason: c.removed_reason, closedQuarter: creditClosed.get(c.id) ?? null,
       })),
       credit_due: (() => {
@@ -378,7 +378,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
       : Promise.resolve([]),
     // his live credit notes (piece 5ج-2): VAT down, no money — a failed read throws too
     ids.length
-      ? supabase.from("subcontractor_credit_notes").select("agreement_id, payment_id, note_number, note_date, vat, recorded_at").in("agreement_id", ids).is("removed_at", null).then(({ data, error }) => {
+      ? supabase.from("subcontractor_credit_notes").select("agreement_id, payment_id, invoice_number, note_number, note_date, vat, recorded_at").in("agreement_id", ids).is("removed_at", null).then(({ data, error }) => {
           if (error) throw error;
           return data ?? [];
         })
@@ -414,7 +414,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
     sub: { number: s.number, name: s.name, phone: s.phone, iban: s.iban, vat_number: s.vat_number },
     statement: subStatement(refs, w, p, voided, taken.filter((b) => b.decided_at != null).map((b) => ({ agreement_id: b.agreement_id, amount: n(b.amount), status: b.status as "approved" | "cancelled", on: riyadhDay(b.decided_at!), at: b.decided_at, cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null, about: aboutOf.get(b.maintenance_id) ?? null })),
       back.map((r) => ({ agreement_id: r.agreement_id, number: r.number, on: r.received_on, amount: n(r.amount), status: r.status as "live" | "cancelled", at: r.created_at, method: r.method })),
-      credits.map((c) => ({ agreement_id: c.agreement_id, number: c.note_number, on: c.note_date, vat: n(c.vat), at: c.recorded_at, invoice_number: (pays ?? []).find((x) => x.id === c.payment_id)?.invoice_number ?? null }))),
+      credits.map((c) => ({ agreement_id: c.agreement_id, number: c.note_number, on: c.note_date, vat: n(c.vat), at: c.recorded_at, invoice_number: c.invoice_number ?? null }))),
     agreements: (ags ?? []).map((g, i) => ({
       contract: refs[i].contract, client: refs[i].client, scope: g.scope,
       // the same value as his card: recorded work as recorded + what is left at today's VAT

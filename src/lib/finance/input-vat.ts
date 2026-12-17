@@ -96,8 +96,9 @@ export type VatSummaryPeriod = {
   /** vouchers counted there whose invoice needs a review («راجع فاتورته»), and their subcontractors */
   review: number;
   reviewSubs: { number: string; name: string; href?: string | null }[];
-  /** of which subcontractors' credit notes, as a minus (piece 5ج-2; open quarters) */
+  /** of which subcontractors' credit notes, as a minus (piece 5ج-2; open quarters), and whose (Sara) */
   credits: number;
+  creditSubs: { number: string; name: string; href?: string | null }[];
   closed: VatPeriod | null;
   late: number;
   canClose: boolean;
@@ -142,7 +143,7 @@ export function creditVatState(n: VatCredit, periods: VatPeriod[], vatSince: str
 
 export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], today: string, vouchers: VatVoucher[] = [], vatSince: string | null = null, credits: VatCredit[] = []): VatSummary {
   const closed = new Map(periods.map((q) => [q.period, q]));
-  const byPeriod = new Map<string, { amount: number; subs: number; late: number; review: number; reviewSubs: { number: string; name: string }[]; credits?: number }>();
+  const byPeriod = new Map<string, { amount: number; subs: number; late: number; review: number; reviewSubs: { number: string; name: string }[]; credits?: number; creditSubs?: { number: string; name: string }[] }>();
   const projects = new Map<string, { open: number; recovered: number }>();
   let open = 0;
   let noNumber = 0;
@@ -235,6 +236,7 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
         r.amount -= vat;
         r.subs -= vat;
         r.credits = (r.credits ?? 0) - vat;
+        if (!(r.creditSubs ?? []).some((x) => x.number === n.sub.number)) r.creditSubs = [...(r.creditSubs ?? []), n.sub];
       }
     }
     projects.set(key, pr);
@@ -251,6 +253,7 @@ export function inputVatSummary(purchases: VatPurchase[], periods: VatPeriod[], 
         review: x.review,
         reviewSubs: x.reviewSubs,
         credits: r2(c ? 0 : (x.credits ?? 0)),
+        creditSubs: c ? [] : (x.creditSubs ?? []),
         closed: c,
         late: r2(x.late),
         canClose: !c && quarterEnd(period) <= today && x.amount > 0,

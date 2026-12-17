@@ -551,6 +551,7 @@ export async function cancelSubPayment(input: unknown): Promise<ActionResult> {
     if ((error.message ?? "").includes("already cancelled")) return { ok: false, error: "subPayAlreadyCancelled" };
     // money he gave back on this agreement leans on it: the receipt is cancelled first (piece 5ج-1)
     if ((error.message ?? "").includes("cancel the receipt first")) return { ok: false, error: "subReceiptFirst" };
+    if ((error.message ?? "").includes("credit note on it")) return { ok: false, error: "subPayCreditNote" };
     return fail(error, "cancel sub payment");
   }
   return done();
@@ -807,6 +808,8 @@ export async function cancelSubReceipt(input: unknown): Promise<ActionResult> {
     if ((error.message ?? "").includes("reason required")) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
     if ((error.message ?? "").includes("already cancelled")) return { ok: false, error: "subReceiptAlreadyCancelled" };
     if ((error.message ?? "").includes("a payment relies on it")) return { ok: false, error: "receiptRelied" };
+    // his credit note took off the VAT of the money this receipt gave back (Munira, 5ج-2 round 1)
+    if ((error.message ?? "").includes("credit note relies on it")) return { ok: false, error: "receiptCreditNote" };
     return fail(error, "cancel sub receipt");
   }
   return done();
@@ -830,6 +833,8 @@ async function sameCredit(supabase: Awaited<ReturnType<typeof createClient>>, or
 }
 
 function creditFailure(error: { message?: string; code?: string }, what: string): ActionResult {
+  // two notes of the same number for him at once: the unique index answers (Munira)
+  if (error.code === "23505" && /subcontractor_credit_notes_number/.test(error.message ?? "")) return { ok: false, error: "creditNumberTaken", fieldErrors: { number: "creditNumberTaken" } };
   const e = creditNoteError(error.message ?? "");
   if (e) return { ok: false, error: e.key, fieldErrors: CREDIT_FIELD[e.key] ? { [CREDIT_FIELD[e.key]]: e.key } : undefined };
   return fail(error as Parameters<typeof fail>[0], what);
@@ -887,6 +892,12 @@ export async function recordSubCreditNoteFile(fd: FormData): Promise<ActionResul
       if (rm) console.error("[subs] credit note file not removed", rm.message);
     }
     return creditFailure(error, "sub credit note file");
+  }
+  // sent again after a lost answer with another file: the note keeps its first file, this one goes (Munira)
+  const { data: kept } = await supabase.from("subcontractor_credit_notes").select("file_path").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
+  if (kept && kept.file_path !== path) {
+    const { error: rm } = await admin.storage.from("transfer-proofs").remove([path]);
+    if (rm) console.error("[subs] credit note file not removed", rm.message);
   }
   return done();
 }

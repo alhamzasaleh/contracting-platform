@@ -30,10 +30,10 @@ test("the short list: late money first, then Thursday's payday, each opens his p
   await page.getByTestId("sub-search").fill("الدقة");
   await expect(rows).toHaveCount(1);
   await page.getByTestId("sub-search").fill("");
-  // «يحتاج إجراء»: the late ones (one of them also to review, one stopped), the report and the credit note
+  // «يحتاج إجراء»: the late ones (one of them also to review, one stopped), the report the credit note and 80.00 of ours to collect
   // expected — Thursday's isn't an action on Tuesday
   await page.getByTestId("sub-view-review").click();
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(7);
   await page.getByTestId("sub-view-all").click();
   await rows.nth(1).click();
   await expect(page).toHaveURL(/\/dev\/preview\/projects\/subcontractors\/SC-2026-001$/);

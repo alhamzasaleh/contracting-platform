@@ -9,14 +9,22 @@ test("staff: the expected note on his card, the record dialog checks the VAT, th
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-014");
   const due = page.getByTestId("credit-due");
   await expect(due).toContainText("ينتظر إشعاره الدائن");
-  await expect(due).toContainText("F-1207");
+  // the invoice number never breaks at its hyphen (Sara, 5ج-2): joined with word joiners
+  await expect(due).toContainText(/F\u2060?-\u2060?1207/);
   await expect(due).toContainText("45.00");
+  // the page's one clay step: recording his note, before asking him for it
+  await expect(due.getByTestId("credit-record")).toHaveClass(/bg-primary/);
+  await expect(page.locator('[data-testid="sub-head"] button.bg-primary, [data-testid="sub-next"]')).toHaveCount(0);
   const removed = page.getByTestId("credit-line").filter({ hasText: "CN-0041" });
   await expect(removed.getByTestId("credit-removed")).toBeVisible();
   await expect(removed).toContainText("رقم الإشعار غلط");
 
   await due.getByTestId("credit-record").click();
   const dialog = page.getByRole("dialog");
+  // his note's file, never a bank proof (Sara, 5ج-2); one invoice said, not a list
+  await expect(dialog).toContainText("إرفاق ملف الإشعار");
+  await expect(dialog).not.toContainText("إثبات الحوالة");
+  await expect(dialog.getByTestId("credit-invoice-one")).toBeVisible();
   await expect(dialog.getByTestId("credit-net")).toHaveValue("300.00");
   await expect(dialog.getByTestId("credit-vat")).toHaveValue("45.00");
   await expect(dialog.getByTestId("credit-total")).toContainText("345.00");
@@ -65,11 +73,17 @@ test("his page: the note we wait for with what to write, then the one recorded; 
 test("purchase VAT: his notes said under the quarter; closing warns of notes expected", async ({ page }) => {
   await page.goto("/dev/preview/reports/vat");
   const tab = page.getByTestId("input-vat");
-  await expect(tab.getByTestId("vat-period").filter({ hasText: "الربع 4، 2026" }).getByTestId("vat-credits-part")).toContainText("45.00");
+  const part = tab.getByTestId("vat-period").filter({ hasText: "الربع 4، 2026" }).getByTestId("vat-credits-part");
+  await expect(part).toContainText("45.00");
+  await expect(part.getByRole("link", { name: "مؤسسة الجبس الحديث" })).toHaveAttribute("href", /SC-2026-014/);
+  // the notes still expected are said on the tab itself, the subcontractor linked (Sara, 5ج-2)
+  const due = tab.getByTestId("vat-credits-due");
+  await expect(due).toContainText("30.00");
+  await expect(due.getByRole("link", { name: "ورشة الدقة للدهانات" })).toHaveAttribute("href", /SC-2026-005/);
   await tab.getByTestId("vat-close").click();
   const warn = page.getByRole("dialog").getByTestId("vat-close-credits");
-  await expect(warn).toContainText("مؤسسة الجبس الحديث");
-  await expect(warn).toContainText("45.00");
+  await expect(warn.getByRole("link", { name: "ورشة الدقة للدهانات" })).toBeVisible();
+  await expect(warn).toContainText("30.00");
 });
 
 test("Qoyod settings: his receipt and credit note held, said without a send button (piece 5ج-3)", async ({ page }) => {

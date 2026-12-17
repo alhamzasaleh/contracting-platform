@@ -12,7 +12,7 @@ import { MAX_TRANSFER_FILE } from "@/lib/transfer-file";
  * «إثبات الحوالة» — the bank's transfer proof (photo or PDF) attached to a payment being recorded
  * (owner, Dec 2026): client payments and payments to subcontractors. Optional; shown for transfers only.
  */
-export function ProofPicker({ id, file, onChange, hint, label }: { id: string; file: File | null; onChange: (f: File | null) => void; /** another «kept with» line (a receipt — Sara, 5ج-1) */ hint?: string; /** another field name (his credit note, 5ج-2) */ label?: string }) {
+export function ProofPicker({ id, file, onChange, hint, label, button }: { id: string; file: File | null; onChange: (f: File | null) => void; /** another «kept with» line (a receipt — Sara, 5ج-1) */ hint?: string; /** another field name (his credit note, 5ج-2) */ label?: string; /** another button text (his credit note: no bank proof — Sara, 5ج-2) */ button?: string }) {
   const t = useTranslations("finance");
   const picker = React.useRef<HTMLInputElement>(null);
   return (
@@ -28,7 +28,7 @@ export function ProofPicker({ id, file, onChange, hint, label }: { id: string; f
           onChange={(e) => onChange(e.target.files?.[0] ?? null)}
         />
         <Button type="button" variant="secondary" size="sm" onClick={() => picker.current?.click()}>
-          <Paperclip /> {file ? t("proofChange") : t("proofPick")}
+          <Paperclip /> {file ? t("proofChange") : (button ?? t("proofPick"))}
         </Button>
         {file && (
           <>

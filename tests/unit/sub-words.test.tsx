@@ -60,7 +60,7 @@ describe("subcontractors: the words for his money", () => {
     expect(html).toContain("قيمة الأعمال المنفذة");
     expect(html).toContain("إجمالي المدفوع");
     expect(html).toContain("الرصيد المستحق");
-    expect(html).toContain("الموجب رصيد مستحق للمقاول، والسالب دفعات مقدمة");
+    expect(html).toContain("الموجب رصيد مستحق للمقاول، والسالب لنا عنده (دفعات مقدمة)");
     expect(html).not.toMatch(/(?<!الرصيد )المستحق له/);
   });
 });

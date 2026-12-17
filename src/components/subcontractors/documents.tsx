@@ -377,7 +377,8 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 <td className={`${cell} text-end font-latin`}>
                   {r.paid ? fmt.money(r.paid) : ""}
                   {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
-                  {r.kind === "credit" && <VatUnder vat={`−\u00a0${fmt.money(-r.vat)}`} />}
+                  {/* named as the note's VAT, never read as less paid (Sara, 5ج-2) */}
+                  {r.kind === "credit" && <VatUnder vat={`−\u00a0${fmt.money(-r.vat)}`} label="creditVatUnder" />}
                 </td>
                 {withBack && (
                   <td className={`${cell} text-end font-latin`}>
@@ -400,7 +401,8 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
           </tbody>
         </table>
       </div>
-      <p className="text-[12px] text-doc-muted">{t(withTaken ? "statementNoteTaken" : "statementNote")}</p>
+      {/* the formula names every column the balance runs on (Sara, 5ج-1 round 2: a receipt left it short) */}
+      <p className="text-[12px] text-doc-muted" data-testid="statement-note">{t("statementNote", { back: withBack ? "yes" : "no", taken: withTaken ? "yes" : "no" })}</p>
       {rows.some((r) => r.estimated) && <p className="text-[12px] text-doc-muted" data-testid="statement-estimated">{t("estimatedNote")}</p>}
     </article>
     </Paper>
@@ -408,11 +410,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
 }
 
 /** the VAT within an amount, under it in its own column — work's under earned, a voucher's under paid (Sara, 2d) */
-function VatUnder({ vat, estimated }: { vat: string; estimated?: boolean }) {
+function VatUnder({ vat, estimated, label = "vatUnder" }: { vat: string; estimated?: boolean; label?: "vatUnder" | "creditVatUnder" }) {
   const t = useTranslations("subs");
   return (
     <span className="block whitespace-nowrap text-[11px] text-doc-muted" data-testid="statement-vat">
-      {t("vatUnder", { vat })}
+      {t(label, { vat })}
       {estimated && "*"}
     </span>
   );

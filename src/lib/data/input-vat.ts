@@ -19,7 +19,7 @@ export type InputVatData = {
   canManage: boolean;
   today: string;
   /** subcontractors' credit notes expected and not in (piece 5ج-2): the closing dialog warns */
-  creditsDue?: { vat: number; subs: string[] };
+  creditsDue?: { vat: number; subs: { number: string; name: string; href: string | null }[] };
 };
 
 /**
@@ -45,9 +45,9 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
       if (error) throw error;
       const rows = (data ?? []) as { subcontractor_id: string; vat: number }[];
       const ids = [...new Set(rows.map((r) => r.subcontractor_id))];
-      const { data: subs, error: sErr } = ids.length ? await supabase.from("subcontractors").select("id, name").in("id", ids) : { data: [], error: null };
+      const { data: subs, error: sErr } = ids.length ? await supabase.from("subcontractors").select("id, number, name").in("id", ids) : { data: [], error: null };
       if (sErr) throw sErr;
-      return { vat: Math.round(rows.reduce((a, r) => a + Number(r.vat), 0) * 100) / 100, subs: (subs ?? []).map((x) => x.name) };
+      return { vat: Math.round(rows.reduce((a, r) => a + Number(r.vat), 0) * 100) / 100, subs: (subs ?? []).map((x) => ({ number: x.number, name: x.name })) };
     }),
   ]);
   if (error) throw error;
@@ -72,8 +72,9 @@ export async function loadInputVat(session: SessionContext, today: string): Prom
     .sort((a, b) => (a.key === "" ? 1 : b.key === "" ? -1 : b.open + b.recovered - (a.open + a.recovered)));
   const subHref = (number: string) => (subLink ? `/projects/subcontractors/${encodeURIComponent(number)}` : null);
   const noInvoice = { ...s.noInvoice, subs: s.noInvoice.subs.map((x) => ({ ...x, href: subHref(x.number) })) };
-  const periodsOut = s.periods.map((x) => ({ ...x, reviewSubs: x.reviewSubs.map((r) => ({ ...r, href: subHref(r.number) })) }));
-  return { open: s.open, recovered: s.recovered, noNumber: s.noNumber, noInvoice, beforeReg: s.beforeReg, periods: periodsOut, projects, canManage: can(session, "finance.manage") && (me?.role === "owner" || me?.project_scope === "all"), today, creditsDue: due };
+  const periodsOut = s.periods.map((x) => ({ ...x, reviewSubs: x.reviewSubs.map((r) => ({ ...r, href: subHref(r.number) })), creditSubs: x.creditSubs.map((r) => ({ ...r, href: subHref(r.number) })) }));
+  const creditsDue = { vat: due.vat, subs: due.subs.map((x) => ({ ...x, href: subHref(x.number) })) };
+  return { open: s.open, recovered: s.recovered, noNumber: s.noNumber, noInvoice, beforeReg: s.beforeReg, periods: periodsOut, projects, canManage: can(session, "finance.manage") && (me?.role === "owner" || me?.project_scope === "all"), today, creditsDue };
 }
 
 type Client = Awaited<ReturnType<typeof createClient>>;

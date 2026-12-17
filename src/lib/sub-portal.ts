@@ -51,8 +51,10 @@ export type SubPortalAgreement = {
   receipts?: SubPortalReceipt[];
   /** his credit notes we recorded (piece 5ج-2) and the one we still wait for (null = none) */
   credit_notes?: SubPortalCredit[];
-  credit_expected?: { vat: number; net: number; invoice_number: string | null } | null;
+  credit_expected?: SubPortalCreditExpected | null;
 };
+/** the note we wait for and why (Sara): money he gave back, the agreement closed, or his work cut */
+export type SubPortalCreditExpected = { vat: number; net: number; invoice_number: string | null; reason: "refund" | "closed" | "work"; refund: { number: string; amount: number } | null };
 export type SubPortalCredit = { number: string; date: string; net: number; vat: number; invoice_number: string | null };
 export type SubPortalReceipt = { number: string; received_on: string; amount: number; method: "cash" | "transfer"; about: "refund" | "repair"; status: "live" | "cancelled"; cancelled_on: string | null; at?: string | null };
 export type SubPortalData = {
@@ -137,8 +139,10 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null, at: b.at ?? null })),
       credit_notes: ((g as { credit_notes?: { note_number: string; note_date: string; net: unknown; vat: unknown; invoice_number: string | null }[] }).credit_notes ?? []).map((c) => ({ number: c.note_number, date: c.note_date, net: n(c.net), vat: n(c.vat), invoice_number: c.invoice_number ?? null })),
       credit_expected: (() => {
-        const e = (g as { credit_expected?: { vat: unknown; net: unknown; invoice_number: string | null } | null }).credit_expected;
-        return e ? { vat: n(e.vat), net: n(e.net), invoice_number: e.invoice_number ?? null } : null;
+        const e = (g as { credit_expected?: { vat: unknown; net: unknown; invoice_number: string | null; reason?: string; refund?: { number: string; amount: unknown } | null } | null }).credit_expected;
+        if (!e) return null;
+        const reason = e.reason === "refund" || e.reason === "closed" ? e.reason : "work";
+        return { vat: n(e.vat), net: n(e.net), invoice_number: e.invoice_number ?? null, reason, refund: e.refund ? { number: e.refund.number, amount: n(e.refund.amount) } : null } satisfies SubPortalCreditExpected;
       })(),
       receipts: ((g as { refunds?: (Omit<SubPortalReceipt, "amount"> & { amount: unknown })[] }).refunds ?? []).map((r) => ({ number: r.number, received_on: r.received_on, amount: n(r.amount), method: r.method, about: r.about, status: r.status, cancelled_on: r.cancelled_on ?? null, at: r.at ?? null })),
     };

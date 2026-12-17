@@ -7,7 +7,7 @@
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export type CreditInvoice = { id: string; number: string; invoice_number?: string | null; vat?: number; invoice_date?: string | null; paid_on: string };
-type Note = { payment_id: string; vat: number; removed: boolean };
+type Note = { payment_id: string | null; vat: number; removed: boolean };
 
 /** his invoices on the agreement a note may lower: with his number and VAT, less the notes already on each */
 export function creditInvoices<P extends CreditInvoice>(payments: P[], notes: Note[] = []): (P & { left: number })[] {
@@ -17,9 +17,16 @@ export function creditInvoices<P extends CreditInvoice>(payments: P[], notes: No
     .filter((p) => p.left > 0.005);
 }
 
-/** the dialog's start: the VAT expected, its amount before VAT at the rate (the database's own split) */
-export function creditPrefill(vat: number, rate: number): { net: number; vat: number } {
-  return { vat: r2(vat), net: rate > 0 ? r2((vat * 100) / rate) : 0 };
+/**
+ * The dialog's start: the VAT expected and the amount before VAT the database worked out — the money behind
+ * that VAT less it (900.00 ahead → 782.61 + 117.39, criterion 21; never 782.60 = 899.99). Worked back at the
+ * rate only when the database's figure doesn't fit it.
+ */
+export function creditPrefill(due: { vat: number; net: number }, rate: number): { net: number; vat: number } {
+  const vat = r2(due.vat);
+  const net = r2(due.net);
+  if (net > 0 && creditVatFits(net, vat, rate)) return { vat, net };
+  return { vat, net: rate > 0 ? r2((vat * 100) / rate) : 0 };
 }
 
 /** the VAT his amount carries at the rate, and whether a typed VAT fits it (the database allows a halala) */

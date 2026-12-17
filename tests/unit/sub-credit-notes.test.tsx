@@ -19,8 +19,11 @@ const ORG = { name: "مؤسسة لاست كوت", legal_name: null, cr_number: "
 
 describe("the rules the dialog shares with the database", () => {
   it("prefills from the expected VAT at the rate (criterion 18: 300 + 45; 21: 782.60 + 117.39)", () => {
-    expect(creditPrefill(45, 15)).toEqual({ net: 300, vat: 45 });
-    expect(creditPrefill(117.39, 15)).toEqual({ net: 782.6, vat: 117.39 });
+    expect(creditPrefill({ vat: 45, net: 300 }, 15)).toEqual({ net: 300, vat: 45 });
+    // criterion 21: the database's 782.61 (900.00 ahead less its VAT), never 782.60 = 899.99
+    expect(creditPrefill({ vat: 117.39, net: 782.61 }, 15)).toEqual({ net: 782.61, vat: 117.39 });
+    // a figure that doesn't fit the rate is worked back
+    expect(creditPrefill({ vat: 117.39, net: 700 }, 15)).toEqual({ net: 782.6, vat: 117.39 });
   });
   it("the VAT must match the rate within a halala (criteria 21–22)", () => {
     expect(creditVatFits(782.61, 117.39, 15)).toBe(true);
@@ -96,13 +99,18 @@ describe("the statement and his page (criteria 20, 32)", () => {
     const html = plain(render(<SubStatementDocument org={ORG} data={SAMPLE_SUB_STATEMENT_CREDIT} />));
     expect(html).toContain("إشعاره الدائن");
     expect(html).toContain("CN-0042");
-    expect(html).toMatch(/ضريبة − ?45\.00/);
+    // named as the note's VAT under the paid column (Sara, 5ج-2), and the formula names what he gave back (5ج-1 round 2)
+    expect(html).toMatch(/ضريبة الإشعار − ?45\.00/);
     expect(html).toContain("نقصت بإشعاراته الدائنة 45.00");
+    expect(html).toContain("ناقص إجمالي المدفوع زائد المقبوض منه");
   });
   it("his page: the note we wait for with the figures to write, then the one we recorded", () => {
     const waiting = plain(render(<SubPortalView data={sampleSubPageCredit(false)} logoUrl={null} token="previewtoken0001" />));
     expect(waiting).toContain("ننتظر منك إشعاراً دائناً على فاتورتك F-1207");
     expect(waiting).toMatch(/300\.00[\s\S]*45\.00[\s\S]*345\.00/);
+    // why we ask, and where it goes (Sara, 5ج-2)
+    expect(waiting).toMatch(/لأنك رجّعت 345\.00[\s\S]*SR-2026-003/);
+    expect(waiting).toContain("أرسله لنا بالواتساب");
     const recorded = plain(render(<SubPortalView data={sampleSubPageCredit(true)} logoUrl={null} token="previewtoken0001" />));
     expect(recorded).not.toContain("ننتظر منك إشعاراً دائناً");
     expect(recorded).toContain("سجّلنا إشعارك الدائن CN-0042");
@@ -115,6 +123,6 @@ describe("purchase VAT (criterion 20)", () => {
       { id: "n", note_number: "CN-0042", note_date: "2027-01-10", recorded_at: "2027-01-10T08:00:00Z", net: 300, vat: 45, contract_id: "c", sub: { number: "SC-1", name: "x" }, sub_vat: "3", invoice_number: "F-1207", payment_number: "SP-1" },
     ]);
     const q = s.periods.find((p) => p.period === "2027-01-01")!;
-    expect(q).toMatchObject({ amount: -45, credits: -45 });
+    expect(q).toMatchObject({ amount: -45, credits: -45, creditSubs: [{ number: "SC-1", name: "x" }] });
   });
 });

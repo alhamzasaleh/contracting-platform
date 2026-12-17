@@ -235,11 +235,15 @@ begin
     raise exception 'more than owed here:%', to_char(v_here, 'FM999999999990.00') using errcode = '22023';
   end if;
   -- and by its own day: money paid to him (and repairs taken off him) by then, less what he gave back by then
-  -- and all his work — a receipt never predates the money it returns (Munira, 5ج-1)
-  v_byday := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id and p.paid_on <= p_day), 0)
-           + private.sub_taken_at(g.id, p_day, now())
-           - coalesce((select sum(x.amount) from public.subcontractor_receipts x where x.agreement_id = g.id and x.status = 'live' and x.received_on <= p_day), 0)
-           - coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
+  -- and all his work — a receipt never predates the money it returns (Munira, 5ج-1); checked again on the day
+  -- of every later receipt, which counts this one too (Munira, round 2: one dated back slipped under them)
+  select min(coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id and p.paid_on <= d.day), 0)
+             + private.sub_taken_at(g.id, d.day, now())
+             - coalesce((select sum(x.amount) from public.subcontractor_receipts x where x.agreement_id = g.id and x.status = 'live' and x.received_on <= d.day), 0))
+    into v_byday
+  from (select p_day as day
+        union select x.received_on from public.subcontractor_receipts x where x.agreement_id = g.id and x.status = 'live' and x.received_on > p_day) d;
+  v_byday := v_byday - coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
   if p_amount > greatest(v_byday, 0) + 0.005 then
     raise exception 'more than owed that day:%', to_char(greatest(v_byday, 0), 'FM999999999990.00') using errcode = '22023';
   end if;
@@ -366,14 +370,17 @@ as $$
 declare
   v_last text;
 begin
-  -- by each receipt's day: the vouchers dated by then (this one left out) must still cover what he gave back by then
+  -- by each receipt's day: the vouchers dated by then (this one left out) less all his work — what was paid ahead
+  -- of it — must still cover what he gave back by then (Munira, 5ج-1 round 2: compared with the paid alone it let
+  -- a receipt stand above the advance)
   select r.number into v_last from public.subcontractor_receipts r
   where r.agreement_id = old.agreement_id and r.status = 'live' and r.received_on >= old.paid_on
     and (select coalesce(sum(x.amount), 0) from public.subcontractor_receipts x
          where x.agreement_id = old.agreement_id and x.status = 'live' and x.received_on <= r.received_on)
       > (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p
          where p.agreement_id = old.agreement_id and p.id <> old.id and p.paid_on <= r.received_on)
-        + private.sub_taken_at(old.agreement_id, r.received_on, now()) + 0.005
+        + private.sub_taken_at(old.agreement_id, r.received_on, now())
+        - (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = old.agreement_id) + 0.005
   order by r.received_on desc, r.created_at desc limit 1;
   if v_last is not null then
     raise exception 'cancel the receipt first:%', v_last using errcode = '22023';

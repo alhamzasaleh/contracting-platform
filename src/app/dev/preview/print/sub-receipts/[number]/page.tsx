@@ -20,7 +20,7 @@ export default async function PreviewSubReceipt({ params }: { params: Promise<{ 
       <div className="mx-auto mb-4 flex max-w-[820px] justify-end px-4 print:hidden">
         <PrintButton />
       </div>
-      <SubReceiptDocument org={{ name: "مؤسسة لاست كوت", legal_name: null, cr_number: "1010123456", city: "الرياض", signatory_name: "صالح", signatory_title: "المدير", logoUrl: SAMPLE_LOGO }} data={data} />
+      <SubReceiptDocument org={{ name: "مؤسسة لاست كوت", legal_name: "مؤسسة لاست كوت", cr_number: "7012345678", vat_number: "311111111111113", city: "الرياض", signatory_name: "صالح", signatory_title: "المدير", logoUrl: SAMPLE_LOGO }} data={data} />
     </main>
   );
 }

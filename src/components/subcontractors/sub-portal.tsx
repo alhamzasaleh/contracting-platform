@@ -147,7 +147,8 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                         .sort((a, b) => (a.date < b.date ? 1 : -1))
                         .map((e) => (
                           <li key={e.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
-                            <span>
+                            {/* the text wraps beside its amount, never pushing it under (Sara, 5ج-1 round 2) */}
+                            <span className="min-w-0 flex-1">
                               {fmt.date(e.date)} ·{" "}
                               {e.kind === "rcp" ? (
                                 <span data-testid={`sub-receipt-${e.r.status}`}>
@@ -328,12 +329,19 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
             return (
               <div key={g.id} className="grid gap-1 rounded-2xl bg-background p-3" data-testid="sub-credit-expected">
                 <p className="font-semibold">{t("creditWait", { invoice: ltr(e.invoice_number ?? "") })}</p>
+                {/* why we ask for it, and where it goes (Sara, 5ج-2: he won't issue it without knowing) */}
+                <p data-testid="sub-credit-why">
+                  {e.reason === "refund" && e.refund
+                    ? t("creditWhyRefund", { amount: fmt.money(e.refund.amount), number: ltr(e.refund.number) })
+                    : t(e.reason === "closed" ? "creditWhyClosed" : "creditWhyWork")}
+                </p>
                 <p className="text-muted-foreground">{g.client}</p>
                 <dl className="grid gap-0.5">
                   <Amount label={tv("beforeVat")} value={fmt.money(e.net)} />
                   <Amount label={tv("vatIn", { rate: fmt.number(data.vat_rate) })} value={fmt.money(e.vat)} />
                   <Amount label={t("writeTotal")} value={fmt.money(Math.round((e.net + e.vat) * 100) / 100)} strong />
                 </dl>
+                <p className="text-muted-foreground" data-testid="sub-credit-send">{t("creditSendIt")}</p>
               </div>
             );
           })}
