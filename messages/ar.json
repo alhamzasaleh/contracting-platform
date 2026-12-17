@@ -3767,11 +3767,12 @@
     "invoiceFileOpen": "ملف فاتورته",
     "invoiceFilePick": "إرفاق فاتورته",
     "invoiceFileTitle": "ملف فاتورة المقاول",
-    "invoiceFileLabel": "صورة فاتورة المقاول",
+    "invoiceFileLabel": "ملف فاتورة المقاول (صورة أو PDF)",
     "invoiceFileHint": "صورة أو PDF من فاتورته، ينحفظ مع السند",
     "invoiceFileChange": "تغيير ملف فاتورته",
     "invoiceFileRemove": "إزالة الملف",
-    "invoiceFileRemoveSure": "تأكيد إزالة الملف"
+    "invoiceFileRemoveSure": "تأكيد إزالة الملف",
+    "invoiceNumberOffset": "رقم فاتورة المقاول على هذه التسوية"
   },
   "petty": {
     "newAccount": "عهدة جديدة",

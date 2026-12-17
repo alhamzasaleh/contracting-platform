@@ -27,7 +27,7 @@ test("paying: the field names the subcontractor's invoice, and his invoice's fil
   const dialog = page.getByRole("dialog");
   await dialog.getByTestId("pay-amount").fill("1150");
   await expect(dialog.getByText("رقم فاتورة المقاول على هذه الدفعة")).toBeVisible();
-  await expect(dialog.getByText("صورة فاتورة المقاول")).toHaveCount(0);
+  await expect(dialog.getByText("ملف فاتورة المقاول (صورة أو PDF)")).toHaveCount(0);
   await dialog.getByTestId("pay-invoice").fill("F-5001");
-  await expect(dialog.getByText("صورة فاتورة المقاول")).toBeVisible();
+  await expect(dialog.getByText("ملف فاتورة المقاول (صورة أو PDF)")).toBeVisible();
 });

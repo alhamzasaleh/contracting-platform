@@ -1569,7 +1569,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, lab
           submitDisabled={!shown || vatEmpty || vatOver || !invDate || dateFuture || !(num(vat) >= 0) || (shown === (pay.invoice_number ?? "") && !vatChanged && !dateChanged && !pay.invoice_review)}
           onSubmit={() => run(() => save({ id: pay.id, number: shown, vat: num(vat), date: invDate }), { onSuccess: () => setOpen(false) })}
         >
-          <Field id={`inv-${pay.id}`} label={t("invoiceNumber")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
+          <Field id={`inv-${pay.id}`} label={t(pay.method === "offset" ? "invoiceNumberOffset" : "invoiceNumber")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
             <Input value={value} maxLength={40} dir="ltr" onChange={(e) => setValue(e.target.value)} data-testid="add-invoice-input" />
           </Field>
           <Field id={`inv-vat-${pay.id}`} label={t("invoiceVat")} hint={t("invoiceVatHint", { vat: fmt.money(Math.min(estimate, cap)) })}

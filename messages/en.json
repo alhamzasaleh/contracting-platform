@@ -3767,11 +3767,12 @@
     "invoiceFileOpen": "His invoice file",
     "invoiceFilePick": "Attach his invoice",
     "invoiceFileTitle": "Subcontractor's invoice file",
-    "invoiceFileLabel": "Subcontractor's invoice photo",
+    "invoiceFileLabel": "Subcontractor's invoice file (photo or PDF)",
     "invoiceFileHint": "A photo or PDF of his invoice, kept with the voucher",
     "invoiceFileChange": "Change his invoice file",
     "invoiceFileRemove": "Remove the file",
-    "invoiceFileRemoveSure": "Confirm removing the file"
+    "invoiceFileRemoveSure": "Confirm removing the file",
+    "invoiceNumberOffset": "Subcontractor's invoice number for this offset"
   },
   "petty": {
     "newAccount": "New petty cash account",

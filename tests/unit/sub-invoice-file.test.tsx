@@ -13,6 +13,7 @@ const PAY = "9a9a9a9a-1111-4222-8333-444455556666";
 const AGR = "7e0f3b1c-2d4a-4b5c-8d6e-9f0a1b2c3d4e";
 const CON = "c0c0c0c0-1111-4222-8333-444455556666";
 let payment: Record<string, unknown> | null = { id: PAY, agreement_id: AGR };
+let keptRow: Record<string, unknown> | null = null;
 let rpcResult: { data: unknown; error: { message: string } | null } = { data: null, error: null };
 const rpcCalls: unknown[] = [];
 const removed: string[][] = [];
@@ -36,7 +37,7 @@ const chain = (result: () => unknown) => {
 };
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (t: string) => chain(() => ({ data: t === "subcontractor_payments" ? payment : { contract_id: CON } })),
+    from: (t: string) => chain(() => ({ data: t === "subcontractor_payments" ? payment : t === "subcontractor_invoice_files" ? keptRow : { contract_id: CON }, error: null })),
     storage: { from: () => ({ upload: async (p: string) => (uploaded.push(p), { error: null }), remove: async (p: string[]) => (removed.push(p), { error: null }) }) },
   }),
 }));
@@ -53,6 +54,7 @@ const send = async (fields: Record<string, string | Blob>) => {
 
 beforeEach(() => {
   payment = { id: PAY, agreement_id: AGR };
+  keptRow = null;
   rpcResult = { data: null, error: null };
   rpcCalls.length = 0;
   removed.length = 0;
@@ -80,6 +82,13 @@ describe("setSubInvoiceFile", () => {
     rpcResult = { data: null, error: { message: "not allowed" } };
     expect(await send({ id: PAY, file: new Blob(["%PDF-"]) })).toMatchObject({ ok: false, error: "noAccess" });
     expect(removed).toEqual([[uploaded.at(-1)]]);
+  });
+
+  it("an answer lost after the database kept it: the file stays, nothing said", async () => {
+    rpcResult = { data: null, error: { message: "fetch failed" } };
+    keptRow = { path: "x" };
+    expect((await send({ id: PAY, file: new Blob(["%PDF-"]) })).ok).toBe(true);
+    expect(removed).toHaveLength(0);
   });
 
   it("no file = remove it", async () => {
@@ -131,5 +140,7 @@ describe("the field's name says whose invoice", () => {
     expect(ar.subs.invoiceNumber).toBe("رقم فاتورة المقاول على هذه الدفعة");
     expect(ar.subs.addInvoice).toBe("إضافة رقم فاتورة المقاول");
     expect(ar.subs.editInvoice).toBe("تعديل رقم فاتورة المقاول");
+    // an offset isn't a payment (Munira)
+    expect(ar.subs.invoiceNumberOffset).toBe("رقم فاتورة المقاول على هذه التسوية");
   });
 });

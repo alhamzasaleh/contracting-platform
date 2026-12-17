@@ -780,7 +780,11 @@ export async function setSubInvoiceFile(fd: FormData): Promise<ActionResult> {
   }
   const { data: old, error } = await supabase.rpc("set_sub_invoice_file", { p_payment: pay.id, p_path: path, p_type: file.type });
   if (error) {
-    await removeFile(path);
+    // removed only when the database surely didn't keep it (no row names it): a lost answer after the
+    // function saved it must never leave the voucher pointing at a deleted file; a failed check keeps it
+    const { data: kept, error: readError } = await admin.from("subcontractor_invoice_files").select("path").eq("payment_id", pay.id).eq("path", path).maybeSingle();
+    if (kept) return done();
+    if (!readError) await removeFile(path);
     return refused(error.message) ?? fail(error, "sub invoice file");
   }
   await removeFile(old as string | null);
