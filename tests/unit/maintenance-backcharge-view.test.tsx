@@ -113,18 +113,31 @@ describe("a balance below zero from a deduction", () => {
 /* Piece 4هـ-3: a registered subcontractor — our VAT on the line, our invoice / credit note (finance.view links), the
    company's own cost card counts the cost before VAT. */
 describe("a registered subcontractor's deduction (piece 4هـ-3)", () => {
-  const taxed = (status: "approved" | "cancelled", extra = {}) => bc(status, { amount: 552, net: 480, vat: 72, invoice: "INV-2026-031", ...extra });
+  const taxed = (status: "approved" | "cancelled", extra = {}) => bc(status, { amount: 552, net: 480, vat: 72, invoice: "INV-2026-008", ...extra });
   it("the line says the split and our invoice; a link only with finance.view", () => {
     const withDocs = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("approved")] }} rights={{ record: true, decide: true, owner: true, invoices: true }} actions={all} />);
     expect(text(withDocs)).toContain("552.00");
-    expect(text(withDocs)).toMatch(/480\.00 ر\.س\.? \+ ضريبة 72\.00/);
-    expect(text(withDocs)).toContain("فاتورتنا INV-2026-031");
-    expect(withDocs).toContain('href="/invoices/INV-2026-031"');
+    expect(text(withDocs)).toMatch(/552\.00 ر\.س\.? \(480\.00 \+ ضريبة 72\.00\)/);
+    expect(text(withDocs)).toContain("فاتورتنا INV-2026-008");
+    expect(withDocs).toContain('href="/invoices/INV-2026-008"');
     const noDocs = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("approved")] }} rights={{ record: true, decide: true, owner: true }} actions={all} />);
-    expect(text(noDocs)).toContain("INV-2026-031");
-    expect(noDocs).not.toContain("/invoices/INV-2026-031");
-    const cancelled = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("cancelled", { credit_note: "CN-2026-004" })] }} rights={{ record: true, decide: true, owner: true, invoices: true }} actions={all} />);
-    expect(cancelled).toContain('href="/print/credit-notes/CN-2026-004"');
+    expect(text(noDocs)).toContain("INV-2026-008");
+    expect(noDocs).not.toContain("/invoices/INV-2026-008");
+    const cancelled = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("cancelled", { credit_note: "CN-2026-002" })] }} rights={{ record: true, decide: true, owner: true, invoices: true }} actions={all} />);
+    expect(cancelled).toContain('href="/print/credit-notes/CN-2026-002"');
+  });
+
+  it("approving a registered one says it issues our invoice; one currency sign on the line; a cancelled one struck (Sara)", () => {
+    const pending = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("pending", { amount: 552, net: 480, vat: 72, taxed: true })] }} rights={{ record: true, decide: true, owner: true }} actions={all} />));
+    expect(pending).toContain("اعتماد وإصدار الفاتورة");
+    expect(pending).toContain("وتصدر له فاتورة ضريبية");
+    expect(pending).toMatch(/خصم 552\.00 ر\.س\.? \(480\.00 \+ ضريبة 72\.00\)/);
+    const plainOne = text(render(<MaintenanceBackcharges r={{ ...r, backcharges: [bc("pending")] }} rights={{ record: true, decide: true, owner: true }} actions={all} />));
+    expect(plainOne).toContain("اعتماد الخصم");
+    expect(plainOne).not.toContain("فاتورة ضريبية");
+    const cancelled = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("cancelled", { credit_note: "CN-2026-002" })] }} rights={{ record: true, decide: true, owner: true, invoices: true }} actions={all} />);
+    expect(cancelled).toMatch(/class="[^"]*line-through[^"]*">خصم/);
+    expect(cancelled).toMatch(/href="\/print\/credit-notes\/CN-2026-002"[^>]*target="_blank"|target="_blank"[^>]*href="\/print\/credit-notes\/CN-2026-002"/);
   });
 
   it("the company's repairs cost card takes off the cost before VAT, never our VAT", async () => {

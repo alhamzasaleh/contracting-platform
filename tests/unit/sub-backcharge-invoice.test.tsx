@@ -16,13 +16,23 @@ describe("our invoice on his page and statement", () => {
     const { SAMPLE_SUB_PAGE_INVOICE } = await import("@/app/dev/preview/sample-subs");
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_INVOICE} logoUrl={null} token="previewtoken0001" />);
     const t = plain(html);
-    expect(t).toContain("فاتورتنا INV-2026-031");
+    expect(t).toContain("فاتورتنا INV-2026-008");
     expect(t).toContain("منها ضريبة 45.00");
-    expect(t).toContain("إشعار دائن CN-2026-004");
+    expect(t).toContain("إشعار دائن CN-2026-002");
     const links = hrefs(html);
-    expect(links).toContain("/s/SC-2026-009/previewtoken0001/invoice/INV-2026-031");
-    expect(links).toContain("/s/SC-2026-009/previewtoken0001/invoice/CN-2026-004");
+    expect(links).toContain("/s/SC-2026-009/previewtoken0001/invoice/INV-2026-008");
+    expect(links).toContain("/s/SC-2026-009/previewtoken0001/invoice/CN-2026-002");
     expect(t).not.toMatch(/MR-\d/);
+  });
+
+  it("his maintenance card says what was taken: the repair cost, our VAT and our invoice — never 345 as the repair (Sara)", async () => {
+    const { SubPortalView } = await import("@/components/subcontractors/sub-portal");
+    const { SAMPLE_SUB_PAGE_INVOICE } = await import("@/app/dev/preview/sample-subs");
+    const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_INVOICE} logoUrl={null} token="previewtoken0001" />);
+    const card = plain(/data-testid="sub-maint-taken"[\s\S]*?<\/p>/.exec(html)?.[0] ?? "");
+    expect(card).toMatch(/انخصم من مستحقك 345\.00 ر\.س\.? \(تكلفة الإصلاح 300\.00 \+ ضريبة 45\.00\)/);
+    expect(card).toContain("فاتورتنا INV-2026-008");
+    expect(html).toMatch(/href="\/s\/SC-2026-009\/previewtoken0001\/invoice\/INV-2026-008"[^>]*data-testid="sub-maint-invoice"/);
   });
 
   it("the statement: our invoice and VAT in the text, not in his VAT column", async () => {
@@ -31,7 +41,7 @@ describe("our invoice on his page and statement", () => {
     const html = render(<SubStatementDocument data={SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX} org={{ name: "مؤسسة لاست كوت", legal_name: null }} />);
     const t = plain(html);
     expect(html).toContain("statement-backcharge-invoice");
-    expect(t).toContain("فاتورتنا INV-2026-031");
+    expect(t).toContain("فاتورتنا INV-2026-008");
     expect(t).toContain("منها ضريبة 45.00");
     expect(SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX.statement.totals.paidVat + SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX.statement.totals.earnedVat).toBe(0);
   });

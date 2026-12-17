@@ -70,8 +70,8 @@ const DATA: MaintenancePageData = {
 
 const TAXED: Record<string, { amount: number; net: number; vat: number; invoice: string; credit_note?: string }> = {
   b1: { amount: 552, net: 480, vat: 72, invoice: "" },
-  b2: { amount: 345, net: 300, vat: 45, invoice: "INV-2026-031" },
-  b3: { amount: 69, net: 60, vat: 9, invoice: "INV-2026-024", credit_note: "CN-2026-004" },
+  b2: { amount: 345, net: 300, vat: 45, invoice: "INV-2026-008" },
+  b3: { amount: 69, net: 60, vat: 9, invoice: "INV-2026-007", credit_note: "CN-2026-002" },
 };
 function withTax(d: MaintenancePageData, tax: "taxed" | "no_address"): MaintenancePageData {
   return {

@@ -110,7 +110,7 @@ export type SubVoid = { id: string; number: string; paid_on: string; amount: num
 export type SubcontractorsData = {
   /** the viewer decides repair deductions (approvals.decide + costs.view) */
   decideBackcharges?: boolean;
-  subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; /** the day his VAT registration took effect */ vat_since?: string | null; /** estimated by the database for an existing subcontractor: to confirm from his certificate */ vat_since_estimated?: boolean; /** the buyer's address on our tax invoice for a repair deduction (4هـ-3) */ address?: string | null; city?: string | null; notes: string | null; is_active: boolean }[];
+  subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; /** the day his VAT registration took effect */ vat_since?: string | null; /** estimated by the database for an existing subcontractor: to confirm from his certificate */ vat_since_estimated?: boolean; /** the buyer's address on our tax invoice for a repair deduction (4هـ-3) */ address?: string | null; city?: string | null; /** his unified number, printed on our invoice to him */ cr_number?: string | null; notes: string | null; is_active: boolean }[];
   /** his page's latest link not revoked (live or expired: «انتهى رابطه») — the token is shown only once (purchases.manage) */
   links?: { subcontractor_id: string; created_at: string; expires_at: string }[];
   /** finance.view: opens the payment vouchers */
@@ -155,7 +155,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, number, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review, supplies, starts_on, ends_on, created_at, terms_edited").eq("organization_id", orgId).order("created_at", { ascending: false }));
   const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions, deliveries, receipts, creditNotes, creditDue, creditClosed] = await Promise.all([
-    supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, address, city, notes, is_active").eq("organization_id", orgId).order("name"),
+    supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, address, city, cr_number, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
     supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now, invoice_date, created_at").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),

@@ -6,11 +6,20 @@ import { isDesignPreviewEnabled } from "@/env";
 import { SAMPLE_ORG as BRAND } from "../../../sample";
 import { SAMPLE_LOGO } from "../../../sample-logo";
 import { SAMPLE_CREDIT_NOTE } from "../../../sample-projects";
+import { SAMPLE_SUB_CREDIT_NOTE } from "../../../sample-invoices";
 
 /** A credit note with sample data (same page as /print/credit-notes/<number>). */
 export default async function PreviewCreditNote({ params }: { params: Promise<{ number: string }> }) {
   if (!isDesignPreviewEnabled()) notFound();
-  await params;
+  const { number } = await params;
+  // CN-2026-002: ours to a subcontractor (4هـ-3), else the client's measurement settlement
+  if (decodeURIComponent(number) === SAMPLE_SUB_CREDIT_NOTE.number)
+    return (
+      <main className="min-h-dvh bg-background py-6">
+        <BrandStyle primary={BRAND.brand.primary} accent={BRAND.brand.accent} />
+        <InvoiceDocument data={SAMPLE_SUB_CREDIT_NOTE} logoUrl={SAMPLE_LOGO} credit={{ invoice: SAMPLE_SUB_CREDIT_NOTE.invoice }} />
+      </main>
+    );
   const c = SAMPLE_CREDIT_NOTE;
   return (
     <main className="min-h-dvh bg-background py-6">

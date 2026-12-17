@@ -592,15 +592,15 @@ export function withNoted<T extends { agreements: { id: string; credit_due?: unk
 
 /**
  * `?tax=1` (piece 4هـ-3): «ورشة اللمسة للدهانات» registered for VAT with his address on file — the 300.00 repair is
- * taken off as 345.00 (300.00 + VAT 45.00) with our tax invoice INV-2026-031, and the 60.00 one cancelled after it
- * was invoiced (69.00, INV-2026-024) carries its credit note CN-2026-004. The same figures as the maintenance preview's.
+ * taken off as 345.00 (300.00 + VAT 45.00) with our tax invoice INV-2026-008, and the 60.00 one cancelled after it
+ * was invoiced (69.00, INV-2026-007) carries its credit note CN-2026-002. The same figures as the maintenance preview's.
  */
 export function withBackchargeTax<T extends { subs: { id: string; vat_number: string | null }[]; agreements: { id: string; backcharges?: { id: string; amount: number; vat?: number; invoice?: string | null; credit_note?: string | null }[] }[] }>(data: T, on: boolean): T {
   if (!on) return data;
   const taxed: Record<string, { amount: number; vat: number; invoice: string; credit_note?: string }> = {
-    bc1: { amount: 345, vat: 45, invoice: "INV-2026-031" },
+    bc1: { amount: 345, vat: 45, invoice: "INV-2026-008" },
     bc2: { amount: 552, vat: 72, invoice: "" },
-    bc3: { amount: 69, vat: 9, invoice: "INV-2026-024", credit_note: "CN-2026-004" },
+    bc3: { amount: 69, vat: 9, invoice: "INV-2026-007", credit_note: "CN-2026-002" },
   };
   return {
     ...data,
@@ -613,8 +613,8 @@ export function withBackchargeTax<T extends { subs: { id: string; vat_number: st
 const MAJLIS_TAXED = {
   ...MAJLIS,
   backcharges: [
-    { id: "bc3", amount: 69, vat: 9, invoice: "INV-2026-024", credit_note: "CN-2026-004", status: "cancelled" as const, on: "2026-11-20", cancelled_on: "2026-11-24", about: "تشقق في دهان جدار مدخل المجلس.", forward_id: "f8" },
-    { id: "bc1", amount: 345, vat: 45, invoice: "INV-2026-031", credit_note: null, status: "approved" as const, on: "2026-12-07", cancelled_on: null, about: "فقاعات في دهان سقف المجلس.", forward_id: "f4" },
+    { id: "bc3", amount: 69, vat: 9, invoice: "INV-2026-007", credit_note: "CN-2026-002", status: "cancelled" as const, on: "2026-11-20", cancelled_on: "2026-11-24", about: "تشقق في دهان جدار مدخل المجلس.", forward_id: "f8" },
+    { id: "bc1", amount: 345, vat: 45, invoice: "INV-2026-008", credit_note: null, status: "approved" as const, on: "2026-12-07", cancelled_on: null, about: "فقاعات في دهان سقف المجلس.", forward_id: "f4" },
   ],
 };
 export const SAMPLE_SUB_PAGE_INVOICE: SubPortalData = {

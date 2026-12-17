@@ -27,7 +27,7 @@ const TONE = { sent: "warning", accepted: "info", declined: "neutral", done: "su
  * accept with the day he'll come, decline with a reason, or say it's finished
  * with photos. No client phone, no prices.
  */
-export function SubMaintenanceSection({ items, number, token, today, actions, taken }: { items: SubMaintenance[]; number: string; token: string; today: string; actions?: SubMaintenanceActions; taken?: Record<string, number> }) {
+export function SubMaintenanceSection({ items, number, token, today, actions, taken }: { items: SubMaintenance[]; number: string; token: string; today: string; actions?: SubMaintenanceActions; taken?: Record<string, Taken> }) {
   const t = useTranslations("subMaint");
   if (!items.length) return null;
   const open = items.filter((m) => m.status === "sent" || m.status === "accepted").length;
@@ -39,14 +39,17 @@ export function SubMaintenanceSection({ items, number, token, today, actions, ta
       {open > 0 && <p className="text-[13px] text-muted-foreground">{t("intro")}</p>}
       <div className="grid gap-3">
         {items.map((m) => (
-          <Item key={m.id} m={m} number={number} token={token} today={today} actions={actions} taken={taken?.[m.id] ?? 0} />
+          <Item key={m.id} m={m} number={number} token={token} today={today} actions={actions} taken={taken?.[m.id] ?? null} />
         ))}
       </div>
     </section>
   );
 }
 
-function Item({ m, number, token, today, actions, taken }: { m: SubMaintenance; number: string; token: string; today: string; actions?: SubMaintenanceActions; taken: number }) {
+/** a repair deducted for this request (4هـ-3): the amount, its VAT when our invoice charged it, the invoice */
+export type Taken = { amount: number; vat: number; invoice: string | null };
+
+function Item({ m, number, token, today, actions, taken }: { m: SubMaintenance; number: string; token: string; today: string; actions?: SubMaintenanceActions; taken: Taken | null }) {
   const t = useTranslations("subMaint");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -124,7 +127,21 @@ function Item({ m, number, token, today, actions, taken }: { m: SubMaintenance; 
 
       {m.status === "accepted" && <p className="text-[13px]">{m.visit_on ? t("acceptedOn", { date: fmt.payDay(m.visit_on) }) : t("accepted")}</p>}
       {m.status === "declined" && <p className="text-[13px] text-muted-foreground">{t("declined", { reason: iso(m.reason ?? "") })}</p>}
-      {m.status === "declined" && taken > 0 && <p className="text-[13px] font-semibold text-danger" data-testid="sub-maint-taken">{t("declinedTaken", { amount: fmt.money(taken) })}</p>}
+      {m.status === "declined" && taken && taken.amount > 0 && (
+        <p className="text-[13px] font-semibold text-danger" data-testid="sub-maint-taken">
+          {taken.vat > 0
+            ? t("declinedTakenVat", { amount: fmt.money(taken.amount), net: fmt.number(taken.amount - taken.vat, 2), vat: fmt.number(taken.vat, 2) })
+            : t("declinedTaken", { amount: fmt.money(taken.amount) })}
+          {taken.invoice && (
+            <>
+              {" "}
+              <a href={`/s/${number}/${token}/invoice/${taken.invoice}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary underline-offset-4 hover:underline sm:min-h-0" data-testid="sub-maint-invoice">
+                {t.rich("ourInvoice", { number: () => <bdi dir="ltr">{taken.invoice}</bdi> })}
+              </a>
+            </>
+          )}
+        </p>
+      )}
       {m.status === "done" && <p className="text-[13px] text-success">{t("done", { date: fmt.payDay(m.done_on ?? m.sent_on) })}</p>}
 
       {/* what he can do next: one clay button (accept / finished), the other choice outline */}

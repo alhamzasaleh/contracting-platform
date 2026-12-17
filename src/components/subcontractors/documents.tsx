@@ -361,9 +361,11 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                   {/* piece 4هـ-3: our invoice (then the credit note that cancelled it) and our VAT in its text — never in his VAT column */}
                   {r.bc && (r.bc.invoice || r.bc.vat > 0) && (
                     <span className="block text-doc-muted" data-testid="statement-backcharge-invoice">
-                      {r.bc.invoice && t.rich("bcOurInvoice", { number: () => <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.bc!.invoice}</bdi> })}
-                      {r.bc.credit_note && <> · {t.rich("bcCreditNote", { number: () => <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.bc!.credit_note}</bdi> })}</>}
-                      {r.bc.vat > 0 && <> · {t("bcVatIn", { vat: fmt.money(r.bc.vat) })}</>}
+                      {/* each document on its own line, no separators to fall at a line's start in a narrow column (Sara) */}
+                      {r.bc.invoice && <span className="block">{t.rich("bcOurInvoice", { number: () => <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.bc!.invoice}</bdi> })}</span>}
+                      {r.bc.credit_note && <span className="block">{t.rich("bcCreditNote", { number: () => <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.bc!.credit_note}</bdi> })}</span>}
+                      {/* a cancelled deduction moves nothing: no VAT of ours on it */}
+                      {r.bc.vat > 0 && !r.bc.credit_note && <span className="block">{t("bcVatIn", { vat: fmt.money(r.bc.vat) })}</span>}
                     </span>
                   )}
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.voucher}</bdi></>}

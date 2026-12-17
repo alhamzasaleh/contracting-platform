@@ -12,7 +12,9 @@ export default async function PreviewInvoiceByNumber({ params }: { params: Promi
   const sub = inv.party === "subcontractor";
   return (
     <div className="grid gap-4">
-      <InvoiceLinks contract={inv.contract} canViewContract base="/dev/preview" receipts={[]} creditNotes={inv.creditNotes} />
+      <InvoiceLinks contract={inv.contract} canViewContract base="/dev/preview" receipts={[]} creditNotes={inv.creditNotes}
+        sub={sub ? { name: "ورشة اللمسة للدهانات", href: "/projects/subcontractors/SC-2026-009" } : null}
+        request={sub ? { number: inv.number === "INV-2026-007" ? "MR-2026-010" : "MR-2026-011", href: `/maintenance?r=${inv.number === "INV-2026-007" ? "MR-2026-010" : "MR-2026-011"}&tax=taxed` } : null} />
       <InvoiceDocument data={inv} logoUrl={SAMPLE_LOGO} bank={sub ? null : SAMPLE_ORG} qr={await invoiceQr(inv)} />
     </div>
   );

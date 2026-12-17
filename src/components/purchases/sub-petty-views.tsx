@@ -723,7 +723,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                     : t("workPct", { n: fmt.number(e.percent ?? 0, 0) })
                                   : t(`method_${e.method}` as "method_cash")}
                                 {e.type !== "work" && (data.canSeeVouchers ? (
-                                  <Link href={`${base}/print/sub-payments/${e.number}`} target="_blank" className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                                  <Link href={`${base}/print/sub-payments/${e.number}`} target="_blank" className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center">
                                     <DocNo>{e.number}</DocNo>
                                   </Link>
                                 ) : (
@@ -774,7 +774,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                     {data.canSeeVouchers && (
                                       <>
                                         {" "}
-                                        <Link href={`${base}/reports?tab=vat`} className="font-semibold text-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="pay-closed-quarter-link">
+                                        <Link href={`${base}/reports?tab=vat`} className="font-semibold text-foreground underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="pay-closed-quarter-link">
                                           {t("openPurchaseVat")}
                                         </Link>
                                       </>
@@ -1063,6 +1063,7 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
   const [sinceTouched, setSinceTouched] = React.useState(false);
   const [iban, setIban] = React.useState(initial.iban ?? "");
   const [address, setAddress] = React.useState(initial.address ?? "");
+  const [cr, setCr] = React.useState(initial.cr_number ?? "");
   const [city, setCity] = React.useState(initial.city ?? "");
   const [notes, setNotes] = React.useState(initial.notes ?? "");
   const [active, setActive] = React.useState(initial.is_active ?? true);
@@ -1075,7 +1076,7 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
       pending={pending}
       submitDisabled={!!vat.trim() && (!vatSince || vatSince > todayDay())}
       onSubmit={() =>
-        run(save && (() => save({ ...(initial.id ? { id: initial.id } : {}), name, phone, services, vat_number: vat, ...(vat.trim() ? { vat_since: vatSince } : {}), iban, address, city, notes, is_active: active })), { onFieldErrors: setErrors, onSuccess: onClose })
+        run(save && (() => save({ ...(initial.id ? { id: initial.id } : {}), name, phone, services, vat_number: vat, ...(vat.trim() ? { vat_since: vatSince } : {}), iban, address, city, cr_number: cr, notes, is_active: active })), { onFieldErrors: setErrors, onSuccess: onClose })
       }
     >
       <Field id="sb-name" label={t("name")} error={fieldText(errors.name)}>
@@ -1123,13 +1124,16 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
       </div>
       {/* his address: the buyer on our tax invoice when a repair cost is taken off him (piece 4هـ-3) */}
       <div className="field-row grid gap-4 sm:grid-cols-[2fr_1fr]">
-        <Field id="sb-address" label={t("address")} optional={t("optional")} hint={vat.trim() ? t("addressHint") : undefined} error={errors.address ? t("addressShort") : undefined}>
+        <Field id="sb-address" label={t("address")} optional={vat.trim() ? undefined : t("optional")} hint={vat.trim() ? t("addressHint") : undefined} error={errors.address ? t("addressShort") : undefined}>
           <Input value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} data-testid="sub-address" />
         </Field>
         <Field id="sb-city" label={t("city")} optional={t("optional")}>
           <Input value={city} maxLength={80} onChange={(e) => setCity(e.target.value)} data-testid="sub-city" />
         </Field>
       </div>
+      <Field id="sb-cr" label={t("crNumber")} optional={t("optional")} error={errors.cr_number ? t("crInvalid") : undefined}>
+        <Input value={cr} inputMode="numeric" dir="ltr" maxLength={14} onChange={(e) => setCr(e.target.value)} data-testid="sub-cr" />
+      </Field>
       <Field id="sb-iban" label={t("iban")} optional={t("optional")} error={errors.iban ? t("ibanInvalid") : undefined}>
         <Input value={iban} onChange={(e) => setIban(e.target.value)} dir="ltr" className="font-latin rtl:text-right" placeholder="SA…" />
       </Field>
@@ -1906,7 +1910,7 @@ function BackchargeLine({ b, base, decider = false, docs = false }: { b: NonNull
             {(b.on ?? b.created_on) && `${fmt.date((b.on ?? b.created_on)!)} · `}
             {t("bcLine")}
             {b.request && (
-              <Link href={`${base}/maintenance?r=${b.request}`} className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+              <Link href={`${base}/maintenance?r=${b.request}`} className="ms-1.5 text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center">
                 <DocNo>{b.request}</DocNo>
               </Link>
             )}
@@ -1934,7 +1938,7 @@ function BcDoc({ number, kind, base, docs }: { number: string; kind: "invoice" |
   const label = t.rich(kind === "invoice" ? "bcOurInvoice" : "bcCreditNote", { number: () => <DocNo>{number}</DocNo> });
   return docs ? (
     <Link href={kind === "invoice" ? `${base}/invoices/${number}` : `${base}/print/credit-notes/${number}`} target={kind === "credit" ? "_blank" : undefined}
-      className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid={`backcharge-${kind}`}>
+      className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid={`backcharge-${kind}`}>
       {label}
     </Link>
   ) : (

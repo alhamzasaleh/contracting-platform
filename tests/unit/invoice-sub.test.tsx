@@ -29,6 +29,17 @@ describe("our invoice to a subcontractor", () => {
     expect(t).toContain("45.00");
   });
 
+  it("its credit note gives its own reason, never the clients' measurement settlement (Sara)", async () => {
+    const { InvoiceDocument } = await import("@/components/finance/invoice-document");
+    const { SAMPLE_SUB_INVOICE } = await import("@/app/dev/preview/sample-invoices");
+    const sub = text(render(<InvoiceDocument data={{ ...SAMPLE_SUB_INVOICE, number: "CN-2026-005" }} credit={{ invoice: SAMPLE_SUB_INVOICE.number }} />));
+    expect(sub).toContain("إشعار دائن يلغي الفاتورة المذكورة بكاملها");
+    expect(sub).not.toContain("تسوية الأمتار");
+    expect(sub).not.toContain("الإجمالي المستحق");
+    const client = text(render(<InvoiceDocument data={{ ...SAMPLE_SUB_INVOICE, party: "client", number: "CN-2026-002" }} credit={{ invoice: "INV-2026-020" }} />));
+    expect(client).toContain("تسوية الأمتار");
+  });
+
   it("a client's invoice keeps its paid / remaining and the bank", async () => {
     const { InvoiceDocument } = await import("@/components/finance/invoice-document");
     const { SAMPLE_INVOICES } = await import("@/app/dev/preview/sample-invoices");
@@ -46,11 +57,13 @@ describe("our invoice to a subcontractor", () => {
     const kpis = (html: string) => text(html).split("الكل")[0];
     const withSub = render(<InvoicesView data={SAMPLE_INVOICES} today="2026-11-23" />);
     const without = render(<InvoicesView data={clients} today="2026-11-23" />);
-    // the billed / received / outstanding / overdue cards are the same with or without it
-    expect(kpis(withSub)).toBe(kpis(without));
+    // the billed / received / outstanding / overdue figures are the same with or without it; the first card then
+    // says they are the clients' (Sara: the list «الكل» holds ours to subcontractors too)
+    expect(kpis(withSub).replace("فواتير العملاء", "إجمالي الفواتير")).toBe(kpis(without));
+    expect(kpis(withSub)).toContain("فواتير العملاء");
     expect(text(withSub)).toContain("مقاولو الباطن");
     expect(text(without)).not.toContain("مقاولو الباطن");
     // the default «open» view lists clients' invoices only
-    expect(withSub).not.toContain("INV-2026-031");
+    expect(withSub).not.toContain("INV-2026-008");
   });
 });

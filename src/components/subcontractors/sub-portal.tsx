@@ -1,6 +1,6 @@
 "use client";
 import { paidOf, receivedOf, takenOf } from "@/lib/subcontractors/statement";
-import { SubMaintenanceSection, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
+import { SubMaintenanceSection, type Taken, type SubMaintenanceActions } from "@/components/subcontractors/sub-maintenance";
 import { SubReceipt, type SubReceiptAction } from "@/components/subcontractors/sub-receipt";
 import { newestUnanswered } from "@/lib/subcontractors/receipt";
 import { m2Digits } from "@/lib/subcontractors/portal";
@@ -153,7 +153,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                               {e.kind === "rcp" ? (
                                 <span data-testid={`sub-receipt-${e.r.status}`}>
                                   {ts("receiptOwnLine", { method: ts(`method_${e.r.method}` as "method_cash") })} ·{" "}
-                                  <Link href={`${base}/receipt/${encodeURIComponent(e.r.number)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                                  <Link href={`${base}/receipt/${encodeURIComponent(e.r.number)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center">
                                     <DocNo>{e.r.number}</DocNo>
                                   </Link>
                                   {e.r.status === "cancelled" && (
@@ -168,7 +168,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                                   {(e.b.invoice || (e.b.vat ?? 0) > 0) && (
                                     <span className="block text-muted-foreground" data-testid="sub-backcharge-invoice">
                                       {e.b.invoice && (
-                                        <Link href={`${base}/invoice/${encodeURIComponent(e.b.invoice)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                                        <Link href={`${base}/invoice/${encodeURIComponent(e.b.invoice)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center">
                                           {ts.rich("bcOurInvoice", { number: () => <DocNo>{e.b.invoice!}</DocNo> })}
                                         </Link>
                                       )}
@@ -176,7 +176,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                                       {e.b.credit_note && (
                                         <>
                                           {" · "}
-                                          <Link href={`${base}/invoice/${encodeURIComponent(e.b.credit_note)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="sub-backcharge-credit">
+                                          <Link href={`${base}/invoice/${encodeURIComponent(e.b.credit_note)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="sub-backcharge-credit">
                                             {ts.rich("bcCreditNote", { number: () => <DocNo>{e.b.credit_note!}</DocNo> })}
                                           </Link>
                                         </>
@@ -209,14 +209,14 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                               ) : (
                                 <>
                                   {ts(`method_${e.p.method}` as "method_cash")} ·{" "}
-                                  <Link href={`${base}/voucher/${encodeURIComponent(e.p.number)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                                  <Link href={`${base}/voucher/${encodeURIComponent(e.p.number)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center">
                                     <DocNo>{e.p.number}</DocNo>
                                   </Link>
                                   {voucherVat(e.p)}
                                   {e.p.proof && (
                                     <>
                                       {" · "}
-                                      <a href={`${base}/proof/${encodeURIComponent(e.p.number)}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="sub-proof">
+                                      <a href={`${base}/proof/${encodeURIComponent(e.p.number)}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="sub-proof">
                                         {ts("proofOpen")}
                                       </a>
                                     </>
@@ -323,7 +323,7 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
               <div key={p.number} className="grid gap-1 rounded-2xl bg-background p-3" data-testid="sub-invoice-write">
                 <p>
                   {t("writeFor")}{" "}
-                  <Link href={`${base}/${token}/voucher/${encodeURIComponent(p.number)}`} target="_blank" className="font-semibold text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                  <Link href={`${base}/${token}/voucher/${encodeURIComponent(p.number)}`} target="_blank" className="font-semibold text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center">
                     <DocNo>{p.number}</DocNo>
                   </Link>{" "}
                   · {fmt.date(p.paid_on)}
@@ -439,8 +439,11 @@ function OwedLine({ data, amount }: { data: SubPortalData; amount: number }) {
 }
 
 /** approved deductions per maintenance request sent to him (his declined item says it was taken) */
-function takenByForward(agreements: { backcharges?: { amount: number; status: string; forward_id?: string | null }[] }[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const g of agreements) for (const b of g.backcharges ?? []) if (b.status === "approved" && b.forward_id) out[b.forward_id] = (out[b.forward_id] ?? 0) + b.amount;
+function takenByForward(agreements: { backcharges?: { amount: number; vat?: number; status: string; forward_id?: string | null; invoice?: string | null }[] }[]): Record<string, Taken> {
+  const out: Record<string, Taken> = {};
+  for (const g of agreements) for (const b of g.backcharges ?? []) if (b.status === "approved" && b.forward_id) {
+    const o = out[b.forward_id] ?? { amount: 0, vat: 0, invoice: null };
+    out[b.forward_id] = { amount: o.amount + b.amount, vat: o.vat + (b.vat ?? 0), invoice: o.invoice ?? b.invoice ?? null };
+  }
   return out;
 }

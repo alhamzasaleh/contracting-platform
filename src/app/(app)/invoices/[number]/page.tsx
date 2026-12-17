@@ -27,12 +27,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ number
         title={inv.kind === "tax" ? t("taxTitle") : t("title")}
         actions={
           <div className="flex flex-wrap gap-2">
-            {inv.party !== "subcontractor" && <WhatsAppButton
+            {/* ours to a subcontractor: never sent by itself (Saleh); staff may still send it from their own WhatsApp (rule 12) */}
+            <WhatsAppButton
               size="md"
-              phone={inv.buyer.phone}
+              phone={inv.party === "subcontractor" ? inv.source?.sub?.phone : inv.buyer.phone}
               label={tw("btnSend")}
-              text={tw("invoice", { name: inv.buyer.name ?? "", number: ltr(inv.number), amount: fmt.money(inv.total), project: waProjectName(inv.project, inv.contract), org: inv.seller.legal_name ?? inv.seller.name ?? session.organization.name })}
-            />}
+              text={tw(inv.party === "subcontractor" ? "invoiceSub" : "invoice", { name: inv.buyer.name ?? "", number: ltr(inv.number), amount: fmt.money(inv.total), project: waProjectName(inv.project, inv.contract), org: inv.seller.legal_name ?? inv.seller.name ?? session.organization.name })}
+            />
             {inv.qoyodJob && (
               <Button asChild variant="secondary">
                 <a href={`/api/qoyod/invoice/${inv.qoyodJob}`} target="_blank" rel="noopener noreferrer"><ExternalLink /> {t("official")}</a>
@@ -44,7 +45,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ number
           </div>
         }
       />
-      <InvoiceLinks contract={inv.contract} canViewContract={can(session, "quotes.view")} receipts={inv.receipts} creditNotes={inv.creditNotes} />
+      <InvoiceLinks contract={inv.contract} canViewContract={can(session, "quotes.view")} receipts={inv.receipts} creditNotes={inv.creditNotes}
+        sub={inv.source?.sub ? { ...inv.source.sub, href: can(session, "purchases.view") && can(session, "costs.view") ? `/projects/subcontractors/${inv.source.sub.number}` : null } : null}
+        request={inv.source?.request ? { number: inv.source.request, href: can(session, "projects.view") ? `/maintenance?r=${inv.source.request}` : null } : null} />
       {inv.qoyodEnabled && <p className="text-[13px] text-muted-foreground">{t(`qoyod_${inv.qoyod}`)}</p>}
       <InvoiceDocument data={inv} logoUrl={logoUrl} qr={await invoiceQr(inv)} bank={inv.bank} />
     </div>

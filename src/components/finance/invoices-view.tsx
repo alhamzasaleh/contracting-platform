@@ -34,7 +34,8 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
     : clients.filter((i) => (filter === "paid" ? i.status === "paid" : filter === "overdue" ? i.status === "overdue" : i.status !== "paid"));
   const sum = (f: (i: (typeof rows)[number]) => number) => clients.reduce((s, i) => s + f(i), 0);
   const kpis = [
-    { label: t("kBilled"), value: sum((i) => i.total) },
+    // the figures are the clients' only: said so once ours to subcontractors are in the list (Sara)
+    { label: t(subs.length ? "kBilledClients" : "kBilled"), value: sum((i) => i.total) },
     { label: t("kReceived"), value: sum((i) => Math.min(i.paid, i.total)) },
     { label: t("kOutstanding"), value: sum((i) => invoiceRemaining(i)), tone: "text-primary" },
     { label: t("kOverdue"), value: sum((i) => (i.status === "overdue" ? invoiceRemaining(i) : 0)), tone: "text-danger" },
@@ -100,7 +101,9 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
 }
 
 /** Links under an invoice: its contract (only for quotes.view — else plain text) and the receipt vouchers it was paid with. */
-export function InvoiceLinks({ contract, canViewContract, receipts, creditNotes = [], base = "" }: { contract: string; canViewContract: boolean; receipts: { number: string; amount: number }[]; creditNotes?: { number: string; amount: number }[]; base?: string }) {
+export function InvoiceLinks({ contract, canViewContract, receipts, creditNotes = [], base = "", sub, request }: { contract: string; canViewContract: boolean; receipts: { number: string; amount: number }[]; creditNotes?: { number: string; amount: number }[]; base?: string;
+  /** ours to a subcontractor (4هـ-3): who it bills and the maintenance request behind it; a link only with that page's permission */
+  sub?: { name: string; href: string | null } | null; request?: { number: string; href: string | null } | null }) {
   const t = useTranslations("invoice");
   const { fmt } = useFormatter();
   const no = <bdi dir="ltr" className="font-latin">{contract}</bdi>;
@@ -115,6 +118,16 @@ export function InvoiceLinks({ contract, canViewContract, receipts, creditNotes 
           {t("contractLink")} {no}
         </span>
       )}
+      {sub && (sub.href ? (
+        <Link href={`${base}${sub.href}`} className="text-primary hover:underline" data-testid="invoice-sub-link">{t("subLink")} <bdi>{sub.name}</bdi></Link>
+      ) : (
+        <span className="text-muted-foreground" data-testid="invoice-sub-link">{t("subLink")} <bdi>{sub.name}</bdi></span>
+      ))}
+      {request && (request.href ? (
+        <Link href={`${base}${request.href}`} className="text-primary hover:underline" data-testid="invoice-request-link">{t("requestLink")} <bdi dir="ltr" className="font-latin">{request.number}</bdi></Link>
+      ) : (
+        <span className="text-muted-foreground" data-testid="invoice-request-link">{t("requestLink")} <bdi dir="ltr" className="font-latin">{request.number}</bdi></span>
+      ))}
       {receipts.map((r) => (
         <Link key={r.number} href={`${base}/print/receipts/${r.number}`} target="_blank" className="text-primary hover:underline">
           {t("receiptLink")} <bdi dir="ltr" className="font-latin">{r.number}</bdi> · {fmt.money(r.amount)}

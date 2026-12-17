@@ -60,11 +60,12 @@ function BackchargeLine({ b, rights, actions, subHref, base = "" }: { b: Mainten
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [cancel, setCancel] = React.useState(false);
-  const v = { name: b.sub_name, amount: fmt.money(b.amount), net: fmt.money(b.net ?? b.amount), vat: fmt.money(b.vat ?? 0) };
+  const v = { name: b.sub_name, amount: fmt.money(b.amount), net: fmt.number(b.net ?? b.amount, 2), vat: fmt.number(b.vat ?? 0, 2) };
+  const taxed = b.taxed === true || (b.vat ?? 0) > 0;
   // our invoice / credit note: a link with finance.view, else its number as text (rule 11)
   const doc = (number: string, key: "bcInvoice" | "bcCreditNote", path: string) =>
     rights?.invoices ? (
-      <Link href={`${base}/${path}/${number}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid={`mr-backcharge-${key === "bcInvoice" ? "invoice" : "credit"}`}>
+      <Link href={`${base}/${path}/${number}`} target={path.startsWith("print/") ? "_blank" : undefined} className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid={`mr-backcharge-${key === "bcInvoice" ? "invoice" : "credit"}`}>
         {t.rich(key, { number: () => <bdi dir="ltr" className="font-latin">{number}</bdi> })}
       </Link>
     ) : (
@@ -77,10 +78,10 @@ function BackchargeLine({ b, rights, actions, subHref, base = "" }: { b: Mainten
   return (
     <div className="grid gap-1.5 rounded-xl border border-border px-3 py-2 text-[13px]" data-testid={`mr-backcharge-${b.status}`}>
       <p className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0">{(b.vat ?? 0) > 0 ? t("bcLineVat", v) : t("bcLine", v)}</span>
+        <span className={b.status === "cancelled" || b.status === "rejected" ? "min-w-0 line-through decoration-muted-foreground" : "min-w-0"}>{(b.vat ?? 0) > 0 ? t("bcLineVat", v) : t("bcLine", v)}</span>
         <Badge tone={TONE[b.status]}>{b.status === "pending" && decide ? t("bcPendingYou") : t(`bc_${b.status}`)}</Badge>
         {subHref && (
-          <Link href={subHref} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="mr-backcharge-sub">
+          <Link href={subHref} className="text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="mr-backcharge-sub">
             {t("fwdOpenSub")}
           </Link>
         )}
@@ -99,14 +100,14 @@ function BackchargeLine({ b, rights, actions, subHref, base = "" }: { b: Mainten
             ? t("bcRejectedOn", { date: fmt.date(b.decided_at) })
             : b.status === "cancelled"
               ? t("bcCancelledOn", { date: fmt.date(b.cancelled_at ?? b.created_at), reason: b.cancel_reason ?? "" })
-              : t(decide ? "bcWaitingYou" : "bcWaiting", { date: fmt.date(b.created_at) })}
+              : t(decide ? (taxed ? "bcWaitingYouTax" : "bcWaitingYou") : taxed ? "bcWaitingTax" : "bcWaiting", { date: fmt.date(b.created_at) })}
       </p>
       {(decide || canCancel) && (
         <div className="flex flex-wrap gap-2">
           {decide && (
             <>
               <Button size="sm" loading={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: true }))} data-testid="mr-backcharge-approve">
-                {t("bcApprove")}
+                {t(taxed ? "bcApproveTax" : "bcApprove")}
               </Button>
               <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: false }))} data-testid="mr-backcharge-reject">
                 {t("bcReject")}
@@ -138,17 +139,18 @@ function RecordDialog({ r, targets, owner, onClose, record, subHref }: { r: Main
   // piece 4هـ-3: both registered → our tax invoice, cost + VAT taken off; his address is needed on it
   const tax = r.backchargeTax?.[sub];
   const noAddress = tax?.tax === "no_address";
+  const taxed = tax?.tax === "taxed";
   const split = tax?.tax === "taxed" && value > 0 && !over ? backchargeVat(value, tax.rate) : null;
   const bad = !(value > 0) || over || noAddress;
   return (
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t("bcTitle", { number: r.number })}
+      title={t("bcTitle", { number: r.number.replace(/-/g, "\u2011") })}
       description={t(owner ? "bcIntroOwner" : "bcIntro")}
       pending={pending}
       submitDisabled={bad}
-      submitLabel={t(owner ? "bcSaveOwner" : "bcSave")}
+      submitLabel={t(owner ? (taxed ? "bcSaveOwnerTax" : "bcSaveOwner") : "bcSave")}
       onSubmit={(fd) => run(() => record({ request: r.id, sub, amount: value, note: str(fd, "note").trim() || null }), { onSuccess: onClose })}
     >
       {targets.length > 1 ? (
@@ -164,21 +166,23 @@ function RecordDialog({ r, targets, owner, onClose, record, subHref }: { r: Main
       )}
       <Field
         id={`bc-amount-${r.id}`}
-        label={t("bcAmount")}
-        hint={over ? undefined : (r.cost ?? 0) - left > 0.005 ? t("bcAmountHintLeft", { cost: fmt.money(r.cost ?? 0), left: fmt.money(left) }) : t("bcAmountHint", { cost: fmt.money(left) })}
+        label={t(taxed ? "bcAmountNet" : "bcAmount")}
+        hint={over ? undefined : (r.cost ?? 0) - left > 0.005 ? t("bcAmountHintLeft", { cost: fmt.money(r.cost ?? 0), left: fmt.money(left) }) : t(taxed ? "bcAmountHintTax" : "bcAmountHint", { cost: fmt.money(left) })}
         error={over ? t((r.cost ?? 0) - left > 0.005 ? "bcOverLeft" : "bcOver", { cost: fmt.money(left) }) : undefined}
       >
-        <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="bc-amount" />
+        <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} disabled={noAddress} data-testid="bc-amount" />
       </Field>
       {split && (
-        <p className="rounded-2xl bg-muted/60 px-4 py-2 text-[13px]" data-testid="bc-split">
-          {t("bcSplit", { net: fmt.money(value), total: fmt.money(split.total), vat: fmt.money(split.vat), rate: tax!.rate })}
-        </p>
+        <div className="grid gap-0.5 rounded-2xl bg-muted/60 px-4 py-2 text-[13px]" data-testid="bc-split">
+          <p>{t("bcSplitVat", { rate: tax!.rate, vat: fmt.money(split.vat) })}</p>
+          <p>{t.rich("bcSplitTotal", { total: fmt.money(split.total), b: (c) => <b className="whitespace-nowrap">{c}</b> })}</p>
+          <p className="text-muted-foreground">{t("bcSplitInvoice")}</p>
+        </div>
       )}
       {noAddress && (
         <p className="flex flex-wrap items-center gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="bc-no-address">
           {t("bcNoAddress")}
-          {subHref(sub) && <Link href={subHref(sub)!} className="text-primary underline">{t("bcOpenSub")}</Link>}
+          {subHref(sub) && <Link href={subHref(sub)!} className="inline-flex min-h-11 items-center font-semibold text-primary underline">{t("bcOpenSub")}</Link>}
         </p>
       )}
       <Field id={`bc-note-${r.id}`} label={t("bcNote")}>

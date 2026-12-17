@@ -32,7 +32,7 @@ export type MaintenanceItem = {
 export type MaintenanceBackcharge = {
   id: string; sub_id: string; sub_name: string; amount: number; note: string | null;
   /** piece 4هـ-3: the repair cost charged and our VAT on it (amount = net + vat), our invoice / credit note numbers */
-  net?: number; vat?: number; invoice?: string | null; credit_note?: string | null;
+  net?: number; vat?: number; /** approval issues our tax invoice (even a VAT that rounds to 0.00) */ taxed?: boolean; invoice?: string | null; credit_note?: string | null;
   status: "pending" | "approved" | "rejected" | "cancelled"; auto: boolean;
   created_at: string; decided_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
 };
@@ -123,7 +123,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   ]);
   // repair costs taken off a subcontractor (piece 4هـ-2): its own read rule; a failed read says nothing rather than «none»
   const bcRows = can(session, "finance.view") || (can(session, "purchases.view") && can(session, "costs.view"))
-    ? await supabase.from("subcontractor_backcharges").select("id, maintenance_id, subcontractor_id, amount, net, vat, invoice_number, credit_note_number, note, status, auto, created_at, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at")
+    ? await supabase.from("subcontractor_backcharges").select("id, maintenance_id, subcontractor_id, amount, net, vat, taxed, invoice_number, credit_note_number, note, status, auto, created_at, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at")
     : { data: [], error: null };
   if (bcRows.error) throw new Error(`maintenance backcharges: ${bcRows.error.code}`);
   // the deduction dialog says whether VAT goes on it (piece 4هـ-3): asked only by who may record / decide one
@@ -153,7 +153,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   for (const b of bcRows.data ?? [])
     backchargesOf.set(b.maintenance_id, [...(backchargesOf.get(b.maintenance_id) ?? []), {
       id: b.id, sub_id: b.subcontractor_id, sub_name: subName.get(b.subcontractor_id) ?? "—", amount: Number(b.amount), note: b.note,
-      net: Number(b.net ?? b.amount), vat: Number(b.vat ?? 0), invoice: b.invoice_number ?? null, credit_note: b.credit_note_number ?? null,
+      net: Number(b.net ?? b.amount), vat: Number(b.vat ?? 0), taxed: b.taxed === true, invoice: b.invoice_number ?? null, credit_note: b.credit_note_number ?? null,
       status: b.status as MaintenanceBackcharge["status"], auto: b.auto === true, created_at: b.created_at, decided_at: b.decided_at, cancelled_at: b.cancelled_at, cancel_reason: b.cancel_reason,
     }]);
   return {

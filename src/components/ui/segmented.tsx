@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={name}
-      className={cn("inline-flex max-w-full rounded-xl border border-border bg-surface-sunken p-1", className)}
+      className={cn("inline-flex max-w-full rounded-xl border border-border bg-surface-sunken p-1", natural && "flex-wrap", className)}
     >
       {orderOptions(options).map((o) => {
         const active = o.value === value;
@@ -45,7 +45,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              cn(natural ? "flex-auto" : "flex-1"), "relative flex min-h-9 min-w-0 items-center justify-center gap-2 rounded-lg px-2 py-1 pointer-coarse:min-h-11 text-center text-sm leading-tight font-medium transition-colors sm:min-w-20 sm:whitespace-nowrap sm:px-3 [&_svg]:size-4",
+              cn(natural ? "flex-auto whitespace-nowrap min-w-11" : "flex-1"), "relative flex min-h-9 min-w-0 items-center justify-center gap-2 rounded-lg px-2 py-1 pointer-coarse:min-h-11 text-center text-sm leading-tight font-medium transition-colors sm:min-w-20 sm:whitespace-nowrap sm:px-3 [&_svg]:size-4",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

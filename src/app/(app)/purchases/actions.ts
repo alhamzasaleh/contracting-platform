@@ -343,6 +343,8 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
       // his address and city: the buyer on our tax invoice for a repair deduction (piece 4هـ-3); not sent = kept
       address: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().min(4, "addressShort").max(300).nullable()).optional(),
       city: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().max(80).nullable()).optional(),
+      // his unified number (10 digits, 7…) — printed on our invoice to him (Sara); not sent = kept
+      cr_number: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") || null : v), z.string().regex(/^\d{10}$/, "crInvalid").nullable()).optional(),
       notes: optText(1000),
       is_active: z.boolean(),
     })

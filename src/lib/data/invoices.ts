@@ -82,7 +82,9 @@ export async function loadInvoices(session: SessionContext): Promise<InvoicesPag
   return { invoices: items, qoyodEnabled, vatRegistered: !!session.organization.vat_number, canFinance: can(session, "finance.view") };
 }
 
-export type InvoicePageItem = InvoiceListItem & { qoyodEnabled: boolean; receipts: { number: string; amount: number; paid_on: string }[]; bank: BankFields };
+/** ours to a subcontractor (4هـ-3): where it came from — his page and the maintenance request, each as far as the reader may see it */
+export type InvoiceSource = { sub: { number: string; name: string; phone: string | null } | null; request: string | null };
+export type InvoicePageItem = InvoiceListItem & { qoyodEnabled: boolean; receipts: { number: string; amount: number; paid_on: string }[]; bank: BankFields; source?: InvoiceSource };
 
 export async function loadInvoice(session: SessionContext, number: string): Promise<InvoicePageItem> {
   const [{ items, qoyodEnabled, receipts }, { data: kept, error }] = await Promise.all([
@@ -92,5 +94,19 @@ export async function loadInvoice(session: SessionContext, number: string): Prom
   ]);
   if (error) throw error;
   if (!items[0]) notFound();
-  return { ...items[0], qoyodEnabled, receipts, bank: snapshotBank(kept?.bank) };
+  return { ...items[0], qoyodEnabled, receipts, bank: snapshotBank(kept?.bank), source: items[0].party === "subcontractor" ? await subSource(session, number) : undefined };
+}
+
+/** The deduction behind our invoice to a subcontractor: his record (purchases.view) and the request (projects.view) — RLS decides, a hidden one is null. */
+async function subSource(session: SessionContext, number: string): Promise<InvoiceSource> {
+  const supabase = await createClient();
+  const { data: inv, error } = await supabase.from("invoices").select("backcharge_id, subcontractor_id").eq("organization_id", session.organization.id).eq("party", "subcontractor").eq("number", number).maybeSingle();
+  if (error) throw error;
+  if (!inv) return { sub: null, request: null };
+  const [{ data: sub }, { data: bc }] = await Promise.all([
+    inv.subcontractor_id ? supabase.from("subcontractors").select("number, name, phone").eq("id", inv.subcontractor_id).maybeSingle() : Promise.resolve({ data: null }),
+    inv.backcharge_id ? supabase.from("subcontractor_backcharges").select("maintenance_id").eq("id", inv.backcharge_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const { data: mr } = bc?.maintenance_id ? await supabase.from("maintenance_requests").select("number").eq("id", bc.maintenance_id).maybeSingle() : { data: null };
+  return { sub: sub ? { number: sub.number, name: sub.name, phone: sub.phone ?? null } : null, request: mr?.number ?? null };
 }
