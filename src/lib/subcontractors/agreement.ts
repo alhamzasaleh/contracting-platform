@@ -92,10 +92,12 @@ export function termChanges(live: Partial<Record<SignedTerm, unknown>>, signed: 
 }
 
 /** the payment dialog's warning (ق8): null = say nothing */
-export function payWarning(g: { created_at?: string | null }, versions: AgreementVersion[]): { kind: "unsigned"; sentAt: string } | { kind: "unsent" } | null {
+export function payWarning(g: { created_at?: string | null; from_order?: string | null }, versions: AgreementVersion[]): { kind: "unsigned"; sentAt: string } | { kind: "unsent" } | null {
   const { state, pending, signed } = signState(versions);
   if (signed || state === "signed" || state === "changed") return null;
   if (pending) return { kind: "unsigned", sentAt: pending.sent_at };
+  // an extra-work order he accepted on his page (piece 4ز): his acceptance is his consent to it
+  if (g.from_order) return null;
   // never sent: pressed only for agreements made after the piece was published
   if (g.created_at && new Date(g.created_at).getTime() >= new Date(SUB_AGREEMENT_CUTOFF).getTime()) return { kind: "unsent" };
   if (versions.length) return { kind: "unsent" };

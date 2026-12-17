@@ -39,3 +39,14 @@ describe("piece 4ز: the work order's figures (Abdulaziz's sheet)", () => {
     expect(orderError("something else")).toBe("invalid");
   });
 });
+
+describe("piece 4ز: his answer's refusals, as his page says them", () => {
+  it("maps the database's words to his page's keys", async () => {
+    const { orderAnswerError } = await import("@/lib/maintenance-order");
+    expect(orderAnswerError("already answered")).toBe("subOrderAnswered");
+    expect(orderAnswerError("a reason is required")).toBe("subReasonNeeded");
+    expect(orderAnswerError("order not found")).toBe("subOrderGone");
+    expect(orderAnswerError("subcontractor inactive")).toBe("linkInvalid");
+    expect(orderAnswerError("boom")).toBe("error");
+  });
+});

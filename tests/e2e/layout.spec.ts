@@ -63,6 +63,8 @@ function previewRoutes(): string[] {
   found.push("/dev/preview/catalogue/services/cctv-k3x1");
   // subcontractors without a WhatsApp phone (piece 4a, Sara): the list's badge, his page's line
   found.push("/dev/preview/projects/subcontractors?phone=none", "/dev/preview/projects/subcontractors/SC-2026-007?phone=none", "/dev/preview/projects/subcontractors/SC-2026-001?link=soon", "/dev/preview/projects/subcontractors/SC-2026-001?pay=mixed");
+  // paid extra work from a maintenance request (piece 4ز): the card's steps and his page's orders
+  found.push("/dev/preview/maintenance?extra=1");
   // a VAT-registered subcontractor's repair deductions with our tax invoices (piece 4هـ-3)
   found.push("/dev/preview/projects/subcontractors/SC-2026-009?tax=1", "/dev/preview/maintenance?tax=taxed", "/dev/preview/print/subcontractors/SC-2026-009/statement?tax=1", "/dev/preview/print/credit-notes/CN-2026-002", "/dev/preview/invoices/INV-2026-008", "/dev/preview/projects/subcontractors/SC-2026-009?tax=1&story=ab", "/dev/preview/maintenance?tax=held", "/dev/preview/maintenance?tax=no_address");
   return found.sort();

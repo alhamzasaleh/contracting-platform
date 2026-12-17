@@ -51,6 +51,8 @@ describe("the rules", () => {
     expect(payWarning({ created_at: SUB_AGREEMENT_CUTOFF }, [])).toEqual({ kind: "unsent" });
     expect(payWarning({ created_at: "2026-12-01T10:00:00Z" }, [])).toBe(null);
     expect(payWarning({ created_at: "2026-12-20T10:00:00Z" }, [v({ version: 1, status: "signed" })])).toBe(null);
+    // an extra-work order he accepted on his page (piece 4ز): his acceptance is his consent, nothing to warn
+    expect(payWarning({ created_at: "2026-12-20T10:00:00Z", from_order: "2026-12-20T10:00:00Z" }, [])).toBe(null);
     // edited after he signed: he is paid on what he signed, no warning
     expect(payWarning({ created_at: "2026-12-20T10:00:00Z" }, [v({ version: 1, status: "signed" }), v({ version: 2, status: "withdrawn", withdrawn_reason: "edited" })])).toBe(null);
   });

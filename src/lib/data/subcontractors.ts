@@ -92,6 +92,8 @@ export type SubAgreementView = {
   versions?: AgreementVersion[]; changed?: TermChange[];
   /** the project's delivery day (contract start + duration + accepted additional works' days) */
   delivery?: string | null;
+  /** made when he accepted an extra-work order on his page (piece 4ز): when he accepted it */
+  from_order?: string | null;
 };
 export type SubBackcharge = {
   id: string; amount: number; status: "pending" | "approved" | "rejected" | "cancelled"; note: string | null;
@@ -159,7 +161,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const supabase = await createClient();
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, number, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review, supplies, starts_on, ends_on, created_at, terms_edited").eq("organization_id", orgId).order("created_at", { ascending: false }));
-  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions, deliveries, receipts, creditNotes, creditDue, creditClosed] = await Promise.all([
+  const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions, deliveries, receipts, creditNotes, creditDue, creditClosed, fromOrders] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, address, city, cr_number, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at, raises").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
@@ -258,6 +260,11 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       if (error) throw error;
       return new Map(((data ?? []) as { id: string; period: string }[]).map((d) => [d.id, d.period]));
     }),
+    // agreements made when he accepted an extra-work order on his page (piece 4ز): his acceptance is his consent
+    supabase.from("subcontractor_orders").select("agreement_id, answered_at").eq("organization_id", orgId).eq("status", "accepted").not("agreement_id", "is", null).then(({ data, error }) => {
+      if (error) throw error;
+      return new Map((data ?? []).map((o) => [o.agreement_id as string, o.answered_at as string]));
+    }),
   ]);
   const subOf = new Map((subs ?? []).map((x) => [x.id, x]));
   return {
@@ -270,6 +277,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       ...g,
       ...agreementSign(g, price_includes_vat, terms_edited, versions.filter((v) => v.agreement_id === g.id)),
       delivery: deliveries.get(g.id) ?? null,
+      from_order: fromOrders.get(g.id) ?? null,
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map(({ created_at, raises, ...w }) => ({ ...w, recorded: riyadhDay(created_at), raises: workRaisesOf(raises), amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),

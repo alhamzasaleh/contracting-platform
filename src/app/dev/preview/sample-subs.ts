@@ -683,3 +683,21 @@ export const SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX: SubStatementDoc = {
   ),
   agreements: SAMPLE_SUB_STATEMENT_BACKCHARGE.agreements.map((a) => ({ ...a, paid: 3500, taken: 345 })),
 };
+
+/** his page with paid extra work offered to him from maintenance requests (piece 4ز, the maintenance preview's `?extra=1`):
+ *  the driver's room waiting for his answer, the warehouse accepted, an older one declined — his price only */
+const WAREHOUSE = onPage({
+  ...MAJLIS, id: "g9o5", scope: "دهان جدران المستودع، لون واحد.", basis: "lump" as const, rate: 700, quantity_m2: null, status: "active" as const,
+  created_at: "2026-12-15T09:00:00Z", work: [], payments: [], voids: [], backcharges: [],
+}, PAINT_SUB);
+export const SAMPLE_SUB_PAGE_ORDERS: SubPortalData = {
+  ...SAMPLE_SUB_PAGE_MAINTENANCE,
+  maintenance: [],
+  // the accepted order is an agreement of his now (lump 700, nothing done yet)
+  agreements: [WAREHOUSE, ...SAMPLE_SUB_PAGE_MAINTENANCE.agreements],
+  orders: [
+    { id: "o4", scope: "دهان جدران وسقف غرفة السائق، لونين.", status: "offered", total: 1100, vat: 0, net: 1100, sent_on: "2026-12-16", answered_on: null, reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "o5", scope: "دهان جدران المستودع، لون واحد.", status: "accepted", total: 700, vat: 0, net: 700, sent_on: "2026-12-12", answered_on: "2026-12-15", reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "o3", scope: "دهان سور الحوش من الداخل.", status: "declined", total: 1500, vat: 0, net: 1500, sent_on: "2026-12-02", answered_on: "2026-12-03", reason: "ما عندي عمالة متاحة هالأسبوع", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+  ],
+};
