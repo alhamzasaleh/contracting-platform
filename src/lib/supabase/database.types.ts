@@ -932,7 +932,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring" | "sub_payment_not_received" | "sub_agreement_signed";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring" | "sub_payment_not_received" | "sub_agreement_signed" | "owner_advance";
 export type WaThreadRow = {
   id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
   last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
@@ -1304,6 +1304,7 @@ export type Database = {
       record_sub_credit_note: { Args: { p_agreement: string; p_payment: string; p_number: string; p_date: string; p_net: number; p_vat: number; p_key?: string | null; p_file_path?: string | null; p_file_type?: string | null }; Returns: string };
       record_owner_movement: { Args: { p_org: string; p_kind: string; p_account: string; p_amount: number; p_day: string; p_reference?: string | null; p_note?: string | null; p_due?: string | null; p_key?: string | null }; Returns: string };
       cancel_owner_movement: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      run_owner_reminders: { Args: Record<string, never>; Returns: number };
       remove_sub_credit_note: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       sub_credits_expected: { Args: { p_org: string }; Returns: { agreement_id: string; subcontractor_id: string; vat: number; net: number; payment_id: string; invoice_number: string; invoice_date: string }[] };
       sub_credits_closed: { Args: { p_org: string }; Returns: { id: string; period: string }[] };

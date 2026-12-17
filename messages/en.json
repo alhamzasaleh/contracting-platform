@@ -4173,7 +4173,11 @@
     "sub_agreement_signed": "Subcontractor {name} ({number}) signed agreement {agreement}{contract}",
     "sub_agreement_remark": "Subcontractor {name} ({number}) commented on agreement {agreement}{contract}: {remark}",
     "k_sub_agreement_signed": "A subcontractor signs or comments on his agreement",
-    "sub_agreement_in": " on {contract}"
+    "sub_agreement_in": " on {contract}",
+    "owner_advance_due_today": "You owe an advance of {amount} from {day}, due back today",
+    "owner_advance_late": "You owe an advance of {amount} from {day}, due back {due}",
+    "owner_advance_open": "You owe an advance of {amount} from {day}, {days, plural, one {# day} other {# days}} ago",
+    "k_owner_advance": "Reminders of your advances from the company (owner)"
   },
   "qoyod": {
     "title": "Qoyod accounting",

@@ -44,6 +44,9 @@ export async function GET(req: Request) {
   // warranty requests forwarded to a subcontractor with no answer after two working days (piece 4هـ-1): one reminder to staff
   const { error: fwdError } = await admin.rpc("run_maintenance_forward_reminders");
   if (fwdError) console.error("[cron] maintenance forward reminders failed", { code: fwdError.code });
+  // the owner's advances to himself (piece 5د-2): on the back-by day, then 7 / 30 days after (else 30 / 60 / 90) — the owner only
+  const { error: ownerError } = await admin.rpc("run_owner_reminders");
+  if (ownerError) console.error("[cron] owner reminders failed", { code: ownerError.code });
   // a subcontractor's page link ending in 7 days while he still has something to follow there (piece 4ح): staff only
   const { error: linkError } = await admin.rpc("run_sub_link_reminders");
   if (linkError) console.error("[cron] subcontractor link reminders failed", { code: linkError.code });

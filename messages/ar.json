@@ -4173,7 +4173,11 @@
     "sub_agreement_signed": "مقاول الباطن {name} ({number}) وقّع الاتفاقية {agreement}{contract}",
     "sub_agreement_remark": "مقاول الباطن {name} ({number}) عنده ملاحظة على الاتفاقية {agreement}{contract}: {remark}",
     "k_sub_agreement_signed": "توقيع مقاول باطن على اتفاقيته أو ملاحظته",
-    "sub_agreement_in": " في {contract}"
+    "sub_agreement_in": " في {contract}",
+    "owner_advance_due_today": "عليك سلفة {amount} من {day}، موعد رجوعها اليوم",
+    "owner_advance_late": "عليك سلفة {amount} من {day}، موعد رجوعها كان {due}",
+    "owner_advance_open": "عليك سلفة {amount} من {day}، لها {days, plural, one {يوم واحد} two {يومين} few {# أيام} many {# يوماً} other {# يوم}}",
+    "k_owner_advance": "تذكير بسلفك من الشركة (للمالك)"
   },
   "qoyod": {
     "title": "الربط مع قيود",

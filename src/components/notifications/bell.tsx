@@ -183,6 +183,13 @@ export function useNotificationText() {
         const v = { name: s("name"), number: doc(s("number")), agreement: doc(s("agreement")), contract: p.contract ? t("sub_agreement_in", { contract: withProject(s("contract")) }) : "" };
         return p.remark ? t("sub_agreement_remark", { ...v, remark: s("remark") }) : t("sub_agreement_signed", v);
       }
+      case "owner_advance": {
+        // a day that can't be read never breaks the bell
+        const dayOf = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s(k)) ? fmt.payDay(s(k)) : "");
+        const v = { amount: fmt.money(Number(p.amount ?? 0)), day: dayOf("moved_on") };
+        if (p.due_on) return Number(p.days) <= 0 ? t("owner_advance_due_today", v) : t("owner_advance_late", { ...v, due: dayOf("due_on") });
+        return t("owner_advance_open", { ...v, days: Number(p.days ?? 0) });
+      }
       case "sub_link_expiring":
         // a day that can't be read never breaks the bell: the line without it
         return t("sub_link_expiring", { name: s("name"), date: /^\d{4}-\d{2}-\d{2}$/.test(s("day")) ? fmt.payDay(s("day")) : "" });
