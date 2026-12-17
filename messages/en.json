@@ -4520,6 +4520,7 @@
     "xwInFile": "In the project file",
     "xwSend": "Send to the client",
     "xwAfterClient": "The work order to a subcontractor comes after the client accepts.",
+    "xwAwaitApproval": "Waiting for the owner's approval of the additional works, then it goes to the client.",
     "xwOrderBtn": "Work order to a subcontractor",
     "xwOrderTitle": "Extra work order to a subcontractor",
     "xwOrderIntro": "He sees the description and his own price only, and accepts or declines on his page. He never sees the client's price.",

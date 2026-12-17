@@ -64,6 +64,7 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
       {step === "send" && rights?.price && actions?.sendExtra && a && (
         <Button size="sm" variant="secondary" className="justify-self-start" disabled={pending} onClick={() => run(() => actions.sendExtra!({ id: a.id }))} data-testid="mr-extra-send">{t("xwSend")}</Button>
       )}
+      {step === "approve" && <p className="text-muted-foreground" data-testid="mr-extra-approval">{t("xwAwaitApproval")}</p>}
       {step === "client" && <p className="text-muted-foreground">{t("xwAfterClient")}</p>}
       {extra.orders.map((o) => (
         <p key={o.id} className="flex flex-wrap items-center gap-2" data-testid={`mr-order-${o.status}`}>
