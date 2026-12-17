@@ -159,7 +159,7 @@ export function InvoiceDocument({
       )}
 
       <footer className="border-t border-sand pt-4 text-[12px] text-doc-muted">
-        {credit ? t(offset ? "noteCreditSub" : "noteCredit") : tax ? t("noteTax") : t("noteSimple")}
+        {credit ? t(offset ? "noteCreditSub" : "noteCredit") : tax ? t(offset ? "noteTaxSub" : "noteTax") : t("noteSimple")}
       </footer>
     </article>
     </Paper>

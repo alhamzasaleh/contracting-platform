@@ -27,6 +27,9 @@ describe("our invoice to a subcontractor", () => {
     expect(html).not.toContain("invoice-bank");
     expect(t).toContain("345.00");
     expect(t).toContain("45.00");
+    // its footer: settled by offset, the official e-invoice from our accounting system — never «تصدر عبر منصة فاتورة» (Abdulaziz)
+    expect(t).toContain("نسختها الإلكترونية الرسمية لدى هيئة الزكاة والضريبة والجمارك تصدر من نظامنا المحاسبي");
+    expect(t).not.toContain("تصدر عبر منصة فاتورة");
   });
 
   it("its credit note gives its own reason, never the clients' measurement settlement (Sara)", async () => {
