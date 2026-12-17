@@ -184,7 +184,8 @@ export function ProjectFile({
     const withClient = stages.find((s) => s.status === "awaiting_client");
     switch (k) {
       case "checkIn": case "updateStage": return cur ? t("ctx_stage", { name: iso(cur.name) }) : null;
-      case "awaitDelivery": return withClient?.deemed_at ? t("ctx_deemed", { date: fmt.dateTime(withClient.deemed_at) }) : null;
+      // his remark holds the deadline: never a deemed day then (Sara, round 3)
+      case "awaitDelivery": return withClient && p && stageRemarked(withClient, p.notes) ? t("ctx_remarkHeld") : withClient?.deemed_at ? t("ctx_deemed", { date: fmt.dateTime(withClient.deemed_at) }) : null;
       case "awaitStage": return withClient ? t("ctx_stage", { name: iso(withClient.name) }) : null;
       case "late": {
         // which payments: «الدفعة 2» or the additional work's number (Sara, Dec 2026)
@@ -239,7 +240,7 @@ export function ProjectFile({
           <div className="grid gap-1">
             <p className="flex flex-wrap items-center gap-2">
               <DocNo className="text-[18px] font-bold">{number}</DocNo>
-              <Badge tone={STATUS_TONE[status]}>{handedOver ? t("handedOver") : status === "accepted" ? t("running") : tk(`status_${status}`)}</Badge>
+              <Badge tone={STATUS_TONE[status]}>{handedOver ? t("handedOver") : status === "accepted" ? t(supplyOnly ? "runningSupply" : "running") : tk(`status_${status}`)}</Badge>
               {lateBy > 0 && <Badge tone="danger" data-testid="file-late">{t("lateBy", { n: lateBy })}</Badge>}
               <Badge data-testid="file-kind">{tp(`kind_${kindKey(service, supplyOnly)}` as "kind_items")}</Badge>
             </p>

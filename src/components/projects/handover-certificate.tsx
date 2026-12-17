@@ -1,6 +1,6 @@
 "use client";
 import { Paper } from "@/components/documents/paper";
-import { ltr } from "@/lib/utils";
+import { iso, ltr } from "@/lib/utils";
 import { useUnitText } from "@/components/forms/form-kit";
 import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
@@ -49,7 +49,7 @@ export function HandoverCertificate({ data }: { data: CertificateData }) {
         <p className="font-latin text-[13px]"><bdi dir="ltr" className="whitespace-nowrap">{data.contract.number}</bdi></p>
       </header>
       <p className="text-center text-[24px] font-extrabold text-primary">{t(supply ? "supplyCert" : "certTitle")}</p>
-      {data.contract.title && <p className="text-center text-[16px] font-bold" data-testid="doc-project">{td("projectName", { name: data.contract.title })}</p>}
+      {data.contract.title && <p className="text-center text-[16px] font-bold" data-testid="doc-project">{td("projectName", { name: iso(data.contract.title) })}</p>}
       {supply ? (
         <>
           {/* deemed received: the client acknowledged nothing — the record says what we did and when it was taken as received (Sara, round 2) */}

@@ -136,6 +136,21 @@ describe("the screens", () => {
     expect(t).not.toContain(">التنفيذ<");
   });
 
+  it("Sara, round 3 (م-ج2): his remark holds the deadline — the file never names a deemed day then, and says why", () => {
+    const html = render(<ProjectFile onSite={false} today="2026-12-17" contract={contractSide(supplyContract("remarked"))} project={projectSide(supplyProject("remarked"))} />);
+    const t = text(html);
+    expect(t).toContain("المهلة متوقفة لين تحل ملاحظته");
+    expect(t).not.toContain("تُعتبر مستلمة");
+    const exec = text(render(<ProjectFile onSite={false} tab="execution" today="2026-12-17" contract={contractSide(supplyContract("remarked"))} project={projectSide(supplyProject("remarked"))} />));
+    expect(exec).toContain("عنده ملاحظة");
+    expect(exec).not.toContain("بانتظار استلام العميل");
+  });
+
+  it("no «ر.س..» on the client page's payment line", () => {
+    const t = render(<PortalView data={supplyPortal("deemed")} logoUrl={null} number="C-2026-013" token="t" />);
+    expect(t).not.toMatch(/ر⁠?\.⁠?س⁠?\.⁠?\./);
+  });
+
   it("the client page: the items listed above his signature; his remark said at the top and inside the delivery", () => {
     const d = render(<PortalView data={supplyPortal("delivered")} logoUrl={null} number="C-2026-013" token="t" />);
     expect(d).toContain('data-testid="supply-items"');

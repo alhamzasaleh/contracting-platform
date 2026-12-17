@@ -1250,7 +1250,7 @@
     "subOrderGone": "This work is no longer offered to you.",
     "subInvoiceFileNotAttached": "The voucher is saved but the invoice file was not attached. Press «Save» again or attach it from the voucher line.",
     "supplyPhotoRequired": "Add at least one photo of the items on site before sending the delivery to the client",
-    "supplyInstallLine": "A line looks like installation, but the quote is supply only. Remove or change it, then issue the quote"
+    "supplyInstallLine": "A line looks like installation, but the quote is supply only. Remove or change it, then issue the quote."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2858,7 +2858,7 @@
     "handoverPdfSupply": "Download the delivery and receipt record (PDF)",
     "supplyCountFirst": "Make sure the full quantity arrived before you sign",
     "now_remarked": "We received your remark on the items and will reply soon. The deadline is on hold until it is resolved",
-    "supplyRemarksHeld": "Your remarks on the delivery (the deadline is on hold until resolved)",
+    "supplyRemarksHeld": "Your remarks on the delivery",
     "remarkResolved": "Resolved",
     "remarkWaiting": "Awaiting our reply",
     "remarkReply": "Our reply: {reply}",
@@ -3201,6 +3201,7 @@
     "st_confirmedSupply": "Received by client",
     "st_deemedSupply": "Deemed received",
     "supplyStRemarked": "The client has a remark; the deadline is on hold",
+    "supplyStRemarkedShort": "Has a remark",
     "confirmedBy": "Confirmed by {name} — {date}",
     "addUpdate": "Stage update",
     "progress": "Progress",
@@ -5785,6 +5786,7 @@
     "editContract": "Edit dates and payments",
     "handedOver": "Handed over",
     "running": "In progress",
+    "runningSupply": "Being supplied",
     "stageNow": "Current stage: {name}",
     "tab_now": "Now",
     "tab_execution": "Execution",
@@ -5900,7 +5902,8 @@
     "do_recordDelivery": "Record the delivery",
     "need_awaitDelivery": "The delivery is with the client to confirm",
     "do_awaitDelivery": "Follow the receipt",
-    "ctx_deemed": "Taken as received {date} unless he writes a remark"
+    "ctx_deemed": "Taken as received {date} unless he writes a remark",
+    "ctx_remarkHeld": "On hold until his remark is resolved"
   },
   "items": {
     "qty": "Qty",

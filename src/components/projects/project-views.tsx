@@ -1055,7 +1055,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
             {s.is_final && !supply && <Badge tone="info">{t("finalStage")}</Badge>}
           </p>
           {/* taken as received (no signer) is never «أكّدها العميل» (Sara, round 2); supply has its own words */}
-          <Badge tone={TONE[s.status]} data-testid="stage-status">{t(`st_${s.status === "confirmed" && !s.confirmed_name ? "deemed" : s.status}${supply ? "Supply" : ""}` as "st_pending")}</Badge>
+          <Badge tone={TONE[s.status]} data-testid="stage-status">{supply && s.status === "awaiting_client" && stageRemarked(s, data.notes) ? t("supplyStRemarkedShort") : t(`st_${s.status === "confirmed" && !s.confirmed_name ? "deemed" : s.status}${supply ? "Supply" : ""}` as "st_pending")}</Badge>
         </div>
         {!(line && !open) && !supply && <Progress value={s.status === "confirmed" ? 100 : s.progress} />}
         {supply && s.status === "pending" && <p className="text-[12px] text-muted-foreground" data-testid="supply-waiting">{t("supplyWaiting")}</p>}
