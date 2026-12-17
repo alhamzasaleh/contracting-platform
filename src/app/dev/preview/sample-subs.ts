@@ -699,6 +699,6 @@ export const SAMPLE_SUB_PAGE_ORDERS: SubPortalData = {
     { id: "o4", scope: "دهان جدران وسقف غرفة السائق، لونين.", status: "offered", total: 1100, vat: 0, net: 1100, sent_on: "2026-12-16", answered_on: null, reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
     { id: "o5", scope: "دهان جدران المستودع، لون واحد.", status: "accepted", total: 700, vat: 0, net: 700, sent_on: "2026-12-12", answered_on: "2026-12-15", reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
     // withdrawn by us (MR-2026-006 on the maintenance preview): said on his page, no answer needed
-    { id: "o6", scope: "دهان جدران مجلس النساء بلون جديد، وجهين.", status: "withdrawn", total: 1300, vat: 0, net: 1300, sent_on: "2026-12-08", answered_on: "2026-12-10", reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    { id: "o6", scope: "دهان جدران مجلس النساء بلون جديد، وجهين.", status: "withdrawn", total: 1300, vat: 0, net: 1300, sent_on: "2026-12-12", answered_on: "2026-12-14", reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
   ],
 };

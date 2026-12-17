@@ -104,8 +104,8 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
           submitLabel={t("xwWithdraw")}
           onSubmit={(fd) => run(() => actions!.withdrawOrder!({ id: withdrawing.id, reason: str(fd, "reason").trim() }), { onSuccess: () => setWithdrawing(null) })}
         >
-          <Field id={`xw-reason-${withdrawing.id}`} label={t("xwReason")}>
-            <Textarea name="reason" rows={2} minLength={3} maxLength={500} required autoFocus value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} data-testid="xw-reason" />
+          <Field id={`xw-reason-${withdrawing.id}`} label={t("xwReasonInternal")}>
+            <Textarea name="reason" rows={2} minLength={3} maxLength={500} required autoFocus dir="auto" value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} data-testid="xw-reason" />
           </Field>
           <p className="text-[13px] text-muted-foreground">{t("xwWithdrawNote")}</p>
         </FormDialog>
@@ -151,13 +151,7 @@ function PriceDialog({ r, rights, onClose, save }: { r: MaintenanceItem; rights:
       onSubmit={(fd) => run(() => save({ request: r.id, title: str(fd, "title").trim(), description: str(fd, "description").trim(), amount: value, cost: rights.seeCost ? costValue : null }), { onSuccess: onClose })}
     >
       {/* the client's own words to refer to, never copied onto the official document (Sara) */}
-      <blockquote className="whitespace-pre-line rounded-2xl border-s-4 border-border bg-muted/50 px-4 py-2 text-[13px]" dir="auto" data-testid="xw-request">{t("xwHisWords", { body: r.body })}</blockquote>
-      <Field id={`xw-title-${r.id}`} label={t("xwTitleField")}>
-        <Input name="title" required minLength={2} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("xwTitleHint")} data-testid="xw-title" />
-      </Field>
-      <Field id={`xw-desc-${r.id}`} label={t("xwDesc")}>
-        <Textarea name="description" rows={2} required minLength={2} maxLength={4000} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="xw-desc" />
-      </Field>
+      <blockquote className="whitespace-pre-line rounded-2xl bg-sand/60 px-4 py-2 text-[13px]" dir="auto" data-testid="xw-request">{t("xwHisWords", { body: r.body })}</blockquote>
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id={`xw-amount-${r.id}`} label={t("xwAmount")}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="xw-amount" />
@@ -174,6 +168,12 @@ function PriceDialog({ r, rights, onClose, save }: { r: MaintenanceItem; rights:
         </p>
       )}
       {rights.seeCost && value > 0 && costValue != null && <MarginLine clientNet={value} subNet={costValue} min={rights.minMargin} />}
+      <Field id={`xw-title-${r.id}`} label={t("xwTitleField")}>
+        <Input name="title" required minLength={2} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("xwTitleHint")} data-testid="xw-title" />
+      </Field>
+      <Field id={`xw-desc-${r.id}`} label={t("xwDesc")}>
+        <Textarea name="description" rows={2} required minLength={2} maxLength={4000} value={desc} onChange={(e) => setDesc(e.target.value)} dir="auto" data-testid="xw-desc" />
+      </Field>
     </FormDialog>
   );
 }
@@ -223,9 +223,6 @@ function OrderDialog({ r, addendum, rights, onClose, offer, base }: { r: Mainten
           <Link href={`${base}/projects/subcontractors/${chosen.number}`} className="font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="xw-no-link-card">{t("xwHisCard")}</Link>
         </p>
       )}
-      <Field id={`xw-scope-${r.id}`} label={t("xwScope")}>
-        <Textarea name="scope" rows={3} required minLength={5} maxLength={1000} value={scope} onChange={(e) => setScope(e.target.value)} data-testid="xw-scope" />
-      </Field>
       <Field id={`xw-sub-amount-${r.id}`} label={t("xwSubAmount")}>
         <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="xw-sub-amount" />
       </Field>
@@ -241,6 +238,9 @@ function OrderDialog({ r, addendum, rights, onClose, offer, base }: { r: Mainten
         </p>
       )}
       {split && <MarginLine clientNet={addendum.amount} subNet={split.cost} min={rights.minMargin} />}
+      <Field id={`xw-scope-${r.id}`} label={t("xwScope")}>
+        <Textarea name="scope" rows={3} required minLength={5} maxLength={1000} value={scope} onChange={(e) => setScope(e.target.value)} dir="auto" data-testid="xw-scope" />
+      </Field>
     </FormDialog>
   );
 }

@@ -24,7 +24,7 @@ test("the maintenance card walks the extra work: price, send, order, profit", as
   // priced, to send; sent, waiting for the client (no order before he accepts — criterion 2)
   await expect(page.locator("article#MR-2026-019").getByTestId("mr-extra-send")).toBeVisible();
   const sent = page.locator("article#MR-2026-018");
-  await expect(sent.getByTestId("mr-extra-addendum")).toContainText("AD-2026-005");
+  await expect(sent.getByTestId("mr-extra-addendum")).toContainText("AD-2026-015");
   await expect(sent.getByTestId("mr-order-new")).toHaveCount(0);
 
   // accepted, his order waiting; another accepted with the profit line (criterion 6)

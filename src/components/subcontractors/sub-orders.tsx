@@ -82,7 +82,7 @@ function Item({ o, number, token, action }: { o: SubOrder; number: string; token
         <Badge tone={TONE[o.status]}>{t(`st_${o.status}`)}</Badge>
       </div>
       <p className="whitespace-pre-line text-sm" dir="auto">{o.scope}</p>
-      <p className="text-[15px] font-bold" data-testid="sub-order-amount">
+      <p className={o.status === "withdrawn" ? "text-[15px] text-muted-foreground line-through" : "text-[15px] font-bold"} data-testid="sub-order-amount">
         {o.vat > 0
           ? t("amountVat", { amount: fmt.money(o.total), net: fmt.number(o.net, 2), vat: fmt.number(o.vat, 2) })
           : t("amount", { amount: fmt.money(o.total) })}

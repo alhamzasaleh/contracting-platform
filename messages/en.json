@@ -4538,7 +4538,7 @@
     "xwOrderOffered": "Work order to {name} · {total}",
     "xwOrderAccepted": "{name}: accepted on {date} · {total}; an agreement was added",
     "xwOrderDeclined": "{name}: declined, {reason}",
-    "xwOrderWithdrawn": "{name}: withdrawn, {reason}",
+    "xwOrderWithdrawn": "{name}: withdrawn: {reason}",
     "xwAddendumGone": "the additional works were cancelled",
     "xwOrder_offered": "Waiting for him",
     "xwOrder_accepted": "Accepted",
@@ -4547,7 +4547,7 @@
     "xwWithdraw": "Withdraw the order",
     "xwWithdrawTitle": "Withdraw the work order from {name}",
     "xwHisWords": "The client's request: {body}",
-    "xwTitleHint": "e.g. Painting the driver's room",
+    "xwTitleHint": "A short title shown on the document",
     "xwClientPaysVat": "The client pays {total} incl. VAT {vat}",
     "xwClientPays": "The client pays {total}",
     "xwSubNoLink": "{name} (no link)",
@@ -4567,7 +4567,8 @@
     "bcNoAddress": "Add the subcontractor's address to his card first: the tax invoice needs it",
     "bcOpenSub": "His card",
     "bcReasonDoc": "Reason (printed on the credit note)",
-    "bcReasonHint": "Short and formal, e.g.: the defect proved not to be in his work."
+    "bcReasonHint": "Short and formal, e.g.: the defect proved not to be in his work.",
+    "xwReasonInternal": "Reason (internal, he doesn't see it)"
   },
   "warranty": {
     "title": "Warranty & maintenance",
@@ -6109,12 +6110,12 @@
     "acceptNote": "Accepting records an agreement for this amount on the project; it is paid once its progress is recorded.",
     "acceptSend": "Confirm acceptance",
     "reason": "Reason",
-    "declineSend": "Send",
+    "declineSend": "Send decline",
     "acceptedOn": "Accepted on {date}; it is now one of your agreements.",
     "declinedOn": "Declined on {date}: {reason}",
     "waiting": "{n, plural, one {A new job is waiting for your answer} other {# new jobs are waiting for your answer}}",
     "st_withdrawn": "Withdrawn",
-    "withdrawnOn": "We withdrew this request on {date}; no answer needed."
+    "withdrawnOn": "We withdrew it on {date}; no answer needed."
   },
   "subAgreement": {
     "title": "Subcontract agreement",

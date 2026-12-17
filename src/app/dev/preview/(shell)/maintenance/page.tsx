@@ -96,19 +96,19 @@ const xwOrder = (id: string, status: "offered" | "accepted", o: { amount: number
 });
 const EXTRA_REQUESTS: MaintenancePageData["requests"] = [
   { ...XW_BASE, id: "x1", number: "MR-2026-020", body: "نبي رف جبس في المطبخ فوق المغسلة.", status: "open", created_at: ago(0.5), extra: { addendum: null, orders: [] } },
-  { ...XW_BASE, id: "x2", number: "MR-2026-019", body: "تركيب كرانيش جبس في المدخل.", status: "open", created_at: ago(2), extra: { addendum: { ...xwAd("a2", "AD-2026-006", "approved", { amount: 1400, cost: 900 }), title: "كرانيش جبس المدخل", description: "تركيب كرانيش جبس 12 متر طولي في المدخل." }, orders: [] } },
-  { ...XW_BASE, id: "x3", number: "MR-2026-018", body: "دهان سور الحوش من الداخل.", status: "open", created_at: ago(3), extra: { addendum: { ...xwAd("a3", "AD-2026-005", "sent", { amount: 2200, cost: 1500 }), title: "دهان سور الحوش", description: "دهان السور من الداخل، 60 م²." }, orders: [] } },
-  { ...XW_BASE, id: "x4", number: "MR-2026-017", body: "نبي دهان غرفة السائق بلونين.", status: "in_progress", created_at: ago(4), extra: { addendum: xwAd("a4", "AD-2026-004", "accepted", { amount: 1800, cost: 1100 }), orders: [xwOrder("o4", "offered", { amount: 1100 })] } },
-  { ...XW_BASE, id: "x5", number: "MR-2026-007", body: "دهان المستودع.", status: "in_progress", created_at: ago(6), extra: { addendum: { ...xwAd("a5", "AD-2026-003", "accepted", { amount: 1200, cost: 700 }), title: "دهان المستودع", description: "دهان جدران المستودع، لون واحد." }, orders: [{ ...xwOrder("o5", "accepted", { amount: 700, answered: 2 }), scope: "دهان جدران المستودع، لون واحد." }] } },
+  { ...XW_BASE, id: "x2", number: "MR-2026-019", body: "تركيب كرانيش جبس في المدخل.", status: "open", created_at: ago(2), extra: { addendum: { ...xwAd("a2", "AD-2026-016", "approved", { amount: 1400, cost: 900 }), title: "كرانيش جبس المدخل", description: "تركيب كرانيش جبس 12 متر طولي في المدخل." }, orders: [] } },
+  { ...XW_BASE, id: "x3", number: "MR-2026-018", body: "دهان سور الحوش من الداخل.", status: "open", created_at: ago(3), extra: { addendum: { ...xwAd("a3", "AD-2026-015", "sent", { amount: 2200, cost: 1500 }), title: "دهان سور الحوش", description: "دهان السور من الداخل، 60 م²." }, orders: [] } },
+  { ...XW_BASE, id: "x4", number: "MR-2026-017", body: "نبي دهان غرفة السائق بلونين.", status: "in_progress", created_at: ago(4), extra: { addendum: xwAd("a4", "AD-2026-014", "accepted", { amount: 1800, cost: 1100 }), orders: [xwOrder("o4", "offered", { amount: 1100 })] } },
+  { ...XW_BASE, id: "x5", number: "MR-2026-007", body: "دهان المستودع.", status: "in_progress", created_at: ago(6), extra: { addendum: { ...xwAd("a5", "AD-2026-013", "accepted", { amount: 1200, cost: 700 }), title: "دهان المستودع", description: "دهان جدران المستودع، لون واحد." }, orders: [{ ...xwOrder("o5", "accepted", { amount: 700, answered: 2 }), scope: "دهان جدران المستودع، لون واحد." }] } },
   // his order withdrawn (the client moved the date), a new order is to be sent (margin 30.0 % at 1,400.00); his page says it
-  { ...XW_BASE, id: "x6", number: "MR-2026-006", body: "نبي دهان مجلس النساء بلون جديد.", status: "open", created_at: ago(8), extra: {
-    addendum: { ...xwAd("a6", "AD-2026-002", "accepted", { amount: 2000, cost: 1300 }), title: "دهان مجلس النساء", description: "دهان جدران مجلس النساء بلون جديد، وجهين." },
+  { ...XW_BASE, id: "x6", number: "MR-2026-006", body: "نبي دهان مجلس النساء بلون جديد.", status: "open", created_at: ago(12), extra: {
+    addendum: { ...xwAd("a6", "AD-2026-012", "accepted", { amount: 2000, cost: 1300 }), title: "دهان مجلس النساء", description: "دهان جدران مجلس النساء بلون جديد، وجهين." },
     orders: [{ ...xwOrder("o6", "offered", { amount: 1300 }), status: "withdrawn" as const, withdraw_reason: "تغيّر الموعد عند العميل", scope: "دهان جدران مجلس النساء بلون جديد، وجهين." }] } },
 ];
 const EXTRA_RIGHTS: NonNullable<MaintenancePageData["extraWork"]> = {
   price: true, order: true, seeCost: true, minMargin: 20, vatRate: 15, companyRegistered: true,
   // «ورشة اللمسة» isn't VAT-registered (as on his own page's preview); the gypsum one is, with no live link
-  subs: [{ id: "s9", number: PAINT.number, name: PAINT.name, registered: false, link_live: true }, { id: "s8", number: GYPSUM.number, name: GYPSUM.name, registered: true, link_live: false }],
+  subs: [{ id: "s9", number: PAINT.number, name: PAINT.name, registered: false, link_live: true }, { id: "s10", number: "SC-2026-010", name: "شركة الأمان للمقاولات", registered: true, link_live: true }, { id: "s8", number: GYPSUM.number, name: GYPSUM.name, registered: true, link_live: false }],
 };
 
 export default async function PreviewMaintenance({ searchParams }: { searchParams: Promise<{ r?: string; contract?: string; tax?: string; extra?: string }> }) {
