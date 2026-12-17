@@ -14,7 +14,8 @@ export type CertificateData = {
   client: { name: string; id_number?: string | null };
   /** title = the project's name */
   contract: { number: string; service: QuoteService; warranty_months: number; title?: string | null; accepted_at?: string | null };
-  final: { confirmed_at: string; confirmed_name: string | null; signature?: string | null };
+  /** sent_at: when the delivery was notified (a deemed receipt counts from it) */
+  final: { confirmed_at: string; confirmed_name: string | null; signature?: string | null; sent_at?: string | null };
   /** «توريد فقط» (Dec 2026): a delivery & receipt record listing what was received, without prices */
   supply?: { items: { name: string; model: string | null; brand: string | null; unit: string; qty: number }[] } | null;
 };
@@ -51,14 +52,22 @@ export function HandoverCertificate({ data }: { data: CertificateData }) {
       {data.contract.title && <p className="text-center text-[16px] font-bold" data-testid="doc-project">{td("projectName", { name: data.contract.title })}</p>}
       {supply ? (
         <>
+          {/* deemed received: the client acknowledged nothing — the record says what we did and when it was taken as received (Sara, round 2) */}
           <p data-testid="cert-supply">
-            {t("certBodySupply", {
-              client: data.client.name,
-              id: data.client.id_number ? t("certId", { n: data.client.id_number }) : "",
-              number: ltr(data.contract.number),
-              org,
-              date: fmt.date(data.final.confirmed_at),
-            })}
+            {deemed
+              ? t("certBodySupplyDeemed", {
+                  org,
+                  number: ltr(data.contract.number),
+                  client: data.client.name,
+                  sent: fmt.date(data.final.sent_at ?? data.final.confirmed_at),
+                })
+              : t("certBodySupply", {
+                  client: data.client.name,
+                  id: data.client.id_number ? t("certId", { n: data.client.id_number }) : "",
+                  number: ltr(data.contract.number),
+                  org,
+                  date: fmt.date(data.final.confirmed_at),
+                })}
           </p>
           <table className="w-full border-collapse text-[13px]" data-testid="cert-items">
             <thead>

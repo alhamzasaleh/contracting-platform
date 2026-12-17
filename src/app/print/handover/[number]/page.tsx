@@ -22,7 +22,7 @@ export default async function PrintHandoverPage({ params }: { params: Promise<{ 
           org: { name: o.name, legal_name: o.legal_name, cr_number: o.cr_number, logoUrl },
           client: { name: c.client?.name ?? "—", id_number: c.client?.id_number ?? null },
           contract: { number: c.contract.number, service: c.contract.service, warranty_months: c.contract.warranty_months, title: c.contract.title ?? null, accepted_at: c.contract.accepted_at },
-          final: { confirmed_at: c.final.confirmed_at!, confirmed_name: c.final.confirmed_name, signature: c.final.confirmed_signature },
+          final: { confirmed_at: c.final.confirmed_at!, confirmed_name: c.final.confirmed_name, signature: c.final.confirmed_signature, sent_at: c.final.sent_at },
           supply: c.supply,
         }}
       />

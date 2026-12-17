@@ -136,7 +136,9 @@ export function waPaymentLine(p: Record<string, unknown>): string {
   const d = paymentDue({ label: s(p.label), due_event: s(p.due_event) || null }, (e) => c[`event_${e}`] ?? e, (stage) => c.due_stage.replace("{stage}", stage));
   // a supply-and-install contract (items) says «عند الموافقة على العرض», never «توقيع العقد» / «توريد المواد»
   const items = p.project_service === "items" || p.service === "items";
-  const due = d.event ? (items ? (ar.items as Record<string, string>)[`on_${d.event}`] : undefined) ?? c[`due_${d.event}`] : d.text;
+  // supply only (no installation): the last payment is due «عند الاستلام»
+  const ev = items && p.project_supply === true && d.event === "handover" ? "handoverSupply" : d.event;
+  const due = ev ? (items ? (ar.items as Record<string, string>)[`on_${ev}`] : undefined) ?? c[`due_${ev}`] : d.text;
   // a stage payment has no name of its own: «الدفعة n» as the contract's schedule says
   const named = d.name ?? (p.due_event === "stage" && Number(p.seq) > 0 ? c.paymentN.replace("{n}", s(p.seq)) : null);
   return named && due ? `${named} · ${due}` : due ?? s(p.label);

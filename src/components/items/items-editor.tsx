@@ -440,7 +440,6 @@ export function ItemsEditorView({
           </div>
         </section>
 
-        {termsReset && <p className="text-[12px] text-warning" data-testid="items-sub-terms-reset">{t("subTermsReset")}</p>}
         {/* his payments after the client's: «the client's percentages» reads after them */}
         {subs.length > 0 || issuer ? (
           <ItemsSubCard
@@ -456,6 +455,7 @@ export function ItemsEditorView({
             payments={payments}
             stopped={!!sub?.stopped}
             part="pay"
+            notice={termsReset ? t("subTermsReset") : null}
             value={(subVat) => subAgreementValue({ cost: o.cost, vatPercent, subVat, markedCost: rows.filter((r) => r.subVat).reduce((a, r) => a + (r.qty || 0) * (r.cost || 0), 0) })}
             clientAdvance={clientAdvanceOf(o.total, payments)}
           />

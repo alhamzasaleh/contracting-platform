@@ -33,6 +33,8 @@ export type PaymentRow = {
   due_event?: DueEvent;
   /** the contract's service — «items» = a work order (its payments are due on accepting the quote…) */
   service?: string | null;
+  /** an items order supplied only: its last payment is due «عند الاستلام» */
+  supply?: boolean;
   /** a quantity settlement keeps its own name (no stage wording) */
   kind?: "schedule" | "measurement";
   /** staff can ask for it now (pending, and no stage confirmation will request it) */
@@ -150,7 +152,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const orgId = session.organization.id;
   // Every query starts at once; the few that need another's answer are chained onto it, so the
   // whole page costs about three database round trips (`once`: a query shared by chained ones is sent once).
-  const contractsP = once(supabase.from("contracts").select("id, number, client_id, service, status, start_date, duration_days, total, quote_id, quote_version, accepted_at, title").eq("organization_id", orgId).eq("status", "accepted"));
+  const contractsP = once(supabase.from("contracts").select("id, number, client_id, service, status, start_date, duration_days, total, quote_id, quote_version, accepted_at, title, supply_only").eq("organization_id", orgId).eq("status", "accepted"));
   const addendaP = once(supabase.from("addenda").select("id, contract_id, number, title, amount, vat, total, extra_days, status, payment_status, accepted_at, paid_amount, paid_at").eq("organization_id", orgId).eq("status", "accepted"));
   const versionsP = contractsP.then(({ data: list }) =>
     list?.length ? rowsOf(supabase.from("quote_versions").select("id, quote_id, version, client_view").in("quote_id", list.map((c) => c.quote_id))) : [],
@@ -264,7 +266,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       id: p.id, contract_id: p.contract_id, contract: c.number, client: clientName.get(c.client_id) ?? "—", project: c.title ?? null, seq: p.seq, label: p.kind === "measurement" ? settlementLabel : p.label, amount, paid,
       outstanding: remainingAmount(amount, paid), status: p.status, requested_at: p.requested_at, expected, paid_at: p.paid_at,
       late: paymentLate(p, waits.has(p.id), lateFrom.get(p.id), today),
-      client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule", service: c.service ?? null,
+      client_phone: clientPhone.get(c.client_id) ?? null, due_event: p.due_event, kind: p.kind ?? "schedule", service: c.service ?? null, supply: !!c.supply_only,
       requestable: requestable.has(p.id),
       waitsFor: waits.get(p.id) ?? null,
     };

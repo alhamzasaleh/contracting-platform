@@ -1,5 +1,5 @@
 "use client";
-import { viewSupply } from "@/lib/items";
+import { kindKey, viewSupply } from "@/lib/items";
 import { measureStatusKey } from "@/lib/measurements";
 import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
@@ -60,7 +60,7 @@ export function ContractsView({ contracts, base = "" }: { contracts: ContractLis
             <span>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-[15px] font-bold">{c.client}{c.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {c.title}</span>}</span>
-                <Badge>{tq(`service_${c.service}`)}</Badge>
+                <Badge>{tq(`service_${kindKey(c.service, c.supply)}` as "service_items")}</Badge>
                 <Badge tone={TONE[c.status]}>{t(`status_${c.status}`)}</Badge>
               </span>
               <span className="text-[12px] text-muted-foreground">
@@ -379,7 +379,7 @@ export function ContractView({
   const tms = useTranslations("measure");
   const t = useTranslations("contract");
   const invoiceLineOf = useInvoiceLine(detail.contract.service);
-  const paymentName = usePaymentName(detail.contract.service);
+  const paymentName = usePaymentName(detail.contract.service, viewSupply(detail.quote.view));
   const tpr = useTranslations("projects");
   const tq = useTranslations("quotes");
   const tpf = useTranslations("projectFile");
@@ -417,7 +417,7 @@ export function ContractView({
           <p className="flex flex-wrap items-center gap-2">
             <DocNo className="text-[18px] font-bold">{c.number}</DocNo>
             <Badge tone={TONE[c.status]}>{t(`status_${c.status}`)}</Badge>
-            <Badge>{tq(`service_${c.service}`)}</Badge>
+            <Badge>{tq(`service_${kindKey(c.service, viewSupply(detail.quote.view))}` as "service_items")}</Badge>
           </p>
           {detail.quote.title && <p className="text-[15px] font-bold" data-testid="detail-project">{detail.quote.title}</p>}
           <p className="text-[13px] text-muted-foreground">
@@ -525,7 +525,7 @@ export function ContractView({
       {show("contract") && c.status === "accepted" && (
         <section className="grid gap-1 rounded-3xl border border-success/40 bg-success-soft/40 p-5 text-[14px]">
           <p className="flex items-center gap-2 font-bold text-success">
-            <Check className="size-5" /> {c.service === "items" ? t("acceptedTitleItems") : t("acceptedTitle")}
+            <Check className="size-5" /> {c.service === "items" ? t(viewSupply(detail.quote.view) ? "acceptedTitleSupply" : "acceptedTitleItems") : t("acceptedTitle")}
           </p>
           <p>{t("acceptedBy", { name: c.accepted_name ?? "", date: c.accepted_at ? fmt.dateTime(c.accepted_at) : "" })}</p>
           <p className="text-[12px] text-muted-foreground">
@@ -1009,7 +1009,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
 function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; orgName: string; hasBank: boolean }) {
   const t = useTranslations("wa");
   const dueOf = usePaymentDue(detail.contract.service, viewSupply(detail.quote.view));
-  const paymentName = usePaymentName(detail.contract.service);
+  const paymentName = usePaymentName(detail.contract.service, viewSupply(detail.quote.view));
   const { fmt } = useFormatter();
   const { contract: c, client } = detail;
   if (!client.phone) return null;

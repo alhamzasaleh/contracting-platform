@@ -148,12 +148,34 @@ describe("supply only: delivery and receipt", () => {
     expect(new Set(r.rows.map((x) => x.supply_only))).toEqual(new Set([true, false]));
   });
 
-  it("the delivery record lists the items without prices, for whoever sees the project", async () => {
-    await asAdmin((q) => q("update public.quote_versions set client_view = jsonb_set(client_view, '{items}', $1::jsonb) where quote_id = (select quote_id from public.contracts where number = (select number from public.project_contracts($2) where supply_only limit 1) and organization_id = $2)",
-      [JSON.stringify([{ name: "كيبل شبكة Cat6", model: "UTP-305", brand: null, unit: "pcs", qty: 4, price: 625, total: 2500 }]), org]).catch(() => undefined));
-    const s1 = await as({ userId: owner }, (q) => q<{ id: string }>("select id from public.project_contracts($1) where supply_only limit 1", [org]));
-    const it = await as({ userId: owner }, (q) => q<Record<string, unknown>>("select * from public.project_supply_items($1)", [s1.rows[0].id]));
-    for (const r of it.rows) expect(Object.keys(r).sort()).toEqual(["brand", "model", "name", "qty", "unit"]);
+  it("a message about a supply-only order says so when it is sent («عند الاستلام» in the payment line)", async () => {
+    const pc = await as({ userId: owner }, (q) => q<{ id: string; supply_only: boolean }>("select id, supply_only from public.project_contracts($1) where service = 'items' and status = 'accepted' order by supply_only desc", [org]));
+    const supply = pc.rows.find((r) => r.supply_only)!, inst = pc.rows.find((r) => !r.supply_only)!;
+    for (const [c, want] of [[supply.id, true], [inst.id, false]] as const) {
+      const id = await asAdmin(async (q) => (await q<{ id: string }>("insert into public.client_messages (organization_id, contract_id, phone, kind, params) values ($1,$2,'966549770002','payment_request','{}') returning id", [org, c])).rows[0].id);
+      const r = await svc<{ p: { supply?: boolean; service?: string } }>("select public.client_message_project($1) as p", [id]);
+      expect(r.rows[0].p.service).toBe("items");
+      expect(r.rows[0].p.supply).toBe(want);
+    }
+  });
+
+  it("the delivery record lists the items without prices, for whoever sees the project (the field supervisor too)", async () => {
+    // a supply-only order whose agreed version carries priced items (Munira: the check must fail if a price leaks)
+    const s1 = await as({ userId: owner }, (q) => q<{ id: string }>("select id from public.project_contracts($1) where supply_only and status = 'accepted' limit 1", [org]));
+    expect(s1.rows).toHaveLength(1);
+    const upd = await asAdmin((q) =>
+      q("update public.quote_versions v set client_view = jsonb_set(v.client_view, '{items}', $1::jsonb) from public.contracts c where c.id = $2 and v.quote_id = c.quote_id and v.version = c.quote_version",
+        [JSON.stringify([{ name: "كيبل شبكة Cat6", model: "UTP-305", brand: null, unit: "pcs", qty: 4, price: 625, total: 2500, cost: 450 }]), s1.rows[0].id]));
+    expect(upd.rowCount).toBe(1);
+    const field = await createUser("966500041198");
+    await asAdmin((q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'field')", [org, field]));
+    for (const who of [owner, field]) {
+      const it = await as({ userId: who }, (q) => q<Record<string, unknown>>("select * from public.project_supply_items($1)", [s1.rows[0].id]));
+      expect(it.rows).toHaveLength(1);
+      expect(Object.keys(it.rows[0]).sort()).toEqual(["brand", "model", "name", "qty", "unit"]);
+      expect(it.rows[0]).toMatchObject({ name: "كيبل شبكة Cat6", model: "UTP-305", unit: "pcs" });
+      expect(JSON.stringify(it.rows)).not.toMatch(/625|2500|450/);
+    }
     const inst = await as({ userId: owner }, (q) => q<{ id: string }>("select id from public.project_contracts($1) where not supply_only and service = 'items' limit 1", [org]));
     expect((await as({ userId: owner }, (q) => q("select * from public.project_supply_items($1)", [inst.rows[0].id]))).rows).toEqual([]);
     const stranger = await createUser("966500041199");

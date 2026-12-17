@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { deemedAt, sendProblem } from "@/lib/execution";
 import { fileNeeds, todayProjects, type FileState } from "@/lib/project-file";
-import { clientTemplate } from "@/lib/whatsapp/client-messages";
+import { clientTemplate, waPaymentLine } from "@/lib/whatsapp/client-messages";
+import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
+import ar from "../../messages/ar.json";
 import { ProjectFile } from "@/components/projects/project-file";
 import { PortalView } from "@/components/portal/portal-view";
 import { HandoverCertificate } from "@/components/projects/handover-certificate";
@@ -9,6 +11,7 @@ import { contractSide, projectSide } from "@/app/dev/preview/project-file-props"
 import { supplyContract, supplyPortal, supplyProject } from "@/app/dev/preview/sample-supply";
 import { SAMPLE_SUPPLY_VIEW } from "@/app/dev/preview/sample-items";
 import { render } from "./helpers/render";
+import { MONEY_TEXT } from "./helpers/money-text";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {}, push() {} }), usePathname: () => "/projects/C-2026-013", useSearchParams: () => new URLSearchParams() }));
 
@@ -59,6 +62,23 @@ describe("the rules", () => {
   });
 });
 
+describe("«عند الاستلام» wherever the last payment is named (Munira, round 2)", () => {
+  const last = { seq: 2, count: 2, label: "الدفعة الأخيرة", due_event: "handover", kind: "schedule", service: "items" };
+  it("the invoice (also the official Qoyod one): supply only → on receipt; supply and install → on handover", () => {
+    const tx = arabicInvoiceTexts(ar as never);
+    expect(invoiceLine({ ...last, supply: true }, tx).line).toContain("عند الاستلام");
+    expect(invoiceLine({ ...last, supply: true }, tx).line).not.toContain("التسليم");
+    expect(invoiceLine({ ...last }, tx).line).toContain("عند التسليم");
+    // the word is the order's: a gypsum contract's handover never changes
+    expect(invoiceLine({ ...last, service: "gypsum", supply: true }, tx).line).not.toContain("عند الاستلام");
+  });
+  it("WhatsApp's payment line follows the contract read when it is sent", () => {
+    const p = { label: "الدفعة الأخيرة", due_event: "handover", seq: 2, project_service: "items" };
+    expect(waPaymentLine({ ...p, project_supply: true })).toContain("عند الاستلام");
+    expect(waPaymentLine(p)).toContain("عند التسليم");
+  });
+});
+
 describe("the screens", () => {
   it("project file: no check-in, no visits, no schedule; «تسجيل التوريد» is the next step", () => {
     const html = render(<ProjectFile onSite={false} today="2026-12-17" contract={contractSide(supplyContract("waiting"))} project={projectSide(supplyProject("waiting"))} />);
@@ -91,6 +111,29 @@ describe("the screens", () => {
     expect(html).not.toContain('role="progressbar"');
   });
 
+  it("Sara, round 2: «توريد فقط» everywhere it is named; deemed is never «أكّدها العميل»; the badges", () => {
+    const file = render(<ProjectFile onSite={false} today="2026-12-17" contract={contractSide(supplyContract("waiting"))} project={projectSide(supplyProject("waiting"))} />);
+    expect(file).toMatch(/data-testid="file-kind"[^>]*>توريد فقط</);
+    expect(text(file)).not.toContain("توريد وتركيب");
+    const deemed = text(render(<ProjectFile onSite={false} tab="execution" today="2026-12-17" contract={contractSide(supplyContract("deemed"))} project={projectSide(supplyProject("deemed"))} />));
+    expect(deemed).not.toContain("أكّدها العميل");
+    expect(deemed).not.toContain("استلمها العميل");
+    const contract = text(render(<ProjectFile onSite={false} tab="contract" today="2026-12-17" contract={contractSide(supplyContract("received"))} project={projectSide(supplyProject("received"))} />));
+    expect(contract).toContain("وصار عقد توريد");
+    expect(contract).not.toContain("عقد توريد وتركيب");
+  });
+
+  it("the client page: the items listed above his signature; his remark said at the top and inside the delivery", () => {
+    const d = render(<PortalView data={supplyPortal("delivered")} logoUrl={null} number="C-2026-013" token="t" />);
+    expect(d).toContain('data-testid="supply-items"');
+    expect(text(d)).toContain("تأكد إن الكمية وصلت كاملة قبل التوقيع");
+    expect(text(d)).toContain("كيبل شبكة Cat6");
+    const r = text(render(<PortalView data={supplyPortal("remarked")} logoUrl={null} number="C-2026-013" token="t" />));
+    expect(r).toContain("وصلتنا ملاحظتك على البنود");
+    expect(r).not.toContain("وصلت البنود لموقعك، راجعها");
+    expect(r).toContain("تنتظر ردنا");
+  });
+
   it("the delivery & receipt record lists the items without prices; deemed says so and names no signer", () => {
     const data = {
       org: { name: "مؤسسة لاست كوت", legal_name: null, cr_number: null },
@@ -103,7 +146,17 @@ describe("the screens", () => {
     expect(t).toContain("محضر التسليم والاستلام");
     expect(t).toContain("كيبل شبكة Cat6");
     expect(t).toContain("اعتُبرت البنود مستلمة");
-    expect(t).not.toContain("ر.س");
+    // the client acknowledged nothing: no «يقر العميل», no «مطابقة» (Sara, round 2)
+    expect(t).not.toContain("يقر");
+    expect(t).not.toContain("مطابقة");
+    expect(t).toContain("أُشعر العميل");
+    // no amount at all (Munira: «ر.س» alone finds nothing — the formatter joins its dots), nor the item's price / total
+    expect(t).not.toMatch(MONEY_TEXT);
+    for (const i of SAMPLE_SUPPLY_VIEW.items) {
+      expect(i.price).toBeGreaterThan(0);
+      expect(t).not.toMatch(new RegExp(`\\b${i.price}\\b`));
+      expect(t).not.toMatch(new RegExp(`\\b${i.total.toLocaleString("en-US")}\\b`));
+    }
     expect(t).not.toContain("ضمان");
     expect(t).not.toContain("وقّع إلكترونياً");
   });

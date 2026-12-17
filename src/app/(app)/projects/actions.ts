@@ -251,7 +251,8 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
 
 /** Whether a contract is a supply-only order (read through project_contracts: the field supervisor too). */
 async function isSupplyOnly(ctx: { supabase: Awaited<ReturnType<typeof createClient>>; orgId: string }, contractId: string): Promise<boolean> {
-  const { data } = await ctx.supabase.rpc("project_contracts", { p_org: ctx.orgId });
+  // this contract's row only (the function lists every project of the organization)
+  const { data } = await ctx.supabase.rpc("project_contracts", { p_org: ctx.orgId }).eq("id", contractId);
   return Array.isArray(data) && !!data.find((x) => x.id === contractId)?.supply_only;
 }
 

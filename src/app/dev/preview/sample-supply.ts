@@ -41,7 +41,7 @@ export function supplyProject(state: SupplyState): ProjectDetail {
   const s = stage(state);
   return {
     ...BASE,
-    contract: { ...BASE.contract, number: NUMBER, service: "items", title: TITLE, warranty_months: 0, start_date: START, duration_days: 3, accepted_at: ACCEPTED, supply: true },
+    contract: { ...BASE.contract, number: NUMBER, service: "items", title: TITLE, warranty_months: 0, start_date: START, duration_days: 3, accepted_at: ACCEPTED, supply: true, supplyItems: SAMPLE_SUPPLY_VIEW.items },
     client: { ...BASE.client, name: "عبدالله المانع" },
     measure: undefined, addenda: [], subcontractors: [], visits: [], maintenance: [], openMaintenance: 0,
     notes: state === "remarked" ? [REMARK] : [],

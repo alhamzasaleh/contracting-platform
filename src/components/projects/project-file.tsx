@@ -1,5 +1,5 @@
 "use client";
-import { viewSupply } from "@/lib/items";
+import { kindKey, viewSupply } from "@/lib/items";
 
 import { telHref } from "@/lib/phone-display";
 import { fadeMask, useMoreSides } from "@/components/ui/more-sides";
@@ -241,7 +241,7 @@ export function ProjectFile({
               <DocNo className="text-[18px] font-bold">{number}</DocNo>
               <Badge tone={STATUS_TONE[status]}>{handedOver ? t("handedOver") : status === "accepted" ? t("running") : tk(`status_${status}`)}</Badge>
               {lateBy > 0 && <Badge tone="danger" data-testid="file-late">{t("lateBy", { n: lateBy })}</Badge>}
-              <Badge>{tp(`kind_${service}`)}</Badge>
+              <Badge data-testid="file-kind">{tp(`kind_${kindKey(service, supplyOnly)}` as "kind_items")}</Badge>
             </p>
             {title && <p className="text-[17px] font-extrabold" data-testid="detail-project">{title}</p>}
             <p className="text-[13px] text-muted-foreground">

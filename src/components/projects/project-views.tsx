@@ -1,5 +1,7 @@
 "use client";
 import { telHref } from "@/lib/phone-display";
+import { kindKey } from "@/lib/items";
+import { SupplyItems } from "@/components/items/supply-items";
 import { ProfitLine } from "@/components/purchases/purchase-views";
 import { RewardLine } from "@/components/marketers/reward-line";
 import { addendumPaymentRows, contractPaymentRows } from "@/lib/contracts";
@@ -150,7 +152,7 @@ export function ProjectsList({ projects, base = "" }: { projects: ProjectListIte
                 <p className="text-[16px] font-bold">{p.client}</p>
                 {p.title && <p className="line-clamp-1 text-[13px] font-semibold" data-testid="list-project">{p.title}</p>}
                 <p className="text-[13px] text-muted-foreground">
-                  {tp(`kind_${p.service}`)} · <DocNo>{p.number}</DocNo>
+                  {tp(`kind_${kindKey(p.service, p.supply)}` as "kind_items")} · <DocNo>{p.number}</DocNo>
                 </p>
               </div>
               {group === "draft" || group === "sent" || group === "cancelled" ? (
@@ -326,7 +328,7 @@ export function ProjectView({
             </p>
             {data.contract.title && <p className="text-[15px] font-bold" data-testid="detail-project">{data.contract.title}</p>}
             <p className="text-[13px] text-muted-foreground">
-              {tp(`kind_${data.contract.service}`)} · <DocNo>{data.contract.number}</DocNo>
+              {tp(`kind_${kindKey(data.contract.service, data.contract.supply)}` as "kind_items")} · <DocNo>{data.contract.number}</DocNo>
               {placeText && ` · ${placeText}`}
             </p>
           </div>
@@ -1051,7 +1053,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
             <bdi>{s.name}</bdi>
             {s.is_final && !supply && <Badge tone="info">{t("finalStage")}</Badge>}
           </p>
-          <Badge tone={TONE[s.status]}>{t(`st_${s.status}`)}</Badge>
+          {/* taken as received (no signer) is never «أكّدها العميل» (Sara, round 2); supply has its own words */}
+          <Badge tone={TONE[s.status]} data-testid="stage-status">{t(`st_${s.status === "confirmed" && !s.confirmed_name ? "deemed" : s.status}${supply ? "Supply" : ""}` as "st_pending")}</Badge>
         </div>
         {!(line && !open) && !supply && <Progress value={s.status === "confirmed" ? 100 : s.progress} />}
         {supply && s.status === "pending" && <p className="text-[12px] text-muted-foreground" data-testid="supply-waiting">{t("supplyWaiting")}</p>}
@@ -1107,6 +1110,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                 ))}
               </div>
               </>}
+              {/* «توريد فقط»: what must be on site, to count before sending (Sara, round 2) */}
+              {supply && <SupplyItems items={data.contract.supplyItems ?? []} hint={t("supplyCheckItems")} />}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="secondary" loading={uploading} onClick={() => camera.current?.click()}>
                   <Camera /> {t("addPhotos")}

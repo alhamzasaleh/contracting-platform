@@ -7,7 +7,7 @@ export type ReceiptDoc = {
   org: { name: string; legal_name: string | null; cr_number: string | null; vat_number: string | null; phone: string | null; city: string | null; address: string | null; signatory_name: string | null; signatory_title: string | null; logoUrl?: string | null };
   client: { name: string; phone: string | null };
   /** title = the project's name */
-  contract: { number: string; value: number; title?: string | null; /** «items» = a work order (no contract) */ service?: string | null };
+  contract: { number: string; value: number; title?: string | null; /** «items» = a work order (no contract) */ service?: string | null; /** an items order supplied only */ supply?: boolean };
   receipt: ReceiptItem;
   /** Received up to and including this voucher; what remains of the contract (with accepted addenda). */
   receivedToDate: number;

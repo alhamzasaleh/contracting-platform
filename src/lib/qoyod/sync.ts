@@ -292,9 +292,9 @@ async function invoiceSource(ctx: Ctx, job: QoyodJobRow): Promise<InvoiceSource>
     // the line as the app's invoice says it («الدفعة 1 من 4 — الأولى — تستحق عند توقيع العقد»), in Arabic
     const { count: scheduled, error: countErr } = await admin.from("contract_payments").select("id", { count: "exact", head: true }).eq("contract_id", pay.contract_id).neq("kind", "measurement");
     if (countErr) throw countErr;
-    const { data: c } = await admin.from("contracts").select("number, client_id, service, title").eq("id", pay.contract_id).single();
+    const { data: c } = await admin.from("contracts").select("number, client_id, service, title, supply_only").eq("id", pay.contract_id).single();
     const con = need(c, "contract");
-    const line = invoiceLine({ seq: pay.seq, count: scheduled ?? null, label: pay.label, due_event: pay.due_event, kind: pay.kind, service: con.service }, arabicInvoiceTexts(ar)).line;
+    const line = invoiceLine({ seq: pay.seq, count: scheduled ?? null, label: pay.label, due_event: pay.due_event, kind: pay.kind, service: con.service, supply: !!con.supply_only }, arabicInvoiceTexts(ar)).line;
     // VAT exactly as on the app's own invoice (0 % without a company VAT number at issue)
     const { data: inv } = await admin.from("invoices").select("number, kind, vat_percent, total").eq("party", "client").eq("payment_id", job.entity_id).maybeSingle();
     return {

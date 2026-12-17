@@ -27,7 +27,7 @@ export default async function PortalHandoverPage({ params }: { params: Promise<{
           org: { name: org.name, legal_name: org.legal_name, cr_number: org.cr_number, logoUrl },
           client: { name: data.client.name, id_number: data.client.id_number },
           contract: { number: c.number, service: c.service, warranty_months: c.warranty_months, title: data.project ?? null, accepted_at: c.accepted_at },
-          final: { confirmed_at: final.confirmed_at, confirmed_name: final.confirmed_name },
+          final: { confirmed_at: final.confirmed_at, confirmed_name: final.confirmed_name, sent_at: final.sent_at ?? null },
           // «توريد فقط»: the items received, from the agreed version (never prices)
           supply: viewSupply(data.quote.client_view) ? { items: (data.quote.client_view as unknown as ItemsClientView).items } : null,
         }}

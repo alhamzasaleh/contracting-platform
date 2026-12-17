@@ -1,5 +1,6 @@
 "use client";
 import type { MarketerChoice } from "@/lib/data/marketers";
+import { kindKey } from "@/lib/items";
 import { DocNo } from "@/components/doc-no";
 import { ClipboardList, FileSignature, FileText, HardHat, Inbox, Pencil, Plus, Receipt, Search, Users, Wrench } from "lucide-react";
 import Link from "next/link";
@@ -471,7 +472,7 @@ export function ClientDetailView({
                   <Link href={`${base}/projects/${c.number}`} className="flex flex-wrap items-center justify-between gap-2 hover:text-primary">
                     <span className="flex items-center gap-2 font-bold">
                       <FileSignature className="size-4 text-primary" />
-                      {tq(`service_${c.service}`)} · <DocNo>{c.number}</DocNo>
+                      {tq(`service_${kindKey(c.service, c.supply)}` as "service_items")} · <DocNo>{c.number}</DocNo>
                       {c.title && <span className="font-normal text-muted-foreground" data-testid="list-project">· {c.title}</span>}
                     </span>
                     <span className="font-latin font-bold tabular-nums">{fmt.money(c.total)}</span>

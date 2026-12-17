@@ -30,6 +30,8 @@ export type PortalNow =
   | { key: "pay"; href: string; amount: number; more?: number }
   | { key: "working" | "withClient"; stage: string }
   | { key: "proofWaiting" | "preparing" }
+  /** «توريد فقط»: his remark on the delivery reached us — the deadline is held (Sara, round 2) */
+  | { key: "remarked" }
   | { key: "starts" | "handed"; date: string }
   | { key: "waitingSign" | "thanks" };
 

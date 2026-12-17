@@ -42,17 +42,17 @@ async function materialCost(supabase: Supabase, quoteId: string, version: number
   return materialCostOnPaymentBasis((c.lines as unknown as Line[]).filter((l) => l.group === "material").reduce((s, l) => s + l.cost, 0), Number(v.vat_percent ?? 0));
 }
 
-export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: QuoteService; status: ContractStatus; total: number; start_date: string; created_at: string };
+export type ContractListItem = { id: string; number: string; client: string; /** the project's name */ title?: string | null; service: QuoteService; status: ContractStatus; total: number; start_date: string; created_at: string; /** an items order supplied only */ supply?: boolean };
 
 export async function loadContracts(session: SessionContext): Promise<ContractListItem[]> {
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: contracts }, { data: clients }] = await Promise.all([
-    supabase.from("contracts").select("id, number, client_id, service, status, total, start_date, created_at, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
+    supabase.from("contracts").select("id, number, client_id, service, status, total, start_date, created_at, title, supply_only").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name").eq("organization_id", orgId),
   ]);
   const name = new Map((clients ?? []).map((c) => [c.id, c.name]));
-  return (contracts ?? []).map((c) => ({ ...c, client: name.get(c.client_id) ?? "—", total: n(c.total) }));
+  return (contracts ?? []).map(({ supply_only, ...c }) => ({ ...c, supply: !!supply_only, client: name.get(c.client_id) ?? "—", total: n(c.total) }));
 }
 
 export type ContractDraft = {
@@ -428,7 +428,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     templateTerms: tpl ? parseTerms(tpl.terms) : null,
     // named by the page in its language, as the printed voucher and the client page do (Dec 2026)
     receipts: (receipts ?? []).map((r) => ({ number: r.number, label: r.label, amount: Number(r.amount), paid_on: r.paid_on, ...receiptParts(r.payment_id, r.addendum_id, payments ?? [], addenda ?? []) })),
-    invoices: (invoices ?? []).map((i) => ({ number: i.number, label: i.description, amount: Number(i.total), paid_on: i.issue_date, payment: billedPayment(i.payment) })),
+    invoices: (invoices ?? []).map((i) => ({ number: i.number, label: i.description, amount: Number(i.total), paid_on: i.issue_date, payment: billedPayment(i.payment, c.service, !!c.supply_only) })),
     openMaintenance: openMaintenance ?? 0,
     measurements: { sheets: measureSheets, ...measurementTotals(measureSheets) },
     creditNotes: (creditNotes ?? []).map((x) => ({ number: x.number, label: x.description, amount: Number(x.total), paid_on: x.issue_date })),
@@ -439,7 +439,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
 }
 
 /** An invoice's embedded payment (one row, or none for an addendum) — the list doesn't read the schedule's count. */
-function billedPayment(p: unknown): import("@/lib/invoices").InvoicePayment | null {
+function billedPayment(p: unknown, service: string, supply: boolean): import("@/lib/invoices").InvoicePayment | null {
   const r = (Array.isArray(p) ? p[0] : p) as { seq: number; label: string; due_event: string | null; kind: string } | null | undefined;
-  return r ? { seq: Number(r.seq), label: r.label, due_event: r.due_event, kind: r.kind, count: null } : null;
+  return r ? { seq: Number(r.seq), label: r.label, due_event: r.due_event, kind: r.kind, count: null, service, supply } : null;
 }

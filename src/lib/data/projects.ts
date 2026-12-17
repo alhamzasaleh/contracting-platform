@@ -108,11 +108,15 @@ export type StageView = {
   report: string | null; report_ai: boolean; report_sent_at?: string | null; sent_at: string | null; deemed_at?: string | null; confirmed_at: string | null; confirmed_name: string | null; signed: boolean;
   updates: { id: string; progress: number; note: string | null; photos: { path: string; url: string | null }[]; created_at: string; visible: boolean }[];
 };
+/** an item of a supply-only order as delivered and received (no price) */
+export type SupplyItem = { name: string; model: string | null; brand: string | null; unit: string; qty: number };
 export type ProjectDetail = {
   /** title = the project's name (the survey's title) */
   contract: { id: string; number: string; service: QuoteService; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null;
     /** «توريد فقط» (Dec 2026): one delivery & receipt, no site work */
-    supply?: boolean };
+    supply?: boolean;
+    /** «توريد فقط»: what is delivered (never prices) — the supervisor checks it before sending (Sara, round 2) */
+    supplyItems?: SupplyItem[] };
   client: { number?: string; name: string; phone: string | null; city: string | null; district: string | null; location_url: string | null };
   /** where the project is: its own pin (siteOwn), else the client's; null = not set */
   site?: LatLng | null;
@@ -212,6 +216,13 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const visitsP = Promise.resolve(supabase.from("site_visits").select("id, checked_in_at, latitude, longitude, accuracy_m, note, created_by").eq("contract_id", c.id).order("checked_in_at", { ascending: false }).limit(30));
   // sheets carry prices: projects.view alone reads their metres only
   const measuresP = priced ? loadMeasurements(supabase, c.id) : loadFieldMeasurements(supabase, c.id);
+  // «توريد فقط»: the items to deliver (names and quantities only, public.project_supply_items)
+  const supplyItemsP = c.supply_only
+    ? Promise.resolve(supabase.rpc("project_supply_items", { p_contract: c.id })).then(({ data, error }) => {
+        if (error) throw error;
+        return (data ?? []).map((i) => ({ name: i.name, model: i.model, brand: i.brand, unit: i.unit, qty: Number(i.qty) }));
+      })
+    : Promise.resolve(undefined);
   const notesP = Promise.resolve(supabase.from("client_notes").select("id, body, photos, status, reply, stage_id, created_at").eq("contract_id", c.id).order("created_at", { ascending: false }));
   const [
     { data: client }, { data: stages }, { data: updates }, { data: visits }, { data: notes }, { data: payments }, who,
@@ -278,7 +289,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
   const photo = (p: string) => ({ path: p, url: url.get(p) ?? null });
   return {
-    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at, title: c.title ?? null, supply: !!c.supply_only },
+    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at, title: c.title ?? null, supply: !!c.supply_only, supplyItems: await supplyItemsP },
     /** amounts (payments, addenda, sheets' money) are read: quotes.view or finance.view */
     canSeePrices: priced,
     /** the agreed bill of quantities / framing plan without prices (projects.quantities or quotes.view) */
@@ -346,7 +357,7 @@ export async function loadCertificate(session: SessionContext, number: string) {
   const [{ data: c }, { data: client }, { data: final }, { data: supplyItems }] = await Promise.all([
     supabase.from("contracts").select("client_id_number").eq("id", pc.id).maybeSingle(),
     supabase.from("clients").select("id_number").eq("id", pc.client_id).maybeSingle(),
-    supabase.from("project_stages").select("confirmed_at, confirmed_name, confirmed_signature, confirmed_ip").eq("contract_id", pc.id).eq("is_final", true).eq("status", "confirmed").maybeSingle(),
+    supabase.from("project_stages").select("confirmed_at, confirmed_name, confirmed_signature, confirmed_ip, sent_at").eq("contract_id", pc.id).eq("is_final", true).eq("status", "confirmed").maybeSingle(),
     // «توريد فقط»: the delivery & receipt record lists the items (no prices; the field supervisor reads them too)
     pc.supply_only ? supabase.rpc("project_supply_items", { p_contract: pc.id }) : Promise.resolve({ data: null }),
   ]);

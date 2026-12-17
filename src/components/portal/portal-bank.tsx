@@ -29,11 +29,11 @@ export type BankDue = {
 
 /** A payment's line in the page's language: «Payment 2 · On receipt of stage …»; additional works keep their title. */
 /** «الدفعة n · when» / «Payment n · …» in the page's language, from a payment's parts (transfer card, receipts). */
-export function usePaymentName(service?: string | null) {
+export function usePaymentName(service?: string | null, supplyOnly = false) {
   const tm = useTranslations("measure");
   const tc = useTranslations("contract");
   const tp = useTranslations("portal");
-  const due = usePaymentDue(service);
+  const due = usePaymentDue(service, supplyOnly);
   return (d: { label?: string | null; kind?: string | null; seq?: number | null; due_event?: string | null; name?: string | null; title?: string | null }) => {
     if (d.kind === "measurement") return tm("settlementLabel");
     if (d.kind === "addendum") return d.title ? tp("receiptAddendum", { title: d.title }) : (d.label ?? "");
@@ -56,10 +56,10 @@ export type TransferActions = {
  * copy button and a line against fraud (only this account counts). Below it the client uploads the
  * bank's receipt once he transferred — finance checks the bank, then records it (never automatic).
  */
-export function PortalBank({ org, due, proofs = [], number, token, transfer, service, contractIban }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions; /** «items» = an order: its own payment moments */ service?: string | null; /** the account in the signed contract: said when today's differs */ contractIban?: string | null }) {
+export function PortalBank({ org, due, proofs = [], number, token, transfer, service, supply = false, contractIban }: { org: Bank; due: BankDue[]; proofs?: PortalTransferProof[]; number?: string; token?: string; transfer?: TransferActions; /** «items» = an order: its own payment moments */ service?: string | null; /** supply only: its last payment is due on receipt */ supply?: boolean; /** the account in the signed contract: said when today's differs */ contractIban?: string | null }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
-  const name = usePaymentName(service);
+  const name = usePaymentName(service, supply);
   const { fmt } = useFormatter();
   const [copied, setCopied] = React.useState(false);
   // paying and the client's own transfer receipts are his business, not a viewer's

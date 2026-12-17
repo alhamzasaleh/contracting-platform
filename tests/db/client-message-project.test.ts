@@ -39,10 +39,11 @@ afterAll(closePool);
 
 describe("client_message_project", () => {
   it("the message's own contract, a contract number it names, or the quote's", async () => {
+    // a contract also says whether it is supply only (Dec 2026: «عند الاستلام» in its payment line)
     const want = { title: "مجلس السهلي", service: "interior", client: "سعد السهلي" };
-    expect(await project(await queue(org, contract, "payment_request", { contract: "C-2026-088" }))).toEqual(want);
-    expect(await project(await queue(org, null, "sub_paid", { project: "C-2026-088", voucher: "SP-2026-001" }))).toEqual(want);
-    expect(await project(await queue(org, null, "partner_paid", { contract: "C-2026-088" }))).toEqual(want);
+    expect(await project(await queue(org, contract, "payment_request", { contract: "C-2026-088" }))).toEqual({ ...want, supply: false });
+    expect(await project(await queue(org, null, "sub_paid", { project: "C-2026-088", voucher: "SP-2026-001" }))).toEqual({ ...want, supply: false });
+    expect(await project(await queue(org, null, "partner_paid", { contract: "C-2026-088" }))).toEqual({ ...want, supply: false });
     expect(await project(await queue(org, null, "quote_pending", { number: quote }))).toEqual(want);
     // nothing to name: no project
     expect(await project(await queue(org, null, "survey_booked", { date: "2026-12-06" }))).toBeNull();

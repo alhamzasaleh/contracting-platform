@@ -50,7 +50,11 @@ function table(name: string) {
   return b;
 }
 let rpcError: { message: string } | null = null;
-const rpc = async () => ({ data: rpcError ? null : 5, error: rpcError });
+// a builder: awaited as is, or filtered first (`.eq`) like a table-returning function
+const rpc = () => {
+  const p = Promise.resolve({ data: rpcError ? null : 5, error: rpcError });
+  return Object.assign(p, { eq: () => p });
+};
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: table, rpc }) }));
 
 const C = "11111111-1111-4111-8111-111111111111";

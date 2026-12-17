@@ -14,7 +14,7 @@ export function ReceiptVoucher({ data }: { data: ReceiptDoc }) {
   const t = useTranslations("receipt");
   const locale = useLocale() as "ar" | "en";
   const { fmt } = useFormatter();
-  const paymentName = usePaymentName(data.contract.service);
+  const paymentName = usePaymentName(data.contract.service, !!data.contract.supply);
   const r = data.receipt;
   const org = data.org.legal_name ?? data.org.name;
   return (

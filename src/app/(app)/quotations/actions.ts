@@ -1,5 +1,6 @@
 "use server";
 import { loadQuoteFacts, loadQuoteSelections } from "@/lib/data/quote-facts";
+import { looksInstall, viewSupply, type ItemsClientView } from "@/lib/items";
 import { acceptedBeforeVat } from "@/lib/quotes/before-vat";
 import { roomFromRow } from "@/lib/survey/shape";
 import { autoWhatsApp } from "@/lib/whatsapp/send";
@@ -194,8 +195,10 @@ export async function issueQuote(input: unknown): Promise<ActionResult> {
   const { data: open } = await supabase.from("approvals").select("status, details").eq("entity", "quote").eq("entity_id", quote.id).in("status", ["pending", "rejected"]);
   if ((open ?? []).some((a) => versions.includes(Number((a.details as { version?: number } | null)?.version)))) return { ok: false, error: "needsApproval" };
   // Re-check readiness on every frozen version offered
-  const { data: rows } = await supabase.from("quote_versions").select("version, quantities").eq("quote_id", quote.id).in("version", versions);
+  const { data: rows } = await supabase.from("quote_versions").select("version, quantities, client_view").eq("quote_id", quote.id).in("version", versions);
   if ((rows ?? []).length !== versions.length) return { ok: false, error: "invalid" };
+  // «توريد فقط»: an installation line can be saved as a draft (warned), never issued — the quote says «بدون تركيب» (Sara, round 2)
+  if ((rows ?? []).some((r) => viewSupply(r.client_view) && (r.client_view as unknown as ItemsClientView).items.some((i) => looksInstall(i)))) return { ok: false, error: "supplyInstallLine" };
   const [{ ctx, canSeeCrewCost }, selections] = await Promise.all([
     loadPricingContext(session),
     quote.service === "items" ? Promise.resolve(new Map<number, unknown>()) : issueSelections(session, supabase, quote.id, versions),

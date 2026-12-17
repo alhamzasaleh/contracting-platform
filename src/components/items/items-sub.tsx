@@ -26,7 +26,7 @@ export type SubPick = { id: string } | { new: { name: string; vat: string | null
 export type SubIssuer = { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "crTaken" | "nameTwice" | null };
 
 export function ItemsSubCard({
-  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false, part = "all", bare = false, order = false, value: valueOf, clientAdvance, supply = false,
+  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false, part = "all", bare = false, order = false, value: valueOf, clientAdvance, supply = false, notice = null,
 }: {
   subs: ItemsSubChoice[];
   stages: SubStage[];
@@ -53,6 +53,8 @@ export function ItemsSubCard({
   clientAdvance?: number | null;
   /** a supply-only quote: «مقاول التوريد» */
   supply?: boolean;
+  /** what switching the quote's type did to his payments, said inside his card (Sara, round 2) */
+  notice?: string | null;
 }) {
   const t = useTranslations("items");
   const { fmt } = useFormatter();
@@ -131,6 +133,7 @@ export function ItemsSubCard({
           <p className="text-[13px] font-bold">{t("subPayTitle")}</p>
           {total != null && <p className="text-[12px] text-muted-foreground" data-testid="items-sub-value">{t("subValue", { amount: fmt.money(total) })}</p>}
           {termsUnclear && <p className="text-[12px] text-warning" data-testid="items-sub-terms-unclear">{t("subTermsUnclear")}</p>}
+          {notice && <p className="text-[12px] text-warning" data-testid="items-sub-terms-back">{notice}</p>}
           {!terms ? (
             <>
               <p className="text-[12px] text-muted-foreground">{t("subPayLikeClient")}</p>

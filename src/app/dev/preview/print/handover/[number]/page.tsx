@@ -28,7 +28,7 @@ export default async function PreviewHandover({ params, searchParams }: { params
             ? { number: "C-2026-013", service: "items", warranty_months: 0, title: "شبكة فيلا الملقا", accepted_at: "2026-12-14T09:10:00Z" }
             : { number: decodeURIComponent(number), service: "gypsum", warranty_months: 6, title: "مجلس السهلي" },
           final: supply
-            ? deemed ? { confirmed_at: "2026-12-16T08:00:00Z", confirmed_name: null, signature: null } : { confirmed_at: "2026-12-16T13:20:00Z", confirmed_name: "عبدالله المانع", signature: null }
+            ? deemed ? { confirmed_at: "2026-12-16T08:00:00Z", confirmed_name: null, signature: null, sent_at: "2026-12-14T08:00:00Z" } : { confirmed_at: "2026-12-16T13:20:00Z", confirmed_name: "عبدالله المانع", signature: null }
             : { confirmed_at: "2026-11-20T10:30:00Z", confirmed_name: "أبو محمد العتيبي", signature: null },
           supply: supply ? { items: SAMPLE_SUPPLY_VIEW.items } : null,
         }}

@@ -8,6 +8,7 @@ import type { ReceiptItem } from "@/lib/receipts";
 import { termsSchema, type ContractTermsConfig } from "@/lib/contracts/terms";
 import type { InvoiceParty } from "@/lib/supabase/database.types";
 import type { Brand } from "@/lib/supabase/database.types";
+import { viewSupply } from "@/lib/items";
 import { blobToDataUrl } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { autoConfirmStages } from "@/lib/background";
@@ -218,7 +219,7 @@ export async function loadPortal(number: string, token: string): Promise<Loaded>
       : Promise.resolve([] as PortalOption[]),
     call<unknown>("portal_contract_terms"),
     accepted
-      ? call<PortalInvoice[]>("portal_invoice_docs").then((inv) => (inv ?? []).map((i) => ({ ...i, subtotal: Number(i.subtotal), vat_percent: Number(i.vat_percent), vat: Number(i.vat), total: Number(i.total), paid: Number(i.paid), service: d.contract.service, payment: i.payment ? { ...i.payment, service: d.contract.service } : i.payment })))
+      ? call<PortalInvoice[]>("portal_invoice_docs").then((inv) => (inv ?? []).map((i) => ({ ...i, subtotal: Number(i.subtotal), vat_percent: Number(i.vat_percent), vat: Number(i.vat), total: Number(i.total), paid: Number(i.paid), service: d.contract.service, payment: i.payment ? { ...i.payment, service: d.contract.service, supply: viewSupply(d.quote.client_view) } : i.payment })))
       : Promise.resolve([] as PortalInvoice[]),
     (async (): Promise<PortalWarranty | null> => {
       if (!accepted) return null;

@@ -287,6 +287,11 @@ export function itemsApprovals(o: ItemsOutcome, minMargin: number): ("quote_marg
   return out;
 }
 
+/** The key a contract / project is named by: «supply» for an items order supplied only (Sara, round 2: «توريد فقط», never «توريد وتركيب»), else its service. */
+export function kindKey(service: string, supply?: boolean | null): string {
+  return service === "items" && supply ? "supply" : service;
+}
+
 /** a stored client view of a supply-only items quote */
 export function viewSupply(v: unknown): boolean {
   return isItemsView(v) && orderMode(v.order) === "supply";

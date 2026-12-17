@@ -1249,7 +1249,8 @@
     "subOrderAnswered": "You already answered this work.",
     "subOrderGone": "This work is no longer offered to you.",
     "subInvoiceFileNotAttached": "The voucher is saved but the invoice file was not attached. Press «Save» again or attach it from the voucher line.",
-    "supplyPhotoRequired": "Add at least one photo of the items on site before sending the delivery to the client"
+    "supplyPhotoRequired": "Add at least one photo of the items on site before sending the delivery to the client",
+    "supplyInstallLine": "A line looks like installation, but the quote is supply only. Remove or change it, then issue the quote"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -1788,7 +1789,8 @@
     "extraGone": "Material removed from the catalogue",
     "extraRemove": "Remove",
     "extraUnit": "{unit} per m²",
-    "kind_items": "Supply & install"
+    "kind_items": "Supply & install",
+    "kind_supply": "Supply only"
   },
   "clients": {
     "contracts": "Contracts & projects",
@@ -2616,6 +2618,7 @@
     "periodClause_days3": "3 days",
     "work_items": "Supply & install",
     "acceptedTitleItems": "The client accepted the quote; it is now a supply and install contract",
+    "acceptedTitleSupply": "The client accepted the quote; it is now a supply contract",
     "due_stage": "On receiving the {stage} stage",
     "event_stage": "Stage received",
     "whenStage": "{stage} · on receipt",
@@ -2684,6 +2687,7 @@
     "signHandover": "Sign the final handover",
     "notesTitle": "Your notes",
     "notesHint": "Something to point out during the work? Write it and attach a photo — it goes straight to the supervisor.",
+    "notesHintSupply": "A remark on the items? Write it and attach a photo; it reaches us directly.",
     "noteStage": "Stage",
     "noteGeneral": "General note",
     "addPhoto": "Attach photo",
@@ -2851,7 +2855,13 @@
     "now_startsSupply": "We're preparing the items for delivery to your site",
     "now_handedSupply": "The items were received on {date}",
     "now_preparingSupply": "We're preparing the items for delivery to your site",
-    "handoverPdfSupply": "Download the delivery and receipt record (PDF)"
+    "handoverPdfSupply": "Download the delivery and receipt record (PDF)",
+    "supplyCountFirst": "Make sure the full quantity arrived before you sign",
+    "now_remarked": "We received your remark on the items and will reply soon. The deadline is on hold until it is resolved",
+    "supplyRemarksHeld": "Your remarks on the delivery (the deadline is on hold until resolved)",
+    "remarkResolved": "Resolved",
+    "remarkWaiting": "Awaiting our reply",
+    "remarkReply": "Our reply: {reply}"
   },
   "schedule": {
     "view": "View",
@@ -3182,6 +3192,12 @@
     "st_in_progress": "In progress",
     "st_awaiting_client": "Awaiting client",
     "st_confirmed": "Confirmed by client",
+    "st_deemed": "Deemed received",
+    "st_pendingSupply": "Awaiting delivery",
+    "st_in_progressSupply": "Awaiting delivery",
+    "st_awaiting_clientSupply": "Awaiting client receipt",
+    "st_confirmedSupply": "Received by client",
+    "st_deemedSupply": "Deemed received",
     "confirmedBy": "Confirmed by {name} — {date}",
     "addUpdate": "Stage update",
     "progress": "Progress",
@@ -3271,14 +3287,16 @@
     "supplyReceivedBy": "Received by {name}, {date}",
     "supplyDeemed": "Taken as received, {date} (no remark from the client within {period})",
     "supplyDeemedAt": "Taken as received on {date} unless the client writes a remark",
-    "supplyRemarked": "The client wrote a remark, so it won't count as received automatically. Answer and resolve it, then send again.",
+    "supplyRemarked": "The client wrote a remark; the deadline is on hold. Reply to it, and if you replaced anything add a new photo, then send again.",
     "supplyCert": "Delivery and receipt record",
     "certBodySupply": "The client {client}{id} acknowledges receiving the items listed below, supplied by {org} under supply contract {number}, on {date}, and that they match what was agreed.",
+    "certBodySupplyDeemed": "{org} delivered the items listed below to the project site under supply contract {number}, and notified the client {client} of the delivery on {sent}.",
     "certItem": "Item",
     "certQty": "Quantity",
     "certDeemedSupply": "The items were deemed received on {date}, as the client wrote no remarks within {period} of the delivery notice, per the contract.",
-    "certDeemedShort": "Deemed received, {date}",
-    "certWarrantySupply": "The company warrants the items against manufacturing defects for {n, plural, one {# month} other {# months}}, from {from} to {to}."
+    "certDeemedShort": "Deemed received, not signed, {date}",
+    "certWarrantySupply": "The company warrants the items against manufacturing defects for {n, plural, one {# month} other {# months}}, from {from} to {to}.",
+    "supplyCheckItems": "Check the items and quantities on site before sending"
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -6083,7 +6101,7 @@
     "orderEndSupply": "Expected delivery",
     "subOnReceipt": "when the client receives the items",
     "paymentsMerged": "Payments that landed on the same moment were joined into one.",
-    "installLines": "{count, plural, one {A line looks like installation} other {# lines look like installation}}, and the quote is supply only: remove or change them.",
+    "installLines": "{count, plural, one {A line looks like installation} other {# lines look like installation}}, and the quote is supply only: remove or change them, or the quote can’t be issued.",
     "lineInstall": "This line looks like installation, and the quote is supply only: remove or change it."
   },
   "financeTabs": {

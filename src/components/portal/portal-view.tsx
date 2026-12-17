@@ -10,6 +10,7 @@ import { DocNo } from "@/components/doc-no";
 import { ReceiptsList } from "@/components/finance/receipts-list";
 import { WarrantySection } from "./warranty-section";
 import { PortalBank, usePaymentName, type TransferActions } from "./portal-bank";
+import { SupplyItems, type SupplyItemRow } from "@/components/items/supply-items";
 import { creditNoteLabel } from "@/lib/credit-notes";
 import Link from "next/link";
 import { Camera, Check, CheckCircle2, Download, Eraser, MessageSquare, PenLine, Send, ShieldCheck, X } from "lucide-react";
@@ -29,10 +30,11 @@ import { Input, Textarea } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/actions";
 import { shrinkImage } from "@/lib/client/image";
 import { hasWarranty, lastValidDay } from "@/lib/contracts";
-import { clientConfirmsAfter, deemedAt, portalStep, stagePeriod } from "@/lib/execution";
+import { clientConfirmsAfter, deemedAt, portalStep, stagePeriod, stageRemarked } from "@/lib/execution";
 import { PortalMeasurements } from "@/components/portal/measurements";
 import { portalHeadline } from "@/lib/contracts";
 import type { PortalData, PortalNote, PortalOption, PortalStage } from "@/lib/portal";
+import { Badge } from "@/components/ui/badge";
 import { cn, iso } from "@/lib/utils";
 import { portalNow, type PortalNow } from "@/lib/portal-now";
 import { settle } from "@/lib/client/action";
@@ -135,7 +137,7 @@ export function PortalView({
   transfer?: TransferActions;
 }) {
   const invoiceLineOf = useInvoiceLine(data.contract.service);
-  const paymentName = usePaymentName(data.contract.service);
+  const paymentName = usePaymentName(data.contract.service, viewSupply(data.quote.client_view));
   const t = useTranslations("portal");
   const tms = useTranslations("measure");
   const failure = useFailureText({ clientPage: true });
@@ -196,11 +198,11 @@ export function PortalView({
         {readOnly && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
         {updating && !accepted && <BeforeVatCard />}
         <PortalNowLine
-          now={portalNow({
+          now={supplyRemarked(supply, ex?.stages ?? [], ex?.notes ?? [], portalNow({
             status: c.status, accepted, readOnly: readOnly || (updating && !accepted), start_date: c.start_date, today: riyadhToday(),
             stages: ex?.stages ?? [], measurements: data.measurements ?? [], addenda: data.addenda ?? [], registered: !!data.org.vat_number, optionsOpen: options.length > 0 && !picked,
             bankDue: accepted ? (data.bankDue ?? []) : [], proofTargets: (data.transferProofs ?? []).filter((p) => p.status === "pending").map((p) => p.target), maintenance: data.warranty?.requests ?? [],
-          })}
+          }))}
           supply={supply}
         />
 
@@ -227,7 +229,7 @@ export function PortalView({
         </section>
 
         {/* a payment asked for: where to transfer, right under the headline */}
-        {accepted && <PortalBank org={data.transferBank ?? org} due={data.bankDue ?? []} proofs={data.transferProofs ?? []} number={number} token={token} transfer={transfer} service={c.service} contractIban={org.bank_iban} />}
+        {accepted && <PortalBank org={data.transferBank ?? org} due={data.bankDue ?? []} proofs={data.transferProofs ?? []} number={number} token={token} transfer={transfer} service={c.service} supply={supply} contractIban={org.bank_iban} />}
         {finalStage && (
           <a href={`/p/${encodeURIComponent(c.number)}/${token}/pdf/handover`} className="flex items-center justify-center gap-2 text-[14px] font-semibold text-primary hover:underline print:hidden">
             <Download className="size-4" /> {t(supply ? "handoverPdfSupply" : "handoverPdf")}
@@ -239,15 +241,15 @@ export function PortalView({
               org: { name: org.name, legal_name: org.legal_name, cr_number: org.cr_number, logoUrl },
               client: { name: data.client.name, id_number: data.client.id_number },
               contract: { number: c.number, service: c.service, warranty_months: c.warranty_months, accepted_at: c.accepted_at },
-              final: { confirmed_at: finalStage.confirmed_at!, confirmed_name: finalStage.confirmed_name },
+              final: { confirmed_at: finalStage.confirmed_at!, confirmed_name: finalStage.confirmed_name, sent_at: finalStage.sent_at ?? null },
               supply: supply ? { items: (quoteView as unknown as ItemsClientView).items } : null,
             }}
           />
         )}
         {(data.addenda ?? []).length > 0 && <Addenda list={data.addenda!} clientName={data.client.name} number={number} token={token} onAccept={onAcceptAddendum} registered={!!data.org.vat_number} />}
-        {ex && ex.stages.length > 0 && <WorkProgress supply={supply} warranty={hasWarranty(c.warranty_months)} stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
+        {ex && ex.stages.length > 0 && <WorkProgress supply={supply} items={supply ? (quoteView as unknown as ItemsClientView).items : undefined} warranty={hasWarranty(c.warranty_months)} stages={ex.stages} notes={ex.notes} acceptedAt={data.contract.accepted_at} clientName={data.client.name} number={number} token={token} onConfirm={onConfirmStage} />}
         <PortalMeasurements list={data.measurements ?? []} payments={data.payments} clientName={data.client.name} number={number} token={token} onAnswer={onAnswerMeasurement} />
-        {ex && !readOnly && <ClientNotes data={data} number={number} token={token} onAdd={onAddNote} />}
+        {ex && !readOnly && <ClientNotes data={data} supply={supply} number={number} token={token} onAdd={onAddNote} />}
 
         {ex && ex.stages.length > 0 ? null : accepted ? (
           <section className="grid gap-2 rounded-3xl border border-success/40 bg-success-soft/50 p-6 text-center">
@@ -455,8 +457,15 @@ function StageBar({ value }: { value: number }) {
   );
 }
 
+/** «توريد فقط»: once he wrote a remark on the delivery, the line says it reached us instead of asking him to sign (Sara, round 2). */
+function supplyRemarked(supply: boolean, stages: PortalStage[], notes: PortalNote[], now: PortalNow): PortalNow {
+  if (!supply || now.key !== "confirm") return now;
+  const s = stages.find((x) => x.status === "awaiting_client");
+  return s && stageRemarked(s, notes) ? { key: "remarked" } : now;
+}
+
 /** Stages as they progress; the client confirms each stage it was sent (final = signature). */
-function WorkProgress({ supply = false, warranty = true, stages, notes = [], acceptedAt, clientName, number, token, onConfirm }: { /** «توريد فقط»: one delivery to receive, no progress */ supply?: boolean; warranty?: boolean; stages: PortalStage[]; notes?: PortalNote[]; acceptedAt?: string | null; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function WorkProgress({ supply = false, items, warranty = true, stages, notes = [], acceptedAt, clientName, number, token, onConfirm }: { /** «توريد فقط»: one delivery to receive, no progress */ supply?: boolean; items?: SupplyItemRow[]; warranty?: boolean; stages: PortalStage[]; notes?: PortalNote[]; acceptedAt?: string | null; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
   const readOnly = usePortalReadOnly();
   const t = useTranslations("portal");
   const tc = useTranslations("contract");
@@ -493,10 +502,12 @@ function WorkProgress({ supply = false, warranty = true, stages, notes = [], acc
                 {s.confirmed_name ? t(supply ? "supplyConfirmed" : "stageConfirmed", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t(supply ? "supplyDeemed" : "stageDeemed", { date: fmt.dateTime(s.confirmed_at), period: tc(`period_${stagePeriod(acceptedAt)}`) })}
               </p>
             )}
+            {/* «توريد فقط»: his remarks on the delivery, with where they stand; the deadline is held meanwhile */}
+            {supply && s.status === "awaiting_client" && stageRemarked(s, notes) && <SupplyRemarks stage={s} notes={notes} />}
             {deemedAt(s, notes, stages, supply) && <p className="text-[12px] text-muted-foreground" data-testid="deemed-at">{t(readOnly ? (supply ? "supplyDeemedAtView" : "stageDeemedAtView") : supply ? "supplyDeemedAt" : "stageDeemedAt", { date: fmt.dateTime(deemedAt(s, notes, stages, supply)!) })}</p>}
             {s.status === "awaiting_client" && !readOnly && (clientConfirmsAfter(stages, s)
               ? <p className="text-[13px] text-muted-foreground" data-testid="confirm-first">{t("stageConfirmFirst", { stage: iso(clientConfirmsAfter(stages, s)!.name) })}</p>
-              : <ConfirmStage supply={supply} warranty={warranty} stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />)}
+              : <ConfirmStage supply={supply} items={items} warranty={warranty} stage={s} clientName={clientName} number={number} token={token} onConfirm={onConfirm} />)}
           </li>
         ))}
       </ol>
@@ -504,7 +515,32 @@ function WorkProgress({ supply = false, warranty = true, stages, notes = [], acc
   );
 }
 
-function ConfirmStage({ supply = false, warranty = true, stage, clientName, number, token, onConfirm }: { supply?: boolean; warranty?: boolean; stage: PortalStage; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
+function SupplyRemarks({ stage, notes }: { stage: PortalStage; notes: PortalNote[] }) {
+  const t = useTranslations("portal");
+  const { fmt } = useFormatter();
+  const sent = stage.sent_at ? Date.parse(stage.sent_at) : 0;
+  // the remarks that hold the deadline: on this delivery, or general ones written after it was sent
+  const mine = notes.filter((n) => n.stage_id === stage.id || (n.stage_id == null && Date.parse(n.created_at) >= sent));
+  return (
+    <div className="grid gap-2 rounded-2xl bg-warning-soft/50 p-3" data-testid="supply-remarks">
+      <p className="text-[13px] font-semibold">{t("supplyRemarksHeld")}</p>
+      <ul className="grid gap-2">
+        {mine.map((n) => (
+          <li key={n.id} className="grid gap-1 text-[14px]">
+            <span className="flex flex-wrap items-center gap-2">
+              <Badge tone={n.status === "resolved" ? "success" : "warning"}>{t(n.status === "resolved" ? "remarkResolved" : "remarkWaiting")}</Badge>
+              <span className="text-[12px] text-muted-foreground">{fmt.dateTime(n.created_at)}</span>
+            </span>
+            <span className="whitespace-pre-line">{n.body}</span>
+            {n.reply && <span className="text-[13px] text-muted-foreground">{t("remarkReply", { reply: n.reply })}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ConfirmStage({ supply = false, items, warranty = true, stage, clientName, number, token, onConfirm }: { supply?: boolean; /** «توريد فقط»: what was delivered (no prices) */ items?: SupplyItemRow[]; warranty?: boolean; stage: PortalStage; clientName: string; number: string; token: string; onConfirm?: (i: Record<string, unknown>) => Promise<ActionResult> }) {
   const t = useTranslations("portal");
   const failure = useFailureText({ clientPage: true });
   const router = useRouter();
@@ -517,6 +553,8 @@ function ConfirmStage({ supply = false, warranty = true, stage, clientName, numb
   return (
     <div className="grid gap-3 border-t border-border pt-3">
       <p className="text-[13px] text-muted-foreground">{supply ? t("supplyHint") : needSig ? t(warranty ? "finalHint" : "finalHintNoWarranty") : t("confirmHint")}</p>
+      {/* the items he signs for, to count before signing (Sara, round 2) */}
+      {supply && items && <SupplyItems items={items} hint={t("supplyCountFirst")} />}
       <Field id={`cs-${stage.id}`} label={t("yourName")}>
         <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </Field>
@@ -546,7 +584,7 @@ function ConfirmStage({ supply = false, warranty = true, stage, clientName, numb
 }
 
 /** The client's notes (with photos) during the work; the team's reply appears under each. */
-function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number: string; token: string; onAdd?: (fd: FormData) => Promise<ActionResult> }) {
+function ClientNotes({ data, supply = false, number, token, onAdd }: { data: PortalData; /** «توريد فقط»: remarks on the items, not «during the work» */ supply?: boolean; number: string; token: string; onAdd?: (fd: FormData) => Promise<ActionResult> }) {
   const t = useTranslations("portal");
   const failure = useFailureText({ clientPage: true });
   const { fmt } = useFormatter();
@@ -572,7 +610,7 @@ function ClientNotes({ data, number, token, onAdd }: { data: PortalData; number:
       <p className="flex items-center gap-2 text-[17px] font-bold">
         <MessageSquare className="size-5 text-primary" /> {t("notesTitle")}
       </p>
-      <p className="text-[13px] text-muted-foreground">{t("notesHint")}</p>
+      <p className="text-[13px] text-muted-foreground">{t(supply ? "notesHintSupply" : "notesHint")}</p>
       <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={2000} aria-label={t("notesTitle")} />
       {ex.stages.length > 0 && (
         <select value={stage} onChange={(e) => setStage(e.target.value)} className="h-11 rounded-xl border border-border bg-surface px-3 text-[14px]" aria-label={t("noteStage")}>

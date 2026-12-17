@@ -33,9 +33,9 @@ export async function clientMessageWithProject(db: SupabaseClient<Database>, mes
   try {
     const { data, error } = await db.rpc("client_message_project", { p_id: messageId });
     if (error || !data || typeof data !== "object") return params;
-    const d = data as { title?: unknown; service?: unknown; client?: unknown };
+    const d = data as { title?: unknown; service?: unknown; client?: unknown; supply?: unknown };
     const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-    return { ...params, project_title: str(d.title), project_service: str(d.service), project_client: str(d.client) };
+    return { ...params, project_title: str(d.title), project_service: str(d.service), project_client: str(d.client), ...(d.supply === true ? { project_supply: true } : {}) };
   } catch {
     return params;
   }

@@ -21,7 +21,8 @@ export type InvoiceDoc = {
 };
 /** count: how many payments the schedule has (null in lists — only an invoice's own page reads it) */
 /** `service`: the contract's — a work order (items) is due on accepting the quote, never «signing the contract» */
-export type InvoicePayment = { seq: number; count: number | null; label: string; due_event: string | null; kind: string | null; service?: string | null };
+/** `supply`: an items order supplied only (no installation) — its last payment is due «عند الاستلام» */
+export type InvoicePayment = { seq: number; count: number | null; label: string; due_event: string | null; kind: string | null; service?: string | null; supply?: boolean };
 
 export type InvoiceLineTexts = {
   payment: (n: number, count: number | null) => string;
@@ -43,7 +44,7 @@ export function invoiceLine(p: InvoicePayment, x: InvoiceLineTexts): { title: st
   if (p.kind === "measurement") return { title: x.measurement, sub: null, line: x.measurement };
   const d = paymentDue({ label: p.label, due_event: p.due_event }, x.eventName, (s) => x.due(x.stageDue(s)));
   const title = x.payment(p.seq, p.count);
-  const sub = d.event ? [d.name, x.due(x.eventDue(d.event, p.service))].filter(Boolean).join(" · ") : d.text;
+  const sub = d.event ? [d.name, x.due(x.eventDue(p.service === "items" && p.supply && d.event === "handover" ? "handoverSupply" : d.event, p.service))].filter(Boolean).join(" · ") : d.text;
   return { title, sub, line: sub ? `${title} · ${sub}` : title };
 }
 
