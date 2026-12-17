@@ -37,7 +37,7 @@ test("project file of a supply-only order: record the delivery, no check-in, no 
   await page.goto("/dev/preview/projects/file-supply?state=waiting");
   await expect(page.getByTestId("need-recordDelivery")).toBeVisible();
   await expect(page.getByTestId("check-in")).toHaveCount(0);
-  await page.getByTestId("next-step").first().click();
+  await page.getByTestId("next-step").filter({ visible: true }).first().click();
   await expect(page.getByTestId("send-supply")).toBeVisible();
   // no photo yet: the button waits and says why
   await expect(page.getByTestId("send-supply")).toBeDisabled();
