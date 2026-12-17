@@ -20,7 +20,7 @@ export default async function P({ searchParams }: { searchParams: Promise<{ tab?
   const { tab } = await searchParams;
   return (
     <>
-    <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" vat={tab === "vat"} />
+    <FinanceTabs permissions={SAMPLE_SHELL.permissions} owner basePath="/dev/preview" vat={tab === "vat"} />
     <ReportsView
       key={tab ?? "collect"}
       initialTab={tab === "vat" || tab === "profit" ? tab : "collect"}

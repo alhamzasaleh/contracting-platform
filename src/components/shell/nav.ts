@@ -108,7 +108,7 @@ export function commandItems(permissions: readonly string[]): NavItem[] {
  * is the short way to «ضريبة المشتريات» or «الموردين»). `all` = every permission the page's own guard
  * asks for. Labels and search words in messages `navSearch.<key>` / `navSearch.kw_<key>`.
  */
-export type SearchPage = { key: string; href: string; icon: LucideIcon; all: Permission[] };
+export type SearchPage = { key: string; href: string; icon: LucideIcon; all: Permission[]; /** the owner only (his own money, piece 5د-1) */ owner?: true };
 
 export const SEARCH_PAGES: SearchPage[] = [
   { key: "requests", href: "/clients/requests", icon: Inbox, all: ["clients.view"] },
@@ -116,6 +116,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { key: "projectsMap", href: "/projects/map", icon: MapIcon, all: ["projects.view"] },
   { key: "profit", href: "/reports?tab=profit", icon: TrendingUp, all: ["finance.view"] },
   { key: "vat", href: "/reports?tab=vat", icon: Percent, all: ["finance.view", "purchases.view"] },
+  { key: "ownerAccount", href: "/reports?tab=owner", icon: Wallet, all: ["finance.view"], owner: true },
   { key: "inventory", href: "/purchases/inventory", icon: Boxes, all: ["purchases.view"] },
   { key: "subcontractors", href: "/projects/subcontractors", icon: Hat, all: ["purchases.view", "costs.view"] },
   { key: "pettyCash", href: "/purchases/petty-cash", icon: Wallet, all: ["purchases.view"] },
@@ -131,8 +132,8 @@ export const SEARCH_PAGES: SearchPage[] = [
 ];
 
 /** The quick search's pages inside sections, plus the settings pages, that the member may open. */
-export function searchPages(permissions: readonly string[]): { key: string; href: string; icon: LucideIcon; settings?: true }[] {
-  const own = SEARCH_PAGES.filter((p) => p.all.every((q) => permissions.includes(q)));
+export function searchPages(permissions: readonly string[], owner = false): { key: string; href: string; icon: LucideIcon; settings?: true }[] {
+  const own = SEARCH_PAGES.filter((p) => (!p.owner || owner) && p.all.every((q) => permissions.includes(q)));
   // «الشركة» is /settings itself, already in the search as «الإعدادات»
   const settings = SETTINGS_NAV.filter((i) => i.key !== "company" && (!i.permission || permissions.includes(i.permission))).map((i) => ({ key: i.key, href: i.href, icon: i.icon, settings: true as const }));
   return [...own, ...settings];

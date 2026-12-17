@@ -10,7 +10,7 @@ export default async function InvoicesPage() {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   return (
     <div>
-      <FinanceTabs permissions={session.permissions} title={t("listTitle")} />
+      <FinanceTabs permissions={session.permissions} owner={session.role === "owner"} title={t("listTitle")} />
       <InvoicesView data={await loadInvoices(session)} today={today} />
     </div>
   );

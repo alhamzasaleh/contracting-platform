@@ -1229,7 +1229,12 @@
     "creditAlreadyRemoved": "The note was already removed",
     "creditClosedQuarter": "The note is in a closed VAT quarter: reopen the quarter first",
     "creditReopen": "Record the advance's refund first, or remove his credit note",
-    "subInvoiceCreditNote": "His credit note on this invoice is recorded: remove the note first"
+    "subInvoiceCreditNote": "His credit note on this invoice is recorded: remove the note first",
+    "ownerMoreThanOwed": "More than you owe in advances; record the rest as a deposit",
+    "ownerCancelRepayFirst": "Cancel the latest repayment first",
+    "ownerDueBefore": "The back-by date can't be before the advance's day",
+    "ownerKeyChanged": "This dialog already recorded a movement with other figures; open it again",
+    "ownerAlreadyCancelled": "The voucher is already cancelled"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3957,7 +3962,8 @@
     "vatCreditsPart": "less subcontractors' credit notes {amount}:",
     "vatCreditsDue": "Credit notes expected and not in: VAT {amount}, taken off the quarter of each note's date:",
     "vatCloseCredits": "Subcontractors' credit notes expected and not in: VAT {amount}. You can close the quarter; his note lowers the quarter of its date:",
-    "vatNameSep": ", "
+    "vatNameSep": ", ",
+    "move_owner": "Owner movement {number}"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -5854,7 +5860,8 @@
     "tabInvoices": "Invoices",
     "tabPartners": "Success partners",
     "title": "Finance",
-    "tabVat": "Purchase VAT"
+    "tabVat": "Purchase VAT",
+    "tabOwner": "Owner's account"
   },
   "navSearch": {
     "pages": "Pages in sections",
@@ -5913,7 +5920,9 @@
     "kw_settings_contract": "بند بنود عقد clauses contract",
     "kw_settings_booking": "حجز مواعيد معاينة مدن booking slots",
     "kw_settings_qoyod": "قيود محاسبة qoyod accounting",
-    "kw_settings_audit": "سجل تدقيق audit log"
+    "kw_settings_audit": "سجل تدقيق audit log",
+    "ownerAccount": "Owner's account",
+    "kw_ownerAccount": "owner drawing drawings advance deposit account مسحوبات سلفة"
   },
   "subMaint": {
     "title": "Warranty maintenance requests",
@@ -6019,5 +6028,57 @@
     "voidNotValid": "Cancelled receipt, not valid",
     "method": "Received by",
     "thisReceipt": "This receipt"
+  },
+  "owner": {
+    "owed": "You owe in advances",
+    "noOwed": "No advances owed",
+    "advanceLeft": "{amount} left",
+    "advanceDue": "back by {day}",
+    "record": "Record a movement",
+    "recordTitle": "Owner's account movement",
+    "save": "Record",
+    "kind": "Type",
+    "amount": "Amount",
+    "account": "From / to",
+    "account_bank": "Bank",
+    "account_cash": "Cash box",
+    "day": "Day",
+    "due": "Back by",
+    "reference": "Reference",
+    "note": "Note",
+    "optional": "optional",
+    "kind_drawing": "Drawing",
+    "kind_advance": "Advance",
+    "kind_repay": "Advance repaid",
+    "kind_deposit": "Deposit",
+    "total_drawing": "Drawings {year}",
+    "total_advance": "Advances {year}",
+    "total_repay": "Repaid {year}",
+    "total_deposit": "Deposits {year}",
+    "filter": "Show",
+    "filter_all": "All",
+    "filter_drawing": "Drawings",
+    "filter_advance": "Advances",
+    "filter_deposit": "Deposits",
+    "year": "Year",
+    "yearAll": "All years",
+    "empty": "No movements yet",
+    "more": "More",
+    "after_bank": "Bank after it: {amount}",
+    "after_cash": "Cash box after it: {amount}",
+    "negative_bank": "The bank goes to {amount} after this movement",
+    "negative_cash": "The cash box goes to {amount} after this movement",
+    "covered_bank": "The typed bank balance (end of {day}) already includes it, so it doesn't change",
+    "covered_cash": "The typed cash-box balance (end of {day}) already includes it, so it doesn't change",
+    "noBalance_bank": "The bank balance isn't entered yet, so the balance after it can't be said",
+    "noBalance_cash": "The cash-box balance isn't entered yet: it counts with the box's movements before its balance",
+    "moreThanOwed": "You owe {amount} in advances; record the rest as a deposit",
+    "nothingOwed": "No advance to repay; record it as a deposit",
+    "cancel": "Cancel the voucher",
+    "cancelTitle": "Cancel {number}",
+    "cancelReason": "Reason",
+    "cancelSay": "The voucher stays, marked cancelled with its reason, and moves neither the bank nor the box. A mistake is cancelled and recorded again.",
+    "cancelledWhy": "Cancelled · {reason}",
+    "repayFirst": "Cancel the repayment {number} first"
   }
 }

@@ -3,31 +3,33 @@ import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/app-shell";
 import { SectionTabs } from "@/components/ui/section-tabs";
 
-type Key = "tabOverview" | "tabVat" | "tabInvoices" | "tabPartners";
+type Key = "tabOverview" | "tabVat" | "tabOwner" | "tabInvoices" | "tabPartners";
 
 /**
  * «المالية» as one section (owner, Dec 2026): collections and profit, purchase VAT, invoices, success
  * partners — one title above the tabs on each of their pages (Sara, Dec 2026).
  */
-export function financeTabs(permissions: readonly string[]): { href: string; key: Key; exact?: boolean }[] {
+export function financeTabs(permissions: readonly string[], owner = false): { href: string; key: Key; exact?: boolean }[] {
   const finance = permissions.includes("finance.view");
   return [
     ...(finance ? [{ href: "/reports", key: "tabOverview" as const, exact: true }] : []),
     ...(finance && permissions.includes("purchases.view") ? [{ href: "/reports?tab=vat", key: "tabVat" as const }] : []),
+    // «جاري المالك»: his own money, the owner alone (piece 5د-1)
+    ...(finance && owner ? [{ href: "/reports?tab=owner", key: "tabOwner" as const }] : []),
     ...(finance ? [{ href: "/invoices", key: "tabInvoices" as const }] : []),
     ...(finance || permissions.includes("marketers.manage") ? [{ href: "/partners", key: "tabPartners" as const }] : []),
   ];
 }
 
 /** The section's title and tabs; a member with one page of it gets that page's own title. */
-export function FinanceTabs({ permissions, basePath, vat = false, title }: { permissions: readonly string[]; basePath?: string; /** the purchase-VAT tab is open (/reports?tab=vat) */ vat?: boolean; /** the page's own title, when the member has only this page */ title?: string }) {
+export function FinanceTabs({ permissions, basePath, vat = false, owner = false, ownerTab = false, title }: { permissions: readonly string[]; basePath?: string; /** the purchase-VAT tab is open (/reports?tab=vat) */ vat?: boolean; /** the viewer is the owner («جاري المالك» shown) */ owner?: boolean; /** «جاري المالك» is open */ ownerTab?: boolean; /** the page's own title, when the member has only this page */ title?: string }) {
   const t = useTranslations("financeTabs");
-  const tabs = financeTabs(permissions);
+  const tabs = financeTabs(permissions, owner);
   if (tabs.length < 2) return title ? <PageHeader title={title} /> : null;
   return (
     <>
       <PageHeader title={t("title")} />
-      <SectionTabs basePath={basePath} activeHref={vat ? "/reports?tab=vat" : undefined} tabs={tabs.map((x) => ({ href: x.href, label: t(x.key), exact: x.exact }))} />
+      <SectionTabs basePath={basePath} activeHref={vat ? "/reports?tab=vat" : ownerTab ? "/reports?tab=owner" : undefined} tabs={tabs.map((x) => ({ href: x.href, label: t(x.key), exact: x.exact }))} />
     </>
   );
 }

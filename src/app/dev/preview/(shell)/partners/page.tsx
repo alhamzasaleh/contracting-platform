@@ -9,7 +9,7 @@ export default async function P() {
   const t = await getTranslations("marketers");
   return (
     <div>
-      <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" title={t("title")} />
+      <FinanceTabs permissions={SAMPLE_SHELL.permissions} owner basePath="/dev/preview" title={t("title")} />
       <MarketersView data={SAMPLE_MARKETERS} base="/dev/preview" highlight="k1" actions={{ save: previewNoop as never, issueLink: previewNoop as never, revokeLinks: previewNoop, pay: previewNoop as never, remove: previewNoop }} />
     </div>
   );

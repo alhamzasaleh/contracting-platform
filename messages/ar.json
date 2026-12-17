@@ -1229,7 +1229,12 @@
     "creditAlreadyRemoved": "الإشعار انحذف من قبل",
     "creditClosedQuarter": "الإشعار داخل ربع ضريبة مقفل: أعد فتح الربع أول",
     "creditReopen": "سجّل استرداد المقدّم أولاً أو احذف إشعاره الدائن",
-    "subInvoiceCreditNote": "عليه إشعار دائن منه مسجّل يذكر هذه الفاتورة: احذف تسجيل الإشعار أولاً"
+    "subInvoiceCreditNote": "عليه إشعار دائن منه مسجّل يذكر هذه الفاتورة: احذف تسجيل الإشعار أولاً",
+    "ownerMoreThanOwed": "أكثر من الباقي عليك من السلف، والزايد سجّله إيداع",
+    "ownerCancelRepayFirst": "ألغِ إرجاع السلفة الأخير أولاً",
+    "ownerDueBefore": "تاريخ الرجوع ما يكون قبل يوم السلفة",
+    "ownerKeyChanged": "انسجّلت حركة بهذي النافذة بأرقام ثانية، افتحها من جديد",
+    "ownerAlreadyCancelled": "السند ملغى من قبل"
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3957,7 +3962,8 @@
     "vatCreditsPart": "خُصم منها إشعارات دائنة من مقاولين {amount}:",
     "vatCreditsDue": "إشعارات دائنة متوقعة ما وصلت: ضريبة {amount} ينخصم من الربع اللي فيه تاريخ كل إشعار:",
     "vatCloseCredits": "إشعارات دائنة متوقعة من مقاولين ما وصلت: ضريبة {amount}. تقدر تقفل الربع، وإشعاره ينقص الربع اللي فيه تاريخه:",
-    "vatNameSep": "، "
+    "vatNameSep": "، ",
+    "move_owner": "حركة المالك {number}"
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
@@ -5854,7 +5860,8 @@
     "tabInvoices": "الفواتير",
     "tabPartners": "شركاء النجاح",
     "title": "المالية",
-    "tabVat": "ضريبة المشتريات"
+    "tabVat": "ضريبة المشتريات",
+    "tabOwner": "جاري المالك"
   },
   "navSearch": {
     "pages": "صفحات داخل الأقسام",
@@ -5913,7 +5920,9 @@
     "kw_settings_contract": "بند بنود عقد clauses contract",
     "kw_settings_booking": "حجز مواعيد معاينة مدن booking slots",
     "kw_settings_qoyod": "قيود محاسبة qoyod accounting",
-    "kw_settings_audit": "سجل تدقيق audit log"
+    "kw_settings_audit": "سجل تدقيق audit log",
+    "ownerAccount": "جاري المالك",
+    "kw_ownerAccount": "مسحوبات سحب سلفة سلف إيداع جاري المالك owner drawing advance deposit"
   },
   "subMaint": {
     "title": "طلبات صيانة الضمان",
@@ -6019,5 +6028,57 @@
     "voidNotValid": "سند قبض ملغى، لا يُعتدّ به",
     "method": "طريقة القبض",
     "thisReceipt": "هذا السند"
+  },
+  "owner": {
+    "owed": "عليك من السلف",
+    "noOwed": "ما عليك سلف",
+    "advanceLeft": "باقي {amount}",
+    "advanceDue": "يرجعها في {day}",
+    "record": "تسجيل حركة",
+    "recordTitle": "حركة على جاري المالك",
+    "save": "تسجيل",
+    "kind": "النوع",
+    "amount": "المبلغ",
+    "account": "من / إلى",
+    "account_bank": "البنك",
+    "account_cash": "الصندوق",
+    "day": "اليوم",
+    "due": "يرجعها في",
+    "reference": "المرجع",
+    "note": "ملاحظة",
+    "optional": "اختياري",
+    "kind_drawing": "سحب من الأرباح",
+    "kind_advance": "سلفة عليك",
+    "kind_repay": "إرجاع سلفة",
+    "kind_deposit": "إيداع",
+    "total_drawing": "مسحوبات {year}",
+    "total_advance": "سلف {year}",
+    "total_repay": "مرجّع {year}",
+    "total_deposit": "إيداعات {year}",
+    "filter": "عرض",
+    "filter_all": "الكل",
+    "filter_drawing": "مسحوبات",
+    "filter_advance": "سلف",
+    "filter_deposit": "إيداعات",
+    "year": "السنة",
+    "yearAll": "كل السنوات",
+    "empty": "ما فيه حركات بعد",
+    "more": "المزيد",
+    "after_bank": "البنك بعدها: {amount}",
+    "after_cash": "الصندوق بعدها: {amount}",
+    "negative_bank": "البنك يصير {amount} بعد هذي الحركة",
+    "negative_cash": "الصندوق يصير {amount} بعد هذي الحركة",
+    "covered_bank": "رصيد البنك المكتوب (يوم {day}) يشملها، فما يتغير",
+    "covered_cash": "رصيد الصندوق المكتوب (يوم {day}) يشملها، فما يتغير",
+    "noBalance_bank": "رصيد البنك ما انكتب بعد، فما نقدر نقول كم يصير",
+    "noBalance_cash": "رصيد الصندوق ما انكتب بعد: تنحسب مع حركات الصندوق قبل إدخال رصيده",
+    "moreThanOwed": "الباقي عليك {amount} من السلف، والزايد سجّله إيداع",
+    "nothingOwed": "ما عليك سلف ترجعها، سجّلها إيداع",
+    "cancel": "إلغاء السند",
+    "cancelTitle": "إلغاء {number}",
+    "cancelReason": "السبب",
+    "cancelSay": "السند يبقى «ملغى» بسببه وما يحرّك البنك ولا الصندوق. الخطأ يُلغى ويُسجّل من جديد.",
+    "cancelledWhy": "ملغى · {reason}",
+    "repayFirst": "ألغِ إرجاع السلفة {number} أولاً"
   }
 }

@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+import { financeTabs } from "@/components/finance/finance-tabs";
+import { searchPages } from "@/components/shell/nav";
+import { moveHref } from "@/lib/finance/cash";
+import { effectivePermissions } from "@/lib/auth/permissions";
 import { ownerAdvances, ownerYear, ownerAfter, ownerSigned, filterOwner, repayError, type OwnerMove } from "@/lib/finance/owner-account";
 
 // Abdulaziz's sheet 5د, the fixed example: typed balances at the end of 01/12/2026 — bank 85,000, box 3,200
@@ -51,5 +56,21 @@ describe("owner account (5د-1)", () => {
     expect(filterOwner(MOVES, "advance", "2026").map((m) => m.number)).toEqual(["OD-2026-004", "OD-2026-003", "OD-2026-002"]);
     expect(filterOwner(MOVES, "all", "2026")[0].number).toBe("OD-2026-005");
     expect(filterOwner(MOVES, "drawing", "2025")).toEqual([]);
+  });
+});
+
+
+describe("who reaches «جاري المالك» (criterion 12)", () => {
+  const all = effectivePermissions("owner");
+  it("the tab and the quick search: the owner only, even with every permission", () => {
+    expect(financeTabs(all, true).map((x) => x.href)).toContain("/reports?tab=owner");
+    expect(financeTabs(all, false).map((x) => x.href)).not.toContain("/reports?tab=owner");
+    expect(searchPages(all, true).map((p) => p.href)).toContain("/reports?tab=owner");
+    expect(searchPages(all, false).map((p) => p.href)).not.toContain("/reports?tab=owner");
+  });
+  it("the bank card's line opens the tab for the owner; finance sees the line without a number nor a link", () => {
+    const can = { purchases: true, finance: true, hr: true, projects: true };
+    expect(moveHref({ day: "2026-12-03", account: "bank", amount: -20000, kind: "owner", number: "OD-2026-001" }, { ...can, owner: true })).toBe("/reports?tab=owner");
+    expect(moveHref({ day: "2026-12-03", account: "bank", amount: -20000, kind: "owner", number: null }, can)).toBeNull();
   });
 });

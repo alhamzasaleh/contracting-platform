@@ -262,3 +262,66 @@ export async function reopenInputVat(input: unknown): Promise<ActionResult> {
   }
   return done();
 }
+
+/*
+ * «جاري المالك» (piece 5د-1): the owner's own money in and out — drawings, an advance to himself, its
+ * repayment, a deposit. The owner only (the database checks private.is_owner again); never edited: a
+ * mistake is cancelled with a reason and recorded again.
+ */
+const ownerMoveInput = z.object({
+  key: z.uuid(),
+  kind: z.enum(["drawing", "advance", "repay", "deposit"]),
+  account: z.enum(["bank", "cash"]),
+  amount: z.number().positive().max(100_000_000).refine((v) => Math.round(v * 100) / 100 === v, "number"),
+  day,
+  reference: z.string().trim().max(80).nullable().optional(),
+  note: z.string().trim().max(300).nullable().optional(),
+  due: day.nullable().optional(),
+}).strict();
+
+/** the database's refusals, by what it said */
+function ownerMoveError(message: string): string | null {
+  if (message.includes("more than owed")) return "ownerMoreThanOwed";
+  if (message.includes("cancel the repayment first")) return "ownerCancelRepayFirst";
+  if (message.includes("future date")) return "futureDate";
+  if (message.includes("invalid due date")) return "ownerDueBefore";
+  if (message.includes("key changed")) return "ownerKeyChanged";
+  if (message.includes("already cancelled")) return "ownerAlreadyCancelled";
+  if (message.includes("reason required")) return "reasonShort";
+  return null;
+}
+
+export async function recordOwnerMovement(input: unknown): Promise<ActionResult<{ number: string }>> {
+  const session = await getSession();
+  if (session.role !== "owner") return { ok: false, error: "noAccess" };
+  const parsed = ownerMoveInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  if (v.due && (v.kind !== "advance" || v.due < v.day)) return { ok: false, error: "ownerDueBefore", fieldErrors: { due: "ownerDueBefore" } };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("record_owner_movement", {
+    p_org: session.organization.id, p_kind: v.kind, p_account: v.account, p_amount: v.amount, p_day: v.day,
+    p_reference: v.reference || null, p_note: v.note || null, p_due: v.kind === "advance" ? v.due ?? null : null, p_key: v.key,
+  });
+  if (error) {
+    const known = ownerMoveError(error.message ?? "");
+    if (known) return { ok: false, error: known, fieldErrors: known === "ownerMoreThanOwed" ? { amount: known } : known === "futureDate" ? { day: known } : known === "ownerDueBefore" ? { due: known } : undefined };
+    return fail(error, "record owner movement");
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, data: { number: data as string } };
+}
+
+export async function cancelOwnerMovement(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (session.role !== "owner") return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, reason: z.string().trim().min(3).max(300) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_owner_movement", { p_id: parsed.data.id, p_reason: parsed.data.reason });
+  if (error) {
+    const known = ownerMoveError(error.message ?? "");
+    return known ? { ok: false, error: known } : fail(error, "cancel owner movement");
+  }
+  return done();
+}

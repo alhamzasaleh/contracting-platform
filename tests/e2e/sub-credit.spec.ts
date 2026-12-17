@@ -50,7 +50,10 @@ test("staff: the expected note on his card, the record dialog checks the VAT, th
 
 test("a voucher his live note lowers: neither its invoice nor the voucher can change (Munira, 5ج-2 round 2)", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-014?noted=1");
-  await page.getByTestId("voucher-more").first().click();
+  // his voucher sits among the older movements (latest 3 shown)
+  const more = page.getByTestId("sub-moves-more");
+  if (await more.count()) await more.locator("summary").first().click();
+  await page.locator('[data-testid="voucher-more"]:visible').first().click();
   const menu = page.getByRole("menu");
   await expect(menu.getByTestId("edit-invoice")).toHaveAttribute("data-disabled", "");
   await expect(menu.getByTestId("cancel-voucher")).toHaveAttribute("data-disabled", "");

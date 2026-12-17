@@ -8,7 +8,7 @@ export default async function PreviewInvoices() {
   const t = await getTranslations("invoice");
   return (
     <div>
-      <FinanceTabs permissions={SAMPLE_SHELL.permissions} basePath="/dev/preview" title={t("listTitle")} />
+      <FinanceTabs permissions={SAMPLE_SHELL.permissions} owner basePath="/dev/preview" title={t("listTitle")} />
       <InvoicesView data={SAMPLE_INVOICES} base="/dev/preview" today="2026-11-23" />
     </div>
   );
