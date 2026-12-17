@@ -43,6 +43,10 @@ begin
   if r.id is null or r.organization_id <> new.organization_id or r.contract_id <> new.contract_id then
     raise exception 'request not of this contract' using errcode = '22023';
   end if;
+  -- an open request only (the card offers no more; Munira)
+  if r.status not in ('open', 'in_progress') then
+    raise exception 'request closed' using errcode = '22023';
+  end if;
   -- only work the warranty doesn't cover is paid by the client
   if r.covered then
     raise exception 'request covered' using errcode = '22023';
@@ -466,7 +470,7 @@ as $$
          x.net, x.vat, x.total, x.cost, o.status, o.answered_at, o.decline_reason, o.withdraw_reason, o.agreement_id, o.created_at
   from public.subcontractor_orders o
   join public.subcontractors s on s.id = o.subcontractor_id
-  cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount, (coalesce(o.answered_at, now()) at time zone 'Asia/Riyadh')::date) x
+  cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount, (coalesce(o.answered_at, o.withdrawn_at, now()) at time zone 'Asia/Riyadh')::date) x
   where o.organization_id = p_org
     and private.has_permission(p_org, 'purchases.view') and private.has_permission(p_org, 'costs.view')
     and private.can_access_contract(p_org, o.contract_id)
@@ -502,7 +506,7 @@ begin
       from public.subcontractor_orders o
       join public.contracts c on c.id = o.contract_id
       join public.clients cl on cl.id = c.client_id
-      cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount, (coalesce(o.answered_at, now()) at time zone 'Asia/Riyadh')::date) x
+      cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount, (coalesce(o.answered_at, o.withdrawn_at, now()) at time zone 'Asia/Riyadh')::date) x
       -- a withdrawn one stays, said so: his WhatsApp may already have told him of it (Sara)
       where o.subcontractor_id = l.subcontractor_id
     ) y

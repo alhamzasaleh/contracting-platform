@@ -273,3 +273,11 @@ describe("Sara's review of 4ز, round 1", () => {
     await expect(answer(p, id, true)).rejects.toThrow();
   });
 });
+
+describe("Munira's review of 4ز, round 2", () => {
+  it("a closed request can't be priced as additional works", async () => {
+    const p = await project();
+    await asAdmin((q) => q("update public.maintenance_requests set status = 'closed', closed_at = now() where id = $1", [p.request.id]));
+    await expect(addendum(p)).rejects.toThrow(/request closed/);
+  });
+});

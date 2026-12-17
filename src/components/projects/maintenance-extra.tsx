@@ -163,7 +163,7 @@ function PriceDialog({ r, rights, onClose, save }: { r: MaintenanceItem; rights:
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="xw-amount" />
         </Field>
         {rights.seeCost && (
-          <Field id={`xw-cost-${r.id}`} label={t("xwCost")}>
+          <Field id={`xw-cost-${r.id}`} label={t(rights.companyRegistered === false ? "xwCostAll" : "xwCost")}>
             <NumberInput value={cost} onChange={(e) => setCost(e.target.value)} data-testid="xw-cost" />
           </Field>
         )}

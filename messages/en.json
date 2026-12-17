@@ -4508,6 +4508,7 @@
     "xwDesc": "Description for the client",
     "xwAmount": "Amount before VAT",
     "xwCost": "Expected subcontractor cost before his VAT",
+    "xwCostAll": "Expected subcontractor cost to us (with his VAT if registered)",
     "xwSave": "Save the additional works",
     "xwMargin": "Margin {margin}%",
     "xwMarginLow": "Margin {margin}% is under the minimum {min}%",

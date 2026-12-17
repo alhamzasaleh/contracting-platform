@@ -256,7 +256,7 @@ export async function offerSubOrder(input: unknown): Promise<ActionResult> {
 /** Take an offer back before he answered (a reason). */
 export async function withdrawSubOrder(input: unknown): Promise<ActionResult> {
   const session = await getSession();
-  if (!can(session, "quotes.manage") || !can(session, "costs.view")) return { ok: false, error: "noAccess" };
+  if (!can(session, "quotes.manage") || !can(session, "costs.view") || !can(session, "purchases.view")) return { ok: false, error: "noAccess" };
   const parsed = z.object({ id: z.uuid(), reason: z.string().trim().min(3).max(500) }).strict().safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const supabase = await createClient();
