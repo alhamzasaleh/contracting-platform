@@ -252,6 +252,21 @@ export function QoyodSettingsView({ data, preview, sampleOptions, base = "" }: {
         </Card>
       )}
 
+      {/* held until their form is confirmed with the accountant (piece 5ج-3): said, never a send button */}
+      {connected && data.held && data.held.refunds + data.held.credits > 0 && (
+        <Card data-testid="qoyod-held">
+          <CardHeader>
+            <CardTitle>{t("heldTitle", { n: data.held.refunds + data.held.credits })}</CardTitle>
+            <CardDescription>
+              {[data.held.credits > 0 ? t("heldCredits", { n: data.held.credits }) : null, data.held.refunds > 0 ? t("heldRefunds", { n: data.held.refunds }) : null].filter(Boolean).join(t("heldSep"))}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-[13px] text-muted-foreground">{t("heldHint")}</p>
+          </CardContent>
+        </Card>
+      )}
+
       {connected && ((data.draftInvoices?.length ?? 0) > 0 || (data.draftCount ?? 0) > 0) && (
         <Card className="border-warning/50">
           <CardHeader>

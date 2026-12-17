@@ -22,6 +22,13 @@ export function waitsForApproved(kind: string, invoiceStatus: string | null | un
   return NEEDS_APPROVED.has(kind) && invoiceStatus !== "Approved";
 }
 
+/**
+ * Held until their Qoyod form is confirmed on a real account with the accountant (piece 5ج-3): a
+ * subcontractor's receipt (money he gave back) and his credit note. `qoyod_claim_jobs` never claims them
+ * (the same list, kept in sync by tests/unit/qoyod-held.test.ts); releasing them is a code change, never a setting.
+ */
+export const HELD_KINDS = ["sub_refund", "sub_credit_note"] as const;
+
 /** A document's status from Qoyod's GET /invoices/:id or /simple_bills/:id answer. */
 export function documentStatus(r: unknown, key: "invoice" | "simple_bill" | "credit_note"): string | null {
   const doc = (r as Record<string, { status?: unknown } | undefined> | null)?.[key];

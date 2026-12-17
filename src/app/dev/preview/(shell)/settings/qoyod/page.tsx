@@ -12,6 +12,8 @@ const DATA: QoyodPageData = {
   },
   counts: { queued: 2, done: 5, failed: 1 },
   draftInvoices: ["INV-2026-004"],
+  // piece 5ج-3: a subcontractor's credit note and receipt held until their Qoyod form is confirmed
+  held: { refunds: 1, credits: 1 },
   canViewInvoices: true,
   canManage: true,
   canRetry: true,

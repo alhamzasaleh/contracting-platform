@@ -1018,9 +1018,9 @@ export type AddendumCostRow = {
   addendum_id: string; organization_id: string; contract_id: string; material_cost: number; other_cost: number;
   created_at: string; created_by: string | null; updated_at: string;
 };
-export type QoyodJobKind = "customer" | "vendor" | "invoice" | "invoice_payment" | "bill" | "bill_payment" | "payroll" | "transfer" | "credit_note" | "credit_allocation";
+export type QoyodJobKind = "customer" | "vendor" | "invoice" | "invoice_payment" | "bill" | "bill_payment" | "payroll" | "transfer" | "credit_note" | "credit_allocation" | "sub_refund" | "sub_credit_note";
 export type QoyodJobRow = {
-  id: string; organization_id: string; kind: QoyodJobKind; entity_type: "client" | "supplier" | "subcontractor" | "contract_payment" | "addendum" | "purchase" | "payroll_run" | "subcontractor_payment" | "petty_cash" | "petty_cash_opening" | "marketer" | "commission_payment" | "credit_note"; entity_id: string; ref: string;
+  id: string; organization_id: string; kind: QoyodJobKind; entity_type: "client" | "supplier" | "subcontractor" | "contract_payment" | "addendum" | "purchase" | "payroll_run" | "subcontractor_payment" | "petty_cash" | "petty_cash_opening" | "marketer" | "commission_payment" | "credit_note" | "subcontractor_receipt" | "subcontractor_credit_note"; entity_id: string; ref: string;
   amount: number | null; status: "queued" | "running" | "done" | "failed"; attempts: number; next_attempt_at: string; last_error: string | null; qoyod_id: number | null; done_at: string | null; created_at: string; updated_at: string;
   /** petty-cash jobs only: the account fixed when queued */
   route: "bank" | "cash" | null;

@@ -20,6 +20,8 @@ export type QoyodPageData = {
   draftInvoices?: string[];
   /** how many such invoices wait (shown without numbers to settings.manage users without finance.view) */
   draftCount?: number;
+  /** held jobs (piece 5ج-3): a subcontractor's receipt / credit note queued until their Qoyod form is confirmed */
+  held?: { refunds: number; credits: number };
   /** may open invoice pages (finance.view) — otherwise invoice numbers are plain text */
   canViewInvoices?: boolean;
   canManage: boolean;
@@ -87,6 +89,12 @@ export async function loadQoyod(session: SessionContext): Promise<QoyodPageData>
       supabase.from("qoyod_sync_jobs").select("id", { count: "exact", head: true }).eq("organization_id", org).in("kind", ["invoice", "invoice_payment", "bill", "bill_payment", "payroll", "transfer", "credit_note", "credit_allocation"]).in("status", st === "queued" ? ["queued", "running"] : [st]),
     ),
   ]);
+  // held (never claimed, piece 5ج-3): counted apart, never in the queue's counts
+  const [heldRefunds, heldCredits] = await Promise.all(
+    (["sub_refund", "sub_credit_note"] as const).map((k) =>
+      supabase.from("qoyod_sync_jobs").select("id", { count: "exact", head: true }).eq("organization_id", org).eq("kind", k).eq("status", "queued").then(({ count }) => count ?? 0),
+    ),
+  );
   const jobRows = jobs ?? [];
   const draftInvoices = [...new Set([...wp, ...wa].map((i) => i.number))].sort();
   const cnum = new Map(cons.map((c) => [c.id, c.number]));
@@ -106,6 +114,7 @@ export async function loadQoyod(session: SessionContext): Promise<QoyodPageData>
     counts: { queued: counts[0].count ?? 0, done: counts[1].count ?? 0, failed: counts[2].count ?? 0 },
     draftInvoices,
     draftCount: waitPay.length + waitAd.length + waitCn.length,
+    held: { refunds: heldRefunds, credits: heldCredits },
     canManage: can(session, "settings.manage"),
     canViewInvoices: can(session, "finance.view"),
     canRetry: can(session, "settings.manage") || can(session, "finance.manage"),

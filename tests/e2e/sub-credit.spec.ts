@@ -71,3 +71,12 @@ test("purchase VAT: his notes said under the quarter; closing warns of notes exp
   await expect(warn).toContainText("مؤسسة الجبس الحديث");
   await expect(warn).toContainText("45.00");
 });
+
+test("Qoyod settings: his receipt and credit note held, said without a send button (piece 5ج-3)", async ({ page }) => {
+  await page.goto("/dev/preview/settings/qoyod");
+  const held = page.getByTestId("qoyod-held");
+  await expect(held).toContainText("بانتظار تأكيد ربطها");
+  await expect(held).toContainText("إشعار دائن من مقاول");
+  await expect(held).toContainText("سند قبض من مقاول");
+  await expect(held.getByRole("button")).toHaveCount(0);
+});

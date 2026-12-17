@@ -4278,7 +4278,12 @@
     "kind_credit_note": "Credit note",
     "kind_credit_allocation": "Credit note allocation",
     "waiting_credit_note_draft": "The credit note is a draft in Qoyod — approve it there and it is then applied to the invoice automatically.",
-    "waiting_credit_note": "Waiting for the credit note to reach Qoyod first."
+    "waiting_credit_note": "Waiting for the credit note to reach Qoyod first.",
+    "heldTitle": "Waiting for their Qoyod form to be confirmed: {n, plural, one {# document} other {# documents}}",
+    "heldCredits": "{n, plural, one {# subcontractor credit note} other {# subcontractor credit notes}}",
+    "heldRefunds": "{n, plural, one {# subcontractor receipt} other {# subcontractor receipts}}",
+    "heldSep": ", ",
+    "heldHint": "Kept in the queue and not sent to Qoyod until their entry is confirmed with the accountant. None is entered by hand."
   },
   "receipt": {
     "project": "Project",
