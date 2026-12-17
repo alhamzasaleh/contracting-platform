@@ -31,7 +31,8 @@ test("the project's name on the quote, contract, client page and money documents
   await expect(page.getByTestId("doc-project")).toHaveText("فيلا النرجس");
   // the handover certificate, the additional-works document and the measurement sheet name it too
   await page.goto("/dev/preview/print/handover/C-2026-003");
-  await expect(page.getByTestId("doc-project")).toHaveText("المشروع: مجلس السهلي");
+  // the name is direction-isolated (an Arabic name on the English record — Sara, Dec 2026)
+  await expect(page.getByTestId("doc-project")).toHaveText("المشروع: \u2068مجلس السهلي\u2069");
   await page.goto("/dev/preview/print/addenda/AD-2026-001");
   await expect(page.getByTestId("doc-project")).toHaveText("فيلا النرجس");
   await page.goto("/dev/preview/print/measurements/MS-2026-001");
