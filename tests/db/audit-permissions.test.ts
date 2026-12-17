@@ -62,6 +62,8 @@ describe("audit rows follow their table's own permission", () => {
     for (const r of rows) {
       expect(r.rule, r.t).not.toBeNull();
       const named = new Set([...r.quals.matchAll(/'([a-z]+\.[a-z]+)'::text/g)].map((m) => m[1]));
+      // a table read by the owner alone names his role, not a permission (piece 5د-1): the rule's «owner» way
+      if (/private\.is_owner\(/.test(r.quals)) named.add("owner");
       const ruled = new Set((r.rule ?? []).flatMap((alt) => alt.split("+")).filter(Boolean));
       expect([...ruled].sort(), r.t).toEqual([...named].sort());
     }

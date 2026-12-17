@@ -358,7 +358,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     },
     cashMoves,
   );
-  const canSee = { purchases: can(session, "purchases.view"), finance: can(session, "finance.view"), hr: seeHr, projects: can(session, "projects.view") };
+  const canSee = { purchases: can(session, "purchases.view"), finance: can(session, "finance.view"), hr: seeHr, projects: can(session, "projects.view"), owner: session.role === "owner" };
   const view = (x: CashSide): CashView => ({ ...x, moves: x.moves.slice(0, 60).map((m) => ({ ...m, href: moveHref(m, canSee) })), more: Math.max(0, x.moves.length - 60) });
   const opening = position.total;
 

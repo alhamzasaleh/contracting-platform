@@ -7,7 +7,7 @@
  */
 
 export type CashAccount = "bank" | "cash";
-export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense" | "vat_refund" | "sub_refund";
+export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense" | "vat_refund" | "sub_refund" | "owner";
 /** one recorded movement: + in, − out; `number` is null when the viewer can't see its project */
 export type CashMove = { day: string; account: CashAccount; amount: number; kind: CashMoveKind; number: string | null };
 export type CashSide = { opening: number; on: string; inflow: number; outflow: number; now: number; moves: CashMove[] };
@@ -33,7 +33,7 @@ export function cashPosition(typed: { bank: { amount: number; on: string }; box:
 }
 
 /** Where a movement opens, for this viewer (the page's own permission), else nothing. */
-export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolean; hr: boolean; projects: boolean }): string | null {
+export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolean; hr: boolean; projects: boolean; owner?: boolean }): string | null {
   const n = m.number ? encodeURIComponent(m.number) : null;
   switch (m.kind) {
     case "receipt":
@@ -55,6 +55,9 @@ export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolea
       return can.hr ? "/team/payroll" : null;
     case "other":
       return null;
+    case "owner":
+      // the owner's own money (piece 5د-1): its number reaches the owner only, who opens «جاري المالك»
+      return n && can.owner ? "/reports?tab=owner" : null;
     case "vat_refund":
       return can.finance && can.purchases ? "/reports?tab=vat" : null;
     case "petty_topup":
