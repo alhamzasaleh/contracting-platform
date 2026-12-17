@@ -381,7 +381,7 @@ async function loadProjectSubs(supabase: Awaited<ReturnType<typeof createClient>
   const [{ data: subs }, { data: work }, { data: pays }, vatRate, received] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, vat_number, vat_since").in("id", [...new Set((ags ?? []).map((g) => g.subcontractor_id))]),
     supabase.from("subcontractor_work").select("agreement_id, amount, quantity_m2, percent").in("agreement_id", ids),
-    supabase.from("subcontractor_payments").select("agreement_id, amount").in("agreement_id", ids),
+    supabase.from("subcontractor_payments").select("agreement_id, amount").neq("method", "offset").in("agreement_id", ids),
     loadVatRate(supabase, ags![0].organization_id),
     // money he gave back (piece 5ج-1): net of it, as on his card
     // a failed read throws: never a balance without it

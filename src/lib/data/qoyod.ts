@@ -49,7 +49,7 @@ export async function loadQoyod(session: SessionContext): Promise<QoyodPageData>
   const entitiesP = jobsP.then(({ data: jobs }) => {
     const ids = (t: string) => [...new Set((jobs ?? []).filter((j) => j.entity_type === t).map((j) => j.entity_id))];
     const paysP = ids("contract_payment").length ? rows(supabase.from("contract_payments").select("id, seq, label, contract_id").in("id", ids("contract_payment"))) : Promise.resolve([]);
-    const subPaysP = ids("subcontractor_payment").length ? rows(supabase.from("subcontractor_payments").select("id, number, paid_on, agreement_id").in("id", ids("subcontractor_payment"))) : Promise.resolve([]);
+    const subPaysP = ids("subcontractor_payment").length ? rows(supabase.from("subcontractor_payments").select("id, number, paid_on, agreement_id").neq("method", "offset").in("id", ids("subcontractor_payment"))) : Promise.resolve([]);
     return Promise.all([
       paysP,
       ids("addendum").length ? rows(supabase.from("addenda").select("id, number").in("id", ids("addendum"))) : [],

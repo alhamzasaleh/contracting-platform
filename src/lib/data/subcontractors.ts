@@ -73,6 +73,9 @@ export type SubAgreementView = {
     /** his answer from his page (piece 5أ) and when the voucher was issued («بانتظار تأكيده» only for new ones) */ ack?: ReceiptAck | null; created_at?: string }[];
   /** vouchers the owner cancelled: kept with their number and reason, counted nowhere */
   voids?: SubVoid[];
+  /** a repair deduction settling his work on this agreement (4هـ-3 rule 6): no money, no voucher number; it carries
+   *  his VAT on the work it settles and takes his tax invoice like a voucher */
+  offsets?: (SubAgreementView["payments"][number] & { backcharge_id: string })[];
   /** repair costs taken off his balance (piece 4هـ-2): approved ones count like a payment, the rest are said */
   backcharges?: SubBackcharge[];
   /** money he gave back (piece 5ج-1): live ones are taken off what he was paid; cancelled ones are said */
@@ -158,7 +161,8 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, address, city, cr_number, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
-    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now, invoice_date, created_at").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
+    // vouchers and the offsets of repair deductions (4هـ-3): split below — an offset is never a payment to him
+    supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, backcharge_id, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now, invoice_date, created_at").in("method", ["transfer", "cash", "cheque", "offset"]).eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
     projects(supabase, orgId, can(session, "quotes.view")),
     // the addenda an agreement must be reviewed for (chained onto the agreements)
     agreementsP.then(({ data }) => {
@@ -267,7 +271,8 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       work: (work ?? []).filter((w) => w.agreement_id === g.id).map(({ created_at, ...w }) => ({ ...w, recorded: riyadhDay(created_at), amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
-      payments: (payments ?? []).filter((p) => p.agreement_id === g.id).map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
+      payments: (payments ?? []).filter((p) => p.agreement_id === g.id && p.method !== "offset").map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
+      offsets: (payments ?? []).filter((p) => p.agreement_id === g.id && p.method === "offset").map(({ proof_type, ...p }) => ({ ...p, number: p.number ?? "", backcharge_id: p.backcharge_id ?? "", amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null, received_at: acks.get(v.id)?.received_at ?? null })),
       dues: dues.filter((d) => d.agreement_id === g.id).map(({ agreement_id: _a, ...d }) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
       warranty: warranties.get(g.id) ?? null,
@@ -363,7 +368,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const cids = [...new Set((ags ?? []).map((g) => g.contract_id))];
   const [{ data: work }, { data: pays }, { data: cons }, dues, voided, taken, forwards, acks, back, credits] = await Promise.all([
     ids.length ? supabase.from("subcontractor_work").select("agreement_id, work_date, quantity_m2, percent, amount, vat, note").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
-    ids.length ? supabase.from("subcontractor_payments").select("id, agreement_id, number, paid_on, amount, method, vat, invoice_number, created_at").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
+    ids.length ? supabase.from("subcontractor_payments").select("id, agreement_id, number, paid_on, amount, method, vat, invoice_number, created_at").neq("method", "offset").in("agreement_id", ids) : Promise.resolve({ data: [] as never[] }),
     cids.length ? supabase.from("contracts").select("id, number, client_id, title").in("id", cids) : Promise.resolve({ data: [] as { id: string; number: string; client_id: string; title: string | null }[] }),
     // his schedule on stages agreements (costs.view too — without it a line says its share only)
     ids.length ? rows(supabase.from("subcontractor_dues").select("agreement_id, seq, amount, event, stage, due_at").in("agreement_id", ids)) : Promise.resolve([]),
@@ -462,7 +467,7 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
   const supabase = await createClient();
   const cols = "id, number, paid_on, amount, method, reference, note, agreement_id, earned_then, paid_before, vat, taxable, invoice_number, invoice_date";
   const [{ data: live }, { data: gone }] = await Promise.all([
-    supabase.from("subcontractor_payments").select(`${cols}, earned_vat, taken_then`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
+    supabase.from("subcontractor_payments").select(`${cols}, earned_vat, taken_then`).neq("method", "offset").eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
     supabase.from("subcontractor_payments_void").select(`${cols}, cancelled_at, reason`).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
   ]);
   const p = live ?? gone;

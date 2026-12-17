@@ -602,6 +602,7 @@ async function samePayment(
   const { data } = await supabase
     .from("subcontractor_payments")
     .select("agreement_id, paid_on, amount, method")
+    .neq("method", "offset")
     .eq("organization_id", orgId)
     .eq("client_key", key)
     .maybeSingle();
@@ -687,7 +688,7 @@ export async function addSubPaymentProof(fd: FormData): Promise<ActionResult> {
   // "fileUsed": the file is a recorded payment's proof, of another amount — said, and the file kept
   const recorded = async (): Promise<"same" | "changed" | "fileUsed" | null> => {
     const mine = { ...payment, method: "transfer" };
-    const { data: byFile } = await supabase.from("subcontractor_payments").select("agreement_id, paid_on, amount, method").eq("organization_id", orgId).eq("proof_path", path).maybeSingle();
+    const { data: byFile } = await supabase.from("subcontractor_payments").select("agreement_id, paid_on, amount, method").neq("method", "offset").eq("organization_id", orgId).eq("proof_path", path).maybeSingle();
     // the file went with a payment: done only when it is this very payment (an amount changed meanwhile is said)
     if (byFile) return samePaymentRow(byFile, mine) ? "same" : "fileUsed";
     return samePayment(supabase, orgId, key, mine);

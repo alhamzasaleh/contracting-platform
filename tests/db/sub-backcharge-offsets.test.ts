@@ -1,0 +1,166 @@
+import { createHash, randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, asAdmin, asServer, closePool, createUser, resetDatabase } from "./db";
+
+/*
+ * Piece 4هـ-3 stage B (Abdulaziz's sheet, rule 6): a repair deduction settles his oldest unpaid work by offset —
+ * «تسوية بالمقاصة» rows on the agreements it touches, carrying his VAT on the work they settle, taking his tax
+ * invoice like a voucher, never cash, never a voucher number, never Qoyod. «شركة الأمان»: project A paid in full,
+ * project B owes him 2,553.00 (his VAT 333.00); a repair on A costing 600.00 → 690.00 off him.
+ */
+let owner: string, finance: string, org: string;
+const hash = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
+const token = () => randomBytes(12).toString("base64url");
+const svc = <T extends Record<string, unknown>,>(sql: string, params: unknown[] = []) => as("service_role", async (q) => (await q<T>(sql, params)).rows);
+const TODAY = "((now() at time zone 'Asia/Riyadh')::date)";
+
+beforeAll(async () => {
+  await resetDatabase();
+  owner = await createUser("966500007701");
+  finance = await createUser("966500007702");
+  org = await as({ userId: owner }, async (q) => (await q<{ id: string }>("select public.create_organization('مؤسسة لاست كوت') as id")).rows[0].id);
+  await as({ userId: owner }, (q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'finance')", [org, finance]));
+  await asAdmin((q) => q("update public.organizations set vat_number = '311111111111113', address = 'حي الملقا', city = 'الرياض' where id = $1", [org]));
+});
+afterAll(closePool);
+
+let k = 0;
+async function newSub() {
+  k++;
+  return (await as({ userId: owner }, (q) => q<{ id: string; number: string }>(
+    "insert into public.subcontractors (organization_id, name, phone, vat_number, vat_since, address, city) values ($1,$2,$3,'310123456700003','2026-01-01','طريق الملك فهد، حي العليا','الرياض') returning id, number",
+    [org, `شركة الأمان ${k}`, `96655430${String(k).padStart(3, "0")}`]))).rows[0];
+}
+
+/** an accepted project with his agreement (per m², price with VAT) and work of `m2` × `rate` ten days ago */
+async function project(sub: { id: string }, rate: number, m2: number) {
+  const c = await as({ userId: owner }, async (q) => {
+    const client = (await q<{ id: string }>("insert into public.clients (organization_id, name, phone, id_number) values ($1,'خالد العتيبي','966511119999','1099999997') returning id", [org])).rows[0].id;
+    const quote = (await q<{ id: string }>("insert into public.quotes (organization_id, client_id, service) values ($1,$2,'interior') returning id", [org, client])).rows[0].id;
+    await asServer(q, "insert into public.quote_versions (organization_id, quote_id, version, selection, quantities, client_view, subtotal, total) values ($1,$2,1,'{}','{}','{}',9000,9000)", [org, quote]);
+    await q("select public.issue_quote($1, null)", [quote]);
+    const contract = (await q<{ id: string }>(`insert into public.contracts (organization_id, quote_id, quote_version, client_id, service, start_date, duration_days, total, status, warranty_months) values ($1,$2,1,$3,'interior',${TODAY} - 60,10,9000,'sent',6) returning id`, [org, quote, client])).rows[0].id;
+    await q("insert into public.contract_payments (organization_id, contract_id, seq, label, percent, amount, due_event) values ($1,$2,1,'كامل',100,9000,'custom')", [org, contract]);
+    return contract;
+  });
+  await asAdmin((q) => q("update public.contracts set status = 'accepted', accepted_at = now() - interval '60 days' where id = $1", [c]));
+  const agreement = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'دهان','per_m2',$4,1000,'weekly',false,true) returning id", [org, sub.id, c, rate]))).rows[0].id;
+  if (m2 > 0) await addWork(agreement, m2, 10);
+  return { contract: c, agreement };
+}
+const addWork = (agreement: string, m2: number, daysAgo: number) =>
+  as({ userId: owner }, (q) => q(`insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,${TODAY} - $3::int,$4,0)`, [org, agreement, daysAgo, m2]));
+const pay = (agreement: string, amount: number) =>
+  as({ userId: finance }, async (q) => (await q<{ id: string }>(`insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,${TODAY},$3,'transfer') returning id`, [org, agreement, amount])).rows[0].id);
+
+/** a warranty repair on `contract` he declined, fixed by someone else for `cost`; the owner records the deduction (approved at once) */
+async function deduct(sub: { id: string; number: string }, contract: string, cost = 600) {
+  const link = token();
+  await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [sub.id, hash(link)]));
+  await asAdmin((q) => q("update public.project_stages set status = 'confirmed', progress = 100, confirmed_at = now() - interval '30 days' where contract_id = $1", [contract]));
+  const request = (await asAdmin((q) => q<{ id: string }>("insert into public.maintenance_requests (organization_id, contract_id, body, source, covered) values ($1,$2,'تشققات في سقف المجلس','client',true) returning id", [org, contract]))).rows[0].id;
+  const fwd = (await as({ userId: owner }, (q) => q<{ id: string }>("select public.forward_maintenance($1,$2,$3,$4) as id", [request, sub.id, "تشققات في سقف المجلس", []]))).rows[0].id;
+  await svc("select public.subcontractor_portal_answer_maintenance($1,$2,$3,'decline',null,'مشغول',$4)", [sub.number, link, fwd, []]);
+  await asAdmin((q) => q("update public.maintenance_requests set status = 'resolved', cost = $2 where id = $1", [request, cost]));
+  return (await as({ userId: owner }, (q) => q<{ id: string }>("select public.record_sub_backcharge($1,$2,$3,'فني بالأجرة') as id", [request, sub.id, cost]))).rows[0].id;
+}
+
+type Pay = { id: string; agreement_id: string; method: string; amount: string; vat: string; number: string | null; backcharge_id: string | null; invoice_number: string | null };
+const payments = async (sub: { id: string }) =>
+  (await asAdmin((q) => q<Pay>(`select p.id, p.agreement_id, p.method, p.amount::text, p.vat::text, p.number, p.backcharge_id, p.invoice_number
+    from public.subcontractor_payments p join public.subcontractor_agreements a on a.id = p.agreement_id where a.subcontractor_id = $1 order by p.created_at`, [sub.id]))).rows;
+const offsets = async (sub: { id: string }) => (await payments(sub)).filter((p) => p.method === "offset");
+/** his balance: > 0 we owe him, < 0 «لنا عنده» */
+const due = async (sub: { id: string }) => (await asAdmin((q) => q<{ b: string }>("select round(private.sub_balance($1), 2)::text as b", [sub.id]))).rows[0].b;
+
+describe("the deduction settles his oldest unpaid work by offset (sheet criteria 2, 3, 4, 7)", () => {
+  it("690.00 on project B carrying 90.00 of his VAT; the voucher 1,863.00 carries 243.00; no cash, no number, no Qoyod", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150); // 3,000.00 on A, paid in full
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111); // 2,553.00 on B (his VAT 333.00), unpaid
+    expect(await due(sub)).toBe("2553.00");
+    const bc = await deduct(sub, a.contract);
+    // criterion 2: his balance
+    expect(await due(sub)).toBe("1863.00");
+    // criterion 3: one offset on B, 690.00, his VAT 90.00, no voucher number
+    const off = await offsets(sub);
+    expect(off).toHaveLength(1);
+    expect(off[0]).toMatchObject({ agreement_id: b.agreement, amount: "690.00", vat: "90.00", number: null, backcharge_id: bc });
+    // criterion 4: the voucher of what is left carries the rest of his VAT
+    const v = await pay(b.agreement, 1863);
+    const voucher = (await payments(sub)).find((p) => p.id === v)!;
+    expect(voucher).toMatchObject({ amount: "1863.00", vat: "243.00", number: expect.stringMatching(/^SP-/) });
+    expect(await due(sub)).toBe("0.00");
+    // criterion 7: no cash movement and no Qoyod job for the offset
+    const cash = (await as({ userId: finance }, (q) => q<{ n: string }>("select count(*)::text as n from public.cash_movements($1, '2000-01-01') m where m.amount = 690", [org]))).rows[0].n;
+    expect(cash).toBe("0");
+    const jobs = (await asAdmin((q) => q<{ n: string }>("select count(*)::text as n from public.qoyod_sync_jobs where entity_id = $1", [off[0].id]))).rows[0].n;
+    expect(jobs).toBe("0");
+    // his tax invoice for that work (2,553.00, VAT 333.00) goes on both: 90.00 on the offset, 243.00 on the voucher;
+    // purchase VAT counts 333.00, the offset without a voucher number
+    await as({ userId: finance }, (q) => q(`select public.set_sub_invoice_number($1,'INV-778',90,${TODAY})`, [off[0].id]));
+    await as({ userId: finance }, (q) => q(`select public.set_sub_invoice_number($1,'INV-778',243,${TODAY})`, [v]));
+    const iv = (await as({ userId: finance }, (q) => q<{ number: string | null; vat: string }>("select number, vat::text as vat from public.input_vat_vouchers($1) where sub_number = $2 and invoice_number = 'INV-778' order by vat::numeric", [org, sub.number]))).rows;
+    expect(iv).toEqual([{ number: null, vat: "90.00" }, { number: expect.stringMatching(/^SP-/), vat: "243.00" }]);
+  });
+
+  it("a user can't write an offset himself", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 50);
+    await expect(as({ userId: finance }, (q) => q(`insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,${TODAY},100,'offset')`, [org, a.agreement]))).rejects.toThrow();
+  });
+});
+
+describe("more than he is owed (sheet criterion 11)", () => {
+  it("held as ours with no offset nor VAT; his next work is settled by an offset 690.00 with 90.00, leaving 510.00 (voucher VAT 66.52)", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    await deduct(sub, a.contract);
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("-690.00");
+    // new work 1,200.00 (his VAT 156.52) on A
+    await addWork(a.agreement, 60, 0);
+    const off = await offsets(sub);
+    expect(off).toHaveLength(1);
+    expect(off[0]).toMatchObject({ agreement_id: a.agreement, amount: "690.00", vat: "90.00" });
+    expect(await due(sub)).toBe("510.00");
+    const v = await pay(a.agreement, 510);
+    expect((await payments(sub)).find((p) => p.id === v)).toMatchObject({ vat: "66.52" });
+  });
+});
+
+describe("cancelling an approved deduction (sheet criterion 17)", () => {
+  it("refused while his tax invoice is on its offset; once removed: the offset goes, a credit note, his balance back", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    await project(sub, 23, 111);
+    const bc = await deduct(sub, a.contract);
+    const [off] = await offsets(sub);
+    await as({ userId: finance }, (q) => q(`select public.set_sub_invoice_number($1,'INV-778',90,${TODAY})`, [off.id]));
+    await expect(as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1,'الشق من الجدار نفسه')", [bc]))).rejects.toThrow(/his invoice is on the offset/);
+    await as({ userId: finance }, (q) => q("select public.set_sub_invoice_number($1,null,null,null)", [off.id]));
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1,'الشق من الجدار نفسه')", [bc]));
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("2553.00");
+    const cn = (await asAdmin((q) => q<{ cn: string | null }>("select n.number as cn from public.subcontractor_backcharges b left join public.credit_notes n on n.id = b.credit_note_id where b.id = $1", [bc]))).rows[0].cn;
+    expect(cn).toMatch(/^CN-/);
+  });
+});
+
+describe("work taken away after an offset", () => {
+  it("an offset beyond his remaining work goes (newest first), never a voucher", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111);
+    await deduct(sub, a.contract);
+    expect(await offsets(sub)).toHaveLength(1);
+    // B's work deleted: nothing left to settle there → the offset goes, the deduction is held as ours again
+    await asAdmin((q) => q("delete from public.subcontractor_work where agreement_id = $1", [b.agreement]));
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("-690.00");
+  });
+});

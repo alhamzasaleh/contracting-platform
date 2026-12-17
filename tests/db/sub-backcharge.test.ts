@@ -251,7 +251,7 @@ describe("bug-hunter's review", () => {
     await record(owner, p);
     await as({ userId: owner }, (q) => q("insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method) values ($1,$2,((now() at time zone 'Asia/Riyadh')::date),2520,'cash')", [org, p.agreement]));
     const over = (await asAdmin((q) => q<{ v: string }>(
-      "select (select coalesce(sum(amount),0) from public.subcontractor_payments where agreement_id = $1) + (select coalesce(sum(amount),0) from public.subcontractor_backcharges where agreement_id = $1 and status = 'approved') - 2800 as v", [p.agreement]))).rows[0].v;
+      "select (select coalesce(sum(amount),0) from public.subcontractor_payments where agreement_id = $1 and method <> 'offset') + (select coalesce(sum(amount),0) from public.subcontractor_backcharges where agreement_id = $1 and status = 'approved') - 2800 as v", [p.agreement]))).rows[0].v;
     expect(Number(over)).toBe(200);
     // the functions read the same rule
     const src = (await asAdmin((q) => q<{ d: string }>("select string_agg(pg_get_functiondef(p.oid), '') as d from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname in ('measure_subcontractors', 'sub_dues_on_cancel')"))).rows[0].d;
@@ -303,7 +303,7 @@ describe("Munira's review", () => {
     await withOrgVat(async () => {
       const p = await ready();
       await record(owner, p);
-      await expect(as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01', address = 'حي العليا' where id = $1", [p.sub.id]))).rejects.toThrow(/vat date has backcharges/);
+      await expect(as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01', address = 'حي العليا' where id = $1", [p.sub.id]))).rejects.toThrow(/vat date has (backcharges|vouchers)/);
     });
     // a company without a VAT number charges none whatever his registration (4هـ-3): his day can be set
     const p2 = await ready();

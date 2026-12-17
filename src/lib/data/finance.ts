@@ -203,7 +203,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     can(session, "purchases.view")
       ? Promise.all([
           supabase.from("subcontractor_work").select("agreement_id, amount, work_date, created_at").eq("organization_id", orgId).limit(20000),
-          supabase.from("subcontractor_payments").select("agreement_id, amount").eq("organization_id", orgId).limit(20000),
+          supabase.from("subcontractor_payments").select("agreement_id, amount").neq("method", "offset").eq("organization_id", orgId).limit(20000),
           supabase.from("purchases").select("number, total, status, recorded_at, pay_now_on").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)").limit(5000),
           supabase.from("petty_cash_entries").select("account_id, kind, amount").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_agreements").select("id, subcontractor_id, status").eq("organization_id", orgId).limit(20000),

@@ -200,7 +200,7 @@ async function companyVatPercent(ctx: Ctx): Promise<number> {
 async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
   const { admin, s } = ctx;
   if (job.entity_type === "subcontractor_payment") {
-    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, taxable, vat, reference, note, invoice_number, invoice_date").eq("id", job.entity_id).single();
+    const { data: p } = await admin.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, taxable, vat, reference, note, invoice_number, invoice_date").neq("method", "offset").eq("id", job.entity_id).single();
     const pay = need(p, "subcontractor_payment");
     const { data: g } = await admin.from("subcontractor_agreements").select("subcontractor_id, contract_id, scope").eq("id", pay.agreement_id).single();
     const agr = need(g, "agreement");
@@ -255,7 +255,7 @@ async function billSource(ctx: Ctx, job: QoyodJobRow): Promise<BillSource> {
 async function billPayment(ctx: Ctx, job: QoyodJobRow): Promise<{ billRef: string; reference: string; from: "bank" | "cash"; cashAccountId?: number; date: string; amount: number; description: string }> {
   const { admin } = ctx;
   if (job.entity_type === "subcontractor_payment") {
-    const { data: p } = await admin.from("subcontractor_payments").select("id, number, paid_on, amount, method, reference, invoice_number, invoice_date").eq("id", job.entity_id).single();
+    const { data: p } = await admin.from("subcontractor_payments").select("id, number, paid_on, amount, method, reference, invoice_number, invoice_date").neq("method", "offset").eq("id", job.entity_id).single();
     const pay = need(p, "subcontractor_payment");
     const ref = subcontractorBillRef(pay.id);
     return { billRef: `sb:${pay.id}`, reference: billPaymentRef(ref), from: pay.method === "cash" ? "cash" : "bank", date: subPaymentDate(pay), amount: Number(job.amount ?? pay.amount), description: [pay.number, ref, pay.reference].filter(Boolean).join(" — ") };

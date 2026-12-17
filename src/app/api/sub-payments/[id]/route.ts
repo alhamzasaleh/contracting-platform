@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const supabase = await createClient();
   // a cancelled voucher keeps its proof (its id moved to the void table with it)
   const [{ data: live }, { data: gone }] = await Promise.all([
-    supabase.from("subcontractor_payments").select("proof_path").eq("id", id).eq("organization_id", session.organization.id).maybeSingle(),
+    supabase.from("subcontractor_payments").select("proof_path").neq("method", "offset").eq("id", id).eq("organization_id", session.organization.id).maybeSingle(),
     supabase.from("subcontractor_payments_void").select("proof_path").eq("id", id).eq("organization_id", session.organization.id).maybeSingle(),
   ]);
   const data = live ?? gone;
