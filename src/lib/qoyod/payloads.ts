@@ -27,7 +27,7 @@ export function waitsForApproved(kind: string, invoiceStatus: string | null | un
  * subcontractor's receipt (money he gave back) and his credit note. `qoyod_claim_jobs` never claims them
  * (the same list, kept in sync by tests/unit/qoyod-held.test.ts); releasing them is a code change, never a setting.
  */
-export const HELD_KINDS = ["sub_refund", "sub_credit_note"] as const;
+export const HELD_KINDS = ["sub_refund", "sub_credit_note", "owner_movement"] as const;
 
 /** A document's status from Qoyod's GET /invoices/:id or /simple_bills/:id answer. */
 export function documentStatus(r: unknown, key: "invoice" | "simple_bill" | "credit_note"): string | null {

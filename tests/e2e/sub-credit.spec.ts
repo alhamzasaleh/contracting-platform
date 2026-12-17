@@ -119,5 +119,6 @@ test("Qoyod settings: his receipt and credit note held, said without a send butt
   await expect(held).toContainText("بانتظار تأكيد ربطها");
   await expect(held).toContainText("إشعار دائن من مقاول");
   await expect(held).toContainText("سند قبض من مقاول");
+  await expect(held).toContainText("حركتان على جاري المالك");
   await expect(held.getByRole("button")).toHaveCount(0);
 });

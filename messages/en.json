@@ -4306,7 +4306,8 @@
     "heldCredits": "{n, plural, one {# subcontractor credit note} other {# subcontractor credit notes}}",
     "heldRefunds": "{n, plural, one {# subcontractor receipt} other {# subcontractor receipts}}",
     "heldSep": ", ",
-    "heldHint": "Kept in the queue and not sent to Qoyod until their entry is confirmed with the accountant. None is entered by hand."
+    "heldHint": "Kept in the queue and not sent to Qoyod until their entry is confirmed with the accountant. None is entered by hand.",
+    "heldOwner": "{n, plural, one {# owner's account movement} other {# owner's account movements}}"
   },
   "receipt": {
     "project": "Project",
