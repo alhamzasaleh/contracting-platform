@@ -106,7 +106,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
         cids.length && can(session, "projects.view") ? rows(supabase.from("maintenance_requests").select("contract_id").in("contract_id", cids).in("status", ["open", "in_progress", "resolved"])) : [],
         finance && accepted.length ? rows(supabase.from("addenda").select("contract_id, total").in("contract_id", accepted).eq("status", "accepted")) : [],
         finance && cids.length ? rows(supabase.from("client_receipts").select("amount").in("contract_id", cids)) : [],
-        finance && cids.length ? rows(supabase.from("invoices").select("number, total, issue_date").in("contract_id", cids).order("issue_date", { ascending: false }).limit(100)) : [],
+        finance && cids.length ? rows(supabase.from("invoices").select("number, total, issue_date").eq("party", "client").in("contract_id", cids).order("issue_date", { ascending: false }).limit(100)) : [],
         // the quantity settlement the client signed (measurement sheets)
         finance && accepted.length ? rows(supabase.from("contract_measurements").select("diff_total").in("contract_id", accepted).eq("status", "approved")) : [],
       ]);

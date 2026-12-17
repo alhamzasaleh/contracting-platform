@@ -851,6 +851,9 @@ export type SubcontractorRow = OrgRow & Upd & {
   vat_since_estimated?: boolean;
   /** the unified number (10 digits) */
   cr_number?: string | null;
+  /** his address and city: the buyer on our tax invoice for a repair deduction (piece 4هـ-3) */
+  address?: string | null;
+  city?: string | null;
   iban: string | null;
   notes: string | null;
   is_active: boolean;
@@ -973,6 +976,8 @@ export type ContractMeasurementRow = OrgRow & Upd & {
 };
 export type CreditNoteRow = OrgRow & {
   number: string; contract_id: string; invoice_id: string; measurement_id: string | null; payment_id: string | null; kind: "tax" | "simple";
+  /** a client's, or ours to a subcontractor cancelling a repair deduction (piece 4هـ-3) */
+  party: "client" | "subcontractor"; backcharge_id?: string | null; subcontractor_id?: string | null;
   issue_date: string; description: string; seller: InvoiceParty; buyer: InvoiceParty; subtotal: number; vat_percent: number; vat: number; total: number;
 };
 export type NotificationRow = { id: string; organization_id: string; user_id: string; kind: NotificationKind; params: Json; link: string | null; dedupe_key: string | null; read_at: string | null; created_at: string };
@@ -985,6 +990,8 @@ export type InvoiceRow = {
   /** the bank account it was issued with (database only) */
   bank?: Json | null;
   id: string; organization_id: string; number: string; contract_id: string; payment_id: string | null; addendum_id: string | null; kind: "tax" | "simple";
+  /** a client's, or ours to a subcontractor for a repair deduction (piece 4هـ-3) — every read names it */
+  party: "client" | "subcontractor"; backcharge_id?: string | null; subcontractor_id?: string | null;
   issue_date: string; due_date: string; description: string; seller: InvoiceParty; buyer: InvoiceParty; subtotal: number; vat_percent: number; vat: number; total: number;
   created_at: string; created_by: string | null;
 };
@@ -1148,7 +1155,7 @@ export type Database = {
       subcontractor_credit_notes: Table<{ id: string; organization_id: string; subcontractor_id: string; agreement_id: string; contract_id: string; payment_id: string | null; invoice_number: string; note_number: string; note_date: string; net: number; vat: number; file_path: string | null; file_type: string | null; client_key: string | null; recorded_at: string; removed_at: string | null; removed_by: string | null; removed_reason: string | null; created_at: string; created_by: string | null }>;
       /** the owner's own money in and out (piece 5د-1): the owner alone reads it */
       owner_movements: Table<{ id: string; organization_id: string; number: string; kind: "drawing" | "advance" | "repay" | "deposit"; account: "bank" | "cash"; amount: number; moved_on: string; reference: string | null; note: string | null; due_on: string | null; client_key: string | null; status: "live" | "cancelled"; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
-      subcontractor_backcharges: Table<{ id: string; organization_id: string; subcontractor_id: string; agreement_id: string; contract_id: string; maintenance_id: string; forward_id: string; amount: number; note: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; decided_at: string | null; decided_by: string | null; auto: boolean; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
+      subcontractor_backcharges: Table<{ id: string; organization_id: string; subcontractor_id: string; agreement_id: string; contract_id: string; maintenance_id: string; forward_id: string; amount: number; /** 4هـ-3: the repair cost charged, our VAT on it (amount = net + vat) and our documents */ net: number; vat: number; vat_percent: number; invoice_id: string | null; credit_note_id: string | null; note: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; decided_at: string | null; decided_by: string | null; auto: boolean; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
       petty_cash_accounts: Table<PettyAccountRow>;
       petty_cash_entries: Table<PettyEntryRow>;
@@ -1351,6 +1358,7 @@ export type Database = {
       portal_execution: { Args: { p_number: string; p_token: string }; Returns: Json };
       portal_measurements: { Args: { p_number: string; p_token: string }; Returns: Json };
       portal_credit_notes: { Args: { p_number: string; p_token: string }; Returns: Json };
+      subcontractor_portal_invoice: { Args: { p_number: string; p_token: string; p_doc: string }; Returns: Json };
       issue_subcontractor_link: { Args: { p_sub: string; p_token_hash: string }; Returns: string };
       revoke_subcontractor_links: { Args: { p_sub: string }; Returns: number };
       extend_subcontractor_link: { Args: { p_sub: string }; Returns: { id: string; expires_at: string; changed: boolean } };

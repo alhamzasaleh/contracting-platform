@@ -15,7 +15,7 @@ type Receipt = { number: string; amount: number; paid_on: string };
 async function build(session: SessionContext, filter?: { number: string }): Promise<{ items: InvoiceListItem[]; qoyodEnabled: boolean; receipts: Receipt[] }> {
   const supabase = await createClient();
   const orgId = session.organization.id;
-  let q = supabase.from("invoices").select("*").eq("organization_id", orgId).order("issue_date", { ascending: false }).order("number", { ascending: false }).limit(500);
+  let q = supabase.from("invoices").select("*").in("party", ["client", "subcontractor"]).eq("organization_id", orgId).order("issue_date", { ascending: false }).order("number", { ascending: false }).limit(500);
   if (filter) q = q.eq("number", filter.number);
   const [{ data: rows }, { data: qs }] = await Promise.all([q, supabase.from("qoyod_settings").select("enabled").eq("organization_id", orgId).maybeSingle()]);
   const list = rows ?? [];
@@ -35,7 +35,7 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
       ? (one.payment_id ? supabase.from("client_receipts").select("number, amount, paid_on").eq("payment_id", one.payment_id) : supabase.from("client_receipts").select("number, amount, paid_on").eq("addendum_id", one.addendum_id!)).order("created_at")
       : Promise.resolve({ data: [] as Receipt[] }),
     // credit notes against these invoices (a signed measurement took part off)
-    invIds.length ? supabase.from("credit_notes").select("invoice_id, number, total, issue_date").in("invoice_id", invIds) : Promise.resolve({ data: [] as { invoice_id: string; number: string; total: number; issue_date: string }[] }),
+    invIds.length ? supabase.from("credit_notes").select("invoice_id, number, total, issue_date").in("party", ["client", "subcontractor"]).in("invoice_id", invIds) : Promise.resolve({ data: [] as { invoice_id: string; number: string; total: number; issue_date: string }[] }),
     // how many payments the contract's schedule has («الدفعة 1 من 4»; the measurement settlement isn't one of them)
     // only an invoice's own page (lists say «الدفعة 1» without it; a list's many contracts would pass the API's row limit)
     one?.payment_id ? supabase.from("contract_payments").select("contract_id, kind").eq("contract_id", one.contract_id) : Promise.resolve({ data: [] as { contract_id: string; kind: string }[] }),
@@ -87,7 +87,7 @@ export async function loadInvoice(session: SessionContext, number: string): Prom
   const [{ items, qoyodEnabled, receipts }, { data: kept, error }] = await Promise.all([
     build(session, { number }),
     // the account it was issued with (never the company's current one)
-    (await createClient()).from("invoices").select("bank").eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
+    (await createClient()).from("invoices").select("bank").in("party", ["client", "subcontractor"]).eq("organization_id", session.organization.id).eq("number", number).maybeSingle(),
   ]);
   if (error) throw error;
   if (!items[0]) notFound();

@@ -60,6 +60,11 @@ const due = async (p: P, day = "((now() at time zone 'Asia/Riyadh')::date)") =>
 const row = async (id: string) => (await asAdmin((q) => q<{ status: string; auto: boolean; decided_by: string | null; amount: string }>("select status, auto, decided_by, amount::text from public.subcontractor_backcharges where id = $1", [id]))).rows[0];
 const ready = async (opts: Parameters<typeof project>[0] = {}) => { const p = await project(opts); await decline(p); await repaired(p, opts.cost ?? 480); return p; };
 
+const withOrgVat = async (fn: () => Promise<void>) => {
+  await asAdmin((q) => q("update public.organizations set vat_number = '311111111111113' where id = $1", [org]));
+  try { await fn(); } finally { await asAdmin((q) => q("update public.organizations set vat_number = null where id = $1", [org])); }
+};
+
 describe("recording a repair deduction", () => {
   it("the accountant's waits for the owner; the balance stays 3,000.00 until then (criteria 1, 2)", async () => {
     const p = await ready();
@@ -125,10 +130,15 @@ describe("recording a repair deduction", () => {
     await expect(record(owner, q3)).rejects.toThrow(/repair not done/);
   });
 
-  it("a VAT-registered subcontractor waits for Saleh's word on the tax document; nothing written (criterion 8)", async () => {
-    const p = await ready({ vat: true });
-    await expect(record(owner, p)).rejects.toThrow(/awaits the tax document/);
-    expect((await asAdmin((q) => q("select 1 from public.subcontractor_backcharges where maintenance_id = $1", [p.request.id]))).rows).toHaveLength(0);
+  it("a VAT-registered subcontractor: our tax invoice needs his address — without it refused, nothing written (4هـ-3 replaced «waits for Saleh's word»)", async () => {
+    await withOrgVat(async () => {
+      const p = await ready({ vat: true });
+      await expect(record(owner, p)).rejects.toThrow(/subcontractor address missing/);
+      expect((await asAdmin((q) => q("select 1 from public.subcontractor_backcharges where maintenance_id = $1", [p.request.id]))).rows).toHaveLength(0);
+    });
+    // a company without a VAT number: no VAT, as for an unregistered one (4هـ-3, criterion 13)
+    const p2 = await ready({ vat: true });
+    expect(await row(await record(owner, p2))).toMatchObject({ status: "approved", amount: "480.00" });
   });
 
   it("the owner cancels an approved one with a reason: the balance comes back (criterion 9)", async () => {
@@ -215,13 +225,15 @@ describe("bug-hunter's review", () => {
     await expectDenied(record(finance, p), /did not decline/);
   });
 
-  it("approving re-checks his VAT registration: a number entered meanwhile waits for the tax document", async () => {
-    const p = await ready();
-    const id = await record(finance, p);
-    await as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p.sub.id]));
-    await expectDenied(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id])), /tax document/);
-    // refusing it stays possible
-    await as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, false)", [id]));
+  it("approving re-checks his VAT registration: a number entered meanwhile → «tax status changed» (4هـ-3, rule 4)", async () => {
+    await withOrgVat(async () => {
+      const p = await ready();
+      const id = await record(finance, p);
+      await as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01', address = 'حي العليا' where id = $1", [p.sub.id]));
+      await expectDenied(as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id])), /tax status changed/);
+      // refusing it stays possible
+      await as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, false)", [id]));
+    });
   });
 
   it("the bell can decide it (its id) and names the project next to the contract (integration review)", async () => {
@@ -287,10 +299,16 @@ describe("Munira's review", () => {
     const t = (await asAdmin((q) => q<{ t: string }>("select taken_then::text as t from public.subcontractor_payments where number = $1", [v.number]))).rows[0].t;
     expect(t).toBe("0.00");
   });
-  it("a VAT registration dated on or before an approved deduction is refused (it was taken without VAT)", async () => {
-    const p = await ready();
-    await record(owner, p);
-    await expect(as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p.sub.id]))).rejects.toThrow(/vat date has backcharges/);
+  it("a VAT registration dated on or before an approved deduction is refused (it was taken without VAT while the company was registered)", async () => {
+    await withOrgVat(async () => {
+      const p = await ready();
+      await record(owner, p);
+      await expect(as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01', address = 'حي العليا' where id = $1", [p.sub.id]))).rejects.toThrow(/vat date has backcharges/);
+    });
+    // a company without a VAT number charges none whatever his registration (4هـ-3): his day can be set
+    const p2 = await ready();
+    await record(owner, p2);
+    await as({ userId: owner }, (q) => q("update public.subcontractors set vat_number = '310123456700003', vat_since = '2026-01-01' where id = $1", [p2.sub.id]));
   });
 });
 

@@ -59,7 +59,7 @@ export async function loadQoyod(session: SessionContext): Promise<QoyodPageData>
       ids("petty_cash").length ? rows(supabase.from("petty_cash_entries").select("id, description, supplier_name").in("id", ids("petty_cash"))) : [],
       // success partners' rewards: the payment voucher number (RLS: finance / costs / marketers.manage)
       ids("commission_payment").length ? rows(supabase.from("commission_payments").select("id, number").in("id", ids("commission_payment"))) : [],
-      ids("credit_note").length ? rows(supabase.from("credit_notes").select("id, number").in("id", ids("credit_note"))) : [],
+      ids("credit_note").length ? rows(supabase.from("credit_notes").select("id, number").eq("party", "client").in("id", ids("credit_note"))) : [],
       paysP.then((pays) => {
         const cids = [...new Set(pays.map((p) => p.contract_id))];
         return cids.length ? rows(supabase.from("contracts").select("id, number").in("id", cids)) : [];
@@ -80,8 +80,8 @@ export async function loadQoyod(session: SessionContext): Promise<QoyodPageData>
     // invoice numbers are finance documents (RLS: finance.view); without it only the count is shown
     waitIds.then(({ pay, ad }) =>
       Promise.all([
-        seeInvoices && pay.length ? rows(supabase.from("invoices").select("number").in("payment_id", pay)) : Promise.resolve([] as { number: string }[]),
-        seeInvoices && ad.length ? rows(supabase.from("invoices").select("number").in("addendum_id", ad)) : Promise.resolve([] as { number: string }[]),
+        seeInvoices && pay.length ? rows(supabase.from("invoices").select("number").eq("party", "client").in("payment_id", pay)) : Promise.resolve([] as { number: string }[]),
+        seeInvoices && ad.length ? rows(supabase.from("invoices").select("number").eq("party", "client").in("addendum_id", ad)) : Promise.resolve([] as { number: string }[]),
       ]),
     ),
     entitiesP,

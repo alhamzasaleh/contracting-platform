@@ -9,10 +9,10 @@ const n = (v: unknown) => Number(v ?? 0);
 /** One credit note (RLS: finance.view + project access). */
 export async function loadCreditNote(session: SessionContext, number: string): Promise<CreditNoteDoc> {
   const supabase = await createClient();
-  const { data: c } = await supabase.from("credit_notes").select("*").eq("organization_id", session.organization.id).eq("number", number).maybeSingle();
+  const { data: c } = await supabase.from("credit_notes").select("*").in("party", ["client", "subcontractor"]).eq("organization_id", session.organization.id).eq("number", number).maybeSingle();
   if (!c) notFound();
   const [{ data: inv }, { data: con }] = await Promise.all([
-    supabase.from("invoices").select("number").eq("id", c.invoice_id).maybeSingle(),
+    supabase.from("invoices").select("number").in("party", ["client", "subcontractor"]).eq("id", c.invoice_id).maybeSingle(),
     supabase.from("contracts").select("number, title").eq("id", c.contract_id).maybeSingle(),
   ]);
   return {

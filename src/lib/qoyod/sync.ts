@@ -297,7 +297,7 @@ async function invoiceSource(ctx: Ctx, job: QoyodJobRow): Promise<InvoiceSource>
     const con = need(c, "contract");
     const line = invoiceLine({ seq: pay.seq, count: scheduled ?? null, label: pay.label, due_event: pay.due_event, kind: pay.kind, service: con.service }, arabicInvoiceTexts(ar)).line;
     // VAT exactly as on the app's own invoice (0 % without a company VAT number at issue)
-    const { data: inv } = await admin.from("invoices").select("number, kind, vat_percent, total").eq("payment_id", job.entity_id).maybeSingle();
+    const { data: inv } = await admin.from("invoices").select("number, kind, vat_percent, total").eq("party", "client").eq("payment_id", job.entity_id).maybeSingle();
     return {
       reference: inv?.number ?? invoiceRef(con.number, pay.seq),
       clientId: con.client_id,
@@ -316,7 +316,7 @@ async function invoiceSource(ctx: Ctx, job: QoyodJobRow): Promise<InvoiceSource>
   const ad = need(a, "addendum");
   const { data: c } = await admin.from("contracts").select("number, client_id, service").eq("id", ad.contract_id).single();
   const con = need(c, "contract");
-  const { data: inv } = await admin.from("invoices").select("number, kind, vat_percent").eq("addendum_id", job.entity_id).maybeSingle();
+  const { data: inv } = await admin.from("invoices").select("number, kind, vat_percent").eq("party", "client").eq("addendum_id", job.entity_id).maybeSingle();
   return {
     reference: inv?.number ?? ad.number,
     clientId: con.client_id,
@@ -377,7 +377,7 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
       return createOrFind(ctx, "/invoice_payments", "invoice_payments", reference, body, (r) => r.id ?? (r.invoice_payment as { id?: number } | undefined)?.id);
     }
     case "credit_note": {
-      const { data: n } = await ctx.admin.from("credit_notes").select("number, contract_id, issue_date, description, total, vat_percent, kind").eq("id", job.entity_id).single();
+      const { data: n } = await ctx.admin.from("credit_notes").select("number, contract_id, issue_date, description, total, vat_percent, kind").eq("party", "client").eq("id", job.entity_id).single();
       const cn = need(n, "credit_note");
       const { data: c } = await ctx.admin.from("contracts").select("client_id, service").eq("id", cn.contract_id).single();
       const con = need(c, "contract");
@@ -391,7 +391,7 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
     case "credit_allocation": {
       const creditNoteId = await doneId(ctx, "credit_note", `cn:${job.entity_id}`);
       if (!creditNoteId) throw new Blocked("waiting:credit_note");
-      const { data: n } = await ctx.admin.from("credit_notes").select("payment_id, issue_date, total").eq("id", job.entity_id).single();
+      const { data: n } = await ctx.admin.from("credit_notes").select("payment_id, issue_date, total").eq("party", "client").eq("id", job.entity_id).single();
       const cn = need(n, "credit_note");
       const invoiceId = await doneId(ctx, "invoice", `cp:${need(cn.payment_id, "payment")}`);
       if (!invoiceId) throw new Blocked("waiting:invoice");

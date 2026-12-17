@@ -310,7 +310,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
     c.quote_id && c.quote_version && can(session, "quotes.view") ? loadQuoteFacts(supabase, c.quote_id, [c.quote_version]).then((f) => loadBookingTeam(session, f[0] ?? null)) : Promise.resolve(null),
     c.status === "accepted" ? loadWarrantyDates(session, c.id) : Promise.resolve({ warrantyEnd: null, pageEnd: null }),
     can(session, "finance.view")
-      ? supabase.from("invoices").select("number, description, total, issue_date, payment:contract_payments(seq, label, due_event, kind)").eq("contract_id", c.id).order("issue_date").order("number")
+      ? supabase.from("invoices").select("number, description, total, issue_date, payment:contract_payments(seq, label, due_event, kind)").eq("party", "client").eq("contract_id", c.id).order("issue_date").order("number")
       : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string; payment: { seq: number; label: string; due_event: string | null; kind: string } | null }[] }),
     c.status === "accepted" && can(session, "projects.view")
       ? supabase.from("maintenance_requests").select("id", { count: "exact", head: true }).eq("contract_id", c.id).in("status", ["open", "in_progress", "resolved"])
@@ -338,7 +338,7 @@ export async function loadContract(session: SessionContext, number: string): Pro
       : Promise.resolve({ data: [] as { id: string; number: string; status: "draft" | "sent" | "approved" | "objected"; diff_subtotal: number; diff_total: number; credit_amount: number; refunded_at: string | null; client_decided_at: string | null }[] }),
     // credit notes (finance.view, RLS)
     can(session, "finance.view") && c.status === "accepted"
-      ? supabase.from("credit_notes").select("number, description, total, issue_date").eq("contract_id", c.id).order("created_at")
+      ? supabase.from("credit_notes").select("number, description, total, issue_date").eq("party", "client").eq("contract_id", c.id).order("created_at")
       : Promise.resolve({ data: [] as { number: string; description: string; total: number; issue_date: string }[] }),
     // transfer receipts from the client page waiting for finance (finance.view, RLS)
     can(session, "finance.view") && c.status === "accepted" ? loadTransferProofs(supabase, orgId, c.id) : Promise.resolve([] as TransferProofItem[]),
