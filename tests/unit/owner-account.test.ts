@@ -4,7 +4,7 @@ import { financeTabs } from "@/components/finance/finance-tabs";
 import { searchPages } from "@/components/shell/nav";
 import { moveHref } from "@/lib/finance/cash";
 import { effectivePermissions } from "@/lib/auth/permissions";
-import { ownerAdvances, ownerYear, ownerAfter, ownerSigned, filterOwner, repayError, type OwnerMove } from "@/lib/finance/owner-account";
+import { ownerAdvances, ownerYear, ownerAfter, ownerSigned, filterOwner, repayError, ownerCancelEffect, ownerReminderDay, type OwnerMove } from "@/lib/finance/owner-account";
 
 // Abdulaziz's sheet 5د, the fixed example: typed balances at the end of 01/12/2026 — bank 85,000, box 3,200
 const mv = (number: string, kind: OwnerMove["kind"], account: OwnerMove["account"], amount: number, moved_on: string, extra: Partial<OwnerMove> = {}): OwnerMove => ({
@@ -72,5 +72,31 @@ describe("who reaches «جاري المالك» (criterion 12)", () => {
     const can = { purchases: true, finance: true, hr: true, projects: true };
     expect(moveHref({ day: "2026-12-03", account: "bank", amount: -20000, kind: "owner", number: "OD-2026-001" }, { ...can, owner: true })).toBe("/reports?tab=owner");
     expect(moveHref({ day: "2026-12-03", account: "bank", amount: -20000, kind: "owner", number: null }, can)).toBeNull();
+  });
+});
+
+describe("Sara, 5د-1: what a cancellation does, totals of every year", () => {
+  const bank = { now: 89000, on: "2026-12-01" };
+  it("cancelling the deposit: the bank goes back 30,000; nothing owed changes", () => {
+    const m = MOVES.find((x) => x.number === "OD-2026-005")!;
+    expect(ownerCancelEffect(MOVES, m, bank)).toEqual({ balance: { now: 89000, after: 59000 }, owed: null });
+  });
+  it("cancelling the repayment: the bank loses 4,000 and he owes 12,000 again", () => {
+    const m = MOVES.find((x) => x.number === "OD-2026-004")!;
+    expect(ownerCancelEffect(MOVES, m, bank)).toEqual({ balance: { now: 89000, after: 85000 }, owed: { now: 8000, after: 12000 } });
+  });
+  it("a voucher dated within the typed balance's day moves no balance on screen; none typed → none", () => {
+    const m = { ...MOVES[0], moved_on: "2026-11-30" };
+    expect(ownerCancelEffect(MOVES, m, bank).balance).toBeNull();
+    expect(ownerCancelEffect(MOVES, MOVES[0], null).balance).toBeNull();
+  });
+  it("«all years» sums every year", () => {
+    const moves = [...MOVES, mv("OD-2027-001", "drawing", "bank", 5000, "2027-01-04")];
+    expect(ownerYear(moves, "all").drawing).toBe(25000);
+    expect(ownerYear(moves, "2026").drawing).toBe(20000);
+  });
+  it("the reminder's day carries its year (Munira, 5د-2)", () => {
+    expect(ownerReminderDay("2027-01-31")).toBe("31/01/2027");
+    expect(ownerReminderDay("bad")).toBe("");
   });
 });

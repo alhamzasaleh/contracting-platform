@@ -71,7 +71,7 @@ describe("owner advance reminders", () => {
   });
   it("without a back-by day: how long it has been", () => {
     const p = { ...base, due_on: null, step: 2, days: 60 };
-    expect(plain(render(<Owner params={p} />))).toMatch(/^عليك سلفة 8,000\.00 ر\.س\.? من 08\/12\/2026، لها 60 يوماً$/);
-    expect(whatsappText("owner_advance", p)).toBe("عليك سلفة 8,000 ر.س من 08/12/2026، لها 60 يوماً");
+    expect(plain(render(<Owner params={p} />))).toMatch(/^عليك سلفة 8,000\.00 ر\.س\.? من 08\/12\/2026، مضى عليها 60 يوماً$/);
+    expect(whatsappText("owner_advance", p)).toBe("عليك سلفة 8,000 ر.س من 08/12/2026، مضى عليها 60 يوماً");
   });
 });

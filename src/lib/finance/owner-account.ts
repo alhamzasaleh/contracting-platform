@@ -58,9 +58,9 @@ export function repayError(moves: readonly OwnerMove[], amount: number): { owed:
 }
 
 /** the year's totals of live movements, by the voucher's day */
-export function ownerYear(moves: readonly OwnerMove[], year: string): Record<OwnerKind, number> {
+export function ownerYear(moves: readonly OwnerMove[], year: string | "all"): Record<OwnerKind, number> {
   const t: Record<OwnerKind, number> = { drawing: 0, advance: 0, repay: 0, deposit: 0 };
-  for (const m of moves) if (live(m) && m.moved_on.startsWith(`${year}-`)) t[m.kind] = r2(t[m.kind] + m.amount);
+  for (const m of moves) if (live(m) && (year === "all" || m.moved_on.startsWith(`${year}-`))) t[m.kind] = r2(t[m.kind] + m.amount);
   return t;
 }
 
@@ -73,6 +73,23 @@ export function ownerAfter(side: { now: number; on: string } | null, kind: Owner
   const covered = day <= side.on;
   const after = covered ? side.now : r2(side.now + ownerSigned(kind, amount));
   return { after, covered, negative: after < -0.005 };
+}
+
+/**
+ * What cancelling a voucher does (Sara, 5د-1): its account's balance before and after (null when its day is in the
+ * typed balance, or no balance was typed — nothing moves on screen), and what he owes before and after for an
+ * advance / repayment.
+ */
+export function ownerCancelEffect(
+  moves: readonly OwnerMove[],
+  m: OwnerMove,
+  side: { now: number; on: string } | null,
+): { balance: { now: number; after: number } | null; owed: { now: number; after: number } | null } {
+  const balance = side && m.moved_on > side.on ? { now: side.now, after: r2(side.now - ownerSigned(m.kind, m.amount)) } : null;
+  const owed = m.kind === "advance" || m.kind === "repay"
+    ? { now: ownerAdvances(moves).owed, after: ownerAdvances(moves.filter((x) => x.id !== m.id)).owed }
+    : null;
+  return { balance, owed };
 }
 
 /** the list: newest first; «advance» shows advances and their repayments */

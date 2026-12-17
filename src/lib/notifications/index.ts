@@ -88,7 +88,7 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       // the owner's advance to himself (piece 5د-2): its day, then how far past its back-by day
       const since = `عليك سلفة ${money(p.amount)} من ${ownerReminderDay(p.moved_on)}`;
       if (p.due_on) return Number(p.days) <= 0 ? `${since}، موعد رجوعها اليوم` : `${since}، موعد رجوعها كان ${ownerReminderDay(p.due_on)}`;
-      return `${since}، لها ${Number(p.days)} يوماً`;
+      return `${since}، مضى عليها ${Number(p.days)} يوماً`;
     }
     case "sub_link_expiring":
       return `رابط صفحة مقاول الباطن ${s("name")} ينتهي ${payDay(p.day)}، مدّده إذا يحتاجه`;

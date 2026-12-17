@@ -22,3 +22,15 @@ export const SAMPLE_OWNER: OwnerAccountData = {
   bank: { now: 89000, on: "2026-12-01" },
   box: { now: 1200, on: "2026-12-01" },
 };
+
+/** a voucher cancelled with its reason (Sara, 5د-1: the struck line had no preview) */
+export const SAMPLE_OWNER_CANCELLED: OwnerAccountData = {
+  ...SAMPLE_OWNER,
+  moves: [
+    ...SAMPLE_OWNER.moves,
+    mv("OD-2026-006", "drawing", "bank", 5000, "2026-12-16", { status: "cancelled", cancel_reason: "انسجّل مرتين" }),
+  ],
+};
+
+/** nothing recorded yet and no balance typed (Sara, 5د-1) */
+export const SAMPLE_OWNER_EMPTY: OwnerAccountData = { today: "2026-12-17", moves: [], bank: null, box: null };

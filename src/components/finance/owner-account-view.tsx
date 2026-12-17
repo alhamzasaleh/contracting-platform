@@ -21,7 +21,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import type { OwnerAccountData } from "@/lib/data/owner-account";
-import { filterOwner, OWNER_KINDS, ownerAdvances, ownerAfter, ownerSigned, ownerYear, ownerYears, repayError, type OwnerFilter, type OwnerKind, type OwnerMove } from "@/lib/finance/owner-account";
+import { filterOwner, OWNER_KINDS, ownerAdvances, ownerAfter, ownerCancelEffect, ownerSigned, ownerYear, ownerYears, repayError, type OwnerFilter, type OwnerKind, type OwnerMove } from "@/lib/finance/owner-account";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 
@@ -40,7 +40,7 @@ export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAcco
   const [year, setYear] = React.useState<string>(thisYear);
   const [open, setOpen] = React.useState(false);
   const { owed, open: advances } = ownerAdvances(data.moves);
-  const totals = ownerYear(data.moves, year === "all" ? thisYear : year);
+  const totals = ownerYear(data.moves, year);
   const list = filterOwner(data.moves, kind, year);
   return (
     <div className="grid gap-4">
@@ -71,19 +71,20 @@ export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAcco
             </Button>
           )}
         </div>
+        <p className="-mb-2 text-[13px] font-semibold text-muted-foreground" data-testid="owner-totals-title">{year === "all" ? t("totalsAll") : t("totalsYear", { year })}</p>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2" data-testid="owner-totals">
           {OWNER_KINDS.map((k) => (
             <div key={k} className="@container grid gap-0.5 rounded-2xl bg-muted/60 px-3 py-2">
-              <span className="text-[12px] text-muted-foreground">{t(`total_${k}`, { year: year === "all" ? thisYear : year })}</span>
+              <span className="text-[12px] text-muted-foreground">{t(`total_${k}`)}</span>
               <span className="whitespace-nowrap text-[max(13px,min(9cqi,17px))] font-semibold tabular-nums" data-testid={`owner-total-${k}`}>{fmt.money(totals[k])}</span>
             </div>
           ))}
         </div>
       </Card>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segmented name={t("filter")} value={kind} onChange={setKind} options={(["all", "drawing", "advance", "deposit"] as const).map((k) => ({ value: k, label: t(`filter_${k}`) }))} />
-        <NativeSelect aria-label={t("year")} value={year} onChange={(e) => setYear(e.target.value)} className="w-auto" data-testid="owner-year">
+      <div className="grid gap-2 sm:flex sm:items-center sm:justify-between">
+        <Segmented name={t("filter")} value={kind} onChange={setKind} className="flex w-full sm:inline-flex sm:w-auto" options={(["all", "drawing", "advance", "deposit"] as const).map((k) => ({ value: k, label: t(`filter_${k}`) }))} />
+        <NativeSelect aria-label={t("year")} value={year} onChange={(e) => setYear(e.target.value)} className="w-full sm:w-auto" data-testid="owner-year">
           {ownerYears(data.moves, thisYear).map((y) => <option key={y} value={y}>{y}</option>)}
           <option value="all">{t("yearAll")}</option>
         </NativeSelect>
@@ -94,7 +95,7 @@ export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAcco
           <p className="p-4 text-center text-[14px] text-muted-foreground">{t("empty")}</p>
         ) : (
           <ul className="grid">
-            {list.map((m) => <OwnerLine key={m.id} m={m} moves={data.moves} base={base} cancel={actions?.cancel} />)}
+            {list.map((m) => <OwnerLine key={m.id} m={m} data={data} base={base} cancel={actions?.cancel} />)}
           </ul>
         )}
       </Card>
@@ -104,33 +105,38 @@ export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAcco
   );
 }
 
-function OwnerLine({ m, moves, base, cancel }: { m: OwnerMove; moves: readonly OwnerMove[]; base: string; cancel?: OwnerActions["cancel"] }) {
+function OwnerLine({ m, data, base, cancel }: { m: OwnerMove; data: OwnerAccountData; base: string; cancel?: OwnerActions["cancel"] }) {
   const t = useTranslations("owner");
   const { fmt } = useFormatter();
   const dead = m.status === "cancelled";
   const signed = ownerSigned(m.kind, m.amount);
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 px-3 py-2.5 first:border-t-0" data-testid="owner-line">
-      <div className="grid min-w-0 basis-full gap-0.5 sm:basis-0 sm:flex-1">
-        <span className={cn("text-[14px] font-semibold", dead && "text-muted-foreground line-through")}>{t(`kind_${m.kind}`)}</span>
-        <span className="text-[12px] text-muted-foreground">
-          {/* its printed voucher (piece 5د-2) */}
-          <Link href={`${base}/print/owner/${encodeURIComponent(m.number)}`} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11 sm:min-h-0" data-testid="owner-voucher-link"><DocNo>{m.number}</DocNo></Link> · {t(`account_${m.account}`)} · {fmt.date(m.moved_on)}
-          {m.due_on && !dead ? <> · {t("advanceDue", { day: fmt.date(m.due_on) })}</> : null}
-          {m.reference ? <> · {ltr(m.reference)}</> : null}
+    <li className="grid gap-0.5 border-t border-border/60 px-3 py-2.5 first:border-t-0" data-testid="owner-line">
+      {/* the kind and its amount first: the list is read by its amounts (Sara, 5د-1) */}
+      <div className="flex items-center gap-3">
+        <span className={cn("min-w-0 flex-1 text-[14px] font-semibold", dead && "text-muted-foreground line-through")}>{t(`kind_${m.kind}`)}</span>
+        <span className={cn("whitespace-nowrap text-[15px] font-semibold tabular-nums", dead ? "text-muted-foreground line-through" : signed < 0 ? "text-foreground" : "text-success")} data-testid="owner-amount">
+          {fmt.signedMoney(signed)}
         </span>
-        {m.note && <span className="text-[13px]">{m.note}</span>}
-        {dead && <span className="text-[13px] text-danger" data-testid="owner-cancelled">{t("cancelledWhy", { reason: m.cancel_reason ?? "" })}</span>}
+        {cancel && !dead && <CancelMove m={m} data={data} cancel={cancel} />}
       </div>
-      <span className={cn("ms-auto whitespace-nowrap text-[15px] font-semibold tabular-nums", dead ? "text-muted-foreground line-through" : signed < 0 ? "text-foreground" : "text-success")} data-testid="owner-amount">
-        {fmt.signedMoney(signed)}
+      <span className="text-[12px] text-muted-foreground">
+        {/* its printed voucher (piece 5د-2) */}
+        <Link href={`${base}/print/owner/${encodeURIComponent(m.number)}`} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-2 sm:min-h-0" data-testid="owner-voucher-link"><DocNo>{m.number}</DocNo></Link> · {t(`account_${m.account}`)} · <span className="whitespace-nowrap">{fmt.date(m.moved_on)}</span>
+        {m.due_on && !dead ? <> · <span className="whitespace-nowrap">{t("advanceDue", { day: fmt.date(m.due_on) })}</span></> : null}
+        {m.reference ? <> · {ltr(m.reference)}</> : null}
       </span>
-      {cancel && !dead && <CancelMove m={m} moves={moves} cancel={cancel} />}
+      {m.note && <span className="text-[13px]">{m.note}</span>}
+      {dead && <span className="text-[13px] text-danger" data-testid="owner-cancelled">{t("cancelledWhy", { reason: m.cancel_reason ?? "" })}</span>}
     </li>
   );
 }
 
-function CancelMove({ m, moves, cancel }: { m: OwnerMove; moves: readonly OwnerMove[]; cancel: OwnerActions["cancel"] }) {
+function CancelMove({ m, data, cancel }: { m: OwnerMove; data: OwnerAccountData; cancel: OwnerActions["cancel"] }) {
+  const moves = data.moves;
+  const { fmt } = useFormatter();
+  // what the voucher is and what cancelling it does, before the owner confirms (Sara, 5د-1)
+  const effect = ownerCancelEffect(moves, m, m.account === "bank" ? data.bank : data.box);
   const t = useTranslations("owner");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -168,7 +174,18 @@ function CancelMove({ m, moves, cancel }: { m: OwnerMove; moves: readonly OwnerM
         submitDisabled={reason.trim().length < 3}
         onSubmit={() => run(() => cancel({ id: m.id, reason: reason.trim() }), { onSuccess: () => setAsk(false) })}
       >
-        <p className="text-[14px]">{t("cancelSay")}</p>
+        <div className="grid gap-1 rounded-2xl bg-muted/60 px-4 py-3 text-[14px]" data-testid="owner-cancel-what">
+          <p className="font-semibold">
+            {t(`kind_${m.kind}`)} · <span className="whitespace-nowrap tabular-nums">{fmt.money(m.amount)}</span> · {t(`account_${m.account}`)} · <span className="whitespace-nowrap">{fmt.date(m.moved_on)}</span>
+          </p>
+          {effect.balance && (
+            <p data-testid="owner-cancel-balance">{t(`cancelAfter_${m.account}`, { now: fmt.money(effect.balance.now), after: fmt.money(effect.balance.after) })}</p>
+          )}
+          {effect.owed && (
+            <p data-testid="owner-cancel-owed">{t("cancelOwed", { now: fmt.money(effect.owed.now), after: fmt.money(effect.owed.after) })}</p>
+          )}
+        </div>
+        <p className="text-[13px] text-muted-foreground">{t("cancelSay")}</p>
         <Field id="om-why" label={t("cancelReason")} error={reason.trim().length > 0 && reason.trim().length < 3 ? te("reasonShort") : undefined}>
           <Textarea id="om-why" value={reason} maxLength={300} rows={2} onChange={(e) => setReason(e.target.value)} data-testid="owner-cancel-reason" />
         </Field>
@@ -202,7 +219,10 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
   const [sure, setSure] = React.useState(false);
   const dueBad = kind === "advance" && !!due && !!day && due < day;
   const side = account === "bank" ? data.bank : data.box;
-  const after = value > 0 && day ? ownerAfter(side, kind, value, day) : null;
+  const amountBad = cents || !!over;
+  const dayBad = future || repayEarly;
+  // the balance line never stands next to an amount or a day that is wrong (Sara, 5د-1)
+  const after = value > 0 && day && !amountBad && !dayBad ? ownerAfter(side, kind, value, day) : null;
   return (
     <FormDialog
       open
@@ -216,12 +236,13 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
     >
       <Segmented name={t("kind")} value={kind} onChange={setKind} options={OWNER_KINDS.map((k) => ({ value: k, label: t(`kind_${k}`) }))} />
       {kind === "repay" && owedNow <= 0.005 && <p className="text-[13px] text-muted-foreground" data-testid="owner-nothing-owed">{t("nothingOwed")}</p>}
-      <Field id="om-a" label={t("amount")} error={over ? t("moreThanOwed", { amount: fmt.money(over.owed) }) : cents ? te("number") : undefined}>
+      <Field id="om-a" label={t("amount")} error={over ? t("moreThanOwed", { amount: fmt.money(over.owed) }) : cents ? t("cents") : undefined}>
         <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="owner-amount-input" />
       </Field>
+      <Segmented name={t("account")} value={account} onChange={setAccount} options={(["bank", "cash"] as const).map((a) => ({ value: a, label: t(`account_${a}`) }))} />
       {after && !after.covered && (
         <p className={cn("text-[13px]", after.negative ? "font-semibold text-danger" : "text-muted-foreground")} data-testid="owner-after">
-          {t(after.negative ? `negative_${account}` : `after_${account}`, { amount: fmt.money(after.after) })}
+          {t(after.negative ? `negative_${account}` : `after_${account}`, { now: fmt.money(side!.now), amount: fmt.money(after.after) })}
         </p>
       )}
       {after?.negative && (
@@ -230,7 +251,6 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
           {t("negativeOk")}
         </label>
       )}
-      <Segmented name={t("account")} value={account} onChange={setAccount} options={(["bank", "cash"] as const).map((a) => ({ value: a, label: t(`account_${a}`) }))} />
       <Field id="om-d" label={t("day")} error={future ? te("futureDate") : repayEarly ? t("repayBefore", { day: fmt.date(openAdvances[0].moved_on) }) : undefined}>
         <Input id="om-d" type="date" value={day} max={data.today} onChange={(e) => setDay(e.target.value)} data-testid="owner-day" />
       </Field>
