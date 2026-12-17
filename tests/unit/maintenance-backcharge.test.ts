@@ -91,8 +91,20 @@ describe("our VAT on a deduction (4هـ-3, Abdulaziz's figures)", () => {
     [600, 90, 690],
     [333.33, 50, 383.33],
     [1234.57, 185.19, 1419.76],
+    // Munira: binary products just under the half (33.3 × 15 = 499.49999…) round as Postgres does, up
+    [33.3, 5, 38.3],
+    [4.1, 0.62, 4.72],
+    [64.1, 9.62, 73.72],
   ])("%s → %s → %s", (net, vat, total) => {
     expect(backchargeVat(net, 15)).toEqual({ vat, total });
+  });
+  it("every cost from 0.01 to 2,000.00 rounds as the database's round(net × rate / 100, 2) (exact decimal half up)", () => {
+    for (let c = 1; c <= 200000; c++) {
+      // exact: c halalas × 15 / 100 = c × 15 halala-hundredths; half up on the third decimal
+      const hundredths = c * 15;
+      const vatHalalas = Math.floor(hundredths / 100) + (hundredths % 100 >= 50 ? 1 : 0);
+      expect(backchargeVat(c / 100, 15).vat).toBe(vatHalalas / 100);
+    }
   });
   it("what is left counts deductions before VAT: 600 charged (690 with VAT) on a 650 repair leaves 50", () => {
     expect(backchargeLeft({ status: "resolved", covered: true, cost: 650, backcharges: [{ sub_id: "a", amount: 690, net: 600, status: "approved" }] })).toBe(50);

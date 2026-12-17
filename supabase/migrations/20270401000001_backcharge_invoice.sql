@@ -21,7 +21,9 @@ alter table public.subcontractors
 alter table public.subcontractor_backcharges
   add column if not exists net numeric(14, 2),
   add column if not exists vat numeric(14, 2) not null default 0 check (vat >= 0),
-  add column if not exists vat_percent numeric(5, 2) not null default 0 check (vat_percent between 0 and 100);
+  add column if not exists vat_percent numeric(5, 2) not null default 0 check (vat_percent between 0 and 100),
+  -- its tax standing when recorded: taxed = our invoice on approval, even when a tiny cost's VAT rounds to 0.00 (Munira)
+  add column if not exists taxed boolean not null default false;
 alter table public.subcontractor_backcharges disable trigger user;
 update public.subcontractor_backcharges set net = amount where net is null;
 alter table public.subcontractor_backcharges enable trigger user;
@@ -118,7 +120,7 @@ declare
   v_inv uuid;
 begin
   select * into b from public.subcontractor_backcharges where id = p_id;
-  if b.id is null or b.status <> 'approved' or b.vat <= 0 or b.invoice_id is not null then
+  if b.id is null or b.status <> 'approved' or not b.taxed or b.invoice_id is not null then
     return;
   end if;
   select * into o from public.organizations where id = b.organization_id;
@@ -210,9 +212,9 @@ begin
     raise exception 'more than the repair cost' using errcode = '22023';
   end if;
   v_owner := private.is_owner(m.organization_id);
-  insert into public.subcontractor_backcharges (organization_id, subcontractor_id, agreement_id, contract_id, maintenance_id, forward_id, amount, net, vat, vat_percent, note,
+  insert into public.subcontractor_backcharges (organization_id, subcontractor_id, agreement_id, contract_id, maintenance_id, forward_id, amount, net, vat, vat_percent, taxed, note,
                                                 status, decided_at, decided_by, auto, created_by)
-  values (m.organization_id, p_sub, v_agreement, m.contract_id, m.id, v_forward, p_amount + v_vat, p_amount, v_vat, v_rate, v_note,
+  values (m.organization_id, p_sub, v_agreement, m.contract_id, m.id, v_forward, p_amount + v_vat, p_amount, v_vat, v_rate, v_tax = 'taxed', v_note,
           case when v_owner then 'approved' else 'pending' end, case when v_owner then now() end, case when v_owner then auth.uid() end, v_owner, auth.uid())
   returning * into b;
   if not v_owner then
@@ -258,8 +260,8 @@ begin
   -- rate) → refused, cancel it and record it again (piece 4هـ-3, rule 4)
   if p_approve then
     v_tax := private.backcharge_tax(b.organization_id, b.subcontractor_id);
-    if (v_tax <> 'none') <> (b.vat > 0) or v_tax = 'no_address'
-       or (b.vat > 0 and private.sub_vat_rate(b.organization_id) <> b.vat_percent) then
+    if (v_tax <> 'none') <> b.taxed or v_tax = 'no_address'
+       or (b.taxed and private.sub_vat_rate(b.organization_id) <> b.vat_percent) then
       raise exception 'tax status changed' using errcode = '22023';
     end if;
   end if;
@@ -658,3 +660,31 @@ end;
 $$;
 revoke all on function public.subcontractor_portal_invoice(text, text, text) from public, anon, authenticated;
 grant execute on function public.subcontractor_portal_invoice(text, text, text) to service_role;
+
+-- the buyer's address / city / unified number go on our tax invoice: written with costs.view or finance.manage only,
+-- like his VAT number (Munira)
+create or replace function private.guard_payee_numbers()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null
+     or private.has_permission(new.organization_id, 'costs.view')
+     or private.has_permission(new.organization_id, 'finance.manage') then
+    return new;
+  end if;
+  if tg_table_name = 'subcontractors' then
+    if (tg_op = 'INSERT' and (new.iban is not null or new.vat_number is not null or new.vat_since is not null or new.address is not null or new.cr_number is not null))
+       or (tg_op = 'UPDATE' and (new.iban is distinct from old.iban or new.vat_number is distinct from old.vat_number or new.vat_since is distinct from old.vat_since or new.vat_since_estimated is distinct from old.vat_since_estimated
+                               -- printed on our tax invoice to him (4هـ-3, Munira): the buyer's address and unified number
+                               or new.address is distinct from old.address or new.city is distinct from old.city or new.cr_number is distinct from old.cr_number)) then
+      raise exception 'payee numbers need costs.view' using errcode = '42501';
+    end if;
+  elsif tg_op = 'UPDATE' and old.vat_number is not null and new.vat_number is distinct from old.vat_number then
+    raise exception 'payee numbers need costs.view' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;

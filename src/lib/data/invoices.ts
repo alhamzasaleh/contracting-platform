@@ -31,7 +31,8 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
     cIds.length ? supabase.from("contracts").select("id, number, title, service").in("id", cIds) : Promise.resolve({ data: [] }),
     entityIds.length && can(session, "finance.view") ? supabase.from("qoyod_sync_jobs").select("id, entity_id, status").eq("kind", "invoice").in("entity_id", entityIds) : Promise.resolve({ data: [] }),
     // one invoice's page: the receipt vouchers for the payment it bills (same round as the rest)
-    one
+    // (ours to a subcontractor bills neither: settled by offset, no receipt voucher — Munira)
+    one && (one.payment_id || one.addendum_id)
       ? (one.payment_id ? supabase.from("client_receipts").select("number, amount, paid_on").eq("payment_id", one.payment_id) : supabase.from("client_receipts").select("number, amount, paid_on").eq("addendum_id", one.addendum_id!)).order("created_at")
       : Promise.resolve({ data: [] as Receipt[] }),
     // credit notes against these invoices (a signed measurement took part off)

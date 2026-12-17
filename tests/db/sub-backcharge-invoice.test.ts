@@ -112,6 +112,17 @@ describe("our tax invoice to a VAT-registered subcontractor (4هـ-3, criteria 1
     }
   });
 
+  it("a cost whose VAT rounds to 0.00 is still taxed: invoiced at once by the owner, approvable by him after another records it (Munira)", async () => {
+    const own = await project({ cost: 0.03 });
+    const a = await row(await record(owner, own, 0.03));
+    expect(a).toMatchObject({ net: "0.03", vat: "0.00", amount: "0.03", invoice: expect.stringMatching(/^INV-/) });
+    const other = await project({ cost: 0.03 });
+    const id = await record(finance, other, 0.03);
+    expect((await row(id)).invoice).toBeNull();
+    await as({ userId: owner }, (q) => q("select public.decide_sub_backcharge($1, true)", [id]));
+    expect(await row(id)).toMatchObject({ status: "approved", invoice: expect.stringMatching(/^INV-/) });
+  });
+
   it("the cap is on the cost before VAT: 600.01 on a 600.00 repair is refused (criterion 10)", async () => {
     const p = await project();
     await expect(record(owner, p, 600.01)).rejects.toThrow(/more than the repair cost/);
@@ -235,6 +246,17 @@ describe("the client never sees it; nothing goes to WhatsApp or Qoyod (criteria 
     await record(owner, p);
     const r = await as({ userId: field }, (q) => q("select number from public.invoices where party = 'subcontractor'"));
     expect(r.rows).toHaveLength(0);
+  });
+
+  it("the field supervisor can't change the buyer's address or unified number printed on our invoice (Munira)", async () => {
+    const p = await project();
+    await expectDenied(as({ userId: field }, (q) => q("update public.subcontractors set address = null where id = $1", [p.sub.id])));
+    await expectDenied(as({ userId: field }, (q) => q("update public.subcontractors set city = 'جدة' where id = $1", [p.sub.id])));
+    await expectDenied(as({ userId: field }, (q) => q("update public.subcontractors set cr_number = '1010101010' where id = $1", [p.sub.id])));
+    // his other details stay his to edit (purchases.manage)
+    await as({ userId: field }, (q) => q("update public.subcontractors set notes = 'يتأخر أحياناً' where id = $1", [p.sub.id]));
+    // finance edits them
+    await as({ userId: finance }, (q) => q("update public.subcontractors set address = 'طريق الملك فهد، حي العليا' where id = $1", [p.sub.id]));
   });
 
   it("users never write the invoice or its party", async () => {

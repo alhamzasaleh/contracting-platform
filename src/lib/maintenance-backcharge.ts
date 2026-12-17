@@ -19,9 +19,12 @@ export function backchargeLeft(r: Req) {
   return Math.max(0, r2(r.cost - (r.backcharges ?? []).filter((b) => live(b.status)).reduce((a, b) => a + (b.net ?? b.amount), 0)));
 }
 
-/** our VAT on a deduction (piece 4هـ-3): the cost × the rate, rounded half up — the database's round(…, 2) */
+/**
+ * our VAT on a deduction (piece 4هـ-3): the cost × the rate, rounded half up exactly as the database's
+ * round(net × rate / 100, 2) — in decimal, never binary (33.30 × 15 = 499.49999… in floating point; Munira)
+ */
 export function backchargeVat(net: number, rate: number): { vat: number; total: number } {
-  const vat = Math.round((net * rate + Number.EPSILON) ) / 100;
+  const vat = Math.round(Number((net * rate).toFixed(6))) / 100;
   return { vat, total: r2(net + vat) };
 }
 
