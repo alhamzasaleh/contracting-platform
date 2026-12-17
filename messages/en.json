@@ -1228,7 +1228,8 @@
     "creditInvoice": "Pick one of his invoices on this agreement",
     "creditAlreadyRemoved": "The note was already removed",
     "creditClosedQuarter": "The note is in a closed VAT quarter: reopen the quarter first",
-    "creditReopen": "Record the advance's refund first, or remove his credit note"
+    "creditReopen": "Record the advance's refund first, or remove his credit note",
+    "subInvoiceCreditNote": "His credit note on this invoice is recorded: remove the note first"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3717,7 +3718,8 @@
     "creditRemoveWhat": "Its VAT {vat} becomes expected from him again; the line stays «Removed» in the record.",
     "creditRemoveReason": "Reason",
     "flag_creditDue": "His credit note expected (VAT {vat})",
-    "ofCredited": "lowered by his credit notes {vat}"
+    "ofCredited": "lowered by his credit notes {vat}",
+    "voucherNoteOn": "His credit note {number} is on it: remove the note first to change his invoice or cancel the voucher"
   },
   "petty": {
     "newAccount": "New petty cash account",

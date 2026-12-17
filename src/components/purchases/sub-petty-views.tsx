@@ -871,9 +871,11 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
 function PayLineMenu({ entry, g, others, cancel, setInvoice }: { entry: SubAgreementView["payments"][number]; g: SubAgreementView; others: SubAgreementView["payments"]; cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult> }) {
   const [edit, setEdit] = React.useState(false);
   if (!cancel && !setInvoice) return null;
+  // his live credit note lowers this voucher's invoice: neither the invoice nor the voucher moves under it (Munira, 5ج-2 round 2)
+  const noteOn = g.credit_notes?.find((c) => c.payment_id === entry.id && !c.removed)?.number ?? null;
   return (
     <>
-      <CancelVoucher entry={entry} g={g} cancel={cancel} onEditInvoice={setInvoice ? () => setEdit(true) : undefined} />
+      <CancelVoucher entry={entry} g={g} cancel={cancel} noteOn={noteOn} onEditInvoice={setInvoice ? () => setEdit(true) : undefined} />
       {setInvoice && <AddInvoice pay={entry} others={others} save={setInvoice} cap={invoiceVatMax(g.vat, entry.paid_on, entry.amount, entry.invoice_vat_now ?? entry.vat ?? 0)} open={edit} onClose={() => setEdit(false)} />}
     </>
   );
@@ -885,7 +887,7 @@ function useVatQuarterName() {
   return (period: string) => tf("vatQuarter", { q: Math.floor((Number(period.slice(5, 7)) - 1) / 3) + 1, y: period.slice(0, 4) });
 }
 
-function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null; ack?: ReceiptAck | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
+function CancelVoucher({ entry, g, cancel, onEditInvoice, noteOn = null }: { /** his live credit note on this voucher's invoice */ noteOn?: string | null; entry: { id: string; number: string; paid_on: string; amount: number; inQoyod?: boolean; closedQuarter?: string | null; ack?: ReceiptAck | null }; g: SubAgreementView; /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>; /** «تعديل رقم فاتورته»: a rare correction, in the voucher's menu (Sara, round 3) */ onEditInvoice?: () => void }) {
   const t = useTranslations("subs");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -908,15 +910,16 @@ function CancelVoucher({ entry, g, cancel, onEditInvoice }: { entry: { id: strin
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {onEditInvoice && (
-            <DropdownMenuItem onSelect={onEditInvoice} data-testid="edit-invoice">
+            <DropdownMenuItem disabled={!!noteOn} onSelect={onEditInvoice} data-testid="edit-invoice">
               <FileText /> {t("editInvoice")}
             </DropdownMenuItem>
           )}
           {cancel && (
-            <DropdownMenuItem destructive disabled={entry.inQoyod || !!entry.closedQuarter} onSelect={() => setAsk(true)} data-testid="cancel-voucher">
+            <DropdownMenuItem destructive disabled={entry.inQoyod || !!entry.closedQuarter || !!noteOn} onSelect={() => setAsk(true)} data-testid="cancel-voucher">
               <XCircle /> {t("cancelVoucher")}
             </DropdownMenuItem>
           )}
+          {noteOn && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground" data-testid="voucher-note-on">{t("voucherNoteOn", { number: ltr(noteOn) })}</p>}
           {cancel && entry.inQoyod && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground">{t("cancelInQoyod")}</p>}
           {cancel && !entry.inQoyod && entry.closedQuarter && <p className="max-w-60 px-3 pb-2 text-[12px] text-muted-foreground" data-testid="cancel-closed-quarter">{t("cancelClosedQuarter", { quarter: quarterName(entry.closedQuarter) })}</p>}
         </DropdownMenuContent>

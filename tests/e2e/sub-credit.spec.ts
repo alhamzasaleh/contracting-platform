@@ -48,6 +48,15 @@ test("staff: the expected note on his card, the record dialog checks the VAT, th
   await expect(save).toBeDisabled();
 });
 
+test("a voucher his live note lowers: neither its invoice nor the voucher can change (Munira, 5ج-2 round 2)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-014?noted=1");
+  await page.getByTestId("voucher-more").first().click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByTestId("edit-invoice")).toHaveAttribute("data-disabled", "");
+  await expect(menu.getByTestId("cancel-voucher")).toHaveAttribute("data-disabled", "");
+  await expect(menu.getByTestId("voucher-note-on")).toContainText("احذف تسجيل الإشعار أولاً");
+});
+
 test("the list says it needs action", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors");
   const row = page.getByRole("listitem").filter({ hasText: "مؤسسة الجبس الحديث" });

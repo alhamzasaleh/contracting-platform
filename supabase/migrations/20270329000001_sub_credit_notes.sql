@@ -281,7 +281,7 @@ begin
   if p_key is not null then
     select * into n from public.subcontractor_credit_notes where organization_id = g.organization_id and client_key = p_key;
     if n.id is not null then
-      if n.agreement_id = g.id and n.payment_id = p_payment and n.note_date = p_date and n.net = p_net and n.vat = p_vat then
+      if n.agreement_id = g.id and n.payment_id = p_payment and n.note_number = v_number and n.note_date = p_date and n.net = p_net and n.vat = p_vat then
         return n.id;
       end if;
       raise exception 'key changed' using errcode = '22023';
@@ -940,3 +940,106 @@ end;
 $$;
 revoke all on function public.subcontractor_portal_view(text, text) from public, anon, authenticated;
 grant execute on function public.subcontractor_portal_view(text, text) to service_role;
+
+-- 6) round 2 (Munira): what his live note stands on can't move under it --------------------------------
+-- a) his invoice on the voucher the note lowers: number, VAT, date or removal wait for the note to be removed
+create or replace function public.set_sub_invoice_number(p_payment uuid, p_number text, p_vat numeric default null, p_date date default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p public.subcontractor_payments;
+  v text := private.sub_invoice_text(p_number);
+  v_agreement uuid;
+  v_vat numeric;
+  v_rate numeric;
+  v_date date;
+  v_cn text;
+begin
+  -- the agreement first, then the voucher — the order every other path takes
+  select x.agreement_id into v_agreement from public.subcontractor_payments x where x.id = p_payment;
+  perform 1 from public.subcontractor_agreements where id = v_agreement for update;
+  -- its Qoyod jobs too, so the worker can't claim it between the check and the update (Munira, round 12)
+  perform 1 from public.qoyod_sync_jobs j where j.entity_id = p_payment for update;
+  select * into p from public.subcontractor_payments where id = p_payment for update;
+  if p.id is null or not private.has_permission(p.organization_id, 'finance.manage')
+     or not private.can_access_contract(p.organization_id, private.agreement_contract(p.agreement_id)) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  -- his live note names this invoice and lowers its VAT: the invoice stays as it is until the note is removed
+  -- (Munira, 5ج-2 round 2 — removing / lowering / re-dating it left the note taking off VAT nothing carried)
+  select n.note_number into v_cn from public.subcontractor_credit_notes n
+  where n.payment_id = p.id and n.removed_at is null order by n.note_date desc, n.recorded_at desc limit 1;
+  if v_cn is not null then
+    raise exception 'credit note on it:%', v_cn using errcode = '55000';
+  end if;
+  -- empty = remove it (written on the wrong voucher — Sara, round 3), under the same condition
+  if char_length(coalesce(v, '')) > 40 then
+    raise exception 'invalid invoice number' using errcode = '22023';
+  end if;
+  -- a typo is corrected until the voucher may be in Qoyod (Sara); then it stays
+  if p.invoice_number is not null and private.sub_payment_in_qoyod(p.id) then
+    raise exception 'invoice already set' using errcode = '22023';
+  end if;
+  if v is null and p.invoice_number is null then
+    raise exception 'invalid invoice number' using errcode = '22023';
+  end if;
+  -- his invoice's VAT (Saleh, «أ»): as typed, else what the voucher carries now; never more than its amount holds
+  v_rate := private.sub_vat_rate(p.organization_id);
+  v_vat := case when v is null then null else round(coalesce(p_vat, p.invoice_vat, p.vat), 2) end;
+  if v_vat is not null and (v_vat < 0 or v_vat > private.sub_invoice_vat_max(p.agreement_id, p.paid_on, p.amount, null, coalesce(p.invoice_vat_now, p.vat))) then
+    raise exception 'invalid invoice vat' using errcode = '22023';
+  end if;
+  -- sent to Qoyod without his invoice (past the wait, no VAT there): his invoice can't be added here —
+  -- it needs a correction in Qoyod (Abdulaziz)
+  if v is not null and p.invoice_number is null and private.sub_payment_in_qoyod(p.id) then
+    raise exception 'vat change in qoyod' using errcode = '55000';
+  end if;
+  if v_vat is distinct from p.vat and v is not null and private.sub_payment_in_qoyod(p.id) then
+    raise exception 'vat change in qoyod' using errcode = '55000';
+  end if;
+  -- his invoice's date: as typed, else the one kept, else the payment day; never after today
+  v_date := case when v is null then null else coalesce(p_date, p.invoice_date, p.paid_on) end;
+  if v_date > (now() at time zone 'Asia/Riyadh')::date
+     or (coalesce(v_vat, 0) > 0 and v_date < private.sub_vat_since_of(p.agreement_id)) then
+    raise exception 'invalid invoice date' using errcode = '22023';
+  end if;
+  perform set_config('app.sub_invoice', 'on', true);
+  perform set_config('app.sub_vat', 'on', true);
+  update public.subcontractor_payments
+  set invoice_number = v, invoice_vat = v_vat, invoice_date = v_date, invoice_vat_estimate = null, invoice_vat_now = null, invoice_review = false
+  where id = p.id;
+  perform set_config('app.sub_invoice', 'off', true);
+  perform set_config('app.sub_vat', 'off', true);
+  -- its VAT and the vouchers after it follow
+  perform private.sub_vat_recompute(p.agreement_id);
+  return v;
+end;
+$$;
+revoke all on function public.set_sub_invoice_number(uuid, text, numeric, date) from public, anon;
+grant execute on function public.set_sub_invoice_number(uuid, text, numeric, date) to authenticated;
+
+-- b) cancelling ANY voucher of the agreement that would leave his notes above the VAT still to take off
+-- (after the 2b chain has worked the vouchers out again — runs after subcontractor_payments_zz_vat_recompute)
+create or replace function private.sub_payment_delete_credit_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_note text;
+begin
+  if private.sub_credit_excess(old.agreement_id) > 0.005 then
+    select n.note_number into v_note from public.subcontractor_credit_notes n
+    where n.agreement_id = old.agreement_id and n.removed_at is null order by n.note_date desc, n.recorded_at desc limit 1;
+    raise exception 'credit note on it:%', v_note using errcode = '55000';
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.sub_payment_delete_credit_after() from public;
+create trigger subcontractor_payments_zzz_credit after delete on public.subcontractor_payments
+  for each row execute function private.sub_payment_delete_credit_after();

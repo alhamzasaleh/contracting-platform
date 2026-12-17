@@ -570,6 +570,8 @@ export async function setSubInvoice(input: unknown): Promise<ActionResult> {
   const { error } = await supabase.rpc("set_sub_invoice_number", { p_payment: parsed.data.id, p_number: parsed.data.number ?? "", p_vat: parsed.data.vat ?? null, p_date: parsed.data.date ?? null });
   if (error) {
     if ((error.message ?? "").includes("invoice already set")) return { ok: false, error: "subInvoiceSet" };
+    // his live credit note names this invoice (Munira, 5ج-2 round 2)
+    if ((error.message ?? "").includes("credit note on it")) return { ok: false, error: "subInvoiceCreditNote" };
     if ((error.message ?? "").includes("invalid invoice vat")) return { ok: false, error: "subInvoiceVat", fieldErrors: { vat: "subInvoiceVat" } };
     if ((error.message ?? "").includes("invalid invoice date")) return { ok: false, error: "subInvoiceDate", fieldErrors: { date: "subInvoiceDate" } };
     if ((error.message ?? "").includes("vat change in qoyod")) return { ok: false, error: "subVatInQoyod" };
@@ -827,8 +829,8 @@ const CREDIT_FIELD: Record<string, string> = {
 
 /** the note this dialog's key made, if it is the one asked for */
 async function sameCredit(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, d: z.infer<typeof creditInput>) {
-  const { data } = await supabase.from("subcontractor_credit_notes").select("agreement_id, payment_id, note_date, net, vat").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
-  return !!data && data.agreement_id === d.agreement_id && data.payment_id === d.payment_id && data.note_date === d.note_date
+  const { data } = await supabase.from("subcontractor_credit_notes").select("agreement_id, payment_id, note_number, note_date, net, vat").eq("organization_id", orgId).eq("client_key", d.key).maybeSingle();
+  return !!data && data.agreement_id === d.agreement_id && data.payment_id === d.payment_id && data.note_number === d.number && data.note_date === d.note_date
     && Math.abs(Number(data.net) - d.net) < 0.005 && Math.abs(Number(data.vat) - d.vat) < 0.005;
 }
 

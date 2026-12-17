@@ -286,6 +286,41 @@ describe("what his note relies on (Munira, 5ج-2 round 1)", () => {
     const row = (await asAdmin((q) => q<{ payment_id: string | null; invoice_number: string }>("select payment_id, invoice_number from public.subcontractor_credit_notes where id = $1", [cn]))).rows[0];
     expect(row).toMatchObject({ payment_id: null, invoice_number: "F-1207" });
   });
+  it("round 2, defect 1: his invoice on a voucher his live note lowers can't be changed, removed or re-dated", async () => {
+    const { a, p } = await exampleA();
+    await close(a);
+    const cn = await note(finance, a, p, 300, 45, "CN-E");
+    const today = await day(0);
+    await expectDenied(as({ userId: finance }, (q) => q("select public.set_sub_invoice_number($1, '')", [p])), /credit note on it:CN-E/);
+    await expectDenied(as({ userId: finance }, (q) => q("select public.set_sub_invoice_number($1, 'F-1207', 855)", [p])), /credit note on it:CN-E/);
+    await expectDenied(as({ userId: finance }, (q) => q("select public.set_sub_invoice_number($1, 'F-9999', 900, $2::date)", [p, today])), /credit note on it:CN-E/);
+    expect(await voucher(p)).toMatchObject({ vat: 900, invoice_vat: 900 });
+    // removed, the invoice can be corrected again
+    await as({ userId: finance }, (q) => q("select public.remove_sub_credit_note($1, 'رقم غلط')", [cn]));
+    await as({ userId: finance }, (q) => q("select public.set_sub_invoice_number($1, 'F-1208', 900)", [p]));
+  });
+  it("round 2, defect 2: cancelling another voucher that leaves his note above what is expected is refused", async () => {
+    const c = await contract();
+    const sub = await registeredSub();
+    const a = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, auto_progress, price_includes_vat) values ($1,$2,$3,'جبس','per_m2',15,400,'weekly',false,false) returning id", [org, sub, c.id]))).rows[0].id;
+    const w = (await as({ userId: owner }, (q) => q<{ id: string }>(`insert into public.subcontractor_work (organization_id, agreement_id, work_date, quantity_m2, amount) values ($1,$2,${TODAY} - 20,400,0) returning id`, [org, a]))).rows[0].id;
+    const f1 = (await as({ userId: owner }, (q) => q<{ id: string }>(`insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,${TODAY} - 15,3450,'transfer','F-1') returning id`, [org, a]))).rows[0].id;
+    const f2 = (await as({ userId: owner }, (q) => q<{ id: string }>(`insert into public.subcontractor_payments (organization_id, agreement_id, paid_on, amount, method, invoice_number) values ($1,$2,${TODAY} - 14,3450,'transfer','F-2') returning id`, [org, a]))).rows[0].id;
+    await asAdmin((q) => q("update public.subcontractor_work set quantity_m2 = 380 where id = $1", [w]));
+    await close(a);
+    expect(await expected(a)).toBe(45);
+    const cn = await note(finance, a, f1, 300, 45, "CN-F");
+    await expectDenied(as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1,'خطأ في المبلغ')", [f2])), /credit note on it:CN-F/);
+    await as({ userId: finance }, (q) => q("select public.remove_sub_credit_note($1, 'رقم غلط')", [cn]));
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1,'خطأ في المبلغ')", [f2]));
+  });
+  it("round 2: the same dialog sent again with another note number is a changed key, never «done»", async () => {
+    const { a, p } = await exampleA();
+    await close(a);
+    const key = "6f9a1c2e-0000-4000-8000-0000000000c1";
+    await note(finance, a, p, 300, 45, "CN-K1", TODAY, key);
+    await expectDenied(note(finance, a, p, 300, 45, "CN-K2", TODAY, key), /key changed/);
+  });
   it("criterion 12: more than the chosen invoice's VAT left is refused", async () => {
     const c = await contract();
     const sub = await registeredSub();

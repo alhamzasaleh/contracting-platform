@@ -570,3 +570,15 @@ export const SAMPLE_SUB_STATEMENT_CREDIT: SubStatementDoc = {
   agreements: [{ contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: "أسقف جبس للمجلس", agreed: 6555, earned: 6555, paid: 6900, back: 345, vat: "inc" }],
   today: "2026-12-16",
 };
+
+/** SC-2026-014 once his note CN-0042 is recorded on F-1207: nothing expected, the voucher's invoice locked under it */
+export function withNoted<T extends { agreements: { id: string; credit_due?: unknown; credit_notes?: { id: string; payment_id: string | null; number: string; date: string; net: number; vat: number; file: boolean; invoice_number: string | null; removed: boolean; removed_on: string | null; removed_reason: string | null; closedQuarter?: string | null }[] }[] }>(data: T, on: boolean): T {
+  if (!on) return data;
+  return {
+    ...data,
+    agreements: data.agreements.map((g) => (g.id !== "g14" ? g : {
+      ...g, credit_due: null,
+      credit_notes: [{ id: "cn2", payment_id: "p14", number: "CN-0042", date: "2026-12-16", net: 300, vat: 45, file: true, invoice_number: "F-1207", removed: false, removed_on: null, removed_reason: null, closedQuarter: null }, ...(g.credit_notes ?? [])],
+    })),
+  };
+}
