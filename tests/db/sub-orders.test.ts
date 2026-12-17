@@ -281,3 +281,15 @@ describe("Munira's review of 4ز, round 2", () => {
     await expect(addendum(p)).rejects.toThrow(/request closed/);
   });
 });
+
+describe("Abdulaziz's match of 4ز", () => {
+  it("the agreement made when he accepts says he supplies the materials (his price is the whole cost)", async () => {
+    const p = await project();
+    const ad = await addendum(p);
+    await accept(ad);
+    const id = await offer(owner, p, ad);
+    await answer(p, id, true);
+    const o = await order(id);
+    expect((await asAdmin((q) => q<{ s: string }>("select supplies as s from public.subcontractor_agreements where id = $1", [o.agreement_id]))).rows[0].s).toBe("sub");
+  });
+});

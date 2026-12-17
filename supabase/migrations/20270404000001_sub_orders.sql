@@ -553,8 +553,9 @@ begin
     if not s.is_active then
       raise exception 'subcontractor inactive' using errcode = '22023';
     end if;
-    insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule, status, price_includes_vat, created_by)
-    values (o.organization_id, o.subcontractor_id, o.contract_id, o.scope, 'lump', o.amount, 'weekly', 'active', o.price_includes_vat, o.created_by)
+    -- his price is the whole cost of the work (the order's margin counts it so): he supplies the materials (Abdulaziz's match)
+    insert into public.subcontractor_agreements (organization_id, subcontractor_id, contract_id, scope, basis, rate, schedule, status, price_includes_vat, supplies, created_by)
+    values (o.organization_id, o.subcontractor_id, o.contract_id, o.scope, 'lump', o.amount, 'weekly', 'active', o.price_includes_vat, 'sub', o.created_by)
     returning id into v_agreement;
     update public.subcontractor_orders set status = 'accepted', agreement_id = v_agreement, answered_at = now() where id = o.id;
     v_action := 'accepted';
