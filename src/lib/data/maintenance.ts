@@ -28,6 +28,18 @@ export type MaintenanceItem = {
   warrantyActive?: boolean;
   /** repair costs taken off a subcontractor who declined it (piece 4هـ-2): finance.view, or purchases.view + costs.view */
   backcharges?: MaintenanceBackcharge[];
+  /** a supply-and-install order: no additional works (piece 4ز) */
+  items?: boolean;
+  /** piece 4ز: the request priced to the client as additional works (quotes.view / finance.view) and the work orders to subcontractors (purchases.view + costs.view) */
+  extra?: ExtraWork;
+};
+export type ExtraWork = {
+  addendum: { id: string; number: string; title: string; description: string; status: string; amount: number; total: number; /** the expected cost of his work (costs.view) */ cost?: number | null } | null;
+  orders: SubOrderView[];
+};
+export type SubOrderView = {
+  id: string; sub_name: string; sub_number: string; scope: string; amount: number; includes_vat: boolean; net: number; vat: number; total: number;
+  status: "offered" | "accepted" | "declined" | "withdrawn"; answered_at: string | null; decline_reason: string | null; withdraw_reason: string | null; created_at: string;
 };
 export type MaintenanceBackcharge = {
   id: string; sub_id: string; sub_name: string; amount: number; note: string | null;
@@ -60,6 +72,8 @@ export type MaintenancePageData = {
   backcharge?: { record: boolean; decide: boolean; owner: boolean; /** invoices open with finance.view (money documents, #14) */ invoices?: boolean };
   /** signs the ready WhatsApp messages */
   orgName?: string;
+  /** piece 4ز: price a request to the client (quotes.manage), offer it to a subcontractor (quotes.manage + costs.view + purchases.view) */
+  extraWork?: { price: boolean; order: boolean; seeCost: boolean; minMargin: number | null; vatRate: number; subs: { id: string; number: string; name: string; registered: boolean; link_live: boolean | null }[] };
 };
 
 /** every column but `cost` (costs.view only — read through maintenance_costs) */
@@ -78,7 +92,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     const contractIds = [...new Set((data ?? []).map((r) => r.contract_id))];
     // through the function: a field supervisor can't read contracts (and never sees their value)
     return contractIds.length
-      ? supabase.rpc("project_contracts", { p_org: orgId }).then(({ data: cs }) => (cs ?? []).filter((c) => contractIds.includes(c.id)).map((c) => ({ id: c.id, number: c.number, client_id: c.client_id, title: c.title, client_name: c.client_name, client_phone: c.client_phone })))
+      ? supabase.rpc("project_contracts", { p_org: orgId }).then(({ data: cs }) => (cs ?? []).filter((c) => contractIds.includes(c.id)).map((c) => ({ id: c.id, number: c.number, client_id: c.client_id, title: c.title, client_name: c.client_name, client_phone: c.client_phone, service: c.service })))
       : [];
   });
   // forwards to subcontractors (piece 4هـ-1), their «done» photos signed with the request's
@@ -141,6 +155,34 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     : { data: [], error: null };
   if (heldRows.error) throw new Error(`maintenance offsets: ${heldRows.error.code}`);
   const invoicedOffset = new Set<string | null | undefined>((heldRows.data ?? []).map((x) => x.backcharge_id));
+  // piece 4ز: the request priced to the client and the orders to subcontractors — each read with its own rule, a failed read throws
+  const seeAddenda = can(session, "quotes.view") || can(session, "finance.view");
+  const seeOrders = can(session, "purchases.view") && can(session, "costs.view");
+  const offer = can(session, "quotes.manage") && seeOrders;
+  const [adRows, orderRows, costOf, subRows, linkRows, settings] = await Promise.all([
+    seeAddenda ? supabase.from("addenda").select("id, number, title, description, status, amount, total, maintenance_request_id").eq("organization_id", orgId).not("maintenance_request_id", "is", null) : Promise.resolve({ data: [], error: null }),
+    seeOrders ? supabase.rpc("sub_order_list", { p_org: orgId }) : Promise.resolve({ data: [], error: null }),
+    can(session, "costs.view") && seeAddenda ? supabase.from("addendum_costs").select("addendum_id, other_cost").eq("organization_id", orgId) : Promise.resolve({ data: [], error: null }),
+    offer ? supabase.from("subcontractors").select("id, number, name, vat_number, vat_since, is_active").eq("organization_id", orgId).eq("is_active", true).order("name") : Promise.resolve({ data: [], error: null }),
+    offer && can(session, "purchases.manage") ? supabase.from("subcontractor_portal_links").select("subcontractor_id, expires_at, revoked_at").eq("organization_id", orgId).is("revoked_at", null) : Promise.resolve({ data: null, error: null }),
+    can(session, "quotes.manage") ? supabase.from("pricing_settings").select("min_margin_percent, vat_percent").eq("organization_id", orgId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+  ]);
+  for (const [what, r] of [["addenda", adRows], ["orders", orderRows], ["addendum costs", costOf], ["subcontractors", subRows], ["links", linkRows]] as const)
+    if (r.error) throw new Error(`maintenance ${what}: ${r.error.code}`);
+  const otherCost = new Map((costOf.data ?? []).map((c) => [c.addendum_id, Number(c.other_cost)]));
+  const liveAd = new Map((adRows.data ?? []).filter((a) => a.status !== "rejected" && a.status !== "cancelled").map((a) => [a.maintenance_request_id as string, a]));
+  const ordersOf = new Map<string, SubOrderView[]>();
+  for (const o of orderRows.data ?? []) {
+    if (!o.maintenance_id) continue;
+    ordersOf.set(o.maintenance_id, [...(ordersOf.get(o.maintenance_id) ?? []), {
+      id: o.id, sub_name: o.subcontractor_name, sub_number: o.subcontractor_number, scope: o.scope, amount: Number(o.amount), includes_vat: o.price_includes_vat,
+      net: Number(o.net), vat: Number(o.vat), total: Number(o.total), status: o.status as SubOrderView["status"], answered_at: o.answered_at,
+      decline_reason: o.decline_reason, withdraw_reason: o.withdraw_reason, created_at: o.created_at,
+    }]);
+  }
+  const nowIso = new Date().toISOString();
+  const liveLink = linkRows.data ? new Set(linkRows.data.filter((l) => l.expires_at > nowIso).map((l) => l.subcontractor_id)) : null;
+  const dRiyadh = today();
   const repairCost = new Map(costRows.map((c) => [c.id, c.cost]));
   const list = list0 ?? [];
   const contract = new Map(contracts.map((c) => [c.id, c]));
@@ -180,6 +222,14 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
         warrantyActive: c ? activeWarranty.has(c.number) : false,
         backcharges: backchargesOf.get(r.id) ?? [],
         backchargeTax: taxOf,
+        items: c?.service === "items",
+        extra: (() => {
+          const a = liveAd.get(r.id);
+          return {
+            addendum: a ? { id: a.id, number: a.number, title: a.title, description: a.description, status: a.status, amount: Number(a.amount), total: Number(a.total), cost: otherCost.has(a.id) ? otherCost.get(a.id)! : null } : null,
+            orders: ordersOf.get(r.id) ?? [],
+          };
+        })(),
       };
     }),
     warranties: (warranties ?? [])
@@ -198,5 +248,13 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
     },
     subLinks: can(session, "purchases.view") && can(session, "costs.view"),
     orgName: session.organization.name,
+    extraWork: {
+      price: can(session, "quotes.manage"),
+      order: offer,
+      seeCost: can(session, "costs.view"),
+      minMargin: settings.data?.min_margin_percent != null ? Number(settings.data.min_margin_percent) : null,
+      vatRate: Number(settings.data?.vat_percent ?? 15),
+      subs: (subRows.data ?? []).map((x) => ({ id: x.id, number: x.number, name: x.name, registered: !!x.vat_number && !!x.vat_since && x.vat_since <= dRiyadh, link_live: liveLink ? liveLink.has(x.id) : null })),
+    },
   };
 }

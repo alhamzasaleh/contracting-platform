@@ -85,18 +85,39 @@ function withTax(d: MaintenancePageData, tax: "taxed" | "no_address", held = fal
   };
 }
 
-export default async function PreviewMaintenance({ searchParams }: { searchParams: Promise<{ r?: string; contract?: string; tax?: string }> }) {
+// ?extra=1 (piece 4ز): requests NOT covered by the warranty, the client pays — priced as additional works, then a work order
+// to a subcontractor once the client accepted. One per state: to price · priced, to send · sent, waiting for the client ·
+// accepted with an order waiting for the subcontractor · his order accepted (profit line).
+const XW_BASE = { contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", photos: [], source: "client" as const, assigned_to: "u2", covered: false, cost: 0, reply: null, internal_note: null, resolved_at: null, client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT] };
+const xwAd = (id: string, number: string, status: string, o: { amount: number; cost?: number }) => ({ id, number, title: "دهان غرفة السائق", description: "دهان جدران وسقف غرفة السائق، لونين.", status, amount: o.amount, total: Math.round(o.amount * 115) / 100, cost: o.cost ?? null });
+const xwOrder = (id: string, status: "offered" | "accepted", o: { amount: number; answered?: number }) => ({
+  id, sub_name: PAINT.name, sub_number: PAINT.number, scope: "دهان جدران وسقف غرفة السائق، لونين.", amount: o.amount, includes_vat: false, net: o.amount, vat: Math.round(o.amount * 15) / 100, total: Math.round(o.amount * 115) / 100,
+  status, answered_at: o.answered != null ? ago(o.answered) : null, decline_reason: null, withdraw_reason: null, created_at: ago(1),
+});
+const EXTRA_REQUESTS: MaintenancePageData["requests"] = [
+  { ...XW_BASE, id: "x1", number: "MR-2026-020", body: "نبي دهان غرفة السائق بنفس لون المجلس.", status: "open", created_at: ago(0.5), extra: { addendum: null, orders: [] } },
+  { ...XW_BASE, id: "x2", number: "MR-2026-019", body: "تركيب كرانيش جبس في المدخل.", status: "in_progress", created_at: ago(2), extra: { addendum: { ...xwAd("a2", "AD-2026-006", "draft", { amount: 1400, cost: 900 }), title: "كرانيش جبس المدخل", description: "تركيب كرانيش جبس 12 متر طولي في المدخل." }, orders: [] } },
+  { ...XW_BASE, id: "x3", number: "MR-2026-018", body: "دهان سور الحوش من الداخل.", status: "in_progress", created_at: ago(3), extra: { addendum: { ...xwAd("a3", "AD-2026-005", "sent", { amount: 2200, cost: 1500 }), title: "دهان سور الحوش", description: "دهان السور من الداخل، 60 م²." }, orders: [] } },
+  { ...XW_BASE, id: "x4", number: "MR-2026-017", body: "نبي دهان غرفة السائق بلونين.", status: "in_progress", created_at: ago(4), extra: { addendum: xwAd("a4", "AD-2026-004", "accepted", { amount: 1800, cost: 1100 }), orders: [xwOrder("o4", "offered", { amount: 1100 })] } },
+  { ...XW_BASE, id: "x5", number: "MR-2026-007", body: "دهان المستودع.", status: "in_progress", created_at: ago(6), extra: { addendum: { ...xwAd("a5", "AD-2026-003", "accepted", { amount: 1200, cost: 700 }), title: "دهان المستودع", description: "دهان جدران المستودع، لون واحد." }, orders: [{ ...xwOrder("o5", "accepted", { amount: 700, answered: 2 }), scope: "دهان جدران المستودع، لون واحد." }] } },
+];
+const EXTRA_RIGHTS: NonNullable<MaintenancePageData["extraWork"]> = {
+  price: true, order: true, seeCost: true, minMargin: 20, vatRate: 15,
+  subs: [{ id: "s9", number: PAINT.number, name: PAINT.name, registered: true, link_live: true }, { id: "s8", number: GYPSUM.number, name: GYPSUM.name, registered: false, link_live: false }],
+};
+
+export default async function PreviewMaintenance({ searchParams }: { searchParams: Promise<{ r?: string; contract?: string; tax?: string; extra?: string }> }) {
   const t = await getTranslations("maintenance");
-  const { r, contract, tax } = await searchParams;
+  const { r, contract, tax, extra } = await searchParams;
   // ?tax=taxed: «ورشة اللمسة» VAT-registered with his address (4هـ-3) — deductions carry our VAT and invoices (the
   // subcontractors' `?tax=1` preview has the same figures); ?tax=no_address: registered, his address missing (the waiting
   // deduction can't be approved — said on it); ?tax=held: his tax invoice on the approved one's offset (cancel said, not offered)
-  const data: MaintenancePageData = tax === "taxed" || tax === "no_address" ? withTax(DATA, tax) : tax === "held" ? withTax(DATA, "taxed", true) : DATA;
+  const data: MaintenancePageData = tax === "taxed" || tax === "no_address" ? withTax(DATA, tax) : tax === "held" ? withTax(DATA, "taxed", true) : extra ? { ...DATA, requests: [...EXTRA_REQUESTS, ...DATA.requests], extraWork: EXTRA_RIGHTS } : DATA;
   return (
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
       <ProjectsTabs base="/dev/preview" subs />
-      <MaintenanceView data={data} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop, extendLink: previewExtendSubLink, recordBackcharge: previewNoop, decideBackcharge: previewNoop, cancelBackcharge: previewNoop }} />
+      <MaintenanceView data={data} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop, extendLink: previewExtendSubLink, recordBackcharge: previewNoop, decideBackcharge: previewNoop, cancelBackcharge: previewNoop, priceExtra: previewNoop, sendExtra: previewNoop, offerOrder: previewNoop, withdrawOrder: previewNoop }} />
     </div>
   );
 }

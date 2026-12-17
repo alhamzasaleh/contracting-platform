@@ -49,7 +49,7 @@ const ERRORS: [RegExp, string][] = [
   [/order already live/, "orderLive"],
   [/no live link/, "noLiveLink"],
   [/subcontractor inactive/, "subInactive"],
-  [/phone in the text/, "phoneInText"],
+  [/phone in the text/, "forwardPhone"],
   [/request covered/, "orderCovered"],
   [/addenda_one_per_request|duplicate key/, "orderAddendumLive"],
   [/order not offered/, "orderAnswered"],

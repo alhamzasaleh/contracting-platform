@@ -196,7 +196,7 @@ const priceSchema = z
   .strict();
 
 /** Price the request to the client as additional works on its contract (quotes.manage); the owner's own is approved at once. */
-export async function priceExtraWork(input: unknown): Promise<ActionResult<{ status: string }>> {
+export async function priceExtraWork(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   if (!can(session, "quotes.manage")) return { ok: false, error: "noAccess" };
   const parsed = priceSchema.safeParse(input);
@@ -208,13 +208,13 @@ export async function priceExtraWork(input: unknown): Promise<ActionResult<{ sta
   if (!r) return { ok: false, error: "noAccess" };
   if (r.covered) return { ok: false, error: "orderCovered" };
   const saved = await saveAddendum({ contract_id: r.contract_id, title: v.title, description: v.description, amount: v.amount, extra_days: 0, maintenance_request_id: r.id, submit: true });
-  if (!saved.ok) return { ...saved, error: saved.error === "invalid" ? "orderAddendumLive" : saved.error };
+  if (!saved.ok) return { ok: false, error: saved.error === "invalid" ? "orderAddendumLive" : saved.error };
   if (v.cost != null && can(session, "costs.view")) {
     const { data: ad } = await supabase.from("addenda").select("id").eq("maintenance_request_id", r.id).not("status", "in", "(rejected,cancelled)").maybeSingle();
     if (ad) await saveAddendumCost({ addendum_id: ad.id, material_cost: 0, other_cost: v.cost });
   }
   refreshExtraWork();
-  return saved;
+  return { ok: true };
 }
 
 /** The approved additional works go to the client's page. */
