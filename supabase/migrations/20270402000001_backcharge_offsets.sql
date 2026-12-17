@@ -913,3 +913,130 @@ begin
 end;
 $$;
 
+
+-- each deduction's share of what a voucher / a receipt counted as taken, frozen with it (Munira, round 3): cancelling a
+-- deduction takes off exactly the share it had when the document was made. Recounting from today's offsets went
+-- wrong both ways — offsets made after the voucher (still 690 after cancelling) and another deduction's offsets of
+-- the same day (its 115 wiped) — since offsets are deleted and written again as his work moves.
+create or replace function private.sub_taken_parts(p_agreement uuid, p_day date, p_at timestamptz)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_object_agg(y.k, y.v) filter (where y.v > 0), '{}'::jsonb)
+  from (
+    select x.k, round(sum(x.v), 2) as v
+    from (
+      select o.backcharge_id::text as k, o.amount as v
+      from public.subcontractor_payments o
+      where o.agreement_id = p_agreement and o.method = 'offset' and o.paid_on <= p_day and o.created_at <= p_at
+      union all
+      select b.id::text, greatest(0, b.amount - coalesce((select sum(o.amount) from public.subcontractor_payments o
+                                                          where o.backcharge_id = b.id and o.created_at <= p_at), 0))
+      from public.subcontractor_backcharges b
+      where b.agreement_id = p_agreement and b.status = 'approved' and b.decided_at <= p_at
+        and (b.decided_at at time zone 'Asia/Riyadh')::date <= p_day
+    ) x
+    group by x.k
+  ) y
+$$;
+revoke all on function private.sub_taken_parts(uuid, date, timestamptz) from public;
+
+-- the total is the sum of the parts (one rule)
+create or replace function private.sub_taken_at(p_agreement uuid, p_day date, p_at timestamptz)
+returns numeric
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(e.value::numeric), 0) from jsonb_each_text(private.sub_taken_parts(p_agreement, p_day, p_at)) e
+$$;
+revoke all on function private.sub_taken_at(uuid, date, timestamptz) from public;
+
+alter table public.subcontractor_payments add column taken_parts jsonb not null default '{}'::jsonb;
+alter table public.subcontractor_receipts add column taken_parts jsonb not null default '{}'::jsonb;
+
+create or replace function private.sub_payment_taken()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    -- only cancelling a deduction takes its share off (users never write them)
+    if coalesce(current_setting('app.sub_taken', true), '') <> 'on' then
+      new.taken_then := old.taken_then;
+      new.taken_parts := old.taken_parts;
+    end if;
+    return new;
+  end if;
+  new.taken_parts := private.sub_taken_parts(new.agreement_id, new.paid_on, now());
+  new.taken_then := private.sub_taken_at(new.agreement_id, new.paid_on, now());
+  return new;
+end;
+$$;
+revoke all on function private.sub_payment_taken() from public;
+drop trigger subcontractor_payments_taken on public.subcontractor_payments;
+create trigger subcontractor_payments_taken before insert or update of taken_then, taken_parts on public.subcontractor_payments
+  for each row execute function private.sub_payment_taken();
+
+-- a receipt freezes its parts the same way (record_sub_receipt writes its taken_then)
+create or replace function private.sub_receipt_taken_parts()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    if coalesce(current_setting('app.sub_taken', true), '') <> 'on' then
+      new.taken_then := old.taken_then;
+      new.taken_parts := old.taken_parts;
+    end if;
+    return new;
+  end if;
+  new.taken_parts := private.sub_taken_parts(new.agreement_id, new.received_on, now());
+  return new;
+end;
+$$;
+revoke all on function private.sub_receipt_taken_parts() from public;
+create trigger subcontractor_receipts_taken before insert or update of taken_then, taken_parts on public.subcontractor_receipts
+  for each row execute function private.sub_receipt_taken_parts();
+
+-- a deduction no longer approved: its own share off every receipt that counted it (was: its whole amount off the
+-- receipts of its own agreement — wrong when its offsets sat on another project, Munira)
+create or replace function private.sub_receipt_snap_on_backcharge()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status = 'approved' and new.status is distinct from 'approved' then
+    perform set_config('app.sub_taken', 'on', true);
+    update public.subcontractor_receipts x
+    set taken_then = greatest(0, x.taken_then - (x.taken_parts ->> old.id::text)::numeric),
+        taken_parts = x.taken_parts - old.id::text
+    where x.subcontractor_id = old.subcontractor_id and x.status = 'live' and x.taken_parts ? old.id::text;
+    perform set_config('app.sub_taken', 'off', true);
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.sub_receipt_snap_on_backcharge() from public;
+
+-- documents already made: their parts as they stood when made (offsets made since are after them)
+do $$
+begin
+  perform set_config('app.sub_taken', 'on', true);
+  update public.subcontractor_payments p set taken_parts = private.sub_taken_parts(p.agreement_id, p.paid_on, p.created_at)
+  where p.method <> 'offset' and p.taken_then > 0;
+  update public.subcontractor_receipts x set taken_parts = private.sub_taken_parts(x.agreement_id, x.received_on, x.created_at)
+  where x.taken_then > 0;
+  perform set_config('app.sub_taken', 'off', true);
+end;
+$$;

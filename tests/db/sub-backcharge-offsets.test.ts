@@ -335,3 +335,44 @@ describe("Munira's review of the offsets, round 2", () => {
     expect(Number(ce)).toBe(0);
   });
 });
+
+describe("Munira's review of the offsets, round 3: a cancelled deduction takes off only its share frozen on each voucher", () => {
+  const takenOf = async (id: string) => (await asAdmin((q) => q<{ t: string }>("select taken_then::text as t from public.subcontractor_payments where id = $1", [id]))).rows[0].t;
+
+  it("R3a: a voucher counted a held deduction later settled on another project; cancelling it brings the voucher back to 0", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const d1 = await deduct(sub, a.contract); // 690 held on A
+    const v = await pay(a.agreement, 400); // paid ahead on A
+    expect(await takenOf(v)).toBe("690.00");
+    await project(sub, 23, 111); // his work on B → D1 settles it by offset
+    expect((await offsets(sub)).length).toBeGreaterThan(0);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1,'غلط')", [d1]));
+    expect(await takenOf(v)).toBe("0.00");
+  });
+
+  it("R3b: cancelling one deduction leaves another's share on the voucher, offsets written after it the same day", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 0);
+    const d1 = await deduct(sub, a.contract); // 690 held on A
+    await deduct(sub, b.contract, 100); // 115 held on B
+    const v = await pay(b.agreement, 500);
+    expect(await takenOf(v)).toBe("115.00");
+    await addWork(b.agreement, 111, 1);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1,'غلط')", [d1]));
+    expect(await takenOf(v)).toBe("115.00");
+  });
+
+  it("users can't write the parts", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    await deduct(sub, a.contract);
+    const v = await pay(a.agreement, 400);
+    await asAdmin((q) => q("update public.subcontractor_payments set taken_parts = '{}'::jsonb, taken_then = 0 where id = $1", [v]));
+    expect(await takenOf(v)).toBe("690.00");
+  });
+});

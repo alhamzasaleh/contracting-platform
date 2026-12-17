@@ -307,22 +307,16 @@ begin
     returning id into v_cn;
   end if;
   -- an approved one cancelled: the vouchers that counted it count it no more, so «left after» stays his
-  -- statement's (Munira) — as cancelling a voucher lowers paid_before of the later ones. Only ITS share comes off
-  -- each voucher (its offsets on that agreement by the voucher's day, and what of it was still with us on its own
-  -- agreement), taken before its offsets go: recounting from today's offsets would drop offsets settled again
-  -- since (Munira, round 2)
+  -- statement's (Munira) — as cancelling a voucher lowers paid_before of the later ones. Exactly ITS share as frozen
+  -- on each voucher when it was made (`taken_parts`, 20270402000001): recounting from today's offsets went wrong
+  -- (Munira, rounds 2 and 3). Receipts: private.sub_receipt_snap_on_backcharge, by the same parts.
   if b.status = 'approved' then
     perform set_config('app.sub_taken', 'on', true);
     update public.subcontractor_payments p
-    set taken_then = greatest(0, p.taken_then - least(b.amount,
-          coalesce((select sum(o.amount) from public.subcontractor_payments o
-                    where o.backcharge_id = b.id and o.method = 'offset' and o.agreement_id = p.agreement_id and o.paid_on <= p.paid_on), 0)
-          + case when b.agreement_id = p.agreement_id
-                 then greatest(0, b.amount - coalesce((select sum(o.amount) from public.subcontractor_payments o where o.backcharge_id = b.id and o.method = 'offset'), 0))
-                 else 0 end))
+    set taken_then = greatest(0, p.taken_then - (p.taken_parts ->> b.id::text)::numeric),
+        taken_parts = p.taken_parts - b.id::text
     where p.agreement_id in (select a.id from public.subcontractor_agreements a where a.subcontractor_id = b.subcontractor_id)
-      and p.method <> 'offset' and p.taken_then > 0
-      and b.decided_at <= p.created_at and (b.decided_at at time zone 'Asia/Riyadh')::date <= p.paid_on;
+      and p.method <> 'offset' and p.taken_parts ? b.id::text;
     perform set_config('app.sub_taken', 'off', true);
   end if;
   update public.subcontractor_backcharges
