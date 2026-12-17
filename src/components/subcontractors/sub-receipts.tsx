@@ -133,8 +133,9 @@ export function ReceiveDialog({ agreements, start, who, project, balanceDays, on
 }
 
 /** One receipt among his movements: «سند قبض SR-… · رجّع 345.00 · تحويل · date», cancelled ones struck with the reason. */
-export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName, cancel }: {
+export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName, onPage = false, cancel }: {
   r: SubReceipt; base: string; canSeeVouchers: boolean; sub: { name: string; phone: string | null }; project: string; orgName: string;
+  /** he has a live page link: the WhatsApp text points to the receipt there (Sara, 5ج-2), else it doesn't */ onPage?: boolean;
   /** the owner only */ cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>;
 }) {
   const t = useTranslations("subs");
@@ -168,7 +169,7 @@ export function ReceiptMoveLine({ r, base, canSeeVouchers, sub, project, orgName
         {dead ? (
           <WhatsAppButton phone={sub.phone} label={t("waRefundCancelButton")} text={t("waRefundCancel", { name: sub.name, amount: fmt.money(r.amount), project, org: orgName })} />
         ) : (
-          <WhatsAppButton phone={sub.phone} label={t("waRefundButton")} text={t("waRefund", { name: sub.name, amount: fmt.money(r.amount), project, org: orgName })} />
+          <WhatsAppButton phone={sub.phone} label={t("waRefundButton")} text={t(onPage ? "waRefund" : "waRefundNoPage", { name: sub.name, amount: fmt.money(r.amount), project, org: orgName })} />
         )}
         {/* the amount in its own column at the edge, «⋯» last (Sara, 5ج-1) */}
         <span className={cn("min-w-[6.5rem] text-end font-latin whitespace-nowrap tabular-nums", dead && "text-muted-foreground line-through")}>

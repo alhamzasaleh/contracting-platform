@@ -942,6 +942,26 @@ revoke all on function public.subcontractor_portal_view(text, text) from public,
 grant execute on function public.subcontractor_portal_view(text, text) to service_role;
 
 -- 6) round 2 (Munira): what his live note stands on can't move under it --------------------------------
+
+-- one check after anything that can lower the VAT his live notes stand on (Munira, 5ج-2 rounds 2–3)
+create or replace function private.sub_credit_check(p_agreement uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_note text;
+begin
+  if private.sub_credit_excess(p_agreement) > 0.005 then
+    select n.note_number into v_note from public.subcontractor_credit_notes n
+    where n.agreement_id = p_agreement and n.removed_at is null order by n.note_date desc, n.recorded_at desc limit 1;
+    raise exception 'credit note on it:%', v_note using errcode = '55000';
+  end if;
+end;
+$$;
+revoke all on function private.sub_credit_check(uuid) from public;
+
 -- a) his invoice on the voucher the note lowers: number, VAT, date or removal wait for the note to be removed
 create or replace function public.set_sub_invoice_number(p_payment uuid, p_number text, p_vat numeric default null, p_date date default null)
 returns text
@@ -1015,6 +1035,8 @@ begin
   perform set_config('app.sub_vat', 'off', true);
   -- its VAT and the vouchers after it follow
   perform private.sub_vat_recompute(p.agreement_id);
+  -- another voucher's invoice lowered / removed: his notes on the agreement still need VAT behind them (Munira, round 3)
+  perform private.sub_credit_check(p.agreement_id);
   return v;
 end;
 $$;
@@ -1043,3 +1065,25 @@ $$;
 revoke all on function private.sub_payment_delete_credit_after() from public;
 create trigger subcontractor_payments_zzz_credit after delete on public.subcontractor_payments
   for each row execute function private.sub_payment_delete_credit_after();
+
+-- c) his registration day / VAT number corrected (the estimated day «whatever his vouchers»): his vouchers' VAT
+-- is worked out again first (subcontractors_zz_voucher_vat), then his live notes must still have VAT behind them
+create or replace function private.sub_vat_change_credit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  g record;
+begin
+  for g in select distinct n.agreement_id from public.subcontractor_credit_notes n
+           where n.subcontractor_id = new.id and n.removed_at is null loop
+    perform private.sub_credit_check(g.agreement_id);
+  end loop;
+  return null;
+end;
+$$;
+revoke all on function private.sub_vat_change_credit() from public;
+create trigger subcontractors_zzz_credit after update of vat_number, vat_since on public.subcontractors
+  for each row execute function private.sub_vat_change_credit();

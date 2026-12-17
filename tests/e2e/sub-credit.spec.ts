@@ -7,6 +7,8 @@ import { expect, test } from "@playwright/test";
  */
 test("staff: the expected note on his card, the record dialog checks the VAT, the removed one stays", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-014");
+  // the head says it, not only the box further down (Sara, 5ج-2 round 2)
+  await expect(page.getByTestId("sub-head-credit")).toContainText("ينتظر إشعاره الدائن");
   const due = page.getByTestId("credit-due");
   await expect(due).toContainText("ينتظر إشعاره الدائن");
   // the invoice number never breaks at its hyphen (Sara, 5ج-2): joined with word joiners
@@ -58,6 +60,19 @@ test("a voucher his live note lowers: neither its invoice nor the voucher can ch
   await expect(menu.getByTestId("edit-invoice")).toHaveAttribute("data-disabled", "");
   await expect(menu.getByTestId("cancel-voucher")).toHaveAttribute("data-disabled", "");
   await expect(menu.getByTestId("voucher-note-on")).toContainText("احذف تسجيل الإشعار أولاً");
+});
+
+test("the WhatsApp texts: his note made out to us; a receipt never points to a page he can't open (Sara, 5ج-2 round 2)", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-014");
+  const ask = decodeURIComponent((await page.getByTestId("credit-due").locator("a[href*='wa.me']").getAttribute("href")) ?? "");
+  expect(ask).toContain("بيانات المشتري في الإشعار: مؤسسة لاست كوت");
+  expect(ask).toContain("311111111111113");
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-014");
+  const more = page.getByTestId("sub-moves-more");
+  if (await more.count()) await more.locator("summary").first().click();
+  const back = decodeURIComponent((await page.getByTestId("receipt-line").first().locator("a[href*='wa.me']").getAttribute("href")) ?? "");
+  expect(back).toContain("استلمنا منك");
+  expect(back).not.toContain("صفحتك");
 });
 
 test("the list says it needs action", async ({ page }) => {

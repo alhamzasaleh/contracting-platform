@@ -144,6 +144,12 @@ function SubHead({ s, own, all, base, today, payday, canManage, canPay, noProjec
           {/* the line adds up to the balance (Sara, 4هـ-2): what was taken off him for repairs */}
           {x.taken > 0.005 && <span data-testid="sub-head-taken">{t("subsTakenShort", { v: fmt.money(x.taken) })}</span>}
         </p>
+        {/* his credit note expected (Sara, 5ج-2): the head said 0.00 while the card asked for it further down */}
+        {own.some((g) => g.credit_due) && (
+          <p className="text-[13px] font-bold text-sand" data-testid="sub-head-credit">
+            {t("headCreditDue", { vat: fmt.money(own.reduce((a, g) => a + (g.credit_due?.vat ?? 0), 0)) })}
+          </p>
+        )}
         {/* a voucher he says never reached him: a money dispute, seen before anything else is paid (Sara, 5أ) */}
         {row?.reported && (
           <p className="text-[13px] font-bold text-sand" data-testid="sub-head-reported">
@@ -678,6 +684,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                       sub={{ name: s.name, phone: s.phone }}
                       project={p?.client ?? ""}
                       orgName={orgName}
+                      buyer={data.buyer}
                       rate={data.vatRate ?? 15}
                       actions={data.canPay && actions?.recordCredit ? { record: actions.recordCredit, recordFile: actions.recordCreditFile } : undefined}
                     />
@@ -700,7 +707,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
                         {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} /> })),
                           // money he gave back (piece 5ج-1): with his vouchers by date
-                          ...(g.receipts ?? []).map((r) => ({ date: r.received_on, el: <ReceiptMoveLine key={r.id} r={r} base={base} canSeeVouchers={!!data.canSeeVouchers} sub={{ name: s.name, phone: s.phone }} project={p?.client ?? ""} orgName={orgName} cancel={data.canCancel ? actions?.cancelReceipt : undefined} /> })),
+                          ...(g.receipts ?? []).map((r) => ({ date: r.received_on, el: <ReceiptMoveLine key={r.id} r={r} base={base} canSeeVouchers={!!data.canSeeVouchers} sub={{ name: s.name, phone: s.phone }} project={p?.client ?? ""} orgName={orgName} onPage={(data.links ?? []).some((l) => l.subcontractor_id === s.id && l.expires_at > new Date().toISOString())} cancel={data.canCancel ? actions?.cancelReceipt : undefined} /> })),
                           // his credit notes (piece 5ج-2): by their date, moving no money
                           ...(g.credit_notes ?? []).map((c) => ({ date: c.date, el: <CreditNoteLine key={c.id} c={c} canSeeFile={!!data.canSeeVouchers} remove={data.canPay ? actions?.removeCredit : undefined} /> })),
                           ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]

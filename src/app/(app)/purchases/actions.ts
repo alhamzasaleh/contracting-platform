@@ -55,6 +55,8 @@ function fail(error: { code?: string; message?: string } | null, what: string): 
   // his VAT (piece 2a): the basis is fixed once paid; a registration day that would change a voucher
   if (m.includes("vat basis locked")) return { ok: false, error: "subVatLocked" };
   if (m.includes("vat date has vouchers")) return { ok: false, error: "subVatSinceVouchers" };
+  // his live credit note would be left without VAT behind it (Munira, 5ج-2 round 3)
+  if (m.includes("credit note on it")) return { ok: false, error: "subVatCreditNote" };
   if (m.includes("vat date has backcharges")) return { ok: false, error: "subVatSinceBackcharge" };
   if (m.includes("vat change in qoyod")) return { ok: false, error: "subVatInQoyod" };
   // a voucher a closed VAT quarter covers (piece 2c-1): reopen the quarter first

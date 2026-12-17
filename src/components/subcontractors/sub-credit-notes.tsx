@@ -39,8 +39,9 @@ const todayRiyadh = () => new Date(Date.now() + 3 * 3_600_000).toISOString().sli
 const cents = (v: string) => v.trim() !== "" && Math.round(num(v) * 100) / 100 !== num(v);
 
 /** «ينتظر إشعاره الدائن: ضريبة 45.00 على فاتورته F-1207» + record + ask on WhatsApp (only when one is expected) */
-export function CreditDueLine({ g, sub, project, orgName, rate, actions, primary = false }: {
+export function CreditDueLine({ g, sub, project, orgName, buyer, rate, actions, primary = false }: {
   g: SubAgreementView; sub: { name: string; phone: string | null }; project: string; orgName: string; rate: number;
+  /** our legal name and VAT number, for his note (Sara, 5ج-2) */ buyer?: { legal: string; vat: string | null };
   /** finance.manage only */ actions?: CreditActions;
   /** the page's one clay step (Sara, 5ج-2) */ primary?: boolean;
 }) {
@@ -64,7 +65,7 @@ export function CreditDueLine({ g, sub, project, orgName, rate, actions, primary
       <WhatsAppButton
         phone={sub.phone}
         label={t("creditAskButton")}
-        text={t("waCreditAsk", { name: sub.name, invoice: ltr(due.invoice_number), vat: fmt.money(due.vat), net: fmt.money(due.net), total: fmt.money(Math.round((due.net + due.vat) * 100) / 100), project, org: orgName })}
+        text={t("waCreditAsk", { name: sub.name, invoice: ltr(due.invoice_number), vat: fmt.money(due.vat), net: fmt.money(due.net), total: fmt.money(Math.round((due.net + due.vat) * 100) / 100), project, org: buyer?.vat ? `${t("waCreditBuyer", { legal: buyer.legal, vat: ltr(buyer.vat) }).trimStart()}\n${orgName}` : orgName })}
       />
       {open && actions && <CreditNoteDialog g={g} who={sub.name} rate={rate} onClose={() => setOpen(false)} actions={actions} />}
     </div>
@@ -137,7 +138,8 @@ export function CreditNoteDialog({ g, who, rate, onClose, actions }: {
         )}
       </Field>
       <div className="field-row grid gap-4 sm:grid-cols-2">
-        <Field id="cn-no" label={t("creditNumber")} error={err("number")}>
+        {/* «تسجيل الإشعار» waits for it: said under the field, never a silent disabled button (Sara, 5ج-2 round 2) */}
+        <Field id="cn-no" label={t("creditNumber")} hint={number.trim() ? undefined : t("creditNumberHint")} error={err("number")}>
           <Input id="cn-no" value={number} maxLength={40} dir="ltr" onChange={(e) => setNumber(e.target.value)} data-testid="credit-number" />
         </Field>
         <Field id="cn-d" label={t("creditDate")} error={future ? te("futureDate") : beforeInvoice ? t("creditBeforeInvoice", { date: fmt.date(invDay!) }) : err("note_date")}>

@@ -154,3 +154,12 @@ describe("what it never touches (criterion 13)", () => {
     expect(Number(vat.subs) + Number(vat.purchases)).toBe(0);
   });
 });
+
+describe("Munira, round 1", () => {
+  it("a repayment dated before the oldest advance still owed is refused", async () => {
+    const owedNow = await owed();
+    if (owedNow <= 0) await record(owner, "advance", "bank", 500, `${TODAY} - 2`);
+    await expect(record(owner, "repay", "bank", 100, `${TODAY} - 300`)).rejects.toThrow(/repay before advance/);
+  });
+});
+

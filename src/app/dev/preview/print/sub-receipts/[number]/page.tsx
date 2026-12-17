@@ -5,15 +5,15 @@ import { SubReceiptDocument } from "@/components/subcontractors/documents";
 import { isDesignPreviewEnabled } from "@/env";
 import { SAMPLE_ORG as BRAND } from "../../../sample";
 import { SAMPLE_LOGO } from "../../../sample-logo";
-import { SAMPLE_SUB_RECEIPT } from "../../../sample-subs";
+import { SAMPLE_SUB_RECEIPT, SAMPLE_SUB_RECEIPT_REFUND } from "../../../sample-subs";
 
-/** A receipt voucher for money a subcontractor gave back (same page as /print/sub-receipts/<SR>); SR-2026-002 = cancelled. */
+/** A receipt voucher for money a subcontractor gave back (same page as /print/sub-receipts/<SR>); SR-2026-002 = cancelled, SR-2026-003 = SC-2026-014's refund (piece 5ج-2). */
 export default async function PreviewSubReceipt({ params }: { params: Promise<{ number: string }> }) {
   if (!isDesignPreviewEnabled()) notFound();
   const { number } = await params;
   const data = number === "SR-2026-002"
     ? { ...SAMPLE_SUB_RECEIPT, receipt: { ...SAMPLE_SUB_RECEIPT.receipt, number, cancelled: { on: "2026-12-11", reason: "سُجّل مرتين" } } }
-    : SAMPLE_SUB_RECEIPT;
+    : number === "SR-2026-003" ? SAMPLE_SUB_RECEIPT_REFUND : SAMPLE_SUB_RECEIPT;
   return (
     <main className="min-h-dvh bg-background py-6 print:bg-white print:py-0">
       <BrandStyle primary={BRAND.brand.primary} accent={BRAND.brand.accent} />

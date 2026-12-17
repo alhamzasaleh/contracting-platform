@@ -35,6 +35,12 @@ test("the dialog: balance after it, a repayment above what he owes, the typed da
   await expect(dialog).toContainText("الباقي عليك");
   await expect(dialog).toContainText(money("8,000.00"));
   await expect(dialog.getByRole("button", { name: "تسجيل" })).toBeDisabled();
+  // never before the oldest advance still owed (08/12)
+  await dialog.getByTestId("owner-amount-input").fill("1000");
+  await dialog.getByTestId("owner-day").fill("2026-12-05");
+  await expect(dialog).toContainText("الإرجاع ما يكون قبل يوم السلفة");
+  await expect(dialog.getByRole("button", { name: "تسجيل" })).toBeDisabled();
+  await dialog.getByTestId("owner-day").fill("2026-12-17");
   // on the typed balance's day: already in it, nothing moves (warned, not blocked)
   await dialog.getByRole("radio", { name: "سحب من الأرباح" }).click();
   await dialog.getByTestId("owner-amount-input").fill("1000");
@@ -48,6 +54,9 @@ test("the dialog: balance after it, a repayment above what he owes, the typed da
   await dialog.getByTestId("owner-amount-input").fill("1500");
   await expect(dialog.getByTestId("owner-after")).toContainText(/الصندوق يصير/);
   await expect(dialog.getByTestId("owner-after")).toContainText(/300\.00/);
+  // saved only once confirmed (criterion 9)
+  await expect(dialog.getByRole("button", { name: "تسجيل" })).toBeDisabled();
+  await dialog.getByTestId("owner-negative-ok").check();
   await expect(dialog.getByRole("button", { name: "تسجيل" })).toBeEnabled();
   // the back-by date never before the advance's day
   await dialog.getByTestId("owner-due").fill("2026-12-10");

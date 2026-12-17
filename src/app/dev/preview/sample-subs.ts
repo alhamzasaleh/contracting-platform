@@ -21,6 +21,7 @@ export const SAMPLE_SUBS: SubcontractorsData = {
   canPay: true,
   // the bank balance typed on the home page is of 25 Nov: a payment dated before it isn't counted in it
   balanceDays: { bank: "2026-11-25", box: null },
+  buyer: { legal: "مؤسسة لاست كوت", vat: "311111111111113" },
   canCancel: true,
   vatRate: 15,
   canSeeVouchers: true,
@@ -520,6 +521,12 @@ export const SAMPLE_SUB_RECEIPT: SubReceiptDoc = {
   receipt: { number: "SR-2026-001", received_on: "2026-12-10", amount: 100, method: "cash", reference: null, about: "repair", earned_then: 1200, paid_before: 1200, received_before: 0, taken_then: 180, cancelled: null },
   sub: { number: "SC-2026-010", name: "مؤسسة الواجهة للدهانات", vat_number: null },
   agreement: { contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: "دهان خارجي لسور المجلس" },
+};
+/** SR-2026-003: SC-2026-014 gave back 345.00 of a voucher above his measured work (the receipt his credit note follows) */
+export const SAMPLE_SUB_RECEIPT_REFUND: SubReceiptDoc = {
+  receipt: { number: "SR-2026-003", received_on: "2026-12-14", amount: 345, method: "transfer", reference: "FT-91240", about: "refund", earned_then: 6555, paid_before: 6900, received_before: 0, taken_then: 0, cancelled: null },
+  sub: { number: "SC-2026-014", name: "مؤسسة الجبس الحديث", vat_number: "300000000000003" },
+  agreement: { contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: "أسقف جبس للمجلس" },
 };
 /** the same story's statement (staff copy, `/print/subcontractors/SC-2026-010/statement`) */
 export const SAMPLE_SUB_STATEMENT_REFUND: SubStatementDoc = {

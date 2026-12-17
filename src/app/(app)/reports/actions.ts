@@ -282,6 +282,7 @@ const ownerMoveInput = z.object({
 /** the database's refusals, by what it said */
 function ownerMoveError(message: string): string | null {
   if (message.includes("more than owed")) return "ownerMoreThanOwed";
+  if (message.includes("repay before advance")) return "ownerRepayBefore";
   if (message.includes("cancel the repayment first")) return "ownerCancelRepayFirst";
   if (message.includes("future date")) return "futureDate";
   if (message.includes("invalid due date")) return "ownerDueBefore";
@@ -305,7 +306,7 @@ export async function recordOwnerMovement(input: unknown): Promise<ActionResult<
   });
   if (error) {
     const known = ownerMoveError(error.message ?? "");
-    if (known) return { ok: false, error: known, fieldErrors: known === "ownerMoreThanOwed" ? { amount: known } : known === "futureDate" ? { day: known } : known === "ownerDueBefore" ? { due: known } : undefined };
+    if (known) return { ok: false, error: known, fieldErrors: known === "ownerMoreThanOwed" ? { amount: known } : known === "futureDate" || known === "ownerRepayBefore" ? { day: known } : known === "ownerDueBefore" ? { due: known } : undefined };
     return fail(error, "record owner movement");
   }
   revalidatePath("/", "layout");

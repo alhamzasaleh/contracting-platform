@@ -193,7 +193,11 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
   const future = !!day && day > data.today;
   const cents = amount.trim() !== "" && Math.round(value * 100) / 100 !== value;
   const over = kind === "repay" && value > 0 ? repayError(data.moves, value) : null;
-  const owedNow = ownerAdvances(data.moves).owed;
+  const { owed: owedNow, open: openAdvances } = ownerAdvances(data.moves);
+  // money can't come back before it went out (Munira): never before the oldest advance still owed
+  const repayEarly = kind === "repay" && !!day && openAdvances.length > 0 && day < openAdvances[0].moved_on;
+  // a balance going below zero is saved only once confirmed (the sheet's ق6 / criterion 9)
+  const [sure, setSure] = React.useState(false);
   const dueBad = kind === "advance" && !!due && !!day && due < day;
   const side = account === "bank" ? data.bank : data.box;
   const after = value > 0 && day ? ownerAfter(side, kind, value, day) : null;
@@ -204,7 +208,7 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
       title={t("recordTitle")}
       pending={pending}
       submitLabel={t("save")}
-      submitDisabled={!(value > 0) || cents || future || !day || !!over || dueBad || (kind === "repay" && owedNow <= 0.005)}
+      submitDisabled={!(value > 0) || cents || future || !day || !!over || dueBad || repayEarly || (kind === "repay" && owedNow <= 0.005) || (!!after?.negative && !sure)}
       noAutoFocus
       onSubmit={() => run(() => record({ key, kind, account, amount: value, day, due: kind === "advance" && due ? due : null, reference: reference.trim() || null, note: note.trim() || null }), { onSuccess: onClose })}
     >
@@ -218,8 +222,14 @@ function RecordDialog({ data, onClose, record }: { data: OwnerAccountData; onClo
           {t(after.negative ? `negative_${account}` : `after_${account}`, { amount: fmt.money(after.after) })}
         </p>
       )}
+      {after?.negative && (
+        <label className="flex min-h-11 items-center gap-2 text-[14px]">
+          <input type="checkbox" className="size-5 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="owner-negative-ok" />
+          {t("negativeOk")}
+        </label>
+      )}
       <Segmented name={t("account")} value={account} onChange={setAccount} options={(["bank", "cash"] as const).map((a) => ({ value: a, label: t(`account_${a}`) }))} />
-      <Field id="om-d" label={t("day")} error={future ? te("futureDate") : undefined}>
+      <Field id="om-d" label={t("day")} error={future ? te("futureDate") : repayEarly ? t("repayBefore", { day: fmt.date(openAdvances[0].moved_on) }) : undefined}>
         <Input id="om-d" type="date" value={day} max={data.today} onChange={(e) => setDay(e.target.value)} data-testid="owner-day" />
       </Field>
       {after?.covered && (

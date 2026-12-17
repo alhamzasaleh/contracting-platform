@@ -1214,7 +1214,7 @@
     "receiptKeyChanged": "This dialog already recorded the receipt with another amount. Close it and check the receipt",
     "subReceiptAlreadyCancelled": "The receipt was already cancelled",
     "subReceiptFirst": "A receipt on this agreement leans on this voucher: cancel the receipt first",
-    "subPayCreditNote": "His credit note is recorded on this voucher's invoice: remove the note first",
+    "subPayCreditNote": "His credit note on this agreement relies on this voucher: remove the note first",
     "receiptCreditNote": "His credit note relies on this money given back: remove the note first",
     "receiptOverDay": "More than he held of ours on that day. A receipt can't come before the payment it returns.",
     "receiptRelied": "A later payment to him relied on this receipt. Cancel that payment first.",
@@ -1229,12 +1229,14 @@
     "creditAlreadyRemoved": "The note was already removed",
     "creditClosedQuarter": "The note is in a closed VAT quarter: reopen the quarter first",
     "creditReopen": "Record the advance's refund first, or remove his credit note",
-    "subInvoiceCreditNote": "His credit note on this invoice is recorded: remove the note first",
+    "subInvoiceCreditNote": "His credit note on this agreement relies on this invoice: remove the note first",
     "ownerMoreThanOwed": "More than you owe in advances; record the rest as a deposit",
     "ownerCancelRepayFirst": "Cancel the latest repayment first",
     "ownerDueBefore": "The back-by date can't be before the advance's day",
     "ownerKeyChanged": "This dialog already recorded a movement with other figures; open it again",
-    "ownerAlreadyCancelled": "The voucher is already cancelled"
+    "ownerAlreadyCancelled": "The voucher is already cancelled",
+    "subVatCreditNote": "His recorded credit note relies on his invoices' VAT: remove the note first, then correct his registration date",
+    "ownerRepayBefore": "A repayment can't be before the day of your oldest advance still owed"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3673,7 +3675,7 @@
     "receiveMethod_transfer": "Transfer to the bank",
     "receiveMethod_cash": "Cash to the box",
     "receiptMove": "Receipt · {method}",
-    "waRefundButton": "Tell him it was received",
+    "waRefundButton": "Tell him we received it",
     "waRefund": "Hello {name}, we received {amount} from you for the project «{project}», and the receipt is on your page. Thank you.\n{org}",
     "cancelReceipt": "Cancel the receipt",
     "cancelReceiptTitle": "Cancel receipt {number}",
@@ -3724,7 +3726,11 @@
     "creditRemoveReason": "Reason",
     "flag_creditDue": "His credit note expected (VAT {vat})",
     "ofCredited": "lowered by his credit notes {vat}",
-    "voucherNoteOn": "His credit note {number} is on it: remove the note first to change his invoice or cancel the voucher"
+    "voucherNoteOn": "His credit note {number} is on it: remove the note first to change his invoice or cancel the voucher",
+    "waRefundNoPage": "Hello {name}, we received {amount} from you for the project «{project}». Thank you.\n{org}",
+    "waCreditBuyer": "\nBuyer on the note: {legal}, VAT number {vat}",
+    "headCreditDue": "Waiting for his credit note · VAT {vat}",
+    "creditNumberHint": "As written on his note; recording waits for it"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -3960,8 +3966,8 @@
     "csvKindSubCredit": "Subcontractor credit note",
     "proofHintReceipt": "A photo or PDF from the bank, kept with the receipt",
     "vatCreditsPart": "less subcontractors' credit notes {amount}:",
-    "vatCreditsDue": "Credit notes expected and not in: VAT {amount}, taken off the quarter of each note's date:",
-    "vatCloseCredits": "Subcontractors' credit notes expected and not in: VAT {amount}. You can close the quarter; his note lowers the quarter of its date:",
+    "vatCreditsDue": "Credit notes expected and not in (VAT {amount}); each lowers the quarter of its date. From:",
+    "vatCloseCredits": "Credit notes expected and not in (VAT {amount}). You can close the quarter; each note lowers the quarter of its date. From:",
     "vatNameSep": ", ",
     "move_owner": "Owner movement {number}"
   },
@@ -5197,7 +5203,7 @@
     "agIdHint": "Written into the agreement once; you won’t be asked again",
     "agRemarkNext": "The company will contact you; the agreement stays waiting for your signature whenever suits you.",
     "owedNext": "You hold {amount} of ours; it comes off your next payment.",
-    "owedTransfer": "You hold {amount} of ours, transfer it to the company's account:",
+    "owedTransfer": "Transfer the {amount} of ours you hold to the company's account:",
     "owedContact": "You hold {amount} of ours, contact us to settle it.",
     "copyIban": "Copy IBAN",
     "creditWait": "We are waiting for your credit note on your invoice {invoice}",
@@ -6022,7 +6028,7 @@
     "from": "Received from",
     "for": "For",
     "aboutRefund": "Refund of an amount paid beyond the work done",
-    "aboutRepair": "Settling a defect-repair cost taken off his dues",
+    "aboutRepair": "Settling the cost of repairing a defect in his work",
     "project": "Project",
     "paidBefore": "Paid to him before it",
     "receivedBefore": "Received from him before it",
@@ -6083,6 +6089,8 @@
     "cancelReason": "Reason",
     "cancelSay": "The voucher stays, marked cancelled with its reason, and moves neither the bank nor the box. A mistake is cancelled and recorded again.",
     "cancelledWhy": "Cancelled · {reason}",
-    "repayFirst": "Cancel the repayment {number} first"
+    "repayFirst": "Cancel the repayment {number} first",
+    "repayBefore": "A repayment can't be before the advance's day ({day})",
+    "negativeOk": "I know the balance goes below zero, record it"
   }
 }

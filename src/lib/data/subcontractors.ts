@@ -125,6 +125,8 @@ export type SubcontractorsData = {
   rates?: { subcontractor_id: string; basis: "external_per_unit" | "external_lump"; rate: number }[];
   /** the days of the bank / box balances typed on the home page (finance.manage): a payment dated before isn't counted in them */
   balanceDays?: { bank: string | null; box: string | null };
+  /** who his credit note is made out to (Sara, 5ج-2): our legal name and VAT number */
+  buyer?: { legal: string; vat: string | null };
   /** the VAT % of the company's settings: his work carries it from his registration day */
   vatRate?: number;
   /** the owner may cancel a voucher (with a reason) */
@@ -293,6 +295,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
     payday,
     vatRate,
     balanceDays: balances[0] ? { bank: balances[0].cash_balance_on ?? null, box: balances[0].box_balance_on ?? null } : undefined,
+    buyer: { legal: session.organization.legal_name || session.organization.name, vat: session.organization.vat_number ?? null },
     rates: (rates as { subcontractor_id: string; basis: "external_per_unit" | "external_lump"; rate: number }[]).map((r) => ({ ...r, rate: n(r.rate) })),
   };
 }

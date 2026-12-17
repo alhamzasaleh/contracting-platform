@@ -149,10 +149,24 @@ begin
   end if;
   -- serialised with every other movement of the owner (a repayment against what is owed, a cancellation)
   perform pg_advisory_xact_lock(hashtext('owner_movements:' || p_org::text));
+  -- the same key sent twice at once: the second waits for the lock, then finds the first (Munira)
+  if p_key is not null then
+    select * into m from public.owner_movements where organization_id = p_org and client_key = p_key;
+    if m.id is not null then
+      if m.kind = p_kind and m.account = p_account and m.amount = p_amount and m.moved_on = p_day then
+        return m.number;
+      end if;
+      raise exception 'key changed' using errcode = '22023';
+    end if;
+  end if;
   if p_kind = 'repay' then
     select coalesce(sum(d.left_amount), 0) into v_owed from private.owner_advances_due(p_org) d;
     if p_amount > v_owed + 0.005 then
       raise exception 'more than owed:%', to_char(v_owed, 'FM999999999990.00') using errcode = '22023';
+    end if;
+    -- money can't come back before it went out: never before the oldest advance still owed (Munira)
+    if p_day < (select min(d.moved_on) from private.owner_advances_due(p_org) d) then
+      raise exception 'repay before advance' using errcode = '22023';
     end if;
   end if;
   insert into public.owner_movements (organization_id, kind, account, amount, moved_on, reference, note, due_on, client_key, created_by)
