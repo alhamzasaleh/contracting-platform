@@ -16,7 +16,7 @@ import { iso } from "@/lib/utils";
 
 export type SubOrderAction = (i: unknown) => Promise<ActionResult>;
 
-const TONE = { offered: "warning", accepted: "success", declined: "neutral" } as const;
+const TONE = { offered: "warning", accepted: "success", declined: "neutral", withdrawn: "neutral" } as const;
 
 /**
  * Paid extra work offered to him from a maintenance request (piece 4ز), on his own page:
@@ -89,6 +89,7 @@ function Item({ o, number, token, action }: { o: SubOrder; number: string; token
       </p>
 
       {o.status === "accepted" && <p className="text-[13px]">{t("acceptedOn", { date: fmt.date(o.answered_on ?? o.sent_on) })}</p>}
+      {o.status === "withdrawn" && <p className="text-[13px] text-muted-foreground" data-testid="sub-order-withdrawn-note">{t("withdrawnOn", { date: fmt.date(o.answered_on ?? o.sent_on) })}</p>}
       {o.status === "declined" && <p className="text-[13px] text-muted-foreground">{t("declinedOn", { date: fmt.date(o.answered_on ?? o.sent_on), reason: iso(o.reason ?? "") })}</p>}
 
       {o.status === "offered" && mode === "none" && (
@@ -101,7 +102,7 @@ function Item({ o, number, token, action }: { o: SubOrder; number: string; token
         <div className="grid gap-2 rounded-xl bg-muted/50 p-3">
           <p className="text-[13px]">{t("acceptNote")}</p>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={pending} onClick={() => send(true)} data-testid="sub-order-accept-send">{t("acceptSend")}</Button>
+            <Button autoFocus disabled={pending} onClick={() => send(true)} data-testid="sub-order-accept-send">{t("acceptSend")}</Button>
             <Button variant="ghost" disabled={pending} onClick={() => setMode("none")}>{tc("cancel")}</Button>
           </div>
         </div>
@@ -110,7 +111,7 @@ function Item({ o, number, token, action }: { o: SubOrder; number: string; token
         <div className="grid gap-2 rounded-xl bg-muted/50 p-3">
           <label className="grid gap-1 text-[13px] font-semibold">
             {t("reason")}
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} data-testid="sub-order-reason" />
+            <Textarea autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} data-testid="sub-order-reason" />
           </label>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" disabled={pending || reason.trim().length < 3} onClick={() => send(false)} data-testid="sub-order-decline-send">{t("declineSend")}</Button>

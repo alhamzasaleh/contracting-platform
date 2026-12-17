@@ -685,7 +685,7 @@ export const SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX: SubStatementDoc = {
 };
 
 /** his page with paid extra work offered to him from maintenance requests (piece 4ز, the maintenance preview's `?extra=1`):
- *  the driver's room waiting for his answer, the warehouse accepted, an older one declined — his price only */
+ *  the driver's room waiting for his answer, the warehouse accepted, the women's majlis withdrawn by us — his price only */
 const WAREHOUSE = onPage({
   ...MAJLIS, id: "g9o5", scope: "دهان جدران المستودع، لون واحد.", basis: "lump" as const, rate: 700, quantity_m2: null, status: "active" as const,
   created_at: "2026-12-15T09:00:00Z", work: [], payments: [], voids: [], backcharges: [],
@@ -698,6 +698,7 @@ export const SAMPLE_SUB_PAGE_ORDERS: SubPortalData = {
   orders: [
     { id: "o4", scope: "دهان جدران وسقف غرفة السائق، لونين.", status: "offered", total: 1100, vat: 0, net: 1100, sent_on: "2026-12-16", answered_on: null, reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
     { id: "o5", scope: "دهان جدران المستودع، لون واحد.", status: "accepted", total: 700, vat: 0, net: 700, sent_on: "2026-12-12", answered_on: "2026-12-15", reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
-    { id: "o3", scope: "دهان سور الحوش من الداخل.", status: "declined", total: 1500, vat: 0, net: 1500, sent_on: "2026-12-02", answered_on: "2026-12-03", reason: "ما عندي عمالة متاحة هالأسبوع", client: MAJLIS.client, city: "الرياض", district: "الملقا" },
+    // withdrawn by us (MR-2026-006 on the maintenance preview): said on his page, no answer needed
+    { id: "o6", scope: "دهان جدران مجلس النساء بلون جديد، وجهين.", status: "withdrawn", total: 1300, vat: 0, net: 1300, sent_on: "2026-12-08", answered_on: "2026-12-10", reason: null, client: MAJLIS.client, city: "الرياض", district: "الملقا" },
   ],
 };

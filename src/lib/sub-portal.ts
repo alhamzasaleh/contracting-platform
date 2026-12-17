@@ -82,7 +82,7 @@ export type SubPortalData = {
   orders?: SubOrder[];
 };
 export type SubOrder = {
-  id: string; scope: string; status: "offered" | "accepted" | "declined"; total: number; vat: number; net: number;
+  id: string; scope: string; status: "offered" | "accepted" | "declined" | "withdrawn"; total: number; vat: number; net: number;
   sent_on: string; answered_on: string | null; reason: string | null; client: string; city: string | null; district: string | null;
 };
 export type SubMaintenance = {

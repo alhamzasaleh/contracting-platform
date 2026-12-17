@@ -164,15 +164,15 @@ describe("the work order to the subcontractor", () => {
     await expect(offer(owner, p, ad, 1300)).rejects.toThrow(/order already live/);
   });
 
-  it("withdrawing an offer takes it off his page and drops the waiting message", async () => {
+  it("withdrawing an offer leaves it on his page as withdrawn (Sara) and drops the waiting message", async () => {
     const p = await project();
     const ad = await addendum(p);
     await accept(ad);
     const id = await offer(owner, p, ad);
     await expect(as({ userId: owner }, (q) => q("select public.withdraw_sub_order($1,'')", [id]))).rejects.toThrow(/a reason is required/);
     await as({ userId: owner }, (q) => q("select public.withdraw_sub_order($1,'اتفقنا مع فريقنا')", [id]));
-    const page = (await svc<{ j: unknown[] }>("select public.subcontractor_portal_orders($1,$2) as j", [p.sub.number, p.link]))[0].j;
-    expect(page).toHaveLength(0);
+    const page = (await svc<{ j: { status: string }[] }>("select public.subcontractor_portal_orders($1,$2) as j", [p.sub.number, p.link]))[0].j;
+    expect(page.map((o) => o.status)).toEqual(["withdrawn"]);
     await expect(answer(p, id, true)).rejects.toThrow(/order not found/);
     const m = (await asAdmin((q) => q("select 1 from public.client_messages where dedupe_key = $1 and status = 'queued'", [`sub_order:${id}`]))).rows;
     expect(m).toHaveLength(0);
@@ -256,5 +256,20 @@ describe("Munira's review of 4ز, round 1", () => {
     expect((await asAdmin((q) => q<{ s: string }>("select subcontractors::text as s from private.project_actuals($1)", [p.contract.id]))).rows[0].s).toBe(est);
     const listed = (await as({ userId: owner }, async (q) => (await q<{ cost: string }>("select cost::text from public.sub_order_list($1) where id = $2", [org, id])).rows))[0];
     expect(listed.cost).toBe("1495.00");
+  });
+});
+
+describe("Sara's review of 4ز, round 1", () => {
+  it("an order withdrawn after his WhatsApp stays on his page as withdrawn, with no answer asked", async () => {
+    const p = await project();
+    const ad = await addendum(p);
+    await accept(ad);
+    const id = await offer(owner, p, ad);
+    await as({ userId: owner }, (q) => q("select public.withdraw_sub_order($1,'تغيّر الموعد عند العميل')", [id]));
+    const page = (await svc<{ j: Array<Record<string, unknown>> }>("select public.subcontractor_portal_orders($1,$2) as j", [p.sub.number, p.link]))[0].j;
+    const mine = page.find((o) => o.id === id)!;
+    expect(mine.status).toBe("withdrawn");
+    expect(mine.answered_on).not.toBeNull();
+    await expect(answer(p, id, true)).rejects.toThrow();
   });
 });

@@ -475,7 +475,7 @@ $$;
 revoke all on function public.sub_order_list(uuid) from public, anon;
 grant execute on function public.sub_order_list(uuid) to authenticated;
 
--- 6) his page: open offers and the last 10 answered (never withdrawn ones); his price only
+-- 6) his page: open offers and the last 10 answered or withdrawn; his price only
 create or replace function public.subcontractor_portal_orders(p_number text, p_token text)
 returns jsonb
 language plpgsql
@@ -497,13 +497,14 @@ begin
              row_number() over (partition by o.status = 'offered' order by o.created_at desc) as rn,
              jsonb_build_object('id', o.id, 'scope', o.scope, 'status', o.status, 'total', x.total, 'vat', x.vat, 'net', x.net,
                                 'sent_on', (o.created_at at time zone 'Asia/Riyadh')::date,
-                                'answered_on', (o.answered_at at time zone 'Asia/Riyadh')::date, 'reason', o.decline_reason,
+                                'answered_on', (coalesce(o.answered_at, o.withdrawn_at) at time zone 'Asia/Riyadh')::date, 'reason', o.decline_reason,
                                 'client', cl.name, 'title', c.title, 'city', coalesce(c.site_city, cl.city), 'district', coalesce(c.site_district, cl.district)) as j
       from public.subcontractor_orders o
       join public.contracts c on c.id = o.contract_id
       join public.clients cl on cl.id = c.client_id
       cross join lateral private.sub_order_split(o.subcontractor_id, o.organization_id, o.price_includes_vat, o.amount, (coalesce(o.answered_at, now()) at time zone 'Asia/Riyadh')::date) x
-      where o.subcontractor_id = l.subcontractor_id and o.status <> 'withdrawn'
+      -- a withdrawn one stays, said so: his WhatsApp may already have told him of it (Sara)
+      where o.subcontractor_id = l.subcontractor_id
     ) y
     where y.open or y.rn <= 10
   ), '[]'::jsonb);

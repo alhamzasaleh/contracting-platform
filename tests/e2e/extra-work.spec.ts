@@ -5,12 +5,16 @@ import { expect, test } from "@playwright/test";
 test("the maintenance card walks the extra work: price, send, order, profit", async ({ page }) => {
   await page.goto("/dev/preview/maintenance?extra=1");
 
-  // to price: the client's price and the expected cost give the margin
+  // to price: the client's words are shown, never copied onto the official document; what the client pays and the margin are said
   const toPrice = page.locator("article#MR-2026-020");
   await toPrice.getByTestId("mr-extra-price").click();
   let dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("xw-title")).toHaveValue("");
+  await expect(dialog.getByTestId("xw-request")).toContainText("رف جبس");
   await dialog.getByTestId("xw-title").fill("نزلة جبس مع إنارة مخفية فوق المغسلة");
+  await dialog.getByTestId("xw-desc").fill("نزلة جبس بعرض 60 سم مع إنارة مخفية");
   await dialog.getByTestId("xw-amount").fill("2000");
+  await expect(dialog.getByTestId("xw-client-pays")).toContainText("2,300.00");
   await dialog.getByTestId("xw-cost").fill("1300");
   await expect(dialog.getByTestId("xw-margin")).toContainText("35.0");
   await dialog.getByTestId("xw-cost").fill("1740");
@@ -27,13 +31,14 @@ test("the maintenance card walks the extra work: price, send, order, profit", as
   await expect(page.locator("article#MR-2026-017").getByTestId("mr-order-offered")).toBeVisible();
   await expect(page.locator("article#MR-2026-007").getByTestId("mr-extra-profit")).toContainText("ربح");
 
-  // declined by one: a new order (criterion 8) — a subcontractor without a live link can't get it
-  const declined = page.locator("article#MR-2026-006");
-  await expect(declined.getByTestId("mr-order-declined")).toContainText("ما عندي عمالة");
-  await declined.getByTestId("mr-order-new").click();
+  // withdrawn: a new order (criterion 8) — the one without a live link is never picked for the user, and says where to fix it
+  const withdrawn = page.locator("article#MR-2026-006");
+  await expect(withdrawn.getByTestId("mr-order-withdrawn")).toContainText("تغيّر الموعد");
+  await withdrawn.getByTestId("mr-order-new").click();
   dialog = page.getByRole("dialog");
-  await dialog.getByTestId("xw-sub").selectOption({ label: "مقاول الجبس القديم" });
-  await expect(dialog.getByTestId("xw-no-link")).toBeVisible();
+  await expect(dialog.getByTestId("xw-sub")).toHaveValue(/.+/);
+  await dialog.getByTestId("xw-sub").selectOption({ label: "مقاول الجبس القديم (بدون رابط)" });
+  await expect(dialog.getByTestId("xw-no-link-card")).toBeVisible();
   await dialog.getByTestId("xw-sub").selectOption({ label: "ورشة اللمسة للدهانات" });
   await expect(dialog.getByTestId("xw-no-link")).toHaveCount(0);
   await dialog.getByTestId("xw-sub-amount").fill("1400");
@@ -56,5 +61,5 @@ test("his page: the extra work offered to him, his price only; accept or decline
   await offered.getByTestId("sub-order-accept").click();
   await expect(offered.getByTestId("sub-order-accept-send")).toBeVisible();
   await expect(section.getByTestId("sub-order-accepted")).toContainText("ضمن اتفاقياتك");
-  await expect(section.getByTestId("sub-order-declined")).toContainText("ما عندي عمالة");
+  await expect(section.getByTestId("sub-order-withdrawn-note")).toContainText("ما يحتاج رد");
 });

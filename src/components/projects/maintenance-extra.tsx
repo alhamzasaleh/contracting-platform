@@ -42,6 +42,7 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
   const [pricing, setPricing] = React.useState(false);
   const [ordering, setOrdering] = React.useState(false);
   const [withdrawing, setWithdrawing] = React.useState<SubOrderView | null>(null);
+  const [withdrawReason, setWithdrawReason] = React.useState("");
   const extra = r.extra ?? { addendum: null, orders: [] };
   const step = extraWorkStep({ covered: r.covered, status: r.status, items: r.items, warrantyActive: r.warrantyActive, addendum: extra.addendum, orders: extra.orders });
   // nothing priced yet: only for whoever can price it (a field supervisor saw an empty box — Munira)
@@ -59,7 +60,7 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
         <p className="flex flex-wrap items-center gap-2" data-testid="mr-extra-addendum">
           <span className="min-w-0">{t.rich("xwAddendum", { number: () => <DocNo>{a.number}</DocNo>, total: fmt.money(a.total) })}</span>
           <Badge tone={AD_TONE[a.status as keyof typeof AD_TONE] ?? "neutral"}>{t(`xwAd_${a.status}`)}</Badge>
-          <Link href={`${base}/projects/${r.contract}?tab=contract#addenda`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("xwInFile")}</Link>
+          <Link href={`${base}/projects/${r.contract}?tab=payments#addenda`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("xwInFile")}</Link>
         </p>
       )}
       {step === "send" && rights?.price && actions?.sendExtra && a && (
@@ -77,7 +78,7 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
           </span>
           <Badge tone={ORDER_TONE[o.status]}>{t(`xwOrder_${o.status}`)}</Badge>
           {o.status === "offered" && rights?.order && actions?.withdrawOrder && (
-            <Button size="sm" variant="ghost" onClick={() => setWithdrawing(o)} data-testid="mr-order-withdraw">{t("xwWithdraw")}</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setWithdrawReason(""); setWithdrawing(o); }} data-testid="mr-order-withdraw">{t("xwWithdraw")}</Button>
           )}
         </p>
       ))}
@@ -91,7 +92,7 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
         </p>
       )}
       {pricing && <PriceDialog r={r} rights={rights!} onClose={() => setPricing(false)} save={actions!.priceExtra!} />}
-      {ordering && a && <OrderDialog r={r} addendum={a} rights={rights!} onClose={() => setOrdering(false)} offer={actions!.offerOrder!} />}
+      {ordering && a && <OrderDialog r={r} addendum={a} rights={rights!} onClose={() => setOrdering(false)} offer={actions!.offerOrder!} base={base} />}
       {withdrawing && (
         <FormDialog
           open
@@ -99,12 +100,14 @@ export function MaintenanceExtraWork({ r, rights, actions, base = "" }: { r: Mai
           title={t("xwWithdrawTitle", { name: withdrawing.sub_name })}
           pending={pending}
           danger
+          submitDisabled={withdrawReason.trim().length < 3}
           submitLabel={t("xwWithdraw")}
           onSubmit={(fd) => run(() => actions!.withdrawOrder!({ id: withdrawing.id, reason: str(fd, "reason").trim() }), { onSuccess: () => setWithdrawing(null) })}
         >
           <Field id={`xw-reason-${withdrawing.id}`} label={t("xwReason")}>
-            <Textarea name="reason" rows={2} minLength={3} maxLength={500} required data-testid="xw-reason" />
+            <Textarea name="reason" rows={2} minLength={3} maxLength={500} required autoFocus value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} data-testid="xw-reason" />
           </Field>
+          <p className="text-[13px] text-muted-foreground">{t("xwWithdrawNote")}</p>
         </FormDialog>
       )}
     </div>
@@ -127,10 +130,15 @@ function MarginLine({ clientNet, subNet, min }: { clientNet: number; subNet: num
 function PriceDialog({ r, rights, onClose, save }: { r: MaintenanceItem; rights: Rights; onClose: () => void; save: (i: unknown) => Promise<ActionResult> }) {
   const t = useTranslations("maintenance");
   const { run, pending } = useActionRunner();
+  const { fmt } = useFormatter();
   const [amount, setAmount] = React.useState("");
   const [cost, setCost] = React.useState("");
+  const [title, setTitle] = React.useState("");
+  const [desc, setDesc] = React.useState("");
   const value = money2(amount);
   const costValue = cost.trim() === "" ? null : money2(cost);
+  // what the client pays on his page and invoice (VAT only once the company is registered)
+  const vat = rights.companyRegistered !== false && value > 0 ? Math.round(value * rights.vatRate) / 100 : 0;
   return (
     <FormDialog
       open
@@ -138,15 +146,17 @@ function PriceDialog({ r, rights, onClose, save }: { r: MaintenanceItem; rights:
       title={t("xwPriceTitle", { number: r.number.replace(/-/g, "\u2011") })}
       description={t("xwPriceIntro")}
       pending={pending}
-      submitDisabled={!(value > 0) || (costValue != null && !(costValue >= 0))}
+      submitDisabled={!(value > 0) || (costValue != null && !(costValue >= 0)) || title.trim().length < 2 || desc.trim().length < 2}
       submitLabel={t("xwSave")}
       onSubmit={(fd) => run(() => save({ request: r.id, title: str(fd, "title").trim(), description: str(fd, "description").trim(), amount: value, cost: rights.seeCost ? costValue : null }), { onSuccess: onClose })}
     >
+      {/* the client's own words to refer to, never copied onto the official document (Sara) */}
+      <blockquote className="whitespace-pre-line rounded-2xl border-s-4 border-border bg-muted/50 px-4 py-2 text-[13px]" dir="auto" data-testid="xw-request">{t("xwHisWords", { body: r.body })}</blockquote>
       <Field id={`xw-title-${r.id}`} label={t("xwTitleField")}>
-        <Input name="title" required minLength={2} maxLength={160} defaultValue={r.body.split("\n")[0].slice(0, 160)} data-testid="xw-title" />
+        <Input name="title" required minLength={2} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("xwTitleHint")} data-testid="xw-title" />
       </Field>
       <Field id={`xw-desc-${r.id}`} label={t("xwDesc")}>
-        <Textarea name="description" rows={3} required minLength={2} maxLength={4000} defaultValue={r.body} data-testid="xw-desc" />
+        <Textarea name="description" rows={2} required minLength={2} maxLength={4000} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="xw-desc" />
       </Field>
       <div className="field-row grid gap-4 sm:grid-cols-2">
         <Field id={`xw-amount-${r.id}`} label={t("xwAmount")}>
@@ -158,21 +168,28 @@ function PriceDialog({ r, rights, onClose, save }: { r: MaintenanceItem; rights:
           </Field>
         )}
       </div>
+      {value > 0 && (
+        <p className="text-[13px] text-muted-foreground" data-testid="xw-client-pays">
+          {vat > 0 ? t("xwClientPaysVat", { total: fmt.money(value + vat), vat: fmt.money(vat) }) : t("xwClientPays", { total: fmt.money(value) })}
+        </p>
+      )}
       {rights.seeCost && value > 0 && costValue != null && <MarginLine clientNet={value} subNet={costValue} min={rights.minMargin} />}
     </FormDialog>
   );
 }
 
-function OrderDialog({ r, addendum, rights, onClose, offer }: { r: MaintenanceItem; addendum: NonNullable<NonNullable<MaintenanceItem["extra"]>["addendum"]>; rights: Rights; onClose: () => void; offer: (i: unknown) => Promise<ActionResult> }) {
+function OrderDialog({ r, addendum, rights, onClose, offer, base }: { r: MaintenanceItem; addendum: NonNullable<NonNullable<MaintenanceItem["extra"]>["addendum"]>; rights: Rights; onClose: () => void; offer: (i: unknown) => Promise<ActionResult>; base: string }) {
   const t = useTranslations("maintenance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   // whoever declined it isn't offered it again first
   const declined = new Set(r.extra?.orders.filter((o) => o.status === "declined").map((o) => o.sub_number));
-  const subs = [...rights.subs].sort((x, y) => Number(declined.has(x.number)) - Number(declined.has(y.number)));
-  const [sub, setSub] = React.useState(subs[0]?.id ?? "");
+  const subs = [...rights.subs].sort((x, y) => Number(declined.has(x.number)) - Number(declined.has(y.number)) || Number(x.link_live === false) - Number(y.link_live === false));
+  // never one who can't receive it, nor one who declined it: else nobody is picked for the user (Sara)
+  const [sub, setSub] = React.useState(subs.find((x) => x.link_live !== false && !declined.has(x.number))?.id ?? "");
   const [amount, setAmount] = React.useState(addendum.cost != null && addendum.cost > 0 ? String(addendum.cost) : "");
   const [includes, setIncludes] = React.useState(false);
+  const [scope, setScope] = React.useState(addendum.description.slice(0, 1000));
   const chosen = subs.find((x) => x.id === sub);
   const value = money2(amount);
   const split = value > 0 && chosen ? orderSplit(value, includes, chosen.registered, rights.vatRate, rights.companyRegistered !== false) : null;
@@ -184,7 +201,7 @@ function OrderDialog({ r, addendum, rights, onClose, offer }: { r: MaintenanceIt
       title={t("xwOrderTitle")}
       description={t("xwOrderIntro")}
       pending={pending}
-      submitDisabled={!chosen || !(value > 0) || noLink}
+      submitDisabled={!chosen || !(value > 0) || noLink || scope.trim().length < 5}
       submitLabel={t("xwOrderSend")}
       onSubmit={(fd) => run(() => offer({ addendum: addendum.id, sub, scope: str(fd, "scope").trim(), amount: value, includes_vat: chosen?.registered ? includes : false }), { onSuccess: onClose })}
     >
@@ -193,15 +210,21 @@ function OrderDialog({ r, addendum, rights, onClose, offer }: { r: MaintenanceIt
       ) : (
         <Field id={`xw-sub-${r.id}`} label={t("xwSub")}>
           <NativeSelect value={sub} onChange={(e) => setSub(e.target.value)} data-testid="xw-sub">
+            {!sub && <option value="">{t("xwPickSub")}</option>}
             {subs.map((x) => (
-              <option key={x.id} value={x.id}>{x.name}</option>
+              <option key={x.id} value={x.id}>{x.link_live === false ? t("xwSubNoLink", { name: x.name }) : declined.has(x.number) ? t("xwSubDeclined", { name: x.name }) : x.name}</option>
             ))}
           </NativeSelect>
         </Field>
       )}
-      {noLink && <p className="rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="xw-no-link">{t("xwNoLink")}</p>}
+      {noLink && chosen && (
+        <p className="rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="xw-no-link">
+          {t("xwNoLink")}{" "}
+          <Link href={`${base}/projects/subcontractors/${chosen.number}`} className="font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="xw-no-link-card">{t("xwHisCard")}</Link>
+        </p>
+      )}
       <Field id={`xw-scope-${r.id}`} label={t("xwScope")}>
-        <Textarea name="scope" rows={3} required minLength={5} maxLength={1000} defaultValue={addendum.description.slice(0, 1000)} data-testid="xw-scope" />
+        <Textarea name="scope" rows={3} required minLength={5} maxLength={1000} value={scope} onChange={(e) => setScope(e.target.value)} data-testid="xw-scope" />
       </Field>
       <Field id={`xw-sub-amount-${r.id}`} label={t("xwSubAmount")}>
         <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="xw-sub-amount" />
@@ -214,7 +237,7 @@ function OrderDialog({ r, addendum, rights, onClose, offer }: { r: MaintenanceIt
       )}
       {split && (
         <p className="text-[13px] text-muted-foreground" data-testid="xw-split">
-          {split.vat > 0 ? t("xwSplitVat", { total: fmt.money(split.total), vat: fmt.money(split.vat), net: fmt.money(split.net) }) : t("xwSplitNone", { total: fmt.money(split.total) })}
+          {split.vat > 0 ? t("xwSplitVat", { total: fmt.money(split.total), vat: fmt.money(split.vat), net: fmt.money(split.cost) }) : t("xwSplitNone", { total: fmt.money(split.total) })}
         </p>
       )}
       {split && <MarginLine clientNet={addendum.amount} subNet={split.cost} min={rights.minMargin} />}
