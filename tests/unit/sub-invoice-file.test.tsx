@@ -137,10 +137,10 @@ describe("on the card", () => {
 
 describe("the field's name says whose invoice", () => {
   it("never reads as his VAT number", () => {
-    expect(ar.subs.invoiceNumber).toBe("رقم فاتورة المقاول على هذه الدفعة");
+    expect(ar.subs.invoiceNumber).toBe("رقم فاتورة المقاول لهذه الدفعة");
     expect(ar.subs.addInvoice).toBe("إضافة رقم فاتورة المقاول");
     expect(ar.subs.editInvoice).toBe("تعديل رقم فاتورة المقاول");
     // an offset isn't a payment (Munira)
-    expect(ar.subs.invoiceNumberOffset).toBe("رقم فاتورة المقاول على هذه التسوية");
+    expect(ar.subs.invoiceNumberOffset).toBe("رقم فاتورة المقاول لهذه التسوية");
   });
 });

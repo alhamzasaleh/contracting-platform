@@ -12,11 +12,11 @@ import { MAX_TRANSFER_FILE } from "@/lib/transfer-file";
  * «إثبات الحوالة» — the bank's transfer proof (photo or PDF) attached to a payment being recorded
  * (owner, Dec 2026): client payments and payments to subcontractors. Optional; shown for transfers only.
  */
-export function ProofPicker({ id, file, onChange, hint, label, button }: { id: string; file: File | null; onChange: (f: File | null) => void; /** another «kept with» line (a receipt — Sara, 5ج-1) */ hint?: string; /** another field name (his credit note, 5ج-2) */ label?: string; /** another button text (his credit note: no bank proof — Sara, 5ج-2) */ button?: string }) {
+export function ProofPicker({ id, file, onChange, hint, label, button, required = false }: { /** the file is the dialog's whole purpose: no «اختياري» (Sara) */ required?: boolean; id: string; file: File | null; onChange: (f: File | null) => void; /** another «kept with» line (a receipt — Sara, 5ج-1) */ hint?: string; /** another field name (his credit note, 5ج-2) */ label?: string; /** another button text (his credit note: no bank proof — Sara, 5ج-2) */ button?: string }) {
   const t = useTranslations("finance");
   const picker = React.useRef<HTMLInputElement>(null);
   return (
-    <Field id={id} label={label ?? t("proofLabel")} optional={t("optional")} hint={file ? undefined : (hint ?? t("proofHint"))}>
+    <Field id={id} label={label ?? t("proofLabel")} optional={required ? undefined : t("optional")} hint={file ? undefined : (hint ?? t("proofHint"))}>
       <div className="flex flex-wrap items-center gap-2" data-testid="payment-proof">
         <input
           ref={picker}
@@ -32,7 +32,7 @@ export function ProofPicker({ id, file, onChange, hint, label, button }: { id: s
         </Button>
         {file && (
           <>
-            <span className="min-w-0 truncate text-[12px] text-muted-foreground" dir="auto">{file.name}</span>
+            <span className="min-w-0 truncate text-[12px] text-muted-foreground" dir="ltr">{file.name}</span>
             <Button
               type="button"
               variant="ghost"

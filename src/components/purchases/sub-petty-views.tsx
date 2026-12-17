@@ -750,7 +750,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 ))}
                                 {e.type !== "work" && e.proof && data.canSeeVouchers && (
                                   <a href={`/api/sub-payments/${e.id}`} target="_blank" rel="noreferrer" className="ms-1.5 inline-flex items-center gap-0.5 font-semibold text-foreground underline pointer-coarse:min-h-11" data-testid="sub-proof">
-                                    <Paperclip className="size-3" aria-hidden /> {t("proofOpen")}
+                                    <FileText className="size-3" aria-hidden /> {t("proofOpen")}
                                   </a>
                                 )}
                                 {e.type === "void" && (
@@ -786,7 +786,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                                 {e.type === "pay" && (e.vat ?? 0) > 0 && !e.invoice_number && (
                                   <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="pay-no-invoice">
                                     <span className="font-semibold text-warning">{t("payNoInvoice")}</span>
-                                    {data.canPay && actions?.setInvoice && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} cap={invoiceVatMax(g.vat, e.paid_on, e.amount, e.invoice_vat_now ?? e.vat ?? 0)} />}
+                                    {data.canPay && actions?.setInvoice && <AddInvoice pay={e} others={hisPayments} save={actions.setInvoice} saveFile={actions.setInvoiceFile} cap={invoiceVatMax(g.vat, e.paid_on, e.amount, e.invoice_vat_now ?? e.vat ?? 0)} />}
                                   </span>
                                 )}
 
@@ -1493,17 +1493,24 @@ function InvoiceFile({ pay, save, open: openAt, onClose }: { pay: SubAgreementVi
           open
           onOpenChange={(v) => { if (!v) { close(); setFile(null); setConfirmRemove(false); } }}
           title={t("invoiceFileTitle")}
-          description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <> · {t("payInvoice", { number: ltr(pay.invoice_number) })}</> : null}</>}
+          description={<>{ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <> · <span className="whitespace-nowrap">{t("payInvoice", { number: ltr(pay.invoice_number) })}</span></> : null}</>}
           pending={pending}
           submitDisabled={!file}
           onSubmit={() => run(() => send(file), { onSuccess: () => { close(); setFile(null); } })}
         >
-          <ProofPicker id={`inv-file-${pay.id}`} file={file} onChange={setFile} label={t("invoiceFileLabel")} button={t("invoiceFilePick")} hint={t("invoiceFileHint")} />
+          {/* what is attached now, before it is replaced or removed (Sara) */}
           {pay.invoice_file && (
-            <Button type="button" variant={confirmRemove ? "danger" : "secondary"} size="sm" className="justify-self-start" disabled={pending}
+            <p className="text-[13px]" data-testid="invoice-file-current">
+              {t("invoiceFileCurrent")}{" "}
+              <a href={`/api/sub-payments/${pay.id}/invoice`} target="_blank" rel="noreferrer" className="font-semibold text-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("invoiceFileView")}</a>
+            </p>
+          )}
+          <ProofPicker id={`inv-file-${pay.id}`} required file={file} onChange={setFile} label={t("invoiceFileLabel")} button={pay.invoice_file ? t("invoiceFileReplace") : t("invoiceFileChoose")} hint={t("invoiceFileHint")} />
+          {pay.invoice_file && (
+            <button type="button" className="justify-self-start text-[13px] font-semibold text-danger underline underline-offset-2 disabled:opacity-50 pointer-coarse:min-h-11" disabled={pending}
               onClick={() => (confirmRemove ? run(() => send(null), { onSuccess: close }) : setConfirmRemove(true))} data-testid="remove-invoice-file">
               {confirmRemove ? t("invoiceFileRemoveSure") : t("invoiceFileRemove")}
-            </Button>
+            </button>
           )}
         </FormDialog>
       )}
@@ -1512,7 +1519,7 @@ function InvoiceFile({ pay, save, open: openAt, onClose }: { pay: SubAgreementVi
 }
 
 /** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — corrected until the voucher reaches Qoyod (Sara). */
-function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, label }: { /** an offset (4هـ-3) has no voucher number: named by `label` */ label?: string; pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatMax`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
+function AddInvoice({ pay, others, save, saveFile, open: openAt, onClose, cap, review, label }: { /** his invoice's file, attached with its number (Sara: the paper is in hand when the number is typed) */ saveFile?: (fd: FormData) => Promise<ActionResult>; /** an offset (4هـ-3) has no voucher number: named by `label` */ label?: string; pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatMax`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const [own, setOwn] = React.useState(false);
@@ -1533,8 +1540,25 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, lab
   const vatOver = !vatEmpty && num(vat) > cap + 0.005;
   const te = useTranslations("errors");
   const [confirmRemove, setConfirmRemove] = React.useState(false);
+  const [file, setFile] = React.useState<File | null>(null);
   const { run, pending } = useActionRunner();
   const shown = invoiceText(value);
+  const numberChanged = !(shown === (pay.invoice_number ?? "") && !vatChanged && !dateChanged && !pay.invoice_review);
+  // the number first, then its file (a file alone on an unchanged number goes by itself)
+  const saveAll = async () => {
+    if (numberChanged) {
+      const r = await settle(() => save({ id: pay.id, number: shown, vat: num(vat), date: invDate }));
+      if (!r.ok || !file || !saveFile) return r;
+    }
+    if (!file || !saveFile) return { ok: true } as ActionResult;
+    const body = await proofBody(file);
+    if (!(body instanceof Blob)) return body;
+    const fd = new FormData();
+    fd.set("id", pay.id);
+    fd.set("file", body);
+    const a = await settle(() => saveFile(fd));
+    return a.ok || !numberChanged ? a : ({ ok: false, error: "subInvoiceFileNotAttached" } as ActionResult);
+  };
   const twin = invoiceTwin(others, value, pay.id);
   return (
     <>
@@ -1566,8 +1590,8 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, lab
           noAutoFocus={review}
           pending={pending}
           // saving it again as it is clears «راجع فاتورته» (the accountant looked at it)
-          submitDisabled={!shown || vatEmpty || vatOver || !invDate || dateFuture || !(num(vat) >= 0) || (shown === (pay.invoice_number ?? "") && !vatChanged && !dateChanged && !pay.invoice_review)}
-          onSubmit={() => run(() => save({ id: pay.id, number: shown, vat: num(vat), date: invDate }), { onSuccess: () => setOpen(false) })}
+          submitDisabled={!shown || vatEmpty || vatOver || !invDate || dateFuture || !(num(vat) >= 0) || (!numberChanged && !file)}
+          onSubmit={() => run(saveAll, { onSuccess: () => setOpen(false) })}
         >
           <Field id={`inv-${pay.id}`} label={t(pay.method === "offset" ? "invoiceNumberOffset" : "invoiceNumber")} hint={shown && shown !== value.trim() ? t("invoiceSaved", { number: ltr(shown) }) : undefined}>
             <Input value={value} maxLength={40} dir="ltr" onChange={(e) => setValue(e.target.value)} data-testid="add-invoice-input" />
@@ -1579,6 +1603,9 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, lab
           <Field id={`inv-date-${pay.id}`} label={t("invoiceDate")} error={dateFuture ? te("subInvoiceDate") : undefined}>
             <Input type="date" value={invDate} max={today()} onChange={(e) => setInvDate(e.target.value)} data-testid="add-invoice-date" />
           </Field>
+          {saveFile && !review && pay.method !== "offset" && shown && !pay.invoice_file && (
+            <ProofPicker id={`inv-f-${pay.id}`} file={file} onChange={setFile} label={t("invoiceFileLabel")} button={t("invoiceFileChoose")} hint={t("invoiceFileHint")} />
+          )}
           {/* written on the wrong voucher: removed the same way it is corrected (Sara, round 3) */}
           {pay.invoice_number && (
             // asked once more before it goes (Sara, round 4: a slip on a phone)
@@ -1751,6 +1778,12 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(boxDay ? "payBeforeBox" : "payBeforeBank", { day: fmt.date(balanceDay!) })}
         </p>
       )}
+      <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />
+      <Field id="py-r" label={t("transferRef")} optional={t("optional")}>
+        <Input value={ref} onChange={(e) => setRef(e.target.value)} />
+      </Field>
+      {saveProof && method === "transfer" && <ProofPicker id="py-f" file={file} onChange={setFile} />}
+      {/* his invoice after the payment's own fields (Sara) */}
       {askInvoice && (
         <Field id="py-inv" label={t("invoiceNumber")} optional={t("optional")} hint={invoice.trim() && invoiceText(invoice) !== invoice.trim() ? t("invoiceSaved", { number: ltr(invoiceText(invoice)) }) : t("invoiceNumberHint")}>
           <Input value={invoice} maxLength={40} dir="ltr" onChange={(e) => setInvoice(e.target.value)} data-testid="pay-invoice" />
@@ -1775,11 +1808,6 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("invoiceTwice", { voucher: ltr(invoiceDup.number) })}
         </p>
       )}
-      <Segmented name={t("method")} value={method} onChange={setMethod} options={(["transfer", "cash", "cheque"] as const).map((m) => ({ value: m, label: t(`method_${m}`) }))} />
-      <Field id="py-r" label={t("transferRef")} optional={t("optional")}>
-        <Input value={ref} onChange={(e) => setRef(e.target.value)} />
-      </Field>
-      {saveProof && method === "transfer" && <ProofPicker id="py-f" file={file} onChange={setFile} />}
     </FormDialog>
   );
 }
