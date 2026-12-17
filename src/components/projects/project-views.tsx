@@ -273,7 +273,7 @@ export function ProjectView({
   const tm = useTranslations("maps");
   const tms = useTranslations("measure");
   const tk = useTranslations("contract");
-  const dueOf = usePaymentDue(data.contract.service);
+  const dueOf = usePaymentDue(data.contract.service, !!data.contract.supply);
   const tt = useTranslations("transfers");
   const pins = visitPins(site, data.visits);
   const progress = overallProgress(data.stages);
@@ -380,7 +380,7 @@ export function ProjectView({
             {final && (
               <Button asChild variant="secondary" size="sm">
                 <Link href={`${base}/print/handover/${data.contract.number}`} target="_blank">
-                  <FileBadge /> {t("certificate")}
+                  <FileBadge /> {t(data.contract.supply ? "supplyCert" : "certificate")}
                 </Link>
               </Button>
             )}
@@ -415,7 +415,7 @@ export function ProjectView({
             )}
           </dl>
         )}
-        {data.canManage && <CheckIn data={data} actions={actions} hint />}
+        {data.canManage && !data.contract.supply && <CheckIn data={data} actions={actions} hint />}
       </section>}
 
       <div className="grid gap-5 min-[1150px]:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
@@ -464,7 +464,8 @@ export function ProjectView({
 
           {/* visits · folded in the project file (the check-in card is at the top of the tab); open while the
               project has no site, since setting it (needed for a check-in) lives here */}
-          <Fold folded={part === "execution" && !!site} title={t("visits")} count={data.visits.length || undefined} hideTitle testId="fold-visits">
+          {/* a supply-only order has no site visits: nobody works there («توريد فقط», Dec 2026) */}
+          {!data.contract.supply && <Fold folded={part === "execution" && !!site} title={t("visits")} count={data.visits.length || undefined} hideTitle testId="fold-visits">
           <section className="grid gap-2 rounded-3xl border border-border bg-surface p-5">
             <p className="text-[15px] font-bold">{t("visits")}</p>
             {/* the site, the check-ins around it and the 300 m ring (owner, Nov 2026) */}
@@ -524,7 +525,7 @@ export function ProjectView({
               })}
             </ul>
           </section>
-          </Fold>
+          </Fold>}
 
           {/* payments: the contract page's rows (its own payments + accepted additional works), received / left with finance.view */}
           {all && data.payments.length > 0 && (() => {
@@ -942,6 +943,9 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
   const library = React.useRef<HTMLInputElement>(null);
   const locked = s.status === "confirmed" || !data.canManage;
   const sentToClient = s.status === "awaiting_client";
+  // «توريد فقط» (Saleh, 17 Dec 2026): one delivery & receipt — photos of the items on site, no progress, no report
+  const supply = !!data.contract.supply;
+  const period = tk(`period_${stagePeriod(data.contract.accepted_at)}`);
   // an earlier stage still with us: this one waits for it (never offered, said instead)
   const waitsFor = sentToClient ? null : stageWaitsFor(data.stages, s);
 
@@ -983,11 +987,11 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
       if (actions && !navigator.onLine) return setErr(t("sendNeedsConnection"));
       const { paths, missing } = await uploadWaiting();
       if (missing) return setErr(t("sendPhotosWaiting"));
-      run(actions && (() => actions.saveProgress({ stage_id: s.id, contract_id: data.contract.id, stage_name: s.name, progress, note: text, photos: paths, visible, send, ai: aiUsed })), {
+      run(actions && (() => actions.saveProgress({ stage_id: s.id, contract_id: data.contract.id, stage_name: s.name, progress: supply ? 100 : progress, note: text, photos: paths, visible: supply || visible, send, ai: aiUsed })), {
         silent: true,
         onSuccess: () => {
           clear();
-          toast.success(t(send === "update" ? "reportSent" : "stageSent"));
+          toast.success(t(supply ? "supplySent" : send === "update" ? "reportSent" : "stageSent"));
         },
       });
       return;
@@ -1045,19 +1049,22 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
           <p className="flex items-center gap-2 font-bold">
             {s.status === "confirmed" ? <CheckCircle2 className="size-5 text-success" /> : <span className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-[12px]">{s.seq}</span>}
             <bdi>{s.name}</bdi>
-            {s.is_final && <Badge tone="info">{t("finalStage")}</Badge>}
+            {s.is_final && !supply && <Badge tone="info">{t("finalStage")}</Badge>}
           </p>
           <Badge tone={TONE[s.status]}>{t(`st_${s.status}`)}</Badge>
         </div>
-        {!(line && !open) && <Progress value={s.status === "confirmed" ? 100 : s.progress} />}
+        {!(line && !open) && !supply && <Progress value={s.status === "confirmed" ? 100 : s.progress} />}
+        {supply && s.status === "pending" && <p className="text-[12px] text-muted-foreground" data-testid="supply-waiting">{t("supplyWaiting")}</p>}
         {s.status === "confirmed" && s.confirmed_at && (
-          <p className="text-[12px] text-success">
+          <p className="text-[12px] text-success" data-testid="stage-confirmed">
             {/* no name = taken as received when the period passed without remarks */}
-            {s.confirmed_name ? t("confirmedBy", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) }) : t("confirmedAuto", { date: fmt.dateTime(s.confirmed_at), period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}
+            {s.confirmed_name
+              ? t(supply ? "supplyReceivedBy" : "confirmedBy", { name: s.confirmed_name, date: fmt.dateTime(s.confirmed_at) })
+              : t(supply ? "supplyDeemed" : "confirmedAuto", { date: fmt.dateTime(s.confirmed_at), period })}
           </p>
         )}
-        {s.status === "awaiting_client" && !s.is_final && stageRemarked(s, data.notes) && <p className="text-[12px] text-warning-foreground">{t("autoStopped")}</p>}
-        {deemedAt(s, data.notes, data.stages) && <p className="text-[12px] text-muted-foreground">{t("autoAt", { date: fmt.dateTime(deemedAt(s, data.notes, data.stages)!) })}</p>}
+        {s.status === "awaiting_client" && (!s.is_final || supply) && stageRemarked(s, data.notes) && <p className="text-[12px] text-warning-foreground">{t(supply ? "supplyRemarked" : "autoStopped")}</p>}
+        {deemedAt(s, data.notes, data.stages, supply) && <p className="text-[12px] text-muted-foreground" data-testid="stage-deemed-at">{t(supply ? "supplyDeemedAt" : "autoAt", { date: fmt.dateTime(deemedAt(s, data.notes, data.stages, supply)!) })}</p>}
       </button>
       {folded && !open && !locked && (
         <div className="px-5 pb-5">
@@ -1072,7 +1079,8 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
         <div className="grid gap-4 border-t border-border p-5">
           {!locked && (
             <div className="grid gap-3 rounded-2xl bg-surface-sunken/50 p-4">
-              <p className="text-[14px] font-bold">{s.is_final ? t("finalReportTitle") : t("addUpdate")}</p>
+              <p className="text-[14px] font-bold">{supply ? t("supplyTitle") : s.is_final ? t("finalReportTitle") : t("addUpdate")}</p>
+              {!supply && <>
               <label className="grid gap-2 text-[13px]">
                 <span className="flex justify-between">
                   {t("progress")} <span className="font-latin font-bold tabular-nums">{progress}%</span>
@@ -1098,6 +1106,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                   </button>
                 ))}
               </div>
+              </>}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="secondary" loading={uploading} onClick={() => camera.current?.click()}>
                   <Camera /> {t("addPhotos")}
@@ -1119,15 +1128,15 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                 ))}
               </div>
               {/* the whole line switches it: a finger's size (Sara, Dec 2026) */}
-              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[13px]">
+              {!supply && <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[13px]">
                 <span>{t("visibleToClient")}</span>
                 <Switch checked={visible} onCheckedChange={setVisible} aria-label={t("visibleToClient")} />
-              </label>
+              </label>}
               {/* one text: the client's report when visible, an internal note otherwise (owner, Dec 2026) */}
-              <Field id={`n-${s.id}`} label={visible ? t("reportTitle") : t("internalNote")} optional={t("optional")}>
-                <Textarea value={note} onChange={(e) => { setNote(e.target.value); setAiUsed(false); }} rows={3} maxLength={1000} placeholder={visible ? t("reportPlaceholder") : undefined} />
+              <Field id={`n-${s.id}`} label={supply ? t("supplyNote") : visible ? t("reportTitle") : t("internalNote")} optional={t("optional")}>
+                <Textarea value={note} onChange={(e) => { setNote(e.target.value); setAiUsed(false); }} rows={supply ? 2 : 3} maxLength={1000} placeholder={visible && !supply ? t("reportPlaceholder") : undefined} />
               </Field>
-              {visible && data.aiEnabled && (
+              {visible && data.aiEnabled && !supply && (
                 <Button
                   type="button"
                   variant="soft"
@@ -1162,6 +1171,15 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                 </Button>
               )}
               {err && <p className="text-[13px] text-danger">{err}</p>}
+              {supply ? (
+                <SupplySend
+                  sent={sentToClient} pending={pending} uploading={uploading} hasPhoto={photos.length > 0} onSend={() => save("handover")} period={period}
+                  whatsapp={sentToClient ? (
+                    <WhatsAppButton phone={data.client.phone} label={tw("btnNotify")}
+                      text={tw("supplyDelivered", { name: data.client.name, project: waProjectName(data.contract.title, data.contract.number), org: data.orgName ?? "", period, until: s.deemed_at ? tw("stageUntil", { date: fmt.dateTime(s.deemed_at) }) : "" })} />
+                  ) : null}
+                />
+              ) : <>
               {visible && progress === 100 && waitsFor && (
                 <p className="text-[13px] text-muted-foreground" data-testid="stage-waits">{t("stageWaitsFor", { stage: iso(waitsFor.name) })}</p>
               )}
@@ -1209,6 +1227,7 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
                       : t("sendHint", { period: tk(`period_${stagePeriod(data.contract.accepted_at)}`) })}
               </p>}
               {s.is_final && progress === 100 && <FinalMeasureWarning data={data} />}
+              </>}
             </div>
           )}
           {/* under the form (a stage the viewer can update) what came before folds away: the form stays one screen (Sara, Dec 2026) */}
@@ -1252,6 +1271,24 @@ function StageCard({ stage: s, open, onToggle, data, actions, line = false, fold
         </div>
       )}
     </article>
+  );
+}
+
+/** A supply-only order's one button: record the delivery with its photos and send it to the client. */
+function SupplySend({ sent, pending, uploading, hasPhoto, onSend, period, whatsapp }: {
+  sent: boolean; pending: boolean; uploading: boolean; hasPhoto: boolean; onSend: () => void; period: string; whatsapp: React.ReactNode;
+}) {
+  const t = useTranslations("projects");
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button data-testid="send-supply" variant={hasPhoto ? "primary" : "secondary"} loading={pending} disabled={uploading || !hasPhoto} onClick={onSend}>
+          <Send /> {t(sent ? "resendSupply" : "sendSupply")}
+        </Button>
+        {whatsapp}
+      </div>
+      <p className="text-[12px] text-muted-foreground" data-testid="supply-hint">{hasPhoto ? t("supplyHint", { period }) : t("supplyPhotoFirst")}</p>
+    </>
   );
 }
 

@@ -1248,7 +1248,8 @@
     "backchargeOffsetInvoiced": "The subcontractor's invoice is on the offset: remove it first and put it on his next voucher",
     "subOrderAnswered": "You already answered this work.",
     "subOrderGone": "This work is no longer offered to you.",
-    "subInvoiceFileNotAttached": "The voucher is saved but the invoice file was not attached. Press «Save» again or attach it from the voucher line."
+    "subInvoiceFileNotAttached": "The voucher is saved but the invoice file was not attached. Press «Save» again or attach it from the voucher line.",
+    "supplyPhotoRequired": "Add at least one photo of the items on site before sending the delivery to the client"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -2832,7 +2833,23 @@
     "addendumBeforeVat": "This addendum is being updated",
     "step_workSupply": "Supply",
     "step_handoverSupply": "Receipt",
-    "quoteAcceptHintSupply": "Your acceptance signs a supply contract for these items; then we prepare the supply."
+    "quoteAcceptHintSupply": "Your acceptance signs a supply contract for these items; then we prepare the supply.",
+    "workTitleSupply": "The delivery",
+    "supplyComing": "We're preparing the items; you'll get a message as soon as they reach your site",
+    "supplyConfirmed": "You received the items: {name}, {date}",
+    "supplyDeemed": "Taken as received, {date} ({period} passed after the notice without remarks)",
+    "supplyDeemedAt": "Without remarks the items count as received on {date}. Anything missing or damaged? Write it under «your notes».",
+    "supplyDeemedAtView": "The items count as received on {date} unless the project's owner writes remarks.",
+    "supplyHint": "Check the items on site and, if all is well, sign for them.",
+    "supplySign": "I sign for the items",
+    "now_confirmSupply": "The items reached your site: check them and sign for them",
+    "now_go_confirmSupply": "Sign for the items",
+    "now_workingSupply": "We're preparing the items for delivery to your site",
+    "now_withClientSupply": "The items are with the client to receive",
+    "now_startsSupply": "We're preparing the items for delivery to your site",
+    "now_handedSupply": "The items were received on {date}",
+    "now_preparingSupply": "We're preparing the items for delivery to your site",
+    "handoverPdfSupply": "Download the delivery and receipt record (PDF)"
   },
   "schedule": {
     "view": "View",
@@ -3240,7 +3257,26 @@
     "costPartMaintenance": "Warranty maintenance (our cost)",
     "costPartRewards": "Success partner reward",
     "stageWaitsFor": "Handed over after the {stage} stage",
-    "costPartBackcharged": "Deducted from a subcontractor"
+    "costPartBackcharged": "Deducted from a subcontractor",
+    "supplyTitle": "Record the delivery",
+    "supplyHint": "Photograph the items on site. The client confirms receipt with his signature, or they count as received {period} after the notice unless he writes a remark.",
+    "supplyNote": "Note to the client",
+    "sendSupply": "Record the delivery and send it to the client",
+    "resendSupply": "Send the notice again",
+    "supplyPhotoFirst": "Add a photo of the items on site first",
+    "supplySent": "The delivery was sent to the client to confirm",
+    "supplyWaiting": "Not delivered yet",
+    "supplyReceivedBy": "Received by {name}, {date}",
+    "supplyDeemed": "Taken as received, {date} (no remark from the client within {period})",
+    "supplyDeemedAt": "Taken as received on {date} unless the client writes a remark",
+    "supplyRemarked": "The client wrote a remark, so it won't count as received automatically. Answer and resolve it, then send again.",
+    "supplyCert": "Delivery and receipt record",
+    "certBodySupply": "The client {client}{id} acknowledges receiving the items listed below, supplied by {org} under supply contract {number}, on {date}, and that they match what was agreed.",
+    "certItem": "Item",
+    "certQty": "Quantity",
+    "certDeemedSupply": "The items were deemed received on {date}, as the client wrote no remarks within {period} of the delivery notice, per the contract.",
+    "certDeemedShort": "Deemed received, {date}",
+    "certWarrantySupply": "The company warrants the items against manufacturing defects for {n, plural, one {# month} other {# months}}, from {from} to {to}."
   },
   "addenda": {
     "estimate": "Estimated cost",
@@ -4834,6 +4870,7 @@
     "transferRejected": "Hello {name}, we checked the transfer receipt you uploaded for {amount} for your project “{project}” and couldn’t confirm it arrived: {reason}. Details are on your project page. — {org}",
     "btnTransferRejected": "Tell the client",
     "stageFinal": "Hello {name}, we've finished the last stage, {stage}, of your project “{project}”. Please review it and sign the final handover on your project page. Thank you — {org}",
+    "supplyDelivered": "Hello {name}, the items for your project “{project}” have been delivered to the site. Please check them and confirm receipt with your signature on your project page, or write your remarks within {period}{until}; without remarks within it they are deemed received per the contract. Thank you — {org}",
     "stageUntil": " (until {date})",
     "stageUpdate": "Hello {name}, there's a new update on the work in your project “{project}”, the {stage} stage. The report and photos are on your project page. Thank you — {org}"
   },
@@ -5833,7 +5870,12 @@
     "need_linkSub": "The quote was accepted with no supply & install subcontractor",
     "do_linkSub": "Link the subcontractor",
     "do_addendumBeforeVat": "Fix the addendum",
-    "list_subs": "Subcontractors"
+    "list_subs": "Subcontractors",
+    "need_recordDelivery": "The delivery isn't recorded yet",
+    "do_recordDelivery": "Record the delivery",
+    "need_awaitDelivery": "The delivery is with the client to confirm",
+    "do_awaitDelivery": "Follow the receipt",
+    "ctx_deemed": "Taken as received {date} unless he writes a remark"
   },
   "items": {
     "qty": "Qty",

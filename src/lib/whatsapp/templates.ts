@@ -111,6 +111,19 @@ export const WA_TEMPLATES = {
     body: "مرحباً {{1}}، تم الاستلام النهائي لمشروعك «{{2}}». شهادة التسليم والفواتير وسندات القبض محفوظة في صفحة مشروعك.",
     examples: ["محمد", "فلة حي النرجس"],
   },
+  // «توريد فقط» (Dec 2026): the items reached the site / were received (signed or deemed) — never «stage» or «handover»
+  lcp_supply_delivered: {
+    body: "مرحباً {{1}}، وصلت البنود المطلوبة لمشروعك «{{2}}» إلى الموقع. فضلاً راجعها وأكّد الاستلام بتوقيعك من صفحة مشروعك، أو اكتب ملاحظاتك خلال {{3}} (حتى {{4}})، وإذا ما وصلتنا ملاحظات خلالها تُعتبر مستلمة حسب العقد.",
+    examples: ["عبدالله", "شبكة فيلا الملقا", "يومي عمل", "الأحد 20 ديسمبر 3:00 م"],
+  },
+  lcp_supply_received: {
+    body: "مرحباً {{1}}، تم استلام البنود المورّدة لمشروعك «{{2}}». محضر التسليم والاستلام والفواتير محفوظة في صفحة مشروعك، شكراً لك.",
+    examples: ["عبدالله", "شبكة فيلا الملقا"],
+  },
+  lcp_supply_deemed: {
+    body: "مرحباً {{1}}، البنود المورّدة لمشروعك «{{2}}» اعتُبرت مستلمة حسب العقد لانتهاء المهلة بدون ملاحظات. محضر التسليم والاستلام في صفحة مشروعك.",
+    examples: ["عبدالله", "شبكة فيلا الملقا"],
+  },
   lcp_measurement: {
     body: "مرحباً {{1}}، كشف القياس لمشروعك «{{2}}» جاهز في صفحة مشروعك. فضلاً راجعه ووقّع عليه أو اكتب ملاحظتك. شكراً لك.",
     examples: ["محمد", "فلة حي النرجس"],
@@ -303,6 +316,7 @@ const CLIENT_TEMPLATES = new Set<WaTemplateName>([
   "lc_survey_booked", "lc_request_declined", "lcp_quote_link", "lcp_quote_pending", "lcp_contract_link", "lcp_contract_reminder", "lcp_project_page", "lcp_project_follow",
   "lcp_payment_due", "lcp_payment_overdue", "lcp_measure_settlement", "lcp_refund_paid", "lcp_receipt", "lcp_transfer_rejected",
   "lcp_stage_done", "lcp_stage_update", "lcp_stage_final", "lcp_stage_received", "lcp_handover_done", "lcp_handover_final", "lcp_measurement", "lcp_addendum",
+  "lcp_supply_delivered", "lcp_supply_received", "lcp_supply_deemed",
   "lcp_maintenance_received", "lcp_maintenance_done", "lcp_maintenance_closed", "lcp_maintenance_declined", "lcp_maintenance_update", "lcp_warranty_ending",
 ]);
 export const keptInInbox = (name: WaTemplateName) => CLIENT_TEMPLATES.has(name);

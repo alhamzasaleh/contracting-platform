@@ -38,6 +38,8 @@ export type ProjectListItem = {
   clientNumber?: string;
   /** past its delivery date (incl. accepted additional works) and not handed over */
   late?: boolean;
+  /** «توريد فقط»: no site visits (left out of «مشاريعي اليوم») */
+  supply?: boolean;
 };
 
 /**
@@ -95,6 +97,7 @@ export async function loadProjects(session: SessionContext, opts: { all?: boolea
       done: own.length > 0 && !cur,
       site: sites.get(c.id)?.site ?? null,
       clientNumber: byId.get(c.client_id)?.number,
+      supply: !!c.supply_only,
       late: projectLate({ done: own.length > 0 && !cur, start: c.start_date, days: c.duration_days, extraDays: (addenda ?? []).filter((a) => a.contract_id === c.id).reduce((x, a) => x + (a.extra_days ?? 0), 0), today }),
     };
   });
@@ -107,7 +110,9 @@ export type StageView = {
 };
 export type ProjectDetail = {
   /** title = the project's name (the survey's title) */
-  contract: { id: string; number: string; service: QuoteService; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null };
+  contract: { id: string; number: string; service: QuoteService; start_date: string; duration_days: number; warranty_months: number; accepted_at: string | null; title?: string | null;
+    /** «توريد فقط» (Dec 2026): one delivery & receipt, no site work */
+    supply?: boolean };
   client: { number?: string; name: string; phone: string | null; city: string | null; district: string | null; location_url: string | null };
   /** where the project is: its own pin (siteOwn), else the client's; null = not set */
   site?: LatLng | null;
@@ -273,7 +278,7 @@ export async function loadProject(session: SessionContext, number: string): Prom
   const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
   const photo = (p: string) => ({ path: p, url: url.get(p) ?? null });
   return {
-    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at, title: c.title ?? null },
+    contract: { id: c.id, number: c.number, service: c.service, start_date: c.start_date, duration_days: c.duration_days, warranty_months: c.warranty_months, accepted_at: c.accepted_at, title: c.title ?? null, supply: !!c.supply_only },
     /** amounts (payments, addenda, sheets' money) are read: quotes.view or finance.view */
     canSeePrices: priced,
     /** the agreed bill of quantities / framing plan without prices (projects.quantities or quotes.view) */
@@ -338,15 +343,18 @@ export async function loadCertificate(session: SessionContext, number: string) {
   const orgId = session.organization.id;
   const pc = (await supabase.rpc("project_contracts", { p_org: orgId, p_number: number })).data?.[0];
   if (!pc || pc.status !== "accepted") notFound();
-  const [{ data: c }, { data: client }, { data: final }] = await Promise.all([
+  const [{ data: c }, { data: client }, { data: final }, { data: supplyItems }] = await Promise.all([
     supabase.from("contracts").select("client_id_number").eq("id", pc.id).maybeSingle(),
     supabase.from("clients").select("id_number").eq("id", pc.client_id).maybeSingle(),
     supabase.from("project_stages").select("confirmed_at, confirmed_name, confirmed_signature, confirmed_ip").eq("contract_id", pc.id).eq("is_final", true).eq("status", "confirmed").maybeSingle(),
+    // «توريد فقط»: the delivery & receipt record lists the items (no prices; the field supervisor reads them too)
+    pc.supply_only ? supabase.rpc("project_supply_items", { p_contract: pc.id }) : Promise.resolve({ data: null }),
   ]);
   if (!final) notFound();
   // the certificate names the client by the ID number the contract was signed with
   return {
-    contract: { number: pc.number, service: pc.service, warranty_months: pc.warranty_months, title: pc.title },
+    contract: { number: pc.number, service: pc.service, warranty_months: pc.warranty_months, title: pc.title, accepted_at: pc.accepted_at },
+    supply: pc.supply_only ? { items: (supplyItems ?? []).map((i) => ({ name: i.name, model: i.model, brand: i.brand, unit: i.unit, qty: Number(i.qty) })) } : null,
     client: { name: pc.client_name, id_number: c?.client_id_number ?? client?.id_number ?? null },
     final,
   };

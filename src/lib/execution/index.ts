@@ -77,8 +77,10 @@ export function deemedAt(
   notes: readonly NoteLite[] = [],
   /** the contract's stages: one held back by an earlier stage has no date yet (its period starts when that one is received) */
   stages?: readonly { seq: number; status: string }[],
+  /** «توريد فقط» (Dec 2026): its one (final) stage is taken as received too, when he wrote nothing */
+  supply = false,
 ): string | null {
-  if (stage.status !== "awaiting_client" || stage.is_final || !stage.deemed_at || stageRemarked(stage, notes)) return null;
+  if (stage.status !== "awaiting_client" || (stage.is_final && !supply) || !stage.deemed_at || stageRemarked(stage, notes)) return null;
   if (stages && stage.seq !== undefined && clientConfirmsAfter(stages, { seq: stage.seq })) return null;
   return stage.deemed_at;
 }
@@ -94,4 +96,27 @@ export function clientConfirmsAfter<S extends { seq: number; status: string }>(s
  */
 export function stageWaitsFor<S extends { seq: number; status: string }>(stages: readonly S[], stage: { seq: number }): S | null {
   return [...stages].sort((a, b) => a.seq - b.seq).find((x) => x.seq < stage.seq && x.status !== "awaiting_client" && x.status !== "confirmed") ?? null;
+}
+
+/**
+ * What a stage update sent to the client must carry (saveProgress; owner, Dec 2026 + «توريد فقط»):
+ * visible to him; a report / handover says something — except a supply-only order's delivery, which
+ * proves itself with at least one photo of the items on site (its note is optional); a progress report
+ * is for a stage under way, a handover for a complete one; a supply-only order has no progress reports.
+ */
+export function sendProblem(
+  v: { send: "none" | "update" | "handover"; visible: boolean; note: string | null; progress: number; photos: readonly string[] },
+  supply = false,
+): "invalid" | "reportRequired" | "stageNotComplete" | "supplyPhotoRequired" | null {
+  if (v.send === "none") return null;
+  if (!v.visible) return "invalid";
+  if (supply) {
+    if (v.send !== "handover") return "invalid";
+    if (v.progress < 100) return "stageNotComplete";
+    return v.photos.length ? null : "supplyPhotoRequired";
+  }
+  if (!v.note) return "reportRequired";
+  if (v.send === "handover" && v.progress < 100) return "stageNotComplete";
+  if (v.send === "update" && v.progress >= 100) return "invalid";
+  return null;
 }

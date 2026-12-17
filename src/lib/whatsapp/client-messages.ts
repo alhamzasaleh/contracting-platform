@@ -168,7 +168,10 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
     case "stage_update":
       return { name: "lcp_stage_update", values: [name, waProject(p), s(p.stage)] };
     case "stage_final":
-      return { name: "lcp_stage_final", values: [name, s(p.stage), waProject(p)] };
+      // «توريد فقط»: the items reached the site — confirm or remark within the period, else deemed received
+      return p.supply
+        ? { name: "lcp_supply_delivered", values: [name, waProject(p), c[`period_${stagePeriod(s(p.accepted_at) || null)}`], waMoment(p.deemed_at)] }
+        : { name: "lcp_stage_final", values: [name, s(p.stage), waProject(p)] };
     case "measurement":
       return { name: "lcp_measurement", values: [name, waProject(p)] };
     case "addendum":
@@ -191,6 +194,8 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
     case "stage_received":
       return { name: "lcp_stage_received", values: [name, s(p.stage), waProject(p)] };
     case "handover_done":
+      // «توريد فقط»: received by his signature, or deemed received
+      if (p.supply) return { name: p.deemed ? "lcp_supply_deemed" : "lcp_supply_received", values: [name, waProject(p)] };
       // no warranty (0 months): the message never names one
       return p.warranty_end ? { name: "lcp_handover_done", values: [name, waProject(p), waDay(p.warranty_end)] } : { name: "lcp_handover_final", values: [name, waProject(p)] };
     case "warranty_ending":

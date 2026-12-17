@@ -1,4 +1,5 @@
 "use client";
+import { viewSupply } from "@/lib/items";
 
 import { telHref } from "@/lib/phone-display";
 import { fadeMask, useMoreSides } from "@/components/ui/more-sides";
@@ -90,8 +91,11 @@ export function ProjectFile({
   const lateBy = p?.dates ? deliveryLate({ delivery: p.dates.delivery, today, handedOver, status }) : 0;
   const tinv = useTranslations("invoice");
   const late = lateRows(d?.payments ?? [], d?.addenda ?? [], d?.transferProofs ?? [], status === "accepted");
+  // «توريد فقط»: known from the project, else from the agreed version (contract side only)
+  const supplyOnly = !!p?.contract.supply || (d ? viewSupply(d.quote.view) : false);
   const state: FileState = {
     orderNoSub: d?.orderNoSub ?? null,
+    supply: supplyOnly,
     beforeVat: !!d?.beforeVat,
     status, handedOver,
     can: {
@@ -180,6 +184,7 @@ export function ProjectFile({
     const withClient = stages.find((s) => s.status === "awaiting_client");
     switch (k) {
       case "checkIn": case "updateStage": return cur ? t("ctx_stage", { name: iso(cur.name) }) : null;
+      case "awaitDelivery": return withClient?.deemed_at ? t("ctx_deemed", { date: fmt.dateTime(withClient.deemed_at) }) : null;
       case "awaitStage": return withClient ? t("ctx_stage", { name: iso(withClient.name) }) : null;
       case "late": {
         // which payments: «الدفعة 2» or the additional work's number (Sara, Dec 2026)
@@ -203,7 +208,7 @@ export function ProjectFile({
   const editable = !!d?.canManage && (status === "draft" || status === "sent");
   const [cancelOpen, setCancelOpen] = React.useState(false);
 
-  const stageStep = !next ? !!(p?.canManage && cur) : next.key === "updateStage";
+  const stageStep = !next ? !!(p?.canManage && cur) : next.key === "updateStage" || next.key === "recordDelivery";
   const nextButton = (size: "md" | "lg") =>
     tab === "execution" && formOpen && (size === "lg" || stageStep) ? null
     // a transfer receipt already open in the payments tab: no second «مراجعة الإيصال» (Sara, Dec 2026)
@@ -258,7 +263,7 @@ export function ProjectFile({
                 {mapHref && <IconAction kind="map" href={mapHref} label={t("map")} newTab />}
               </span>
             )}
-            <DocumentsMenu d={d} p={p} number={number} service={service} final={!!final} base={base} />
+            <DocumentsMenu d={d} p={p} number={number} service={service} final={!!final} base={base} supplyOnly={supplyOnly} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" size="icon" className="size-11 rounded-full" aria-label={t("more")} title={t("more")} data-testid="file-more">
@@ -266,7 +271,7 @@ export function ProjectFile({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {status !== "cancelled" && (p?.canSchedule ?? !!d) && (
+                {status !== "cancelled" && !supplyOnly && (p?.canSchedule ?? !!d) && (
                   <DropdownMenuItem asChild>
                     <Link href={`${base}/schedule?contract=${number}${(d?.bookTeam ?? p?.bookTeam) ? `&team=${d?.bookTeam ?? p?.bookTeam}` : ""}`}><CalendarDays /> {t(canBook ? "schedule" : "scheduleView")}</Link>
                   </DropdownMenuItem>
@@ -493,7 +498,7 @@ export function ProjectFile({
           </aside>
         </div>
       )}
-      {tab === "execution" && project && p?.canManage && project.actions && (
+      {tab === "execution" && project && p?.canManage && project.actions && !p.contract.supply && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5" data-testid="checkin-card">
           <CheckIn data={p} actions={project.actions} hint size="md" quiet={!!next || !!(p.canManage && cur)} />
         </section>
@@ -627,8 +632,10 @@ function subscribeHash(onChange: () => void) {
 }
 
 /** Every document of the project under one button: contract, quote, bill of quantities, framing, certificate, survey. */
-function DocumentsMenu({ d, p, number, service, final, base }: {
+function DocumentsMenu({ d, p, number, service, final, base, supplyOnly = false }: {
   d?: ContractProps["detail"]; p?: ProjectProps["data"]; number: string; service: string; final: boolean; base: string;
+  /** «توريد فقط»: the delivery & receipt record instead of the handover certificate */
+  supplyOnly?: boolean;
 }) {
   const t = useTranslations("projectFile");
   const tk = useTranslations("contract");
@@ -666,7 +673,7 @@ function DocumentsMenu({ d, p, number, service, final, base }: {
         )}
         {final && (d || p) && (
           <DropdownMenuItem asChild>
-            <Link href={`${base}/print/handover/${number}`} target="_blank"><FileBadge /> {tpr("certificate")}</Link>
+            <Link href={`${base}/print/handover/${number}`} target="_blank"><FileBadge /> {tpr(supplyOnly ? "supplyCert" : "certificate")}</Link>
           </DropdownMenuItem>
         )}
         {survey && (

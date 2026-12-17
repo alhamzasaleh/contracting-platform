@@ -8,6 +8,7 @@ import { draftStageReport } from "@/lib/ai/stage-report";
 import { can, getSession } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+import { sendProblem } from "@/lib/execution";
 import { visitRefusal } from "@/lib/geo";
 import { linkCoords } from "@/lib/geo-server";
 import { measurementError } from "@/lib/measurements";
@@ -197,19 +198,19 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
   const v = parsed.data;
   const send = v.send ?? "none";
-  if (send !== "none") {
-    // what the client reads must be visible to him and say something
-    if (!v.visible) return { ok: false, error: "invalid" };
-    if (!v.note) return { ok: false, error: "reportRequired" };
-    if (send === "handover" && v.progress < 100) return { ok: false, error: "stageNotComplete" };
-    // a complete stage is handed over, never «reported»
-    if (send === "update" && v.progress >= 100) return { ok: false, error: "invalid" };
-  }
+  // what the client reads must be visible to him and say something (a supply-only delivery: a photo, below)
+  if (send !== "none" && !v.visible) return { ok: false, error: "invalid" };
   let { data: stage } = await ctx.supabase.from("project_stages").select("id, contract_id, status").eq("id", v.stage_id).eq("organization_id", ctx.orgId).maybeSingle();
   // a send never goes to another stage than the one on screen
   if (!stage && v.contract_id && send === "none") stage = await replacedStage(ctx, v.contract_id, v.stage_name);
   if (!stage) return { ok: false, error: "stagesChanged" };
   if (stage.status === "confirmed") return { ok: false, error: "invalid" };
+  if (send !== "none") {
+    // «توريد فقط» (Dec 2026): the delivery goes to the client with a photo of the items on site, its note optional
+    const supply = await isSupplyOnly(ctx, stage.contract_id);
+    const problem = sendProblem({ send, visible: v.visible, note: v.note, progress: v.progress, photos: v.photos }, supply);
+    if (problem) return { ok: false, error: problem };
+  }
   // a stage already with the client: only a new handover notice, never a progress report
   if (send === "update" && stage.status === "awaiting_client") return { ok: false, error: "invalid" };
   // only this project's own staff photos (never the client's, a measurement sheet's or another project's)
@@ -246,6 +247,12 @@ export async function saveProgress(input: unknown): Promise<ActionResult> {
   });
   if (error) return fail(error, "progress");
   return done();
+}
+
+/** Whether a contract is a supply-only order (read through project_contracts: the field supervisor too). */
+async function isSupplyOnly(ctx: { supabase: Awaited<ReturnType<typeof createClient>>; orgId: string }, contractId: string): Promise<boolean> {
+  const { data } = await ctx.supabase.rpc("project_contracts", { p_org: ctx.orgId });
+  return Array.isArray(data) && !!data.find((x) => x.id === contractId)?.supply_only;
 }
 
 /**

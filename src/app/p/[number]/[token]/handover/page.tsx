@@ -4,6 +4,7 @@ import { BrandStyle } from "@/components/brand-style";
 import { HandoverCertificate } from "@/components/projects/handover-certificate";
 import { PrintButton } from "@/components/quotes/print-button";
 import { loadPortal } from "@/lib/portal";
+import { viewSupply, type ItemsClientView } from "@/lib/items";
 
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -25,8 +26,10 @@ export default async function PortalHandoverPage({ params }: { params: Promise<{
         data={{
           org: { name: org.name, legal_name: org.legal_name, cr_number: org.cr_number, logoUrl },
           client: { name: data.client.name, id_number: data.client.id_number },
-          contract: { number: c.number, service: c.service, warranty_months: c.warranty_months, title: data.project ?? null },
+          contract: { number: c.number, service: c.service, warranty_months: c.warranty_months, title: data.project ?? null, accepted_at: c.accepted_at },
           final: { confirmed_at: final.confirmed_at, confirmed_name: final.confirmed_name },
+          // «توريد فقط»: the items received, from the agreed version (never prices)
+          supply: viewSupply(data.quote.client_view) ? { items: (data.quote.client_view as unknown as ItemsClientView).items } : null,
         }}
       />
     </main>

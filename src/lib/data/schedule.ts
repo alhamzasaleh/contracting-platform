@@ -35,7 +35,8 @@ export async function loadSchedule(session: SessionContext): Promise<ScheduleDat
     supabase.from("schedule_entries").select("id, team_id, contract_id, kind, title, start_date, end_date, notes").eq("organization_id", orgId).gte("end_date", since).order("start_date"),
     supabase.rpc("schedule_roster", { p_org: orgId }),
     // through the function: a field supervisor (projects.view) sees his accepted projects, never their value
-    pcP ? pcP.then((cs) => ({ data: cs.filter((c) => c.status !== "cancelled").sort((a, b) => a.start_date.localeCompare(b.start_date)) })) : Promise.resolve({ data: [] as never[] }),
+    // a supply-only order books no team (nobody works on site — «توريد فقط», Dec 2026)
+    pcP ? pcP.then((cs) => ({ data: cs.filter((c) => c.status !== "cancelled" && !c.supply_only).sort((a, b) => a.start_date.localeCompare(b.start_date)) })) : Promise.resolve({ data: [] as never[] }),
     pcP ? pcP.then((cs) => ({ data: [...new Map(cs.map((c) => [c.client_id, { id: c.client_id, name: c.client_name }])).values()] })) : Promise.resolve({ data: [] as never[] }),
     // accepted additional works extend the delivery date
     pcP ? pcP.then((cs) => ({ data: cs.map((c) => ({ contract_id: c.id, extra_days: c.extra_days })) })) : Promise.resolve({ data: [] as { contract_id: string; extra_days: number }[] }),

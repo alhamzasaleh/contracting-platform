@@ -14,6 +14,8 @@ export type FileTab = "now" | "execution" | "payments" | "contract" | "costs" | 
 export type FileState = {
   /** an accepted items order with no subcontractor: the quote number where he is linked */
   orderNoSub?: string | null;
+  /** «توريد فقط» (Dec 2026): one delivery & receipt — no site visits, «record the delivery» instead */
+  supply?: boolean;
   /** made from a version priced without VAT before the company registered: can't be sent / signed */
   beforeVat?: boolean;
   /** the agreed start has come (no check-in asked for before it) */
@@ -73,7 +75,7 @@ export type FileState = {
 };
 
 export type NeedItem = {
-  key: "linkSub" | "checkIn" | "updateStage" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "addendumBeforeVat" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
+  key: "linkSub" | "checkIn" | "updateStage" | "recordDelivery" | "awaitDelivery" | "sendContract" | "notes" | "sheetObjected" | "addendumDecide" | "addendumSend" | "addendumBeforeVat" | "sheetDraft" | "transfer" | "maintenance" | "late" | "request" | "awaitContract" | "awaitStage" | "awaitSheet" | "awaitAddendum";
   group: 0 | 1 | 2 | 3;
   tab: FileTab;
   /** where on the tab (an element id) */
@@ -97,7 +99,11 @@ export function fileNeeds(s: FileState): NeedItem[] {
   const items: NeedItem[] = [];
   const accepted = s.status === "accepted";
   // 0 — the site, today
-  const onSiteDuty = accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.stageUnderWay;
+  // a supply-only order: nobody works on site — the one step is recording the delivery (any day: items may come early)
+  if (s.supply) {
+    if (accepted && !s.handedOver && s.can.manageProject && s.stageUnderWay) items.push({ key: "recordDelivery", group: 0, tab: "execution", anchor: "stage-current" });
+  }
+  const onSiteDuty = !s.supply && accepted && !s.handedOver && s.started !== false && s.can.manageProject && s.stageUnderWay;
   if (onSiteDuty && s.onSite !== false && !s.checkedInToday) items.push({ key: "checkIn", group: 0, tab: "execution" });
   // on site, once checked in: the day's work is updating the stage (Sara, Dec 2026) · from the office it's no item
   else if (onSiteDuty && s.onSite === true && s.checkedInToday && !s.updatedToday) items.push({ key: "updateStage", group: 0, tab: "execution", anchor: "stage-current" });
@@ -123,7 +129,7 @@ export function fileNeeds(s: FileState): NeedItem[] {
   // 3 — waiting on the client
   // the reminder is the client-page card's WhatsApp: only who can send the link (integration review, Dec 2026)
   if (s.status === "sent" && s.can.contract && s.can.manageContract && !s.beforeVat) items.push({ key: "awaitContract", group: 3, tab: "contract", anchor: "client-page" });
-  if (accepted && s.stageWithClient && s.can.execution) items.push({ key: "awaitStage", group: 3, tab: "execution" });
+  if (accepted && s.stageWithClient && s.can.execution) items.push({ key: s.supply ? "awaitDelivery" : "awaitStage", group: 3, tab: "execution" });
   if (accepted && s.sheetWithClient && s.can.execution) items.push({ key: "awaitSheet", group: 3, tab: "execution", anchor: "measurements" });
   if (accepted && s.addendumWithClient && s.can.contract) items.push({ key: "awaitAddendum", group: 3, tab: "payments", anchor: "addenda" });
   const rank = (i: NeedItem) => (i.key === "late" ? 1 : i.group);
@@ -162,6 +168,8 @@ export function openTab(requested: string | null | undefined, tabs: FileTab[], h
 
 type TodayInput = {
   id: string; status?: "draft" | "sent" | "accepted" | "cancelled"; start_date: string; done: boolean; lastVisit: string | null; late?: boolean;
+  /** a supply-only order: nobody visits its site */
+  supply?: boolean;
 };
 
 /**
@@ -172,7 +180,7 @@ export function todayProjects<T extends TodayInput>(list: T[], today: string): (
   const day = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(iso));
   const rank = (x: { late?: boolean; visitedToday: boolean }) => (x.late ? 0 : x.visitedToday ? 2 : 1);
   return list
-    .filter((p) => (p.status ?? "accepted") === "accepted" && !p.done && p.start_date <= today)
+    .filter((p) => (p.status ?? "accepted") === "accepted" && !p.done && !p.supply && p.start_date <= today)
     .map((p) => ({ ...p, visitedToday: p.lastVisit != null && day(p.lastVisit) === today }))
     .sort((a, b) => rank(a) - rank(b));
 }
