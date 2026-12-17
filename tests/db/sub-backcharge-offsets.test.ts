@@ -376,3 +376,21 @@ describe("Munira's review of the offsets, round 3: a cancelled deduction takes o
     expect(await takenOf(v)).toBe("690.00");
   });
 });
+
+describe("Abdulaziz's match: the offset settles work in 4d's order (the later of its day and the day it was recorded)", () => {
+  it("work dated long ago but recorded today waits behind work recorded on its own day", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const x = await project(sub, 23, 0);
+    const y = await project(sub, 23, 0);
+    await addWork(x.agreement, 50, 40); // dated 40 days ago, recorded today
+    await asAdmin((q) => q("update public.subcontractor_work set created_at = now() where agreement_id = $1", [x.agreement]));
+    await addWork(y.agreement, 50, 20); // dated and recorded 20 days ago
+    await asAdmin((q) => q("update public.subcontractor_work set created_at = now() - interval '20 days' where agreement_id = $1", [y.agreement]));
+    await deduct(sub, a.contract, 100); // 115 off him
+    const offs = await offsets(sub);
+    expect(offs).toHaveLength(1);
+    expect(offs[0].agreement_id).toBe(y.agreement);
+  });
+});

@@ -739,7 +739,7 @@ begin
         v_open := v_open + x.amount;
       end loop;
     end if;
-    -- 3. settle his oldest unpaid work, across his agreements (first in, first paid)
+    -- 3. settle his oldest unpaid work, across his agreements (first in, first paid — in 4d's order)
     for g in
       select a.id, u.unpaid
       from public.subcontractor_agreements a
@@ -747,8 +747,10 @@ begin
         select coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = a.id), 0)
              - coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = a.id), 0)
              + private.agreement_refunded(a.id) as unpaid,
-               (select min(c.work_date) from (
-                  select w.work_date, sum(w.amount) over (order by w.work_date, w.created_at, w.id) as cum
+               -- by 4d's due day: the later of the work's day and the Riyadh day it was recorded (Abdulaziz's match)
+               (select min(c.due) from (
+                  select greatest(w.work_date, (w.created_at at time zone 'Asia/Riyadh')::date) as due,
+                         sum(w.amount) over (order by greatest(w.work_date, (w.created_at at time zone 'Asia/Riyadh')::date), w.work_date, w.created_at, w.id) as cum
                   from public.subcontractor_work w where w.agreement_id = a.id) c
                 where c.cum > coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = a.id), 0)
                               - private.agreement_refunded(a.id) + 0.005) as since
