@@ -26,7 +26,7 @@ export type SubPick = { id: string } | { new: { name: string; vat: string | null
 export type SubIssuer = { name: string | null; vat: string | null; cr: string | null; id: string | null; how: "vat" | "cr" | "name" | "nameTaken" | "crTaken" | "nameTwice" | null };
 
 export function ItemsSubCard({
-  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false, part = "all", bare = false, order = false, value: valueOf, clientAdvance,
+  subs, stages, pick, onPick, terms, onTerms, issuer, termsUnclear, payments, stopped = false, part = "all", bare = false, order = false, value: valueOf, clientAdvance, supply = false,
 }: {
   subs: ItemsSubChoice[];
   stages: SubStage[];
@@ -51,6 +51,8 @@ export function ItemsSubCard({
   value?: (subVat: boolean) => number;
   /** the client's advance (with VAT), said beside his */
   clientAdvance?: number | null;
+  /** a supply-only quote: «مقاول التوريد» */
+  supply?: boolean;
 }) {
   const t = useTranslations("items");
   const { fmt } = useFormatter();
@@ -223,12 +225,12 @@ export function ItemsSubCard({
         </div>
   );
 
-  if (part === "pick") return <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub"><p className="text-[14px] font-bold">{t("subTitle")}</p>{pickPart}</section>;
+  if (part === "pick") return <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub"><p className="text-[14px] font-bold">{t(supply ? "subTitleSupply" : "subTitle")}</p>{pickPart}</section>;
   if (part === "pay") return payPart ? <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub-pay-card">{payPart}</section> : null;
   if (bare) return <div className="grid gap-3" data-testid="items-sub">{pickPart}{payPart}</div>;
   return (
     <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4" data-testid="items-sub">
-      <p className="text-[14px] font-bold">{t("subTitle")}</p>
+      <p className="text-[14px] font-bold">{t(supply ? "subTitleSupply" : "subTitle")}</p>
       {pickPart}
       {payPart}
     </section>

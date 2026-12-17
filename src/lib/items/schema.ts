@@ -1,6 +1,6 @@
 /** What the items editor sends (checked on the server; the server prices it again). */
 import { z } from "zod";
-import { ITEM_UNITS, ORDER_EVENTS } from "@/lib/items";
+import { ITEM_UNITS, ORDER_EVENTS, ORDER_MODES } from "@/lib/items";
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -21,6 +21,7 @@ export const itemLineSchema = z
 
 export const orderSchema = z
   .object({
+    mode: z.enum(ORDER_MODES).optional(),
     days: z.number().int().min(1).max(365),
     warrantyMonths: z.number().int().min(0).max(120),
     payments: z

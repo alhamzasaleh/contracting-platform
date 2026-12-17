@@ -7,7 +7,7 @@ import { IbanQr } from "@/components/documents/iban-qr";
 import { useFormatter } from "@/components/formatter-provider";
 import { IncludedList, QuoteHead, workItemLabel } from "@/components/quotes/quote-document";
 import { ItemsBody, ItemsTerms, useItemsServiceName } from "@/components/items/items-document";
-import { isItemsView, type ItemsClientView } from "@/lib/items";
+import { isItemsView, orderMode, type ItemsClientView } from "@/lib/items";
 import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
 import { hasWarranty, isArabicOrdinal, paymentDue, valueUnitKey } from "@/lib/contracts";
@@ -115,7 +115,7 @@ function OrderDocument({ data, org, client, project, view }: ContractTermsProps 
       <article className="min-w-0 quote-doc mx-auto grid max-w-[820px] gap-6 rounded-3xl border border-border bg-white text-[14px] text-basalt print:max-w-none print:rounded-none print:border-0 print:p-0 p-10" data-testid="order-document">
         <QuoteHead
           org={{ ...org, logoUrl: null }}
-          title={ti("orderTitle")}
+          title={ti(orderMode(view.order) === "supply" ? "orderTitleSupply" : "orderTitle")}
           number={data.number}
           sub={ti("orderFrom", { quote: data.quoteNumber })}
           date={data.accepted?.at ?? data.date}
@@ -126,7 +126,7 @@ function OrderDocument({ data, org, client, project, view }: ContractTermsProps 
         />
         <dl className="grid grid-cols-3 gap-3 rounded-2xl border border-sand p-3 text-[13px]">
           <div><dt className="text-doc-muted">{ti("orderStart")}</dt><dd className="font-latin">{fmt.date(data.start_date)}</dd></div>
-          <div><dt className="text-doc-muted">{ti("orderEnd")}</dt><dd className="font-latin">{fmt.date(end.toISOString().slice(0, 10))}</dd></div>
+          <div><dt className="text-doc-muted">{ti(orderMode(view.order) === "supply" ? "orderEndSupply" : "orderEnd")}</dt><dd className="font-latin">{fmt.date(end.toISOString().slice(0, 10))}</dd></div>
           {hasWarranty(data.warranty_months) && <div><dt className="text-doc-muted">{ti("orderWarranty")}</dt><dd>{ti("months", { n: data.warranty_months })}</dd></div>}
         </dl>
         <ItemsBody view={view} />

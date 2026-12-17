@@ -145,3 +145,46 @@ export const SAMPLE_ITEMS_ORDER_NO_SUB: QuoteDetail = {
     link: SAMPLE_ORDER_LINK,
   },
 };
+
+/**
+ * «توريد فقط» (Saleh, 17 Dec 2026): 4 cartons of Cat6 cable supplied by the subcontractor, no
+ * installation — one delivery the client confirms; 30 % on acceptance, 70 % on delivery; no
+ * warranty. Abdulaziz's example (a): his 450 a carton → 625, 2,500 + 375 VAT = 2,875.
+ */
+export const SAMPLE_SUPPLY_SELECTION: ItemsSelection = {
+  kind: "items", serviceId: SAMPLE_ITEMS_SERVICE.id,
+  lines: [{ itemId: null, name: "كيبل شبكة Cat6 (كرتون 305 م)", model: null, brand: null, unit: "pcs", qty: 4, cost: 450 }],
+  marginPercent: 28, contingencyPercent: 0, roundingStep: 1, showModels: false,
+  order: { mode: "supply", days: 3, warrantyMonths: 0, payments: [{ label: "دفعة مقدمة", percent: 30, event: "signing" }, { label: "الدفعة الأخيرة", percent: 70, event: "handover" }] },
+};
+const supplyOutcome = priceItems(SAMPLE_SUPPLY_SELECTION, { discountPercent: 0, vatPercent: 15 });
+export const SAMPLE_SUPPLY_VIEW = itemsClientView(SAMPLE_SUPPLY_SELECTION, supplyOutcome, { name: SAMPLE_ITEMS_SERVICE.name, nameEn: SAMPLE_ITEMS_SERVICE.nameEn });
+const supplyView = SAMPLE_SUPPLY_VIEW as unknown as ClientView;
+
+export const SAMPLE_SUPPLY_EDITOR: ItemsEditorData = {
+  ...SAMPLE_ITEMS_EDITOR,
+  survey: { ...SAMPLE_ITEMS_EDITOR.survey, title: "شبكة فيلا الملقا" },
+  initial: SAMPLE_SUPPLY_SELECTION, vatPercent: 15, companyVat: true,
+  vatRates: { costVatPercent: 0, subVatPercent: 0, askLines: false, vatRate: 15 },
+  subs: [{ id: "sub2", name: "شركة الأمان للأنظمة", vat: true, onService: true }],
+  sub: { id: "sub2", terms: null, stopped: false },
+};
+
+export const SAMPLE_SUPPLY_QUOTE: QuoteDetail = {
+  ...SAMPLE_ITEMS_QUOTE,
+  quote: { ...SAMPLE_ITEMS_QUOTE.quote, title: "شبكة فيلا الملقا", number: "Q-2026-012" },
+  current: { ...SAMPLE_ITEMS_QUOTE.current!, clientView: supplyView },
+  versions: [{ version: 1, total: supplyOutcome.total, created_at: "2026-12-17T09:00:00Z", brands: [] }],
+  internal: {
+    ...SAMPLE_ITEMS_QUOTE.internal!,
+    cost: supplyOutcome.cost, costWithContingency: supplyOutcome.costWithContingency, marginPercent: supplyOutcome.marginPercent,
+    lines: supplyOutcome.lines.map((l) => ({ name: l.name, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, unitCost: l.unitCost, costTotal: l.costTotal, price: l.price, total: l.total })) as never,
+  },
+  itemsSub: { name: "شركة الأمان للأنظمة", terms: null },
+};
+
+export const SAMPLE_SUPPLY_QUOTE_STAGE: PortalQuoteData = {
+  ...SAMPLE_ITEMS_QUOTE_STAGE,
+  project: "شبكة فيلا الملقا",
+  quote: { ...SAMPLE_ITEMS_QUOTE_STAGE.quote, number: "Q-2026-012", total: supplyOutcome.total, client_view: supplyView, warranty_months: 0 },
+};

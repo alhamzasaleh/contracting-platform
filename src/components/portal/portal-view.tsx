@@ -407,7 +407,7 @@ export function PortalHero({ org, logoUrl, clientName, intro, number, project, b
  * acceptance of the quote is the agreement — the «العقد» step is left out (`current` stays an
  * index into the full list).
  */
-export function PortalTimeline({ current, items = false, warranty = true }: { current: number; items?: boolean; warranty?: boolean }) {
+export function PortalTimeline({ current, items = false, warranty = true, supply = false }: { current: number; items?: boolean; warranty?: boolean; /** «توريد فقط»: supply, then receipt */ supply?: boolean }) {
   const t = useTranslations("portal");
   // no warranty (0 months): the «الضمان» step isn't shown at all (owner, Dec 2026)
   const steps = STEPS.filter((s) => !(items && s === "contract") && !(!warranty && s === "warranty"));
@@ -425,7 +425,7 @@ export function PortalTimeline({ current, items = false, warranty = true }: { cu
             >
               {i < at ? <Check className="size-4" /> : i + 1}
             </span>
-            <span className={cn("text-[12px]", i <= at ? "font-bold" : "text-muted-foreground")}>{t(`step_${s}`)}</span>
+            <span className={cn("text-[12px]", i <= at ? "font-bold" : "text-muted-foreground")}>{t(supply && (s === "work" || s === "handover") ? `step_${s}Supply` : `step_${s}`)}</span>
           </li>
         ))}
       </ol>

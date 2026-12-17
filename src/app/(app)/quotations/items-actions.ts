@@ -15,7 +15,7 @@ import { readItemsQuote } from "@/lib/ai/items-quote";
 import { loadItemsService, loadItemsStages, loadItemsSubs, loadOrderStages, loadServiceItems } from "@/lib/data/items";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
-import { itemsApprovals, itemsClientView, itemsVatRates, manualBelowMin, priceItems, type ItemsSelection } from "@/lib/items";
+import { isItemsView, itemsApprovals, itemsClientView, itemsVatRates, manualBelowMin, orderMode, priceItems, type ItemsSelection } from "@/lib/items";
 import { cleanItemsQuote, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema, subTermSchema } from "@/lib/items/schema";
 import { cleanSubDetails, matchSubcontractor, subTermsProblems, termsFromRead, type SubTerm } from "@/lib/items/subcontractor";
@@ -92,7 +92,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   const terms = (v.sub_terms !== undefined ? v.sub_terms : current?.subcontractor_id && current.subcontractor_id === subId ? currentTerms?.terms ?? null : null) as SubTerm[] | null;
   if (terms) {
     if (!subId && !fresh) return { ok: false, error: "invalid" };
-    const stages = await loadItemsStages(supabase, service.id);
+    const stages = await loadItemsStages(supabase, service.id, orderMode(sel.order) === "supply");
     if (subTermsProblems(terms, stages).length) return { ok: false, error: "subTermsInvalid" };
   }
   const vatPercent = effectiveVatPercent(session.organization.vat_number, n(settings?.vat_percent ?? 15));
@@ -211,7 +211,7 @@ export async function readItemsQuoteAi(fd: FormData): Promise<ActionResult<Items
   // costs before VAT; `chargesVat` lets the editor add his VAT back as our cost when we can't claim it
   const draft = cleanItemsQuote(r.read, vat);
   if (!draft) return { ok: false, error: "notAQuote" };
-  const [items, subs, stages] = await Promise.all([loadServiceItems(supabase, service.id), loadItemsSubs(orgId, service.id), loadItemsStages(supabase, service.id)]);
+  const [items, subs, stages] = await Promise.all([loadServiceItems(supabase, service.id), loadItemsSubs(orgId, service.id), loadItemsStages(supabase, service.id, fd.get("supply") === "1")]);
   const details = cleanSubDetails({ supplier_name: draft.supplierName ?? "", supplier_vat: draft.supplierVat, supplier_cr: draft.supplierCr }, { vat: session.organization.vat_number ?? null, cr: session.organization.cr_number ?? null });
   const found = matchSubcontractor(details, subs.onFile);
   const read = termsFromRead(draft.paymentTerms, stages);
@@ -242,7 +242,7 @@ export async function linkOrderSubcontractor(input: unknown): Promise<ActionResu
   const v = parsed.data;
   const orgId = session.organization.id;
   const supabase = await createClient();
-  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id, status").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle();
+  const { data: q } = await supabase.from("quotes").select("id, number, service, service_id, status, current_version").eq("id", v.quote_id).eq("organization_id", orgId).maybeSingle();
   if (!q || q.service !== "items" || !q.service_id) return { ok: false, error: "invalid" };
   // an accepted order the user can see (contracts' RLS: his project scope) before its stages are read by the
   // server — or an offer out and not answered yet: his subcontractor is internal (owner, Dec 2026)
@@ -250,7 +250,9 @@ export async function linkOrderSubcontractor(input: unknown): Promise<ActionResu
   if (own ? own.status !== "accepted" : !["issued", "expired"].includes(q.status)) return { ok: false, error: "noAccess" };
   if (v.sub_terms) {
     // the order's own stages (the database checks the same)
-    const stages = (await loadOrderStages(orgId, q.id)) ?? (await loadItemsStages(supabase, q.service_id));
+    const { data: cur } = await supabase.from("quote_versions").select("client_view").eq("quote_id", q.id).eq("version", q.current_version).maybeSingle();
+    const supply = isItemsView(cur?.client_view) && orderMode(cur.client_view.order) === "supply";
+    const stages = (await loadOrderStages(orgId, q.id)) ?? (await loadItemsStages(supabase, q.service_id, supply));
     if (subTermsProblems(v.sub_terms as SubTerm[], stages).length) return { ok: false, error: "subTermsInvalid" };
   }
   // matched or added, then linked, in one transaction: a refused link adds no subcontractor

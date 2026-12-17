@@ -19,11 +19,12 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { IconButton } from "@/components/ui/icon-action";
+import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import type { MarketerChoice } from "@/lib/data/marketers";
-import { ITEM_UNITS, ORDER_EVENTS, itemsVatRates, nextPaymentEvent, priceItems, type ItemLine, type ItemsSelection, type OrderEvent } from "@/lib/items";
+import { ITEM_UNITS, SUPPLY_STAGE, eventsFor, itemsVatRates, orderMode, priceItems, type ItemLine, type ItemsSelection, type OrderEvent, type OrderMode } from "@/lib/items";
 import { subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import type { ItemsSubChoice } from "@/lib/data/items";
 import { ItemsSubCard, type SubIssuer, type SubPick } from "@/components/items/items-sub";
@@ -87,8 +88,14 @@ export function ItemsEditorView({
   const [contingency, setContingency] = React.useState(initial.contingencyPercent);
   const [rounding, setRounding] = React.useState(initial.roundingStep);
   const [showModels, setShowModels] = React.useState(initial.showModels);
+  // supply + install (its stages) or supply only (Saleh, 17 Dec 2026)
+  const [mode, setMode] = React.useState<OrderMode>(orderMode(initial.order));
+  const supply = mode === "supply";
   const [days, setDays] = React.useState(initial.order.days);
   const [warranty, setWarranty] = React.useState(initial.order.warrantyMonths);
+  // the warranty typed for supply + install comes back when the owner switches back
+  const installWarranty = React.useRef(supply ? null : initial.order.warrantyMonths);
+  const [termsReset, setTermsReset] = React.useState(false);
   const [payments, setPayments] = React.useState(() =>
     initial.order.payments.map((p, i) => ({ ...p, label: p.label || t(`pay_${p.event}`), key: `p${i}` })),
   );
@@ -107,7 +114,10 @@ export function ItemsEditorView({
   const { costVatPercent, subVatPercent, askLines, vatRate } = subs.length && subPick
     ? itemsVatRates(companyVat ? "registered" : null, picked ? picked.vat : !!(subPick && "new" in subPick && subPick.new.vat), vatRates.vatRate)
     : vatRates;
-  const termsOk = !subTerms || subTermsProblems(subTerms, stages).length === 0;
+  // his payments are tied to the order's stages: the service's, or the one delivery of supply only
+  const shownStages: SubStage[] = supply ? [{ name: SUPPLY_STAGE, payment_event: "handover" }] : stages;
+  const events = eventsFor(mode);
+  const termsOk = !subTerms || subTermsProblems(subTerms, shownStages).length === 0;
   const fileRef = React.useRef<HTMLInputElement>(null);
   const chosen = partners.find((m) => m.id === partner) ?? null;
 
@@ -115,11 +125,39 @@ export function ItemsEditorView({
     kind: "items", serviceId: service.id,
     lines: rows.map((r) => ({ itemId: r.itemId, name: r.name, model: r.model, brand: r.brand, unit: r.unit, qty: r.qty, cost: r.cost, ...(askLines && r.subVat ? { subVat: true } : {}), ...(r.price && r.price > 0 ? { price: r.price } : {}) })),
     marginPercent: margin, contingencyPercent: contingency, roundingStep: rounding, showModels,
-    order: { days, warrantyMonths: warranty, payments: payments.map((p) => ({ label: p.label, percent: p.percent, event: p.event })) },
+    order: { ...(supply ? { mode: "supply" as const } : {}), days, warrantyMonths: warranty, payments: payments.map((p) => ({ label: p.label, percent: p.percent, event: p.event })) },
   };
   const o = priceItems(sel, { discountPercent: discount, vatPercent, commissionPercent: chosen?.commission_percent ?? 0, costVatPercent, subVatPercent });
   const paySum = payments.reduce((s, p) => s + (p.percent || 0), 0);
   const active = items.filter((i) => i.active !== false);
+
+  /**
+   * Switching the quote's type: payments keep their shares and move to the moments this type offers
+   * (supply only: on acceptance or on delivery); a payment named by default takes its new moment's
+   * name; supply only has no warranty by default (the one typed for supply + install comes back);
+   * his payment terms naming a stage this type hasn't go back to the client's percentages.
+   */
+  function switchMode(next: OrderMode) {
+    if (next === mode) return;
+    const allowed = eventsFor(next);
+    setPayments((ps) => ps.map((p) => {
+      if (allowed.includes(p.event)) return p;
+      const ev: OrderEvent = p.event === "signing" ? "signing" : "handover";
+      return { ...p, event: ev, label: p.label === t(`pay_${p.event}`) ? t(`pay_${ev}`) : p.label };
+    }));
+    if (next === "supply") {
+      installWarranty.current = warranty;
+      setWarranty(0);
+    } else {
+      setWarranty(installWarranty.current ?? initial.order.warrantyMonths);
+    }
+    const nextStages = next === "supply" ? [{ name: SUPPLY_STAGE, payment_event: "handover" }] : stages;
+    if (subTerms && subTermsProblems(subTerms, nextStages).length > 0) {
+      setSubTerms(null);
+      setTermsReset(true);
+    }
+    setMode(next);
+  }
 
   const patch = (k: string, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...p } : r)));
   const addItem = (id: string) => {
@@ -139,6 +177,7 @@ export function ItemsEditorView({
     const fd = new FormData();
     fd.set("file", file);
     fd.set("service_id", service.id);
+    if (supply) fd.set("supply", "1");
     const r = await settle(() => onRead(fd));
     setReading(false);
     if (!r.ok) {
@@ -175,11 +214,23 @@ export function ItemsEditorView({
   return (
     <div className="grid gap-4 min-[1150px]:grid-cols-[1fr_360px]" data-testid="items-editor" data-editor>
       <div className="grid min-w-0 gap-4 self-start">
+        <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4" data-testid="items-mode" data-mode={mode}>
+          <p className="text-[14px] font-bold">{t("modeTitle")}</p>
+          <Segmented
+            name={t("modeTitle")}
+            value={mode}
+            onChange={switchMode}
+            options={[{ value: "install", label: t("mode_install") }, { value: "supply", label: t("mode_supply") }]}
+            className="w-full sm:w-auto"
+          />
+          <p className="text-[12px] text-muted-foreground">{t(supply ? "modeHint_supply" : "modeHint_install")}</p>
+        </section>
         {/* who supplies and installs comes first: his quote sets the cost (Sara, Dec 2026) */}
         {subs.length > 0 || issuer ? (
           <ItemsSubCard
             subs={subs}
-            stages={stages}
+            stages={shownStages}
+            supply={supply}
             pick={subPick}
             onPick={(p) => { setSubPick(p); if (!p) setSubTerms(null); }}
             terms={subTerms}
@@ -202,7 +253,7 @@ export function ItemsEditorView({
           <p className="text-[12px] text-muted-foreground">
             {(() => {
               const name = picked?.name ?? (subPick && "new" in subPick ? subPick.new.name : subs.length ? null : service.subcontractor?.name);
-              return name ? t("costIsSub", { name }) : t("costHint");
+              return supply ? t("costSupply") : name ? t("costIsSub", { name }) : t("costHint");
             })()}
             {costVatPercent > 0 && ` ${t("costVatAdded", { n: costVatPercent })}`}
           </p>
@@ -310,6 +361,8 @@ export function ItemsEditorView({
                       </p>
                     )}
                     {r.unclear && <p className="text-[12px] text-warning">{t("unclear")}</p>}
+                    {/* a saved item's cost is supply + install: supply only asks for the supply price */}
+                    {supply && r.itemId && <p className="text-[12px] text-warning" data-testid="items-saved-install">{t("savedCostInstall")}</p>}
                   </li>
                 );
               })}
@@ -321,11 +374,11 @@ export function ItemsEditorView({
         <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4">
           <p className="text-[14px] font-bold">{t("termsTitle")}</p>
           <div className="field-row grid grid-cols-2 gap-3">
-            <Field id="i-days" label={t("days")}>
+            <Field id="i-days" label={t(supply ? "daysSupply" : "days")}>
               <NumberInput id="i-days" defaultValue={days} onChange={(e) => num(e.target.value, (x) => setDays(Math.round(x)), 1, 365)} suffix={t("daysUnit")} />
             </Field>
             <Field id="i-warranty" label={t("warranty")} hint={t("warrantyZeroHint")}>
-              <NumberInput id="i-warranty" defaultValue={warranty} onChange={(e) => num(e.target.value, (x) => setWarranty(Math.round(x)), 0, 120)} suffix={t("monthsUnit")} />
+              <NumberInput key={`w-${mode}`} id="i-warranty" defaultValue={warranty} onChange={(e) => num(e.target.value, (x) => setWarranty(Math.round(x)), 0, 120)} suffix={t("monthsUnit")} />
             </Field>
           </div>
           <p className="text-[13px] font-bold">{t("paymentsTitle")}</p>
@@ -352,13 +405,13 @@ export function ItemsEditorView({
                   action={payments.length > 1 ? <IconButton label={t("removePayment")} onClick={() => setPayments((ps) => ps.filter((x) => x.key !== p.key))} className="size-9 text-danger"><Trash2 /></IconButton> : undefined}>
                   <NativeSelect id={`${p.key}-e`} value={p.event} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, event: e.target.value as OrderEvent } : x)))}>
                     {/* the field says «تستحق»: its choices start with «عند …» (Sara, Dec 2026) */}
-                    {ORDER_EVENTS.map((ev) => <option key={ev} value={ev}>{t(`on_${ev}`)}</option>)}
+                    {events.map((ev) => <option key={ev} value={ev}>{t(`on_${ev}`)}</option>)}
                   </NativeSelect>
                 </Field>
               </li>
             ))}
           </ul>
-          {!supplyStage && payments.some((p) => p.event === "material_supply") && (
+          {!supply && !supplyStage && payments.some((p) => p.event === "material_supply") && (
             <p className="text-[12px] text-warning" data-testid="items-no-supply-stage">{t("noSupplyStage")}</p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -370,7 +423,8 @@ export function ItemsEditorView({
                 // nothing left to share once the total is 100 · the new one takes what is left and a moment not used yet (Sara, batch 9)
                 disabled={paySum >= 100 - 0.005}
                 onClick={() => {
-                  const ev = nextPaymentEvent(payments.map((x) => x.event));
+                  const used = payments.map((x) => x.event);
+                  const ev = events.find((e) => e !== "custom" && !used.includes(e)) ?? events[events.length - 1];
                   setPayments((ps) => [...ps, { key: key(), label: t(`pay_${ev}`), percent: Math.round(Math.max(0, 100 - paySum) * 100) / 100, event: ev }]);
                 }}
                 data-testid="items-add-payment"
@@ -382,11 +436,13 @@ export function ItemsEditorView({
           </div>
         </section>
 
+        {termsReset && <p className="text-[12px] text-warning" data-testid="items-sub-terms-reset">{t("subTermsReset")}</p>}
         {/* his payments after the client's: «the client's percentages» reads after them */}
         {subs.length > 0 || issuer ? (
           <ItemsSubCard
             subs={subs}
-            stages={stages}
+            stages={shownStages}
+            supply={supply}
             pick={subPick}
             onPick={(p) => { setSubPick(p); if (!p) setSubTerms(null); }}
             terms={subTerms}
@@ -451,7 +507,8 @@ export function ItemsEditorView({
         <Field id="i-notes" label={tq("notes")} hint={tq("notesHint")}>
           <Textarea id="i-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </Field>
-        {canRemember && rows.some((r) => !r.itemId) && (
+        {/* supply prices never join the service's items (their costs are supply + install) */}
+        {canRemember && !supply && rows.some((r) => !r.itemId) && (
           <label className="flex min-h-11 items-center gap-3 text-[14px]">
             <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t("remember")}
           </label>
@@ -473,7 +530,7 @@ export function ItemsEditorView({
                     notes: notes.trim() || null,
                     marketer_id: partner || null,
                     ...(chosen ? { commission_percent: chosen.commission_percent ?? 0 } : {}),
-                    remember: canRemember && remember,
+                    remember: canRemember && !supply && remember,
                     ...(subs.length || issuer ? { subcontractor: subPick, sub_terms: subPick ? subTerms : null } : {}),
                   })),
               { onSuccess: (r) => r.ok && r.data && router.push(`${base}/quotations/${r.data.number}`) },

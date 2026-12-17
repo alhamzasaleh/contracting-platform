@@ -2,12 +2,16 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useFormatter } from "@/components/formatter-provider";
 import { useUnitText } from "@/components/forms/form-kit";
-import type { ItemsClientView, OrderEvent } from "@/lib/items";
+import { orderMode, type ItemsClientView, type OrderEvent } from "@/lib/items";
 
-/** the service's name in the reader's language */
+/** the service's name in the reader's language; a supply-only quote says so after it («شبكات · توريد فقط») */
 export function useItemsServiceName() {
   const locale = useLocale();
-  return (v: Pick<ItemsClientView, "serviceName" | "serviceNameEn">) => (locale === "en" && v.serviceNameEn ? v.serviceNameEn : v.serviceName);
+  const t = useTranslations("items");
+  return (v: Pick<ItemsClientView, "serviceName" | "serviceNameEn"> & { order?: ItemsClientView["order"] }) => {
+    const name = locale === "en" && v.serviceNameEn ? v.serviceNameEn : v.serviceName;
+    return orderMode(v.order) === "supply" ? `${name} · ${t("mode_supply")}` : name;
+  };
 }
 
 /** when a payment of the order is due, in words */
@@ -99,14 +103,15 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
   const due = useOrderDue();
   const { fmt } = useFormatter();
   const o = view.order;
+  const supply = orderMode(o) === "supply";
   // the amounts the payments will take (the last absorbs rounding, as the database does)
   const first = o.payments.map((p) => Math.round(view.total * p.percent) / 100);
   const amounts = first.map((a, i) => (i === first.length - 1 ? Math.round((view.total - first.slice(0, -1).reduce((s, x) => s + x, 0)) * 100) / 100 : a));
   return (
     <section className="grid gap-1.5 rounded-2xl bg-sand/35 p-4 text-[12px] leading-6 text-doc-muted print:gap-1 print:bg-sand/35 print:p-3 print:leading-5" data-testid="items-terms">
       <p className="font-bold">{t("terms")}</p>
-      <p>• {ti("termSupplyInstall")}</p>
-      <p>• {ti("termDays", { n: o.days })}</p>
+      <p>• {ti(supply ? "termSupplyOnly" : "termSupplyInstall")}</p>
+      <p>• {ti(supply ? "termDaysSupply" : "termDays", { n: o.days })}</p>
       <div>
         <p>• {ti("termPayments")}</p>
         <ul className="ms-5 grid list-disc gap-0.5">
@@ -118,10 +123,10 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
         </ul>
       </div>
       {/* the client agrees to the stage rule with the quote (there is no contract to state it) */}
-      <p data-testid="items-term-handover">• {ti("termHandover", { period: tc("periodClause_work2") })}</p>
-      {o.warrantyMonths > 0 && <p>• {t("termWarranty", { n: o.warrantyMonths })}</p>}
+      <p data-testid="items-term-handover">• {ti(supply ? "termHandoverSupply" : "termHandover", { period: tc("periodClause_work2") })}</p>
+      {o.warrantyMonths > 0 && <p>• {supply ? ti("termWarrantySupply", { n: o.warrantyMonths }) : t("termWarranty", { n: o.warrantyMonths })}</p>}
       {validUntil && !accepted && <p>• {t("termValidity", { date: fmt.date(validUntil) })}</p>}
-      <p>• {accepted ? ti("termAccepted") : ti("termAcceptance")}</p>
+      <p>• {accepted ? ti(supply ? "termAcceptedSupply" : "termAccepted") : ti(supply ? "termAcceptanceSupply" : "termAcceptance")}</p>
       {notes && <p className="whitespace-pre-line">• {notes}</p>}
     </section>
   );

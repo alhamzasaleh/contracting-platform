@@ -15,6 +15,29 @@ export type ItemUnit = (typeof ITEM_UNITS)[number];
 export const ORDER_EVENTS = ["signing", "material_supply", "handover", "custom"] as const;
 export type OrderEvent = (typeof ORDER_EVENTS)[number];
 
+/**
+ * Supply + install (its stages) or supply only (Saleh, 17 Dec 2026: «توريد ما تكون فيه مراحل،
+ * يتم إثبات التسليم والاستلام والدفع»): one delivery the client confirms, paid on acceptance or on
+ * delivery. A version without a mode is supply + install (every order before stays as it was).
+ */
+export const ORDER_MODES = ["install", "supply"] as const;
+export type OrderMode = (typeof ORDER_MODES)[number];
+export const SUPPLY_EVENTS = ["signing", "handover"] as const satisfies readonly OrderEvent[];
+/** the one stage of a supply-only order (= `private.supply_stages()`) */
+export const SUPPLY_STAGE = "التسليم والاستلام";
+export function orderMode(o: Partial<OrderTerms> | null | undefined): OrderMode {
+  return o?.mode === "supply" ? "supply" : "install";
+}
+/** the moments a payment may fall due on, by mode */
+export function eventsFor(mode: OrderMode): readonly OrderEvent[] {
+  return mode === "supply" ? SUPPLY_EVENTS : ORDER_EVENTS;
+}
+/** every payment falls on a moment its mode offers */
+export function supplyEvents(o: OrderTerms): boolean {
+  const allowed = eventsFor(orderMode(o));
+  return o.payments.every((p) => allowed.includes(p.event));
+}
+
 /** margin + reward at or above this can't be priced (same rule as the area services) */
 export const MAX_MARGIN_AND_REWARD = 90;
 
@@ -39,7 +62,7 @@ export type ItemLine = {
 
 export type OrderPayment = { label: string; percent: number; event: OrderEvent };
 /** the order's terms — the client accepts them with the quote (there is no contract) */
-export type OrderTerms = { days: number; warrantyMonths: number; payments: OrderPayment[] };
+export type OrderTerms = { mode?: OrderMode; days: number; warrantyMonths: number; payments: OrderPayment[] };
 
 export type ItemsSelection = {
   kind: "items";
@@ -80,7 +103,7 @@ export type PricedItem = Omit<ItemLine, "price"> & {
   marginPercent: number;
 };
 
-export type ItemsProblem = "noLines" | "badLine" | "noCost" | "lumpQty" | "margin" | "payments" | "paymentOrder" | "terms";
+export type ItemsProblem = "noLines" | "badLine" | "noCost" | "lumpQty" | "margin" | "payments" | "paymentOrder" | "supplyEvents" | "terms";
 
 export type ItemsOutcome = {
   lines: PricedItem[];
@@ -188,6 +211,7 @@ export function priceItems(
   });
   if (!lines.length) problems.add("noLines");
   if (!paymentsOk(sel.order.payments)) problems.add("payments");
+  else if (!supplyEvents(sel.order)) problems.add("supplyEvents");
   else if (!paymentOrderOk(sel.order.payments)) problems.add("paymentOrder");
   if (!termsOk(sel.order)) problems.add("terms");
 
@@ -223,7 +247,11 @@ export function itemsClientView(sel: ItemsSelection, o: ItemsOutcome, service: {
     })),
     subtotal: o.subtotal, discount: o.discount, discountPercent: o.discountPercent, net: o.net,
     vatPercent: o.vatPercent, vat: o.vat, total: o.total,
-    order: { days: sel.order.days, warrantyMonths: sel.order.warrantyMonths, payments: sel.order.payments.map((p) => ({ label: p.label.trim(), percent: p.percent, event: p.event })) },
+    order: {
+      ...(orderMode(sel.order) === "supply" ? { mode: "supply" as const } : {}),
+      days: sel.order.days, warrantyMonths: sel.order.warrantyMonths,
+      payments: sel.order.payments.map((p) => ({ label: p.label.trim(), percent: p.percent, event: p.event })),
+    },
     workTypes: [], included: [], excluded: [], options: { projectType: "full" }, features: { troughM: 0, shadowM: 0, hatches: {} },
   };
 }
@@ -238,14 +266,20 @@ export function itemsApprovals(o: ItemsOutcome, minMargin: number): ("quote_marg
   return out;
 }
 
+/** a stored client view of a supply-only items quote */
+export function viewSupply(v: unknown): boolean {
+  return isItemsView(v) && orderMode(v.order) === "supply";
+}
+
 /** true when a stored client view is an items quote's */
 export function isItemsView(v: unknown): v is ItemsClientView {
   return !!v && typeof v === "object" && (v as { service?: unknown }).service === "items" && Array.isArray((v as { items?: unknown }).items);
 }
 
-/** default terms of a new items quote: the service's duration / warranty, all on acceptance */
-export function defaultOrder(days: number | null, warrantyMonths: number | null): OrderTerms {
-  return { days: days ?? 3, warrantyMonths: warrantyMonths ?? 12, payments: [{ label: "", percent: 100, event: "signing" }] };
+/** default terms of a new items quote: the service's duration / warranty, all on acceptance; supply only has no warranty (never mentioned) */
+export function defaultOrder(days: number | null, warrantyMonths: number | null, mode: OrderMode = "install"): OrderTerms {
+  const payments: OrderPayment[] = [{ label: "", percent: 100, event: "signing" }];
+  return mode === "supply" ? { mode, days: days ?? 3, warrantyMonths: 0, payments } : { days: days ?? 3, warrantyMonths: warrantyMonths ?? 12, payments };
 }
 
 /** Lines whose typed price leaves them under the minimum margin (named in the approval). */

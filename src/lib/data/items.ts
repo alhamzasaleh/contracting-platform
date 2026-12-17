@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { effectiveVatPercent } from "@/lib/costing";
 import { loadMarketerChoices } from "@/lib/data/marketers";
-import { defaultOrder, itemsVatRates, type ItemsSelection, type ItemUnit, type OrderEvent } from "@/lib/items";
+import { defaultOrder, isItemsView, itemsVatRates, orderMode, type ItemsSelection, type ItemUnit, type OrderEvent } from "@/lib/items";
 import type { CatalogueItem } from "@/lib/items/read";
 import { clientAdvanceOf, type SubOnFile, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import { defaultPartner } from "@/lib/marketers";
@@ -73,8 +73,9 @@ export async function loadItemsSubs(orgId: string, serviceId: string): Promise<{
 }
 
 /** the order's stages of an items service (his payments are tied to them) */
-export async function loadItemsStages(supabase: Awaited<ReturnType<typeof createClient>>, serviceId: string): Promise<SubStage[]> {
-  const { data, error } = await supabase.rpc("items_service_stages", { p_service: serviceId });
+export async function loadItemsStages(supabase: Awaited<ReturnType<typeof createClient>>, serviceId: string, supply = false): Promise<SubStage[]> {
+  // supply only: the one delivery & receipt (`private.supply_stages`)
+  const { data, error } = await supabase.rpc("items_service_stages", { p_service: serviceId, p_supply: supply });
   if (error) throw new Error(`items stages: ${error.code}`);
   return (data ?? []).map((x) => ({ name: x.name, payment_event: x.payment_event }));
 }
@@ -228,7 +229,7 @@ export async function loadOrderLink(session: SessionContext, quoteId: string): P
   const [subs, stageRows, costRow, selections] = await Promise.all([
     loadItemsSubs(orgId, q.service_id),
     k ? admin.from("project_stages").select("name, payment_event, status").eq("contract_id", k.id).order("seq")
-      : loadItemsStages(supabase, q.service_id).then((data) => ({ data: data.map((x) => ({ ...x, status: "pending" })), error: null })),
+      : loadItemsStages(supabase, q.service_id, isItemsView(v.client_view) && orderMode(v.client_view.order) === "supply").then((data) => ({ data: data.map((x) => ({ ...x, status: "pending" })), error: null })),
     supabase.from("quote_version_costs").select("cost").eq("quote_version_id", v.id).maybeSingle(),
     loadQuoteSelections(supabase, q.id, [v.version]),
   ]);

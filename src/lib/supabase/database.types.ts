@@ -615,6 +615,8 @@ export type CommissionPaymentRow = OrgRow & {
 export type MarketerPortalLinkRow = OrgRow & { marketer_id: string; token_hash: string; expires_at: string; revoked_at: string | null };
 export type ContractRow = OrgRow & Upd & {
   number: string;
+  /** an items order «توريد فقط» (database only, from the agreed version) */
+  supply_only?: boolean;
   /** the bank account it was sent with (database only; null while a draft) */
   bank?: Json | null;
   /** the project's place when its survey has its own site (set by the database) */
@@ -1304,7 +1306,7 @@ export type Database = {
       service_stage_names: { Args: { p_org: string; p_service: string }; Returns: { name: string; event: string | null }[] };
       ensure_subcontractor: { Args: { p_org: string; p_name: string; p_vat?: string | null; p_cr?: string | null; p_id?: string | null; p_service?: string | null }; Returns: { id: string; matched: "vat" | "cr" | "name" | "picked" | null; created: boolean }[] };
       set_quote_subcontractor: { Args: { p_quote: string; p_subcontractor: string | null; p_terms?: Json | null }; Returns: undefined };
-      items_service_stages: { Args: { p_service: string }; Returns: { seq: number; name: string; payment_event: string | null }[] };
+      items_service_stages: { Args: { p_service: string; p_supply?: boolean }; Returns: { seq: number; name: string; payment_event: string | null }[] };
       run_sub_due_reminders: { Args: Record<string, never>; Returns: number };
       run_maintenance_forward_reminders: { Args: Record<string, never>; Returns: number };
       record_sub_backcharge: { Args: { p_request: string; p_sub: string; p_amount: number; p_note?: string | null }; Returns: string };

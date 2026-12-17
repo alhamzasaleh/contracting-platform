@@ -1,6 +1,6 @@
 "use client";
 import { useItemsServiceName } from "@/components/items/items-document";
-import { isItemsView } from "@/lib/items";
+import { isItemsView, viewSupply } from "@/lib/items";
 import { Rights } from "@/components/rights";
 import { opensProjectList, projectsListHref } from "@/lib/client-page-shared";
 import { Check, Clock, Download, FileSignature, MessageSquare, PenLine, Printer, X } from "lucide-react";
@@ -74,7 +74,7 @@ export function QuoteStageView({
     <div className="min-h-dvh bg-background">
       <PortalHero org={org} logoUrl={logoUrl} clientName={data.client.name} intro={t("introQuote", { service: (isItemsView(view) ? itemsName(view) : tp(`kind_${q.service}`)) })} number={q.number} project={data.project} back={opensProjectList(data, "1") ? projectsListHref(number, token) : null} />
       <main className="relative z-10 mx-auto -mt-8 grid max-w-[880px] gap-6 px-4 pb-16 [&>*]:min-w-0">
-        <PortalTimeline current={current} items={q.service === "items"} warranty={hasWarranty(itemsWarranty(view) ?? q.warranty_months)} />
+        <PortalTimeline current={current} items={q.service === "items"} warranty={hasWarranty(itemsWarranty(view) ?? q.warranty_months)} supply={viewSupply(view)} />
         {data.shared && <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-center text-[14px] font-semibold" data-testid="portal-shared">{tr("sharedBanner")}</p>}
         {updating && <BeforeVatCard />}
 
@@ -288,7 +288,7 @@ function Answer({
 
       {canAccept && (
         <div className="grid gap-3">
-          <p className="text-[13px] text-muted-foreground">{data.quote.service === "items" ? t("quoteAcceptHintItems") : t("quoteAcceptHint")}</p>
+          <p className="text-[13px] text-muted-foreground">{data.quote.service === "items" ? t(viewSupply(data.quote.client_view) ? "quoteAcceptHintSupply" : "quoteAcceptHintItems") : t("quoteAcceptHint")}</p>
           {needsOption &&
             (picked ? (
               <p className="text-[13px] font-bold">{t("chosenOption", { label: picked.label })}</p>
