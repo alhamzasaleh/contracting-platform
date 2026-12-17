@@ -358,6 +358,14 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                                 ? t("creditMove")
                                 : t("paymentLine")}
                   {r.about && <span className="block text-doc-muted" data-testid="statement-backcharge-about">{t("bcAbout", { about: iso(r.about) })}</span>}
+                  {/* piece 4هـ-3: our invoice (then the credit note that cancelled it) and our VAT in its text — never in his VAT column */}
+                  {r.bc && (r.bc.invoice || r.bc.vat > 0) && (
+                    <span className="block text-doc-muted" data-testid="statement-backcharge-invoice">
+                      {r.bc.invoice && t.rich("bcOurInvoice", { number: () => <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.bc!.invoice}</bdi> })}
+                      {r.bc.credit_note && <> · {t.rich("bcCreditNote", { number: () => <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.bc!.credit_note}</bdi> })}</>}
+                      {r.bc.vat > 0 && <> · {t("bcVatIn", { vat: fmt.money(r.bc.vat) })}</>}
+                    </span>
+                  )}
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.voucher}</bdi></>}
                   {/* one project: its number and scope are in the table above (Sara, 2d) */}
                   {data.agreements.length > 1 && <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.contract}</bdi> · {r.scope}</span>}

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/actions";
 import type { MaintenanceBackcharge, MaintenanceItem } from "@/lib/data/maintenance";
-import { backchargeLeft, backchargeTargets } from "@/lib/maintenance-backcharge";
+import { backchargeLeft, backchargeTargets, backchargeVat } from "@/lib/maintenance-backcharge";
 import { toNumber } from "@/lib/validation/numbers";
 
 export type BackchargeActions = {
@@ -20,7 +20,7 @@ export type BackchargeActions = {
   decideBackcharge?: (i: unknown) => Promise<ActionResult>;
   cancelBackcharge?: (i: unknown) => Promise<ActionResult>;
 };
-export type BackchargeRights = { record: boolean; decide: boolean; owner: boolean };
+export type BackchargeRights = { record: boolean; decide: boolean; owner: boolean; /** our invoice / credit note open with finance.view (4هـ-3) */ invoices?: boolean };
 
 const TONE = { pending: "warning", approved: "success", rejected: "neutral", cancelled: "neutral" } as const;
 
@@ -37,7 +37,7 @@ export function MaintenanceBackcharges({ r, rights, actions, subLinks, base = ""
   return (
     <div className="grid gap-2" data-testid="mr-backcharges">
       {list.map((b) => (
-        <BackchargeLine key={b.id} b={b} rights={rights} actions={actions}
+        <BackchargeLine key={b.id} b={b} rights={rights} actions={actions} base={base}
           subHref={subLinks ? (() => { const n = r.forwards?.find((f) => f.sub_id === b.sub_id)?.sub_number; return n ? `${base}/projects/subcontractors/${n}` : null; })() : null} />
       ))}
       {targets.length > 0 && (
@@ -45,19 +45,31 @@ export function MaintenanceBackcharges({ r, rights, actions, subLinks, base = ""
           <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => setOpen(true)} data-testid="mr-backcharge">
             <MinusCircle /> {t("bcButton")}
           </Button>
-          {open && <RecordDialog r={r} targets={targets} owner={!!rights?.owner} onClose={() => setOpen(false)} record={actions!.recordBackcharge!} />}
+          {open && (
+            <RecordDialog r={r} targets={targets} owner={!!rights?.owner} onClose={() => setOpen(false)} record={actions!.recordBackcharge!}
+              subHref={(id) => { const n = r.forwards?.find((f) => f.sub_id === id)?.sub_number; return subLinks && n ? `${base}/projects/subcontractors/${n}` : null; }} />
+          )}
         </>
       )}
     </div>
   );
 }
 
-function BackchargeLine({ b, rights, actions, subHref }: { b: MaintenanceBackcharge; rights?: BackchargeRights; actions?: BackchargeActions; subHref?: string | null }) {
+function BackchargeLine({ b, rights, actions, subHref, base = "" }: { b: MaintenanceBackcharge; rights?: BackchargeRights; actions?: BackchargeActions; subHref?: string | null; base?: string }) {
   const t = useTranslations("maintenance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [cancel, setCancel] = React.useState(false);
-  const v = { name: b.sub_name, amount: fmt.money(b.amount) };
+  const v = { name: b.sub_name, amount: fmt.money(b.amount), net: fmt.money(b.net ?? b.amount), vat: fmt.money(b.vat ?? 0) };
+  // our invoice / credit note: a link with finance.view, else its number as text (rule 11)
+  const doc = (number: string, key: "bcInvoice" | "bcCreditNote", path: string) =>
+    rights?.invoices ? (
+      <Link href={`${base}/${path}/${number}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid={`mr-backcharge-${key === "bcInvoice" ? "invoice" : "credit"}`}>
+        {t.rich(key, { number: () => <bdi dir="ltr" className="font-latin">{number}</bdi> })}
+      </Link>
+    ) : (
+      <span data-testid={`mr-backcharge-${key === "bcInvoice" ? "invoice" : "credit"}`}>{t.rich(key, { number: () => <bdi dir="ltr" className="font-latin">{number}</bdi> })}</span>
+    );
   const decide = b.status === "pending" && rights?.decide && actions?.decideBackcharge;
   // a waiting one is withdrawn by finance, an approved one cancelled by the owner only (the sheet)
   // the one who decides it approves or rejects — no third button for him (Sara)
@@ -65,7 +77,7 @@ function BackchargeLine({ b, rights, actions, subHref }: { b: MaintenanceBackcha
   return (
     <div className="grid gap-1.5 rounded-xl border border-border px-3 py-2 text-[13px]" data-testid={`mr-backcharge-${b.status}`}>
       <p className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0">{t("bcLine", v)}</span>
+        <span className="min-w-0">{(b.vat ?? 0) > 0 ? t("bcLineVat", v) : t("bcLine", v)}</span>
         <Badge tone={TONE[b.status]}>{b.status === "pending" && decide ? t("bcPendingYou") : t(`bc_${b.status}`)}</Badge>
         {subHref && (
           <Link href={subHref} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="mr-backcharge-sub">
@@ -73,6 +85,12 @@ function BackchargeLine({ b, rights, actions, subHref }: { b: MaintenanceBackcha
           </Link>
         )}
       </p>
+      {(b.invoice || b.credit_note) && (
+        <p className="flex flex-wrap items-center gap-x-3 text-[12px]">
+          {b.invoice && doc(b.invoice, "bcInvoice", "invoices")}
+          {b.credit_note && doc(b.credit_note, "bcCreditNote", "print/credit-notes")}
+        </p>
+      )}
       {b.note && <p className="text-muted-foreground">{b.note}</p>}
       <p className="text-[12px] text-muted-foreground">
         {b.status === "approved" && b.decided_at
@@ -107,7 +125,7 @@ function BackchargeLine({ b, rights, actions, subHref }: { b: MaintenanceBackcha
   );
 }
 
-function RecordDialog({ r, targets, owner, onClose, record }: { r: MaintenanceItem; targets: { id: string; name: string }[]; owner: boolean; onClose: () => void; record: (i: unknown) => Promise<ActionResult> }) {
+function RecordDialog({ r, targets, owner, onClose, record, subHref }: { r: MaintenanceItem; targets: { id: string; name: string }[]; owner: boolean; onClose: () => void; record: (i: unknown) => Promise<ActionResult>; subHref: (id: string) => string | null }) {
   const t = useTranslations("maintenance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -117,7 +135,11 @@ function RecordDialog({ r, targets, owner, onClose, record }: { r: MaintenanceIt
   const n = toNumber(amount);
   const value = typeof n === "number" ? Math.round(n * 100) / 100 : NaN;
   const over = value > left + 0.005;
-  const bad = !(value > 0) || over;
+  // piece 4هـ-3: both registered → our tax invoice, cost + VAT taken off; his address is needed on it
+  const tax = r.backchargeTax?.[sub];
+  const noAddress = tax?.tax === "no_address";
+  const split = tax?.tax === "taxed" && value > 0 && !over ? backchargeVat(value, tax.rate) : null;
+  const bad = !(value > 0) || over || noAddress;
   return (
     <FormDialog
       open
@@ -148,6 +170,17 @@ function RecordDialog({ r, targets, owner, onClose, record }: { r: MaintenanceIt
       >
         <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="bc-amount" />
       </Field>
+      {split && (
+        <p className="rounded-2xl bg-muted/60 px-4 py-2 text-[13px]" data-testid="bc-split">
+          {t("bcSplit", { net: fmt.money(value), total: fmt.money(split.total), vat: fmt.money(split.vat), rate: tax!.rate })}
+        </p>
+      )}
+      {noAddress && (
+        <p className="flex flex-wrap items-center gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="bc-no-address">
+          {t("bcNoAddress")}
+          {subHref(sub) && <Link href={subHref(sub)!} className="text-primary underline">{t("bcOpenSub")}</Link>}
+        </p>
+      )}
       <Field id={`bc-note-${r.id}`} label={t("bcNote")}>
         <Textarea name="note" rows={2} maxLength={500} data-testid="bc-note" />
       </Field>

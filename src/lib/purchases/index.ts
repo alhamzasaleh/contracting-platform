@@ -526,7 +526,8 @@ export type ProjectCostInput = {
   /** success partners' rewards PAID per project (a cost once paid — owner) */
   commissions?: { contract_id: string | null; amount: Num }[];
   /** repair costs taken off a subcontractor who declined them, approved (piece 4هـ-2): lower the subcontractors' cost */
-  backcharges?: { contract_id: string; amount: Num }[];
+  /** approved repair deductions: the project's cost falls by the cost before VAT (`net`, 4هـ-3 — our VAT isn't cost) */
+  backcharges?: { contract_id: string; net: Num }[];
 };
 
 /**
@@ -559,7 +560,7 @@ export function projectCostRows(d: ProjectCostInput) {
   const repairs = sumBy(d.repairs, (m) => m.contract_id, (m) => n(m.cost));
   const labourOf = d.labour ? sumBy(d.labour, (l) => l.contract_id, (l) => n(l.labour)) : null;
   const rewards = sumBy(d.commissions ?? [], (k) => k.contract_id, (k) => n(k.amount));
-  const taken = sumBy(d.backcharges ?? [], (b) => b.contract_id, (b) => n(b.amount));
+  const taken = sumBy(d.backcharges ?? [], (b) => b.contract_id, (b) => n(b.net));
   return d.contracts.map((c) => {
     const mat = materials.get(c.id) ?? 0;
     const exp = expenses.get(c.id) ?? 0;

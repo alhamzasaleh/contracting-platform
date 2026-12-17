@@ -45,7 +45,7 @@ export function MaintenanceView({ data, focus, contract = null, actions, base = 
   // what the company pays (covered by the warranty); repairs charged to the client are not our cost
   const cost = companyPaidRepairs(scoped.filter((r) => r.created_at.startsWith(year)).map((r) => ({ ...r, cost: r.cost ?? 0 }))).reduce((s, r) => s + r.cost, 0);
   // what was taken back off subcontractors who declined (approved deductions on this year's requests, Sara 4هـ-2)
-  const takenBack = scoped.filter((r) => r.created_at.startsWith(year)).flatMap((r) => r.backcharges ?? []).filter((b) => b.status === "approved").reduce((s, b) => s + b.amount, 0);
+  const takenBack = scoped.filter((r) => r.created_at.startsWith(year)).flatMap((r) => r.backcharges ?? []).filter((b) => b.status === "approved").reduce((s, b) => s + (b.net ?? b.amount), 0);
   const kpis = [
     { label: t("kOpen"), value: scoped.filter((r) => r.status === "open").length },
     { label: t("kProgress"), value: scoped.filter((r) => r.status === "in_progress").length },

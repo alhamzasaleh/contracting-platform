@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backchargeError, backchargeTargets, backchargeLeft } from "@/lib/maintenance-backcharge";
+import { backchargeError, backchargeTargets, backchargeLeft, backchargeVat } from "@/lib/maintenance-backcharge";
 
 // Abdulaziz's sheet, piece 4هـ-2: MR-2026-014, «مؤسسة الإتقان» declined on 13 Dec, our team fixed it for 480.00
 const declined = { id: "f1", sub_id: "s1", sub_name: "مؤسسة الإتقان", status: "declined" as const };
@@ -42,7 +42,8 @@ describe("what is left to take off the repair's cost", () => {
 describe("the database's refusals as the screen names them", () => {
   it.each([
     ["more than the repair cost", "backchargeOverCost"],
-    ["registered subcontractor awaits the tax document", "backchargeRegistered"],
+    ["subcontractor address missing", "backchargeNoAddress"],
+    ["tax status changed", "backchargeTaxChanged"],
     ["he did not decline it", "backchargeNotDeclined"],
     ["repair not done", "backchargeNotDone"],
     ["request not covered", "backchargeNotCovered"],
@@ -82,5 +83,18 @@ describe("the payment dialog on one agreement (bug-hunter #3)", () => {
     expect(payDue(1000, 1500)).toBe(1000);
     expect(payDue(1000, -100)).toBe(0);
     expect(payDue(1000)).toBe(1000);
+  });
+});
+
+describe("our VAT on a deduction (4هـ-3, Abdulaziz's figures)", () => {
+  it.each([
+    [600, 90, 690],
+    [333.33, 50, 383.33],
+    [1234.57, 185.19, 1419.76],
+  ])("%s → %s → %s", (net, vat, total) => {
+    expect(backchargeVat(net, 15)).toEqual({ vat, total });
+  });
+  it("what is left counts deductions before VAT: 600 charged (690 with VAT) on a 650 repair leaves 50", () => {
+    expect(backchargeLeft({ status: "resolved", covered: true, cost: 650, backcharges: [{ sub_id: "a", amount: 690, net: 600, status: "approved" }] })).toBe(50);
   });
 });

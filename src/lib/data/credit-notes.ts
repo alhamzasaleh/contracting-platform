@@ -19,6 +19,7 @@ export async function loadCreditNote(session: SessionContext, number: string): P
     number: c.number, kind: c.kind, issue_date: c.issue_date, description: c.description, seller: c.seller, buyer: c.buyer,
     subtotal: n(c.subtotal), vat_percent: n(c.vat_percent), vat: n(c.vat), total: n(c.total), created_at: c.created_at,
     invoice: inv?.number ?? "—", contract: con?.number ?? "—", project: con?.title ?? null,
+    party: c.party === "subcontractor" ? "subcontractor" : "client",
   };
 }
 

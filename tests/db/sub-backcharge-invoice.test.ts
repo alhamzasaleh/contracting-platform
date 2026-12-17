@@ -81,6 +81,8 @@ describe("our tax invoice to a VAT-registered subcontractor (4هـ-3, criteria 1
     const b = await row(id);
     expect(b).toMatchObject({ status: "approved", net: "600.00", vat: "90.00", amount: "690.00" });
     expect(b.invoice).toMatch(/^INV-\d{4}-\d{3,}$/);
+    // its number kept on the deduction (text for whoever sees it)
+    expect((await asAdmin((q) => q<{ n: string }>("select invoice_number as n from public.subcontractor_backcharges where id = $1", [id]))).rows[0].n).toBe(b.invoice);
     expect(await due(p)).toBe("2310.00");
     const inv = (await asAdmin((q) => q<{ party: string; kind: string; subtotal: string; vat: string; total: string; vat_percent: string; description: string; buyer: Record<string, unknown>; seller: Record<string, unknown>; bank: unknown; issue_date: string; contract_id: string; subcontractor_id: string }>(
       "select party, kind, subtotal::text, vat::text, total::text, vat_percent::text, description, buyer, seller, bank, issue_date::text, contract_id, subcontractor_id from public.invoices where number = $1", [b.invoice]))).rows[0];
@@ -194,6 +196,20 @@ describe("cancelling after approval: a credit note, the invoice untouched (crite
   });
 });
 
+describe("the dialog reads his tax standing (criterion 1)", () => {
+  it("taxed / unregistered / no address, at the company rate; the field supervisor can't ask", async () => {
+    const a = await project();
+    const b = await project({ vat: false });
+    const c = await project({ address: null });
+    const r = await as({ userId: finance }, (q) => q<{ subcontractor_id: string; tax: string; rate: string }>("select subcontractor_id, tax, rate::text from public.backcharge_tax_of($1, $2)", [org, [a.sub.id, b.sub.id, c.sub.id]]));
+    const by = new Map(r.rows.map((x) => [x.subcontractor_id, [x.tax, x.rate]]));
+    expect(by.get(a.sub.id)).toEqual(["taxed", "15.00"]);
+    expect(by.get(b.sub.id)?.[0]).toBe("none");
+    expect(by.get(c.sub.id)?.[0]).toBe("no_address");
+    await expectDenied(as({ userId: field }, (q) => q("select * from public.backcharge_tax_of($1, $2)", [org, [a.sub.id]])));
+  });
+});
+
 describe("the client never sees it; nothing goes to WhatsApp or Qoyod (criteria 19, 24, 25)", () => {
   it("not on his page's invoices or credit notes", async () => {
     const p = await project();
@@ -254,5 +270,17 @@ describe("his page lists it with our invoice and VAT, never the request number (
     expect((await svc<{ r: unknown }>("select public.subcontractor_portal_invoice($1,$2,$3) as r", [q2.sub.number, q2.link, inv]))[0].r).toBeNull();
     // a client's invoice number never opens through his link
     expect((await svc<{ r: unknown }>("select public.subcontractor_portal_invoice($1,$2,'INV-2026-001') as r", [p.sub.number, p.link]))[0].r).toBeNull();
+    // the page's logo / colours, the project, never anything else of the organization
+    expect(doc).toMatchObject({ contract: expect.stringMatching(/^C-/), org: { logo_path: null } });
+    expect(Object.keys(doc!.org as object).sort()).toEqual(["brand", "id", "logo_path"]);
+    // once cancelled: the credit note opens too, and the invoice says it
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1, 'تجربة الإلغاء')", [id]));
+    const cn = (await row(id)).cn!;
+    const credit = (await svc<{ r: Record<string, unknown> | null }>("select public.subcontractor_portal_invoice($1,$2,$3) as r", [p.sub.number, p.link, cn]))[0].r;
+    expect(credit).toMatchObject({ doc: "credit_note", number: cn, invoice: inv, total: 690 });
+    expect((await svc<{ r: Record<string, unknown> }>("select public.subcontractor_portal_invoice($1,$2,$3) as r", [p.sub.number, p.link, inv]))[0].r).toMatchObject({ credit_note: cn, credited: 690 });
+    // an expired link opens nothing
+    await asAdmin((q) => q("update public.subcontractor_portal_links set expires_at = now() - interval '1 minute' where subcontractor_id = $1", [p.sub.id]));
+    expect((await svc<{ r: unknown }>("select public.subcontractor_portal_invoice($1,$2,$3) as r", [p.sub.number, p.link, inv]))[0].r).toBeNull();
   });
 });

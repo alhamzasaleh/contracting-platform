@@ -63,6 +63,8 @@ function previewRoutes(): string[] {
   found.push("/dev/preview/catalogue/services/cctv-k3x1");
   // subcontractors without a WhatsApp phone (piece 4a, Sara): the list's badge, his page's line
   found.push("/dev/preview/projects/subcontractors?phone=none", "/dev/preview/projects/subcontractors/SC-2026-007?phone=none", "/dev/preview/projects/subcontractors/SC-2026-001?link=soon", "/dev/preview/projects/subcontractors/SC-2026-001?pay=mixed");
+  // a VAT-registered subcontractor's repair deductions with our tax invoices (piece 4هـ-3)
+  found.push("/dev/preview/projects/subcontractors/SC-2026-009?tax=1", "/dev/preview/maintenance?tax=taxed", "/dev/preview/print/subcontractors/SC-2026-009/statement?tax=1");
   return found.sort();
 }
 
@@ -210,7 +212,7 @@ test.describe("layout on every screen size", () => {
  */
 test.describe("printed documents fit the page", () => {
   test.describe.configure({ mode: "parallel" });
-  for (const route of previewRoutes().filter((r) => r.includes("/print/") || /voucher|receipt|handover|\/invoices\/(detail|tax)$|\/contracts\/detail$|\/quotations\/detail$/.test(r))) {
+  for (const route of previewRoutes().filter((r) => r.includes("/print/") || /voucher|receipt|handover|\/invoices\/(detail|tax|sub)$|\/contracts\/detail$|\/quotations\/detail$/.test(r))) {
     test(`print ${route}`, async ({ page }) => {
       test.setTimeout(5 * 60_000);
       await page.setViewportSize({ width: 718, height: 1000 });

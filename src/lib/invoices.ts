@@ -14,6 +14,8 @@ export type InvoiceDoc = {
   created_at?: string;
   /** credit notes issued against it (a signed measurement took part of it off) */
   credited?: number;
+  /** «subcontractor» = ours to a subcontractor for a repair deduction, settled by offset (piece 4هـ-3); absent = a client's */
+  party?: "client" | "subcontractor";
   /** the contract payment it bills (its place in the schedule and when it is due); null / absent for an addendum */
   payment?: InvoicePayment | null;
 };

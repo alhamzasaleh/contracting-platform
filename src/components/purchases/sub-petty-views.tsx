@@ -705,7 +705,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0 || (g.credit_notes?.length ?? 0) > 0) && (
                       <Movements>
                         {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
-                        {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} /> })),
+                        {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} docs={data.canSeeVouchers} /> })),
                           // money he gave back (piece 5ج-1): with his vouchers by date
                           ...(g.receipts ?? []).map((r) => ({ date: r.received_on, el: <ReceiptMoveLine key={r.id} r={r} base={base} canSeeVouchers={!!data.canSeeVouchers} sub={{ name: s.name, phone: s.phone }} project={p?.client ?? ""} orgName={orgName} onPage={(data.links ?? []).some((l) => l.subcontractor_id === s.id && l.expires_at > new Date().toISOString())} cancel={data.canCancel ? actions?.cancelReceipt : undefined} /> })),
                           // his credit notes (piece 5ج-2): by their date, moving no money
@@ -1062,6 +1062,8 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
   // «مطلوب» once he left the field empty, never before: the hint says which date (Sara, round 3)
   const [sinceTouched, setSinceTouched] = React.useState(false);
   const [iban, setIban] = React.useState(initial.iban ?? "");
+  const [address, setAddress] = React.useState(initial.address ?? "");
+  const [city, setCity] = React.useState(initial.city ?? "");
   const [notes, setNotes] = React.useState(initial.notes ?? "");
   const [active, setActive] = React.useState(initial.is_active ?? true);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -1073,7 +1075,7 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
       pending={pending}
       submitDisabled={!!vat.trim() && (!vatSince || vatSince > todayDay())}
       onSubmit={() =>
-        run(save && (() => save({ ...(initial.id ? { id: initial.id } : {}), name, phone, services, vat_number: vat, ...(vat.trim() ? { vat_since: vatSince } : {}), iban, notes, is_active: active })), { onFieldErrors: setErrors, onSuccess: onClose })
+        run(save && (() => save({ ...(initial.id ? { id: initial.id } : {}), name, phone, services, vat_number: vat, ...(vat.trim() ? { vat_since: vatSince } : {}), iban, address, city, notes, is_active: active })), { onFieldErrors: setErrors, onSuccess: onClose })
       }
     >
       <Field id="sb-name" label={t("name")} error={fieldText(errors.name)}>
@@ -1118,6 +1120,15 @@ export function SubDialog({ initial, onClose, save, findPhone, focusPhone = fals
             <Input type="date" value={vatSince} max={todayDay()} onChange={(e) => setVatSince(e.target.value)} onBlur={() => setSinceTouched(true)} data-testid="sub-vat-since" />
           </Field>
         )}
+      </div>
+      {/* his address: the buyer on our tax invoice when a repair cost is taken off him (piece 4هـ-3) */}
+      <div className="field-row grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <Field id="sb-address" label={t("address")} optional={t("optional")} hint={vat.trim() ? t("addressHint") : undefined} error={errors.address ? t("addressShort") : undefined}>
+          <Input value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} data-testid="sub-address" />
+        </Field>
+        <Field id="sb-city" label={t("city")} optional={t("optional")}>
+          <Input value={city} maxLength={80} onChange={(e) => setCity(e.target.value)} data-testid="sub-city" />
+        </Field>
       </div>
       <Field id="sb-iban" label={t("iban")} optional={t("optional")} error={errors.iban ? t("ibanInvalid") : undefined}>
         <Input value={iban} onChange={(e) => setIban(e.target.value)} dir="ltr" className="font-latin rtl:text-right" placeholder="SA…" />
@@ -1884,7 +1895,7 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
  * Repair costs taken off his balance on this agreement (piece 4هـ-2): approved ones lower what is due, those
  * waiting / refused / cancelled are said and move nothing. Recorded and decided from the maintenance request.
  */
-function BackchargeLine({ b, base, decider = false }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string; decider?: boolean }) {
+function BackchargeLine({ b, base, decider = false, docs = false }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string; decider?: boolean; /** finance.view: our invoice / credit note open (4هـ-3) */ docs?: boolean }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const TONE = { pending: "warning", approved: "neutral", rejected: "neutral", cancelled: "danger" } as const;
@@ -1900,13 +1911,34 @@ function BackchargeLine({ b, base, decider = false }: { b: NonNullable<SubAgreem
               </Link>
             )}
             {b.status !== "approved" && <Badge tone={TONE[b.status]} className="ms-1.5">{t(b.status === "pending" && decider ? "bc_pendingYou" : `bc_${b.status}`)}</Badge>}
+            {(b.invoice || b.credit_note) && (
+              <span className="flex flex-wrap gap-x-3">
+                {b.invoice && <BcDoc number={b.invoice} kind="invoice" base={base} docs={docs} />}
+                {b.credit_note && <BcDoc number={b.credit_note} kind="credit" base={base} docs={docs} />}
+              </span>
+            )}
             {b.status === "cancelled" && b.cancel_reason && <span className="block text-muted-foreground">{b.cancel_reason}</span>}
+            {(b.vat ?? 0) > 0 && <span className="block text-muted-foreground" data-testid="backcharge-vat">{t("bcVatOf", { vat: fmt.money(b.vat ?? 0), net: fmt.money(b.amount - (b.vat ?? 0)) })}</span>}
           </span>
           {/* struck only when it moves nothing any more; a waiting one is faint, never struck (Sara) */}
           <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", b.status === "pending" && "text-muted-foreground", (b.status === "cancelled" || b.status === "rejected") && "text-muted-foreground line-through")}>
             {"−\u00a0"}{fmt.money(b.amount)}
           </span>
         </li>
+  );
+}
+
+/** Our tax invoice for a repair deduction, or the credit note that cancelled it (4هـ-3): a link with finance.view, else its number. */
+function BcDoc({ number, kind, base, docs }: { number: string; kind: "invoice" | "credit"; base: string; docs: boolean }) {
+  const t = useTranslations("subs");
+  const label = t.rich(kind === "invoice" ? "bcOurInvoice" : "bcCreditNote", { number: () => <DocNo>{number}</DocNo> });
+  return docs ? (
+    <Link href={kind === "invoice" ? `${base}/invoices/${number}` : `${base}/print/credit-notes/${number}`} target={kind === "credit" ? "_blank" : undefined}
+      className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid={`backcharge-${kind}`}>
+      {label}
+    </Link>
+  ) : (
+    <span className="text-muted-foreground" data-testid={`backcharge-${kind}`}>{label}</span>
   );
 }
 

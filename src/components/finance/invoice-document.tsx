@@ -34,6 +34,8 @@ export function InvoiceDocument({
   const b = data.buyer;
   const seller = s.legal_name ?? s.name ?? "";
   const tax = data.kind === "tax";
+  // ours to a subcontractor (4هـ-3): settled by deduction from his dues — no paid / remaining, no bank
+  const offset = data.party === "subcontractor";
   return (
     <Paper>
       <article className="relative mx-auto grid min-w-0 max-w-[820px] gap-6 overflow-hidden rounded-3xl border border-border bg-white text-[14px] leading-7 text-basalt print:rounded-none print:border-0 print:px-0 print:pb-0 print:pt-10 p-10">
@@ -61,8 +63,11 @@ export function InvoiceDocument({
 
       <section className="grid gap-4 grid-cols-2">
         <dl className="grid gap-1 rounded-2xl bg-gypsum p-4 text-[13px]">
-          <dt className="font-bold">{t("billTo")}</dt>
+          <dt className="font-bold">{t(offset ? "billToSub" : "billTo")}</dt>
           <dd className="font-semibold">{b.name}</dd>
+          {b.vat_number && <dd className="text-doc-muted" data-testid="doc-buyer-vat">{t("vat", { n: b.vat_number })}</dd>}
+          {b.cr_number && <dd className="text-doc-muted">{t("cr", { n: b.cr_number })}</dd>}
+          {b.address && <dd className="text-doc-muted" data-testid="doc-buyer-address">{b.address}</dd>}
           {b.id_number && <dd className="text-doc-muted">{t("idNumber", { n: b.id_number })}</dd>}
           {b.phone && <dd className="text-doc-muted"><bdi dir="ltr" className="font-latin">{b.phone.startsWith("966") ? `0${b.phone.slice(3)}` : b.phone}</bdi></dd>}
           {(b.city || b.district) && <dd className="text-doc-muted">{[b.district, b.city].filter(Boolean).join(sep)}</dd>}
@@ -73,7 +78,7 @@ export function InvoiceDocument({
             <>
               <dt className="text-doc-muted">{t("againstInvoice")}</dt><dd className="font-semibold"><bdi dir="ltr" className="font-latin whitespace-nowrap">{credit.invoice}</bdi></dd>
             </>
-          ) : (
+          ) : offset ? null : (
             <>
               <dt className="text-doc-muted">{t("dueDate")}</dt><dd className="font-semibold">{fmt.date(data.due_date)}</dd>
             </>
@@ -87,18 +92,18 @@ export function InvoiceDocument({
         <table className="w-full min-w-[480px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-sand text-doc-muted">
-              <th className="py-2 text-start font-semibold">{t("item")}</th>
-              <th className="py-2 text-end font-semibold">{tax ? t("amountBeforeVat") : t("amount")}</th>
-              {tax && <th className="py-2 text-end font-semibold">{t("vatCol", { p: fmt.number(data.vat_percent) })}</th>}
-              <th className="py-2 text-end font-semibold">{t("lineTotal")}</th>
+              <th className="w-[45%] py-2 text-start font-semibold">{t("item")}</th>
+              <th className="py-2 ps-[12px] text-end font-semibold">{tax ? t("amountBeforeVat") : t("amount")}</th>
+              {tax && <th className="py-2 ps-[12px] text-end font-semibold">{t("vatCol", { p: fmt.number(data.vat_percent) })}</th>}
+              <th className="py-2 ps-[12px] text-end font-semibold">{t("lineTotal")}</th>
             </tr>
           </thead>
           <tbody>
             <tr className="border-b border-sand/60">
               <td className="py-3"><ItemText data={data} /></td>
-              <td className="py-3 text-end tabular-nums">{fmt.money(data.subtotal)}</td>
-              {tax && <td className="py-3 text-end tabular-nums">{fmt.money(data.vat)}</td>}
-              <td className="py-3 text-end font-semibold tabular-nums">{fmt.money(data.total)}</td>
+              <td className="py-3 ps-[12px] text-end whitespace-nowrap tabular-nums">{fmt.money(data.subtotal)}</td>
+              {tax && <td className="py-3 ps-[12px] text-end whitespace-nowrap tabular-nums">{fmt.money(data.vat)}</td>}
+              <td className="py-3 ps-[12px] text-end font-semibold whitespace-nowrap tabular-nums">{fmt.money(data.total)}</td>
             </tr>
           </tbody>
         </table>
@@ -114,7 +119,7 @@ export function InvoiceDocument({
             </>
           )}
           <dt className="border-t border-sand pt-1.5 font-bold">{t("total")}</dt><dd className="border-t border-sand pt-1.5 text-end text-[16px] font-extrabold tabular-nums">{fmt.money(data.total)}</dd>
-          {!credit && (
+          {!credit && !offset && (
             <>
               <dt className="text-doc-muted">{t("paid")}</dt><dd className="text-end tabular-nums">{fmt.money(data.paid)}</dd>
               {!!data.credited && (
@@ -128,7 +133,13 @@ export function InvoiceDocument({
         </dl>
       </section>
 
-      {!credit && bank?.bank_name && bank.bank_account_name && bank.bank_iban && invoiceRemaining(data) > 0 && (
+      {!credit && offset && (
+        <p className="rounded-xl border border-sand p-3 text-[13px]" data-testid="invoice-offset">
+          <span className="font-bold text-basalt">{t("payMethod")}: </span>{t("offsetPay")}
+        </p>
+      )}
+
+      {!credit && !offset && bank?.bank_name && bank.bank_account_name && bank.bank_iban && invoiceRemaining(data) > 0 && (
         <section className="flex items-center gap-4 rounded-xl border border-sand p-3 text-[13px]" data-testid="invoice-bank">
           <div className="flex-1">
             <p className="font-bold text-basalt">{t("bankTitle")}</p>

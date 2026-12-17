@@ -1186,7 +1186,6 @@
     "subForwardGone": "الطلب ما عاد عندك، سحبته الشركة.",
     "forwardPhone": "في النص رقم جوال. احذفه، جوال العميل ما يوصل للمقاول.",
     "backchargeOverCost": "الخصم أكبر من تكلفة الإصلاح",
-    "backchargeRegistered": "الخصم لمقاول مسجّل في الضريبة ينتظر قرار المستند الضريبي",
     "backchargeNotDeclined": "المقاول ما اعتذر عن هذا الطلب",
     "backchargeNotDone": "الخصم بعد ما ينتهي الإصلاح",
     "backchargeNotCovered": "الطلب مو مشمول بالضمان",
@@ -1236,7 +1235,9 @@
     "ownerKeyChanged": "انسجّلت حركة بهذي النافذة بأرقام ثانية، افتحها من جديد",
     "ownerAlreadyCancelled": "السند ملغى من قبل",
     "subVatCreditNote": "عنده إشعار دائن مسجّل يعتمد على ضريبة فواتيره: احذف تسجيل الإشعار أولاً ثم صحّح تاريخ تسجيله",
-    "ownerRepayBefore": "الإرجاع ما يكون قبل يوم أقدم سلفة باقية عليك"
+    "ownerRepayBefore": "الإرجاع ما يكون قبل يوم أقدم سلفة باقية عليك",
+    "backchargeNoAddress": "أضف عنوان المقاول في بطاقته قبل الخصم، الفاتورة الضريبية تحتاجه",
+    "backchargeTaxChanged": "تغيّرت حالته الضريبية بعد تسجيل الخصم، ألغه وسجّله من جديد"
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3730,7 +3731,15 @@
     "waRefundNoPage": "أهلاً {name}، استلمنا منك {amount} عن مشروع «{project}». شكراً لك.\n{org}",
     "waCreditBuyer": "\nبيانات المشتري في الإشعار: {legal}، الرقم الضريبي {vat}",
     "headCreditDue": "ينتظر إشعاره الدائن · ضريبة {vat}",
-    "creditNumberHint": "اكتبه كما في إشعاره، والتسجيل ينتظره"
+    "creditNumberHint": "اكتبه كما في إشعاره، والتسجيل ينتظره",
+    "address": "العنوان",
+    "city": "المدينة",
+    "addressHint": "يُكتب في فاتورتنا الضريبية له لما نخصم تكلفة إصلاح من مستحقاته",
+    "addressShort": "العنوان 4 أحرف على الأقل",
+    "bcOurInvoice": "فاتورتنا <number></number>",
+    "bcCreditNote": "إشعار دائن <number></number>",
+    "bcVatOf": "منها ضريبتنا {vat} على تكلفة {net}",
+    "bcVatIn": "منها ضريبة {vat}"
   },
   "petty": {
     "newAccount": "عهدة جديدة",
@@ -4453,7 +4462,13 @@
     "fwdLinkExpiredAsk": "رابطه منتهي، اطلب من المالك أو المحاسب يمدّده من صفحة المقاول.",
     "fwdExtend": "مدّد الرابط 90 يوماً",
     "fwdExtended": "رابطه صالح حتى {date}",
-    "withSub": "عند المقاول"
+    "withSub": "عند المقاول",
+    "bcLineVat": "خصم {amount} ({net} + ضريبة {vat}) من مستحق {name}",
+    "bcInvoice": "فاتورتنا <number></number>",
+    "bcCreditNote": "إشعار دائن <number></number>",
+    "bcSplit": "تكلفة الإصلاح قبل الضريبة {net} · يُخصم من رصيده {total} = {net} + ضريبة {rate}% {vat} · وتصدر له فاتورة ضريبية منّا",
+    "bcNoAddress": "أضف عنوان المقاول في بطاقته قبل الخصم، الفاتورة الضريبية تحتاجه",
+    "bcOpenSub": "بطاقته"
   },
   "warranty": {
     "title": "الضمان والصيانة",
@@ -4586,7 +4601,14 @@
     "itemPayment": "الدفعة {n} من {count}",
     "dueWhen": "تستحق {when}",
     "itemMeasurement": "تسوية الأمتار حسب كشف القياس المعتمد",
-    "itemPaymentNo": "الدفعة {n}"
+    "itemPaymentNo": "الدفعة {n}",
+    "billToSub": "المشتري",
+    "offsetPay": "تُسدَّد بالخصم من مستحقاتكم لدى المؤسسة (مقاصة)",
+    "payMethod": "طريقة السداد",
+    "st_offset": "مسوّاة بالمقاصة",
+    "st_credited": "ملغاة بإشعار دائن",
+    "fSubs": "مقاولو الباطن",
+    "subBadge": "مقاول باطن"
   },
   "clauses": {
     "insertValue": "إدراج قيمة",

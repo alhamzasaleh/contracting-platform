@@ -7,16 +7,22 @@ type Status = "pending" | "approved" | "rejected" | "cancelled";
 type Req = {
   status: string; covered: boolean | null; cost: number | null;
   forwards?: { sub_id?: string; sub_name: string; status: string }[];
-  backcharges?: { sub_id: string; amount: number; status: Status }[];
+  backcharges?: { sub_id: string; amount: number; net?: number; status: Status }[];
 };
 
 const live = (s: Status) => s === "pending" || s === "approved";
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** what can still be taken off: the repair's cost less every waiting / approved deduction on it */
+/** what can still be taken off: the repair's cost less every waiting / approved deduction on it, before VAT (4هـ-3) */
 export function backchargeLeft(r: Req) {
   if (!r.cost || r.cost <= 0) return 0;
-  return Math.max(0, r2(r.cost - (r.backcharges ?? []).filter((b) => live(b.status)).reduce((a, b) => a + b.amount, 0)));
+  return Math.max(0, r2(r.cost - (r.backcharges ?? []).filter((b) => live(b.status)).reduce((a, b) => a + (b.net ?? b.amount), 0)));
+}
+
+/** our VAT on a deduction (piece 4هـ-3): the cost × the rate, rounded half up — the database's round(…, 2) */
+export function backchargeVat(net: number, rate: number): { vat: number; total: number } {
+  const vat = Math.round((net * rate + Number.EPSILON) ) / 100;
+  return { vat, total: r2(net + vat) };
 }
 
 /** who it can be taken off: each subcontractor who declined it, once the repair is done, covered and costed, without a live deduction */
@@ -31,7 +37,8 @@ export function backchargeTargets(r: Req): { id: string; name: string }[] {
 
 const ERRORS: [string, string][] = [
   ["more than the repair cost", "backchargeOverCost"],
-  ["registered subcontractor awaits the tax document", "backchargeRegistered"],
+  ["subcontractor address missing", "backchargeNoAddress"],
+  ["tax status changed", "backchargeTaxChanged"],
   ["he did not decline it", "backchargeNotDeclined"],
   ["repair not done", "backchargeNotDone"],
   ["request not covered", "backchargeNotCovered"],

@@ -90,6 +90,8 @@ export type SubAgreementView = {
 };
 export type SubBackcharge = {
   id: string; amount: number; status: "pending" | "approved" | "rejected" | "cancelled"; note: string | null;
+  /** piece 4هـ-3: our VAT on it (a registered subcontractor) and our tax invoice / the credit note that cancelled it */
+  vat?: number; invoice?: string | null; credit_note?: string | null;
   /** the request it is for (staff only) and the Riyadh day it was approved / cancelled */
   request: string | null; on: string | null; /** the day it was recorded (a waiting one has no day of its own yet) */ created_on?: string; cancelled_on: string | null; cancel_reason: string | null; auto: boolean;
 };
@@ -108,7 +110,7 @@ export type SubVoid = { id: string; number: string; paid_on: string; amount: num
 export type SubcontractorsData = {
   /** the viewer decides repair deductions (approvals.decide + costs.view) */
   decideBackcharges?: boolean;
-  subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; /** the day his VAT registration took effect */ vat_since?: string | null; /** estimated by the database for an existing subcontractor: to confirm from his certificate */ vat_since_estimated?: boolean; notes: string | null; is_active: boolean }[];
+  subs: { id: string; number: string; name: string; phone: string | null; services: ServiceKind[]; iban: string | null; vat_number: string | null; /** the day his VAT registration took effect */ vat_since?: string | null; /** estimated by the database for an existing subcontractor: to confirm from his certificate */ vat_since_estimated?: boolean; /** the buyer's address on our tax invoice for a repair deduction (4هـ-3) */ address?: string | null; city?: string | null; notes: string | null; is_active: boolean }[];
   /** his page's latest link not revoked (live or expired: «انتهى رابطه») — the token is shown only once (purchases.manage) */
   links?: { subcontractor_id: string; created_at: string; expires_at: string }[];
   /** finance.view: opens the payment vouchers */
@@ -153,7 +155,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const orgId = session.organization.id;
   const agreementsP = once(supabase.from("subcontractor_agreements").select("id, number, subcontractor_id, contract_id, scope, basis, rate, quantity_m2, schedule, status, auto_progress, review_addendum_id, review_measurement_id, price_includes_vat, vat_review, supplies, starts_on, ends_on, created_at, terms_edited").eq("organization_id", orgId).order("created_at", { ascending: false }));
   const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions, deliveries, receipts, creditNotes, creditDue, creditClosed] = await Promise.all([
-    supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, notes, is_active").eq("organization_id", orgId).order("name"),
+    supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, address, city, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
     supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
     supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now, invoice_date, created_at").eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
@@ -205,7 +207,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       return typeof data === "number" ? data : DEFAULT_SUB_PAYDAY;
     }),
     // repair costs taken off his balance (piece 4هـ-2; read like his vouchers, within the viewer's projects)
-    supabase.from("subcontractor_backcharges").select("id, agreement_id, maintenance_id, amount, status, note, auto, created_at, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at").then(async ({ data, error }) => {
+    supabase.from("subcontractor_backcharges").select("id, agreement_id, maintenance_id, amount, net, vat, invoice_number, credit_note_number, status, note, auto, created_at, decided_at, cancelled_at, cancel_reason").eq("organization_id", orgId).order("created_at").then(async ({ data, error }) => {
       if (error) throw error;
       const ids = [...new Set((data ?? []).map((b) => b.maintenance_id))];
       // the request's number where the viewer reads requests (projects.view)
@@ -280,7 +282,8 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
         return d ? { vat: n(d.vat), net: n(d.net), payment_id: d.payment_id, invoice_number: d.invoice_number, invoice_date: d.invoice_date } : null;
       })(),
       backcharges: backcharges.filter((b) => b.agreement_id === g.id).map((b) => ({
-        id: b.id, amount: n(b.amount), status: b.status as SubBackcharge["status"], note: b.note, auto: b.auto,
+        id: b.id, amount: n(b.amount), vat: n(b.vat), invoice: b.invoice_number ?? null, credit_note: b.credit_note_number ?? null,
+        status: b.status as SubBackcharge["status"], note: b.note, auto: b.auto,
         request: b.request,
         on: b.decided_at ? riyadhDay(b.decided_at) : null, created_on: riyadhDay(b.created_at), cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null, cancel_reason: b.cancel_reason,
       })),
@@ -367,7 +370,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
     // his cancelled vouchers: listed under their number, counted nowhere (integration review)
     ids.length ? rows(supabase.from("subcontractor_payments_void").select("agreement_id, number, paid_on, cancelled_at").in("agreement_id", ids)) : Promise.resolve([]),
     // repair costs taken off his balance (piece 4هـ-2): approved, and those cancelled after approval
-    ids.length ? rows(supabase.from("subcontractor_backcharges").select("agreement_id, maintenance_id, amount, status, decided_at, cancelled_at").in("agreement_id", ids).in("status", ["approved", "cancelled"])) : Promise.resolve([]),
+    ids.length ? rows(supabase.from("subcontractor_backcharges").select("agreement_id, maintenance_id, amount, vat, invoice_number, credit_note_number, status, decided_at, cancelled_at").in("agreement_id", ids).in("status", ["approved", "cancelled"])) : Promise.resolve([]),
     // which defect each deduction was for: his own words on the request he declined (Sara, 4هـ-2) — projects.view, else none
     ids.length ? supabase.rpc("maintenance_forward_list", { p_org: orgId }).then(({ data }) => (data ?? []).filter((f) => f.subcontractor_id === s.id && f.status === "declined")) : Promise.resolve([]),
     // the vouchers he confirmed from his page (piece 5أ): «استُلم …» under each
@@ -415,7 +418,7 @@ export async function loadSubStatement(session: SessionContext, number: string):
   const p = (pays ?? []).map(({ invoice_number, created_at, id, ...x }) => ({ ...x, at: created_at, received_at: receivedOf.get(id) ?? null, invoice_number: invoice_number ?? null, amount: n(x.amount), ...portalVatShown({ vat_review: inReview.has(x.agreement_id) }, { kind: "payment", vat: n(x.vat ?? 0), invoice_number: invoice_number ?? null }) }));
   return {
     sub: { number: s.number, name: s.name, phone: s.phone, iban: s.iban, vat_number: s.vat_number },
-    statement: subStatement(refs, w, p, voided, taken.filter((b) => b.decided_at != null).map((b) => ({ agreement_id: b.agreement_id, amount: n(b.amount), status: b.status as "approved" | "cancelled", on: riyadhDay(b.decided_at!), at: b.decided_at, cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null, about: aboutOf.get(b.maintenance_id) ?? null })),
+    statement: subStatement(refs, w, p, voided, taken.filter((b) => b.decided_at != null).map((b) => ({ agreement_id: b.agreement_id, amount: n(b.amount), status: b.status as "approved" | "cancelled", on: riyadhDay(b.decided_at!), at: b.decided_at, cancelled_on: b.cancelled_at ? riyadhDay(b.cancelled_at) : null, about: aboutOf.get(b.maintenance_id) ?? null, vat: n(b.vat), invoice: b.invoice_number ?? null, credit_note: b.credit_note_number ?? null })),
       back.map((r) => ({ agreement_id: r.agreement_id, number: r.number, on: r.received_on, amount: n(r.amount), status: r.status as "live" | "cancelled", at: r.created_at, method: r.method })),
       credits.map((c) => ({ agreement_id: c.agreement_id, number: c.note_number, on: c.note_date, vat: n(c.vat), at: c.recorded_at, invoice_number: c.invoice_number ?? null }))),
     agreements: (ags ?? []).map((g, i) => ({

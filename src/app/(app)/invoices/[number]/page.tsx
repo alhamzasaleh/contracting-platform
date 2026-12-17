@@ -27,12 +27,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ number
         title={inv.kind === "tax" ? t("taxTitle") : t("title")}
         actions={
           <div className="flex flex-wrap gap-2">
-            <WhatsAppButton
+            {inv.party !== "subcontractor" && <WhatsAppButton
               size="md"
               phone={inv.buyer.phone}
               label={tw("btnSend")}
               text={tw("invoice", { name: inv.buyer.name ?? "", number: ltr(inv.number), amount: fmt.money(inv.total), project: waProjectName(inv.project, inv.contract), org: inv.seller.legal_name ?? inv.seller.name ?? session.organization.name })}
-            />
+            />}
             {inv.qoyodJob && (
               <Button asChild variant="secondary">
                 <a href={`/api/qoyod/invoice/${inv.qoyodJob}`} target="_blank" rel="noopener noreferrer"><ExternalLink /> {t("official")}</a>

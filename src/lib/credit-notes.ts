@@ -9,6 +9,8 @@ export type CreditNoteDoc = {
   contract: string;
   /** the project's name (the contract's title) */
   project?: string | null;
+  /** «subcontractor» = cancels ours to a subcontractor for a repair deduction (4هـ-3) */
+  party?: "client" | "subcontractor";
 };
 
 export const CREDIT_NOTE_RE = /^CN-\d{4}-\d{3,6}$/;

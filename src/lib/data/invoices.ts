@@ -62,7 +62,7 @@ async function build(session: SessionContext, filter?: { number: string }): Prom
       const ent = (i.payment_id ?? i.addendum_id)!;
       const j = job.get(ent);
       return {
-        id: i.id, number: i.number, kind: i.kind, issue_date: i.issue_date, due_date: i.due_date, description: i.description,
+        id: i.id, party: i.party === "subcontractor" ? "subcontractor" : "client", number: i.number, kind: i.kind, issue_date: i.issue_date, due_date: i.due_date, description: i.description,
         seller: i.seller, buyer: i.buyer, subtotal: n(i.subtotal), vat_percent: n(i.vat_percent), vat: n(i.vat), total: n(i.total),
         paid: invoicePaid(n(i.total), paidIn.get(ent), creditedOn.get(i.id) ?? 0), credited: creditedOn.get(i.id) ?? 0,
         payment: (() => {

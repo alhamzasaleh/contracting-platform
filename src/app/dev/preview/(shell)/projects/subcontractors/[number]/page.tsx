@@ -4,17 +4,17 @@ import { ChevronRight } from "lucide-react";
 import { SubcontractorsView } from "@/components/purchases/sub-petty-views";
 import { PageHeader } from "@/components/shell/app-shell";
 import { previewFindSubPhone, previewNoop, previewExtendSubLink, previewSubLink } from "../../../../preview-actions";
-import { subsWithPhones, withLinkState, withNoted, withPayState } from "../../../../sample-subs";
+import { subsWithPhones, withBackchargeTax, withLinkState, withNoted, withPayState } from "../../../../sample-subs";
 
 /** A subcontractor's page with the sample data (any SC- number of the sample; any other number shows the first — the layout check opens it with a sample number). */
-/** `?phone=none`: SC-2026-005 without a phone, SC-2026-007 with an old landline (piece 4a). `?link=soon|lastday|expired`: his page link in that state (4b). `?pay=mixed|today`: late and the next payday together, and on that Thursday (Sara, 4d). `?noted=1`: SC-2026-014 with his note CN-0042 recorded on F-1207 (Munira, 5ج-2 round 2). */
-export default async function P({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ phone?: string; link?: string; pay?: string; noted?: string }> }) {
+/** `?phone=none`: SC-2026-005 without a phone, SC-2026-007 with an old landline (piece 4a). `?link=soon|lastday|expired`: his page link in that state (4b). `?pay=mixed|today`: late and the next payday together, and on that Thursday (Sara, 4d). `?noted=1`: SC-2026-014 with his note CN-0042 recorded on F-1207 (Munira, 5ج-2 round 2). `?tax=1`: SC-2026-009 VAT-registered, his repair deductions with our tax invoices (4هـ-3). */
+export default async function P({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ phone?: string; link?: string; pay?: string; noted?: string; tax?: string }> }) {
   const { number } = await params;
   const sp = await searchParams;
   const base = subsWithPhones(sp.phone);
   const found = base.subs.find((s) => s.number === number) ?? base.subs[0];
-  const SAMPLE_SUBS = withNoted(withPayState(withLinkState(base, sp.link, found.id), sp.pay, found.id), sp.noted === "1");
-  const sub = found;
+  const SAMPLE_SUBS = withBackchargeTax(withNoted(withPayState(withLinkState(base, sp.link, found.id), sp.pay, found.id), sp.noted === "1"), sp.tax === "1");
+  const sub = SAMPLE_SUBS.subs.find((x) => x.id === found.id) ?? found;
   const t = await getTranslations("subs");
   return (
     <div className="min-w-0">

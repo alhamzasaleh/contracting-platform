@@ -340,6 +340,9 @@ export async function saveSubcontractor(input: unknown): Promise<ActionResult<{ 
       // the day his VAT registration took effect (from his certificate); not sent = kept (or today for a new number)
       vat_since: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(realDay, "invalid").nullable()).optional(),
       iban: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "").toUpperCase() || null : v), z.string().regex(/^SA\d{22}$/, "ibanInvalid").nullable()),
+      // his address and city: the buyer on our tax invoice for a repair deduction (piece 4هـ-3); not sent = kept
+      address: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().min(4, "addressShort").max(300).nullable()).optional(),
+      city: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().max(80).nullable()).optional(),
       notes: optText(1000),
       is_active: z.boolean(),
     })

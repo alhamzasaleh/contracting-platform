@@ -99,4 +99,13 @@ describe("project costs: one project vs the full list", () => {
     expect(rows.map((r) => r.labour)).toEqual([null, null]);
     expect(rows[0].actual).toBe(100 + 40 + 75 + 1000);
   });
+
+  it("a repair deduction lowers the project's cost by its cost before VAT, never our VAT (piece 4هـ-3)", () => {
+    // 600.00 + our VAT 90.00 taken off a registered subcontractor: the project's cost falls by 600.00 only
+    const rows = projectCostRows({ ...sample(true), backcharges: [{ contract_id: "c2", net: 600 }] });
+    const base = projectCostRows(sample(true));
+    expect(rows[1].backcharged).toBe(600);
+    expect(rows[1].actual).toBe(Math.round((base[1].actual - 600) * 100) / 100);
+    expect(rows[0].actual).toBe(base[0].actual);
+  });
 });

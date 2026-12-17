@@ -3,7 +3,8 @@ import type { SubWarrantyRow } from "@/lib/subcontractors/link";
 import type { ReceiptAck } from "@/lib/subcontractors/receipt";
 import { projectLabel } from "@/lib/project-label";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import type { Brand } from "@/lib/supabase/database.types";
+import type { Brand, InvoiceParty } from "@/lib/supabase/database.types";
+import type { InvoiceDoc } from "@/lib/invoices";
 import { portalLogo } from "@/lib/portal";
 import { TOKEN_RE } from "@/lib/portal-token";
 import { subStatement, SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
@@ -46,7 +47,7 @@ export type SubPortalAgreement = {
   /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
   voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
   /** repair costs taken off his balance (piece 4هـ-2): approved ones count, cancelled ones are said; no request number */
-  backcharges?: { id: string; amount: number; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null }[];
+  backcharges?: { id: string; amount: number; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null; vat?: number; invoice?: string | null; credit_note?: string | null }[];
   /** money he gave back (piece 5ج-1): live ones are taken off what he was paid; cancelled ones are said, never why */
   receipts?: SubPortalReceipt[];
   /** his credit notes we recorded (piece 5ج-2) and the one we still wait for (null = none) */
@@ -109,7 +110,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     console.error("[sub-portal] backcharges failed", { code: bcRes.error.code });
     return { data: null, logoUrl: null, limited: false, unavailable: true };
   }
-  const bcs = (Array.isArray(bcRes.data) ? bcRes.data : []) as unknown as { id: string; agreement_id: string; amount: unknown; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null }[];
+  const bcs = (Array.isArray(bcRes.data) ? bcRes.data : []) as unknown as { id: string; agreement_id: string; amount: unknown; status: "approved" | "cancelled"; on: string; cancelled_on: string | null; about?: string | null; forward_id?: string | null; at?: string | null; vat?: unknown; invoice?: string | null; credit_doc?: string | null }[];
   const maintRaw = (Array.isArray(maintRes.data) ? maintRes.data : []) as unknown as (Omit<SubMaintenance, "client"> & { client: string; title: string | null })[];
   // the request's photos for 10 minutes (only those the company chose to show him)
   const photoPaths = [...new Set(maintRaw.flatMap((m) => m.photos ?? []))];
@@ -136,7 +137,9 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
-      backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null, at: b.at ?? null })),
+      backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null, at: b.at ?? null,
+        // piece 4هـ-3: our VAT in it and our documents (his own copies open from his link)
+        vat: n(b.vat), invoice: b.invoice ?? null, credit_note: b.credit_doc ?? null })),
       credit_notes: ((g as { credit_notes?: { note_number: string; note_date: string; net: unknown; vat: unknown; invoice_number: string | null }[] }).credit_notes ?? []).map((c) => ({ number: c.note_number, date: c.note_date, net: n(c.net), vat: n(c.vat), invoice_number: c.invoice_number ?? null })),
       credit_expected: (() => {
         const e = (g as { credit_expected?: { vat: unknown; net: unknown; invoice_number: string | null; reason?: string; refund?: { number: string; amount: unknown } | null } | null }).credit_expected;
@@ -219,6 +222,36 @@ export async function loadSubPortalReceipt(number: string, token: string, receip
         cancelled: x.cancelled ? { on: x.cancelled.on } : null },
       sub: raw.subcontractor,
       agreement: { ...raw.agreement, client: projectLabel(raw.agreement.client, raw.agreement.title) },
+    },
+  };
+}
+
+export const SUB_INVOICE_RE = /^(INV|CN)-\d{4}-\d{3,6}$/;
+
+/**
+ * Our tax invoice to him for a repair deduction, or the credit note that cancelled it (piece 4هـ-3), under his
+ * live link only (same token checks and per-IP limit as his page). Null = not his, not ours to him, or a bad link.
+ */
+export async function loadSubPortalInvoice(number: string, token: string, doc: string): Promise<{ doc: (InvoiceDoc & { credit: { invoice: string } | null }) | null; logoUrl: string | null; brand: Brand | null }> {
+  const none = { doc: null, logoUrl: null, brand: null };
+  if (!SUB_NUMBER_RE.test(number) || !TOKEN_RE.test(token) || !SUB_INVOICE_RE.test(doc)) return none;
+  if ((await rateLimit(`sub:view:${await clientIp()}`, 30, 60)) !== "ok") return none;
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("subcontractor_portal_invoice", { p_number: number, p_token: token, p_doc: doc });
+  if (error) {
+    console.error("[sub-portal] invoice failed", { code: error.code }); // never the message (it may hold the token)
+    return none;
+  }
+  const x = data as unknown as (Record<string, unknown> & { org: { id: string; logo_path: string | null; brand: Brand }; seller: InvoiceParty; buyer: InvoiceParty }) | null;
+  if (!x) return none;
+  return {
+    brand: x.org.brand,
+    logoUrl: await portalLogo(admin, x.org.id, x.org.logo_path),
+    doc: {
+      party: "subcontractor", number: String(x.number), kind: x.kind === "tax" ? "tax" : "simple", issue_date: String(x.issue_date), due_date: String(x.due_date ?? x.issue_date),
+      description: String(x.description ?? ""), seller: x.seller, buyer: x.buyer, subtotal: n(x.subtotal), vat_percent: n(x.vat_percent), vat: n(x.vat), total: n(x.total),
+      paid: 0, credited: n(x.credited), contract: String(x.contract ?? ""), project: (x.title as string | null) ?? null, created_at: (x.created_at as string | undefined) ?? undefined, payment: null,
+      credit: x.doc === "credit_note" ? { invoice: String(x.invoice ?? "") } : null,
     },
   };
 }

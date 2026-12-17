@@ -20,9 +20,9 @@ describe("filters: «all» comes first, in reading order", () => {
     expect(radios(html)).toEqual(["all", "open"]);
   });
 
-  it("the invoices filter reads الكل / غير مسددة / متأخرة / مسددة", () => {
+  it("the invoices filter reads الكل / غير مسددة / متأخرة / مسددة, then مقاولو الباطن when there is one (4هـ-3)", () => {
     const html = render(<InvoicesView data={SAMPLE_INVOICES} base="/dev/preview" today="2026-11-23" />);
-    expect(radios(html)).toEqual(["الكل", "غير مسددة", "متأخرة", "مسددة"]);
+    expect(radios(html)).toEqual(["الكل", "غير مسددة", "متأخرة", "مسددة", "مقاولو الباطن"]);
   });
 
   it("no call site lists «all» after other options (keeps the source readable too)", () => {

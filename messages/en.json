@@ -1186,7 +1186,6 @@
     "subForwardGone": "The request is no longer with you; the company took it back.",
     "forwardPhone": "The text holds a phone number. Remove it; the client's mobile never goes to the subcontractor.",
     "backchargeOverCost": "The deduction is more than the repair cost",
-    "backchargeRegistered": "A deduction from a VAT-registered subcontractor waits for the tax document decision",
     "backchargeNotDeclined": "The subcontractor didn't decline this request",
     "backchargeNotDone": "Deduct once the repair is done",
     "backchargeNotCovered": "The request isn't covered by the warranty",
@@ -1236,7 +1235,9 @@
     "ownerKeyChanged": "This dialog already recorded a movement with other figures; open it again",
     "ownerAlreadyCancelled": "The voucher is already cancelled",
     "subVatCreditNote": "His recorded credit note relies on his invoices' VAT: remove the note first, then correct his registration date",
-    "ownerRepayBefore": "A repayment can't be before the day of your oldest advance still owed"
+    "ownerRepayBefore": "A repayment can't be before the day of your oldest advance still owed",
+    "backchargeNoAddress": "Add the subcontractor's address to his card first: the tax invoice needs it",
+    "backchargeTaxChanged": "His tax standing changed after the deduction was recorded: cancel it and record it again"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3730,7 +3731,15 @@
     "waRefundNoPage": "Hello {name}, we received {amount} from you for the project «{project}». Thank you.\n{org}",
     "waCreditBuyer": "\nBuyer on the note: {legal}, VAT number {vat}",
     "headCreditDue": "Waiting for his credit note · VAT {vat}",
-    "creditNumberHint": "As written on his note; recording waits for it"
+    "creditNumberHint": "As written on his note; recording waits for it",
+    "address": "Address",
+    "city": "City",
+    "addressHint": "Printed on our tax invoice to him when a repair cost is taken off his dues",
+    "addressShort": "At least 4 characters",
+    "bcOurInvoice": "our invoice <number></number>",
+    "bcCreditNote": "credit note <number></number>",
+    "bcVatOf": "incl. our VAT {vat} on a cost of {net}",
+    "bcVatIn": "incl. VAT {vat}"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -4453,7 +4462,13 @@
     "fwdLinkExpiredAsk": "His link has expired. Ask the owner or the accountant to extend it from his page.",
     "fwdExtend": "Extend the link 90 days",
     "fwdExtended": "His link is valid until {date}",
-    "withSub": "With the subcontractor"
+    "withSub": "With the subcontractor",
+    "bcLineVat": "{amount} ({net} + VAT {vat}) taken off {name}'s dues",
+    "bcInvoice": "Our invoice <number></number>",
+    "bcCreditNote": "Credit note <number></number>",
+    "bcSplit": "Repair cost before VAT {net} · taken off his balance {total} = {net} + VAT {rate}% {vat} · and our tax invoice is issued to him",
+    "bcNoAddress": "Add the subcontractor's address to his card first: the tax invoice needs it",
+    "bcOpenSub": "His card"
   },
   "warranty": {
     "title": "Warranty & maintenance",
@@ -4586,7 +4601,14 @@
     "itemPayment": "Payment {n} of {count}",
     "dueWhen": "{when}",
     "itemMeasurement": "Quantity settlement per the approved measurement sheet",
-    "itemPaymentNo": "Payment {n}"
+    "itemPaymentNo": "Payment {n}",
+    "billToSub": "Buyer",
+    "offsetPay": "Settled by deduction from your dues with the company (offset)",
+    "payMethod": "Payment",
+    "st_offset": "Settled by offset",
+    "st_credited": "Cancelled by credit note",
+    "fSubs": "Subcontractors",
+    "subBadge": "Subcontractor"
   },
   "clauses": {
     "insertValue": "Insert a value",

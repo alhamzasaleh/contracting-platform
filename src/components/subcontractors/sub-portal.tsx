@@ -164,6 +164,25 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                                 <span data-testid={`sub-backcharge-${e.b.status}`}>
                                   {ts("bcLineOwn")}
                                   {e.b.about && <span className="block text-muted-foreground" data-testid="sub-backcharge-about">{ts("bcAbout", { about: iso(e.b.about) })}</span>}
+                                  {/* piece 4هـ-3: our tax invoice (his copy opens from his link) and our VAT in it */}
+                                  {(e.b.invoice || (e.b.vat ?? 0) > 0) && (
+                                    <span className="block text-muted-foreground" data-testid="sub-backcharge-invoice">
+                                      {e.b.invoice && (
+                                        <Link href={`${base}/invoice/${encodeURIComponent(e.b.invoice)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                                          {ts.rich("bcOurInvoice", { number: () => <DocNo>{e.b.invoice!}</DocNo> })}
+                                        </Link>
+                                      )}
+                                      {(e.b.vat ?? 0) > 0 && <>{e.b.invoice && " · "}{ts("bcVatIn", { vat: fmt.money(e.b.vat ?? 0) })}</>}
+                                      {e.b.credit_note && (
+                                        <>
+                                          {" · "}
+                                          <Link href={`${base}/invoice/${encodeURIComponent(e.b.credit_note)}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="sub-backcharge-credit">
+                                            {ts.rich("bcCreditNote", { number: () => <DocNo>{e.b.credit_note!}</DocNo> })}
+                                          </Link>
+                                        </>
+                                      )}
+                                    </span>
+                                  )}
                                   {e.b.status === "cancelled" && (
                                     <>
                                       {" "}

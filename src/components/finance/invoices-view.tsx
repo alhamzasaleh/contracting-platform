@@ -11,7 +11,9 @@ import type { InvoicesPageData } from "@/lib/data/invoices";
 import { invoiceRemaining, invoiceStatus, type InvoiceStatus } from "@/lib/invoices";
 
 const TONE: Record<InvoiceStatus, "success" | "warning" | "danger" | "neutral"> = { paid: "success", partial: "warning", overdue: "danger", due: "neutral" };
-type Filter = "all" | "open" | "overdue" | "paid";
+type Filter = "all" | "open" | "overdue" | "paid" | "subs";
+type RowStatus = InvoiceStatus | "offset" | "credited";
+const SUB_TONE = { offset: "success", credited: "neutral" } as const;
 
 /** All invoices: what's billed, received and outstanding; each opens the printable invoice. */
 export function InvoicesView({ data, base = "", today }: { data: InvoicesPageData; base?: string; today: string }) {
@@ -19,9 +21,18 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
   const lineOf = useInvoiceLine();
   const { fmt } = useFormatter();
   const [filter, setFilter] = React.useState<Filter>("open");
-  const rows = data.invoices.map((i) => ({ ...i, status: invoiceStatus(i, today) }));
-  const shown = rows.filter((i) => filter === "all" || (filter === "paid" ? i.status === "paid" : filter === "overdue" ? i.status === "overdue" : i.status !== "paid"));
-  const sum = (f: (i: (typeof rows)[number]) => number) => rows.reduce((s, i) => s + f(i), 0);
+  // ours to subcontractors (4هـ-3) are settled by offset: their own chip, never in the clients' figures
+  const rows = data.invoices.map((i) => ({
+    ...i,
+    status: (i.party === "subcontractor" ? ((i.credited ?? 0) >= i.total - 0.005 ? "credited" : "offset") : invoiceStatus(i, today)) as RowStatus,
+  }));
+  const clients = rows.filter((i) => i.party !== "subcontractor");
+  const subs = rows.filter((i) => i.party === "subcontractor");
+  const shown =
+    filter === "subs" ? subs
+    : filter === "all" ? rows
+    : clients.filter((i) => (filter === "paid" ? i.status === "paid" : filter === "overdue" ? i.status === "overdue" : i.status !== "paid"));
+  const sum = (f: (i: (typeof rows)[number]) => number) => clients.reduce((s, i) => s + f(i), 0);
   const kpis = [
     { label: t("kBilled"), value: sum((i) => i.total) },
     { label: t("kReceived"), value: sum((i) => Math.min(i.paid, i.total)) },
@@ -44,6 +55,7 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
         ))}
       </div>
       <Segmented<Filter>
+        natural
         name={t("filter")}
         value={filter}
         onChange={setFilter}
@@ -52,6 +64,7 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
           { value: "open", label: t("fOpen") },
           { value: "overdue", label: t("fOverdue") },
           { value: "paid", label: t("fPaid") },
+          ...(subs.length ? [{ value: "subs" as const, label: t("fSubs") }] : []),
         ]}
       />
       {shown.length === 0 ? (
@@ -68,12 +81,13 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
                     <span className="font-normal text-muted-foreground">· {i.client}</span>
                   </span>
                   <span className="block truncate text-[12px] text-muted-foreground">
-                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi>{i.project && <span data-testid="list-project"> · {i.project}</span>} · {lineOf(i).line} · {t("dueOn", { date: fmt.date(i.due_date) })}
+                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi>{i.project && <span data-testid="list-project"> · {i.project}</span>} · {lineOf(i).line}{i.party !== "subcontractor" && <> · {t("dueOn", { date: fmt.date(i.due_date) })}</>}
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:justify-end">
                   {i.qoyod === "done" && <Badge tone="info">{t("inQoyod")}</Badge>}
-                  <Badge tone={TONE[i.status]}>{t(`st_${i.status}`)}</Badge>
+                  {i.party === "subcontractor" && <Badge tone="info" data-testid="invoice-sub-badge">{t("subBadge")}</Badge>}
+                  <Badge tone={i.status === "offset" || i.status === "credited" ? SUB_TONE[i.status] : TONE[i.status]}>{t(`st_${i.status}`)}</Badge>
                   <span className="font-bold tabular-nums">{fmt.money(i.total)}</span>
                 </span>
               </Link>

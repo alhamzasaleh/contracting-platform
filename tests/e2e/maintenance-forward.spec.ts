@@ -106,9 +106,11 @@ test("a repair he declined: the cost taken off him, waiting for the owner (piece
   await pay.getByTestId("pay-pending-bc-use").click();
   await expect(pay.getByTestId("pay-amount")).toHaveValue("220.00");
   await page.keyboard.press("Escape");
-  // the list says deductions they owe us apart from money paid ahead
+  // the list says deductions they owe us apart from money paid ahead: SC-2026-010's 180.00 less the 100.00 he
+  // gave back with SR-2026-001 (piece 5ج-1)
   await page.goto("/dev/preview/projects/subcontractors");
-  await expect(page.getByTestId("sub-list-owes-us")).toContainText("180.00");
+  await expect(page.getByTestId("sub-list-owes-us")).toContainText("80.00");
+  await expect(page.getByTestId("sub-list-owes-us")).not.toContainText("180.00");
 });
 
 test("the subcontractor answers on his own page: accept with a day, decline with a reason", async ({ page }) => {

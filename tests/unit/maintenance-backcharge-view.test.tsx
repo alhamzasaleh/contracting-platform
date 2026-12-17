@@ -109,3 +109,30 @@ describe("a balance below zero from a deduction", () => {
     expect(ahead).toContain("دفعات مقدمة");
   });
 });
+
+/* Piece 4هـ-3: a registered subcontractor — our VAT on the line, our invoice / credit note (finance.view links), the
+   company's own cost card counts the cost before VAT. */
+describe("a registered subcontractor's deduction (piece 4هـ-3)", () => {
+  const taxed = (status: "approved" | "cancelled", extra = {}) => bc(status, { amount: 552, net: 480, vat: 72, invoice: "INV-2026-031", ...extra });
+  it("the line says the split and our invoice; a link only with finance.view", () => {
+    const withDocs = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("approved")] }} rights={{ record: true, decide: true, owner: true, invoices: true }} actions={all} />);
+    expect(text(withDocs)).toContain("552.00");
+    expect(text(withDocs)).toMatch(/480\.00 ر\.س\.? \+ ضريبة 72\.00/);
+    expect(text(withDocs)).toContain("فاتورتنا INV-2026-031");
+    expect(withDocs).toContain('href="/invoices/INV-2026-031"');
+    const noDocs = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("approved")] }} rights={{ record: true, decide: true, owner: true }} actions={all} />);
+    expect(text(noDocs)).toContain("INV-2026-031");
+    expect(noDocs).not.toContain("/invoices/INV-2026-031");
+    const cancelled = render(<MaintenanceBackcharges r={{ ...r, backcharges: [taxed("cancelled", { credit_note: "CN-2026-004" })] }} rights={{ record: true, decide: true, owner: true, invoices: true }} actions={all} />);
+    expect(cancelled).toContain('href="/print/credit-notes/CN-2026-004"');
+  });
+
+  it("the company's repairs cost card takes off the cost before VAT, never our VAT", async () => {
+    const { MaintenanceView } = await import("@/components/projects/maintenance-view");
+    const year = String(new Date().getFullYear());
+    const req = { ...r, created_at: `${year}-01-15T09:00:00Z`, backcharges: [taxed("approved")] };
+    const html = render(<MaintenanceView data={{ canManage: true, canSeeCost: true, members: [], names: {}, requests: [req], warranties: [] } as never} focus={null} contract={null} actions={{} as never} />);
+    const k = /data-testid="k-cost"[^>]*>([^<]*)</.exec(html)?.[1] ?? "";
+    expect(text(k)).toMatch(/^0\.00 ر\.س\.?$/);
+  });
+});

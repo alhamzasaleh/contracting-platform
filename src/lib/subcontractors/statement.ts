@@ -20,7 +20,9 @@ export type StatementVoid = { agreement_id: string; number: string; paid_on: str
  * a repair cost taken off his balance (piece 4هـ-2): approved = lowers the balance on its day like a payment
  * (never counted as paid); cancelled after approval = listed «ملغى», moves nothing
  */
-export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null; /** when it was decided */ at?: string | null; /** the defect, in his own request's words */ about?: string | null };
+export type StatementBackcharge = { agreement_id: string; on: string; amount: number; status: "approved" | "cancelled"; cancelled_on?: string | null; /** when it was decided */ at?: string | null; /** the defect, in his own request's words */ about?: string | null;
+  /** piece 4هـ-3: our VAT in it (said in its text, never in his VAT column) and our invoice / the credit note that cancelled it */
+  vat?: number; invoice?: string | null; credit_note?: string | null };
 
 /**
  * money he gave back (piece 5ج-1): live = in the paid column as a minus on its day (his balance goes back toward
@@ -71,6 +73,8 @@ export type StatementRow = {
   taken: number;
   /** the defect a deduction was for (Sara) */
   about?: string | null;
+  /** a repair deduction's own VAT (in its text, never his VAT column) and our documents (4هـ-3) */
+  bc?: { vat: number; invoice: string | null; credit_note: string | null } | null;
   balance: number;
   /** the VAT within this line's amount, as stored — never worked out again from a total */
   vat: number;
@@ -150,6 +154,8 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
       about: i.kind === "backcharge" || i.kind === "backcharge_void" ? i.b.about ?? null : null,
       earned: e, paid: p, back: i.kind === "receipt" || i.kind === "receipt_void" ? r2(i.r.amount) : 0, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : i.kind === "credit" ? i.c.invoice_number ?? null : null,
       received: i.kind === "payment" ? i.p.received_at ?? null : null,
+      /** a repair deduction's own VAT and documents (4هـ-3) */
+      bc: i.kind === "backcharge" || i.kind === "backcharge_void" ? { vat: r2(i.b.vat ?? 0), invoice: i.b.invoice ?? null, credit_note: i.b.credit_note ?? null } : null,
     };
   });
   return { rows, totals: { earned, paid, back, taken, balance, earnedVat, paidVat, estimatedVat, /** his credit notes' VAT (piece 5ج-2) */ creditVat } };

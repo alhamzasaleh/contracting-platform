@@ -26,7 +26,7 @@ const DATA: MaintenancePageData = {
   subLinks: true,
   members: [{ id: "u1", name: "صالح العتيبي" }, { id: "u2", name: "محمد القحطاني · مشرف" }],
   names: { u1: "صالح العتيبي", u2: "محمد القحطاني · مشرف" },
-  backcharge: { record: true, decide: true, owner: true },
+  backcharge: { record: true, decide: true, owner: true, invoices: true },
   // one story (Sara, 4هـ-1), the same as the subcontractors' preview: C-2026-002 «أبو فهد · مجلس الملقا», handed over in
   // October — gypsum ceilings by «مقاول الجبس القديم» (stopped, no mobile, no live link: the request can't go to him),
   // interior paint by «ورشة اللمسة للدهانات»; each request goes to whoever did that work. C-2026-001 «أم خالد» has none.
@@ -68,14 +68,33 @@ const DATA: MaintenancePageData = {
   ],
 };
 
-export default async function PreviewMaintenance({ searchParams }: { searchParams: Promise<{ r?: string; contract?: string }> }) {
+const TAXED: Record<string, { amount: number; net: number; vat: number; invoice: string; credit_note?: string }> = {
+  b1: { amount: 552, net: 480, vat: 72, invoice: "" },
+  b2: { amount: 345, net: 300, vat: 45, invoice: "INV-2026-031" },
+  b3: { amount: 69, net: 60, vat: 9, invoice: "INV-2026-024", credit_note: "CN-2026-004" },
+};
+function withTax(d: MaintenancePageData, tax: "taxed" | "no_address"): MaintenancePageData {
+  return {
+    ...d,
+    requests: d.requests.map((x) => ({
+      ...x,
+      ...(x.id === "m10" ? { backchargeTax: { s9: { tax, rate: 15 } } } : {}),
+      backcharges: tax === "taxed" ? x.backcharges?.map((b) => (TAXED[b.id] ? { ...b, ...TAXED[b.id], invoice: TAXED[b.id].invoice || null } : b)) : x.backcharges,
+    })),
+  };
+}
+
+export default async function PreviewMaintenance({ searchParams }: { searchParams: Promise<{ r?: string; contract?: string; tax?: string }> }) {
   const t = await getTranslations("maintenance");
-  const { r, contract } = await searchParams;
+  const { r, contract, tax } = await searchParams;
+  // ?tax=taxed: «ورشة اللمسة» VAT-registered with his address (4هـ-3) — deductions carry our VAT and invoices (the
+  // subcontractors' `?tax=1` preview has the same figures); ?tax=no_address: registered, his address missing
+  const data: MaintenancePageData = tax === "taxed" || tax === "no_address" ? withTax(DATA, tax) : DATA;
   return (
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />
       <ProjectsTabs base="/dev/preview" subs />
-      <MaintenanceView data={DATA} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop, extendLink: previewExtendSubLink, recordBackcharge: previewNoop, decideBackcharge: previewNoop, cancelBackcharge: previewNoop }} />
+      <MaintenanceView data={data} focus={r ?? null} contract={typeof contract === "string" && /^C-\d{4}-\d{3,6}$/.test(contract) ? contract : null} base="/dev/preview" actions={{ update: previewNoop, create: previewNoop, forward: previewNoop, withdraw: previewNoop, extendLink: previewExtendSubLink, recordBackcharge: previewNoop, decideBackcharge: previewNoop, cancelBackcharge: previewNoop }} />
     </div>
   );
 }

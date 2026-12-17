@@ -423,7 +423,7 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
   let rewardsQ = supabase.from("commission_payments").select("contract_id, amount").eq("organization_id", orgId);
   // approved repair deductions (piece 4هـ-2): only where his work is read (purchases.view + costs.view), so a
   // viewer never sees the deduction without the work it comes off (bug-hunter)
-  let backchargesQ = seeCosts && can(session, "purchases.view") ? supabase.from("subcontractor_backcharges").select("contract_id, amount").eq("organization_id", orgId).eq("status", "approved") : null;
+  let backchargesQ = seeCosts && can(session, "purchases.view") ? supabase.from("subcontractor_backcharges").select("contract_id, net").eq("organization_id", orgId).eq("status", "approved") : null;
   let adCostsQ = supabase.from("addendum_costs").select("contract_id, material_cost, addenda!inner(status)").eq("organization_id", orgId).eq("addenda.status", "accepted");
   if (only) {
     contractsQ = contractsQ.eq("id", only);
@@ -480,7 +480,7 @@ export async function loadProjectCosts(session: SessionContext, only?: string, o
     // the database (the same rule as the profit alerts: material moved out of a project takes its share with it)
     supabase.rpc("project_vat_recovered", { p_org: orgId }),
     // approved repair deductions (piece 4هـ-2) — the same rule as project_actuals
-    backchargesQ ? backchargesQ.limit(20000) : Promise.resolve({ data: [] as { contract_id: string; amount: number }[], error: null }),
+    backchargesQ ? backchargesQ.limit(20000) : Promise.resolve({ data: [] as { contract_id: string; net: number }[], error: null }),
   ]);
   if (vatErr) throw vatErr;
   if (bcErr) throw bcErr;

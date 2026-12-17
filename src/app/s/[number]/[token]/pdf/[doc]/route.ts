@@ -5,6 +5,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { SUB_NUMBER_RE, SUB_VOUCHER_RE } from "@/lib/subcontractors/statement";
 import { SUB_AGREEMENT_RE } from "@/lib/subcontractors/agreement";
 import { SUB_RECEIPT_RE } from "@/lib/subcontractors/receipts";
+import { SUB_INVOICE_RE } from "@/lib/sub-portal";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ number: 
   }
   if (!SUB_NUMBER_RE.test(n) || !TOKEN_RE.test(token)) return new NextResponse("Not found", { status: 404 });
   const base = `/s/${encodeURIComponent(n)}/${token}`;
-  const path = d === "statement" ? `${base}/statement` : SUB_VOUCHER_RE.test(d) ? `${base}/voucher/${encodeURIComponent(d)}` : SUB_AGREEMENT_RE.test(d) ? `${base}/agreement/${encodeURIComponent(d)}` : SUB_RECEIPT_RE.test(d) ? `${base}/receipt/${encodeURIComponent(d)}` : null;
+  const path = d === "statement" ? `${base}/statement` : SUB_VOUCHER_RE.test(d) ? `${base}/voucher/${encodeURIComponent(d)}` : SUB_AGREEMENT_RE.test(d) ? `${base}/agreement/${encodeURIComponent(d)}` : SUB_RECEIPT_RE.test(d) ? `${base}/receipt/${encodeURIComponent(d)}` : SUB_INVOICE_RE.test(d) ? `${base}/invoice/${encodeURIComponent(d)}` : null;
   if (!path) return new NextResponse("Not found", { status: 404 });
   if ((await rateLimit(`sub:pdf:${await clientIp()}`, 10, 600)) !== "ok") return new NextResponse("Too many requests", { status: 429 });
   try {

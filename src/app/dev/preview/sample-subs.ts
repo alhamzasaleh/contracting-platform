@@ -589,3 +589,57 @@ export function withNoted<T extends { agreements: { id: string; credit_due?: unk
     })),
   };
 }
+
+/**
+ * `?tax=1` (piece 4هـ-3): «ورشة اللمسة للدهانات» registered for VAT with his address on file — the 300.00 repair is
+ * taken off as 345.00 (300.00 + VAT 45.00) with our tax invoice INV-2026-031, and the 60.00 one cancelled after it
+ * was invoiced (69.00, INV-2026-024) carries its credit note CN-2026-004. The same figures as the maintenance preview's.
+ */
+export function withBackchargeTax<T extends { subs: { id: string; vat_number: string | null }[]; agreements: { id: string; backcharges?: { id: string; amount: number; vat?: number; invoice?: string | null; credit_note?: string | null }[] }[] }>(data: T, on: boolean): T {
+  if (!on) return data;
+  const taxed: Record<string, { amount: number; vat: number; invoice: string; credit_note?: string }> = {
+    bc1: { amount: 345, vat: 45, invoice: "INV-2026-031" },
+    bc2: { amount: 552, vat: 72, invoice: "" },
+    bc3: { amount: 69, vat: 9, invoice: "INV-2026-024", credit_note: "CN-2026-004" },
+  };
+  return {
+    ...data,
+    subs: data.subs.map((s) => (s.id === "s9" ? { ...s, vat_number: "300987654300003", vat_since: "2026-06-01", address: "طريق الملك عبدالعزيز، حي الربوة", city: "الرياض" } : s)),
+    agreements: data.agreements.map((g) => (g.id === "g9" ? { ...g, backcharges: (g.backcharges ?? []).map((b) => (taxed[b.id] ? { ...b, ...taxed[b.id], invoice: taxed[b.id].invoice || null } : b)) } : g)),
+  };
+}
+
+/** His page (`/dev/preview/sub-page/invoice`): the same deductions with our invoices, as he reads them (4هـ-3). */
+const MAJLIS_TAXED = {
+  ...MAJLIS,
+  backcharges: [
+    { id: "bc3", amount: 69, vat: 9, invoice: "INV-2026-024", credit_note: "CN-2026-004", status: "cancelled" as const, on: "2026-11-20", cancelled_on: "2026-11-24", about: "تشقق في دهان جدار مدخل المجلس.", forward_id: "f8" },
+    { id: "bc1", amount: 345, vat: 45, invoice: "INV-2026-031", credit_note: null, status: "approved" as const, on: "2026-12-07", cancelled_on: null, about: "فقاعات في دهان سقف المجلس.", forward_id: "f4" },
+  ],
+};
+export const SAMPLE_SUB_PAGE_INVOICE: SubPortalData = {
+  ...SAMPLE_SUB_PAGE_MAINTENANCE,
+  subcontractor: { ...PAINT_SUB, vat_number: "300987654300003", vat_since: "2026-06-01" },
+  agreements: [MAJLIS_TAXED],
+  statement: subStatement(
+    [{ id: MAJLIS.id, contract: MAJLIS.contract, client: MAJLIS.client, scope: MAJLIS.scope, stages: false }],
+    MAJLIS.work.map((w) => ({ ...w, agreement_id: MAJLIS.id })),
+    MAJLIS.payments.map((x) => ({ ...x, agreement_id: MAJLIS.id })),
+    [],
+    MAJLIS_TAXED.backcharges.map((b) => ({ ...b, agreement_id: MAJLIS.id })),
+  ),
+};
+
+/** The same statement once he is VAT-registered (`?tax=1`, 4هـ-3): our VAT and invoice in the deduction's text. */
+export const SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX: SubStatementDoc = {
+  ...SAMPLE_SUB_STATEMENT_BACKCHARGE,
+  sub: { ...SAMPLE_SUB_STATEMENT_BACKCHARGE.sub, vat_number: "300987654300003" },
+  statement: subStatement(
+    [{ id: PAINT_G9.id, contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: PAINT_G9.scope, stages: false }],
+    PAINT_G9.work.map((w) => ({ ...w, agreement_id: PAINT_G9.id })),
+    PAINT_G9.payments.map((x) => ({ ...x, agreement_id: PAINT_G9.id })),
+    [],
+    MAJLIS_TAXED.backcharges.map((b) => ({ ...b, agreement_id: PAINT_G9.id })),
+  ),
+  agreements: SAMPLE_SUB_STATEMENT_BACKCHARGE.agreements.map((a) => ({ ...a, paid: 3500, taken: 345 })),
+};

@@ -58,7 +58,10 @@ alter table public.credit_notes add constraint credit_notes_source check (
 
 alter table public.subcontractor_backcharges
   add column if not exists invoice_id uuid unique references public.invoices (id) on delete restrict,
-  add column if not exists credit_note_id uuid unique references public.credit_notes (id) on delete restrict;
+  add column if not exists credit_note_id uuid unique references public.credit_notes (id) on delete restrict,
+  -- their numbers, kept on the deduction: whoever sees it sees them as text (a link only with finance.view, rule 11)
+  add column if not exists invoice_number text,
+  add column if not exists credit_note_number text;
 
 -- whether a deduction from him carries VAT now: both registered; 'no_address' when it would but his address is missing
 create or replace function private.backcharge_tax(p_org uuid, p_sub uuid)
@@ -75,6 +78,28 @@ as $$
   where o.id = p_org and s.id = p_sub and s.organization_id = p_org
 $$;
 revoke all on function private.backcharge_tax(uuid, uuid) from public;
+
+-- the deduction dialog: whether a deduction from each of these subcontractors would carry VAT, and at which rate
+-- (who may record or decide one; nothing else of his is returned)
+create or replace function public.backcharge_tax_of(p_org uuid, p_subs uuid[])
+returns table (subcontractor_id uuid, tax text, rate numeric)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_permission(p_org, 'costs.view')
+     or not (private.has_permission(p_org, 'finance.manage') or private.has_permission(p_org, 'approvals.decide')) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return query
+    select s.id, private.backcharge_tax(p_org, s.id), private.sub_vat_rate(p_org)
+    from public.subcontractors s where s.organization_id = p_org and s.id = any (p_subs);
+end;
+$$;
+revoke all on function public.backcharge_tax_of(uuid, uuid[]) from public, anon;
+grant execute on function public.backcharge_tax_of(uuid, uuid[]) to authenticated;
 
 -- our tax invoice to him for an approved deduction with VAT (once)
 create or replace function private.issue_backcharge_invoice(p_id uuid)
@@ -110,7 +135,7 @@ begin
           jsonb_build_object('name', s.name, 'vat_number', s.vat_number, 'cr_number', s.cr_number, 'address', s.address, 'city', s.city),
           b.net, b.vat_percent, b.vat, b.amount)
   returning id into v_inv;
-  update public.subcontractor_backcharges set invoice_id = v_inv where id = b.id;
+  update public.subcontractor_backcharges set invoice_id = v_inv, invoice_number = (select i.number from public.invoices i where i.id = v_inv) where id = b.id;
 end;
 $$;
 revoke all on function private.issue_backcharge_invoice(uuid) from public;
@@ -280,7 +305,8 @@ begin
     returning id into v_cn;
   end if;
   update public.subcontractor_backcharges
-  set status = 'cancelled', cancel_reason = v_reason, cancelled_at = now(), cancelled_by = auth.uid(), credit_note_id = coalesce(v_cn, credit_note_id)
+  set status = 'cancelled', cancel_reason = v_reason, cancelled_at = now(), cancelled_by = auth.uid(), credit_note_id = coalesce(v_cn, credit_note_id),
+      credit_note_number = coalesce((select n.number from public.credit_notes n where n.id = v_cn), credit_note_number)
   where id = b.id;
   -- an approved one cancelled: the vouchers that counted it count it no more, so «left after» stays his
   -- statement's (Munira) — as cancelling a voucher lowers paid_before of the later ones
@@ -571,8 +597,7 @@ begin
     select jsonb_agg(jsonb_build_object('id', b.id, 'agreement_id', b.agreement_id, 'amount', b.amount, 'status', b.status,
                                         -- piece 4هـ-3: its split and our documents (invoice, then the credit note that cancelled it)
                                         'net', b.net, 'vat', b.vat,
-                                        'invoice', (select i.number from public.invoices i where i.id = b.invoice_id),
-                                        'credit_doc', (select n.number from public.credit_notes n where n.id = b.credit_note_id),
+                                        'invoice', b.invoice_number, 'credit_doc', b.credit_note_number,
                                         'on', (b.decided_at at time zone 'Asia/Riyadh')::date, 'at', b.decided_at,
                                         'cancelled_on', (b.cancelled_at at time zone 'Asia/Riyadh')::date,
                                         'forward_id', f.id, 'about', left(f.body, 80))
@@ -597,6 +622,7 @@ set search_path = ''
 as $$
 declare
   l public.subcontractor_portal_links;
+  o public.organizations;
   v jsonb;
 begin
   l := private.subcontractor_link(p_number, p_token);
@@ -604,22 +630,30 @@ begin
     return null;
   end if;
   if p_doc like 'INV-%' then
-    select jsonb_build_object('doc', 'invoice', 'number', i.number, 'kind', i.kind, 'issue_date', i.issue_date, 'description', i.description,
+    select jsonb_build_object('doc', 'invoice', 'number', i.number, 'kind', i.kind, 'issue_date', i.issue_date, 'due_date', i.due_date, 'description', i.description,
                               'seller', i.seller, 'buyer', i.buyer, 'subtotal', i.subtotal, 'vat_percent', i.vat_percent, 'vat', i.vat, 'total', i.total,
-                              'created_at', i.created_at,
-                              'credit_note', (select n.number from public.credit_notes n where n.invoice_id = i.id and n.party = 'subcontractor' limit 1))
+                              'created_at', i.created_at, 'contract', c.number, 'title', c.title,
+                              'credit_note', (select n.number from public.credit_notes n where n.invoice_id = i.id and n.party = 'subcontractor' limit 1),
+                              'credited', coalesce((select sum(n.total) from public.credit_notes n where n.invoice_id = i.id and n.party = 'subcontractor'), 0))
       into v
     from public.invoices i
+    join public.contracts c on c.id = i.contract_id
     where i.organization_id = l.organization_id and i.number = p_doc and i.party = 'subcontractor' and i.subcontractor_id = l.subcontractor_id;
   else
-    select jsonb_build_object('doc', 'credit_note', 'number', n.number, 'kind', n.kind, 'issue_date', n.issue_date, 'description', n.description,
+    select jsonb_build_object('doc', 'credit_note', 'number', n.number, 'kind', n.kind, 'issue_date', n.issue_date, 'due_date', n.issue_date, 'description', n.description,
                               'seller', n.seller, 'buyer', n.buyer, 'subtotal', n.subtotal, 'vat_percent', n.vat_percent, 'vat', n.vat, 'total', n.total,
-                              'created_at', n.created_at, 'invoice', (select i.number from public.invoices i where i.id = n.invoice_id))
+                              'created_at', n.created_at, 'contract', c.number, 'title', c.title, 'invoice', (select i.number from public.invoices i where i.id = n.invoice_id))
       into v
     from public.credit_notes n
+    join public.contracts c on c.id = n.contract_id
     where n.organization_id = l.organization_id and n.number = p_doc and n.party = 'subcontractor' and n.subcontractor_id = l.subcontractor_id;
   end if;
-  return v;
+  if v is null then
+    return null;
+  end if;
+  -- the page's logo and colours (the document itself carries the seller as issued)
+  select * into o from public.organizations where id = l.organization_id;
+  return v || jsonb_build_object('org', jsonb_build_object('id', o.id, 'logo_path', o.logo_path, 'brand', o.brand));
 end;
 $$;
 revoke all on function public.subcontractor_portal_invoice(text, text, text) from public, anon, authenticated;
