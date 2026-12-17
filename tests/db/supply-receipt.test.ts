@@ -37,8 +37,6 @@ const issueAndSend = (quote: string, t: string) =>
   });
 const contractOf = (quote: string) =>
   asAdmin((q) => q<{ id: string; number: string; supply_only: boolean; warranty_months: number }>("select id, number, supply_only, warranty_months from public.contracts where quote_id = $1", [quote])).then((r) => r.rows[0]);
-const stagesOf = (contract: string) =>
-  asAdmin((q) => q<{ name: string; is_final: boolean; payment_event: string | null }>("select name, is_final, payment_event from public.project_stages where contract_id = $1 order by seq", [contract])).then((r) => r.rows);
 const dues = (contract: string) =>
   asAdmin((q) => q<{ seq: number; amount: string; event: string; stage: string | null; due: boolean }>(
     "select d.seq, d.amount, d.event, d.stage, d.due_at is not null as due from public.subcontractor_dues d where d.contract_id = $1 order by d.seq", [contract])).then((r) => r.rows);
