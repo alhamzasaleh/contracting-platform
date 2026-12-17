@@ -14,6 +14,8 @@ export function useItemsServiceName() {
   };
 }
 
+const ARABIC = /[\u0600-\u06FF]/;
+
 /** when a payment of the order is due, in words */
 export function useOrderDue(supply = false) {
   const t = useTranslations("items");
@@ -100,6 +102,7 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
   const t = useTranslations("doc");
   const ti = useTranslations("items");
   const tc = useTranslations("contract");
+  const english = useLocale() === "en";
   const o = view.order;
   const supply = orderMode(o) === "supply";
   const due = useOrderDue(supply);
@@ -117,7 +120,9 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
         <ul className="ms-5 grid list-disc gap-0.5">
           {o.payments.map((p, i) => (
             <li key={i}>
-              {p.label} ({fmt.number(p.percent, Number.isInteger(p.percent) ? 0 : 2)}%) <span className="font-latin tabular-nums">{fmt.money(amounts[i])}</span> · {due(p.event)}
+              {/* an Arabic name on the English page reads «Payment n»; the share is isolated (Sara, Dec 2026: «(%30)») */}
+              <bdi>{english && ARABIC.test(p.label) ? tc("paymentN", { n: i + 1 }) : p.label}</bdi>{" "}
+              (<bdi dir="ltr" className="font-latin">{fmt.number(p.percent, Number.isInteger(p.percent) ? 0 : 2)}%</bdi>) <span className="font-latin tabular-nums">{fmt.money(amounts[i])}</span> · {due(p.event)}
             </li>
           ))}
         </ul>

@@ -7,6 +7,7 @@
  */
 import { AlertCircle, CalendarClock, CheckCircle2, Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { SUPPLY_STAGE } from "@/lib/items";
 import { useFormatter } from "@/components/formatter-provider";
 import { dueStates } from "@/lib/items/subcontractor";
 import { DEFAULT_SUB_PAYDAY, nextPayday } from "@/lib/subcontractors/payday";
@@ -18,7 +19,8 @@ export type SubDue = { seq: number; percent: number; amount: number; event: "sig
 /** when one of his payments falls due, the same words on his card, his page and the quote */
 export function useSubDueWhen() {
   const t = useTranslations("subs");
-  return (d: { event: "signing" | "stage"; stage: string | null }) => (d.event === "signing" ? t("dueSigning") : t("dueStage", { stage: iso(d.stage ?? "") }));
+  // «توريد فقط»: the one delivery is «when the client receives the items», never a stage's name (Sara, Dec 2026)
+  return (d: { event: "signing" | "stage"; stage: string | null }) => (d.event === "signing" ? t("dueSigning") : d.stage === SUPPLY_STAGE ? t("dueReceipt") : t("dueStage", { stage: iso(d.stage ?? "") }));
 }
 
 export function SubDues({ dues, paid, taken = 0, own = false, payday, today }: {

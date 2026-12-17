@@ -46,6 +46,13 @@ export function eventWord(e: string, supply: boolean): string {
 export function remembersCosts(order: Partial<OrderTerms> | null | undefined, remember: boolean | undefined): boolean {
   return !!remember && orderMode(order) !== "supply";
 }
+/**
+ * A line that reads as installation work (a lump sum, or named install / wiring / programming / start-up):
+ * on a supply-only quote it contradicts «ولا تشمل التركيب» — said on the line, never refused (Sara, Dec 2026).
+ */
+export function looksInstall(l: { name: string; unit: string }): boolean {
+  return l.unit === "lump" || /تركيب|تمديد|برمجة|تشغيل|توصيل|install|wiring|programm|set ?up|start-?up/i.test(l.name);
+}
 /** every payment falls on a moment its mode offers */
 export function supplyEvents(o: OrderTerms): boolean {
   const allowed = eventsFor(orderMode(o));

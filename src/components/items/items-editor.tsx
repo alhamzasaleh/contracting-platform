@@ -24,7 +24,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import type { MarketerChoice } from "@/lib/data/marketers";
-import { ITEM_UNITS, SUPPLY_STAGE, eventWord, eventsFor, itemsVatRates, orderMode, priceItems, type ItemLine, type ItemsSelection, type OrderEvent, type OrderMode } from "@/lib/items";
+import { ITEM_UNITS, SUPPLY_STAGE, eventWord, eventsFor, looksInstall, itemsVatRates, orderMode, priceItems, type ItemLine, type ItemsSelection, type OrderEvent, type OrderMode } from "@/lib/items";
 import { subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import type { ItemsSubChoice } from "@/lib/data/items";
 import { ItemsSubCard, type SubIssuer, type SubPick } from "@/components/items/items-sub";
@@ -99,6 +99,9 @@ export function ItemsEditorView({
   // the warranty typed for supply + install comes back when the owner switches back
   const installWarranty = React.useRef(supply ? serviceWarranty : initial.order.warrantyMonths);
   const [termsReset, setTermsReset] = React.useState(false);
+  const [merged, setMerged] = React.useState(false);
+  // the installation's payments and his terms while on supply only: switching back brings them again
+  const kept = React.useRef<{ payments: typeof payments | null; terms: SubTerm[] | null }>({ payments: null, terms: null });
   const [payments, setPayments] = React.useState(() =>
     initial.order.payments.map((p, i) => ({ ...p, label: p.label || t(`pay_${p.event}`), key: `p${i}` })),
   );
@@ -133,16 +136,23 @@ export function ItemsEditorView({
   const o = priceItems(sel, { discountPercent: discount, vatPercent, commissionPercent: chosen?.commission_percent ?? 0, costVatPercent, subVatPercent });
   const paySum = payments.reduce((s, p) => s + (p.percent || 0), 0);
   const active = items.filter((i) => i.active !== false);
+  const installLines = supply ? rows.filter((r) => r.name.trim() && looksInstall(r)).length : 0;
 
   /** Switching the quote's type: one rule (`switchOrderMode`) — payments' moments, the warranty, his terms. */
   function switchMode(next: OrderMode) {
-    const r = switchOrderMode({ mode, payments, warranty, installWarranty: installWarranty.current, subTerms }, next, { stages, label: (e) => t(`pay_${e}`) });
+    const r = switchOrderMode(
+      { mode, payments, warranty, installWarranty: installWarranty.current, subTerms, installPayments: kept.current.payments, installTerms: kept.current.terms },
+      next, { stages, label: (e) => t(`pay_${e}`) },
+    );
     if (r.mode === mode) return;
     setPayments(r.payments);
     setWarranty(r.warranty);
     installWarranty.current = r.installWarranty;
+    kept.current = { payments: r.installPayments ?? null, terms: r.installTerms ?? null };
     setSubTerms(r.subTerms);
-    if (r.termsReset) setTermsReset(true);
+    // what the switch did is said in the type's card, and gone once switched back (Sara, Dec 2026)
+    setTermsReset(r.termsReset);
+    setMerged(r.merged);
     setMode(r.mode);
   }
 
@@ -211,6 +221,9 @@ export function ItemsEditorView({
             className="w-full sm:w-auto"
           />
           <p className="text-[12px] text-muted-foreground">{t(supply ? "modeHint_supply" : "modeHint_install")}</p>
+          {merged && <p className="text-[12px] text-warning" data-testid="items-payments-merged">{t("paymentsMerged")}</p>}
+  
+          {supply && installLines > 0 && <p className="text-[12px] text-warning" data-testid="items-install-lines">{t("installLines", { count: installLines })}</p>}
         </section>
         {/* who supplies and installs comes first: his quote sets the cost (Sara, Dec 2026) */}
         {subs.length > 0 || issuer ? (
@@ -240,7 +253,7 @@ export function ItemsEditorView({
           <p className="text-[12px] text-muted-foreground">
             {(() => {
               const name = picked?.name ?? (subPick && "new" in subPick ? subPick.new.name : subs.length ? null : service.subcontractor?.name);
-              return supply ? t("costSupply") : name ? t("costIsSub", { name }) : t("costHint");
+              return supply ? (name ? t("costSupplySub", { name }) : t("costSupply")) : name ? t("costIsSub", { name }) : t("costHint");
             })()}
             {costVatPercent > 0 && ` ${t("costVatAdded", { n: costVatPercent })}`}
           </p>
@@ -309,6 +322,11 @@ export function ItemsEditorView({
                         <NumberInput id={`${r.key}-c`} defaultValue={r.cost} onChange={(e) => num(e.target.value, (x) => patch(r.key, { cost: x }))} />
                       </Field>
                     </div>
+                    {/* a saved item's cost is supply + install: supply only asks for the supply price — said under the cost,
+                        and gone once the cost was changed (Sara, Dec 2026) */}
+                    {supply && r.itemId && !looksInstall(r) && r.cost === items.find((i) => i.id === r.itemId)?.cost && (
+                      <p className="text-[12px] text-warning" data-testid="items-saved-install">{t("savedCostInstall")}</p>
+                    )}
                     {askLines && (
                       <label className="flex min-h-11 items-center gap-2 text-[13px]">
                         <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={!!r.subVat} onChange={(e) => patch(r.key, { subVat: e.target.checked })} data-testid="items-sub-vat" />
@@ -348,8 +366,7 @@ export function ItemsEditorView({
                       </p>
                     )}
                     {r.unclear && <p className="text-[12px] text-warning">{t("unclear")}</p>}
-                    {/* a saved item's cost is supply + install: supply only asks for the supply price */}
-                    {supply && r.itemId && <p className="text-[12px] text-warning" data-testid="items-saved-install">{t("savedCostInstall")}</p>}
+                    {supply && looksInstall(r) && <p className="text-[12px] text-warning" data-testid="items-line-install">{t("lineInstall")}</p>}
                   </li>
                 );
               })}

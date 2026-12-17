@@ -2250,6 +2250,7 @@
     "partnerOption": "{name} — {percent}%",
     "partnerRewardLine": "Success partner reward — {name} {percent}%",
     "service_items": "Supply & install",
+    "service_supply": "Supply only",
     "openOrder": "Contract {number}",
     "sendToClientHintItems": "One link for the client: he accepts the quote and follows installation, payments and warranty.",
     "beforeVatTitle": "This quote has no VAT",
@@ -2269,7 +2270,8 @@
     "orderLinkFigures": "His agreement is {value}; {due} falls due on linking (the advance and the stages the client received).",
     "offerChangeSub": "Change the subcontractor",
     "offerLinkSubHint": "Internal change: the quote stays as it is and the client gets nothing. His agreement opens when the client accepts.",
-    "offerLinkFigures": "His agreement is {value} once the client accepts."
+    "offerLinkFigures": "His agreement is {value} once the client accepts.",
+    "sendToClientHintSupply": "One link for the client: he accepts the quote, then follows the delivery, receipt and payments."
   },
   "doc": {
     "title": "Quotation",
@@ -2833,7 +2835,7 @@
     "addendumBeforeVat": "This addendum is being updated",
     "step_workSupply": "Supply",
     "step_handoverSupply": "Receipt",
-    "quoteAcceptHintSupply": "Your acceptance signs a supply contract for these items; then we prepare the supply.",
+    "quoteAcceptHintSupply": "The price covers supplying and delivering the items to your site only, without installation. You have two working days after they arrive to check them. Accepting counts as signing a simplified supply contract with the same items.",
     "workTitleSupply": "The delivery",
     "supplyComing": "We're preparing the items; you'll get a message as soon as they reach your site",
     "supplyConfirmed": "You received the items: {name}, {date}",
@@ -3815,7 +3817,8 @@
     "invoiceFileChoose": "Choose the file",
     "invoiceFileReplace": "Choose another file",
     "invoiceFileCurrent": "Current file:",
-    "invoiceFileView": "View"
+    "invoiceFileView": "View",
+    "dueReceipt": "when the client receives the items"
   },
   "petty": {
     "newAccount": "New petty cash account",
@@ -6064,7 +6067,8 @@
     "modeHint_install": "With work stages: supply, then installation, then handover.",
     "modeHint_supply": "No stages: the items are delivered on site and the client confirms receipt.",
     "daysSupply": "Supply time",
-    "costSupply": "Cost = the subcontractor's price per unit before VAT, supply only, no installation.",
+    "costSupply": "The cost is the subcontractor's unit price before VAT, supply only, no installation.",
+    "costSupplySub": "The cost is {name}'s unit price before VAT, supply only, no installation.",
     "savedCostInstall": "The saved item's cost includes installation; type the supply price only.",
     "problem_supplyEvents": "Supply only: payments fall due on acceptance or on delivery",
     "subTermsReset": "The subcontractor's payments went back to the client's percentages: their stages changed.",
@@ -6073,10 +6077,14 @@
     "termDaysSupply": "Supply time: {n, plural, one {# day} other {# days}} from acceptance.",
     "termHandoverSupply": "We notify you when the items reach the site; you confirm receipt by signing the delivery & receipt note on your page. You have {period} from the notice to inspect them and send remarks, otherwise they are deemed received, and responsibility for the items passes to you on receipt.",
     "termWarrantySupply": "We guarantee the supplied items against manufacturing defects for {n, plural, one {# month} other {# months}} from receipt; installation, operation and misuse are not covered.",
-    "termAcceptanceSupply": "The client's acceptance of this quote on their page is a signature of a simplified supply contract with the items, prices and terms above.",
+    "termAcceptanceSupply": "The client's acceptance of this quote on their page counts as signing a simplified supply contract with the items, prices and terms above.",
     "termAcceptedSupply": "The client accepted this quote; it is now a binding supply contract between both parties.",
     "orderTitleSupply": "Supply contract",
-    "orderEndSupply": "Expected delivery"
+    "orderEndSupply": "Expected delivery",
+    "subOnReceipt": "when the client receives the items",
+    "paymentsMerged": "Payments that landed on the same moment were joined into one.",
+    "installLines": "{count, plural, one {A line looks like installation} other {# lines look like installation}}, and the quote is supply only: remove or change them.",
+    "lineInstall": "This line looks like installation, and the quote is supply only: remove or change it."
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

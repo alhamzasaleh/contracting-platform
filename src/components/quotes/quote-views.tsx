@@ -1,5 +1,5 @@
 "use client";
-import { approvalManualLines } from "@/lib/items";
+import { SUPPLY_STAGE, approvalManualLines, viewSupply } from "@/lib/items";
 import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
 import type { MarketerChoice } from "@/lib/data/marketers";
@@ -62,7 +62,7 @@ export function QuotesView({ quotes, base = "" }: { quotes: QuoteListItem[]; bas
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-[15px] font-bold">{q.client}{q.title && <span className="font-normal text-muted-foreground" data-testid="list-project"> · {q.title}</span>}</span>
-                <Badge>{t(`service_${q.service}`)}</Badge>
+                <Badge>{t(q.supply ? "service_supply" : `service_${q.service}`)}</Badge>
                 <Badge tone={STATUS_TONE[q.status]}>{t(`status_${q.status}`)}</Badge>
                 {q.clientDecision && <Badge tone={DECISION_TONE[q.clientDecision]}>{t(`decision_${q.clientDecision}`)}</Badge>}
               </span>
@@ -338,7 +338,7 @@ export function QuoteView({
             <DocNo className="text-[18px] font-bold">{quote.number}</DocNo>
             <Badge tone={STATUS_TONE[quote.status]}>{t(`status_${quote.status}`)}</Badge>
             {detail.beforeVat && <Badge tone="warning">{t("beforeVatBadge")}</Badge>}
-            <Badge>{t(`service_${quote.service}`)}</Badge>
+            <Badge data-testid="quote-kind">{t(viewSupply(detail.current?.clientView) ? "service_supply" : `service_${quote.service}`)}</Badge>
           </p>
           {quote.title && <p className="text-[15px] font-bold" data-testid="detail-project">{quote.title}</p>}
           <p className="text-[13px] text-muted-foreground">
@@ -560,7 +560,7 @@ export function QuoteView({
           </section>
         </aside>
       </div>
-      {items && detail.itemsSub && <ItemsSubLine sub={detail.itemsSub} canEdit={detail.canManage && quote.status !== "accepted"} editHref={`${base}/quotations/${quote.number}/edit`} linkSub={actions?.linkSub} />}
+      {items && detail.itemsSub && <ItemsSubLine sub={detail.itemsSub} canEdit={detail.canManage && quote.status !== "accepted"} editHref={`${base}/quotations/${quote.number}/edit`} linkSub={actions?.linkSub} supply={viewSupply(detail.current?.clientView)} />}
       {internal && items && <ItemsCostTable lines={internal.lines as unknown as ItemCostLine[]} />}
       {internal && !items && (
         <details className="rounded-2xl border border-border bg-surface p-4">
@@ -637,7 +637,7 @@ function QuoteClientPage({
       <p className="flex items-center gap-2 text-[15px] font-bold">
         <Link2 className="size-5" /> {t("clientPageTitle")}
       </p>
-      {!detail.beforeVat && <p className="text-[13px] text-muted-foreground">{detail.quote.service === "items" ? t("sendToClientHintItems") : t("sendToClientHint")}</p>}
+      {!detail.beforeVat && <p className="text-[13px] text-muted-foreground">{viewSupply(detail.current?.clientView) ? t("sendToClientHintSupply") : detail.quote.service === "items" ? t("sendToClientHintItems") : t("sendToClientHint")}</p>}
       <p className="text-[13px]">{link.active ? t("linkActive", { date: fmt.date(lastValidDay(link.expires_at!)), n: link.open_count }) : t("linkNone")}</p>
       {link.active && link.first_seen_at && <p className="text-[13px] text-success" data-testid="first-seen">{t("firstSeen", { date: fmt.dateTime(link.first_seen_at) })}</p>}
       {!issued && !answered && !detail.beforeVat && <p className="text-[13px] text-warning">{t("sendNeedsIssue")}</p>}
@@ -698,8 +698,10 @@ function QuoteClientPage({
 }
 
 /** who supplies and installs an items quote, and how we pay him (internal) */
-function ItemsSubLine({ sub, canEdit, editHref, linkSub }: {
+function ItemsSubLine({ sub, canEdit, editHref, linkSub, supply = false }: {
   sub: NonNullable<QuoteDetail["itemsSub"]>; canEdit: boolean; editHref: string; linkSub?: (i: Record<string, unknown>) => Promise<ActionResult>;
+  /** «توريد فقط»: «مقاول التوريد», never «التوريد والتركيب» (Sara, Dec 2026) */
+  supply?: boolean;
 }) {
   // an offer out and not answered: linked / changed here, internal (no new version — owner, Dec 2026)
   const offerLink = sub.link && !sub.link.accepted ? sub.link : null;
@@ -711,7 +713,7 @@ function ItemsSubLine({ sub, canEdit, editHref, linkSub }: {
     <section id="items-sub" className="grid scroll-mt-24 gap-1 rounded-2xl border border-border bg-surface p-4 text-[13px]" data-testid="quote-items-sub">
       <p className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          <span className="font-bold">{ti("subTitle")}: </span>
+          <span className="font-bold">{ti(supply ? "subTitleSupply" : "subTitle")}: </span>
           {sub.name ?? <span className="text-warning">{ti("subNone")}</span>}
         </span>
         {offerLink ? (
@@ -723,7 +725,7 @@ function ItemsSubLine({ sub, canEdit, editHref, linkSub }: {
       {sub.name && sub.terms && (
         <p className="text-muted-foreground">
           {ti("subPayTitle")}{": "}
-          {sub.terms.map((x) => `${fmt.number(x.percent, Number.isInteger(x.percent) ? 0 : 2)}% ${x.event === "signing" ? ti("subOnSigning") : ti("subOnStage", { stage: iso(x.stage) })}`).join(sep)}
+          {sub.terms.map((x) => `${fmt.number(x.percent, Number.isInteger(x.percent) ? 0 : 2)}% ${x.event === "signing" ? ti("subOnSigning") : (x.stage === SUPPLY_STAGE ? ti("subOnReceipt") : ti("subOnStage", { stage: iso(x.stage) }))}`).join(sep)}
         </p>
       )}
       {sub.name && !sub.terms && !sub.termsHidden && <p className="text-muted-foreground">{ti("subPaySameAsClient")}</p>}

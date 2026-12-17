@@ -40,6 +40,8 @@ export type QuoteListItem = {
   created_at: string;
   /** the client's answer on his page */
   clientDecision?: QuoteDecision | null;
+  /** «توريد فقط»: the current version is supply only (its badge says so — Sara, Dec 2026) */
+  supply?: boolean;
 };
 
 export async function loadQuotes(session: SessionContext): Promise<QuoteListItem[]> {
@@ -48,7 +50,8 @@ export async function loadQuotes(session: SessionContext): Promise<QuoteListItem
   const [{ data: quotes }, { data: clients }, { data: versions }] = await Promise.all([
     supabase.from("quotes").select("id, number, client_id, service, status, current_version, created_at, client_decision, title").eq("organization_id", orgId).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name, number").eq("organization_id", orgId),
-    supabase.from("quote_versions").select("quote_id, version, total").eq("organization_id", orgId),
+    // the order's mode only (not the whole client view): «توريد فقط» on the list's badge
+    supabase.from("quote_versions").select("quote_id, version, total, mode:client_view->order->>mode").eq("organization_id", orgId),
   ]);
   const client = new Map((clients ?? []).map((c) => [c.id, c]));
   return (quotes ?? []).map((q) => ({
@@ -65,6 +68,7 @@ export async function loadQuotes(session: SessionContext): Promise<QuoteListItem
       const v = (versions ?? []).find((x) => x.quote_id === q.id && x.version === q.current_version);
       return v ? n(v.total) : null;
     })(),
+    supply: (versions ?? []).find((x) => x.quote_id === q.id && x.version === q.current_version)?.mode === "supply",
     created_at: q.created_at,
   }));
 }

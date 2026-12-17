@@ -3,7 +3,7 @@ import {
   SUPPLY_EVENTS, defaultOrder, eventsFor, itemsClientView, orderMode, priceItems, supplyEvents, type ItemsSelection, type OrderTerms,
 } from "@/lib/items";
 import { itemsSelectionSchema } from "@/lib/items/schema";
-import { eventWord, remembersCosts } from "@/lib/items";
+import { eventWord, looksInstall, remembersCosts } from "@/lib/items";
 import { switchOrderMode } from "@/lib/items/mode";
 
 /**
@@ -82,20 +82,30 @@ describe("switching the type (Munira, Dec 2026)", () => {
     subTerms: [{ percent: 40, event: "signing" as const }, { percent: 60, event: "stage" as const, stage: "التمديد والتركيب" }],
   };
 
-  it("to supply only: moments moved and renamed, no warranty, his install-stage terms back to the client's", () => {
+  it("to supply only: moments moved, joined on the same moment, no warranty, his install-stage terms back to the client's; back: all as it was", () => {
     const r = switchOrderMode(install, "supply", { stages, label });
+    // «بعد البرمجة» moved to the delivery and joined the last payment (one payment per moment — Sara, Dec 2026)
     expect(r.payments).toEqual([
       { label: "مقدم", percent: 50, event: "signing" },
-      { label: "الدفعة الأخيرة", percent: 30, event: "handover" },
-      { label: "الأخيرة", percent: 20, event: "handover" },
+      { label: "الأخيرة", percent: 50, event: "handover" },
     ]);
+    expect(r.merged).toBe(true);
     expect(r.warranty).toBe(0);
     expect(r.subTerms).toBeNull();
     expect(r.termsReset).toBe(true);
-    // and back: the installation's 12 months come back
+    // and back: the installation's payments, 12 months and his terms come back, no notes left
     const back = switchOrderMode(r, "install", { stages, label });
+    expect(back.payments).toEqual(install.payments);
     expect(back.warranty).toBe(12);
+    expect(back.subTerms).toEqual(install.subTerms);
     expect(back.termsReset).toBe(false);
+    expect(back.merged).toBe(false);
+  });
+
+  it("a moved payment alone on its moment takes the moment's name", () => {
+    const r = switchOrderMode({ ...install, payments: [{ label: "مقدم", percent: 60, event: "signing" as const }, { label: "بعد البرمجة", percent: 40, event: "custom" as const }] }, "supply", { stages, label });
+    expect(r.payments[1]).toEqual({ label: "الدفعة الأخيرة", percent: 40, event: "handover" });
+    expect(r.merged).toBe(false);
   });
 
   it("a quote saved as supply only switched to supply + install takes the service's warranty, never 0", () => {
@@ -121,5 +131,13 @@ describe("switching the type (Munira, Dec 2026)", () => {
     expect(remembersCosts({ ...supplyOrder, mode: "install" }, true)).toBe(true);
     expect(remembersCosts(undefined, true)).toBe(true);
     expect(remembersCosts(supplyOrder, false)).toBe(false);
+  });
+
+  it("a line that reads as installation is pointed out on a supply-only quote (Sara, Dec 2026)", () => {
+    expect(looksInstall({ name: "تركيب وبرمجة وتشغيل", unit: "pcs" })).toBe(true);
+    expect(looksInstall({ name: "أعمال", unit: "lump" })).toBe(true);
+    expect(looksInstall({ name: "Cable installation", unit: "m" })).toBe(true);
+    expect(looksInstall({ name: "كيبل شبكة Cat6", unit: "m" })).toBe(false);
+    expect(looksInstall({ name: "كاميرا 4 ميجا", unit: "pcs" })).toBe(false);
   });
 });

@@ -46,7 +46,7 @@ export type ClientDetail = {
   surveys: { id: string; number: string; title: string | null; mode: "total" | "rooms"; visit_date: string | null; visit_time?: string | null; ownSite?: boolean; rooms: number; quotes?: number }[];
   /** hasContract = any contract, even cancelled (owner only — for «حذف») */
   /** title = the project's name (the survey's title) */
-  quotes: { id: string; number: string; title?: string | null; service: "gypsum" | "interior" | "exterior" | "items"; status: string; version: number; total: number | null; created_at: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null; hasContract?: boolean }[];
+  quotes: { id: string; number: string; title?: string | null; service: "gypsum" | "interior" | "exterior" | "items"; status: string; version: number; total: number | null; created_at: string; clientDecision?: "accepted" | "changes_requested" | "rejected" | null; hasContract?: boolean; supply?: boolean }[];
   /** contracts (quotes.view) — accepted ones are projects; openMaintenance = open requests */
   contracts?: { number: string; title?: string | null; service: "gypsum" | "interior" | "exterior" | "items"; status: string; total: number; openMaintenance: number }[];
   /** what he owes (finance.view): accepted contracts + accepted additional works vs receipt vouchers */
@@ -96,7 +96,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
     quotesP,
     quotesP.then(({ data }) => {
       const ids = (data ?? []).map((q) => q.id);
-      return ids.length ? rows(supabase.from("quote_versions").select("quote_id, version, total").in("quote_id", ids)) : [];
+      return ids.length ? rows(supabase.from("quote_versions").select("quote_id, version, total, mode:client_view->order->>mode").in("quote_id", ids)) : [];
     }),
     contractsP,
     contractsP.then(({ data }) => {
@@ -137,6 +137,7 @@ export async function loadClientDetail(session: SessionContext, number: string):
         const v = (versions ?? []).find((x) => x.quote_id === q.id && x.version === q.current_version);
         return v ? n(v.total) : null;
       })(),
+      supply: (versions ?? []).find((x) => x.quote_id === q.id && x.version === q.current_version)?.mode === "supply",
       created_at: q.created_at,
       ...(owner ? { hasContract: allContracts.some((c) => c.quote_id === q.id) } : {}),
     })),

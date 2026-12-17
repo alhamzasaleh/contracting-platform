@@ -151,18 +151,27 @@ export const SAMPLE_ITEMS_ORDER_NO_SUB: QuoteDetail = {
  * installation — one delivery the client confirms; 30 % on acceptance, 70 % on delivery; no
  * warranty. Abdulaziz's example (a): his 450 a carton → 625, 2,500 + 375 VAT = 2,875.
  */
+/** a network service of its own (Sara, Dec 2026: Cat6 under «كاميرات» misled the review) */
+export const SAMPLE_NETWORK_SERVICE = { ...SAMPLE_ITEMS_SERVICE, id: "00000000-0000-4000-8000-0000000000a2", code: "net-p2q7", name: "شبكات", nameEn: "Networks", subcontractor: { id: "sub2", name: "شركة الأمان للأنظمة", vat: true } };
+const NETWORK_ITEMS: CatalogueItem[] = [
+  { id: "n1", name: "كيبل شبكة Cat6 (كرتون 305 م)", model: null, brand: null, unit: "pcs", cost: 520, active: true, costFrom: "شركة الأمان للأنظمة", costOn: "2026-12-10" },
+  { id: "n2", name: "سويتش 16 منفذ", model: "TL-SG1016D", brand: "TP-Link", unit: "pcs", cost: 310, active: true },
+  { id: "n3", name: "تمديد وتركيب نقاط الشبكة", model: null, brand: null, unit: "lump", cost: 1200, active: true },
+];
+
 export const SAMPLE_SUPPLY_SELECTION: ItemsSelection = {
-  kind: "items", serviceId: SAMPLE_ITEMS_SERVICE.id,
+  kind: "items", serviceId: SAMPLE_NETWORK_SERVICE.id,
   lines: [{ itemId: null, name: "كيبل شبكة Cat6 (كرتون 305 م)", model: null, brand: null, unit: "pcs", qty: 4, cost: 450 }],
   marginPercent: 28, contingencyPercent: 0, roundingStep: 1, showModels: false,
   order: { mode: "supply", days: 3, warrantyMonths: 0, payments: [{ label: "دفعة مقدمة", percent: 30, event: "signing" }, { label: "الدفعة الأخيرة", percent: 70, event: "handover" }] },
 };
 const supplyOutcome = priceItems(SAMPLE_SUPPLY_SELECTION, { discountPercent: 0, vatPercent: 15 });
-export const SAMPLE_SUPPLY_VIEW = itemsClientView(SAMPLE_SUPPLY_SELECTION, supplyOutcome, { name: SAMPLE_ITEMS_SERVICE.name, nameEn: SAMPLE_ITEMS_SERVICE.nameEn });
+export const SAMPLE_SUPPLY_VIEW = itemsClientView(SAMPLE_SUPPLY_SELECTION, supplyOutcome, { name: SAMPLE_NETWORK_SERVICE.name, nameEn: SAMPLE_NETWORK_SERVICE.nameEn });
 const supplyView = SAMPLE_SUPPLY_VIEW as unknown as ClientView;
 
 export const SAMPLE_SUPPLY_EDITOR: ItemsEditorData = {
   ...SAMPLE_ITEMS_EDITOR,
+  service: SAMPLE_NETWORK_SERVICE, items: NETWORK_ITEMS, installWarranty: 12,
   survey: { ...SAMPLE_ITEMS_EDITOR.survey, title: "شبكة فيلا الملقا" },
   initial: SAMPLE_SUPPLY_SELECTION, vatPercent: 15, companyVat: true,
   vatRates: { costVatPercent: 0, subVatPercent: 0, askLines: false, vatRate: 15 },
@@ -172,8 +181,8 @@ export const SAMPLE_SUPPLY_EDITOR: ItemsEditorData = {
 
 export const SAMPLE_SUPPLY_QUOTE: QuoteDetail = {
   ...SAMPLE_ITEMS_QUOTE,
-  quote: { ...SAMPLE_ITEMS_QUOTE.quote, title: "شبكة فيلا الملقا", number: "Q-2026-012" },
-  current: { ...SAMPLE_ITEMS_QUOTE.current!, clientView: supplyView },
+  quote: { ...SAMPLE_ITEMS_QUOTE.quote, title: "شبكة فيلا الملقا", number: "Q-2026-012", created_at: "2026-12-17T09:00:00Z" },
+  current: { ...SAMPLE_ITEMS_QUOTE.current!, clientView: supplyView, created_at: "2026-12-17T09:00:00Z" },
   versions: [{ version: 1, total: supplyOutcome.total, created_at: "2026-12-17T09:00:00Z", brands: [] }],
   internal: {
     ...SAMPLE_ITEMS_QUOTE.internal!,
@@ -186,5 +195,5 @@ export const SAMPLE_SUPPLY_QUOTE: QuoteDetail = {
 export const SAMPLE_SUPPLY_QUOTE_STAGE: PortalQuoteData = {
   ...SAMPLE_ITEMS_QUOTE_STAGE,
   project: "شبكة فيلا الملقا",
-  quote: { ...SAMPLE_ITEMS_QUOTE_STAGE.quote, number: "Q-2026-012", total: supplyOutcome.total, client_view: supplyView, warranty_months: 0 },
+  quote: { ...SAMPLE_ITEMS_QUOTE_STAGE.quote, number: "Q-2026-012", date: "2026-12-17", valid_until: "2026-12-24", total: supplyOutcome.total, client_view: supplyView, warranty_months: 0 },
 };

@@ -418,7 +418,8 @@ export function PortalTimeline({ current, items = false, warranty = true, supply
   const at = items && current >= 1 ? current - 1 : current;
   return (
     <section className="rounded-3xl border border-border bg-surface p-5 shadow-sm">
-      <ol className={cn("grid grid-cols-3 gap-y-4", SM_COLS[steps.length])}>
+      {/* four steps or fewer stay on one row on a phone (Sara, Dec 2026: «الاستلام» fell alone on a second row) */}
+      <ol className={cn("grid gap-y-4", steps.length <= 4 ? "grid-cols-4" : "grid-cols-3", SM_COLS[steps.length])}>
         {steps.map((s, i) => (
           <li key={s} className="flex flex-col items-center gap-1.5 text-center">
             <span

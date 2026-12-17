@@ -15,7 +15,7 @@ import { Field } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-action";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ItemsSubChoice } from "@/lib/data/items";
-import type { OrderEvent } from "@/lib/items";
+import { SUPPLY_STAGE, type OrderEvent } from "@/lib/items";
 import { defaultSubTerms, sortSubTerms, subDueAmounts, subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, iso } from "@/lib/utils";
@@ -62,7 +62,8 @@ export function ItemsSubCard({
   const shown = terms ?? defaultSubTerms(payments, stages);
   const problems = terms ? subTermsProblems(terms, stages) : [];
   const sum = (terms ?? []).reduce((s, x) => s + (x.percent || 0), 0);
-  const whenText = (x: SubTerm) => (x.event === "signing" ? t("subOnSigning") : t("subOnStage", { stage: iso(x.stage) }));
+  // «توريد فقط»: the one delivery reads «when the client receives the items» (Sara, Dec 2026)
+  const whenText = (x: SubTerm) => (x.event === "signing" ? t("subOnSigning") : x.stage === SUPPLY_STAGE ? t("subOnReceipt") : t("subOnStage", { stage: iso(x.stage) }));
   const whenValue = (x: SubTerm) => (x.event === "signing" ? "signing" : `s:${x.stage}`);
   // a row whose moment changes moves to its place in the stages' order: never «sort them yourself» (Sara, Dec 2026)
   const setRow = (i: number, p: Partial<{ percent: number; when: string }>) => {
@@ -174,7 +175,7 @@ export function ItemsSubCard({
                     >
                       <NativeSelect id={`st-${i}-w`} value={whenValue(x)} onChange={(e) => setRow(i, { when: e.target.value })}>
                         <option value="signing">{t("subOnSigning")}</option>
-                        {stages.map((s) => <option key={s.name} value={`s:${s.name}`}>{t("subOnStage", { stage: s.name })}</option>)}
+                        {stages.map((s) => <option key={s.name} value={`s:${s.name}`}>{s.name === SUPPLY_STAGE ? t("subOnReceipt") : t("subOnStage", { stage: s.name })}</option>)}
                       </NativeSelect>
                     </Field>
                   </li>
