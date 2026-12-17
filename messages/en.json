@@ -1237,7 +1237,8 @@
     "subVatCreditNote": "His recorded credit note relies on his invoices' VAT: remove the note first, then correct his registration date",
     "ownerRepayBefore": "A repayment can't be before the day of your oldest advance still owed",
     "backchargeNoAddress": "Add the subcontractor's address to his card first: the tax invoice needs it",
-    "backchargeTaxChanged": "His tax standing changed after the deduction was recorded: cancel it and record it again"
+    "backchargeTaxChanged": "His tax standing changed after the deduction was recorded: cancel it and record it again",
+    "backchargeOffsetInvoiced": "The subcontractor's invoice is on the offset: remove it first and put it on his next voucher"
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3519,6 +3520,7 @@
     "payVatEstimate": "About {vat} of it is VAT",
     "transferRef": "Transfer or cheque number",
     "payNoInvoice": "No tax invoice",
+    "offsetLine": "Settled by offset from a repair deduction",
     "addInvoice": "Add his invoice number",
     "addInvoiceNote": "It can be corrected until the voucher reaches Qoyod.",
     "payVatZero": "No VAT: it covers work before his registration",
@@ -3964,6 +3966,7 @@
     "csvKind": "Type",
     "csvKindPurchase": "Supplier invoice",
     "csvKindVoucher": "Subcontractor voucher",
+    "csvKindOffset": "Subcontractor offset",
     "csvNoInvoice": "Without his invoice",
     "csvBeforeReg": "Before VAT registration",
     "vatCloseLocks": "It locks subcontractors' vouchers carrying {amount} of VAT: they can't be cancelled nor their invoice changed until it is reopened.",
@@ -5190,6 +5193,7 @@
     "yourVat": "You are VAT-registered with us: your number {number} since {date}",
     "yourVatEstimated": "Our records say you are VAT-registered: your number {number} since {date}; if not, send us your registration certificate",
     "writeFor": "Write on your invoice for voucher",
+    "writeForOffset": "Settled by offset on {date} from a repair deduction (our invoice <number></number>)",
     "writeTotal": "Total",
     "writeRounding": "A one-halala VAT difference from rounding is fine.",
     "valueVatMixed": "Including VAT on your work after your registration",

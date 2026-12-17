@@ -53,6 +53,9 @@ describe("the database's refusals as the screen names them", () => {
     ["a reason is required", "backchargeReason"],
     ["cost below the deduction", "backchargeCostBelow"],
     ["not allowed", "noAccess"],
+    // stage B: cancelling while his tax invoice sits on its offset, or a closed VAT quarter covers it
+    ["his invoice is on the offset", "backchargeOffsetInvoiced"],
+    ["voucher in a closed quarter", "subPayClosedQuarter"],
     ["something else", "error"],
   ])("%s → %s", (m, key) => {
     expect(backchargeError(m)).toBe(key);

@@ -320,7 +320,11 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
           {waiting.map((p) => {
             const w = invoiceToWrite(p);
             return (
-              <div key={p.number} className="grid gap-1 rounded-2xl bg-background p-3" data-testid="sub-invoice-write">
+              <div key={p.offset ? `o-${p.paid_on}-${p.amount}` : p.number} className="grid gap-1 rounded-2xl bg-background p-3" data-testid={p.offset ? "sub-invoice-write-offset" : "sub-invoice-write"}>
+                {p.offset ? (
+                  // a repair deduction settled this work (4هـ-3): his invoice for it, our invoice named
+                  <p>{t.rich("writeForOffset", { date: fmt.date(p.paid_on), number: () => <DocNo>{p.our_invoice ?? ""}</DocNo> })}</p>
+                ) : (
                 <p>
                   {t("writeFor")}{" "}
                   <Link href={`${base}/${token}/voucher/${encodeURIComponent(p.number)}`} target="_blank" className="font-semibold text-primary hover:underline pointer-coarse:inline-flex gap-1 pointer-coarse:min-h-11 pointer-coarse:items-center">
@@ -328,6 +332,7 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
                   </Link>{" "}
                   · {fmt.date(p.paid_on)}
                 </p>
+                )}
                 <dl className="grid gap-0.5">
                   {w.untaxed > 0 && <Amount label={tv("notTaxable")} value={fmt.money(w.untaxed)} />}
                   <Amount label={w.untaxed > 0 ? tv("taxableNet") : tv("beforeVat")} value={fmt.money(w.net)} />

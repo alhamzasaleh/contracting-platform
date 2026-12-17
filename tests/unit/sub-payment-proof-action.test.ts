@@ -25,7 +25,7 @@ vi.mock("@/lib/transfer-file", () => ({
 }));
 const chain = (result: unknown) => {
   const c: Record<string, unknown> = {};
-  for (const m of ["select", "eq"]) c[m] = () => c;
+  for (const m of ["select", "eq", "neq"]) c[m] = () => c;
   c.maybeSingle = async () => result;
   return c;
 };

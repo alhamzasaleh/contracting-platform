@@ -51,6 +51,8 @@ const ERRORS: [string, string][] = [
   ["a reason is required", "backchargeReason"],
   ["cost below the deduction", "backchargeCostBelow"],
   ["not allowed", "noAccess"],
+  ["his invoice is on the offset", "backchargeOffsetInvoiced"],
+  ["voucher in a closed quarter", "subPayClosedQuarter"],
 ];
 /** the database's refusals as the screen names them (`errors.<key>`) */
 export function backchargeError(message: string | undefined): string {

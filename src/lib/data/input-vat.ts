@@ -84,7 +84,8 @@ export async function loadVatVouchers(supabase: Client, orgId: string): Promise<
   const { data, error } = await supabase.rpc("input_vat_vouchers", { p_org: orgId });
   if (error) throw error;
   return (data ?? []).map((v) => ({
-    id: v.id, number: v.number, contract_id: v.contract_id, sub: { number: v.sub_number, name: v.sub_name }, sub_vat: v.sub_vat,
+    // an offset of a repair deduction (4هـ-3) has no voucher number: "" (said «تسوية بالمقاصة» where shown)
+    id: v.id, number: v.number ?? "", contract_id: v.contract_id, sub: { number: v.sub_number, name: v.sub_name }, sub_vat: v.sub_vat,
     invoice_number: v.invoice_number, invoice_date: v.invoice_date, paid_on: v.paid_on, invoice_set_at: v.invoice_set_at,
     taxable: Number(v.taxable), vat: Number(v.vat), invoice_review: v.invoice_review,
   }));

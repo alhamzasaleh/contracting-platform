@@ -19,7 +19,7 @@ vi.mock("@/lib/background", () => ({ runBackground: async () => undefined }));
 vi.mock("@/lib/auth/session", () => ({ getSession: async () => ({ organization: { id: "org-1" } }), can: () => true }));
 const chain = (result: unknown) => {
   const c: Record<string, unknown> = {};
-  for (const m of ["select", "eq"]) c[m] = () => c;
+  for (const m of ["select", "eq", "neq"]) c[m] = () => c;
   c.maybeSingle = async () => result;
   return c;
 };

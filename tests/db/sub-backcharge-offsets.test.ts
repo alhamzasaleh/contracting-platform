@@ -164,3 +164,20 @@ describe("work taken away after an offset", () => {
     expect(await due(sub)).toBe("-690.00");
   });
 });
+
+describe("his page names an offset with its keys only (allow-list)", () => {
+  it("his page: an offset carries its day, amounts, his invoice and ours — nothing of the deduction's request or our costs", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111);
+    await deduct(sub, a.contract);
+    const link = token();
+    await as({ userId: owner }, (q) => q("select public.issue_subcontractor_link($1,$2)", [sub.id, hash(link)]));
+    const v = (await svc<{ v: { agreements: { id: string; offsets: Record<string, unknown>[] }[] } }>("select public.subcontractor_portal_view($1,$2) as v", [sub.number, link]))[0].v;
+    const g = v.agreements.find((x) => x.id === b.agreement)!;
+    expect(g.offsets).toHaveLength(1);
+    expect(Object.keys(g.offsets[0]).sort()).toEqual(["amount", "estimated", "id", "invoice_date", "invoice_number", "our_invoice", "paid_on", "taxable", "vat"]);
+    expect(g.offsets[0]).toMatchObject({ amount: 690, vat: 90, estimated: true, our_invoice: expect.stringMatching(/^INV-/) });
+  });
+});

@@ -44,7 +44,7 @@ export async function GET() {
   const voucherRows = vouchers.map((v) => {
     const day = voucherTaxDay(v);
     return {
-      quarter: quarterOf(day), kind: t("csvKindVoucher"), number: v.number, day, supplier: v.sub.name, supplierVat: v.sub_vat ?? "", invoice: v.invoice_number ?? "",
+      quarter: quarterOf(day), kind: v.number ? t("csvKindVoucher") : t("csvKindOffset"), number: v.number, day, supplier: v.sub.name, supplierVat: v.sub_vat ?? "", invoice: v.invoice_number ?? "",
       subtotal: Math.max(0, v.taxable - v.vat), vat: v.vat, project: v.contract_id ? (num.get(v.contract_id) ?? "") : "", state: state[voucherVatState(v, closed, vatSince)],
     };
   });

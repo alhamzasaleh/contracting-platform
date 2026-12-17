@@ -35,6 +35,28 @@ describe("our invoice on his page and statement", () => {
     expect(html).toMatch(/href="\/s\/SC-2026-009\/previewtoken0001\/invoice\/INV-2026-008"[^>]*data-testid="sub-maint-invoice"/);
   });
 
+  it("stage B: the offset on his card — no voucher number, his VAT, his invoice awaited with «إضافة رقم فاتورته»; on his page the figures to write", async () => {
+    const { SubcontractorsView } = await import("@/components/purchases/sub-petty-views");
+    const { SubPortalView } = await import("@/components/subcontractors/sub-portal");
+    const { SAMPLE_SUB_LIST, SAMPLE_SUB_PAGE_INVOICE, withBackchargeTax } = await import("@/app/dev/preview/sample-subs");
+    const data = withBackchargeTax(SAMPLE_SUB_LIST, true);
+    const sub = data.subs.find((x) => x.number === "SC-2026-009")!;
+    const card = render(<SubcontractorsView single data={{ ...data, canPay: true, canSeeVouchers: true, subs: [sub], agreements: data.agreements.filter((g) => g.subcontractor_id === sub.id) }} actions={{ setInvoice: async () => ({ ok: true as const }) } as never} />);
+    const line = plain(/data-testid="offset-line"[\s\S]*?<\/li>/.exec(card)?.[0] ?? "");
+    expect(line).toContain("تسوية بالمقاصة من خصم إصلاح");
+    expect(line).toContain("345.00");
+    expect(line).toContain("منها ضريبة 45.00");
+    expect(line).toContain("بدون فاتورة ضريبية");
+    expect(line).not.toMatch(/SP-\d/);
+    expect(card).toMatch(/data-testid="offset-no-invoice"[\s\S]*?data-testid="add-invoice"/);
+    const page = render(<SubPortalView data={SAMPLE_SUB_PAGE_INVOICE} logoUrl={null} token="previewtoken0001" />);
+    const write = plain(/data-testid="sub-invoice-write-offset"[\s\S]*?<\/dl>/.exec(page)?.[0] ?? "");
+    expect(write).toContain("تسوية بالمقاصة");
+    expect(write).toContain("فاتورتنا INV-2026-008");
+    expect(write).toContain("300.00");
+    expect(write).toContain("45.00");
+  });
+
   it("the statement: our invoice and VAT in the text, not in his VAT column", async () => {
     const { SubStatementDocument } = await import("@/components/subcontractors/documents");
     const { SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX } = await import("@/app/dev/preview/sample-subs");

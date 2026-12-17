@@ -702,12 +702,15 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                         </Button>
                       )}
                     </div>
-                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0 || (g.credit_notes?.length ?? 0) > 0) && (
+                    {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.offsets?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0 || (g.credit_notes?.length ?? 0) > 0) && (
                       <Movements>
                         {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
                         {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} docs={data.canSeeVouchers} /> })),
                           // money he gave back (piece 5ج-1): with his vouchers by date
                           ...(g.receipts ?? []).map((r) => ({ date: r.received_on, el: <ReceiptMoveLine key={r.id} r={r} base={base} canSeeVouchers={!!data.canSeeVouchers} sub={{ name: s.name, phone: s.phone }} project={p?.client ?? ""} orgName={orgName} onPage={(data.links ?? []).some((l) => l.subcontractor_id === s.id && l.expires_at > new Date().toISOString())} cancel={data.canCancel ? actions?.cancelReceipt : undefined} /> })),
+                          // a repair deduction settling his work here (4هـ-3 rule 6): no money, his VAT and his invoice like a voucher
+                          ...(g.offsets ?? []).map((o) => ({ date: o.paid_on, el: <OffsetLine key={o.id} o={o} g={g} others={hisPayments}
+                            setInvoice={data.canPay && !o.closedQuarter ? actions?.setInvoice : undefined} /> })),
                           // his credit notes (piece 5ج-2): by their date, moving no money
                           ...(g.credit_notes ?? []).map((c) => ({ date: c.date, el: <CreditNoteLine key={c.id} c={c} canSeeFile={!!data.canSeeVouchers} remove={data.canPay ? actions?.removeCredit : undefined} /> })),
                           ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
@@ -1425,7 +1428,7 @@ function WorkDialog({ agreement: g, today, onClose, save }: { agreement: SubAgre
 }
 
 /** «إضافة رقم فاتورته»: his invoice usually comes after the transfer — corrected until the voucher reaches Qoyod (Sara). */
-function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: { pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatMax`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
+function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, label }: { /** an offset (4هـ-3) has no voucher number: named by `label` */ label?: string; pay: SubAgreementView["payments"][number]; others: SubAgreementView["payments"]; save: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>; /** opened from the voucher's menu (no button of its own) */ open?: boolean; onClose?: () => void; /** the most VAT his invoice may carry on it (`invoiceVatMax`) */ cap: number; /** opened from «راجع فاتورته»: his invoice against its work's VAT now (Sara) */ review?: boolean }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const [own, setOwn] = React.useState(false);
@@ -1463,7 +1466,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
           title={review ? t("invoiceReviewTitle") : pay.invoice_number ? t("editInvoice") : t("invoiceDialog")}
           description={review
             ? <>
-                {ltr(pay.number)} · {fmt.money(pay.amount)}
+                {label ?? ltr(pay.number)} · {fmt.money(pay.amount)}
                 <span className="mt-2 grid gap-0.5 text-[15px] font-semibold text-foreground" data-testid="invoice-compare">
                   <span>{t("invoiceCompareInvoice", { vat: fmt.money(pay.invoice_vat ?? 0) })}</span>
                   <span>{t("invoiceCompareNow", { vat: fmt.money(estimate) })}</span>
@@ -1474,7 +1477,7 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review }: {
                     : t((pay.invoice_vat ?? 0) > estimate ? "invoiceDiffCredit" : "invoiceDiffDebit", { diff: fmt.money(Math.abs((pay.invoice_vat ?? 0) - estimate)) })}
                 </span>
               </>
-            : <>{ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
+            : <>{label ?? ltr(pay.number)} · {fmt.money(pay.amount)}{pay.invoice_number ? <><br />{t("addInvoiceNote")}</> : null}</>}
           submitLabel={review && !vatChanged && !dateChanged && shown === (pay.invoice_number ?? "") ? t("invoiceKeep") : undefined}
           noAutoFocus={review}
           pending={pending}
@@ -1899,6 +1902,39 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
  * Repair costs taken off his balance on this agreement (piece 4هـ-2): approved ones lower what is due, those
  * waiting / refused / cancelled are said and move nothing. Recorded and decided from the maintenance request.
  */
+/** An offset: a repair deduction settling his work on this agreement (sheet rule 6) — no money moves, no
+ *  voucher number; it carries his VAT on the work it settles, so his tax invoice for that work goes on it too. */
+function OffsetLine({ o, g, others, setInvoice }: { o: NonNullable<SubAgreementView["offsets"]>[number]; g: SubAgreementView; others: SubAgreementView["payments"]; setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult> }) {
+  const t = useTranslations("subs");
+  const { fmt } = useFormatter();
+  const vat = o.vat ?? 0;
+  return (
+    <li className="grid gap-0.5 border-t border-border/60 pt-1" data-testid="offset-line">
+      <span className="flex flex-wrap items-center justify-between gap-2">
+        <span>{fmt.date(o.paid_on)} · {t("offsetLine")}</span>
+        <span className="font-latin font-semibold whitespace-nowrap tabular-nums">{fmt.money(o.amount)}</span>
+      </span>
+      {(vat > 0 || o.invoice_number) && (
+        <span className="block text-muted-foreground" data-testid="offset-vat">
+          {[vat > 0 ? t("payVat", { vat: fmt.money(vat) }) : null, o.invoice_number ? t("payInvoice", { number: ltr(o.invoice_number) }) : null].filter(Boolean).join(" · ")}
+        </span>
+      )}
+      {o.invoice_review && (
+        <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="offset-invoice-review">
+          <span className="font-semibold text-warning">{t("invoiceReview")}</span>
+          {setInvoice && <AddInvoice pay={o} others={others} save={setInvoice} label={t("offsetLine")} cap={invoiceVatMax(g.vat, o.paid_on, o.amount, o.invoice_vat_now ?? vat)} review />}
+        </span>
+      )}
+      {vat > 0 && !o.invoice_number && (
+        <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="offset-no-invoice">
+          <span className="font-semibold text-warning">{t("payNoInvoice")}</span>
+          {setInvoice && <AddInvoice pay={o} others={others} save={setInvoice} label={t("offsetLine")} cap={invoiceVatMax(g.vat, o.paid_on, o.amount, o.invoice_vat_now ?? vat)} />}
+        </span>
+      )}
+    </li>
+  );
+}
+
 function BackchargeLine({ b, base, decider = false, docs = false }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string; decider?: boolean; /** finance.view: our invoice / credit note open (4هـ-3) */ docs?: boolean }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();

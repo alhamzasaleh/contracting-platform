@@ -1253,7 +1253,7 @@ export type Database = {
       sub_vouchers_closed: { Args: { p_org: string }; Returns: { id: string; period: string }[] };
       input_vat_vouchers: {
         Args: { p_org: string };
-        Returns: { id: string; number: string; contract_id: string | null; sub_number: string; sub_name: string; sub_vat: string | null; invoice_number: string | null; invoice_date: string | null; paid_on: string; invoice_set_at: string | null; taxable: number; vat: number; invoice_review: boolean }[];
+        Returns: { id: string; /** null on a repair-deduction offset (4هـ-3) */ number: string | null; contract_id: string | null; sub_number: string; sub_name: string; sub_vat: string | null; invoice_number: string | null; invoice_date: string | null; paid_on: string; invoice_set_at: string | null; taxable: number; vat: number; invoice_review: boolean }[];
       };
       run_transfer_reminders: { Args: Record<string, never>; Returns: number };
       run_client_reminders: { Args: Record<string, never>; Returns: number };

@@ -67,3 +67,16 @@ test("his card, his page and his statement name our invoice", async ({ page }) =
   await page.goto("/dev/preview/print/subcontractors/SC-2026-009/statement?tax=1");
   await expect(page.getByTestId("statement-backcharge-invoice").first()).toContainText("INV-2026-");
 });
+
+test("stage B: the deduction settled his work by offset — on his card with his invoice awaited, on his page with the figures to write", async ({ page }) => {
+  await page.goto("/dev/preview/projects/subcontractors/SC-2026-009?tax=1");
+  const off = page.getByTestId("offset-line").first();
+  await expect(off).toContainText("تسوية بالمقاصة");
+  await expect(off.getByTestId("offset-no-invoice")).toBeVisible();
+  await off.getByTestId("add-invoice").click();
+  await expect(page.getByRole("dialog")).toContainText("تسوية بالمقاصة");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/dev/preview/sub-page/invoice");
+  await expect(page.getByTestId("sub-invoice-write-offset")).toContainText("INV-2026-008");
+});

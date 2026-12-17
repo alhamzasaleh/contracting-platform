@@ -605,7 +605,9 @@ export function withBackchargeTax<T extends { subs: { id: string; vat_number: st
   return {
     ...data,
     subs: data.subs.map((s) => (s.id === "s9" ? { ...s, vat_number: "300987654300003", vat_since: "2026-06-01", address: "طريق الملك عبدالعزيز، حي الربوة", city: "الرياض" } : s)),
-    agreements: data.agreements.map((g) => (g.id === "g9" ? { ...g, backcharges: (g.backcharges ?? []).map((b) => (taxed[b.id] ? { ...b, ...taxed[b.id], invoice: taxed[b.id].invoice || null } : b)) } : g)),
+    agreements: data.agreements.map((g) => (g.id === "g9" ? { ...g, backcharges: (g.backcharges ?? []).map((b) => (taxed[b.id] ? { ...b, ...taxed[b.id], invoice: taxed[b.id].invoice || null } : b)),
+      // 4هـ-3 rule 6: the approved deduction settled his unpaid work here by offset — his VAT on it, his invoice awaited
+      offsets: [{ id: "o1", number: "", backcharge_id: "bc1", paid_on: "2026-12-07", amount: 345, method: "offset", reference: null, vat: 45, invoice_number: null, invoice_vat: null, invoice_review: false, invoice_vat_now: null, invoice_date: null, inQoyod: false, closedQuarter: null, ack: null }] } : g)),
   };
 }
 
@@ -620,7 +622,8 @@ const MAJLIS_TAXED = {
 export const SAMPLE_SUB_PAGE_INVOICE: SubPortalData = {
   ...SAMPLE_SUB_PAGE_MAINTENANCE,
   subcontractor: { ...PAINT_SUB, vat_number: "300987654300003", vat_since: "2026-06-01" },
-  agreements: [MAJLIS_TAXED],
+  // the deduction settled his work by offset (4هـ-3 rule 6): his tax invoice for that work is awaited on it
+  agreements: [{ ...MAJLIS_TAXED, offsets: [{ id: "o1", paid_on: "2026-12-07", amount: 345, vat: 45, taxable: 345, invoice_number: null, invoice_date: null, estimated: true, our_invoice: "INV-2026-008" }] }],
   statement: subStatement(
     [{ id: MAJLIS.id, contract: MAJLIS.contract, client: MAJLIS.client, scope: MAJLIS.scope, stages: false }],
     MAJLIS.work.map((w) => ({ ...w, agreement_id: MAJLIS.id })),

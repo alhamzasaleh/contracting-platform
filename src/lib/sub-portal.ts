@@ -43,6 +43,8 @@ export type SubPortalAgreement = {
   work: { work_date: string; recorded?: string | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */
+  /** a repair deduction settling his work here (4هـ-3 rule 6): no money, his invoice for that work like a voucher; `our_invoice` = ours behind it */
+  offsets?: { id: string; paid_on: string; amount: number; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; our_invoice: string | null }[];
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; /** his answer from this page (piece 5أ) */ ack?: ReceiptAck | null; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; /** when entered (same-day order with deductions) */ at?: string | null }[];
   /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
   voids?: { number: string; paid_on: string; amount: number; cancelled_at: string }[];
@@ -135,6 +137,8 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: portalVatShown({ vat_review: g.vat_review === true }, { kind: "work", vat: n(w.vat) }).vat, quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, ack: acks.get(p.number) ?? null, taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null,
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
+      offsets: (g.offsets ?? []).map((o) => ({ ...o, amount: n(o.amount), taxable: n(o.taxable), invoice_number: o.invoice_number ?? null, invoice_date: o.invoice_date ?? null, our_invoice: o.our_invoice ?? null,
+        ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(o.vat), invoice_number: o.invoice_number ?? null }) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
       dues: (g.dues ?? []).map((d) => ({ ...d, percent: n(d.percent), amount: n(d.amount) })),
       backcharges: bcs.filter((b) => b.agreement_id === g.id).map((b) => ({ id: b.id, amount: n(b.amount), status: b.status, on: b.on, cancelled_on: b.cancelled_on ?? null, about: b.about ?? null, forward_id: b.forward_id ?? null, at: b.at ?? null,
