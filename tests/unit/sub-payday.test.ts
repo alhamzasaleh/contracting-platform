@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextPayday, subPayState } from "@/lib/subcontractors/payday";
+import { nextPayday, payLines, subPayState, workRaises } from "@/lib/subcontractors/payday";
 
 /*
  * Piece 4d (Abdulaziz's sheet, Saleh Dec 2026): subcontractors are paid on one weekday (Thursday by
@@ -101,5 +101,57 @@ describe("halalas", () => {
     const s = subPayState([line("2026-12-07", 0.1), line("2026-12-08", 0.2), line("2026-12-15", 0.01)], 0.3, THU, "2026-12-16");
     expect(s.late).toBeNull();
     expect(s.next).toEqual({ payday: "2026-12-17", amount: 0.01 });
+  });
+});
+
+/*
+ * Abdulaziz's decision (Dec 2026): every INCREASE of a work line's amount is a new obligation known on the
+ * day of the increase — due from that Riyadh day (paid the first Thursday after it); a decrease takes off
+ * the newest increases first, then the line itself. The database keeps the increases
+ * (`subcontractor_work.raises`) by a trigger; the line's own part stays dated by when it was recorded.
+ */
+describe("a line increased later is due from the day of the increase", () => {
+  // Abu Fahd: 2,400 dated Mon 7, recorded the same day, paid 2,400 on Thursday 10
+  const linesOf = (amount: number, raises: { a: number; d: string }[]) => payLines({ work_date: "2026-12-07", recorded: "2026-12-07", amount, raises });
+
+  it("raised to 2,700 on Wednesday 16: 300 due Thursday 17, nothing late", () => {
+    const raises = workRaises([], 2400, 2700, "2026-12-16");
+    expect(raises).toEqual([{ a: 300, d: "2026-12-16" }]);
+    expect(linesOf(2700, raises)).toEqual([{ day: "2026-12-07", recorded: "2026-12-07", amount: 2400 }, { day: "2026-12-07", recorded: "2026-12-16", amount: 300 }]);
+    const s = subPayState(linesOf(2700, raises), 2400, THU, "2026-12-16");
+    expect(s.late).toBeNull();
+    expect(s.next).toEqual({ payday: "2026-12-17", amount: 300 });
+    expect(s.owed).toBe(300);
+  });
+  it("raised on Thursday 17 itself: due Thursday 24", () => {
+    const s = subPayState(linesOf(2700, workRaises(null, 2400, 2700, "2026-12-17")), 2400, THU, "2026-12-17");
+    expect(s.late).toBeNull();
+    expect(s.next).toEqual({ payday: "2026-12-24", amount: 300 });
+  });
+  it("then lowered to 2,600: the increase becomes 200", () => {
+    const raised = workRaises([], 2400, 2700, "2026-12-16");
+    expect(workRaises(raised, 2700, 2600, "2026-12-16")).toEqual([{ a: 200, d: "2026-12-16" }]);
+  });
+  it("lowered to 2,000: the increase is gone, 400 paid ahead", () => {
+    const raised = workRaises([], 2400, 2700, "2026-12-16");
+    const raises = workRaises(raised, 2700, 2000, "2026-12-16");
+    expect(raises).toEqual([]);
+    const s = subPayState(linesOf(2000, raises), 2400, THU, "2026-12-16");
+    expect(s.owed).toBe(0);
+    expect(s.flows).toEqual([]);
+  });
+  it("two increases: a cut takes the newest first", () => {
+    const r1 = workRaises([], 1000, 1200, "2026-12-14");
+    const r2 = workRaises(r1, 1200, 1500, "2026-12-16");
+    expect(workRaises(r2, 1500, 1100, "2026-12-16")).toEqual([{ a: 100, d: "2026-12-14" }]);
+  });
+  it("his VAT added on the 16th: 3,000 dated 1 Dec paid on the 3rd becomes 3,450 → 450 due Thursday 17", () => {
+    const raises = workRaises([], 3000, 3450, "2026-12-16");
+    const s = subPayState(payLines({ work_date: "2026-12-01", recorded: "2026-12-01", amount: 3450, raises }), 3000, THU, "2026-12-16");
+    expect(s.late).toBeNull();
+    expect(s.next).toEqual({ payday: "2026-12-17", amount: 450 });
+  });
+  it("a line never raised is one pay line on the day it was recorded", () => {
+    expect(payLines({ work_date: "2026-12-07", recorded: "2026-12-09", amount: 100 })).toEqual([{ day: "2026-12-07", recorded: "2026-12-09", amount: 100 }]);
   });
 });

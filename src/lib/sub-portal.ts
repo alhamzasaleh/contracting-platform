@@ -1,6 +1,7 @@
 import "server-only";
 import type { SubWarrantyRow } from "@/lib/subcontractors/link";
 import type { ReceiptAck } from "@/lib/subcontractors/receipt";
+import { workRaisesOf, type WorkRaise } from "@/lib/subcontractors/payday";
 import { projectLabel } from "@/lib/project-label";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { Brand, InvoiceParty } from "@/lib/supabase/database.types";
@@ -40,7 +41,7 @@ export type SubPortalAgreement = {
   /** his warranty, only once he signed it */
   warranty?: SubWarrantyRow | null;
   /** recorded = the Riyadh day it was entered (piece 4d: due from the later of the two) */
-  work: { work_date: string; recorded?: string | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
+  work: { work_date: string; recorded?: string | null; /** each later increase on its own day (Abdulaziz, Dec 2026) */ raises?: WorkRaise[] | null; quantity_m2: number | null; percent: number | null; amount: number; net: number; vat: number; note?: string | null }[];
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */
   /** a repair deduction settling his work here (4هـ-3 rule 6): no money, his invoice for that work like a voucher; `our_invoice` = ours behind it */
@@ -134,7 +135,7 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       ...g, client: projectLabel(g.client, g.title), rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
       price_includes_vat: g.price_includes_vat === true, vat_review: g.vat_review === true,
       // VAT as he may see it (portalVatShown): none the owner hasn't settled on a lump sum still in question
-      work: (g.work ?? []).map((w) => ({ ...w, amount: n(w.amount), net: n(w.net ?? w.amount), vat: portalVatShown({ vat_review: g.vat_review === true }, { kind: "work", vat: n(w.vat) }).vat, quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
+      work: (g.work ?? []).map((w) => ({ ...w, raises: workRaisesOf(w.raises), amount: n(w.amount), net: n(w.net ?? w.amount), vat: portalVatShown({ vat_review: g.vat_review === true }, { kind: "work", vat: n(w.vat) }).vat, quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, ack: acks.get(p.number) ?? null, taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null,
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
       offsets: (g.offsets ?? []).map((o) => ({ ...o, amount: n(o.amount), taxable: n(o.taxable), invoice_number: o.invoice_number ?? null, invoice_date: o.invoice_date ?? null, our_invoice: o.our_invoice ?? null,

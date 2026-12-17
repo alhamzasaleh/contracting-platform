@@ -3,7 +3,7 @@
  */
 import { paidOf, takenOf } from "@/lib/subcontractors/statement";
 import { agreementTotal } from "@/lib/subcontractors";
-import { DEFAULT_SUB_PAYDAY, subPayState } from "@/lib/subcontractors/payday";
+import { DEFAULT_SUB_PAYDAY, payLines, subPayState, type WorkRaise } from "@/lib/subcontractors/payday";
 
 type PortalSub = { vat_number: string | null; vat_since: string | null };
 type PortalWork = { quantity_m2: number | null; percent: number | null; amount: number };
@@ -115,9 +115,9 @@ export const m2Digits = (x: number) => (Number.isInteger(x) ? 0 : Number.isInteg
  */
 export function portalPay(data: {
   today: string; payday?: number | null;
-  agreements: { work: { work_date: string; recorded?: string | null; amount: number }[]; payments: { amount: number }[]; backcharges?: { amount: number; status: string }[]; receipts?: { amount: number; status: string }[] }[];
+  agreements: { work: { work_date: string; recorded?: string | null; amount: number; raises?: WorkRaise[] | null }[]; payments: { amount: number }[]; backcharges?: { amount: number; status: string }[]; receipts?: { amount: number; status: string }[] }[];
 }) {
-  const work = data.agreements.flatMap((g) => g.work.map((w) => ({ day: w.work_date, recorded: w.recorded ?? w.work_date, amount: w.amount })));
+  const work = data.agreements.flatMap((g) => g.work.flatMap((w) => payLines(w)));
   // an approved repair deduction covers his oldest work like a payment (piece 4هـ-2)
   // money he gave back is taken off what he was paid (piece 5ج-1)
   const paid = paidOf(data.agreements) + takenOf(data.agreements);

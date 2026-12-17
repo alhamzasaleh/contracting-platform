@@ -1,4 +1,4 @@
-import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
+import { DEFAULT_SUB_PAYDAY, workRaisesOf, type WorkRaise } from "@/lib/subcontractors/payday";
 import { riyadhDay } from "@/lib/inbox";
 import { portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
 import type { SubWarrantyRow } from "@/lib/subcontractors/link";
@@ -63,7 +63,7 @@ export type SubAgreementView = {
   /** confirm whether the price includes VAT (database's mark; any staff save clears it) */
   vat_review?: boolean;
   /** amount = the total (his balance counts it); net + vat its split */
-  work: { id: string; work_date: string; /** the Riyadh day it was recorded: due from the later of the two (piece 4d) */ recorded?: string; quantity_m2: number | null; percent: number | null; amount: number; net?: number; vat?: number; note: string | null; auto: boolean }[];
+  work: { id: string; work_date: string; /** the Riyadh day it was recorded: due from the later of the two (piece 4d) */ recorded?: string; /** each later increase on its own day (Abdulaziz, Dec 2026) */ raises?: WorkRaise[]; quantity_m2: number | null; percent: number | null; amount: number; net?: number; vat?: number; note: string | null; auto: boolean }[];
   payments: { id: string; number: string; paid_on: string; amount: number; method: string; reference: string | null; /** the bank's transfer proof is attached */ proof?: boolean;
     /** his VAT within it (database, piece 2b) and his tax invoice number */ vat?: number; invoice_number?: string | null;
     /** the VAT on his invoice (Saleh, «أ»): the voucher carries it; review = the estimate moved since («راجع فاتورته») */
@@ -160,7 +160,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
   const [{ data: subs }, { data: agreements }, { data: work }, { data: payments }, projectList, reviewAds, rates, links, { data: me }, dues, balances, voids, qoyodJobs, vatRate, closedVouchers, warranties, payday, backcharges, acks, versions, deliveries, receipts, creditNotes, creditDue, creditClosed] = await Promise.all([
     supabase.from("subcontractors").select("id, number, name, phone, services, iban, vat_number, vat_since, vat_since_estimated, address, city, cr_number, notes, is_active").eq("organization_id", orgId).order("name"),
     agreementsP,
-    supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
+    supabase.from("subcontractor_work").select("id, agreement_id, work_date, quantity_m2, percent, amount, net, vat, note, auto, created_at, raises").eq("organization_id", orgId).order("work_date", { ascending: false }).limit(5000),
     // vouchers and the offsets of repair deductions (4هـ-3): split below — an offset is never a payment to him
     supabase.from("subcontractor_payments").select("id, number, agreement_id, paid_on, amount, method, backcharge_id, reference, proof_type, vat, invoice_number, invoice_vat, invoice_review, invoice_vat_now, invoice_date, created_at").in("method", ["transfer", "cash", "cheque", "offset"]).eq("organization_id", orgId).order("paid_on", { ascending: false }).limit(5000),
     projects(supabase, orgId, can(session, "quotes.view")),
@@ -270,7 +270,7 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
       delivery: deliveries.get(g.id) ?? null,
       vat: agreementVat(subOf.get(g.subcontractor_id), { price_includes_vat }, vatRate),
       review: review_addendum_id || review_measurement_id ? (reviewAds?.find((a) => a.id === (review_addendum_id ?? review_measurement_id))?.number ?? null) : null, rate: n(g.rate), quantity_m2: g.quantity_m2 == null ? null : n(g.quantity_m2),
-      work: (work ?? []).filter((w) => w.agreement_id === g.id).map(({ created_at, ...w }) => ({ ...w, recorded: riyadhDay(created_at), amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
+      work: (work ?? []).filter((w) => w.agreement_id === g.id).map(({ created_at, raises, ...w }) => ({ ...w, recorded: riyadhDay(created_at), raises: workRaisesOf(raises), amount: n(w.amount), net: n(w.net ?? w.amount), vat: n(w.vat ?? 0), quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (payments ?? []).filter((p) => p.agreement_id === g.id && p.method !== "offset").map(({ proof_type, ...p }) => ({ ...p, amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
       offsets: (payments ?? []).filter((p) => p.agreement_id === g.id && p.method === "offset").map(({ proof_type, ...p }) => ({ ...p, number: p.number ?? "", backcharge_id: p.backcharge_id ?? "", amount: n(p.amount), vat: n(p.vat ?? 0), invoice_vat: p.invoice_vat == null ? null : n(p.invoice_vat), invoice_review: !!p.invoice_review, invoice_vat_now: p.invoice_vat_now == null ? null : n(p.invoice_vat_now), proof: proof_type != null, inQoyod: voucherInQoyod(qoyodJobs.filter((j) => j.entity_id === p.id)), closedQuarter: closedVouchers.get(p.id) ?? null, ack: acks.get(p.id) ?? null })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _v, proof_type, ...v }) => ({ ...v, amount: n(v.amount), proof: proof_type != null, received_at: acks.get(v.id)?.received_at ?? null })),

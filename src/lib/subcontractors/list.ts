@@ -5,7 +5,7 @@
  */
 import type { SubcontractorsData } from "@/lib/data/subcontractors";
 import { waReachable } from "@/lib/validation/client-phone";
-import { DEFAULT_SUB_PAYDAY, subPayState, type SubPayState } from "@/lib/subcontractors/payday";
+import { DEFAULT_SUB_PAYDAY, payLines, subPayState, type SubPayState } from "@/lib/subcontractors/payday";
 import { riyadhDay } from "@/lib/inbox";
 import { foldCity } from "@/lib/saudi-cities";
 import { phoneForInput } from "@/lib/validation/client-phone";
@@ -68,7 +68,7 @@ export function subListRows(data: Pick<SubcontractorsData, "subs" | "agreements"
     const review = own.find((g) => g.status === "active" && g.review)?.review ?? null;
     // his paydays over every project the viewer sees, all schedules alike: oldest first (piece 4d)
     const pay = subPayState(
-      own.flatMap((g) => g.work.map((w) => ({ day: w.work_date, recorded: w.recorded ?? w.work_date, amount: w.amount }))),
+      own.flatMap((g) => g.work.flatMap((w) => payLines(w))),
       // an approved repair deduction covers his oldest work like a payment (piece 4هـ-2)
       // money he gave back counts against it (piece 5ج-1): t.paid is net of it
       t.paid + t.taken,

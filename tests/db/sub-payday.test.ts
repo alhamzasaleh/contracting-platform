@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, asAdmin, asServer, closePool, createUser, resetDatabase } from "./db";
-import { subPayState } from "@/lib/subcontractors/payday";
+import { payLines, subPayState } from "@/lib/subcontractors/payday";
 
 /*
  * Piece 4d (Abdulaziz's sheet; Saleh, 16 Dec 2026): subcontractors are paid on one weekday. The payday
@@ -163,5 +163,51 @@ describe("the payday notice", () => {
     const r = await as({ userId: field }, async (q) => (await q<{ d: number }>("select public.sub_payday($1) as d", [org])).rows[0].d);
     expect(r).toBe((dow + 1) % 7);
     await expect(asAdmin((q) => q("update public.finance_settings set sub_payday = 7 where organization_id = $1", [org]))).rejects.toThrow();
+  });
+});
+
+/*
+ * Abdulaziz's decision (Dec 2026): an increase of a work line's amount is due from the day of the increase.
+ * The database keeps each increase (`subcontractor_work.raises`, written only by its trigger) and
+ * `sub_pay_due` reads it the way the app's `payLines` + `subPayState` do.
+ */
+describe("a line raised later is due from the day of the increase", () => {
+  const raisesOf = async (agreement: string) =>
+    (await asAdmin((q) => q<{ raises: { a: number; d: string }[] }>("select raises from public.subcontractor_work where agreement_id = $1", [agreement]))).rows[0].raises;
+  const setPercent = (agreement: string, percent: number) =>
+    as({ userId: owner }, (q) => q("update public.subcontractor_work set percent = $2 where agreement_id = $1", [agreement, percent]));
+
+  it("2,400 paid, raised to 2,700 today: 300 due next payday, nothing late; lowered to 2,600 → 200; to 2,000 → none, 400 ahead", async () => {
+    const { d: today } = await todayRiyadh();
+    const x = await sub();
+    const day = ago(today, 9);
+    await x.work(day, 2400);
+    await x.pay(2400);
+    expect(await raisesOf(x.agreement)).toEqual([]);
+
+    await setPercent(x.agreement, 2.7);
+    expect(await raisesOf(x.agreement)).toEqual([{ a: 300, d: today }]);
+    for (const wd of [0, 3, 4]) {
+      const app = subPayState(payLines({ work_date: day, recorded: day, amount: 2700, raises: [{ a: 300, d: today }] }), 2400, wd, today);
+      const dueApp = app.flows.filter((f) => f.payday <= today).reduce((a, f) => a + f.amount, 0);
+      const db = (await asAdmin((q) => q<{ due: number; late: number }>("select due::float as due, late::float as late from private.sub_pay_due($1, $2, $3::date)", [x.s, wd, today]))).rows[0];
+      expect(db).toEqual({ due: dueApp, late: 0 });
+      expect(dueApp).toBe(0);
+    }
+
+    await setPercent(x.agreement, 2.6);
+    expect(await raisesOf(x.agreement)).toEqual([{ a: 200, d: today }]);
+    await setPercent(x.agreement, 2.0);
+    expect(await raisesOf(x.agreement)).toEqual([]);
+    const bal = (await asAdmin((q) => q<{ b: string }>("select round(private.sub_balance($1), 2)::text as b", [x.s]))).rows[0].b;
+    expect(bal).toBe("-400.00");
+  });
+
+  it("users never write the increases themselves", async () => {
+    const x = await sub();
+    await x.work(ago((await todayRiyadh()).d, 3), 1000);
+    await as({ userId: owner }, (q) => q(`update public.subcontractor_work set raises = '[{"a":900,"d":"2020-01-01"}]'::jsonb where agreement_id = $1`, [x.agreement]))
+      .catch(() => undefined);
+    expect(await raisesOf(x.agreement)).toEqual([]);
   });
 });

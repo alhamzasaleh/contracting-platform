@@ -68,3 +68,13 @@ describe("his page says when he is paid (piece 4و)", () => {
     expect(line(html)).toMatch(/^Payday: every Thursday\. Next payday Thursday, December 17: SAR 5,400\.00 \(of which SAR 2,400\.00 overdue since Thursday, December 10\)$/);
   });
 });
+
+describe("his page: an increase is due from its own day (Abdulaziz, Dec 2026)", () => {
+  it("2,400 paid, raised to 2,700 on Wednesday 16: 300 due Thursday 17, nothing late", () => {
+    const d = { today: "2026-12-16", payday: 4, agreements: [{
+      work: [{ work_date: "2026-12-07", recorded: "2026-12-07", amount: 2700, raises: [{ a: 300, d: "2026-12-16" }] }],
+      payments: [{ amount: 2400 }],
+    }] };
+    expect(portalPay(d)).toMatchObject({ owed: 300, late: null, next: { payday: "2026-12-17", amount: 300 } });
+  });
+});

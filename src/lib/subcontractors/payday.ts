@@ -64,3 +64,40 @@ export function subPayState(work: PayLine[], paid: number, weekday: number, toda
     flows,
   };
 }
+
+/**
+ * A work line's increases (Abdulaziz's decision, Dec 2026): each INCREASE of its amount after it was recorded
+ * is a new obligation known on the Riyadh day of the increase (never late on its first day); a decrease
+ * takes off the newest increases first, then the line's own part. `a` = amount, `d` = the day it became
+ * known. The line's own part = amount − Σ increases, dated by when it was recorded. The database keeps them
+ * in `subcontractor_work.raises` (trigger `private.sub_work_raises`, the same rule).
+ */
+export type WorkRaise = { a: number; d: string };
+
+export function workRaises(raises: WorkRaise[] | null, oldAmount: number, newAmount: number, today: string): WorkRaise[] {
+  const out = (raises ?? []).map((p) => ({ ...p }));
+  const delta = r2(newAmount - oldAmount);
+  if (delta > 0.005) return [...out, { a: delta, d: today }];
+  let cut = -delta;
+  for (let i = out.length - 1; i >= 0 && cut > 0.005; i--) {
+    const take = Math.min(cut, out[i].a);
+    out[i].a = r2(out[i].a - take);
+    cut = r2(cut - take);
+  }
+  return out.filter((p) => p.a > 0.005);
+}
+
+/** a work row as pay lines: its own part on the day it was recorded, then each increase on its own day */
+export function payLines(w: { work_date: string; recorded?: string | null; amount: number; raises?: WorkRaise[] | null }): PayLine[] {
+  const recorded = w.recorded ?? w.work_date;
+  const raises = (w.raises ?? []).map((p) => ({ day: w.work_date, recorded: p.d, amount: Number(p.a) }));
+  const own = r2(w.amount - raises.reduce((s, p) => s + p.amount, 0));
+  return [{ day: w.work_date, recorded, amount: own }, ...raises].filter((l, i) => i === 0 || l.amount > 0.005);
+}
+
+/** the database's `raises` (jsonb) as increases; anything malformed is none */
+export function workRaisesOf(v: unknown): WorkRaise[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((p) => (p && typeof p === "object" && Number.isFinite(Number((p as WorkRaise).a)) && typeof (p as WorkRaise).d === "string"
+    ? [{ a: Number((p as WorkRaise).a), d: (p as WorkRaise).d }] : []));
+}

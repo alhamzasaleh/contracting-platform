@@ -1,5 +1,5 @@
 import { scheduleLabel } from "@/lib/contracts";
-import { DEFAULT_SUB_PAYDAY } from "@/lib/subcontractors/payday";
+import { DEFAULT_SUB_PAYDAY, payLines, workRaisesOf } from "@/lib/subcontractors/payday";
 import { riyadhDay } from "@/lib/inbox";
 import "server-only";
 import { projectLabel } from "@/lib/project-label";
@@ -202,7 +202,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
       : Promise.resolve(null),
     can(session, "purchases.view")
       ? Promise.all([
-          supabase.from("subcontractor_work").select("agreement_id, amount, work_date, created_at").eq("organization_id", orgId).limit(20000),
+          supabase.from("subcontractor_work").select("agreement_id, amount, work_date, created_at, raises").eq("organization_id", orgId).limit(20000),
           supabase.from("subcontractor_payments").select("agreement_id, amount").neq("method", "offset").eq("organization_id", orgId).limit(20000),
           supabase.from("purchases").select("number, total, status, recorded_at, pay_now_on").eq("organization_id", orgId).or("status.eq.pending_approval,and(status.eq.recorded,paid_on.is.null)").limit(5000),
           supabase.from("petty_cash_entries").select("account_id, kind, amount").eq("organization_id", orgId).limit(20000),
@@ -314,7 +314,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     // …on its payday (piece 4d): late money today, the rest on the Thursday it is paid
     const paidBySub = new Map<string, number>();
     for (const p of paid ?? []) paidBySub.set(subOf.get(p.agreement_id) ?? p.agreement_id, (paidBySub.get(subOf.get(p.agreement_id) ?? p.agreement_id) ?? 0) + n(p.amount));
-    outflows.push(...subPayFlows((work ?? []).map((w) => ({ sub: subOf.get(w.agreement_id) ?? w.agreement_id, day: w.work_date, recorded: riyadhDay(w.created_at), amount: n(w.amount) })), paidBySub, subPayday, today));
+    outflows.push(...subPayFlows((work ?? []).flatMap((w) => payLines({ work_date: w.work_date, recorded: riyadhDay(w.created_at), amount: n(w.amount), raises: workRaisesOf(w.raises) }).map((l) => ({ sub: subOf.get(w.agreement_id) ?? w.agreement_id, ...l }))), paidBySub, subPayday, today));
     // his payments not due yet: expected with their stage (accepted, not cancelled projects only)
     const dueContracts = new Map((contracts ?? []).map((c) => [c.id, { start_date: c.start_date, days: c.duration_days + (extraDays.get(c.id) ?? 0) }]));
     // …of open agreements only, less what he was already paid beyond all he earned — per subcontractor, over
