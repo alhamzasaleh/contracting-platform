@@ -46,6 +46,21 @@ describe("the owner's movements in Qoyod: held", () => {
     const n = await record("drawing", 500);
     const id = await idOf(n);
     await asAdmin((q) => q("update public.qoyod_sync_jobs set status = 'running' where entity_id = $1", [id]));
+    // ever claimed decides, not its status now: back to «queued» it still can't be withdrawn (Munira)
+    await asAdmin((q) => q("update public.qoyod_sync_jobs set status = 'queued' where entity_id = $1", [id]));
     await expect(as({ userId: owner }, (q) => q("select public.cancel_owner_movement($1, 'تجربة الإلغاء')", [id]))).rejects.toThrow(/sent to qoyod/);
+  });
+  it("Munira, round 1: a member with settings.manage but not the owner never reads the owner's jobs from the queue", async () => {
+    const admin = await createUser("966500008002");
+    await asAdmin((q) => q(`insert into public.memberships (organization_id, user_id, role, permission_overrides) values ($1,$2,'finance', '{"grant":["settings.manage"],"deny":[]}'::jsonb)`, [org, admin]));
+    await record("deposit", 1234);
+    expect((await jobs()).length).toBeGreaterThan(0);
+    const seen = await as({ userId: admin }, (q) => q("select amount from public.qoyod_sync_jobs where kind = 'owner_movement'"));
+    expect(seen.rows).toHaveLength(0);
+    const counted = await as({ userId: admin }, (q) => q<{ n: string }>("select count(*)::text as n from public.qoyod_sync_jobs where entity_type = 'owner_movement' or ref like 'om:%'"));
+    expect(counted.rows[0].n).toBe("0");
+    // the owner still sees them
+    const mine = await as({ userId: owner }, (q) => q("select 1 from public.qoyod_sync_jobs where kind = 'owner_movement'"));
+    expect(mine.rows.length).toBeGreaterThan(0);
   });
 });

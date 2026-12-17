@@ -289,6 +289,8 @@ function ownerMoveError(message: string): string | null {
   if (message.includes("key changed")) return "ownerKeyChanged";
   if (message.includes("already cancelled")) return "ownerAlreadyCancelled";
   if (message.includes("reason required")) return "reasonShort";
+  // its job reached Qoyod (for the day they are released, Munira): a correction there, not a cancellation here
+  if (message.includes("sent to qoyod")) return "subPaySentQoyod";
   return null;
 }
 

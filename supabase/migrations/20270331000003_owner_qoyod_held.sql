@@ -154,3 +154,8 @@ begin
 end;
 $function$;
 
+
+-- Munira, round 1: the queue is read with finance.view OR settings.manage — the owner's movements are his alone
+-- (5د-1), so their jobs (amount, time) show to the owner only; a restrictive policy, every other job unchanged
+create policy qoyod_sync_jobs_owner_moves on public.qoyod_sync_jobs as restrictive for select to authenticated
+  using (kind <> 'owner_movement' or private.is_owner(organization_id));
