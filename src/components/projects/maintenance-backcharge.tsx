@@ -111,7 +111,12 @@ function BackchargeLine({ b, rights, actions, subHref, base = "", taxNow }: { b:
           {decide && (
             <>
               {taxChanged ? (
-                <p className="basis-full text-[12px] text-warning" data-testid="mr-backcharge-tax-changed">{t("bcTaxChanged")}</p>
+                <p className="basis-full text-[12px] text-warning" data-testid="mr-backcharge-tax-changed">
+                  {taxNow?.tax === "no_address" ? t("bcTaxNoAddress") : t("bcTaxChanged")}
+                  {taxNow?.tax === "no_address" && subHref && (
+                    <Link href={subHref} className="ms-1.5 font-semibold text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="mr-backcharge-tax-card">{t("bcHisCard")}</Link>
+                  )}
+                </p>
               ) : (
                 <Button size="sm" loading={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: true }))} data-testid="mr-backcharge-approve">
                   {t(taxed ? "bcApproveTax" : "bcApprove")}
@@ -215,7 +220,7 @@ function CancelDialog({ b, onClose, cancel }: { b: MaintenanceBackcharge; onClos
       open
       onOpenChange={(o) => !o && onClose()}
       title={t(approved ? "bcCancelTitle" : "bcWithdrawTitle", { name: b.sub_name, amount: fmt.money(b.amount) })}
-      description={approved ? t("bcCancelIntro", { amount: fmt.money(b.amount) }) : undefined}
+      description={approved ? (b.invoice ? t("bcCancelIntroInvoice", { amount: fmt.money(b.amount), invoice: b.invoice }) : t("bcCancelIntro", { amount: fmt.money(b.amount) })) : undefined}
       pending={pending}
       danger
       submitLabel={t(approved ? "bcCancel" : "bcWithdraw")}

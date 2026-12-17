@@ -14,7 +14,7 @@ export type ClientMessageKind =
   | "payment_request" | "payment_late" | "transfer_rejected" | "stage_done" | "stage_update" | "stage_final" | "measurement" | "addendum"
   | "survey_booked" | "request_declined" | "partner_paid" | "sub_paid" | "sub_refund"
   | "maintenance_update" | "stage_received" | "handover_done" | "warranty_ending" | "credit_due" | "refund_paid"
-  | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "sub_due" | "sub_warranty" | "sub_agreement_sign" | "salary_paid" | "document_expiry";
+  | "quote_pending" | "contract_pending" | "partner_reward_due" | "sub_agreement" | "sub_due" | "sub_warranty" | "sub_agreement_sign" | "sub_order" | "salary_paid" | "document_expiry";
 
 const c = ar.contract as Record<string, string>;
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -219,6 +219,9 @@ export function clientTemplate(kind: string, p: Record<string, unknown>): { name
     // piece 5ب: sent only with a live link; a link gone meanwhile drops it (he can't sign without his page)
     case "sub_agreement_sign":
       return p.link_until ? { name: "lcp_sub_agreement_sign", values: [name, waPartnerProject(p), waDay(p.link_until)] } : null;
+    // piece 4ز: his work order, answered only from his page — sent only with a live link
+    case "sub_order":
+      return p.link_until ? { name: "lcp_sub_order", values: [name, waPartnerProject(p), waMoney(p.amount), waDay(p.link_until)] } : null;
     case "sub_agreement":
       return p.link_until
         ? { name: "lcp_sub_agreement_until", values: [name, waPartnerProject(p), waDay(p.link_until)] }

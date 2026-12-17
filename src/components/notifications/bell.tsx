@@ -184,6 +184,10 @@ export function useNotificationText() {
         const v = { name: s("name"), number: doc(s("number")), agreement: doc(s("agreement")), contract: p.contract ? t("sub_agreement_in", { contract: withProject(s("contract")) }) : "" };
         return p.remark ? t("sub_agreement_remark", { ...v, remark: s("remark") }) : t("sub_agreement_signed", v);
       }
+      case "sub_order_answer": {
+        const v = { name: s("name"), contract: p.contract ? t("sub_agreement_in", { contract: withProject(s("contract")) }) : "" };
+        return p.action === "accepted" ? t("sub_order_accepted", v) : t("sub_order_declined", { ...v, reason: s("reason") });
+      }
       case "owner_advance": {
         // a day that can't be read never breaks the bell
         const dayOf = (k: string) => fmt.digits(ownerReminderDay(s(k)));

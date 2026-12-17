@@ -62,7 +62,7 @@ export type SubPortalAgreement = {
 /** the note we wait for and why (Sara): money he gave back, the agreement closed, or his work cut */
 export type SubPortalCreditExpected = { vat: number; net: number; invoice_number: string | null; reason: "refund" | "closed" | "work"; refund: { number: string; amount: number } | null };
 export type SubPortalCredit = { number: string; date: string; net: number; vat: number; invoice_number: string | null };
-export type SubPortalReceipt = { number: string; received_on: string; amount: number; method: "cash" | "transfer"; about: "refund" | "repair"; status: "live" | "cancelled"; cancelled_on: string | null; at?: string | null };
+export type SubPortalReceipt = { number: string; received_on: string; amount: number; method: "cash" | "transfer"; about: "refund" | "repair" | "mixed"; status: "live" | "cancelled"; cancelled_on: string | null; at?: string | null };
 export type SubPortalData = {
   org: { name: string; legal_name: string | null; phone: string | null; brand: Brand; /** the company's account (money he owes us) */ bank?: { name: string; account_name: string; iban: string } | null };
   subcontractor: { number: string; name: string; vat_number: string | null; vat_since: string | null; vat_since_estimated: boolean };
@@ -227,7 +227,7 @@ export async function loadSubPortalReceipt(number: string, token: string, receip
     brand,
     org: { ...org, logoUrl: await portalLogo(admin, id, logo_path) },
     doc: {
-      receipt: { number: String(x.number), received_on: String(x.received_on), amount: n(x.amount), method: x.method as "cash" | "transfer", reference: (x.reference as string | null) ?? null, about: x.about as "refund" | "repair",
+      receipt: { number: String(x.number), received_on: String(x.received_on), amount: n(x.amount), method: x.method as "cash" | "transfer", reference: (x.reference as string | null) ?? null, about: x.about as "refund" | "repair" | "mixed",
         earned_then: n(x.earned_then), paid_before: n(x.paid_before), received_before: n(x.received_before), taken_then: n(x.taken_then),
         // his copy: the day only, never the owner's reason
         cancelled: x.cancelled ? { on: x.cancelled.on } : null },

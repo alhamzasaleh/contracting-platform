@@ -102,7 +102,7 @@ export type SubBackcharge = {
 };
 export type SubReceipt = {
   id: string; number: string; received_on: string; amount: number; method: "cash" | "transfer"; reference: string | null;
-  /** what it settled: money paid ahead of his work, or a repair cost taken off him */ about: "refund" | "repair";
+  /** what it settled: money paid ahead of his work, or a repair cost taken off him */ about: "refund" | "repair" | "mixed";
   status: "live" | "cancelled"; cancel_reason: string | null; cancelled_on: string | null; /** the bank's proof is attached */ proof?: boolean; created_at: string;
 };
 export type SubCreditNote = {
@@ -519,7 +519,7 @@ export async function loadSubVoucher(session: SessionContext, number: string): P
 
 /** A receipt voucher (SR-, piece 5ج-1): money he gave back, his account on its day (fixed when entered). */
 export type SubReceiptDoc = {
-  receipt: { number: string; received_on: string; amount: number; method: "cash" | "transfer"; reference: string | null; about: "refund" | "repair";
+  receipt: { number: string; received_on: string; amount: number; method: "cash" | "transfer"; reference: string | null; about: "refund" | "repair" | "mixed";
     earned_then: number; paid_before: number; received_before: number; taken_then: number;
     /** the owner cancelled it: printed «ملغى» (the reason on the staff copy only) */ cancelled?: { on: string; reason?: string } | null };
   sub: { number: string; name: string; vat_number?: string | null };

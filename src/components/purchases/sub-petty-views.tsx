@@ -1933,6 +1933,7 @@ function OffsetLine({ o, g, others, setInvoice, nested = false, from }: {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const vat = o.vat ?? 0;
+  const [edit, setEdit] = React.useState(false);
   const Tag = nested ? "div" : "li";
   // no money column: the deduction moved his balance; this says which of his work it settled (Sara)
   return (
@@ -1940,18 +1941,27 @@ function OffsetLine({ o, g, others, setInvoice, nested = false, from }: {
       <span>{!nested && `${fmt.date(o.paid_on)} · `}{t("offsetSettled", { amount: fmt.money(o.amount) })}</span>
       {from && (
         <span className="block" data-testid="offset-from">
-          {from.invoice ? t("offsetFrom", { project: iso(from.project), invoice: ltr(from.invoice) }) : t("offsetFromNoInvoice", { project: iso(from.project) })}
+          {from.invoice ? t.rich("offsetFrom", { project: iso(from.project), inv: () => <DocNo>{from.invoice}</DocNo> }) : t("offsetFromNoInvoice", { project: iso(from.project) })}
         </span>
       )}
       {(vat > 0 || o.invoice_number) && (
         <span className="block" data-testid="offset-vat">
-          {[vat > 0 ? t("payVatHis", { vat: fmt.money(vat) }) : null, o.invoice_number ? t("payInvoice", { number: ltr(o.invoice_number) }) : null].filter(Boolean).join(" · ")}
+          {vat > 0 && t("payVatHis", { vat: fmt.money(vat) })}{vat > 0 && o.invoice_number && " · "}{o.invoice_number && <span className="whitespace-nowrap">{t("payInvoice", { number: ltr(o.invoice_number) })}</span>}
         </span>
       )}
       {o.invoice_review && (
         <span className="flex flex-wrap items-center gap-x-2 text-[13px]" data-testid="offset-invoice-review">
           <span className="font-semibold text-warning">{t("invoiceReview")}</span>
           {setInvoice && <AddInvoice pay={o} others={others} save={setInvoice} label={t("offsetLine")} cap={invoiceVatMax(g.vat, o.paid_on, o.amount, o.invoice_vat_now ?? vat)} review />}
+        </span>
+      )}
+      {/* his invoice on it can be corrected or removed (Munira: cancelling the deduction waits for that) */}
+      {setInvoice && o.invoice_number && !o.invoice_review && (
+        <span className="flex flex-wrap items-center gap-x-2 text-[13px]">
+          <button type="button" className="inline-flex items-center font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11" onClick={() => setEdit(true)} data-testid="offset-edit-invoice">
+            {t("editInvoice")}
+          </button>
+          <AddInvoice pay={o} others={others} save={setInvoice} label={t("offsetLine")} cap={invoiceVatMax(g.vat, o.paid_on, o.amount, o.invoice_vat_now ?? vat)} open={edit} onClose={() => setEdit(false)} />
         </span>
       )}
       {vat > 0 && !o.invoice_number && (

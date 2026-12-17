@@ -260,12 +260,13 @@ begin
   end if;
   -- money he was paid ahead of his work on it (else what is owed is a repair cost taken off him)
   v_ahead := greatest(0, coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id and p.method <> 'offset'), 0)
-                        - private.agreement_received(g.id)
+                        - private.agreement_refunded(g.id)
                         - coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0));
   insert into public.subcontractor_receipts (organization_id, subcontractor_id, agreement_id, contract_id, received_on, amount, method, reference,
-                                             proof_path, proof_type, about, client_key, earned_then, paid_before, received_before, taken_then, created_by)
+                                             proof_path, proof_type, about, refund_part, client_key, earned_then, paid_before, received_before, taken_then, created_by)
   values (g.organization_id, g.subcontractor_id, g.id, g.contract_id, p_day, p_amount, p_method, v_ref,
-          p_proof_path, p_proof_type, case when v_ahead > 0.005 then 'refund' else 'repair' end, p_key,
+          p_proof_path, p_proof_type,
+          case when v_ahead < 0.005 then 'repair' when v_ahead >= p_amount - 0.005 then 'refund' else 'mixed' end, least(p_amount, round(v_ahead, 2)), p_key,
           -- his account on its day, as a voucher's (by its date, as far as was entered)
           (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = g.id and w.work_date <= p_day),
           (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p where p.agreement_id = g.id and p.paid_on <= p_day and p.method <> 'offset'),
@@ -678,19 +679,7 @@ end;
 $$;
 
 
--- what he gave back on an agreement for money paid beyond his work (`about = 'refund'`); money he gave back for a
--- repair belongs to the deduction (it lowers what the deduction still has to settle), never to his work (Munira)
-create or replace function private.agreement_refunded(p_agreement uuid)
-returns numeric
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select coalesce(sum(r.amount), 0) from public.subcontractor_receipts r
-  where r.agreement_id = p_agreement and r.status = 'live' and r.about = 'refund'
-$$;
-revoke all on function private.agreement_refunded(uuid) from public;
+-- private.agreement_refunded (the refund part of his receipts) is defined with the receipts (20270328000001)
 
 -- what has no work to settle yet — approved deductions less their offsets, less money he gave back for repairs
 create or replace function private.sub_offsets_sync(p_sub uuid)
@@ -732,8 +721,8 @@ begin
     end loop;
   end loop;
   -- 2. what each deduction still has to settle; money he gave back for repairs settles the oldest first
-  v_rec := coalesce((select sum(r.amount) from public.subcontractor_receipts r
-                     where r.subcontractor_id = p_sub and r.status = 'live' and r.about = 'repair'), 0);
+  v_rec := coalesce((select sum(r.amount - r.refund_part) from public.subcontractor_receipts r
+                     where r.subcontractor_id = p_sub and r.status = 'live'), 0);
   for b in select k.id, k.amount, k.agreement_id from public.subcontractor_backcharges k
            where k.subcontractor_id = p_sub and k.status = 'approved' order by k.decided_at, k.id loop
     v_open := b.amount - coalesce((select sum(p.amount) from public.subcontractor_payments p where p.backcharge_id = b.id), 0);
@@ -808,8 +797,13 @@ begin
   return null;
 end;
 $$;
-create trigger subcontractor_work_zzz_offsets after insert or delete or update of amount, agreement_id on public.subcontractor_work
+create trigger subcontractor_work_zzz_offsets after insert or delete on public.subcontractor_work
   for each row execute function private.sub_offsets_on_change();
+-- any update whose amount ends up different — also when an earlier trigger changed it (the area cut by a measurement
+-- sheet, his VAT split again): `update of amount` sees only the columns the statement named (Munira)
+create trigger subcontractor_work_zzz_offsets_upd after update on public.subcontractor_work
+  for each row when (old.amount is distinct from new.amount or old.agreement_id is distinct from new.agreement_id)
+  execute function private.sub_offsets_on_change();
 create trigger subcontractor_payments_zzzz_offsets after insert on public.subcontractor_payments
   for each row when (new.method <> 'offset') execute function private.sub_offsets_on_change();
 create trigger subcontractor_payments_zzzz_offsets_void after delete on public.subcontractor_payments
@@ -866,7 +860,8 @@ begin
 end;
 $$;
 revoke all on function private.sub_lock_agreements() from public;
-create trigger a_subcontractor_work_lock before insert or update of amount, agreement_id or delete on public.subcontractor_work
+-- every update: its amount may change by a later trigger (quantity, base), which this one can't see yet
+create trigger a_subcontractor_work_lock before insert or update or delete on public.subcontractor_work
   for each row execute function private.sub_lock_agreements();
 create trigger a_subcontractor_payments_lock before insert or delete on public.subcontractor_payments
   for each row execute function private.sub_lock_agreements();

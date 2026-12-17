@@ -27,8 +27,9 @@ describe("our invoice to a subcontractor", () => {
     expect(html).not.toContain("invoice-bank");
     expect(t).toContain("345.00");
     expect(t).toContain("45.00");
-    // its footer: settled by offset, the official e-invoice from our accounting system — never «تصدر عبر منصة فاتورة» (Abdulaziz)
-    expect(t).toContain("نسختها الإلكترونية الرسمية لدى هيئة الزكاة والضريبة والجمارك تصدر من نظامنا المحاسبي");
+    // its footer says why it was issued; it never promises an official e-invoice copy that isn't sent (Sara, round 2)
+    expect(t).toContain("صادرة لتحميلكم تكلفة إصلاح عيب في أعمالكم");
+    expect(t).not.toContain("نسختها الإلكترونية الرسمية");
     expect(t).not.toContain("تصدر عبر منصة فاتورة");
   });
 

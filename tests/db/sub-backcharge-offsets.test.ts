@@ -260,3 +260,78 @@ describe("Munira's review of the offsets", () => {
     expect(await due(sub)).toBe("-690.00");
   });
 });
+
+describe("Munira's review of the offsets, round 2", () => {
+  const recv = (agreement: string, amount: number, method = "transfer") =>
+    as({ userId: finance }, (q) => q(`select public.record_sub_receipt($1, ${TODAY}, $2, $3)`, [agreement, amount, method]));
+  const takenOf = async (id: string) => (await asAdmin((q) => q<{ t: string }>("select taken_then::text as t from public.subcontractor_payments where id = $1", [id]))).rows[0].t;
+
+  it("1. one receipt giving back an advance and a held deduction: only the advance is against his work — no offset", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150); // 3,000.00
+    await pay(a.agreement, 3500); // 500.00 ahead
+    await deduct(sub, a.contract); // 690.00 held with us
+    expect(await due(sub)).toBe("-1190.00");
+    await recv(a.agreement, 1190);
+    const r = (await asAdmin((q) => q<{ about: string; refund_part: string }>("select about, refund_part::text from public.subcontractor_receipts where agreement_id = $1", [a.agreement]))).rows[0];
+    expect(r).toEqual({ about: "mixed", refund_part: "500.00" });
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("0.00");
+  });
+
+  it("2. his work lowered by a trigger (the area cut): the offset beyond it goes at once", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111); // 2,553.00
+    await deduct(sub, a.contract); // 690.00 → an offset on B
+    await pay(b.agreement, 1863);
+    expect((await offsets(sub)).map((o) => o.amount)).toEqual(["690.00"]);
+    // quantity changed, the amount priced again by the work trigger
+    await asAdmin((q) => q("update public.subcontractor_work set quantity_m2 = 100 where agreement_id = $1", [b.agreement]));
+    // 2,300.00 of work − 1,863.00 paid: 437.00 left for the offset, the rest ours with him again
+    expect((await offsets(sub)).map((o) => o.amount)).toEqual(["437.00"]);
+  });
+
+  it("3. an unrelated deduction cancelled never rewrites a voucher's frozen «taken»", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111);
+    await deduct(sub, a.contract); // D1 → its offset on B
+    const v = await pay(b.agreement, 1863);
+    expect(await takenOf(v)).toBe("690.00");
+    // a voucher typed by mistake and cancelled: the offsets are settled again
+    const wrong = await pay(b.agreement, 500);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_payment($1,'سند بالغلط')", [wrong]));
+    const c2 = await project(sub, 20, 0);
+    const d2 = await deduct(sub, c2.contract, 100);
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1,'سجّلناه بالغلط')", [d2]));
+    expect(await takenOf(v)).toBe("690.00");
+  });
+
+  it("3b. cancelling the deduction the voucher counted takes its share off", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111);
+    const d1 = await deduct(sub, a.contract);
+    const v = await pay(b.agreement, 1863);
+    expect(await takenOf(v)).toBe("690.00");
+    await as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1,'سجّلناه بالغلط')", [d1]));
+    expect(await takenOf(v)).toBe("0.00");
+  });
+
+  it("5. money given back for a repair never asks him for a credit note", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150); // 3,000.00, his VAT 391.30
+    const v = await pay(a.agreement, 3000);
+    await as({ userId: finance }, (q) => q(`select public.set_sub_invoice_number($1,'INV-1',391.30,${TODAY})`, [v]));
+    await deduct(sub, a.contract); // 690.00 held
+    await recv(a.agreement, 690, "cash");
+    const r = (await asAdmin((q) => q<{ about: string; refund_part: string }>("select about, refund_part::text from public.subcontractor_receipts where agreement_id = $1", [a.agreement]))).rows[0];
+    expect(r).toEqual({ about: "repair", refund_part: "0.00" });
+    const ce = (await asAdmin((q) => q<{ v: string }>("select private.sub_credit_expected($1)::text as v", [a.agreement]))).rows[0].v;
+    expect(Number(ce)).toBe(0);
+  });
+});

@@ -23,8 +23,12 @@ create table public.subcontractor_receipts (
   reference text check (reference is null or char_length(reference) between 1 and 80),
   proof_path text,
   proof_type text check (proof_type is null or proof_type in ('image/jpeg', 'image/png', 'application/pdf')),
-  -- what it settles: money paid ahead of his work (refund), or a repair cost taken off him (repair)
-  about text not null check (about in ('refund', 'repair')),
+  -- what it settles: money paid ahead of his work (refund), a repair cost taken off him (repair), or both (mixed)
+  about text not null check (about in ('refund', 'repair', 'mixed')),
+  -- the part of it that gave back money paid ahead of his work on its day (the rest a repair cost) — Munira:
+  -- one receipt may hold both, and only this part is money against his work (offsets, his credit note)
+  refund_part numeric(14, 2) not null default 0 check (refund_part >= 0),
+  check (refund_part <= amount),
   client_key uuid,
   -- his account on its day, fixed when entered (like a voucher's)
   earned_then numeric(14, 2) not null default 0,
@@ -119,6 +123,20 @@ as $$
   select coalesce(sum(r.amount), 0) from public.subcontractor_receipts r where r.agreement_id = p_agreement and r.status = 'live'
 $$;
 revoke all on function private.agreement_received(uuid) from public;
+
+-- what he gave back on an agreement for money paid beyond his work (the refund part of his receipts); money he gave
+-- back for a repair belongs to the deduction, never to his work (Munira)
+create or replace function private.agreement_refunded(p_agreement uuid)
+returns numeric
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(r.refund_part), 0) from public.subcontractor_receipts r
+  where r.agreement_id = p_agreement and r.status = 'live'
+$$;
+revoke all on function private.agreement_refunded(uuid) from public;
 
 -- what counts as paid to him on one agreement: vouchers + approved repair deductions − live receipts
 create or replace function private.agreement_paid_net(p_agreement uuid)
@@ -260,12 +278,13 @@ begin
   end if;
   -- money he was paid ahead of his work on it (else what is owed is a repair cost taken off him)
   v_ahead := greatest(0, coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0)
-                        - private.agreement_received(g.id)
+                        - private.agreement_refunded(g.id)
                         - coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0));
   insert into public.subcontractor_receipts (organization_id, subcontractor_id, agreement_id, contract_id, received_on, amount, method, reference,
-                                             proof_path, proof_type, about, client_key, earned_then, paid_before, received_before, taken_then, created_by)
+                                             proof_path, proof_type, about, refund_part, client_key, earned_then, paid_before, received_before, taken_then, created_by)
   values (g.organization_id, g.subcontractor_id, g.id, g.contract_id, p_day, p_amount, p_method, v_ref,
-          p_proof_path, p_proof_type, case when v_ahead > 0.005 then 'refund' else 'repair' end, p_key,
+          p_proof_path, p_proof_type,
+          case when v_ahead < 0.005 then 'repair' when v_ahead >= p_amount - 0.005 then 'refund' else 'mixed' end, least(p_amount, round(v_ahead, 2)), p_key,
           -- his account on its day, as a voucher's (by its date, as far as was entered)
           (select coalesce(sum(w.amount), 0) from public.subcontractor_work w where w.agreement_id = g.id and w.work_date <= p_day),
           (select coalesce(sum(p.amount), 0) from public.subcontractor_payments p where p.agreement_id = g.id and p.paid_on <= p_day),

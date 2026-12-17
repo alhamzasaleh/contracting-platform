@@ -78,7 +78,8 @@ function withTax(d: MaintenancePageData, tax: "taxed" | "no_address", held = fal
     ...d,
     requests: d.requests.map((x) => ({
       ...x,
-      ...(x.id === "m10" ? { backchargeTax: { s9: { tax, rate: 15 } } } : {}),
+      // his state today on every card, as the loader gives it (Sara: the waiting one said nothing)
+      backchargeTax: Object.fromEntries([...new Set(["s9", ...(x.backcharges ?? []).map((b) => b.sub_id)])].map((id) => [id, { tax, rate: 15 }])),
       backcharges: tax === "taxed" ? x.backcharges?.map((b) => (TAXED[b.id] ? { ...b, ...TAXED[b.id], invoice: TAXED[b.id].invoice || null, offset_invoiced: held && b.id === "b2" } : b)) : x.backcharges,
     })),
   };

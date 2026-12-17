@@ -207,6 +207,8 @@ const addendumSchema = z
     description: z.string().trim().min(2, "required").max(4000),
     amount: z.number().min(0).max(100_000_000),
     extra_days: z.number().int().min(0).max(365),
+    /** piece 4ز: priced from a maintenance request the warranty doesn't cover (set when made) */
+    maintenance_request_id: id.optional(),
     submit: z.boolean(),
   })
   .strict();

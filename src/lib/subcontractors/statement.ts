@@ -148,13 +148,20 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
   let paidVat = 0;
   let estimatedVat = 0;
   let creditVat = 0;
+  // his work a deduction settled and its VAT: shown with the deductions, never added to what he was paid (Sara)
+  let offsetSettled = 0;
+  let offsetVat = 0;
   const rows: StatementRow[] = items.map((i) => {
     const vat = i.kind === "work" ? r2(i.w.vat ?? 0) : i.kind === "payment" ? r2(i.p.vat ?? 0) : i.kind === "offset" ? r2(i.o.vat) : i.kind === "credit" ? -r2(i.c.vat) : 0;
     if (i.kind === "credit") creditVat = r2(creditVat + i.c.vat);
     const estimated = ((i.kind === "payment" && !!i.p.estimated) || (i.kind === "offset" && !!i.o.estimated)) && vat > 0;
     if (i.kind === "work") earnedVat = r2(earnedVat + vat);
-    if (i.kind === "payment" || i.kind === "offset") paidVat = r2(paidVat + vat);
-    if (estimated) estimatedVat = r2(estimatedVat + vat);
+    if (i.kind === "payment") paidVat = r2(paidVat + vat);
+    if (i.kind === "offset") {
+      offsetVat = r2(offsetVat + vat);
+      offsetSettled = r2(offsetSettled + i.o.amount);
+    }
+    if (estimated && i.kind === "payment") estimatedVat = r2(estimatedVat + vat);
     const e = i.kind === "work" ? r2(i.w.amount) : 0;
     // money he gave back: a minus in the paid column (piece 5ج-1)
     const p = i.kind === "payment" ? r2(i.p.amount) : 0;
@@ -179,7 +186,7 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
       bc: i.kind === "backcharge" || i.kind === "backcharge_void" ? { vat: r2(i.b.vat ?? 0), invoice: i.b.invoice ?? null, credit_note: i.b.credit_note ?? null } : null,
     };
   });
-  return { rows, totals: { earned, paid, back, taken, balance, earnedVat, paidVat, estimatedVat, /** his credit notes' VAT (piece 5ج-2) */ creditVat } };
+  return { rows, totals: { earned, paid, back, taken, balance, earnedVat, paidVat, estimatedVat, /** his credit notes' VAT (piece 5ج-2) */ creditVat, /** his work settled by offset and its VAT (4هـ-3) */ offsetSettled, offsetVat } };
 }
 
 /** One subcontractor's totals over all his projects (agreed, earned, paid, due now). */

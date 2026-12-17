@@ -104,7 +104,7 @@ begin
     return 0;
   end if;
   select coalesce(sum(n.vat), 0) into v_noted from public.subcontractor_credit_notes n where n.agreement_id = g.id and n.removed_at is null;
-  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_received(g.id);
+  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_refunded(g.id);
   v_work := coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
   -- a closed agreement: nothing more will become work, so money paid ahead carries no VAT
   if g.status = 'closed' then
@@ -145,7 +145,7 @@ begin
   select coalesce(sum(p.taxable), 0) into v_taxable from public.subcontractor_payments p
   where p.agreement_id = g.id and p.invoice_number is not null and p.vat > 0;
   select coalesce(sum(n.net + n.vat), 0) into v_noted from public.subcontractor_credit_notes n where n.agreement_id = g.id and n.removed_at is null;
-  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_received(g.id);
+  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_refunded(g.id);
   v_work := coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
   if g.status = 'closed' then
     v_paid := least(v_paid, v_work);
@@ -169,14 +169,14 @@ security definer
 set search_path = ''
 as $$
   select case
-    when r.id is not null then jsonb_build_object('reason', 'refund', 'refund', jsonb_build_object('number', r.number, 'amount', r.amount))
+    when r.id is not null then jsonb_build_object('reason', 'refund', 'refund', jsonb_build_object('number', r.number, 'amount', r.refund_part))
     when g.status = 'closed' then jsonb_build_object('reason', 'closed', 'refund', null)
     else jsonb_build_object('reason', 'work', 'refund', null)
   end
   from public.subcontractor_agreements g
   left join lateral (
-    select x.id, x.number, x.amount from public.subcontractor_receipts x
-    where x.agreement_id = g.id and x.status = 'live' order by x.received_on desc, x.created_at desc limit 1
+    select x.id, x.number, x.refund_part from public.subcontractor_receipts x
+    where x.agreement_id = g.id and x.status = 'live' and x.refund_part > 0 order by x.received_on desc, x.created_at desc limit 1
   ) r on true
   where g.id = p_agreement
 $$;
@@ -206,7 +206,7 @@ begin
   end if;
   select coalesce(sum(p.vat), 0) into v_invoiced from public.subcontractor_payments p
   where p.agreement_id = g.id and p.invoice_number is not null and p.vat > 0;
-  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_received(g.id);
+  v_paid := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0) - private.agreement_refunded(g.id);
   v_work := coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
   if g.status = 'closed' then
     v_paid := least(v_paid, v_work);
@@ -418,7 +418,7 @@ as $$
 begin
   if old.status = 'closed' and new.status = 'active'
      and exists (select 1 from public.subcontractor_credit_notes n where n.agreement_id = new.id and n.removed_at is null)
-     and coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = new.id), 0) - private.agreement_received(new.id)
+     and coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = new.id), 0) - private.agreement_refunded(new.id)
          > coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = new.id), 0) + 0.005 then
     raise exception 'refund the advance first' using errcode = '55000';
   end if;

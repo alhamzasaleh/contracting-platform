@@ -185,7 +185,7 @@ export function SubReceiptDocument({ org, data }: { org: DocOrg; data: SubReceip
             {data.sub.name} · <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.sub.number}</bdi>
           </Row>
           {data.sub.vat_number && <Row label={tv("subVatNumber")}><bdi dir="ltr" className="font-latin">{data.sub.vat_number}</bdi></Row>}
-          <Row label={t("for")}><span data-testid="receipt-about">{t(r.about === "repair" ? "aboutRepair" : "aboutRefund")}</span></Row>
+          <Row label={t("for")}><span data-testid="receipt-about">{t(r.about === "repair" ? "aboutRepair" : r.about === "mixed" ? "aboutMixed" : "aboutRefund")}</span></Row>
           <Row label={t("project")}>
             {ts("voucherFor", { scope: iso(data.agreement.scope), client: iso(data.agreement.client) })} <bdi dir="ltr" className="font-latin whitespace-nowrap">{data.agreement.contract}</bdi>
           </Row>
@@ -274,7 +274,10 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
           note={withVat && (totals.paidVat ?? 0) > 0 ? [t("ofVat", { vat: fmt.money(totals.paidVat ?? 0) }), (totals.estimatedVat ?? 0) > 0 ? t("ofEstimated", { vat: fmt.money(totals.estimatedVat ?? 0) }) : null, (totals.creditVat ?? 0) > 0 ? t("ofCredited", { vat: fmt.money(totals.creditVat ?? 0) }) : null].filter(Boolean).join(" · ") : undefined}
         />
         {(totals.back ?? 0) > 0 && <Total label={t("backTotal")} value={fmt.money(totals.back ?? 0)} />}
-        {totals.taken > 0 && <Total label={t("bcTaken")} value={fmt.money(totals.taken)} />}
+        {totals.taken > 0 && (
+          <Total label={t("bcTaken")} value={fmt.money(totals.taken)}
+            note={withVat && (totals.offsetSettled ?? 0) > 0 ? t("offsetUnder", { amount: fmt.money(totals.offsetSettled ?? 0), vat: fmt.money(totals.offsetVat ?? 0) }) : undefined} />
+        )}
         <Total label={totals.balance < 0 ? t(totals.paid - (totals.back ?? 0) <= totals.earned ? "owedToUs" : "paidAhead") : t("due")} value={fmt.money(Math.abs(totals.balance))} strong />
       </div>
       {data.agreements.length > 0 && (
@@ -388,7 +391,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 </td>
                 <td className={`${cell} text-end font-latin`}>
                   {r.paid ? fmt.money(r.paid) : ""}
-                  {(r.kind === "payment" || r.kind === "offset") && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
+                  {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
                   {/* named as the note's VAT, never read as less paid (Sara, 5ج-2) */}
                   {r.kind === "credit" && <VatUnder vat={`−\u00a0${fmt.money(-r.vat)}`} label="creditVatUnder" />}
                 </td>
@@ -405,6 +408,8 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                     {(r.kind === "backcharge" || r.kind === "backcharge_void") && (
                       <span className={r.kind === "backcharge_void" ? "text-doc-muted line-through" : undefined} data-testid={`statement-${r.kind}`}>{fmt.money(r.taken)}</span>
                     )}
+                    {/* the offset's VAT with the deduction it came from, never under what he was paid (Sara) */}
+                    {r.kind === "offset" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
                   </td>
                 )}
                 <td className={`${cell} text-end font-latin font-bold`}>{fmt.money(r.balance)}</td>

@@ -10,7 +10,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
   "project_delay", "project_over_budget", "project_losing", "missed_visit", "agreement_review",
   "quote_accepted", "quote_changes_requested", "quote_rejected", "commission_due", "measurement_approved", "measurement_objected", "measurement_waiting", "measurement_credit", "commission_overpaid",
-  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due", "subcontractor_payday", "maintenance_sub_reply", "sub_backcharge", "sub_link_expiring", "sub_payment_not_received", "sub_agreement_signed", "owner_advance",
+  "price_rise", "price_drop", "price_stale", "quote_price_rise", "quote_opened", "contract_opened", "service_request", "transfer_proof", "wa_message", "quote_needs_vat", "subcontractor_due", "subcontractor_payday", "maintenance_sub_reply", "sub_backcharge", "sub_link_expiring", "sub_payment_not_received", "sub_agreement_signed", "owner_advance", "sub_order_answer",
 ];
 
 export type NotificationItem = { id: string; kind: NotificationKind; params: Record<string, unknown>; link: string | null; read: boolean; created_at: string };
@@ -84,6 +84,10 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
       return p.remark
         ? `مقاول الباطن ${s("name")} (${String(p.number ?? "")}) عنده ملاحظة على الاتفاقية ${s("agreement")}${p.contract ? ` في ${s("contract")}` : ""}: ${s("remark")}`
         : `مقاول الباطن ${s("name")} (${String(p.number ?? "")}) وقّع الاتفاقية ${s("agreement")}${p.contract ? ` في ${s("contract")}` : ""}`;
+    case "sub_order_answer":
+      return p.action === "accepted"
+        ? `قبل مقاول الباطن ${s("name")} أمر العمل الإضافي${p.contract ? ` في ${s("contract")}` : ""}، وانضافت له اتفاقيته`
+        : `اعتذر مقاول الباطن ${s("name")} عن أمر العمل الإضافي${p.contract ? ` في ${s("contract")}` : ""}: ${s("reason")}`;
     case "owner_advance": {
       // the owner's advance to himself (piece 5د-2): its day, then how far past its back-by day
       const since = `عليك سلفة ${money(p.amount)} من ${ownerReminderDay(p.moved_on)}`;

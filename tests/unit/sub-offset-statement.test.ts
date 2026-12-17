@@ -23,12 +23,14 @@ describe("the offset on the statement", () => {
     [],
     off,
   );
-  it("a row of its own moving no balance, his VAT in the paid VAT column (earned 724.30 = paid 724.30)", () => {
+  it("a row of its own moving no balance, its VAT with the deductions, never added to what he was paid (Sara)", () => {
     const row = st.rows.find((r) => r.kind === "offset")!;
     expect(row).toMatchObject({ settled: 690, paid: 0, earned: 0, taken: 0, vat: 90, estimated: true });
     expect(st.totals.balance).toBe(0);
     expect(st.totals.earnedVat).toBe(724.3);
-    expect(st.totals.paidVat).toBe(724.3);
+    expect(st.totals.paidVat).toBe(634.3);
+    expect(st.totals).toMatchObject({ offsetSettled: 690, offsetVat: 90 });
+    expect(st.totals.paidVat + st.totals.offsetVat).toBe(724.3);
   });
 });
 

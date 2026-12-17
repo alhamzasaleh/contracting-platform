@@ -816,6 +816,8 @@ export type ClientNoteRow = OrgRow & Upd & { contract_id: string; stage_id: stri
 export type AddendumStatus = "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "cancelled";
 export type AddendumRow = OrgRow & Upd & {
   number: string;
+  /** piece 4ز: priced from this maintenance request (the warranty doesn't cover it) */
+  maintenance_request_id?: string | null;
   /** the bank account it was sent with (database only) */
   bank?: Json | null;
   contract_id: string;
@@ -935,7 +937,7 @@ export type NotificationKind = "approval" | "client_note" | "stage_confirmed" | 
   | "project_delay" | "project_over_budget" | "project_losing" | "missed_visit" | "agreement_review"
   | "quote_accepted" | "quote_changes_requested" | "quote_rejected" | "commission_due"
   | "measurement_approved" | "measurement_objected" | "measurement_waiting" | "measurement_credit" | "commission_overpaid"
-  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring" | "sub_payment_not_received" | "sub_agreement_signed" | "owner_advance";
+  | "price_rise" | "price_drop" | "price_stale" | "quote_price_rise" | "quote_opened" | "contract_opened" | "service_request" | "transfer_proof" | "wa_message" | "quote_needs_vat" | "subcontractor_due" | "subcontractor_payday" | "maintenance_sub_reply" | "sub_backcharge" | "sub_link_expiring" | "sub_payment_not_received" | "sub_agreement_signed" | "owner_advance" | "sub_order_answer";
 export type WaThreadRow = {
   id: string; organization_id: string; phone: string; profile_name: string | null; client_id: string | null;
   last_message_at: string; last_in_at: string | null; last_in_wa_id: string | null; last_preview: string | null; last_direction: "in" | "out" | null; last_kind: string | null;
@@ -1151,7 +1153,7 @@ export type Database = {
       /** his answer on a voucher from his page (piece 5أ); the IP is never selectable by users */
       subcontractor_agreement_versions: Table<SubAgreementVersionRow>;
       subcontractor_payment_acks: Table<{ payment_id: string; organization_id: string; agreement_id: string; contract_id: string | null; subcontractor_id: string; status: "received" | "reported"; received_at: string | null; reported_at: string | null; note: string | null; user_agent: string | null; created_at: string }>;
-      subcontractor_receipts: Table<{ id: string; organization_id: string; number: string; subcontractor_id: string; agreement_id: string; contract_id: string; received_on: string; amount: number; method: "cash" | "transfer"; reference: string | null; proof_path: string | null; proof_type: string | null; about: "refund" | "repair"; client_key: string | null; earned_then: number; paid_before: number; received_before: number; taken_then: number; status: "live" | "cancelled"; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
+      subcontractor_receipts: Table<{ id: string; organization_id: string; number: string; subcontractor_id: string; agreement_id: string; contract_id: string; received_on: string; amount: number; method: "cash" | "transfer"; reference: string | null; proof_path: string | null; proof_type: string | null; about: "refund" | "repair" | "mixed"; client_key: string | null; earned_then: number; paid_before: number; received_before: number; taken_then: number; status: "live" | "cancelled"; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
       subcontractor_credit_notes: Table<{ id: string; organization_id: string; subcontractor_id: string; agreement_id: string; contract_id: string; payment_id: string | null; invoice_number: string; note_number: string; note_date: string; net: number; vat: number; file_path: string | null; file_type: string | null; client_key: string | null; recorded_at: string; removed_at: string | null; removed_by: string | null; removed_reason: string | null; created_at: string; created_by: string | null }>;
       /** the owner's own money in and out (piece 5د-1): the owner alone reads it */
       owner_movements: Table<{ id: string; organization_id: string; number: string; kind: "drawing" | "advance" | "repay" | "deposit"; account: "bank" | "cash"; amount: number; moved_on: string; reference: string | null; note: string | null; due_on: string | null; client_key: string | null; status: "live" | "cancelled"; cancel_reason: string | null; cancelled_at: string | null; cancelled_by: string | null; created_at: string; created_by: string | null }>;
@@ -1326,6 +1328,14 @@ export type Database = {
         Args: { p_org: string };
         Returns: { id: string; maintenance_id: string; subcontractor_id: string; subcontractor_number: string; subcontractor_name: string; body: string; photos: string[]; status: string; visit_on: string | null; decline_reason: string | null; answered_at: string | null; done_photos: string[]; done_at: string | null; withdraw_reason: string | null; withdrawn_at: string | null; created_at: string }[];
       };
+      offer_sub_order: { Args: { p_addendum: string; p_sub: string; p_scope: string; p_amount: number; p_includes_vat: boolean }; Returns: string };
+      withdraw_sub_order: { Args: { p_order: string; p_reason: string }; Returns: undefined };
+      sub_order_list: {
+        Args: { p_org: string };
+        Returns: { id: string; addendum_id: string; maintenance_id: string | null; contract_id: string; subcontractor_id: string; subcontractor_name: string; subcontractor_number: string; scope: string; amount: number; price_includes_vat: boolean; net: number; vat: number; total: number; status: string; answered_at: string | null; decline_reason: string | null; withdraw_reason: string | null; agreement_id: string | null; created_at: string }[];
+      };
+      subcontractor_portal_orders: { Args: { p_number: string; p_token: string }; Returns: Json };
+      subcontractor_portal_answer_order: { Args: { p_number: string; p_token: string; p_order: string; p_accept: boolean; p_reason: string | null }; Returns: boolean };
       maintenance_forward_choices: { Args: { p_org: string }; Returns: { contract_id: string; subcontractor_id: string; number: string; name: string; reachable: boolean; link_live: boolean; scope: string | null; link_extendable: boolean; can_extend: boolean }[] };
       subcontractor_portal_maintenance: { Args: { p_number: string; p_token: string }; Returns: Json };
       subcontractor_portal_forward_target: { Args: { p_number: string; p_token: string; p_forward: string }; Returns: Json };

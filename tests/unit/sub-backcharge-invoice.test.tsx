@@ -17,7 +17,7 @@ describe("our invoice on his page and statement", () => {
     const html = render(<SubPortalView data={SAMPLE_SUB_PAGE_INVOICE} logoUrl={null} token="previewtoken0001" />);
     const t = plain(html);
     expect(t).toContain("فاتورتنا INV-2026-008");
-    expect(t).toContain("منها ضريبتنا 45.00");
+    expect(t).toContain("ضريبة فاتورتنا 45.00");
     expect(t).toContain("إشعار دائن CN-2026-002");
     const links = hrefs(html);
     expect(links).toContain("/s/SC-2026-009/previewtoken0001/invoice/INV-2026-008");
@@ -44,8 +44,8 @@ describe("our invoice on his page and statement", () => {
     const card = render(<SubcontractorsView single data={{ ...data, canPay: true, canSeeVouchers: true, subs: [sub], agreements: data.agreements.filter((g) => g.subcontractor_id === sub.id) }} actions={{ setInvoice: async () => ({ ok: true as const }) } as never} />);
     const line = plain(/data-testid="offset-line"[\s\S]*?<\/li>/.exec(card)?.[0] ?? "");
     // under the deduction, no money of its own: which of his work it settled and HIS VAT on it (Sara)
-    expect(line).toContain("سدّد بالمقاصة شغله هنا 345.00");
-    expect(line).toContain("منها ضريبته 45.00");
+    expect(line).toContain("سُوّي بالمقاصة من شغله هنا 345.00");
+    expect(line).toContain("ضريبة شغله 45.00");
     expect(line).toContain("بدون فاتورة ضريبية");
     expect(line).not.toMatch(/SP-\d/);
     expect(card).toMatch(/data-testid="offset-no-invoice"[\s\S]*?data-testid="add-invoice"/);
@@ -65,7 +65,7 @@ describe("our invoice on his page and statement", () => {
     const t = plain(html);
     expect(html).toContain("statement-backcharge-invoice");
     expect(t).toContain("فاتورتنا INV-2026-008");
-    expect(t).toContain("منها ضريبتنا 45.00");
+    expect(t).toContain("ضريبة فاتورتنا 45.00");
     // his VAT column carries his own work's VAT only, never our deduction's
     const work = SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX.statement.rows.filter((r) => r.kind === "work").reduce((s, r) => s + (r.vat ?? 0), 0);
     expect(SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX.statement.totals.earnedVat).toBeCloseTo(work, 2);

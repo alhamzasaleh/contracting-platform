@@ -70,7 +70,10 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
             testId="sub-total-paid"
           />
           {(tot.back ?? 0) > 0 && <Stat label={ts("backOwn")} value={fmt.money(tot.back ?? 0)} testId="sub-total-back" />}
-          {tot.taken > 0 && <Stat label={ts("bcTakenOwn")} value={fmt.money(tot.taken)} testId="sub-total-taken" />}
+          {tot.taken > 0 && (
+            <Stat label={ts("bcTakenOwn")} value={fmt.money(tot.taken)} testId="sub-total-taken"
+              note={(tot.offsetSettled ?? 0) > 0 && (tot.offsetVat ?? 0) > 0 ? ts("offsetUnder", { amount: fmt.money(tot.offsetSettled ?? 0), vat: fmt.money(tot.offsetVat ?? 0) }) : undefined} />
+          )}
           {/* below zero because of a repair deduction (paid no more than earned) = he owes us, not a payment ahead (Munira) */}
           <Stat label={tot.balance < 0 ? ts(tot.paid - (tot.back ?? 0) <= tot.earned ? "owedByYou" : "paidAheadOwn") : ts("dueOwn")} value={fmt.money(Math.abs(tot.balance))} strong />
           {/* when he is paid, inside the figures card (Sara: a box of its own read like an empty field) */}
@@ -342,7 +345,10 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
               </div>
             );
           })}
-          <p className="text-xs text-muted-foreground" data-testid="sub-invoice-rounding">{t("writeRounding")}</p>
+          {/* only where a halala really differs (Sara: said under an exact 45.00 it meant nothing) */}
+          {waiting.some((p) => { const w = invoiceToWrite(p); return Math.abs(w.vat - Math.round(w.net * data.vat_rate) / 100) >= 0.005; }) && (
+            <p className="text-xs text-muted-foreground" data-testid="sub-invoice-rounding">{t("writeRounding")}</p>
+          )}
         </div>
       )}
       {/* his credit note: the one we wait for, with the figures to write, then those we recorded (piece 5ج-2) */}
