@@ -3,6 +3,12 @@
  * Pure rules shared by the screen and its tests; the database holds the same (private.owner_advances_due,
  * record_owner_movement): what he owes = live advances − live repayments, the oldest advance paid back first.
  */
+/** «08/12/2026» for a yyyy-mm-dd day — an advance's day in its reminders (Munira, 5د-2: the year always shown,
+ *  reminders run past the year's end); "" for anything else, so a bad value never breaks a text */
+export function ownerReminderDay(v: unknown): string {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : "";
+}
+
 export type OwnerKind = "drawing" | "advance" | "repay" | "deposit";
 export type OwnerMove = {
   id: string;

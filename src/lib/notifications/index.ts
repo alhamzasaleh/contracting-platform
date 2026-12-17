@@ -4,6 +4,7 @@
  */
 import type { NotificationKind } from "@/lib/supabase/database.types";
 import { numberWithProject } from "./project";
+import { ownerReminderDay } from "@/lib/finance/owner-account";
 
 export const NOTIFICATION_KINDS: NotificationKind[] = [
   "approval", "approval_reminder", "client_note", "stage_confirmed", "contract_accepted", "addendum_accepted", "payment_received", "payment_late", "doc_expiry", "maintenance_request",
@@ -85,8 +86,8 @@ export function whatsappText(kind: NotificationKind, p: Record<string, unknown>)
         : `مقاول الباطن ${s("name")} (${String(p.number ?? "")}) وقّع الاتفاقية ${s("agreement")}${p.contract ? ` في ${s("contract")}` : ""}`;
     case "owner_advance": {
       // the owner's advance to himself (piece 5د-2): its day, then how far past its back-by day
-      const since = `عليك سلفة ${money(p.amount)} من ${payDay(p.moved_on)}`;
-      if (p.due_on) return Number(p.days) <= 0 ? `${since}، موعد رجوعها اليوم` : `${since}، موعد رجوعها كان ${payDay(p.due_on)}`;
+      const since = `عليك سلفة ${money(p.amount)} من ${ownerReminderDay(p.moved_on)}`;
+      if (p.due_on) return Number(p.days) <= 0 ? `${since}، موعد رجوعها اليوم` : `${since}، موعد رجوعها كان ${ownerReminderDay(p.due_on)}`;
       return `${since}، لها ${Number(p.days)} يوماً`;
     }
     case "sub_link_expiring":

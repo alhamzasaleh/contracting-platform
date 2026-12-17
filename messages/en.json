@@ -4181,7 +4181,7 @@
     "k_sub_agreement_signed": "A subcontractor signs or comments on his agreement",
     "sub_agreement_in": " on {contract}",
     "owner_advance_due_today": "You owe an advance of {amount} from {day}, due back today",
-    "owner_advance_late": "You owe an advance of {amount} from {day}, due back {due}",
+    "owner_advance_late": "You owe an advance of {amount} from {day}, it was due back {due}",
     "owner_advance_open": "You owe an advance of {amount} from {day}, {days, plural, one {# day} other {# days}} ago",
     "k_owner_advance": "Reminders of your advances from the company (owner)"
   },
@@ -6097,6 +6097,10 @@
   "ownerVoucher": {
     "titleOut": "Payment voucher to the owner",
     "titleIn": "Receipt voucher from the owner",
+    "kind_drawing": "Drawing",
+    "kind_advance": "Advance to the owner",
+    "kind_repay": "Advance repaid by the owner",
+    "kind_deposit": "Deposit by the owner",
     "amount": "Amount",
     "kind": "Type",
     "from": "From",

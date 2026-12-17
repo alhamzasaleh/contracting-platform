@@ -16,6 +16,7 @@ import type { NotificationItem } from "@/lib/notifications";
 import { cn, iso, ltr } from "@/lib/utils";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
+import { ownerReminderDay } from "@/lib/finance/owner-account";
 
 type Data = { items: NotificationItem[]; unread: number; canDecide: boolean };
 
@@ -185,7 +186,7 @@ export function useNotificationText() {
       }
       case "owner_advance": {
         // a day that can't be read never breaks the bell
-        const dayOf = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s(k)) ? fmt.payDay(s(k)) : "");
+        const dayOf = (k: string) => fmt.digits(ownerReminderDay(s(k)));
         const v = { amount: fmt.money(Number(p.amount ?? 0)), day: dayOf("moved_on") };
         if (p.due_on) return Number(p.days) <= 0 ? t("owner_advance_due_today", v) : t("owner_advance_late", { ...v, due: dayOf("due_on") });
         return t("owner_advance_open", { ...v, days: Number(p.days ?? 0) });

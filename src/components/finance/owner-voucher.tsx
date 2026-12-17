@@ -43,7 +43,7 @@ export function OwnerVoucherDocument({ org, data: m }: { org: DocOrg; data: Owne
           <span className="w-full text-[13px] font-semibold" data-testid="owner-voucher-words">{amountInWords(m.amount, locale)}</span>
         </div>
         <dl>
-          <Row label={t("kind")}>{to(`kind_${m.kind}`)}</Row>
+          <Row label={t("kind")}>{t(`kind_${m.kind}`)}</Row>
           <Row label={t(out ? "from" : "into")}>{to(`account_${m.account}`)}</Row>
           {m.kind === "advance" && m.due_on && <Row label={to("due")}>{fmt.date(m.due_on)}</Row>}
           {m.reference && <Row label={t("reference")}><bdi dir="ltr" className="font-latin">{m.reference}</bdi></Row>}

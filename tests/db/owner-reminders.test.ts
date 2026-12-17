@@ -72,6 +72,59 @@ describe("the owner's advances remind him", () => {
     // the 2,000 advance is repaid; the 10,000 one has 8,000 left (step 3, 90 days)
     expect((await bell(owner)).map((r) => [r.params.amount, r.params.step])).toEqual([[8000, 3]]);
   });
+  it("criterion 15: the third step is 30 days after the back-by day exactly (29 → still step 2)", async () => {
+    await asAdmin((q) => q("update public.owner_movements set status = 'cancelled', cancel_reason = 'تنظيف' where organization_id = $1", [org]));
+    await clear();
+    await record("advance", 4000, `${TODAY} - 60`, `${TODAY} - 29`);
+    await run();
+    expect((await bell(owner)).map((r) => [r.params.step, r.params.days])).toEqual([[2, 29]]);
+    await asAdmin((q) => q("update public.owner_movements set status = 'cancelled', cancel_reason = 'تنظيف' where organization_id = $1", [org]));
+    await clear();
+    await record("advance", 4000, `${TODAY} - 60`, `${TODAY} - 30`);
+    await run();
+    expect((await bell(owner)).map((r) => [r.params.step, r.params.days])).toEqual([[3, 30]]);
+  });
+  it("criterion 16: the day boundaries without a back-by day — 30, 59, 60, 89, 90", async () => {
+    for (const [ago, step] of [[30, 1], [59, 1], [60, 2], [89, 2], [90, 3]] as const) {
+      await asAdmin((q) => q("update public.owner_movements set status = 'cancelled', cancel_reason = 'تنظيف' where organization_id = $1", [org]));
+      await clear();
+      await record("advance", 1000, `${TODAY} - ${ago}`);
+      await run();
+      expect((await bell(owner)).map((r) => [r.params.step, r.params.days]), `${ago} days`).toEqual([[step, ago]]);
+    }
+  });
+  it("each step is its own reminder: step 1 stays, step 2 comes as a second one", async () => {
+    await asAdmin((q) => q("update public.owner_movements set status = 'cancelled', cancel_reason = 'تنظيف' where organization_id = $1", [org]));
+    await clear();
+    const n = await record("advance", 6000, `${TODAY} - 40`);
+    await run();
+    // 30 more days pass: the same advance is now 70 days old
+    await asAdmin((q) => q("update public.owner_movements set moved_on = moved_on - 30 where number = $1 and organization_id = $2", [n, org]));
+    await run();
+    await run();
+    expect((await bell(owner)).map((r) => r.params.step)).toEqual([1, 2]);
+  });
+  it("every active owner, never a suspended one", async () => {
+    await asAdmin((q) => q("update public.owner_movements set status = 'cancelled', cancel_reason = 'تنظيف' where organization_id = $1", [org]));
+    await clear();
+    const second = await createUser("966500007903");
+    await asAdmin((q) => q("insert into public.memberships (organization_id, user_id, role) values ($1,$2,'owner')", [org, second]));
+    await record("advance", 1500, `${TODAY} - 35`);
+    await run();
+    expect(await bell(owner)).toHaveLength(1);
+    expect(await bell(second)).toHaveLength(1);
+    await asAdmin((q) => q("update public.memberships set status = 'suspended' where organization_id = $1 and user_id = $2", [org, second]));
+    await record("advance", 2500, `${TODAY} - 65`);
+    await run();
+    expect((await bell(owner)).map((r) => r.params.amount)).toEqual([1500, 2500]);
+    expect((await bell(second)).map((r) => r.params.amount)).toEqual([1500]);
+    await asAdmin((q) => q("delete from public.memberships where organization_id = $1 and user_id = $2", [org, second]));
+  });
+  it("today is the Riyadh day, never the server's", async () => {
+    const def = (await asAdmin((q) => q<{ d: string }>("select pg_get_functiondef('public.run_owner_reminders()'::regprocedure) as d"))).rows[0].d;
+    expect(def).toMatch(/Asia\/Riyadh/);
+    expect(def).not.toMatch(/current_date/i);
+  });
   it("only the service role runs it", async () => {
     await expect(as({ userId: owner }, (q) => q("select public.run_owner_reminders()"))).rejects.toThrow(/permission denied/);
   });

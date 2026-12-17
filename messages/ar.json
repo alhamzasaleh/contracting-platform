@@ -6097,6 +6097,10 @@
   "ownerVoucher": {
     "titleOut": "سند صرف للمالك",
     "titleIn": "سند قبض من المالك",
+    "kind_drawing": "سحب من الأرباح",
+    "kind_advance": "سلفة للمالك",
+    "kind_repay": "إرجاع سلفة من المالك",
+    "kind_deposit": "إيداع من المالك",
     "amount": "المبلغ",
     "kind": "النوع",
     "from": "من",
