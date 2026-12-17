@@ -45,6 +45,8 @@ export type SubPortalAgreement = {
   /** proof = the bank's transfer proof is on file (opened through /s/<SC>/<token>/proof/<SP>) */
   /** vat / taxable as the database fixed them; estimated = VAT on it and his tax invoice not in yet */
   /** a repair deduction settling his work here (4هـ-3 rule 6): no money, his invoice for that work like a voucher; `our_invoice` = ours behind it */
+  /** what was taken off him on it (the database's `sub_taken_at`): offsets on it + what its deductions still hold */
+  taken_now?: number;
   offsets?: { id: string; paid_on: string; amount: number; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; our_invoice: string | null }[];
   payments: { number: string; paid_on: string; amount: number; method: string; proof?: boolean; /** his answer from this page (piece 5أ) */ ack?: ReceiptAck | null; vat: number; taxable: number; invoice_number: string | null; invoice_date: string | null; estimated: boolean; /** when entered (same-day order with deductions) */ at?: string | null }[];
   /** vouchers the company cancelled: said «ملغى» with the day (the owner's reason stays internal), counted nowhere */
@@ -138,6 +140,8 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
       work: (g.work ?? []).map((w) => ({ ...w, raises: workRaisesOf(w.raises), amount: n(w.amount), net: n(w.net ?? w.amount), vat: portalVatShown({ vat_review: g.vat_review === true }, { kind: "work", vat: n(w.vat) }).vat, quantity_m2: w.quantity_m2 == null ? null : n(w.quantity_m2), percent: w.percent == null ? null : n(w.percent) })),
       payments: (g.payments ?? []).map((p) => ({ ...p, amount: n(p.amount), proof: p.proof === true, ack: acks.get(p.number) ?? null, taxable: n(p.taxable), invoice_number: p.invoice_number ?? null, invoice_date: p.invoice_date ?? null,
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(p.vat), invoice_number: p.invoice_number ?? null }) })),
+      // what was taken off him here: the database's rule (offsets on it + what its deductions still hold)
+      taken_now: (g as { taken?: unknown }).taken == null ? undefined : n((g as { taken?: unknown }).taken),
       offsets: (g.offsets ?? []).map((o) => ({ ...o, amount: n(o.amount), taxable: n(o.taxable), invoice_number: o.invoice_number ?? null, invoice_date: o.invoice_date ?? null, our_invoice: o.our_invoice ?? null,
         ...portalVatShown({ vat_review: g.vat_review === true }, { kind: "payment", vat: n(o.vat), invoice_number: o.invoice_number ?? null }) })),
       voids: voids.filter((v) => v.agreement_id === g.id).map(({ agreement_id: _a, ...v }) => ({ ...v, amount: n(v.amount) })),
@@ -167,6 +171,8 @@ export async function loadSubPortal(number: string, token: string): Promise<Load
     agreements.flatMap((g) => g.backcharges.map((b) => ({ ...b, agreement_id: g.id }))),
     agreements.flatMap((g) => g.receipts.map((r) => ({ agreement_id: g.id, number: r.number, on: r.received_on, amount: r.amount, status: r.status, at: r.at, method: r.method }))),
     agreements.flatMap((g) => g.credit_notes.map((c) => ({ agreement_id: g.id, number: c.number, on: c.date, vat: c.vat, invoice_number: c.invoice_number }))),
+    // offsets (4هـ-3 stage B, rule 9): his VAT on the work a deduction settled, his invoice on it
+    agreements.flatMap((g) => (g.offsets ?? []).map((o) => ({ agreement_id: g.id, on: o.paid_on, amount: o.amount, vat: o.vat, invoice_number: o.invoice_number, estimated: o.estimated }))),
   );
   return {
     logoUrl: await portalLogo(admin, raw.org.id, raw.org.logo_path),

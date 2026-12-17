@@ -29,12 +29,28 @@ export type StatementBackcharge = { agreement_id: string; on: string; amount: nu
  * zero); cancelled = listed «ملغى», moves nothing. `at` = when it was entered (ordered with the vouchers of its day)
  */
 /** his credit note (piece 5ج-2): a line that moves no money, only VAT down */
+/** an offset (4هـ-3 stage B): a deduction settling his work — moves no balance (the deduction did), carries his VAT on it */
+export type StatementOffset = { agreement_id: string; on: string; amount: number; vat: number; invoice_number?: string | null; estimated?: boolean; at?: string | null; backcharge_id?: string | null };
+
+/**
+ * What was taken off him on one agreement (the database's `private.sub_taken_at` today): the offsets on it — a
+ * deduction settles the work they cover, whichever project it was for — and what deductions on it still hold
+ * as ours with him. Over all his agreements it adds up to every approved deduction (Munira, stage B).
+ */
+export function agreementTaken(agreementId: string, backcharges: { agreement_id: string; amount: number; status: string; id?: string }[], offsets: StatementOffset[]) {
+  const onIt = offsets.filter((o) => o.agreement_id === agreementId).reduce((a, o) => a + o.amount, 0);
+  const held = backcharges
+    .filter((b) => b.agreement_id === agreementId && b.status === "approved")
+    .reduce((a, b) => a + Math.max(0, b.amount - offsets.filter((o) => o.backcharge_id != null && o.backcharge_id === b.id).reduce((x, o) => x + o.amount, 0)), 0);
+  return r2(onIt + held);
+}
+
 export type StatementCredit = { agreement_id: string; number: string; on: string; vat: number; invoice_number?: string | null; at?: string | null };
 export type StatementReceipt = { agreement_id: string; number: string; on: string; amount: number; status: "live" | "cancelled"; at?: string | null; method?: string };
 
 /** what was taken off his balance on these agreements (approved repair deductions only) */
-export const takenOf = (agreements: { backcharges?: { amount: number; status: string }[] }[]) =>
-  r2(agreements.reduce((a, g) => a + (g.backcharges ?? []).reduce((b, x) => b + (x.status === "approved" ? x.amount : 0), 0), 0));
+export const takenOf = (agreements: { backcharges?: { amount: number; status: string }[]; /** the database's rule (`agreementTaken`): offsets on it + what its deductions still hold */ taken_now?: number | null }[]) =>
+  r2(agreements.reduce((a, g) => a + (g.taken_now ?? (g.backcharges ?? []).reduce((b, x) => b + (x.status === "approved" ? x.amount : 0), 0)), 0));
 
 /** money he gave back (piece 5ج-1): live receipts only — a cancelled one moves nothing */
 export const receivedOf = (agreements: { receipts?: { amount: number; status: string }[] }[]) =>
@@ -53,7 +69,7 @@ export const pendingTakenOf = (agreements: { backcharges?: { amount: number; sta
 
 export type StatementRow = {
   date: string;
-  kind: "work" | "payment" | "void" | "backcharge" | "backcharge_void" | "receipt" | "receipt_void" | "credit";
+  kind: "work" | "payment" | "void" | "backcharge" | "backcharge_void" | "receipt" | "receipt_void" | "credit" | "offset";
   contract: string;
   client: string;
   scope: string;
@@ -81,6 +97,8 @@ export type StatementRow = {
   estimated: boolean;
   /** his tax invoice on a voucher (matching the statement with his invoices — Sara, 2d) */
   invoice: string | null;
+  /** an offset: the amount of his work a deduction settled (in its text — the deduction already moved the balance) */
+  settled?: number;
   /** he confirmed the voucher from his page (piece 5أ): «استُلم …» under it; nothing for a report or no answer */
   received?: string | null;
 };
@@ -106,7 +124,7 @@ export function sameDay(x: Ordered, y: Ordered) {
   return kx === ky ? 0 : kx < ky ? -1 : 1;
 }
 
-export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = [], receipts: StatementReceipt[] = [], credits: StatementCredit[] = []) {
+export function subStatement(agreements: StatementAgreement[], work: StatementWork[], payments: StatementPayment[], voids: StatementVoid[] = [], backcharges: StatementBackcharge[] = [], receipts: StatementReceipt[] = [], credits: StatementCredit[] = [], offsets: StatementOffset[] = []) {
   const ag = new Map(agreements.map((a) => [a.id, a]));
   const base = (id: string) => ag.get(id) ?? { contract: "—", client: "—", scope: "", stages: false };
   const items = [
@@ -118,6 +136,8 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
     ...receipts.filter((r) => ag.has(r.agreement_id)).map((r) => ({ date: r.on, order: r.status === "live" ? 1 : 2, at: r.at ?? null, key: r.number, kind: r.status === "live" ? ("receipt" as const) : ("receipt_void" as const), a: base(r.agreement_id), r })),
     // his credit note (piece 5ج-2): live ones only, with the vouchers of its day; its VAT in the VAT column as a minus
     ...credits.filter((c) => ag.has(c.agreement_id)).map((c) => ({ date: c.on, order: 1.5, at: c.at ?? null, key: c.number, kind: "credit" as const, a: base(c.agreement_id), c })),
+    // an offset (4هـ-3 stage B, rule 9): with the vouchers of its day; his VAT on it under the paid column, no money moved
+    ...offsets.filter((o) => ag.has(o.agreement_id)).map((o) => ({ date: o.on, order: 1, at: o.at ?? null, kind: "offset" as const, a: base(o.agreement_id), o })),
   ].sort(sameDay);
   let balance = 0;
   let earned = 0;
@@ -129,11 +149,11 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
   let estimatedVat = 0;
   let creditVat = 0;
   const rows: StatementRow[] = items.map((i) => {
-    const vat = i.kind === "work" ? r2(i.w.vat ?? 0) : i.kind === "payment" ? r2(i.p.vat ?? 0) : i.kind === "credit" ? -r2(i.c.vat) : 0;
+    const vat = i.kind === "work" ? r2(i.w.vat ?? 0) : i.kind === "payment" ? r2(i.p.vat ?? 0) : i.kind === "offset" ? r2(i.o.vat) : i.kind === "credit" ? -r2(i.c.vat) : 0;
     if (i.kind === "credit") creditVat = r2(creditVat + i.c.vat);
-    const estimated = i.kind === "payment" && !!i.p.estimated && vat > 0;
+    const estimated = ((i.kind === "payment" && !!i.p.estimated) || (i.kind === "offset" && !!i.o.estimated)) && vat > 0;
     if (i.kind === "work") earnedVat = r2(earnedVat + vat);
-    if (i.kind === "payment") paidVat = r2(paidVat + vat);
+    if (i.kind === "payment" || i.kind === "offset") paidVat = r2(paidVat + vat);
     if (estimated) estimatedVat = r2(estimatedVat + vat);
     const e = i.kind === "work" ? r2(i.w.amount) : 0;
     // money he gave back: a minus in the paid column (piece 5ج-1)
@@ -152,7 +172,8 @@ export function subStatement(agreements: StatementAgreement[], work: StatementWo
       voucher: i.kind === "payment" ? i.p.number : i.kind === "void" ? i.v.number : i.kind === "receipt" || i.kind === "receipt_void" ? i.r.number : i.kind === "credit" ? i.c.number : null, note: i.kind === "work" ? i.w.note : null,
       due: i.kind === "work" ? i.w.due ?? null : null, stages: !!i.a.stages,
       about: i.kind === "backcharge" || i.kind === "backcharge_void" ? i.b.about ?? null : null,
-      earned: e, paid: p, back: i.kind === "receipt" || i.kind === "receipt_void" ? r2(i.r.amount) : 0, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : i.kind === "credit" ? i.c.invoice_number ?? null : null,
+      earned: e, paid: p, back: i.kind === "receipt" || i.kind === "receipt_void" ? r2(i.r.amount) : 0, taken: i.kind === "backcharge_void" ? r2(i.b.amount) : k, balance, vat, estimated, invoice: i.kind === "payment" ? i.p.invoice_number ?? null : i.kind === "offset" ? i.o.invoice_number ?? null : i.kind === "credit" ? i.c.invoice_number ?? null : null,
+      settled: i.kind === "offset" ? r2(i.o.amount) : undefined,
       received: i.kind === "payment" ? i.p.received_at ?? null : null,
       /** a repair deduction's own VAT and documents (4هـ-3) */
       bc: i.kind === "backcharge" || i.kind === "backcharge_void" ? { vat: r2(i.b.vat ?? 0), invoice: i.b.invoice ?? null, credit_note: i.b.credit_note ?? null } : null,

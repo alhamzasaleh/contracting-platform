@@ -315,7 +315,7 @@ begin
   if b.status = 'approved' then
     perform set_config('app.sub_taken', 'on', true);
     update public.subcontractor_payments p set taken_then = private.sub_taken_at(p.agreement_id, p.paid_on, p.created_at)
-    where p.agreement_id = b.agreement_id and p.taken_then > 0;
+    where p.agreement_id in (select a.id from public.subcontractor_agreements a where a.subcontractor_id = b.subcontractor_id) and p.taken_then > 0;
     perform set_config('app.sub_taken', 'off', true);
   end if;
 end;

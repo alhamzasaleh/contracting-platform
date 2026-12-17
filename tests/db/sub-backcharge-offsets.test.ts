@@ -181,3 +181,82 @@ describe("his page names an offset with its keys only (allow-list)", () => {
     expect(g.offsets[0]).toMatchObject({ amount: 690, vat: 90, estimated: true, our_invoice: expect.stringMatching(/^INV-/) });
   });
 });
+
+/* Munira's review of stage B (Dec 2026) */
+describe("Munira's review of the offsets", () => {
+  const snap = async (id: string) =>
+    (await asAdmin((q) => q<{ earned: string; before: string; taken: string }>("select earned_then::text as earned, paid_before::text as before, taken_then::text as taken from public.subcontractor_payments where id = $1", [id]))).rows[0];
+
+  it("1. money he gives back for the repair never makes an offset on work already paid", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    await deduct(sub, a.contract);
+    await as({ userId: finance }, (q) => q(`select public.record_sub_receipt($1, ${TODAY}, 390, 'cash')`, [a.agreement]));
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("-300.00");
+    await as({ userId: finance }, (q) => q(`select public.record_sub_receipt($1, ${TODAY}, 300, 'cash')`, [a.agreement]));
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("0.00");
+  });
+
+  it("2. a voucher on the project the offset settled prints what is left to him truly (0.00 after it)", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111);
+    await deduct(sub, a.contract);
+    const v = await pay(b.agreement, 1863);
+    const s = await snap(v);
+    // earned − paid before − taken − this voucher = what is left after it
+    expect(Number(s.earned) - Number(s.before) - Number(s.taken) - 1863).toBeCloseTo(0, 2);
+    expect(s.taken).toBe("690.00");
+  });
+
+  it("4. cancelling a deduction whose offset sits in a closed quarter says so first", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    await project(sub, 23, 111);
+    const bc = await deduct(sub, a.contract);
+    const [off] = await offsets(sub);
+    await as({ userId: finance }, (q) => q(`select public.set_sub_invoice_number($1,'INV-990',90,${TODAY})`, [off.id]));
+    // the offset is in a closed quarter (whatever the quarter rule): the cancel must name the closed quarter
+    const def = (await asAdmin((q) => q<{ d: string }>("select pg_get_functiondef('private.sub_voucher_closed(public.subcontractor_payments)'::regprocedure) as d"))).rows[0].d;
+    await asAdmin((q) => q(def.replace(/AS \$function\$[\s\S]*\$function\$/, "AS $function$ select p.invoice_number = 'INV-990' $function$")));
+    try {
+      await expect(as({ userId: owner }, (q) => q("select public.cancel_sub_backcharge($1,'سبب الإلغاء')", [bc]))).rejects.toThrow(/closed quarter/);
+    } finally {
+      await asAdmin((q) => q(def));
+    }
+  });
+
+  it("5. his invoice removed from an offset whose work went: the offset goes, the deduction is ours with him again", async () => {
+    const sub = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111);
+    await deduct(sub, a.contract);
+    const [off] = await offsets(sub);
+    await as({ userId: finance }, (q) => q(`select public.set_sub_invoice_number($1,'INV-991',90,${TODAY})`, [off.id]));
+    await asAdmin((q) => q("delete from public.subcontractor_work where agreement_id = $1", [b.agreement]));
+    expect(await offsets(sub)).toHaveLength(1); // his invoice holds it
+    await as({ userId: finance }, (q) => q("select public.set_sub_invoice_number($1,null,null,null)", [off.id]));
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("-690.00");
+  });
+
+  it("6. work moved to another subcontractor's agreement: the first one's offset goes too", async () => {
+    const sub = await newSub();
+    const other = await newSub();
+    const a = await project(sub, 20, 150);
+    await pay(a.agreement, 3000);
+    const b = await project(sub, 23, 111);
+    await deduct(sub, a.contract);
+    expect(await offsets(sub)).toHaveLength(1);
+    const o = await project(other, 23, 0);
+    await asAdmin((q) => q("update public.subcontractor_work set agreement_id = $2 where agreement_id = $1", [b.agreement, o.agreement]));
+    expect(await offsets(sub)).toHaveLength(0);
+    expect(await due(sub)).toBe("-690.00");
+  });
+});

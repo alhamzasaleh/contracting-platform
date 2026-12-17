@@ -233,7 +233,7 @@ export const invoiceText = (v: string) =>
   v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).trim();
 
 /** Another live voucher of his (any agreement given) carrying the same invoice number — said, never refused (Sara). */
-export const invoiceTwin = (payments: { id: string; number: string; invoice_number?: string | null }[], value: string, except?: string) => {
+export const invoiceTwin = <P extends { id: string; number: string; invoice_number?: string | null }>(payments: P[], value: string, except?: string): P | undefined => {
   const key = invoiceText(value).toLowerCase();
   return key ? payments.find((p) => p.id !== except && (p.invoice_number ?? "").toLowerCase() === key) : undefined;
 };

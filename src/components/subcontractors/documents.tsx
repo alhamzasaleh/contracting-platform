@@ -356,7 +356,9 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                               ? t("receiptVoidLine")
                               : r.kind === "credit"
                                 ? t("creditMove")
-                                : t("paymentLine")}
+                                : r.kind === "offset"
+                                  ? t("offsetStatement", { amount: fmt.money(r.settled ?? 0) })
+                                  : t("paymentLine")}
                   {r.about && <span className="block text-doc-muted" data-testid="statement-backcharge-about">{t("bcAbout", { about: iso(r.about) })}</span>}
                   {/* piece 4هـ-3: our invoice (then the credit note that cancelled it) and our VAT in its text — never in his VAT column */}
                   {r.bc && (r.bc.invoice || r.bc.vat > 0) && (
@@ -371,7 +373,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                   {r.voucher && <> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.voucher}</bdi></>}
                   {/* one project: its number and scope are in the table above (Sara, 2d) */}
                   {data.agreements.length > 1 && <span className="text-doc-muted"> · <bdi dir="ltr" className="font-latin whitespace-nowrap">{r.contract}</bdi> · {r.scope}</span>}
-                  {r.kind === "payment" && withVat && (r.invoice || r.estimated) && (
+                  {(r.kind === "payment" || r.kind === "offset") && withVat && (r.invoice || r.estimated) && (
                     <span className="block text-doc-muted" data-testid="statement-invoice">
                       {r.invoice ? t("statementInvoice", { n: ltr(r.invoice) }) : t("statementAwaiting")}
                     </span>
@@ -386,7 +388,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
                 </td>
                 <td className={`${cell} text-end font-latin`}>
                   {r.paid ? fmt.money(r.paid) : ""}
-                  {r.kind === "payment" && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
+                  {(r.kind === "payment" || r.kind === "offset") && r.vat > 0 && <VatUnder vat={fmt.money(r.vat)} estimated={r.estimated} />}
                   {/* named as the note's VAT, never read as less paid (Sara, 5ج-2) */}
                   {r.kind === "credit" && <VatUnder vat={`−\u00a0${fmt.money(-r.vat)}`} label="creditVatUnder" />}
                 </td>

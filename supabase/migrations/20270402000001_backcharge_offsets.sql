@@ -678,6 +678,20 @@ end;
 $$;
 
 
+-- what he gave back on an agreement for money paid beyond his work (`about = 'refund'`); money he gave back for a
+-- repair belongs to the deduction (it lowers what the deduction still has to settle), never to his work (Munira)
+create or replace function private.agreement_refunded(p_agreement uuid)
+returns numeric
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(r.amount), 0) from public.subcontractor_receipts r
+  where r.agreement_id = p_agreement and r.status = 'live' and r.about = 'refund'
+$$;
+revoke all on function private.agreement_refunded(uuid) from public;
+
 -- what has no work to settle yet — approved deductions less their offsets, less money he gave back for repairs
 create or replace function private.sub_offsets_sync(p_sub uuid)
 returns void
@@ -706,7 +720,7 @@ begin
   -- 1. an agreement paid beyond its work (a voucher came, work went): its newest free offsets go
   for g in select a.id from public.subcontractor_agreements a where a.subcontractor_id = p_sub loop
     v_over := coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = g.id), 0)
-            - private.agreement_received(g.id)
+            - private.agreement_refunded(g.id)
             - coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = g.id), 0);
     for x in select p.* from public.subcontractor_payments p
              where p.agreement_id = g.id and p.method = 'offset' and p.invoice_number is null
@@ -743,12 +757,12 @@ begin
       cross join lateral (
         select coalesce((select sum(w.amount) from public.subcontractor_work w where w.agreement_id = a.id), 0)
              - coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = a.id), 0)
-             + private.agreement_received(a.id) as unpaid,
+             + private.agreement_refunded(a.id) as unpaid,
                (select min(c.work_date) from (
                   select w.work_date, sum(w.amount) over (order by w.work_date, w.created_at, w.id) as cum
                   from public.subcontractor_work w where w.agreement_id = a.id) c
                 where c.cum > coalesce((select sum(p.amount) from public.subcontractor_payments p where p.agreement_id = a.id), 0)
-                              - private.agreement_received(a.id) + 0.005) as since
+                              - private.agreement_refunded(a.id) + 0.005) as since
       ) u
       where a.subcontractor_id = p_sub and u.unpaid > 0.005
       order by u.since nulls last, a.created_at, a.id
@@ -785,6 +799,12 @@ begin
   end if;
   v_agreement := case when tg_op = 'DELETE' then old.agreement_id else new.agreement_id end;
   perform private.sub_offsets_sync((select a.subcontractor_id from public.subcontractor_agreements a where a.id = v_agreement));
+  -- work moved to another subcontractor's agreement: the first one's offsets are settled again too (Munira)
+  if tg_op = 'UPDATE' and tg_table_name = 'subcontractor_work' and old.agreement_id <> new.agreement_id
+     and (select a.subcontractor_id from public.subcontractor_agreements a where a.id = old.agreement_id)
+         is distinct from (select a.subcontractor_id from public.subcontractor_agreements a where a.id = new.agreement_id) then
+    perform private.sub_offsets_sync((select a.subcontractor_id from public.subcontractor_agreements a where a.id = old.agreement_id));
+  end if;
   return null;
 end;
 $$;
@@ -794,10 +814,64 @@ create trigger subcontractor_payments_zzzz_offsets after insert on public.subcon
   for each row when (new.method <> 'offset') execute function private.sub_offsets_on_change();
 create trigger subcontractor_payments_zzzz_offsets_void after delete on public.subcontractor_payments
   for each row when (old.method <> 'offset') execute function private.sub_offsets_on_change();
+create trigger subcontractor_payments_zzzz_offsets_invoice after update of invoice_number on public.subcontractor_payments
+  for each row when (new.method = 'offset' and old.invoice_number is not null and new.invoice_number is null) execute function private.sub_offsets_on_change();
 create trigger subcontractor_receipts_zz_offsets after insert or update of status on public.subcontractor_receipts
   for each row execute function private.sub_offsets_on_change();
 create trigger subcontractor_backcharges_zz_offsets after insert or update of status on public.subcontractor_backcharges
   for each row when (new.status in ('approved', 'cancelled')) execute function private.sub_offsets_on_change();
+
+-- what was taken off him on an agreement by a day (a voucher's / a receipt's `taken_then`): the offsets on it — a
+-- deduction settles the work they cover, whichever project it was for — and what deductions on it still hold as
+-- ours with him (not settled by any offset). A voucher on project B whose work a deduction on A settled thus
+-- prints what is truly left to him (Munira, stage B)
+create or replace function private.sub_taken_at(p_agreement uuid, p_day date, p_at timestamptz)
+returns numeric
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select sum(o.amount) from public.subcontractor_payments o
+                   where o.agreement_id = p_agreement and o.method = 'offset' and o.paid_on <= p_day and o.created_at <= p_at), 0)
+       + coalesce((select sum(greatest(0, b.amount - coalesce((select sum(o.amount) from public.subcontractor_payments o
+                                                               where o.backcharge_id = b.id and o.created_at <= p_at), 0)))
+                   from public.subcontractor_backcharges b
+                   where b.agreement_id = p_agreement and b.status = 'approved' and b.decided_at <= p_at
+                     and (b.decided_at at time zone 'Asia/Riyadh')::date <= p_day), 0)
+$$;
+revoke all on function private.sub_taken_at(uuid, date, timestamptz) from public;
+
+-- every agreement of one subcontractor, locked in one order before anything moves his money: work, vouchers,
+-- receipts and deductions all re-settle his offsets over every agreement, so they must queue in the same order
+-- (else a voucher on B and work on A at once dead-lock — Munira)
+create or replace function private.sub_lock_agreements()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_agreement uuid := case when tg_op = 'DELETE' then old.agreement_id else new.agreement_id end;
+begin
+  perform 1 from public.subcontractor_agreements a
+  where a.subcontractor_id = (select g.subcontractor_id from public.subcontractor_agreements g where g.id = v_agreement)
+  order by a.id for update;
+  if tg_op = 'UPDATE' and old.agreement_id <> new.agreement_id then
+    perform 1 from public.subcontractor_agreements a
+    where a.subcontractor_id = (select g.subcontractor_id from public.subcontractor_agreements g where g.id = old.agreement_id)
+    order by a.id for update;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+revoke all on function private.sub_lock_agreements() from public;
+create trigger a_subcontractor_work_lock before insert or update of amount, agreement_id or delete on public.subcontractor_work
+  for each row execute function private.sub_lock_agreements();
+create trigger a_subcontractor_payments_lock before insert or delete on public.subcontractor_payments
+  for each row execute function private.sub_lock_agreements();
+create trigger a_subcontractor_receipts_lock before insert or update of status on public.subcontractor_receipts
+  for each row execute function private.sub_lock_agreements();
 
 -- cancelling an approved deduction takes its offsets away — refused while his invoice is on one, or one sits in a
 -- closed VAT quarter (Abdulaziz's sheet, rule 7)
@@ -813,12 +887,15 @@ begin
   if not (old.status = 'approved' and new.status = 'cancelled') then
     return new;
   end if;
+  -- a closed quarter first: its offset carries his invoice, which can't be removed while the quarter is closed (Munira)
+  for x in select p.* from public.subcontractor_payments p where p.backcharge_id = old.id loop
+    if private.sub_voucher_closed(x) then
+      raise exception 'voucher in a closed quarter' using errcode = '55000';
+    end if;
+  end loop;
   for x in select p.* from public.subcontractor_payments p where p.backcharge_id = old.id loop
     if x.invoice_number is not null then
       raise exception 'his invoice is on the offset' using errcode = '55000';
-    end if;
-    if private.sub_voucher_closed(x) then
-      raise exception 'voucher in a closed quarter' using errcode = '55000';
     end if;
   end loop;
   perform set_config('app.sub_offset', 'on', true);

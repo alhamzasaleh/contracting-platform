@@ -496,7 +496,8 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
           // running agreements first, closed ones after (Abdulaziz's sheet, piece 3)
           const own = data.agreements.filter((g) => g.subcontractor_id === s.id).sort((a, b) => Number(a.status === "closed") - Number(b.status === "closed"));
           // his vouchers on every agreement: the same invoice number twice is said (Sara)
-          const hisPayments = own.flatMap((g) => g.payments);
+          // his vouchers and his offsets: his one tax invoice may sit on both (4هـ-3 stage B, Munira)
+          const hisPayments = own.flatMap((g) => [...g.payments, ...(g.offsets ?? [])]);
           // one rule everywhere (card, statement, his page, forecast): what he earned less what he received, all projects together
           const due = Math.max(0, subTotals(own).due);
           return (
@@ -872,7 +873,7 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
           actions={{ add: actions.addReceipt, addProof: actions.addReceiptProof }}
         />
       )}
-      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => g.payments)} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} pendingTaken={pendingTakenOf(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id))} decider={data.decideBackcharges} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
+      {payFor && <PayDialog agreement={payFor} who={t("payFor", { name: data.subs.find((x) => x.id === payFor.subcontractor_id)?.name ?? "", project: project.get(payFor.contract_id)?.client ?? "" })} balanceDays={data.balanceDays} allPayments={data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id).flatMap((g) => [...g.payments, ...(g.offsets ?? [])])} overallDue={subTotals(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id)).due} pendingTaken={pendingTakenOf(data.agreements.filter((g) => g.subcontractor_id === payFor.subcontractor_id))} decider={data.decideBackcharges} onClose={() => setPayFor(null)} save={actions?.addPayment} saveProof={actions?.addPaymentProof} />}
     </div>
   );
 }
@@ -1503,7 +1504,12 @@ function AddInvoice({ pay, others, save, open: openAt, onClose, cap, review, lab
               {confirmRemove ? t("removeInvoiceSure", { number: ltr(pay.invoice_number) }) : t("removeInvoice")}
             </Button>
           )}
-          {twin && (
+          {/* the same invoice on a voucher and an offset is expected (his invoice covers the work both settle): said, never warned (4هـ-3) */}
+          {twin && (twin.method === "offset" || pay.method === "offset") ? (
+            <p className="rounded-2xl bg-muted px-4 py-2 text-[13px] text-muted-foreground" data-testid="invoice-twin-offset">
+              {twin.method === "offset" ? t("invoiceAlsoOffset") : t("invoiceAlsoVoucher", { voucher: ltr(twin.number) })}
+            </p>
+          ) : twin && (
             <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="invoice-twin">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("invoiceTwice", { voucher: ltr(twin.number) })}
             </p>
@@ -1664,7 +1670,9 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
           </Field>
         </div>
       )}
-      {invoiceDup && (
+      {invoiceDup?.method === "offset" ? (
+        <p className="rounded-2xl bg-muted px-4 py-2 text-[13px] text-muted-foreground" data-testid="invoice-twin-offset">{t("invoiceAlsoOffset")}</p>
+      ) : invoiceDup && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="invoice-twin">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("invoiceTwice", { voucher: ltr(invoiceDup.number) })}
         </p>

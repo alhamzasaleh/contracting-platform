@@ -98,7 +98,8 @@ as $$
   select coalesce(sum(v) filter (where payday <= p_today), 0), coalesce(sum(v) filter (where payday < p_today), 0) from rest
 $$;
 
--- his page: each work line carries its increases (his own amounts and the day each became due)
+-- his page: each work line carries its increases (his own amounts and the day each became due); each agreement
+-- what was taken off him on it by the deductions' rule (`taken`, = his vouchers' — Munira, 4هـ-3 stage B)
 create or replace function public.subcontractor_portal_view(p_number text, p_token text)
 returns jsonb
 language plpgsql
@@ -151,6 +152,8 @@ begin
                                                  'estimated', p.vat > 0 and p.invoice_number is null) order by p.paid_on, p.created_at)
                               from public.subcontractor_payments p where p.agreement_id = g.id and p.method <> 'offset'), '[]'::jsonb),
         -- piece 4هـ-3 rule 6: the repair deductions that settled his work here (never money; his invoice like a voucher)
+        -- what was taken off him here (Munira, 4هـ-3 stage B): the offsets on it + what its own deductions still hold
+        'taken', private.sub_taken_at(g.id, (now() at time zone 'Asia/Riyadh')::date, now()),
         'offsets', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'paid_on', p.paid_on, 'amount', p.amount, 'vat', p.vat, 'taxable', p.taxable,
                                                 'invoice_number', p.invoice_number, 'invoice_date', p.invoice_date, 'our_invoice', b.invoice_number,
                                                 'estimated', p.vat > 0 and p.invoice_number is null) order by p.paid_on, p.created_at)

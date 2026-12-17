@@ -74,7 +74,7 @@ describe("his page carries his VAT (2d)", () => {
     expect(keys(v.subcontractor)).toEqual(["name", "number", "vat_number", "vat_since", "vat_since_estimated"].sort());
     expect(keys(v.agreements[0])).toEqual(
       // piece 5ب: its number, his signature state, what changed after he signed, his warranty once signed
-      ["basis", "changed", "city", "client", "contract", "created_at", "credit_expected", "credit_notes", "district", "dues", "id", "number", "offsets", "payments", "price_includes_vat", "quantity_m2", "rate", "refunds", "schedule", "scope", "sign", "status", "title", "vat_review", "warranty", "work"].sort(),
+      ["basis", "changed", "city", "client", "contract", "created_at", "credit_expected", "credit_notes", "district", "dues", "id", "number", "offsets", "payments", "price_includes_vat", "quantity_m2", "rate", "refunds", "schedule", "scope", "sign", "status", "taken", "title", "vat_review", "warranty", "work"].sort(),
     );
     for (const w of v.agreements[0].work) expect(keys(w)).toEqual(["amount", "net", "percent", "quantity_m2", "raises", "recorded", "vat", "work_date"].sort());
     for (const p of v.agreements[0].payments)
