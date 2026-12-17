@@ -60,7 +60,7 @@ test("his card, his page and his statement name our invoice", async ({ page }) =
   await page.goto("/dev/preview/sub-page/invoice");
   const mine = page.getByTestId("sub-backcharge-approved").getByTestId("sub-backcharge-invoice");
   await expect(mine).toContainText("INV-2026-008");
-  await expect(mine).toContainText(/منها ضريبة\s*\u200f?45\.00/);
+  await expect(mine).toContainText(/منها ضريبتنا\s*\u200f?45\.00/);
   await expect(mine.getByRole("link")).toHaveAttribute("href", "/s/SC-2026-009/previewtoken0001/invoice/INV-2026-008");
   await expect(page.getByText(/MR-\d/)).toHaveCount(0);
 
@@ -71,12 +71,13 @@ test("his card, his page and his statement name our invoice", async ({ page }) =
 test("stage B: the deduction settled his work by offset — on his card with his invoice awaited, on his page with the figures to write", async ({ page }) => {
   await page.goto("/dev/preview/projects/subcontractors/SC-2026-009?tax=1");
   const off = page.getByTestId("offset-line").first();
-  await expect(off).toContainText("تسوية بالمقاصة");
+  await expect(off).toContainText("سدّد بالمقاصة شغله هنا");
   await expect(off.getByTestId("offset-no-invoice")).toBeVisible();
   await off.getByTestId("add-invoice").click();
-  await expect(page.getByRole("dialog")).toContainText("تسوية بالمقاصة");
+  await expect(page.getByRole("dialog")).toContainText("بالمقاصة");
   await page.keyboard.press("Escape");
 
   await page.goto("/dev/preview/sub-page/invoice");
-  await expect(page.getByTestId("sub-invoice-write-offset")).toContainText("INV-2026-008");
+  await expect(page.getByTestId("sub-invoice-write-offset")).toContainText("انسدّد بالمقاصة");
+  await expect(page.getByTestId("sub-invoice-write-offset")).not.toContainText("INV-2026-008");
 });

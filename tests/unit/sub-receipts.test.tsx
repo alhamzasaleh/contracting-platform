@@ -135,7 +135,7 @@ describe("every balance reader counts his receipts", () => {
   // every file that reads his payments (Abdulaziz: a fixed list would miss a new one); the few that read a single
   // voucher (its proof, its Qoyod job) and never a balance are named here on purpose
   it("every file reading his payments reads his receipts, unless it never makes a balance", () => {
-    const noBalance = new Set(["src/app/api/sub-payments/[id]/route.ts", "src/lib/data/qoyod.ts", "src/lib/qoyod/sync.ts"]);
+    const noBalance = new Set(["src/app/api/sub-payments/[id]/route.ts", "src/lib/data/qoyod.ts", "src/lib/qoyod/sync.ts", "src/lib/data/maintenance.ts"]);
     const readers = src.filter((f) => readFileSync(f, "utf8").includes('"subcontractor_payments"')).map((f) => f.slice(process.cwd().length + 1));
     expect(readers).toEqual(expect.arrayContaining(["src/lib/data/finance.ts", "src/lib/data/projects.ts", "src/lib/data/subcontractors.ts"]));
     for (const rel of readers) {

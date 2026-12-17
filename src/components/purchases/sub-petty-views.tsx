@@ -36,7 +36,7 @@ import type { ServiceKind } from "@/lib/pricing";
 import type { InvoiceDraft, InvoiceFlag } from "@/lib/purchases";
 import { afterWorkDeleted, agreementTotal, pettyBalance, splitLine, splitUnder, subSummary, valueUnder, voucherVat, invoiceText, invoiceTwin, invoiceVatMax, workAmount, workRemaining } from "@/lib/subcontractors";
 import { toNumber } from "@/lib/validation/numbers";
-import { cn, ltr } from "@/lib/utils";
+import { cn, iso, ltr } from "@/lib/utils";
 import { AgreementSignLine, type AgreementSignActions } from "@/components/subcontractors/agreement-sign";
 import { payWarning, signState } from "@/lib/subcontractors/agreement";
 import { glueAmounts } from "@/lib/format";
@@ -706,12 +706,25 @@ export function SubcontractorsView({ data, actions, base = "", orgName = "", sin
                     {(g.work.length > 0 || g.payments.length > 0 || (g.voids?.length ?? 0) > 0 || (g.backcharges?.length ?? 0) > 0 || (g.offsets?.length ?? 0) > 0 || (g.receipts?.length ?? 0) > 0 || (g.credit_notes?.length ?? 0) > 0) && (
                       <Movements>
                         {/* repair costs taken off him sit among his movements by date, as on his own page (Sara, 4هـ-2); a waiting one on top */}
-                        {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} docs={data.canSeeVouchers} /> })),
+                        {[...(g.backcharges ?? []).map((b) => ({ date: b.on ?? "9999-12-31", el: (
+                            <BackchargeLine key={b.id} b={b} base={base} decider={data.decideBackcharges} docs={data.canSeeVouchers}>
+                              {/* the offsets of this deduction on this project sit under it, never as money of their own (Sara) */}
+                              {(g.offsets ?? []).filter((o) => o.backcharge_id === b.id).map((o) => (
+                                <OffsetLine key={o.id} o={o} g={g} others={hisPayments} setInvoice={data.canPay && !o.closedQuarter ? actions?.setInvoice : undefined} nested />
+                              ))}
+                            </BackchargeLine>
+                          ) })),
                           // money he gave back (piece 5ج-1): with his vouchers by date
                           ...(g.receipts ?? []).map((r) => ({ date: r.received_on, el: <ReceiptMoveLine key={r.id} r={r} base={base} canSeeVouchers={!!data.canSeeVouchers} sub={{ name: s.name, phone: s.phone }} project={p?.client ?? ""} orgName={orgName} onPage={(data.links ?? []).some((l) => l.subcontractor_id === s.id && l.expires_at > new Date().toISOString())} cancel={data.canCancel ? actions?.cancelReceipt : undefined} /> })),
                           // a repair deduction settling his work here (4هـ-3 rule 6): no money, his VAT and his invoice like a voucher
-                          ...(g.offsets ?? []).map((o) => ({ date: o.paid_on, el: <OffsetLine key={o.id} o={o} g={g} others={hisPayments}
-                            setInvoice={data.canPay && !o.closedQuarter ? actions?.setInvoice : undefined} /> })),
+                          ...(g.offsets ?? []).filter((o) => !(g.backcharges ?? []).some((b) => b.id === o.backcharge_id)).map((o) => {
+                            // a deduction on another of his projects settled this work: named, with our invoice (Sara)
+                            const from = own.find((x) => (x.backcharges ?? []).some((b) => b.id === o.backcharge_id));
+                            const bc = from?.backcharges?.find((b) => b.id === o.backcharge_id);
+                            return { date: o.paid_on, el: <OffsetLine key={o.id} o={o} g={g} others={hisPayments}
+                              from={from ? { project: project.get(from.contract_id)?.client ?? "", invoice: bc?.invoice ?? null } : undefined}
+                              setInvoice={data.canPay && !o.closedQuarter ? actions?.setInvoice : undefined} /> };
+                          }),
                           // his credit notes (piece 5ج-2): by their date, moving no money
                           ...(g.credit_notes ?? []).map((c) => ({ date: c.date, el: <CreditNoteLine key={c.id} c={c} canSeeFile={!!data.canSeeVouchers} remove={data.canPay ? actions?.removeCredit : undefined} /> })),
                           ...[...g.work.map((w, i) => ({ ...w, type: "work" as const, date: w.work_date, due: fromDue[i] })), ...g.payments.map((x) => ({ ...x, type: "pay" as const, date: x.paid_on })), ...(g.voids ?? []).map((x) => ({ ...x, type: "void" as const, date: x.paid_on }))]
@@ -1912,19 +1925,27 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
  */
 /** An offset: a repair deduction settling his work on this agreement (sheet rule 6) — no money moves, no
  *  voucher number; it carries his VAT on the work it settles, so his tax invoice for that work goes on it too. */
-function OffsetLine({ o, g, others, setInvoice }: { o: NonNullable<SubAgreementView["offsets"]>[number]; g: SubAgreementView; others: SubAgreementView["payments"]; setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult> }) {
+function OffsetLine({ o, g, others, setInvoice, nested = false, from }: {
+  o: NonNullable<SubAgreementView["offsets"]>[number]; g: SubAgreementView; others: SubAgreementView["payments"]; setInvoice?: (i: { id: string; number: string | null; vat?: number | null; date?: string | null }) => Promise<ActionResult>;
+  /** under its deduction's line (the same project) */ nested?: boolean;
+  /** the deduction is on another of his projects: named here (Sara) */ from?: { project: string; invoice: string | null };
+}) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const vat = o.vat ?? 0;
+  const Tag = nested ? "div" : "li";
+  // no money column: the deduction moved his balance; this says which of his work it settled (Sara)
   return (
-    <li className="grid gap-0.5 border-t border-border/60 pt-1" data-testid="offset-line">
-      <span className="flex flex-wrap items-center justify-between gap-2">
-        <span>{fmt.date(o.paid_on)} · {t("offsetLine")}</span>
-        <span className="font-latin font-semibold whitespace-nowrap tabular-nums">{fmt.money(o.amount)}</span>
-      </span>
+    <Tag className={cn("grid gap-0.5 text-muted-foreground", nested ? "ms-3 border-s-2 border-sand ps-2" : "border-t border-border/60 pt-1")} data-testid="offset-line">
+      <span>{!nested && `${fmt.date(o.paid_on)} · `}{t("offsetSettled", { amount: fmt.money(o.amount) })}</span>
+      {from && (
+        <span className="block" data-testid="offset-from">
+          {from.invoice ? t("offsetFrom", { project: iso(from.project), invoice: ltr(from.invoice) }) : t("offsetFromNoInvoice", { project: iso(from.project) })}
+        </span>
+      )}
       {(vat > 0 || o.invoice_number) && (
-        <span className="block text-muted-foreground" data-testid="offset-vat">
-          {[vat > 0 ? t("payVat", { vat: fmt.money(vat) }) : null, o.invoice_number ? t("payInvoice", { number: ltr(o.invoice_number) }) : null].filter(Boolean).join(" · ")}
+        <span className="block" data-testid="offset-vat">
+          {[vat > 0 ? t("payVatHis", { vat: fmt.money(vat) }) : null, o.invoice_number ? t("payInvoice", { number: ltr(o.invoice_number) }) : null].filter(Boolean).join(" · ")}
         </span>
       )}
       {o.invoice_review && (
@@ -1939,16 +1960,17 @@ function OffsetLine({ o, g, others, setInvoice }: { o: NonNullable<SubAgreementV
           {setInvoice && <AddInvoice pay={o} others={others} save={setInvoice} label={t("offsetLine")} cap={invoiceVatMax(g.vat, o.paid_on, o.amount, o.invoice_vat_now ?? vat)} />}
         </span>
       )}
-    </li>
+    </Tag>
   );
 }
 
-function BackchargeLine({ b, base, decider = false, docs = false }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string; decider?: boolean; /** finance.view: our invoice / credit note open (4هـ-3) */ docs?: boolean }) {
+function BackchargeLine({ b, base, decider = false, docs = false, children }: { b: NonNullable<SubAgreementView["backcharges"]>[number]; base: string; decider?: boolean; /** finance.view: our invoice / credit note open (4هـ-3) */ docs?: boolean; /** its offsets on this project (4هـ-3) */ children?: React.ReactNode }) {
   const t = useTranslations("subs");
   const { fmt } = useFormatter();
   const TONE = { pending: "warning", approved: "neutral", rejected: "neutral", cancelled: "danger" } as const;
   return (
-        <li className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1" data-testid={`backcharge-${b.status}`}>
+        <li className="grid gap-1 border-t border-border/60 pt-1" data-testid={`backcharge-${b.status}`}>
+          <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0">
             {/* a waiting one has no day of its own yet: the day it was recorded (Sara) */}
             {(b.on ?? b.created_on) && `${fmt.date((b.on ?? b.created_on)!)} · `}
@@ -1972,6 +1994,8 @@ function BackchargeLine({ b, base, decider = false, docs = false }: { b: NonNull
           <span className={cn("shrink-0 font-latin whitespace-nowrap tabular-nums", b.status === "pending" && "text-muted-foreground", (b.status === "cancelled" || b.status === "rejected") && "text-muted-foreground line-through")}>
             {"−\u00a0"}{fmt.money(b.amount)}
           </span>
+          </span>
+          {children}
         </li>
   );
 }

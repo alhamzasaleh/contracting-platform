@@ -79,10 +79,10 @@ export function InvoicesView({ data, base = "", today }: { data: InvoicesPageDat
                   <span className="flex flex-wrap items-center gap-2 font-bold">
                     <FileText className="size-4 text-primary" />
                     <bdi dir="ltr" className="font-latin">{i.number}</bdi>
-                    <span className="font-normal text-muted-foreground">· {i.client}</span>
+                    <span className="font-normal text-muted-foreground">{i.client}</span>
                   </span>
                   <span className="block truncate text-[12px] text-muted-foreground">
-                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi>{i.project && <span data-testid="list-project"> · {i.project}</span>} · {lineOf(i).line}{i.party !== "subcontractor" && <> · {t("dueOn", { date: fmt.date(i.due_date) })}</>}
+                    <bdi dir="ltr" className="font-latin">{i.contract}</bdi>{i.project && <span data-testid="list-project"> · {i.project}</span>} · {i.party === "subcontractor" ? t("subListLine") : lineOf(i).line}{i.party !== "subcontractor" && <> · {t("dueOn", { date: fmt.date(i.due_date) })}</>}
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:justify-end">
@@ -110,7 +110,7 @@ export function InvoiceLinks({ contract, canViewContract, receipts, creditNotes 
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
       {canViewContract ? (
-        <Link href={`${base}/projects/${contract}`} className="text-primary hover:underline">
+        <Link href={`${base}/projects/${contract}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
           {t("contractLink")} {no}
         </Link>
       ) : (
@@ -119,22 +119,22 @@ export function InvoiceLinks({ contract, canViewContract, receipts, creditNotes 
         </span>
       )}
       {sub && (sub.href ? (
-        <Link href={`${base}${sub.href}`} className="text-primary hover:underline" data-testid="invoice-sub-link">{t("subLink")} <bdi>{sub.name}</bdi></Link>
+        <Link href={`${base}${sub.href}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="invoice-sub-link">{t("subLink")} <bdi>{sub.name}</bdi></Link>
       ) : (
         <span className="text-muted-foreground" data-testid="invoice-sub-link">{t("subLink")} <bdi>{sub.name}</bdi></span>
       ))}
       {request && (request.href ? (
-        <Link href={`${base}${request.href}`} className="text-primary hover:underline" data-testid="invoice-request-link">{t("requestLink")} <bdi dir="ltr" className="font-latin">{request.number}</bdi></Link>
+        <Link href={`${base}${request.href}`} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="invoice-request-link">{t("requestLink")} <bdi dir="ltr" className="font-latin">{request.number}</bdi></Link>
       ) : (
         <span className="text-muted-foreground" data-testid="invoice-request-link">{t("requestLink")} <bdi dir="ltr" className="font-latin">{request.number}</bdi></span>
       ))}
       {receipts.map((r) => (
-        <Link key={r.number} href={`${base}/print/receipts/${r.number}`} target="_blank" className="text-primary hover:underline">
+        <Link key={r.number} href={`${base}/print/receipts/${r.number}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
           {t("receiptLink")} <bdi dir="ltr" className="font-latin">{r.number}</bdi> · {fmt.money(r.amount)}
         </Link>
       ))}
       {creditNotes.map((c) => (
-        <Link key={c.number} href={`${base}/print/credit-notes/${c.number}`} target="_blank" className="text-primary hover:underline">
+        <Link key={c.number} href={`${base}/print/credit-notes/${c.number}`} target="_blank" className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
           {t("creditLink")} <bdi dir="ltr" className="font-latin">{c.number}</bdi> · {fmt.money(c.amount)}
         </Link>
       ))}

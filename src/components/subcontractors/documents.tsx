@@ -425,7 +425,7 @@ export function SubStatementDocument({ org, data }: { org: DocOrg; data: Pick<Su
 function VatUnder({ vat, estimated, label = "vatUnder" }: { vat: string; estimated?: boolean; label?: "vatUnder" | "creditVatUnder" }) {
   const t = useTranslations("subs");
   return (
-    <span className="block whitespace-nowrap text-[11px] text-doc-muted" data-testid="statement-vat">
+    <span className="block whitespace-nowrap text-[12px] text-doc-muted" data-testid="statement-vat">
       {t(label, { vat })}
       {estimated && "*"}
     </span>
@@ -437,7 +437,7 @@ function Total({ label, value, strong, note }: { label: string; value: string; s
     <div className="grid content-start gap-0.5">
       <span className="text-doc-muted">{label}</span>
       <span className={strong ? "font-latin text-[16px] font-extrabold" : "font-latin font-bold"}>{value}</span>
-      {note && <span className="text-[11px] text-doc-muted">{note}</span>}
+      {note && <span className="text-[12px] text-doc-muted">{note}</span>}
     </div>
   );
 }

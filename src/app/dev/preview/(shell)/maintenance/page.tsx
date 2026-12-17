@@ -50,13 +50,13 @@ const DATA: MaintenancePageData = {
       backcharges: [] },
     { id: "m7", number: "MR-2026-011", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "فقاعات في دهان سقف المجلس.", photos: [], source: "client", status: "closed", assigned_to: "u2", covered: true, cost: 300, reply: "تم الإصلاح", internal_note: null, created_at: ago(15), resolved_at: ago(11), client_confirmed_at: ago(10), closed_at: ago(10), warrantyActive: true, subs: [GYPSUM, PAINT],
       forwards: [fwd("f4", "فقاعات في دهان سقف المجلس.", "declined", { created_at: ago(14.5), answered_at: ago(14), decline_reason: "عندي مشروع ثاني هالأسبوع" })],
-      backcharges: [{ id: "b2", sub_id: "s9", sub_name: PAINT.name, amount: 300, note: null, status: "approved", auto: true, created_at: ago(9), decided_at: ago(9), cancelled_at: null, cancel_reason: null }] },
+      backcharges: [{ id: "b2", sub_id: "s9", sub_name: PAINT.name, amount: 300, note: null, status: "approved", auto: true, created_at: "2026-12-07T08:00:00Z", decided_at: "2026-12-07T08:00:00Z", cancelled_at: null, cancel_reason: null }] },
     { id: "m8", number: "MR-2026-009", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "بقعة رطوبة تحت شباك المجلس.", photos: [], source: "client", status: "resolved", assigned_to: "u2", covered: true, cost: 0, reply: "انتهى المقاول من الإصلاح", internal_note: null, created_at: ago(9), resolved_at: ago(6), client_confirmed_at: null, warrantyActive: true, subs: [GYPSUM, PAINT],
       forwards: [fwd("f5", "بقعة رطوبة تحت شباك المجلس.", "done", { created_at: ago(8.5), answered_at: ago(8), visit_on: inDays(-7), done_at: ago(6), done_photos: [ph("#6f6459")] })] },
     // taken off him and given back: the crack came from the wall itself, not his paint
     { id: "m11", number: "MR-2026-010", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "تشقق في دهان جدار مدخل المجلس.", photos: [], source: "client", status: "closed", assigned_to: "u2", covered: true, cost: 60, reply: "تم الإصلاح", internal_note: null, created_at: ago(24), resolved_at: ago(22), client_confirmed_at: ago(21), closed_at: ago(21), warrantyActive: true, subs: [GYPSUM, PAINT],
       forwards: [fwd("f8", "تشقق في دهان جدار مدخل المجلس.", "declined", { created_at: ago(23.5), answered_at: ago(23), decline_reason: "مشغول بمشروع ثاني" })],
-      backcharges: [{ id: "b3", sub_id: "s9", sub_name: PAINT.name, amount: 60, note: null, status: "cancelled", auto: true, created_at: ago(22), decided_at: ago(22), cancelled_at: ago(18), cancel_reason: "الشق من الجدار نفسه، مو من الدهان" }] },
+      backcharges: [{ id: "b3", sub_id: "s9", sub_name: PAINT.name, amount: 60, note: null, status: "cancelled", auto: true, created_at: "2026-11-20T08:00:00Z", decided_at: "2026-11-20T08:00:00Z", cancelled_at: "2026-11-24T10:00:00Z", cancel_reason: "الشق من الجدار نفسه، مو من الدهان" }] },
     { id: "m9", number: "MR-2026-008", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "باب الصيانة في الممر ما يقفل.", photos: [], source: "staff", status: "closed", assigned_to: "u2", covered: true, cost: 60, reply: "تم تعديل باب الصيانة", internal_note: null, created_at: ago(20), resolved_at: ago(18), client_confirmed_at: ago(17), closed_at: ago(17), subs: [GYPSUM, PAINT],
       forwards: [fwd("f6", "باب الصيانة في الممر ما يقفل.", "withdrawn", { sub: GYPSUM, created_at: ago(19.8), withdraw_reason: "صلّحناه بفريقنا بنفس اليوم", withdrawn_at: ago(19) })] },
     { id: "m4", number: "MR-2026-005", contract: "C-2026-002", client: "أبو فهد", client_phone: "966551112233", body: "صوت طقطقة في السقف المعلّق.", photos: [], source: "client", status: "closed", assigned_to: "u2", covered: true, cost: 0, reply: "تمت المعاينة: تمدد حراري طبيعي، لا يحتاج إصلاح", internal_note: null, created_at: ago(30), resolved_at: null, client_confirmed_at: null, closed_at: ago(29), closed_by: "u2" },
@@ -73,13 +73,13 @@ const TAXED: Record<string, { amount: number; net: number; vat: number; invoice:
   b2: { amount: 345, net: 300, vat: 45, invoice: "INV-2026-008" },
   b3: { amount: 69, net: 60, vat: 9, invoice: "INV-2026-007", credit_note: "CN-2026-002" },
 };
-function withTax(d: MaintenancePageData, tax: "taxed" | "no_address"): MaintenancePageData {
+function withTax(d: MaintenancePageData, tax: "taxed" | "no_address", held = false): MaintenancePageData {
   return {
     ...d,
     requests: d.requests.map((x) => ({
       ...x,
       ...(x.id === "m10" ? { backchargeTax: { s9: { tax, rate: 15 } } } : {}),
-      backcharges: tax === "taxed" ? x.backcharges?.map((b) => (TAXED[b.id] ? { ...b, ...TAXED[b.id], invoice: TAXED[b.id].invoice || null } : b)) : x.backcharges,
+      backcharges: tax === "taxed" ? x.backcharges?.map((b) => (TAXED[b.id] ? { ...b, ...TAXED[b.id], invoice: TAXED[b.id].invoice || null, offset_invoiced: held && b.id === "b2" } : b)) : x.backcharges,
     })),
   };
 }
@@ -88,8 +88,9 @@ export default async function PreviewMaintenance({ searchParams }: { searchParam
   const t = await getTranslations("maintenance");
   const { r, contract, tax } = await searchParams;
   // ?tax=taxed: «ورشة اللمسة» VAT-registered with his address (4هـ-3) — deductions carry our VAT and invoices (the
-  // subcontractors' `?tax=1` preview has the same figures); ?tax=no_address: registered, his address missing
-  const data: MaintenancePageData = tax === "taxed" || tax === "no_address" ? withTax(DATA, tax) : DATA;
+  // subcontractors' `?tax=1` preview has the same figures); ?tax=no_address: registered, his address missing (the waiting
+  // deduction can't be approved — said on it); ?tax=held: his tax invoice on the approved one's offset (cancel said, not offered)
+  const data: MaintenancePageData = tax === "taxed" || tax === "no_address" ? withTax(DATA, tax) : tax === "held" ? withTax(DATA, "taxed", true) : DATA;
   return (
     <div>
       <PageHeader title={t("title")} description={t("subtitle")} />

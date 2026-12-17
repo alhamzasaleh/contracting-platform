@@ -33,6 +33,8 @@ export type MaintenanceBackcharge = {
   id: string; sub_id: string; sub_name: string; amount: number; note: string | null;
   /** piece 4هـ-3: the repair cost charged and our VAT on it (amount = net + vat), our invoice / credit note numbers */
   net?: number; vat?: number; /** approval issues our tax invoice (even a VAT that rounds to 0.00) */ taxed?: boolean; invoice?: string | null; credit_note?: string | null;
+  /** his tax invoice sits on one of its offsets (stage B): cancelling it is refused until it is moved */
+  offset_invoiced?: boolean;
   status: "pending" | "approved" | "rejected" | "cancelled"; auto: boolean;
   created_at: string; decided_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
 };
@@ -132,6 +134,13 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   const taxRows = mayBackcharge && declinedSubs.length ? await supabase.rpc("backcharge_tax_of", { p_org: orgId, p_subs: declinedSubs }) : { data: [], error: null };
   if (taxRows.error) throw new Error(`maintenance backcharge tax: ${taxRows.error.code}`);
   const taxOf = Object.fromEntries((taxRows.data ?? []).map((x: { subcontractor_id: string; tax: "taxed" | "none" | "no_address"; rate: number }) => [x.subcontractor_id, { tax: x.tax, rate: Number(x.rate) }]));
+  // the owner cancels an approved deduction: refused while his tax invoice sits on one of its offsets (stage B) — said before (Sara)
+  const approvedIds = (bcRows.data ?? []).filter((b) => b.status === "approved").map((b) => b.id);
+  const heldRows = session.role === "owner" && approvedIds.length
+    ? await supabase.from("subcontractor_payments").select("backcharge_id").eq("method", "offset").not("invoice_number", "is", null).in("backcharge_id", approvedIds)
+    : { data: [], error: null };
+  if (heldRows.error) throw new Error(`maintenance offsets: ${heldRows.error.code}`);
+  const invoicedOffset = new Set<string | null | undefined>((heldRows.data ?? []).map((x) => x.backcharge_id));
   const repairCost = new Map(costRows.map((c) => [c.id, c.cost]));
   const list = list0 ?? [];
   const contract = new Map(contracts.map((c) => [c.id, c]));
@@ -153,7 +162,7 @@ export async function loadMaintenance(session: SessionContext): Promise<Maintena
   for (const b of bcRows.data ?? [])
     backchargesOf.set(b.maintenance_id, [...(backchargesOf.get(b.maintenance_id) ?? []), {
       id: b.id, sub_id: b.subcontractor_id, sub_name: subName.get(b.subcontractor_id) ?? "—", amount: Number(b.amount), note: b.note,
-      net: Number(b.net ?? b.amount), vat: Number(b.vat ?? 0), taxed: b.taxed === true, invoice: b.invoice_number ?? null, credit_note: b.credit_note_number ?? null,
+      net: Number(b.net ?? b.amount), vat: Number(b.vat ?? 0), taxed: b.taxed === true, invoice: b.invoice_number ?? null, credit_note: b.credit_note_number ?? null, offset_invoiced: invoicedOffset.has(b.id),
       status: b.status as MaintenanceBackcharge["status"], auto: b.auto === true, created_at: b.created_at, decided_at: b.decided_at, cancelled_at: b.cancelled_at, cancel_reason: b.cancel_reason,
     }]);
   return {

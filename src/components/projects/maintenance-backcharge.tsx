@@ -37,7 +37,7 @@ export function MaintenanceBackcharges({ r, rights, actions, subLinks, base = ""
   return (
     <div className="grid gap-2" data-testid="mr-backcharges">
       {list.map((b) => (
-        <BackchargeLine key={b.id} b={b} rights={rights} actions={actions} base={base}
+        <BackchargeLine key={b.id} b={b} rights={rights} actions={actions} base={base} taxNow={r.backchargeTax?.[b.sub_id]}
           subHref={subLinks ? (() => { const n = r.forwards?.find((f) => f.sub_id === b.sub_id)?.sub_number; return n ? `${base}/projects/subcontractors/${n}` : null; })() : null} />
       ))}
       {targets.length > 0 && (
@@ -55,7 +55,7 @@ export function MaintenanceBackcharges({ r, rights, actions, subLinks, base = ""
   );
 }
 
-function BackchargeLine({ b, rights, actions, subHref, base = "" }: { b: MaintenanceBackcharge; rights?: BackchargeRights; actions?: BackchargeActions; subHref?: string | null; base?: string }) {
+function BackchargeLine({ b, rights, actions, subHref, base = "", taxNow }: { b: MaintenanceBackcharge; rights?: BackchargeRights; actions?: BackchargeActions; subHref?: string | null; base?: string; /** his tax state today: approving a waiting one whose state changed is refused — said before (Sara) */ taxNow?: { tax: string; rate: number } }) {
   const t = useTranslations("maintenance");
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
@@ -72,6 +72,10 @@ function BackchargeLine({ b, rights, actions, subHref, base = "" }: { b: Mainten
       <span data-testid={`mr-backcharge-${key === "bcInvoice" ? "invoice" : "credit"}`}>{t.rich(key, { number: () => <bdi dir="ltr" className="font-latin">{number}</bdi> })}</span>
     );
   const decide = b.status === "pending" && rights?.decide && actions?.decideBackcharge;
+  // recorded with VAT and he no longer qualifies, or the other way: the database refuses approving it (rule 3) — said, and «رفض» is the step
+  const taxChanged = b.status === "pending" && taxNow != null && (taxed ? "taxed" : "none") !== taxNow.tax;
+  // his tax invoice sits on one of its offsets: cancelling is refused until it is moved (stage B) — said, never at the click (Sara)
+  const cancelHeld = b.status === "approved" && b.offset_invoiced === true;
   // a waiting one is withdrawn by finance, an approved one cancelled by the owner only (the sheet)
   // the one who decides it approves or rejects — no third button for him (Sara)
   const canCancel = actions?.cancelBackcharge && ((b.status === "pending" && rights?.record && !decide) || (b.status === "approved" && rights?.owner));
@@ -106,18 +110,25 @@ function BackchargeLine({ b, rights, actions, subHref, base = "" }: { b: Mainten
         <div className="flex flex-wrap gap-2">
           {decide && (
             <>
-              <Button size="sm" loading={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: true }))} data-testid="mr-backcharge-approve">
-                {t(taxed ? "bcApproveTax" : "bcApprove")}
-              </Button>
-              <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: false }))} data-testid="mr-backcharge-reject">
+              {taxChanged ? (
+                <p className="basis-full text-[12px] text-warning" data-testid="mr-backcharge-tax-changed">{t("bcTaxChanged")}</p>
+              ) : (
+                <Button size="sm" loading={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: true }))} data-testid="mr-backcharge-approve">
+                  {t(taxed ? "bcApproveTax" : "bcApprove")}
+                </Button>
+              )}
+              <Button size="sm" variant={taxChanged ? "primary" : "secondary"} disabled={pending} onClick={() => run(() => actions!.decideBackcharge!({ id: b.id, approve: false }))} data-testid="mr-backcharge-reject">
                 {t("bcReject")}
               </Button>
             </>
           )}
           {canCancel && (
-            <Button size="sm" variant="ghost" disabled={pending} onClick={() => setCancel(true)} data-testid="mr-backcharge-cancel">
-              {t(b.status === "pending" ? "bcWithdraw" : "bcCancel")}
-            </Button>
+            <>
+              <Button size="sm" variant="ghost" disabled={pending || cancelHeld} onClick={() => setCancel(true)} data-testid="mr-backcharge-cancel">
+                {t(b.status === "pending" ? "bcWithdraw" : "bcCancel")}
+              </Button>
+              {cancelHeld && <p className="basis-full text-[12px] text-muted-foreground" data-testid="mr-backcharge-cancel-held">{t("bcCancelHeld")}</p>}
+            </>
           )}
         </div>
       )}
@@ -164,14 +175,14 @@ function RecordDialog({ r, targets, owner, onClose, record, subHref }: { r: Main
       ) : (
         <p className="text-[14px]">{t("bcWhoOne", { name: targets[0].name })}</p>
       )}
-      <Field
+      {!noAddress && <Field
         id={`bc-amount-${r.id}`}
         label={t(taxed ? "bcAmountNet" : "bcAmount")}
         hint={over ? undefined : (r.cost ?? 0) - left > 0.005 ? t("bcAmountHintLeft", { cost: fmt.money(r.cost ?? 0), left: fmt.money(left) }) : t(taxed ? "bcAmountHintTax" : "bcAmountHint", { cost: fmt.money(left) })}
         error={over ? t((r.cost ?? 0) - left > 0.005 ? "bcOverLeft" : "bcOver", { cost: fmt.money(left) }) : undefined}
       >
-        <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} disabled={noAddress} data-testid="bc-amount" />
-      </Field>
+        <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="bc-amount" />
+      </Field>}
       {split && (
         <div className="grid gap-0.5 rounded-2xl bg-muted/60 px-4 py-2 text-[13px]" data-testid="bc-split">
           <p>{t("bcSplitVat", { rate: tax!.rate, vat: fmt.money(split.vat) })}</p>
@@ -185,9 +196,11 @@ function RecordDialog({ r, targets, owner, onClose, record, subHref }: { r: Main
           {subHref(sub) && <Link href={subHref(sub)!} className="inline-flex min-h-11 items-center font-semibold text-primary underline">{t("bcOpenSub")}</Link>}
         </p>
       )}
-      <Field id={`bc-note-${r.id}`} label={t("bcNote")}>
-        <Textarea name="note" rows={2} maxLength={500} data-testid="bc-note" />
-      </Field>
+      {!noAddress && (
+        <Field id={`bc-note-${r.id}`} label={t("bcNote")}>
+          <Textarea name="note" rows={2} maxLength={500} data-testid="bc-note" />
+        </Field>
+      )}
     </FormDialog>
   );
 }

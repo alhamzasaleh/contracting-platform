@@ -22,7 +22,7 @@ export const SAMPLE_SUB_INVOICE_CANCELLED = {
 /** its credit note (`/dev/preview/print/credit-notes/CN-2026-002`) — the subcontractor's own reason, never a measurement */
 export const SAMPLE_SUB_CREDIT_NOTE = {
   ...SAMPLE_SUB_INVOICE_CANCELLED, id: "cn2", number: "CN-2026-002", issue_date: "2026-11-24", invoice: "INV-2026-007",
-  description: "إلغاء تحميل تكلفة الإصلاح: تشقق في دهان جدار مدخل المجلس", credited: 0, creditNotes: [],
+  description: "إلغاء تحميل تكلفة الإصلاح: الشق من الجدار نفسه، مو من الدهان", credited: 0, creditNotes: [],
 };
 
 /** Preview only: illustrative invoices. */

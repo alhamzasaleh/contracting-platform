@@ -595,7 +595,7 @@ export function withNoted<T extends { agreements: { id: string; credit_due?: unk
  * taken off as 345.00 (300.00 + VAT 45.00) with our tax invoice INV-2026-008, and the 60.00 one cancelled after it
  * was invoiced (69.00, INV-2026-007) carries its credit note CN-2026-002. The same figures as the maintenance preview's.
  */
-export function withBackchargeTax<T extends { subs: { id: string; vat_number: string | null }[]; agreements: { id: string; backcharges?: { id: string; amount: number; vat?: number; invoice?: string | null; credit_note?: string | null }[] }[] }>(data: T, on: boolean): T {
+export function withBackchargeTax<T extends { subs: { id: string; vat_number: string | null }[]; agreements: { id: string; work: { amount: number }[]; payments: { amount: number }[]; backcharges?: { id: string; amount: number; vat?: number; invoice?: string | null; credit_note?: string | null }[] }[] }>(data: T, on: boolean): T {
   if (!on) return data;
   const taxed: Record<string, { amount: number; vat: number; invoice: string; credit_note?: string }> = {
     bc1: { amount: 345, vat: 45, invoice: "INV-2026-008" },
@@ -605,31 +605,64 @@ export function withBackchargeTax<T extends { subs: { id: string; vat_number: st
   return {
     ...data,
     subs: data.subs.map((s) => (s.id === "s9" ? { ...s, vat_number: "300987654300003", vat_since: "2026-06-01", address: "طريق الملك عبدالعزيز، حي الربوة", city: "الرياض" } : s)),
-    agreements: data.agreements.map((g) => (g.id === "g9" ? { ...g, backcharges: (g.backcharges ?? []).map((b) => (taxed[b.id] ? { ...b, ...taxed[b.id], invoice: taxed[b.id].invoice || null } : b)),
+    // registered since June, his price with VAT: his work and voucher carry it (Sara: the card said 0.00 beside an offset of 45.00)
+    agreements: data.agreements.map((g) => (g.id === "g9" ? { ...g, price_includes_vat: true, vat: { rate: 15, inclusive: true, since: "2026-06-01" },
+      work: g.work.map((w) => ({ ...w, net: 3913.04, vat: 586.96 })),
+      payments: g.payments.map((x) => ({ ...x, vat: 456.52, taxable: 3500, invoice_number: "F-1187", invoice_date: "2026-10-02" })),
+      backcharges: (g.backcharges ?? []).map((b) => (taxed[b.id] ? { ...b, ...taxed[b.id], invoice: taxed[b.id].invoice || null } : b)),
       // 4هـ-3 rule 6: the approved deduction settled his unpaid work here by offset — his VAT on it, his invoice awaited
       offsets: [{ id: "o1", number: "", backcharge_id: "bc1", paid_on: "2026-12-07", amount: 345, method: "offset", reference: null, vat: 45, invoice_number: null, invoice_vat: null, invoice_review: false, invoice_vat_now: null, invoice_date: null, inQoyod: false, closedQuarter: null, ack: null }] } : g)),
   };
 }
 
+/**
+ * `?tax=1&story=ab` (Sara, 4هـ-3 stage B): Abdulaziz's story across two projects — the majlis (C-2026-002) paid in
+ * full, so the 345.00 taken off him for its repair settles his unpaid work on Villa Al-Yasmin (C-2026-005) by
+ * offset (345.00, his VAT 45.00); the voucher for the rest is 2,208.00 (his VAT 288.00), his one tax invoice F-778
+ * (2,553.00, VAT 333.00) on both.
+ */
+export function withOffsetStory<T extends SubcontractorsData>(data: T, on: boolean): T {
+  if (!on) return data;
+  const g9 = data.agreements.find((g) => g.id === "g9");
+  if (!g9) return data;
+  const pay0 = g9.payments[0];
+  const a = { ...g9, payments: g9.payments.map((x) => ({ ...x, amount: 4500, vat: 586.96, taxable: 4500 })), offsets: [] };
+  const b = {
+    ...g9, id: "g9b", contract_id: "k2", number: "SA-2026-019", scope: "دهانات داخلية للفيلا", rate: 23, quantity_m2: 111, status: "active" as const, warranty: null, backcharges: [], voids: [], receipts: [], credit_notes: [],
+    work: [{ ...g9.work[0], id: "w9b", work_date: "2026-12-01", quantity_m2: 111, amount: 2553, net: 2220, vat: 333 }],
+    payments: [{ ...pay0, id: "p9b", number: "SP-2026-020", paid_on: "2026-12-10", amount: 2208, vat: 288, taxable: 2208, reference: "FT-70120", invoice_number: "F-778", invoice_date: "2026-12-10" }],
+    offsets: [{ ...pay0, id: "o2", number: "", backcharge_id: "bc1", method: "offset", reference: null, paid_on: "2026-12-07", amount: 345, vat: 45, taxable: 345, invoice_number: "F-778", invoice_date: "2026-12-10" }],
+    taken_now: 345,
+  };
+  return { ...data, agreements: [...data.agreements.map((g) => (g.id === "g9" ? { ...a, taken_now: 0 } : g)), b] };
+}
+
 /** His page (`/dev/preview/sub-page/invoice`): the same deductions with our invoices, as he reads them (4هـ-3). */
 const MAJLIS_TAXED = {
   ...MAJLIS,
+  // registered since June, his price with VAT: his work and voucher carry it (Sara, 4هـ-3)
+  work: MAJLIS.work.map((w) => ({ ...w, net: 3913.04, vat: 586.96 })),
+  payments: MAJLIS.payments.map((x) => ({ ...x, vat: 456.52, taxable: 3500, invoice_number: "F-1187", invoice_date: "2026-10-02" })),
   backcharges: [
     { id: "bc3", amount: 69, vat: 9, invoice: "INV-2026-007", credit_note: "CN-2026-002", status: "cancelled" as const, on: "2026-11-20", cancelled_on: "2026-11-24", about: "تشقق في دهان جدار مدخل المجلس.", forward_id: "f8" },
     { id: "bc1", amount: 345, vat: 45, invoice: "INV-2026-008", credit_note: null, status: "approved" as const, on: "2026-12-07", cancelled_on: null, about: "فقاعات في دهان سقف المجلس.", forward_id: "f4" },
   ],
 };
+const OFFSET_O1 = { id: "o1", paid_on: "2026-12-07", amount: 345, vat: 45, taxable: 345, invoice_number: null, invoice_date: null, estimated: true, our_invoice: "INV-2026-008" };
 export const SAMPLE_SUB_PAGE_INVOICE: SubPortalData = {
   ...SAMPLE_SUB_PAGE_MAINTENANCE,
   subcontractor: { ...PAINT_SUB, vat_number: "300987654300003", vat_since: "2026-06-01" },
   // the deduction settled his work by offset (4هـ-3 rule 6): his tax invoice for that work is awaited on it
-  agreements: [{ ...MAJLIS_TAXED, offsets: [{ id: "o1", paid_on: "2026-12-07", amount: 345, vat: 45, taxable: 345, invoice_number: null, invoice_date: null, estimated: true, our_invoice: "INV-2026-008" }] }],
+  agreements: [{ ...MAJLIS_TAXED, price_includes_vat: true, work: MAJLIS_TAXED.work, payments: MAJLIS_TAXED.payments, offsets: [OFFSET_O1], taken_now: 345 }],
   statement: subStatement(
     [{ id: MAJLIS.id, contract: MAJLIS.contract, client: MAJLIS.client, scope: MAJLIS.scope, stages: false }],
-    MAJLIS.work.map((w) => ({ ...w, agreement_id: MAJLIS.id })),
-    MAJLIS.payments.map((x) => ({ ...x, agreement_id: MAJLIS.id })),
+    MAJLIS_TAXED.work.map((w) => ({ ...w, agreement_id: MAJLIS.id })),
+    MAJLIS_TAXED.payments.map((x) => ({ ...x, agreement_id: MAJLIS.id })),
     [],
     MAJLIS_TAXED.backcharges.map((b) => ({ ...b, agreement_id: MAJLIS.id })),
+    [],
+    [],
+    [{ agreement_id: MAJLIS.id, on: OFFSET_O1.paid_on, amount: 345, vat: 45, invoice_number: null, estimated: true }],
   ),
 };
 
@@ -639,10 +672,14 @@ export const SAMPLE_SUB_STATEMENT_BACKCHARGE_TAX: SubStatementDoc = {
   sub: { ...SAMPLE_SUB_STATEMENT_BACKCHARGE.sub, vat_number: "300987654300003" },
   statement: subStatement(
     [{ id: PAINT_G9.id, contract: "C-2026-002", client: "أبو فهد · مجلس الملقا", scope: PAINT_G9.scope, stages: false }],
-    PAINT_G9.work.map((w) => ({ ...w, agreement_id: PAINT_G9.id })),
-    PAINT_G9.payments.map((x) => ({ ...x, agreement_id: PAINT_G9.id })),
+    MAJLIS_TAXED.work.map((w) => ({ ...w, agreement_id: PAINT_G9.id, percent: null, note: null })),
+    MAJLIS_TAXED.payments.map((x) => ({ ...x, agreement_id: PAINT_G9.id })),
     [],
     MAJLIS_TAXED.backcharges.map((b) => ({ ...b, agreement_id: PAINT_G9.id })),
+    [],
+    [],
+    // its offset (rule 9): his VAT on the work it settled under the paid column
+    [{ agreement_id: PAINT_G9.id, on: "2026-12-07", amount: 345, vat: 45, invoice_number: null, estimated: true }],
   ),
   agreements: SAMPLE_SUB_STATEMENT_BACKCHARGE.agreements.map((a) => ({ ...a, paid: 3500, taken: 345 })),
 };

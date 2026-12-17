@@ -172,7 +172,7 @@ export function SubPortalView({ data, logoUrl, token, maintenanceActions, receip
                                           {ts.rich("bcOurInvoice", { number: () => <DocNo>{e.b.invoice!}</DocNo> })}
                                         </Link>
                                       )}
-                                      {(e.b.vat ?? 0) > 0 && <>{e.b.invoice && " · "}{ts("bcVatIn", { vat: fmt.money(e.b.vat ?? 0) })}</>}
+                                      {(e.b.vat ?? 0) > 0 && <>{e.b.invoice && " · "}<span className="whitespace-nowrap">{ts("bcVatIn", { vat: fmt.money(e.b.vat ?? 0) })}</span></>}
                                       {e.b.credit_note && (
                                         <>
                                           {" · "}
@@ -322,8 +322,8 @@ function InvoiceDetails({ data, token }: { data: SubPortalData; token: string })
             return (
               <div key={p.offset ? `o-${p.paid_on}-${p.amount}` : p.number} className="grid gap-1 rounded-2xl bg-background p-3" data-testid={p.offset ? "sub-invoice-write-offset" : "sub-invoice-write"}>
                 {p.offset ? (
-                  // a repair deduction settled this work (4هـ-3): his invoice for it, our invoice named
-                  <p>{t.rich("writeForOffset", { date: fmt.date(p.paid_on), number: () => <DocNo>{p.our_invoice ?? ""}</DocNo> })}</p>
+                  // a repair deduction settled this work (4هـ-3): his invoice for his WORK — never our invoice's figures (Sara)
+                  <p>{t("writeForOffset", { date: fmt.date(p.paid_on), project: iso(p.project) })}</p>
                 ) : (
                 <p>
                   {t("writeFor")}{" "}

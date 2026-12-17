@@ -16,7 +16,7 @@ describe("the offset on the statement", () => {
   const st = subStatement(
     [A, B],
     [{ agreement_id: "a", work_date: "2027-01-10", amount: 3000, vat: 391.3, quantity_m2: 150, percent: null, note: null }, { agreement_id: "b", work_date: "2027-02-01", amount: 2553, vat: 333, quantity_m2: 111, percent: null, note: null }],
-    [{ agreement_id: "a", number: "SP-1", paid_on: "2027-01-12", amount: 3000, vat: 391.3 }, { agreement_id: "b", number: "SP-2", paid_on: "2027-02-11", amount: 1863, vat: 243 }],
+    [{ agreement_id: "a", number: "SP-1", paid_on: "2027-01-12", amount: 3000, vat: 391.3, method: "transfer" }, { agreement_id: "b", number: "SP-2", paid_on: "2027-02-11", amount: 1863, vat: 243, method: "transfer" }],
     [],
     [{ agreement_id: "a", on: "2027-02-09", amount: 690, status: "approved" }],
     [],

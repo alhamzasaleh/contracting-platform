@@ -72,12 +72,12 @@ export const portalRegistered = (sub: PortalSub, today: string) => registeredOn(
 
 /** His vouchers carrying VAT whose tax invoice we are still waiting for, oldest first (piece 2d-4). */
 export function awaitedInvoices<P extends { number: string; paid_on: string; amount: number; vat: number; estimated: boolean; taxable?: number }>(
-  agreements: { contract: string; payments: P[]; /** repair deductions settling his work (4هـ-3): his invoice for that work goes on them too */ offsets?: { paid_on: string; amount: number; vat: number; estimated: boolean; taxable: number; our_invoice?: string | null }[] }[],
+  agreements: { contract: string; /** «العميل · المشروع» — an offset names his work there (Sara) */ client?: string; payments: P[]; /** repair deductions settling his work (4هـ-3): his invoice for that work goes on them too */ offsets?: { paid_on: string; amount: number; vat: number; estimated: boolean; taxable: number; our_invoice?: string | null }[] }[],
 ) {
   return agreements
     .flatMap((g) => [
-      ...g.payments.filter((p) => p.estimated && p.vat > 0).map((p) => ({ ...p, contract: g.contract, offset: false as const, our_invoice: null as string | null })),
-      ...(g.offsets ?? []).filter((o) => o.estimated && o.vat > 0).map((o) => ({ ...o, number: "", contract: g.contract, offset: true as const, our_invoice: o.our_invoice ?? null })),
+      ...g.payments.filter((p) => p.estimated && p.vat > 0).map((p) => ({ ...p, contract: g.contract, project: g.client ?? g.contract, offset: false as const, our_invoice: null as string | null })),
+      ...(g.offsets ?? []).filter((o) => o.estimated && o.vat > 0).map((o) => ({ ...o, number: "", contract: g.contract, project: g.client ?? g.contract, offset: true as const, our_invoice: o.our_invoice ?? null })),
     ])
     .sort((a, b) => (a.paid_on === b.paid_on ? a.number.localeCompare(b.number) : a.paid_on < b.paid_on ? -1 : 1));
 }
