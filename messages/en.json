@@ -6108,8 +6108,9 @@
     "orderEndSupply": "Expected delivery",
     "subOnReceipt": "when the client receives the items",
     "paymentsMerged": "Payments that landed on the same moment were joined into one.",
-    "installLines": "{count, plural, one {A line looks like installation} other {# lines look like installation}}, and the quote is supply only: remove or change them, or the quote can’t be issued.",
-    "lineInstall": "This line looks like installation, and the quote is supply only: remove or change it."
+    "installLines": "{count, plural, one {A line looks like installation} other {# lines look like installation}}, and the quote is supply only: remove or change them.",
+    "lineInstall": "This line looks like installation, but the quote is supply only. Remove or change it, or the quote can’t be issued.",
+    "lineLump": "A lump sum: make sure it isn’t installation, as the quote is supply only."
   },
   "financeTabs": {
     "tabOverview": "Collections & profit",

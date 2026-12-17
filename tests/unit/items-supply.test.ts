@@ -3,7 +3,7 @@ import {
   SUPPLY_EVENTS, defaultOrder, eventsFor, itemsClientView, orderMode, priceItems, supplyEvents, type ItemsSelection, type OrderTerms,
 } from "@/lib/items";
 import { itemsSelectionSchema } from "@/lib/items/schema";
-import { eventWord, looksInstall, remembersCosts } from "@/lib/items";
+import { eventWord, looksInstall, namesInstall, remembersCosts } from "@/lib/items";
 import { switchOrderMode } from "@/lib/items/mode";
 
 /**
@@ -139,5 +139,16 @@ describe("switching the type (Munira, Dec 2026)", () => {
     expect(looksInstall({ name: "Cable installation", unit: "m" })).toBe(true);
     expect(looksInstall({ name: "كيبل شبكة Cat6", unit: "m" })).toBe(false);
     expect(looksInstall({ name: "كاميرا 4 ميجا", unit: "pcs" })).toBe(false);
+  });
+
+  it("only a line NAMED installation stops issuing; delivery fees and other lump sums never (Abdulaziz, Dec 2026)", () => {
+    // «رسوم توصيل» / «نقل» is ordinary on a supply quote: neither warned nor refused for its name
+    expect(looksInstall({ name: "رسوم توصيل للموقع", unit: "pcs" })).toBe(false);
+    expect(namesInstall({ name: "رسوم توصيل للموقع", unit: "lump" })).toBe(false);
+    expect(namesInstall({ name: "نقل", unit: "lump" })).toBe(false);
+    // a lump sum is pointed out on the line (it may be installation), never refused
+    expect(looksInstall({ name: "رسوم توصيل للموقع", unit: "lump" })).toBe(true);
+    expect(namesInstall({ name: "تركيب وبرمجة وتشغيل", unit: "lump" })).toBe(true);
+    expect(namesInstall({ name: "Cable installation", unit: "m" })).toBe(true);
   });
 });

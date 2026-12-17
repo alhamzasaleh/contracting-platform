@@ -24,7 +24,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import type { MarketerChoice } from "@/lib/data/marketers";
-import { ITEM_UNITS, SUPPLY_STAGE, eventWord, eventsFor, looksInstall, itemsVatRates, orderMode, priceItems, type ItemLine, type ItemsSelection, type OrderEvent, type OrderMode } from "@/lib/items";
+import { ITEM_UNITS, SUPPLY_STAGE, eventWord, eventsFor, looksInstall, namesInstall, itemsVatRates, orderMode, priceItems, type ItemLine, type ItemsSelection, type OrderEvent, type OrderMode } from "@/lib/items";
 import { subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import type { ItemsSubChoice } from "@/lib/data/items";
 import { ItemsSubCard, type SubIssuer, type SubPick } from "@/components/items/items-sub";
@@ -366,7 +366,7 @@ export function ItemsEditorView({
                       </p>
                     )}
                     {r.unclear && <p className="text-[12px] text-warning">{t("unclear")}</p>}
-                    {supply && looksInstall(r) && <p className="text-[12px] text-warning" data-testid="items-line-install">{t("lineInstall")}</p>}
+                    {supply && looksInstall(r) && <p className="text-[12px] text-warning" data-testid="items-line-install">{t(namesInstall(r) ? "lineInstall" : "lineLump")}</p>}
                   </li>
                 );
               })}

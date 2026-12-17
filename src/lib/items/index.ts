@@ -51,7 +51,14 @@ export function remembersCosts(order: Partial<OrderTerms> | null | undefined, re
  * on a supply-only quote it contradicts «ولا تشمل التركيب» — said on the line, never refused (Sara, Dec 2026).
  */
 export function looksInstall(l: { name: string; unit: string }): boolean {
-  return l.unit === "lump" || /تركيب|تمديد|برمجة|تشغيل|توصيل|install|wiring|programm|set ?up|start-?up/i.test(l.name);
+  return l.unit === "lump" || namesInstall(l);
+}
+/**
+ * A line NAMED as installation work — what stops a supply-only quote from being issued. A lump sum alone
+ * («رسوم توصيل», «نقل») is an ordinary supply line: only pointed out by `looksInstall` (Abdulaziz, Dec 2026).
+ */
+export function namesInstall(l: { name: string; unit?: string }): boolean {
+  return /تركيب|تمديد|برمجة|تشغيل|install|wiring|programm|set ?up|start-?up/i.test(l.name);
 }
 /** every payment falls on a moment its mode offers */
 export function supplyEvents(o: OrderTerms): boolean {
