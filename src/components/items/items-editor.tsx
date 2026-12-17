@@ -24,7 +24,7 @@ import type { ActionResult } from "@/lib/actions";
 import { settle } from "@/lib/client/action";
 import { useFailureText } from "@/lib/client/failure-text";
 import type { MarketerChoice } from "@/lib/data/marketers";
-import { ITEM_UNITS, SUPPLY_STAGE, eventsFor, itemsVatRates, orderMode, priceItems, type ItemLine, type ItemsSelection, type OrderEvent, type OrderMode } from "@/lib/items";
+import { ITEM_UNITS, SUPPLY_STAGE, eventWord, eventsFor, itemsVatRates, orderMode, priceItems, type ItemLine, type ItemsSelection, type OrderEvent, type OrderMode } from "@/lib/items";
 import { subTermsProblems, type SubStage, type SubTerm } from "@/lib/items/subcontractor";
 import type { ItemsSubChoice } from "@/lib/data/items";
 import { ItemsSubCard, type SubIssuer, type SubPick } from "@/components/items/items-sub";
@@ -32,6 +32,7 @@ import { clientAdvanceOf, subAgreementValue } from "@/lib/items/subcontractor";
 import type { CatalogueItem, ItemsQuoteDraft } from "@/lib/items/read";
 import { toNumber } from "@/lib/validation/numbers";
 import { manualBelowMin } from "@/lib/items";
+import { switchOrderMode } from "@/lib/items/mode";
 import { cn } from "@/lib/utils";
 
 type Row = ItemLine & { key: string; unclear?: boolean; /** remounts the price field on «back to the computed price» */ priceReset?: number; /** text typed in the price field that isn't a price (0, letters) */ priceBad?: boolean };
@@ -42,7 +43,7 @@ export type ItemsRead = (fd: FormData) => Promise<ActionResult<ItemsQuoteDraft &
 export function ItemsEditorView({
   quote, survey, client, service, items, initial, discount: initialDiscount, notes: initialNotes,
   minMargin, vatPercent, vatRates, canRemember, supplyStage = true, partners = [], partnerId = null, ownerSaves = false, onSave, onRead, base = "",
-  subs = [], stages = [], sub = null, companyVat = false,
+  subs = [], stages = [], sub = null, companyVat = false, installWarranty: serviceWarranty = 12,
 }: {
   quote: { id: string; number: string } | null;
   survey: { id: string; number: string; title: string | null };
@@ -51,6 +52,8 @@ export function ItemsEditorView({
   items: CatalogueItem[];
   initial: ItemsSelection;
   supplyStage?: boolean;
+  /** the warranty an installation starts with (the service's, else the company's): a supply-only quote switched to supply + install takes it (Munira, Dec 2026) */
+  installWarranty?: number;
   discount: number;
   notes: string | null;
   minMargin: number;
@@ -94,7 +97,7 @@ export function ItemsEditorView({
   const [days, setDays] = React.useState(initial.order.days);
   const [warranty, setWarranty] = React.useState(initial.order.warrantyMonths);
   // the warranty typed for supply + install comes back when the owner switches back
-  const installWarranty = React.useRef(supply ? null : initial.order.warrantyMonths);
+  const installWarranty = React.useRef(supply ? serviceWarranty : initial.order.warrantyMonths);
   const [termsReset, setTermsReset] = React.useState(false);
   const [payments, setPayments] = React.useState(() =>
     initial.order.payments.map((p, i) => ({ ...p, label: p.label || t(`pay_${p.event}`), key: `p${i}` })),
@@ -131,32 +134,16 @@ export function ItemsEditorView({
   const paySum = payments.reduce((s, p) => s + (p.percent || 0), 0);
   const active = items.filter((i) => i.active !== false);
 
-  /**
-   * Switching the quote's type: payments keep their shares and move to the moments this type offers
-   * (supply only: on acceptance or on delivery); a payment named by default takes its new moment's
-   * name; supply only has no warranty by default (the one typed for supply + install comes back);
-   * his payment terms naming a stage this type hasn't go back to the client's percentages.
-   */
+  /** Switching the quote's type: one rule (`switchOrderMode`) — payments' moments, the warranty, his terms. */
   function switchMode(next: OrderMode) {
-    if (next === mode) return;
-    const allowed = eventsFor(next);
-    setPayments((ps) => ps.map((p) => {
-      if (allowed.includes(p.event)) return p;
-      const ev: OrderEvent = p.event === "signing" ? "signing" : "handover";
-      return { ...p, event: ev, label: p.label === t(`pay_${p.event}`) ? t(`pay_${ev}`) : p.label };
-    }));
-    if (next === "supply") {
-      installWarranty.current = warranty;
-      setWarranty(0);
-    } else {
-      setWarranty(installWarranty.current ?? initial.order.warrantyMonths);
-    }
-    const nextStages = next === "supply" ? [{ name: SUPPLY_STAGE, payment_event: "handover" }] : stages;
-    if (subTerms && subTermsProblems(subTerms, nextStages).length > 0) {
-      setSubTerms(null);
-      setTermsReset(true);
-    }
-    setMode(next);
+    const r = switchOrderMode({ mode, payments, warranty, installWarranty: installWarranty.current, subTerms }, next, { stages, label: (e) => t(`pay_${e}`) });
+    if (r.mode === mode) return;
+    setPayments(r.payments);
+    setWarranty(r.warranty);
+    installWarranty.current = r.installWarranty;
+    setSubTerms(r.subTerms);
+    if (r.termsReset) setTermsReset(true);
+    setMode(r.mode);
   }
 
   const patch = (k: string, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...p } : r)));
@@ -405,7 +392,7 @@ export function ItemsEditorView({
                   action={payments.length > 1 ? <IconButton label={t("removePayment")} onClick={() => setPayments((ps) => ps.filter((x) => x.key !== p.key))} className="size-9 text-danger"><Trash2 /></IconButton> : undefined}>
                   <NativeSelect id={`${p.key}-e`} value={p.event} onChange={(e) => setPayments((ps) => ps.map((x) => (x.key === p.key ? { ...x, event: e.target.value as OrderEvent } : x)))}>
                     {/* the field says «تستحق»: its choices start with «عند …» (Sara, Dec 2026) */}
-                    {events.map((ev) => <option key={ev} value={ev}>{t(`on_${ev}`)}</option>)}
+                    {events.map((ev) => <option key={ev} value={ev}>{t(`on_${eventWord(ev, supply)}` as "on_signing")}</option>)}
                   </NativeSelect>
                 </Field>
               </li>

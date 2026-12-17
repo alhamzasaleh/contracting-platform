@@ -175,6 +175,7 @@ export async function loadItemsEditor(session: SessionContext, args: { surveyNum
     // a payment «after the supply» is asked by itself only when the order has a supply stage
     // (the default stages do; the service's own ones need one named «توريد» — private.stage_template)
     supplyStage: stages.some((x) => x.payment_event === "material_supply"),
+    installWarranty: defaultOrder(service.days, service.warrantyMonths ?? (settings?.default_warranty_months ?? null)).warrantyMonths,
     partners, partnerId: defaultPartner(quote, client.marketer_id),
     // the quote's subcontractor (else the service's default) and his payment terms (null = the client's percentages)
     subs: subs.choices,

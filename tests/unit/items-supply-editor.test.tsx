@@ -29,7 +29,9 @@ describe("the items editor: supply + install or supply only", () => {
     expect(html).toContain('data-mode="supply"');
     expect(html).not.toContain(">عند توريد الأجهزة</option>");
     expect(html).not.toContain(">حسب الاتفاق</option>");
-    expect(html).toContain(">عند التسليم</option>");
+    // the last payment falls due on receipt (Abdulaziz's sheet; Munira, Dec 2026)
+    expect(html).toContain(">عند الاستلام</option>");
+    expect(html).not.toContain(">عند التسليم</option>");
     expect(html).toContain("مدة التوريد");
     expect(html).not.toContain("احفظ البنود الجديدة في بنود الخدمة");
     expect(html).toContain("تكلفة البند المحفوظ شاملة التركيب");
@@ -51,5 +53,7 @@ describe("the supply-only quote the client reads", () => {
     expect(html).toContain("عقد توريد مبسّط");
     expect(html).not.toContain("تركيبها وتشغيلها");
     expect(html).not.toContain("ضمان");
+    expect(html).toContain("تستحق عند الاستلام");
+    expect(html).not.toContain("تستحق عند التسليم");
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { viewSupply } from "@/lib/items";
 import { measureStatusKey } from "@/lib/measurements";
 import { ShareProjectLink } from "@/components/portal/share-link";
 import { useAutoSentToast } from "@/lib/client/wa-auto";
@@ -711,7 +712,7 @@ function MeasurementSummary({ detail, base, refund, inFile = false }: {
   const t = useTranslations("measure");
   const tp = useTranslations("projects");
   const { fmt } = useFormatter();
-  const dueOfM = usePaymentDue(detail.contract.service);
+  const dueOfM = usePaymentDue(detail.contract.service, viewSupply(detail.quote.view));
   const [refunding, setRefunding] = React.useState<{ id: string; number: string; credit_amount: number } | null>(null);
   const m = detail.measurements;
   if (!m || !m.sheets.length) return null;
@@ -785,7 +786,7 @@ function ContractPayments({ summary = true, onReviewOpen, detail, request, recor
   const { fmt } = useFormatter();
   const { run, pending } = useActionRunner();
   const [paying, setPaying] = React.useState<{ id: string; label: string; left: number } | null>(null);
-  const dueOf = usePaymentDue(detail.contract.service);
+  const dueOf = usePaymentDue(detail.contract.service, viewSupply(detail.quote.view));
   // each payment says when it falls due, as in the contract (settlement / additional-work rows keep their own name)
   const lineOf = (p: { label: string; kind?: string; due_event?: string | null; seq?: number | null }) => (p.kind === "measurement" ? p.label : dueOf(p).line);
   const c = detail.contract;
@@ -895,7 +896,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
   const tpf = useTranslations("projectFile");
   const tms = useTranslations("measure");
   const tinv = useTranslations("invoice");
-  const dueOf = usePaymentDue(detail.contract.service);
+  const dueOf = usePaymentDue(detail.contract.service, viewSupply(detail.quote.view));
   // one way of naming every payment of the schedule: «الدفعة 2 · تستحق عند …» (Sara, Dec 2026); a settlement
   // and an additional work keep their own names
   const nameOf = (p: (typeof rows)[number]) =>
@@ -1007,7 +1008,7 @@ function CompactPayments({ rows, detail, lineOf, pending, onRequest, onRecord, t
 /** Ready messages from the owner's own WhatsApp: payment requests, receipts, addenda awaiting acceptance. */
 function ClientMessages({ detail, orgName, hasBank }: { detail: ContractDetail; orgName: string; hasBank: boolean }) {
   const t = useTranslations("wa");
-  const dueOf = usePaymentDue(detail.contract.service);
+  const dueOf = usePaymentDue(detail.contract.service, viewSupply(detail.quote.view));
   const paymentName = usePaymentName(detail.contract.service);
   const { fmt } = useFormatter();
   const { contract: c, client } = detail;

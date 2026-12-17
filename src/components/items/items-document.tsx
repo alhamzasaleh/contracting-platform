@@ -2,7 +2,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useFormatter } from "@/components/formatter-provider";
 import { useUnitText } from "@/components/forms/form-kit";
-import { orderMode, type ItemsClientView, type OrderEvent } from "@/lib/items";
+import { eventWord, orderMode, type ItemsClientView, type OrderEvent } from "@/lib/items";
 
 /** the service's name in the reader's language; a supply-only quote says so after it («شبكات · توريد فقط») */
 export function useItemsServiceName() {
@@ -15,9 +15,9 @@ export function useItemsServiceName() {
 }
 
 /** when a payment of the order is due, in words */
-export function useOrderDue() {
+export function useOrderDue(supply = false) {
   const t = useTranslations("items");
-  return (e: OrderEvent) => t(`due_${e}`);
+  return (e: OrderEvent) => t(`due_${eventWord(e, supply)}` as "due_signing");
 }
 
 /** The items with quantity and price, then the totals (quote, order, client page, print). */
@@ -100,10 +100,10 @@ export function ItemsTerms({ view, validUntil, notes, accepted }: { view: ItemsC
   const t = useTranslations("doc");
   const ti = useTranslations("items");
   const tc = useTranslations("contract");
-  const due = useOrderDue();
-  const { fmt } = useFormatter();
   const o = view.order;
   const supply = orderMode(o) === "supply";
+  const due = useOrderDue(supply);
+  const { fmt } = useFormatter();
   // the amounts the payments will take (the last absorbs rounding, as the database does)
   const first = o.payments.map((p) => Math.round(view.total * p.percent) / 100);
   const amounts = first.map((a, i) => (i === first.length - 1 ? Math.round((view.total - first.slice(0, -1).reduce((s, x) => s + x, 0)) * 100) / 100 : a));

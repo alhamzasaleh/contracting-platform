@@ -32,6 +32,20 @@ export function orderMode(o: Partial<OrderTerms> | null | undefined): OrderMode 
 export function eventsFor(mode: OrderMode): readonly OrderEvent[] {
   return mode === "supply" ? SUPPLY_EVENTS : ORDER_EVENTS;
 }
+/**
+ * The words of a payment's moment (items.on_* / items.due_*): on a supply-only order the last one falls
+ * due when the client receives the items — «عند الاستلام», not «عند التسليم» (Abdulaziz's sheet).
+ */
+export function eventWord(e: string, supply: boolean): string {
+  return supply && e === "handover" ? "handoverSupply" : e;
+}
+/**
+ * «احفظ البنود في الخدمة» saves the costs as the service's supply + install prices: never from a
+ * supply-only quote (its costs are supply alone — checked on the server too; Munira, Dec 2026).
+ */
+export function remembersCosts(order: Partial<OrderTerms> | null | undefined, remember: boolean | undefined): boolean {
+  return !!remember && orderMode(order) !== "supply";
+}
 /** every payment falls on a moment its mode offers */
 export function supplyEvents(o: OrderTerms): boolean {
   const allowed = eventsFor(orderMode(o));

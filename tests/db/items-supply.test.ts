@@ -118,3 +118,34 @@ describe("supply only: the client accepts", () => {
     expect((await stagesOf(c.id)).map((s) => s.name)).toEqual(["توريد الأجهزة", "التمديد والتركيب", "البرمجة والتشغيل", "التسليم"]);
   });
 });
+
+describe("example (b) through the app's own save (Munira, Dec 2026)", () => {
+  it("305 m of Cat6 at 2.35 → 1,227.63: payments 368.29 + 859.34, first invoice 320.25 + 48.04, his agreement 824.26 = 247.28 + 576.98", async () => {
+    const { priceItems, itemsClientView } = await import("@/lib/items");
+    const sel = {
+      kind: "items" as const, serviceId: service, lines: [{ itemId: null, name: "كيبل شبكة Cat6", model: null, brand: null, unit: "m" as const, qty: 305, cost: 2.35 }],
+      marginPercent: 28, contingencyPercent: 0, roundingStep: 0.25, showModels: false,
+      order: { mode: "supply" as const, days: 3, warrantyMonths: 0, payments: [{ label: "دفعة مقدمة", percent: 30, event: "signing" as const }, { label: "الدفعة الأخيرة", percent: 70, event: "handover" as const }] },
+    };
+    const o = priceItems(sel, { discountPercent: 0, vatPercent: 15 });
+    expect([o.subtotal, o.vat, o.total]).toEqual([1067.5, 160.13, 1227.63]);
+    const cv = itemsClientView(sel, o, { name: "شبكات", nameEn: null });
+    const payload = JSON.stringify({
+      version: { selection: sel, quantities: {}, client_view: cv, pricing_method: "lump", estimated: false,
+                 discount: 0, subtotal: o.subtotal, vat_percent: 15, vat: o.vat, total: o.total, notes: null, problems: 0 },
+      costs: { cost: o.cost, cost_with_contingency: o.cost, margin_percent: 28, lines: [], purchase_list: [], marketer_id: null, commission_percent: 0 },
+    });
+    const survey = (await as({ userId: owner }, (q) => q<{ id: string }>("insert into public.surveys (organization_id, client_id, title) values ($1,$2,'شبكة فيلا الملقا') returning id", [org, client]))).rows[0].id;
+    const newQ = JSON.stringify({ organization_id: org, survey_id: survey, service: "items", service_id: service });
+    const r = await as("service_role", (q) => q<{ quote_id: string; quote_number: string }>("select * from public.save_items_quote($1,null,$2::jsonb,$3::jsonb,$4::jsonb,null)", [owner, newQ, payload, JSON.stringify({ id: sub })]));
+    await issueAndSend(r.rows[0].quote_id, "z");
+    expect(await accept(r.rows[0].quote_number, tok("z"))).toBe(true);
+    const c = await contractOf(r.rows[0].quote_id);
+    expect(c.supply_only).toBe(true);
+    const pays = await asAdmin((q) => q<{ amount: string }>("select amount from public.contract_payments where contract_id = $1 order by seq", [c.id]));
+    expect(pays.rows.map((x) => x.amount)).toEqual(["368.29", "859.34"]);
+    const inv = await asAdmin((q) => q<{ subtotal: string; vat: string }>("select subtotal, vat from public.invoices where contract_id = $1 and party = 'client'", [c.id]));
+    expect(inv.rows).toEqual([{ subtotal: "320.25", vat: "48.04" }]);
+    expect((await dues(c.id)).map((d) => d.amount)).toEqual(["247.28", "576.98"]);
+  });
+});

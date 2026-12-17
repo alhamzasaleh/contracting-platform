@@ -3,6 +3,8 @@ import {
   SUPPLY_EVENTS, defaultOrder, eventsFor, itemsClientView, orderMode, priceItems, supplyEvents, type ItemsSelection, type OrderTerms,
 } from "@/lib/items";
 import { itemsSelectionSchema } from "@/lib/items/schema";
+import { eventWord, remembersCosts } from "@/lib/items";
+import { switchOrderMode } from "@/lib/items/mode";
 
 /**
  * «توريد فقط» (Saleh, 17 Dec 2026: «توريد ما تكون فيه مراحل، يتم إثبات التسليم والاستلام والدفع»):
@@ -68,5 +70,56 @@ describe("supply only", () => {
     const { mode: _m, ...noMode } = supplyOrder;
     void _m;
     expect(itemsSelectionSchema.safeParse({ ...base, order: noMode }).success).toBe(true);
+  });
+});
+
+describe("switching the type (Munira, Dec 2026)", () => {
+  const label = (e: string) => ({ signing: "دفعة مقدمة", handover: "الدفعة الأخيرة", material_supply: "عند التوريد", custom: "دفعة" })[e]!;
+  const stages = [{ name: "توريد الأجهزة", payment_event: "material_supply" }, { name: "التمديد والتركيب", payment_event: null }, { name: "التسليم", payment_event: "handover" }];
+  const install = {
+    mode: "install" as const, warranty: 12, installWarranty: 12,
+    payments: [{ label: "مقدم", percent: 50, event: "signing" as const }, { label: "بعد البرمجة", percent: 30, event: "custom" as const }, { label: "الأخيرة", percent: 20, event: "handover" as const }],
+    subTerms: [{ percent: 40, event: "signing" as const }, { percent: 60, event: "stage" as const, stage: "التمديد والتركيب" }],
+  };
+
+  it("to supply only: moments moved and renamed, no warranty, his install-stage terms back to the client's", () => {
+    const r = switchOrderMode(install, "supply", { stages, label });
+    expect(r.payments).toEqual([
+      { label: "مقدم", percent: 50, event: "signing" },
+      { label: "الدفعة الأخيرة", percent: 30, event: "handover" },
+      { label: "الأخيرة", percent: 20, event: "handover" },
+    ]);
+    expect(r.warranty).toBe(0);
+    expect(r.subTerms).toBeNull();
+    expect(r.termsReset).toBe(true);
+    // and back: the installation's 12 months come back
+    const back = switchOrderMode(r, "install", { stages, label });
+    expect(back.warranty).toBe(12);
+    expect(back.termsReset).toBe(false);
+  });
+
+  it("a quote saved as supply only switched to supply + install takes the service's warranty, never 0", () => {
+    const saved = { mode: "supply" as const, warranty: 0, installWarranty: 12, payments: supplyOrder.payments, subTerms: null };
+    expect(switchOrderMode(saved, "install", { stages, label }).warranty).toBe(12);
+  });
+
+  it("his terms that fit the delivery stay", () => {
+    const fit = { ...install, subTerms: [{ percent: 100, event: "signing" as const }] };
+    const r = switchOrderMode(fit, "supply", { stages, label });
+    expect(r.subTerms).toEqual(fit.subTerms);
+    expect(r.termsReset).toBe(false);
+  });
+
+  it("the last payment of supply only reads «عند الاستلام»; supply + install keeps «عند التسليم»", () => {
+    expect(eventWord("handover", true)).toBe("handoverSupply");
+    expect(eventWord("handover", false)).toBe("handover");
+    expect(eventWord("signing", true)).toBe("signing");
+  });
+
+  it("a supply-only quote never saves its costs as the service's supply + install prices", () => {
+    expect(remembersCosts(supplyOrder, true)).toBe(false);
+    expect(remembersCosts({ ...supplyOrder, mode: "install" }, true)).toBe(true);
+    expect(remembersCosts(undefined, true)).toBe(true);
+    expect(remembersCosts(supplyOrder, false)).toBe(false);
   });
 });

@@ -15,7 +15,7 @@ import { readItemsQuote } from "@/lib/ai/items-quote";
 import { loadItemsService, loadItemsStages, loadItemsSubs, loadOrderStages, loadServiceItems } from "@/lib/data/items";
 import { loadMarketerChoices } from "@/lib/data/marketers";
 import { effectiveVatPercent } from "@/lib/costing";
-import { isItemsView, itemsApprovals, itemsClientView, itemsVatRates, manualBelowMin, orderMode, priceItems, type ItemsSelection } from "@/lib/items";
+import { isItemsView, itemsApprovals, itemsClientView, itemsVatRates, manualBelowMin, orderMode, priceItems, remembersCosts, type ItemsSelection } from "@/lib/items";
 import { cleanItemsQuote, matchItems, type ItemsQuoteDraft } from "@/lib/items/read";
 import { itemsSaveSchema, subTermSchema } from "@/lib/items/schema";
 import { cleanSubDetails, matchSubcontractor, subTermsProblems, termsFromRead, type SubTerm } from "@/lib/items/subcontractor";
@@ -156,7 +156,7 @@ export async function saveItemsQuoteVersion(input: unknown): Promise<ActionResul
   await supabase.from("quotes").update({ status: waiting ? "pending_approval" : "draft" }).eq("id", quoteId);
 
   // new lines join the service's items (the owner's catalogue), never changing a saved one
-  if (v.remember && can(session, "catalogue.manage")) {
+  if (remembersCosts(sel.order, v.remember) && can(session, "catalogue.manage")) {
     // each with whose quote its cost came from and the day (owner: «آخر سعر مقروء مع اسم المقاول») —
     // through apply_service_items, the only writer of those stamps
     const rows = newCatalogueItems(sel.lines, items).map((r) => ({ ...r, ...(version.subcontractor_id ? { cost_from: version.subcontractor_id } : {}) }));

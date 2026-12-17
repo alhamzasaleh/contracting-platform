@@ -7,7 +7,7 @@ import { IbanQr } from "@/components/documents/iban-qr";
 import { useFormatter } from "@/components/formatter-provider";
 import { IncludedList, QuoteHead, workItemLabel } from "@/components/quotes/quote-document";
 import { ItemsBody, ItemsTerms, useItemsServiceName } from "@/components/items/items-document";
-import { isItemsView, orderMode, type ItemsClientView } from "@/lib/items";
+import { eventWord, isItemsView, orderMode, type ItemsClientView } from "@/lib/items";
 import type { QuoteService } from "@/lib/pricing";
 import type { ClientView } from "@/lib/quotes";
 import { hasWarranty, isArabicOrdinal, paymentDue, valueUnitKey } from "@/lib/contracts";
@@ -64,15 +64,17 @@ export type ContractClient = {
 const localPhone = (p: string | null) => (p ? (p.startsWith("966") ? `0${p.slice(3)}` : p) : null);
 
 /** When a payment falls due, in the contract's words (event → «عند استلام مرحلة …»; «أخرى» → its own wording). */
-export function usePaymentDue(service?: string | null) {
+export function usePaymentDue(service?: string | null, supplyOnly = false) {
   const t = useTranslations("contract");
   const ti = useTranslations("items");
   const english = useLocale() === "en";
   // an items order has no contract: its first payment falls due on accepting the quote
-  return (p: { label: string; due_event?: string | null; service?: string | null; seq?: number | null }) => {
+  return (p: { label: string; due_event?: string | null; service?: string | null; seq?: number | null; supply?: boolean }) => {
     const items = (p.service ?? service) === "items";
+    // a supply-only order's last payment falls due on receipt («عند الاستلام»)
+    const supply = items && (p.supply ?? supplyOnly);
     const d = paymentDue(p, (e) => t(`event_${e}` as "event_signing"), (stage) => t("due_stage", { stage: iso(stage) }));
-    const dueText = d.event ? (items ? ti(`on_${d.event}` as "on_signing") : t(`due_${d.event}`)) : d.text;
+    const dueText = d.event ? (items ? ti(`on_${eventWord(d.event, supply)}` as "on_signing") : t(`due_${d.event}`)) : d.text;
     // one line for lists and messages: «الأولى · عند …»; a stage payment (no name of its own) reads «الدفعة n · عند استلام مرحلة …»
     // an Arabic ordinal name on an English page reads «Payment n» (it only repeated the number)
     const own = english && isArabicOrdinal(d.name) ? (p.seq ? t("paymentN", { n: p.seq }) : null) : d.name;
