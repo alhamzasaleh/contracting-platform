@@ -1,19 +1,22 @@
 import "server-only";
 import { can, type SessionContext } from "@/lib/auth/session";
-import { cashPosition, type CashMove } from "@/lib/finance/cash";
+import { cashPosition, moveHref, type CashMove, type CashSide } from "@/lib/finance/cash";
+import type { CashView } from "@/lib/data/finance";
 import type { CashTransfer } from "@/lib/finance/cash-transfer";
 import { createClient } from "@/lib/supabase/server";
 
 /** «النقدية» (cash sheet piece 1): the bank and box now, and the internal transfer vouchers between them */
 export type CashTransfersData = {
   transfers: CashTransfer[];
-  /** today's balance and its written day per account; null when it was never written */
-  bank: { now: number; on: string } | null;
-  box: { now: number; on: string } | null;
+  /** each account as the home page shows it (written balance, in / out after it, the movements); null when never written */
+  bank: CashView | null;
+  box: CashView | null;
   today: string;
   /** finance.manage records; the owner alone cancels */
   canRecord: boolean;
   canCancel: boolean;
+  /** finance.manage writes the balances (on the home page) */
+  canWriteBalance: boolean;
 };
 
 const n = (v: unknown) => Number(v ?? 0);
@@ -24,7 +27,7 @@ export async function loadCashTransfers(session: SessionContext, today: string):
   const supabase = await createClient();
   const orgId = session.organization.id;
   const [{ data: rows, error }, { data: st, error: e1 }] = await Promise.all([
-    supabase.from("cash_transfers").select("id, number, direction, amount, moved_on, reason, reference, status, cancel_reason, created_at").eq("organization_id", orgId).order("moved_on", { ascending: false }).limit(2000),
+    supabase.from("cash_transfers").select("id, number, direction, amount, moved_on, reason, reference, status, cancel_reason, cancelled_at, created_at").eq("organization_id", orgId).order("moved_on", { ascending: false }).limit(2000),
     supabase.from("finance_settings").select("cash_balance, cash_balance_on, box_balance, box_balance_on").eq("organization_id", orgId).maybeSingle(),
   ]);
   if (error || e1) throw new Error("cash transfers failed");
@@ -36,8 +39,10 @@ export async function loadCashTransfers(session: SessionContext, today: string):
     if (e2) throw new Error("cash movements failed");
     const moves = (mv ?? []).map((m) => ({ day: m.day, account: m.account, amount: n(m.amount), kind: m.kind, number: m.number }) as CashMove);
     const p = cashPosition({ bank: { amount: n(st.cash_balance), on: st.cash_balance_on }, box: st.box_balance_on ? { amount: n(st.box_balance), on: st.box_balance_on } : null }, moves);
-    bank = { now: p.bank.now, on: p.bank.on };
-    box = p.box ? { now: p.box.now, on: p.box.on } : null;
+    const canSee = { purchases: can(session, "purchases.view"), finance: true, hr: can(session, "hr.view"), projects: can(session, "projects.view"), owner: session.role === "owner" };
+    const view = (x: CashSide): CashView => ({ ...x, moves: x.moves.slice(0, 60).map((m) => ({ ...m, href: moveHref(m, canSee) })), more: Math.max(0, x.moves.length - 60) });
+    bank = view(p.bank);
+    box = p.box ? view(p.box) : null;
   }
   return {
     transfers: (rows ?? []).map((r) => ({ ...r, amount: n(r.amount) }) as CashTransfer),
@@ -46,6 +51,7 @@ export async function loadCashTransfers(session: SessionContext, today: string):
     today,
     canRecord: can(session, "finance.manage"),
     canCancel: session.role === "owner",
+    canWriteBalance: can(session, "finance.manage"),
   };
 }
 
@@ -53,7 +59,7 @@ export async function loadCashTransfers(session: SessionContext, today: string):
 export async function loadCashTransferVoucher(session: SessionContext, number: string) {
   if (!can(session, "finance.view") || !/^TR-\d{4}-\d{3,6}$/.test(number)) return null;
   const supabase = await createClient();
-  const { data, error } = await supabase.from("cash_transfers").select("number, direction, amount, moved_on, reason, reference, status, cancel_reason, cancelled_at").eq("organization_id", session.organization.id).eq("number", number).maybeSingle();
+  const { data, error } = await supabase.from("cash_transfers").select("number, direction, amount, moved_on, reason, reference, bank, status, cancel_reason, cancelled_at").eq("organization_id", session.organization.id).eq("number", number).maybeSingle();
   if (error) throw new Error("cash transfer voucher failed");
   if (!data) return null;
   const { cancelled_at, ...rest } = data;

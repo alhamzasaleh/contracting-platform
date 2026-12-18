@@ -15,6 +15,7 @@ export type CashTransfer = {
   reference: string | null;
   status: "live" | "cancelled";
   cancel_reason: string | null;
+  cancelled_at: string | null;
   created_at: string;
 };
 export type TransferFilter = "all" | TransferDirection;
@@ -52,9 +53,14 @@ export function transferAfter(
 }
 
 /** what cancelling a voucher does to each balance (null for a side whose written day already holds it) */
-export function transferCancelEffect(t: CashTransfer, sides: { bank: Side; box: Side }): { bank: { now: number; after: number } | null; box: { now: number; after: number } | null } {
+export function transferCancelEffect(t: CashTransfer, sides: { bank: Side; box: Side }): { bank: { now: number; after: number; negative: boolean } | null; box: { now: number; after: number; negative: boolean } | null } {
   const signed = transferSigned(t.direction, t.amount);
-  const one = (side: Side, delta: number) => (side && t.moved_on > side.on ? { now: side.now, after: r2(side.now - delta) } : null);
+  // the same rule as recording (Sara): a balance going below zero is said in red and confirmed
+  const one = (side: Side, delta: number) => {
+    if (!side || t.moved_on <= side.on) return null;
+    const after = r2(side.now - delta);
+    return { now: side.now, after, negative: after < -0.005 };
+  };
   return { bank: one(sides.bank, signed.bank), box: one(sides.box, signed.cash) };
 }
 
@@ -70,4 +76,10 @@ export function filterTransfers(list: readonly CashTransfer[], way: TransferFilt
 /** the years that have vouchers, newest first, with this year always offered */
 export function transferYears(list: readonly CashTransfer[], thisYear: string): string[] {
   return [...new Set([thisYear, ...list.map((t) => t.moved_on.slice(0, 4))])].sort().reverse();
+}
+
+/** the live vouchers' totals per direction (the list's head, following its filters) */
+export function transferTotals(list: readonly CashTransfer[]): { to_cash: number; to_bank: number } {
+  const sum = (d: TransferDirection) => r2(list.filter((t) => t.status === "live" && t.direction === d).reduce((a, t) => a + t.amount, 0));
+  return { to_cash: sum("to_cash"), to_bank: sum("to_bank") };
 }

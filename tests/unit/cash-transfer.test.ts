@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { moveHref, type CashMove } from "@/lib/finance/cash";
-import { filterTransfers, transferAfter, transferCancelEffect, transferSigned, type CashTransfer } from "@/lib/finance/cash-transfer";
+import { filterTransfers, transferAfter, transferCancelEffect, transferSigned, transferTotals, type CashTransfer } from "@/lib/finance/cash-transfer";
 
 /* Cash sheet, piece 1 (Abdulaziz, example A): bank 80,000 and box 3,000 written at the end of 15/12. */
 const bank = { now: 80000, on: "2026-12-15" };
 const box = { now: 3000, on: "2026-12-15" };
-const tr = (o: Partial<CashTransfer>): CashTransfer => ({ id: "t1", number: "TR-2026-001", direction: "to_cash", amount: 5000, moved_on: "2026-12-16", reason: "سحب", reference: null, status: "live", cancel_reason: null, created_at: "2026-12-16T08:00:00Z", ...o });
+const tr = (o: Partial<CashTransfer>): CashTransfer => ({ id: "t1", number: "TR-2026-001", direction: "to_cash", amount: 5000, moved_on: "2026-12-16", reason: "سحب", reference: null, status: "live", cancel_reason: null, cancelled_at: null, created_at: "2026-12-16T08:00:00Z", ...o });
 
 describe("transferSigned: what each side gets", () => {
   it("drawn from the bank: bank −, box +; deposited: the other way", () => {
@@ -40,7 +40,12 @@ describe("transferAfter: the dialog's lines (criteria 1, 4, 6)", () => {
 describe("cancelling (criterion 7)", () => {
   it("TR-002 deposit 4,000 cancelled: bank back to 75,000, box to 6,500", () => {
     const e = transferCancelEffect(tr({ direction: "to_bank", amount: 4000, moved_on: "2026-12-18" }), { bank: { now: 79000, on: "2026-12-15" }, box: { now: 2500, on: "2026-12-15" } });
-    expect(e).toEqual({ bank: { now: 79000, after: 75000 }, box: { now: 2500, after: 6500 } });
+    expect(e).toEqual({ bank: { now: 79000, after: 75000, negative: false }, box: { now: 2500, after: 6500, negative: false } });
+  });
+  it("cancelling a draw whose cash was spent leaves the box below zero: said (Sara, the same rule as recording)", () => {
+    const e = transferCancelEffect(tr({ amount: 5000 }), { bank: { now: 75000, on: "2026-12-15" }, box: { now: 3650, on: "2026-12-15" } });
+    expect(e.box).toEqual({ now: 3650, after: -1350, negative: true });
+    expect(e.bank?.negative).toBe(false);
   });
   it("a voucher inside the written balance moves nothing on screen", () => {
     expect(transferCancelEffect(tr({ moved_on: "2026-12-10" }), { bank, box })).toEqual({ bank: null, box: null });
@@ -61,5 +66,12 @@ describe("the home card opens its voucher", () => {
     const m: CashMove = { day: "2026-12-16", account: "bank", amount: -5000, kind: "transfer", number: "TR-2026-001" };
     expect(moveHref(m, { purchases: false, finance: true, hr: false, projects: false })).toBe("/print/cash-transfers/TR-2026-001");
     expect(moveHref(m, { purchases: true, finance: false, hr: false, projects: true })).toBeNull();
+  });
+});
+
+describe("transferTotals: the list's head (Sara)", () => {
+  it("live vouchers only, per direction", () => {
+    const list = [tr({ id: "a", amount: 5000 }), tr({ id: "b", direction: "to_bank", amount: 4000 }), tr({ id: "c", amount: 1500, status: "cancelled" })];
+    expect(transferTotals(list)).toEqual({ to_cash: 5000, to_bank: 4000 });
   });
 });

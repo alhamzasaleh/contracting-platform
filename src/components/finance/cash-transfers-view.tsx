@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { DocNo } from "@/components/doc-no";
+import { CashTile } from "@/components/finance/owner-dashboard";
 import { FormDialog, NumberInput, useActionRunner } from "@/components/forms/form-kit";
 import { useFormatter } from "@/components/formatter-provider";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import type { CashTransfersData } from "@/lib/data/cash-transfers";
-import { filterTransfers, TRANSFER_DIRECTIONS, transferAfter, transferCancelEffect, transferYears, type CashTransfer, type TransferDirection, type TransferFilter } from "@/lib/finance/cash-transfer";
+import { filterTransfers, TRANSFER_DIRECTIONS, transferAfter, transferCancelEffect, transferTotals, transferYears, type CashTransfer, type TransferDirection, type TransferFilter } from "@/lib/finance/cash-transfer";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 
@@ -41,28 +42,31 @@ export function CashTransfersView({ data, actions, base = "" }: { data: CashTran
   const [open, setOpen] = React.useState(false);
   const list = filterTransfers(data.transfers, way, year);
   return (
-    <div className="grid gap-4">
+    // the floating assistant steps aside up to 1150 px (Sara: it covered a line's «⋯»)
+    <div className="grid gap-4" data-editor>
       <Card className="grid gap-4 p-5" data-testid="cash-head">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
           {(["bank", "box"] as const).map((k) => {
             const side = data[k];
-            return (
-              <div key={k} className="@container grid gap-0.5 rounded-2xl bg-muted/60 px-3 py-2" data-testid={`cash-${k}`}>
-                <span className="text-[12px] text-muted-foreground">{t(`${k}Now`)}</span>
-                {side ? (
-                  <>
-                    <span className={cn("whitespace-nowrap text-[max(14px,min(10cqi,20px))] font-bold tabular-nums", side.now < -0.005 && "text-danger")}>{fmt.money(side.now)}</span>
-                    <span className="text-[12px] text-muted-foreground">{t("writtenOn", { day: fmt.date(side.on) })}</span>
-                  </>
-                ) : (
-                  <span className="text-[13px] text-muted-foreground">{t("notWritten")}</span>
-                )}
-              </div>
-            );
+            // the home page's tile (Sara): written balance, in / out after it, the movements behind the figure
+            return side ? <CashTile key={k} title={t(`${k}Now`)} side={side} base={base} testId={`cash-${k}`} /> : null;
           })}
         </div>
+        {(["bank", "box"] as const).map((k) =>
+          data[k] ? null : (
+            // a balance never written is one line, never an empty card (the layout check)
+            <p key={k} className="text-[13px] text-muted-foreground" data-testid={`cash-${k}`}>
+              <span className="font-bold text-foreground">{t(`${k}Now`)}</span> · {t("notWritten")}
+            </p>
+          ),
+        )}
         {actions && data.canRecord && (
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {data.canWriteBalance && (!data.bank || !data.box) && (
+              <Button asChild variant="secondary" data-testid="cash-write-balance">
+                <Link href={`${base}/dashboard#cash`}>{t("writeBalance")}</Link>
+              </Button>
+            )}
             <Button onClick={() => setOpen(true)} data-testid="cash-transfer-record">
               <ArrowLeftRight /> {t("record")}
             </Button>
@@ -80,6 +84,14 @@ export function CashTransfersView({ data, actions, base = "" }: { data: CashTran
         </div>
       )}
 
+      {list.length > 0 && (() => {
+        const sums = transferTotals(list);
+        return (
+          <p className="text-[13px] text-muted-foreground" data-testid="cash-transfer-totals">
+            {t("totals", { out: fmt.money(sums.to_cash), in: fmt.money(sums.to_bank) })}
+          </p>
+        );
+      })()}
       <Card className="p-2" data-testid="cash-transfer-list">
         {list.length === 0 ? (
           <p className="p-4 text-center text-[14px] text-muted-foreground">{t("empty")}</p>
@@ -104,14 +116,14 @@ function TransferLine({ x, data, base, cancel }: { x: CashTransfer; data: CashTr
       <div className="flex items-center gap-3">
         <span className={cn("min-w-0 flex-1 text-[14px] font-semibold", dead && "text-muted-foreground line-through")}>{t(`way_${x.direction}`)}</span>
         <span className={cn("whitespace-nowrap text-[15px] font-semibold tabular-nums", dead && "text-muted-foreground line-through")} data-testid="cash-transfer-amount">{fmt.money(x.amount)}</span>
-        {cancel && !dead && <CancelTransfer x={x} data={data} cancel={cancel} />}
+        {cancel && !dead ? <CancelTransfer x={x} data={data} cancel={cancel} /> : cancel ? <span aria-hidden className="w-11 shrink-0" /> : null}
       </div>
       <span className="text-[12px] text-muted-foreground">
-        <Link href={`${base}/print/cash-transfers/${encodeURIComponent(x.number)}`} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-2 sm:min-h-0" data-testid="cash-transfer-link"><DocNo>{x.number}</DocNo></Link> · <span className="whitespace-nowrap">{fmt.date(x.moved_on)}</span>
+        <Link href={`${base}/print/cash-transfers/${encodeURIComponent(x.number)}`} className="inline-flex items-center font-semibold text-foreground underline underline-offset-2 pointer-coarse:min-h-11" data-testid="cash-transfer-link"><DocNo>{x.number}</DocNo></Link> · <span className="whitespace-nowrap">{fmt.date(x.moved_on)}</span>
         {x.reference ? <> · {ltr(x.reference)}</> : null}
       </span>
       <span className="text-[13px]">{x.reason}</span>
-      {dead && <span className="text-[13px] text-danger" data-testid="cash-transfer-cancelled">{t("cancelledWhy", { reason: x.cancel_reason ?? "" })}</span>}
+      {dead && <span className="text-[13px] text-danger" data-testid="cash-transfer-cancelled">{x.cancelled_at ? t("cancelledOn", { day: fmt.date(x.cancelled_at.slice(0, 10)), reason: x.cancel_reason ?? "" }) : t("cancelledWhy", { reason: x.cancel_reason ?? "" })}</span>}
     </li>
   );
 }
@@ -124,7 +136,9 @@ function CancelTransfer({ x, data, cancel }: { x: CashTransfer; data: CashTransf
   const { run, pending } = useActionRunner();
   const [ask, setAsk] = React.useState(false);
   const [reason, setReason] = React.useState("");
+  const [sure, setSure] = React.useState(false);
   const effect = transferCancelEffect(x, data);
+  const negative = (["bank", "box"] as const).filter((k) => effect[k]?.negative);
   return (
     <>
       <DropdownMenu>
@@ -139,22 +153,31 @@ function CancelTransfer({ x, data, cancel }: { x: CashTransfer; data: CashTransf
       </DropdownMenu>
       <FormDialog
         open={ask}
-        onOpenChange={(o) => { setAsk(o); if (!o) setReason(""); }}
+        onOpenChange={(o) => { setAsk(o); if (!o) { setReason(""); setSure(false); } }}
         title={t("cancelTitle", { number: ltr(x.number) })}
         pending={pending}
         danger
         cancelLabel={tc("back")}
         submitLabel={t("cancel")}
-        submitDisabled={reason.trim().length < 3}
+        submitDisabled={reason.trim().length < 3 || (negative.length > 0 && !sure)}
         onSubmit={() => run(() => cancel({ id: x.id, reason: reason.trim() }), { onSuccess: () => setAsk(false) })}
       >
         <div className="grid gap-1 rounded-2xl bg-muted/60 px-4 py-3 text-[14px]" data-testid="cash-transfer-cancel-what">
           <p className="font-semibold">
             {t(`way_${x.direction}`)} · <span className="whitespace-nowrap tabular-nums">{fmt.money(x.amount)}</span> · <span className="whitespace-nowrap">{fmt.date(x.moved_on)}</span>
           </p>
-          {effect.bank && <p>{t("cancelAfter_bank", { now: fmt.money(effect.bank.now), after: fmt.money(effect.bank.after) })}</p>}
-          {effect.box && <p>{t("cancelAfter_box", { now: fmt.money(effect.box.now), after: fmt.money(effect.box.after) })}</p>}
+          {(["bank", "box"] as const).map((k) => {
+            const e = effect[k];
+            return e ? <p key={k} className={cn(e.negative && "font-semibold text-danger")}>{t(`cancelAfter_${k}`, { now: fmt.money(e.now), after: fmt.money(e.after) })}</p> : null;
+          })}
+          {!effect.bank && !effect.box && <p className="text-muted-foreground" data-testid="cash-transfer-cancel-covered">{t("cancelCovered")}</p>}
         </div>
+        {negative.length > 0 && (
+          <label className="flex min-h-11 items-center gap-2 text-[14px]">
+            <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="cash-transfer-cancel-negative-ok" />
+            {t(negative[0] === "bank" ? "negativeOk_bank" : "negativeOk_box")}
+          </label>
+        )}
         <Field id="tr-why" label={t("cancelReason")} error={reason.trim().length > 0 && reason.trim().length < 3 ? te("reasonShort") : undefined}>
           <Textarea id="tr-why" value={reason} maxLength={300} rows={2} onChange={(e) => setReason(e.target.value)} data-testid="cash-transfer-cancel-reason" />
         </Field>
@@ -214,7 +237,7 @@ function RecordDialog({ data, onClose, record }: { data: CashTransfersData; onCl
       )}
       {negative && (
         <label className="flex min-h-11 items-center gap-2 text-[14px]">
-          <input type="checkbox" className="size-5 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="cash-transfer-negative-ok" />
+          <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="cash-transfer-negative-ok" />
           {t(after?.source === "bank" ? "negativeOk_bank" : "negativeOk_box")}
         </label>
       )}
@@ -223,9 +246,15 @@ function RecordDialog({ data, onClose, record }: { data: CashTransfersData; onCl
       </Field>
       {covered.length > 0 && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="cash-transfer-covered">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {covered.map((k) => t(`covered_${k}`, { day: fmt.date(data[k]!.on) })).join(" ")}
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {covered.length === 2 && data.bank!.on === data.box!.on ? t("covered_both", { day: fmt.date(data.bank!.on) }) : covered.map((k) => t(`covered_${k}`, { day: fmt.date(data[k]!.on) })).join(" ")}
         </p>
       )}
+      {after && (!data.bank || !data.box) && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="cash-transfer-unwritten">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(!data.box ? "boxNotWritten" : "bankNotWritten")}
+        </p>
+      )}
+      <p className="text-[13px] text-muted-foreground" data-testid="cash-transfer-custody-note">{t("custodyNote")}</p>
       <Field id="tr-r" label={t("reason")} error={reasonShort ? te("reasonShort") : undefined}>
         <Textarea id="tr-r" value={reason} maxLength={300} rows={2} onChange={(e) => setReason(e.target.value)} data-testid="cash-transfer-reason" />
       </Field>

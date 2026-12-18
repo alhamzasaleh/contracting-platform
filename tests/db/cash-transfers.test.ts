@@ -105,6 +105,14 @@ describe("cancelling (criterion 7)", () => {
     expect(await balances()).toEqual({ bank: 75000, box: 8000 });
     await expectDenied(cancel(owner, await idOf(numbers.in), "مرة ثانية"), /already cancelled/);
   });
+  it("the voucher keeps the company's account when recorded (Sara: the printed voucher names it)", async () => {
+    await asAdmin((q) => q("update public.organizations set bank_name = 'مصرف الراجحي', bank_account_name = 'مؤسسة لاست كوت', bank_iban = 'SA0380000000608010167519' where id = $1", [org]));
+    const n = await record(finance, "to_cash", 10, TODAY, "سحب للمصاريف", "7c1f6c2e-3a1b-4f55-9d2e-1b0a5c9e0f11");
+    await asAdmin((q) => q("update public.organizations set bank_iban = null, bank_name = null, bank_account_name = null where id = $1", [org]));
+    const row = (await as({ userId: finance }, (q) => q<{ bank: { iban: string; bank_name: string } }>("select bank from public.cash_transfers where number = $1", [n]))).rows[0];
+    expect(row.bank).toMatchObject({ iban: "SA0380000000608010167519", bank_name: "مصرف الراجحي" });
+    await cancel(owner, await idOf(n), "تجربة للحساب");
+  });
   it("a number is never reused", async () => {
     const n = await record(finance, "to_cash", 10, TODAY, "رقم جديد");
     expect(Number(n.slice(-3))).toBeGreaterThan(6);
@@ -123,6 +131,16 @@ describe("who sees it", () => {
     await expectDenied(as({ userId: finance }, (q) => q("update public.cash_transfers set amount = 1 where number = $1", [numbers.out])), /permission denied/);
     await expectDenied(as({ userId: finance }, (q) => q("delete from public.cash_transfers where number = $1", [numbers.out])), /permission denied/);
     await expectDenied(as({ userId: finance }, (q) => q("insert into public.cash_transfers (organization_id, number, direction, amount, moved_on, reason) values ($1, 'TR-2099-001', 'to_cash', 1, current_date, 'xxx')", [org])), /permission denied/);
+  });
+  it("another organization's owner reads none, records none in it, cancels none of it (Munira)", async () => {
+    const other = await createUser("966500007905");
+    await asAdmin((q) => q("update private.platform_settings set allow_self_signup = true"));
+    await as({ userId: other }, (q) => q("select public.create_organization('Org TR 2')"));
+    await asAdmin((q) => q("update private.platform_settings set allow_self_signup = false"));
+    expect((await as({ userId: other }, (q) => q("select id from public.cash_transfers"))).rowCount).toBe(0);
+    await expectDenied(record(other, "to_cash", 100), /not allowed/);
+    await expectDenied(cancel(other, await idOf(numbers.out), "ليس سندي"), /not allowed/);
+    await expectDenied(as({ userId: other }, (q) => q("select * from public.cash_movements($1, current_date - 30)", [org])), /not allowed/);
   });
   it("without finance.manage nobody records (viewer, field)", async () => {
     await expectDenied(record(viewer, "to_cash", 100), /not allowed/);

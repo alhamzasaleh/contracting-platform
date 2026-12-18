@@ -43,7 +43,7 @@ export function OwnerAccountView({ data, actions, base = "" }: { data: OwnerAcco
   const totals = ownerYear(data.moves, year);
   const list = filterOwner(data.moves, kind, year);
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4" data-editor>
       <Card className="grid gap-4 p-5" data-testid="owner-head">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="grid gap-1">

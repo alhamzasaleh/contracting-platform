@@ -10,9 +10,14 @@ import { useFormatter } from "@/components/formatter-provider";
 import { ARTICLE, Corner, Header, Row, type DocOrg } from "@/components/subcontractors/documents";
 import type { CashTransfer } from "@/lib/finance/cash-transfer";
 import { amountInWords } from "@/lib/tafqeet";
+import { formatIban } from "@/lib/validation/iban";
 import { cn } from "@/lib/utils";
 
-export type CashTransferVoucherDoc = Pick<CashTransfer, "number" | "direction" | "amount" | "moved_on" | "reason" | "reference" | "status" | "cancel_reason"> & { cancelled_on: string | null };
+export type CashTransferVoucherDoc = Pick<CashTransfer, "number" | "direction" | "amount" | "moved_on" | "reason" | "reference" | "status" | "cancel_reason"> & {
+  cancelled_on: string | null;
+  /** the company's account when it was recorded (Sara: name the account the cash left or entered) */
+  bank?: { bank_name: string | null; account_name: string | null; iban: string } | null;
+};
 
 export function CashTransferVoucherDocument({ org, data: x }: { org: DocOrg; data: CashTransferVoucherDoc }) {
   const t = useTranslations("cashTransferVoucher");
@@ -20,6 +25,13 @@ export function CashTransferVoucherDocument({ org, data: x }: { org: DocOrg; dat
   const locale = useLocale() as "ar" | "en";
   const { fmt } = useFormatter();
   const dead = x.status === "cancelled";
+  const bankText = x.bank ? (
+    <>
+      {x.bank.bank_name ?? t("bank")} · <bdi dir="ltr" className="font-latin">{formatIban(x.bank.iban)}</bdi>
+    </>
+  ) : (
+    t("bank")
+  );
   return (
     <Paper>
       <article className={cn(ARTICLE, "print:gap-3 print:leading-6")} data-testid="cash-transfer-voucher">
@@ -37,8 +49,8 @@ export function CashTransferVoucherDocument({ org, data: x }: { org: DocOrg; dat
         </div>
         <div className="relative">
           <dl>
-            <Row label={t("from")}>{t(x.direction === "to_cash" ? "bank" : "box")}</Row>
-            <Row label={t("to")}>{t(x.direction === "to_cash" ? "box" : "bank")}</Row>
+            <Row label={t("from")}>{x.direction === "to_cash" ? bankText : t("box")}</Row>
+            <Row label={t("to")}>{x.direction === "to_cash" ? t("box") : bankText}</Row>
             <Row label={t("reason")}>{x.reason}</Row>
             {x.reference && <Row label={t("reference")}><bdi dir="ltr" className="font-latin">{x.reference}</bdi></Row>}
           </dl>
@@ -48,15 +60,16 @@ export function CashTransferVoucherDocument({ org, data: x }: { org: DocOrg; dat
             </span>
           )}
         </div>
-        <footer className="grid grid-cols-2 gap-6 border-t border-sand pt-5 print:break-inside-avoid print:pt-3">
+        <footer className="grid grid-cols-2 grid-rows-[auto_auto_auto] gap-x-6 gap-y-1 border-t border-sand pt-5 print:break-inside-avoid print:pt-3">
           {dead ? (
             <p className="col-span-2 mt-2 text-[12px] font-bold text-danger">{t("voidNotValid")}</p>
           ) : (
             (["cashier", "approver"] as const).map((k) => (
-              <div key={k} className="grid gap-1">
+              <div key={k} className="row-span-3 grid grid-rows-subgrid">
                 <p className="font-bold">{t(k)}</p>
-                {k === "approver" && org.signatory_name ? <p className="text-[13px]">{org.signatory_name}</p> : null}
-                <div className="pt-8 print:pt-5"><p className="border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted" data-testid={`cash-transfer-sign-${k}`}>{t("signature")}</p></div>
+                {/* a name line for both, empty when unknown, so both signature lines stand on one level (Sara) */}
+                <p className="min-h-5 text-[13px]">{k === "approver" ? org.signatory_name ?? "" : ""}</p>
+                <div className="self-end pt-8 print:pt-5"><p className="border-t border-dashed border-sand pt-1 text-[12px] text-doc-muted" data-testid={`cash-transfer-sign-${k}`}>{t("signature")}</p></div>
               </div>
             ))
           )}

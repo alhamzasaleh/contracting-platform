@@ -12,7 +12,7 @@ export default async function PreviewCashTransferVoucher({ params }: { params: P
   if (!isDesignPreviewEnabled()) notFound();
   const { number } = await params;
   const x = SAMPLE_CASH_MORE.transfers.find((m) => m.number === number) ?? SAMPLE_CASH_MORE.transfers[2];
-  const data = { ...x, cancelled_on: x.status === "cancelled" ? "2026-12-17" : null };
+  const data = { ...x, cancelled_on: x.status === "cancelled" ? "2026-12-17" : null, bank: { bank_name: "مصرف الراجحي", account_name: "مؤسسة لاست كوت", iban: "SA0380000000608010167519" } };
   return (
     <main className="min-h-dvh bg-background py-6 print:bg-white print:py-0">
       <BrandStyle primary={BRAND.brand.primary} accent={BRAND.brand.accent} />

@@ -18,6 +18,8 @@ create table public.cash_transfers (
   moved_on date not null,
   reason text not null check (char_length(reason) between 3 and 300),
   reference text check (reference is null or char_length(reference) between 1 and 80),
+  -- the company's bank account when the voucher was recorded (Sara: the voucher names it); written only by record_cash_transfer
+  bank jsonb,
   client_key uuid,
   status text not null default 'live' check (status in ('live', 'cancelled')),
   cancel_reason text check (cancel_reason is null or char_length(cancel_reason) between 3 and 300),
@@ -120,8 +122,8 @@ begin
       raise exception 'key changed' using errcode = '22023';
     end if;
   end if;
-  insert into public.cash_transfers (organization_id, direction, amount, moved_on, reason, reference, client_key, created_by)
-  values (p_org, p_direction, p_amount, p_day, v_reason, v_ref, p_key, auth.uid())
+  insert into public.cash_transfers (organization_id, direction, amount, moved_on, reason, reference, bank, client_key, created_by)
+  values (p_org, p_direction, p_amount, p_day, v_reason, v_ref, private.org_bank(p_org), p_key, auth.uid())
   returning * into t;
   return t.number;
 end;

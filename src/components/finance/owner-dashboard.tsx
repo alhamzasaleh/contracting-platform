@@ -208,7 +208,8 @@ function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEd
   const t = useTranslations("finance");
   const { fmt } = useFormatter();
   return (
-    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+    // «#cash»: the «النقدية» tab links here to write a balance
+    <div id="cash" className="mt-3 grid scroll-mt-24 gap-2 sm:grid-cols-2">
       <CashTile title={t("bankNow")} side={f.cash.bank} base={base} />
       {f.cash.box ? (
         <CashTile title={t("boxNow")} side={f.cash.box} base={base} />
@@ -230,13 +231,13 @@ function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEd
   );
 }
 
-function CashTile({ title, side, base }: { title: string; side: OwnerFinance["cash"]["bank"]; base: string }) {
+export function CashTile({ title, side, base, testId }: { title: string; side: OwnerFinance["cash"]["bank"]; base: string; testId?: string }) {
   const t = useTranslations("finance");
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState(false);
   const count = side.moves.length + side.more;
   return (
-    <div className="grid content-start gap-1 rounded-xl bg-surface-sunken/60 p-3 text-[13px]">
+    <div className="grid content-start gap-1 rounded-xl bg-surface-sunken/60 p-3 text-[13px]" data-testid={testId}>
       <p className="font-bold">{title}</p>
       <p className={cn("num text-[20px] font-extrabold", side.now < 0 && "text-danger")}>{fmt.money(side.now)}</p>
       <p className="text-muted-foreground">

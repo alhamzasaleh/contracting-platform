@@ -11,7 +11,11 @@ test("the tab: both balances now, the voucher listed with its number, one clay b
   await expect(page.getByTestId("cash-box")).toContainText(money("7,650.00"));
   const line = page.getByTestId("cash-transfer-line");
   await expect(line).toHaveCount(1);
-  await expect(line).toContainText("سحب نقدي من البنك للصندوق");
+  await expect(line).toContainText("من البنك للصندوق");
+  // the tile says how the box got to 7,650: written 3,000.00 on 1 December, + 5,000.00, − 350.00 (Sara)
+  await expect(page.getByTestId("cash-box")).toContainText(money("3,000.00"));
+  await expect(page.getByTestId("cash-box")).toContainText(money("350.00"));
+  await expect(page.getByTestId("cash-transfer-totals")).toContainText(money("5,000.00"));
   await expect(line).toContainText("TR-2026-001");
   await expect(line.getByTestId("cash-transfer-amount")).toContainText(money("5,000.00"));
   await expect(page.locator("main .bg-primary")).toHaveCount(1);
@@ -21,19 +25,22 @@ test("the dialog: each balance after it, a negative source confirmed, cents and 
   await page.goto("/dev/preview/reports/cash");
   await page.getByTestId("cash-transfer-record").click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("radio", { name: "سحب نقدي من البنك للصندوق" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "من البنك للصندوق" })).toBeChecked();
   const save = dialog.getByRole("button", { name: "حفظ السند" });
   await dialog.getByTestId("cash-transfer-amount-input").fill("2000");
-  await dialog.getByTestId("cash-transfer-reason").fill("تعبئة عهدة المشرف");
+  await dialog.getByTestId("cash-transfer-reason").fill("نقد لمصاريف الموقع");
   await expect(dialog.getByTestId("cash-transfer-after")).toContainText(money("73,000.00"));
   await expect(dialog.getByTestId("cash-transfer-after")).toContainText(money("9,650.00"));
   await expect(save).toBeEnabled();
+  // a custody top-up has its own page: never a voucher too (Munira: counted twice)
+  await expect(dialog.getByTestId("cash-transfer-custody-note")).toContainText("صفحة العهد");
+  await expect(dialog.getByTestId("cash-transfer-unwritten")).toHaveCount(0);
   // two decimals at most
   await dialog.getByTestId("cash-transfer-amount-input").fill("10.005");
-  await expect(dialog).toContainText("المبلغ بمنزلتين عشريتين بس");
+  await expect(dialog).toContainText("الهللات رقمين بعد الفاصلة بس");
   await expect(save).toBeDisabled();
   // a deposit above what the box holds: warned, saved only once confirmed
-  await dialog.getByRole("radio", { name: "إيداع نقدي من الصندوق في البنك" }).click();
+  await dialog.getByRole("radio", { name: "من الصندوق للبنك" }).click();
   await dialog.getByTestId("cash-transfer-amount-input").fill("8000");
   await expect(dialog.getByTestId("cash-transfer-after")).toContainText(money("350.00"));
   await expect(save).toBeDisabled();
@@ -62,7 +69,16 @@ test("cancelling: the owner, with a reason, names both balances after it; the st
   await expect(dialog.getByRole("button", { name: "إلغاء السند" })).toBeEnabled();
   await page.goto("/dev/preview/reports/cash/more");
   await expect(page.getByTestId("cash-transfer-cancelled")).toContainText("انسجّل مرتين");
-  await page.getByRole("radio", { name: "إيداع في البنك" }).click();
+  // cancelling TR-001 there leaves the box at −1,350: red and confirmed, as when recording (Sara)
+  await page.getByTestId("cash-transfer-more").last().click();
+  await page.getByTestId("cash-transfer-cancel").click();
+  const d2 = page.getByRole("dialog");
+  await d2.getByTestId("cash-transfer-cancel-reason").fill("انسجّل مرتين");
+  await expect(d2.getByRole("button", { name: "إلغاء السند" })).toBeDisabled();
+  await d2.getByTestId("cash-transfer-cancel-negative-ok").check();
+  await expect(d2.getByRole("button", { name: "إلغاء السند" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.getByRole("radio", { name: "من الصندوق للبنك" }).click();
   await expect(page.getByTestId("cash-transfer-line")).toHaveCount(1);
 });
 
@@ -70,12 +86,28 @@ test("the printed voucher: title by direction, amount in words, two signatures; 
   await page.goto("/dev/preview/print/cash-transfers/TR-2026-001");
   const doc = page.getByTestId("cash-transfer-voucher");
   await expect(doc).toContainText("سند سحب نقدي من البنك إلى الصندوق");
+  // the account the cash left (Sara)
+  await expect(doc).toContainText("مصرف الراجحي");
+  await expect(doc).toContainText("SA03 8000 0000 6080 1016 7519");
   await expect(doc.getByTestId("cash-transfer-voucher-words")).toContainText("خمسة آلاف");
   await expect(doc.getByTestId("cash-transfer-sign-cashier")).toBeVisible();
   await expect(doc.getByTestId("cash-transfer-sign-approver")).toBeVisible();
+  // the two signature lines on one level (Sara)
+  const y = async (k: string) => (await doc.getByTestId(`cash-transfer-sign-${k}`).boundingBox())!.y;
+  expect(Math.abs((await y("cashier")) - (await y("approver")))).toBeLessThan(1);
   await page.goto("/dev/preview/print/cash-transfers/TR-2026-002");
   await expect(page.getByTestId("cash-transfer-voucher")).toContainText("سند إيداع نقدي من الصندوق في البنك");
   await page.goto("/dev/preview/print/cash-transfers/TR-2026-003");
   await expect(page.getByTestId("cash-transfer-void-mark")).toBeVisible();
   await expect(page.getByTestId("cash-transfer-sign-cashier")).toHaveCount(0);
+});
+
+test("a box never written: the dialog says the cash total won't show what goes in (Munira)", async ({ page }) => {
+  await page.goto("/dev/preview/reports/cash/no-box");
+  await expect(page.getByTestId("cash-box")).toContainText("ما انكتب رصيده بعد");
+  await expect(page.getByTestId("cash-write-balance")).toHaveAttribute("href", "/dev/preview/dashboard#cash");
+  await page.getByTestId("cash-transfer-record").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("cash-transfer-amount-input").fill("1000");
+  await expect(dialog.getByTestId("cash-transfer-unwritten")).toContainText("إجمالي النقدية");
 });
