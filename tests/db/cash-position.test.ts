@@ -58,15 +58,15 @@ beforeAll(async () => {
 afterAll(closePool);
 
 describe("cash_movements", () => {
-  it("receipts in by their method, the purchase out of the box, petty cash bank → box → spent", async () => {
+  it("receipts in by their method, the purchase out of the box; a custody top-up from the bank leaves the bank only, its expense no bank / box (cash sheet piece 2)", async () => {
     const m = await moves(fin);
     const sum = (account: string) => m.filter((x) => x.account === account).reduce((s, x) => s + Number(x.amount), 0);
     expect(m.filter((x) => x.kind === "receipt").map((x) => [x.account, Number(x.amount)]).sort()).toEqual([["bank", 6000], ["cash", 4000]]);
     expect(m.find((x) => x.kind === "purchase")).toMatchObject({ account: "cash", amount: "-300.00" });
-    expect(m.filter((x) => x.kind === "petty_topup").map((x) => [x.account, Number(x.amount)]).sort()).toEqual([["bank", -1000], ["cash", 1000]]);
-    expect(m.find((x) => x.kind === "petty_expense")).toMatchObject({ account: "cash", amount: "-150.00" });
+    expect(m.filter((x) => x.kind === "petty_topup").map((x) => [x.account, Number(x.amount)]).sort()).toEqual([["bank", -1000]]);
+    expect(m.find((x) => x.kind === "petty_expense")).toBeUndefined();
     expect(sum("bank")).toBe(5000);
-    expect(sum("cash")).toBe(4550);
+    expect(sum("cash")).toBe(3700);
     expect(m.find((x) => x.kind === "purchase")?.number).toMatch(/^PO-/);
   });
   it("only after the day given", async () => {
@@ -118,9 +118,9 @@ describe("salaries, advances, a purchase paid while waiting, petty returns", () 
     await as({ userId: owner }, (q) => q("update public.approvals set status = 'approved' where entity = 'purchase' and status = 'pending'"));
     expect((await moves(fin)).filter((x) => x.kind === "purchase" && x.amount === "-900.00")).toHaveLength(1);
   });
-  it("a petty-cash return goes back from the box to the bank", async () => {
+  it("a petty-cash return (an older screen: no side = the bank) goes from the custody into the bank, the box untouched", async () => {
     const m = await moves(fin);
-    expect(m.filter((x) => x.kind === "petty_return").map((x) => [x.account, Number(x.amount)]).sort()).toEqual([["bank", 100], ["cash", -100]]);
+    expect(m.filter((x) => x.kind === "petty_return").map((x) => [x.account, Number(x.amount)]).sort()).toEqual([["bank", 100]]);
   });
 });
 
