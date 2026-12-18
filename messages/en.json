@@ -4108,7 +4108,8 @@
     "custodyHide": "Hide",
     "custodyHas": "Owed to them {amount}",
     "custodyPage": "Petty-cash page",
-    "boxSplit": "− {amount} staff custody separated from it"
+    "boxSplit": "− {amount} staff custody separated from it",
+    "boxHasCustody": "The figure written includes custody of {split}. Write the office cash only (computed {now})."
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",

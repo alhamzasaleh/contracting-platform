@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash, randomBytes } from "node:crypto";
+import { cashWithCustody, custodyOf, type CashMove } from "@/lib/finance/cash";
 import { as, asAdmin, asServer, closePool, createUser, expectDenied, resetDatabase } from "./db";
 
 /*
@@ -194,8 +195,15 @@ describe("example B: the move (nobody's number changes)", () => {
     await as({ userId: owner2 }, (q) => q(`insert into public.petty_cash_entries (organization_id, account_id, kind, entry_date, amount, description) values ($1,$2,'expense',${TODAY} - 10,200,'متأخر')`, [orgB, accB]));
     const rows = await cashCustody(finance, orgB);
     expect(rows.map((r) => [Number(r.balance), Number(r.at_box)])).toEqual([[1400, 1000]]);
-    // the box is 4,200 − 1,000 = 3,200; the total stays the same as before the entry less its 200
-    expect(79000 + 3200 + 1400).toBe(83600);
+    // through the app's rule: the box is 4,200 − 1,000 = 3,200, the total 79,000 + 3,200 + 1,400 = 83,600
+    // (the 200 had left the box already when it was counted — only its record was late)
+    const s = await sumsB(`${TODAY} - 8`, 4200);
+    const custodyRows = rows.map((r) => ({ account_id: r.account_id, name: "", holder: r.holder, balance: Number(r.balance), at_box: r.at_box == null ? null : Number(r.at_box) }));
+    const moves = (await as({ userId: finance }, (q) => q<{ day: string; account: "bank" | "cash"; amount: string; kind: string; number: string | null }>(`select day::text, account, amount::text, kind, number from public.cash_movements($1, ${TODAY} - 8)`, [orgB]))).rows
+      .map((m) => ({ ...m, amount: Number(m.amount) }) as CashMove);
+    const day = (await asAdmin((q) => q<{ d: string }>(`select (${TODAY} - 8)::text as d`))).rows[0].d;
+    const p = cashWithCustody({ bank: { amount: 80000, on: day }, box: { amount: 4200, on: day } }, moves, custodyOf(custodyRows));
+    expect([p.bank.now, p.box?.now, p.total]).toEqual([s.bank, 3200, 83600]);
   });
   it("Munira: a holder negative on the box day was never inside it (owed to him) — the box isn't raised", async () => {
     const ali = await as({ userId: owner2 }, async (q) => (await q<{ id: string }>("insert into public.petty_cash_accounts (organization_id, holder_id, name) values ($1,$2,'عهدة علي') returning id", [orgB, finance])).rows[0].id);

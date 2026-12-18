@@ -4108,7 +4108,8 @@
     "custodyHide": "إخفاء",
     "custodyHas": "له {amount}",
     "custodyPage": "صفحة العهد",
-    "boxSplit": "− {amount} عهد الموظفين انفصلت عنه"
+    "boxSplit": "− {amount} عهد الموظفين انفصلت عنه",
+    "boxHasCustody": "الرقم المكتوب يشمل عهداً بـ {split}. اكتب نقد المكتب بس (المحسوب {now})."
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",

@@ -417,7 +417,14 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
         </Field>
       </div>
       <div className="field-row grid gap-3 sm:grid-cols-2">
-        <Field id="cash-x" label={t("boxBalance")} hint={f.cash.box ? t("computedNow", { amount: fmt.money(f.cash.box.now) }) : undefined} optional={t("optional")}>
+        <Field id="cash-x" label={t("boxBalance")} hint={
+            // the figure written before the split still holds custody: writing it again as is would count it twice (Abdulaziz)
+            f.cash.box?.split
+              ? t("boxHasCustody", { split: fmt.money(f.cash.box.split), now: fmt.money(f.cash.box.now) })
+              : f.cash.box
+                ? t("computedNow", { amount: fmt.money(f.cash.box.now) })
+                : undefined
+          } optional={t("optional")}>
           <NumberInput
             value={box}
             onChange={(e) => {
