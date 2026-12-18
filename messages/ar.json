@@ -4080,7 +4080,8 @@
     "vatCreditsDue": "إشعارات دائنة متوقعة ما وصلت (ضريبة {amount})، وكل إشعار ينخصم من الربع اللي فيه تاريخه. من:",
     "vatCloseCredits": "إشعارات دائنة متوقعة ما وصلت (ضريبة {amount}). تقدر تقفل الربع، وكل إشعار ينقص الربع اللي فيه تاريخه. من:",
     "vatNameSep": "، ",
-    "move_owner": "حركة المالك {number}"
+    "move_owner": "حركة المالك {number}",
+    "move_transfer": "تحويل داخلي {number}"
   },
   "payroll": {
     "expiringTitle": "وثائق تنتهي قريباً",
@@ -4421,7 +4422,8 @@
     "heldRefunds": "{n, plural, one {سند قبض من مقاول} two {سندا قبض من مقاولين} few {# سندات قبض من مقاولين} other {# سند قبض من مقاولين}}",
     "heldSep": "، ",
     "heldHint": "محفوظة وما تنرسل لقيود لين نتأكد من طريقة تسجيلها مع المحاسب. ولا شي منها يُدخل يدوياً.",
-    "heldOwner": "{n, plural, one {حركة على جاري المالك} two {حركتان على جاري المالك} few {# حركات على جاري المالك} other {# حركة على جاري المالك}}"
+    "heldOwner": "{n, plural, one {حركة على جاري المالك} two {حركتان على جاري المالك} few {# حركات على جاري المالك} other {# حركة على جاري المالك}}",
+    "heldTransfers": "{n, plural, one {تحويل بين البنك والصندوق} two {تحويلان بين البنك والصندوق} few {# تحويلات بين البنك والصندوق} other {# تحويلاً بين البنك والصندوق}}"
   },
   "receipt": {
     "project": "المشروع",
@@ -6118,7 +6120,8 @@
     "tabPartners": "شركاء النجاح",
     "title": "المالية",
     "tabVat": "ضريبة المشتريات",
-    "tabOwner": "جاري المالك"
+    "tabOwner": "جاري المالك",
+    "tabCash": "النقدية"
   },
   "navSearch": {
     "pages": "صفحات داخل الأقسام",
@@ -6179,7 +6182,9 @@
     "kw_settings_qoyod": "قيود محاسبة qoyod accounting",
     "kw_settings_audit": "سجل تدقيق audit log",
     "ownerAccount": "جاري المالك",
-    "kw_ownerAccount": "مسحوبات سحب سلفة سلف إيداع جاري المالك owner drawing advance deposit"
+    "kw_ownerAccount": "مسحوبات سحب سلفة سلف إيداع جاري المالك owner drawing advance deposit",
+    "cashTransfers": "النقدية: تحويل بين البنك والصندوق",
+    "kw_cashTransfers": "تحويل داخلي سحب نقدي إيداع نقدي صندوق بنك نقدية سند تحويل cash transfer bank box"
   },
   "subMaint": {
     "title": "طلبات صيانة الضمان",
@@ -6388,5 +6393,59 @@
     "cancelled": "أُلغي في {date}: {reason}",
     "voidNotValid": "سند ملغى، لا يُعتدّ به",
     "open": "السند"
+  },
+  "cashTransfer": {
+    "bankNow": "البنك الحين",
+    "boxNow": "الصندوق الحين",
+    "writtenOn": "من رصيد {day} المكتوب",
+    "notWritten": "ما انكتب رصيده بعد",
+    "record": "تحويل بين البنك والصندوق",
+    "filter": "نوع التحويل",
+    "filter_all": "الكل",
+    "filter_to_cash": "سحب للصندوق",
+    "filter_to_bank": "إيداع في البنك",
+    "year": "السنة",
+    "yearAll": "كل السنوات",
+    "empty": "ما فيه تحويلات بين البنك والصندوق",
+    "way": "الاتجاه",
+    "way_to_cash": "سحب نقدي من البنك للصندوق",
+    "way_to_bank": "إيداع نقدي من الصندوق في البنك",
+    "cancelledWhy": "ملغى: {reason}",
+    "more": "خيارات السند",
+    "cancel": "إلغاء السند",
+    "cancelTitle": "إلغاء السند {number}",
+    "cancelAfter_bank": "البنك يصير {after} بدل {now}",
+    "cancelAfter_box": "الصندوق يصير {after} بدل {now}",
+    "cancelReason": "سبب الإلغاء",
+    "recordTitle": "سند تحويل داخلي",
+    "save": "حفظ السند",
+    "amount": "المبلغ",
+    "cents": "المبلغ بمنزلتين عشريتين بس",
+    "after_bank": "البنك بعده {after} (الحين {now})",
+    "after_box": "الصندوق بعده {after} (الحين {now})",
+    "negativeOk_bank": "رصيد البنك يصير بالسالب، متأكد من المبلغ",
+    "negativeOk_box": "رصيد الصندوق يصير بالسالب، متأكد من المبلغ",
+    "day": "التاريخ",
+    "covered_bank": "رصيد البنك المكتوب يوم {day} يشمل هذا اليوم، فالتحويل ما يغيّره.",
+    "covered_box": "رصيد الصندوق المكتوب يوم {day} يشمل هذا اليوم، فالتحويل ما يغيّره.",
+    "reason": "السبب",
+    "reference": "مرجع البنك",
+    "optional": "اختياري"
+  },
+  "cashTransferVoucher": {
+    "title_to_cash": "سند سحب نقدي من البنك إلى الصندوق",
+    "title_to_bank": "سند إيداع نقدي من الصندوق في البنك",
+    "cancelled": "أُلغي في {date}: {reason}",
+    "amount": "المبلغ",
+    "from": "من",
+    "to": "إلى",
+    "bank": "البنك",
+    "box": "الصندوق",
+    "reason": "السبب",
+    "reference": "مرجع البنك",
+    "voidNotValid": "سند ملغى، لا يُعتدّ به",
+    "cashier": "أمين الصندوق",
+    "approver": "المعتمد",
+    "signature": "التوقيع"
   }
 }

@@ -4080,7 +4080,8 @@
     "vatCreditsDue": "Credit notes expected and not in (VAT {amount}); each lowers the quarter of its date. From:",
     "vatCloseCredits": "Credit notes expected and not in (VAT {amount}). You can close the quarter; each note lowers the quarter of its date. From:",
     "vatNameSep": ", ",
-    "move_owner": "Owner movement {number}"
+    "move_owner": "Owner movement {number}",
+    "move_transfer": "Internal transfer {number}"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -4421,7 +4422,8 @@
     "heldRefunds": "{n, plural, one {# subcontractor receipt} other {# subcontractor receipts}}",
     "heldSep": ", ",
     "heldHint": "Kept in the queue and not sent to Qoyod until their entry is confirmed with the accountant. None is entered by hand.",
-    "heldOwner": "{n, plural, one {# owner's account movement} other {# owner's account movements}}"
+    "heldOwner": "{n, plural, one {# owner's account movement} other {# owner's account movements}}",
+    "heldTransfers": "{n, plural, one {# bank–cash box transfer} other {# bank–cash box transfers}}"
   },
   "receipt": {
     "project": "Project",
@@ -6118,7 +6120,8 @@
     "tabPartners": "Success partners",
     "title": "Finance",
     "tabVat": "Purchase VAT",
-    "tabOwner": "Owner's account"
+    "tabOwner": "Owner's account",
+    "tabCash": "Cash"
   },
   "navSearch": {
     "pages": "Pages in sections",
@@ -6179,7 +6182,9 @@
     "kw_settings_qoyod": "قيود محاسبة qoyod accounting",
     "kw_settings_audit": "سجل تدقيق audit log",
     "ownerAccount": "Owner's account",
-    "kw_ownerAccount": "owner drawing drawings advance deposit account مسحوبات سلفة"
+    "kw_ownerAccount": "owner drawing drawings advance deposit account مسحوبات سلفة",
+    "cashTransfers": "Cash: bank and cash box transfers",
+    "kw_cashTransfers": "cash transfer internal withdrawal deposit bank box نقدية تحويل"
   },
   "subMaint": {
     "title": "Warranty maintenance requests",
@@ -6388,5 +6393,59 @@
     "cancelled": "Cancelled on {date}: {reason}",
     "voidNotValid": "Cancelled voucher, not valid",
     "open": "Voucher"
+  },
+  "cashTransfer": {
+    "bankNow": "Bank now",
+    "boxNow": "Cash box now",
+    "writtenOn": "From the balance entered for {day}",
+    "notWritten": "No balance entered yet",
+    "record": "Transfer between bank and cash box",
+    "filter": "Transfer type",
+    "filter_all": "All",
+    "filter_to_cash": "Withdrawn to the box",
+    "filter_to_bank": "Deposited in the bank",
+    "year": "Year",
+    "yearAll": "All years",
+    "empty": "No transfers between the bank and the cash box",
+    "way": "Direction",
+    "way_to_cash": "Cash withdrawn from the bank to the box",
+    "way_to_bank": "Cash deposited from the box in the bank",
+    "cancelledWhy": "Cancelled: {reason}",
+    "more": "Voucher options",
+    "cancel": "Cancel voucher",
+    "cancelTitle": "Cancel voucher {number}",
+    "cancelAfter_bank": "The bank becomes {after} instead of {now}",
+    "cancelAfter_box": "The cash box becomes {after} instead of {now}",
+    "cancelReason": "Reason for cancelling",
+    "recordTitle": "Internal transfer voucher",
+    "save": "Save voucher",
+    "amount": "Amount",
+    "cents": "Two decimals at most",
+    "after_bank": "Bank after it {after} (now {now})",
+    "after_box": "Cash box after it {after} (now {now})",
+    "negativeOk_bank": "The bank balance goes negative; I'm sure of the amount",
+    "negativeOk_box": "The cash box goes negative; I'm sure of the amount",
+    "day": "Date",
+    "covered_bank": "The bank balance entered for {day} already covers this day, so the transfer doesn't change it.",
+    "covered_box": "The cash box balance entered for {day} already covers this day, so the transfer doesn't change it.",
+    "reason": "Reason",
+    "reference": "Bank reference",
+    "optional": "Optional"
+  },
+  "cashTransferVoucher": {
+    "title_to_cash": "Cash withdrawal voucher, bank to cash box",
+    "title_to_bank": "Cash deposit voucher, cash box to bank",
+    "cancelled": "Cancelled on {date}: {reason}",
+    "amount": "Amount",
+    "from": "From",
+    "to": "To",
+    "bank": "Bank",
+    "box": "Cash box",
+    "reason": "Reason",
+    "reference": "Bank reference",
+    "voidNotValid": "Cancelled voucher, not valid",
+    "cashier": "Cashier",
+    "approver": "Approved by",
+    "signature": "Signature"
   }
 }

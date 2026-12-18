@@ -7,7 +7,7 @@
  */
 
 export type CashAccount = "bank" | "cash";
-export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense" | "vat_refund" | "sub_refund" | "owner";
+export type CashMoveKind = "receipt" | "purchase" | "subcontractor" | "reward" | "refund" | "payroll" | "advance" | "other" | "petty_topup" | "petty_return" | "petty_expense" | "vat_refund" | "sub_refund" | "owner" | "transfer";
 /** one recorded movement: + in, − out; `number` is null when the viewer can't see its project */
 export type CashMove = { day: string; account: CashAccount; amount: number; kind: CashMoveKind; number: string | null };
 export type CashSide = { opening: number; on: string; inflow: number; outflow: number; now: number; moves: CashMove[] };
@@ -58,6 +58,9 @@ export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolea
     case "owner":
       // the owner's own money (piece 5د-1): its number reaches the owner only, who opens «جاري المالك»
       return n && can.owner ? "/reports?tab=owner" : null;
+    case "transfer":
+      // money moved between the bank and the box (TR-): its printed voucher
+      return n && can.finance ? `/print/cash-transfers/${n}` : null;
     case "vat_refund":
       return can.finance && can.purchases ? "/reports?tab=vat" : null;
     case "petty_topup":

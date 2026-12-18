@@ -115,6 +115,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { key: "maintenance", href: "/maintenance", icon: Wrench, all: ["projects.view"] },
   { key: "projectsMap", href: "/projects/map", icon: MapIcon, all: ["projects.view"] },
   { key: "profit", href: "/reports?tab=profit", icon: TrendingUp, all: ["finance.view"] },
+  { key: "cashTransfers", href: "/reports?tab=cash", icon: Wallet, all: ["finance.view"] },
   { key: "vat", href: "/reports?tab=vat", icon: Percent, all: ["finance.view", "purchases.view"] },
   { key: "ownerAccount", href: "/reports?tab=owner", icon: Wallet, all: ["finance.view"], owner: true },
   { key: "inventory", href: "/purchases/inventory", icon: Boxes, all: ["purchases.view"] },

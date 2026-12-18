@@ -7,8 +7,10 @@ import { loadTransferProofs } from "@/lib/data/transfers";
 import { loadInputVat } from "@/lib/data/input-vat";
 import { loadOwnerAccount } from "@/lib/data/owner-account";
 import { OwnerAccountView } from "@/components/finance/owner-account-view";
+import { CashTransfersView } from "@/components/finance/cash-transfers-view";
+import { loadCashTransfers } from "@/lib/data/cash-transfers";
 import { createClient } from "@/lib/supabase/server";
-import { cancelOwnerMovement, closeInputVat, confirmTransferProof, recordOwnerMovement, recordPayment, recordPaymentProof, rejectTransferProof, reopenInputVat, requestPayment, setExpectedDate } from "./actions";
+import { cancelCashTransfer, cancelOwnerMovement, closeInputVat, confirmTransferProof, recordCashTransfer, recordOwnerMovement, recordPayment, recordPaymentProof, rejectTransferProof, reopenInputVat, requestPayment, setExpectedDate } from "./actions";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
@@ -23,6 +25,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <div className="min-w-0">
         <FinanceTabs permissions={session.permissions} owner ownerTab />
         {owner && <OwnerAccountView data={owner} actions={{ record: recordOwnerMovement, cancel: cancelOwnerMovement }} />}
+      </div>
+    );
+  }
+  // «النقدية» (cash sheet piece 1): the bank and the box, and the internal transfer vouchers between them
+  if (tab === "cash") {
+    const cash = await loadCashTransfers(session, today);
+    return (
+      <div className="min-w-0">
+        <FinanceTabs permissions={session.permissions} owner={session.role === "owner"} cashTab />
+        {cash && <CashTransfersView data={cash} actions={{ record: recordCashTransfer, cancel: cancelCashTransfer }} />}
       </div>
     );
   }

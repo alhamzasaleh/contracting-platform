@@ -328,3 +328,58 @@ export async function cancelOwnerMovement(input: unknown): Promise<ActionResult>
   }
   return done();
 }
+
+/*
+ * «سند تحويل داخلي» (TR-, cash sheet piece 1): cash drawn from the bank into the box, or deposited from the box
+ * into the bank. finance.manage records (the database checks again); the owner alone cancels; never edited.
+ */
+const cashTransferInput = z.object({
+  key: z.uuid(),
+  direction: z.enum(["to_cash", "to_bank"]),
+  amount: z.number().positive().max(100_000_000).refine((v) => Math.round(v * 100) / 100 === v, "number"),
+  day,
+  reason: z.string().trim().min(3).max(300),
+  reference: z.string().trim().max(80).nullable().optional(),
+}).strict();
+
+function cashTransferError(message: string): string | null {
+  if (message.includes("future date")) return "futureDate";
+  if (message.includes("key changed")) return "ownerKeyChanged";
+  if (message.includes("already cancelled")) return "ownerAlreadyCancelled";
+  if (message.includes("reason required")) return "reasonShort";
+  if (message.includes("sent to qoyod")) return "subPaySentQoyod";
+  return null;
+}
+
+export async function recordCashTransfer(input: unknown): Promise<ActionResult<{ number: string }>> {
+  const session = await getSession();
+  if (!can(session, "finance.manage")) return { ok: false, error: "noAccess" };
+  const parsed = cashTransferInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: parsed.error.issues.some((i) => i.path[0] === "reason") ? { reason: "reasonShort" } : undefined };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("record_cash_transfer", {
+    p_org: session.organization.id, p_direction: v.direction, p_amount: v.amount, p_day: v.day, p_reason: v.reason, p_reference: v.reference || null, p_key: v.key,
+  });
+  if (error) {
+    const known = cashTransferError(error.message ?? "");
+    if (known) return { ok: false, error: known, fieldErrors: known === "futureDate" ? { day: known } : known === "reasonShort" ? { reason: known } : undefined };
+    return fail(error, "record cash transfer");
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, data: { number: data as string } };
+}
+
+export async function cancelCashTransfer(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (session.role !== "owner") return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, reason: z.string().trim().min(3).max(300) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_cash_transfer", { p_id: parsed.data.id, p_reason: parsed.data.reason });
+  if (error) {
+    const known = cashTransferError(error.message ?? "");
+    return known ? { ok: false, error: known } : fail(error, "cancel cash transfer");
+  }
+  return done();
+}

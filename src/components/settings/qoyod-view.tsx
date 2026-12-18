@@ -253,12 +253,12 @@ export function QoyodSettingsView({ data, preview, sampleOptions, base = "" }: {
       )}
 
       {/* held until their form is confirmed with the accountant (piece 5ج-3): said, never a send button */}
-      {connected && data.held && data.held.refunds + data.held.credits + (data.held.owner ?? 0) > 0 && (
+      {connected && data.held && data.held.refunds + data.held.credits + (data.held.owner ?? 0) + (data.held.transfers ?? 0) > 0 && (
         <Card data-testid="qoyod-held">
           <CardHeader>
-            <CardTitle>{t("heldTitle", { n: data.held.refunds + data.held.credits + (data.held.owner ?? 0) })}</CardTitle>
+            <CardTitle>{t("heldTitle", { n: data.held.refunds + data.held.credits + (data.held.owner ?? 0) + (data.held.transfers ?? 0) })}</CardTitle>
             <CardDescription>
-              {[data.held.credits > 0 ? t("heldCredits", { n: data.held.credits }) : null, data.held.refunds > 0 ? t("heldRefunds", { n: data.held.refunds }) : null, (data.held.owner ?? 0) > 0 ? t("heldOwner", { n: data.held.owner ?? 0 }) : null].filter(Boolean).join(t("heldSep"))}
+              {[data.held.credits > 0 ? t("heldCredits", { n: data.held.credits }) : null, data.held.refunds > 0 ? t("heldRefunds", { n: data.held.refunds }) : null, (data.held.owner ?? 0) > 0 ? t("heldOwner", { n: data.held.owner ?? 0 }) : null, (data.held.transfers ?? 0) > 0 ? t("heldTransfers", { n: data.held.transfers ?? 0 }) : null].filter(Boolean).join(t("heldSep"))}
             </CardDescription>
           </CardHeader>
           <CardContent>
