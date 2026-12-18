@@ -227,6 +227,47 @@ function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEd
           )}
         </div>
       )}
+      {f.cash.custody && (f.cash.custody.holders.length > 0 || f.cash.custody.split) && <CustodyTile custody={f.cash.custody} />}
+    </div>
+  );
+}
+
+/**
+ * Staff custody apart from the box (cash sheet piece 2, criteria 9–11): what holders have in hand (part of the
+ * total), who fronted money from his own pocket (owed to him, never cash), and the custody taken out of the last box
+ * figure when the split came in.
+ */
+export function CustodyTile({ custody }: { custody: NonNullable<OwnerFinance["cash"]["custody"]> }) {
+  const t = useTranslations("finance");
+  const { fmt } = useFormatter();
+  const [open, setOpen] = React.useState(false);
+  const held = custody.holders.filter((h) => h.balance > 0);
+  const owed = custody.holders.filter((h) => h.balance < 0);
+  return (
+    <div className="col-span-full grid content-start gap-1 rounded-xl bg-surface-sunken/60 p-3 text-[13px]" data-testid="cash-custody">
+      <p className="font-bold">{t("custodyNow")}</p>
+      <p className="num text-[20px] font-extrabold">{fmt.money(custody.held)}</p>
+      {owed.length > 0 && (
+        <p className="font-semibold text-danger" data-testid="custody-owed">
+          {t("custodyOwed", { names: owed.map((h) => h.name).join("، "), amount: fmt.money(custody.owed) })}
+        </p>
+      )}
+      {custody.split && <p className="text-muted-foreground" data-testid="custody-split">{t("custodySplit", { amount: fmt.money(custody.split) })}</p>}
+      {held.length > 0 && (
+        <button type="button" className="justify-self-start text-[12px] font-semibold text-primary hover:underline pointer-coarse:min-h-11" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? t("hideMoves") : t("custodyShow", { n: held.length })}
+        </button>
+      )}
+      {open && (
+        <ul className="mt-1 grid gap-1 border-t border-border pt-2">
+          {custody.holders.map((h) => (
+            <li key={h.id} className="flex justify-between gap-2">
+              <span className="min-w-0">{h.name}</span>
+              <span className={cn("num shrink-0 tabular-nums", h.balance < 0 && "text-danger")}>{fmt.money(h.balance)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -353,7 +394,7 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
         </Field>
       </div>
       <div className="field-row grid gap-3 sm:grid-cols-2">
-        <Field id="cash-x" label={t("boxBalance")} hint={f.cash.box ? t("computedNow", { amount: fmt.money(f.cash.box.now) }) : t("boxHint")} optional={t("optional")}>
+        <Field id="cash-x" label={t("boxBalance")} hint={f.cash.box ? `${t("computedNow", { amount: fmt.money(f.cash.box.now) })} ${t("boxHint")}` : t("boxHint")} optional={t("optional")}>
           <NumberInput
             value={box}
             onChange={(e) => {

@@ -1019,11 +1019,13 @@ export async function addPettyEntry(input: unknown): Promise<ActionResult> {
       supplier_name: optText(160),
       attachment_path: z.string().max(300).nullable(),
       ai_extracted: z.boolean(),
+      // where a top-up's cash came from / a return's went (cash sheet piece 2); none for an expense
+      cash_side: z.enum(["bank", "cash"]).nullable().optional(),
     })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const v = parsed.data;
+  const v = { ...parsed.data, cash_side: parsed.data.kind === "expense" ? null : (parsed.data.cash_side ?? "bank") };
   if (v.kind !== "expense" && !can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const orgId = session.organization.id;
   if (v.attachment_path && !new RegExp(`^${orgId}/[0-9a-f-]{36}\\.(jpg|png|webp|pdf)$`).test(v.attachment_path)) return { ok: false, error: "invalid" };

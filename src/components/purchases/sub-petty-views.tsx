@@ -1884,6 +1884,7 @@ export function PettyCashView({ data, actions }: { data: PettyCashData; actions?
                         </span>
                         <span className="text-[12px] text-muted-foreground">
                           {fmt.date(e.entry_date)} · {t(`kind_${e.kind}`)}
+                          {e.cash_side && ` · ${t(`side_${e.kind as "topup" | "return"}_${e.cash_side}`)}`}
                           {e.contract_id && project.get(e.contract_id) && ` · ${project.get(e.contract_id)!.client}`}
                           {e.supplier_name && ` · ${e.supplier_name}`}
                         </span>
@@ -1941,6 +1942,8 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
   const [contract, setContract] = React.useState(data.projects[0]?.id ?? "");
   const [path, setPath] = React.useState<string | null>(null);
   const [ai, setAi] = React.useState(false);
+  // a top-up / return: the box by default once its balance is written, else the bank (cash sheet piece 2)
+  const [side, setSide] = React.useState<"cash" | "bank">(data.boxWritten ? "cash" : "bank");
   const [reading, setReading] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const camera = React.useRef<HTMLInputElement>(null);
@@ -1980,11 +1983,20 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
               actions.addEntry({
                 account_id: account, kind, entry_date: date, amount: num(amount), contract_id: kind === "expense" ? contract || null : null,
                 description: description || t(`kind_${kind}`), supplier_name: supplier || null, attachment_path: path, ai_extracted: ai,
+                cash_side: kind === "expense" ? null : side,
               })),
           { onSuccess: onClose },
         )
       }
     >
+      {kind !== "expense" && (
+        <Segmented
+          name={t(`side_${kind}`)}
+          value={side}
+          onChange={setSide}
+          options={(["cash", "bank"] as const).map((k) => ({ value: k, label: t(`side_${kind}_${k}`) }))}
+        />
+      )}
       {kind === "expense" && (
         <div className="grid gap-2">
           <div className="flex flex-wrap gap-2">

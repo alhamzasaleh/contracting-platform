@@ -328,7 +328,9 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
 
 export type PettyCashData = {
   accounts: { id: string; name: string; holder_id: string; holder: string; is_active: boolean }[];
-  entries: { id: string; account_id: string; kind: "topup" | "expense" | "return"; entry_date: string; amount: number; contract_id: string | null; description: string; supplier_name: string | null; has_receipt: boolean; ai_extracted: boolean }[];
+  entries: { id: string; account_id: string; kind: "topup" | "expense" | "return"; entry_date: string; amount: number; contract_id: string | null; description: string; supplier_name: string | null; has_receipt: boolean; ai_extracted: boolean; /** where a top-up came from / a return went (cash sheet piece 2) */ cash_side: "bank" | "cash" | null }[];
+  /** the box has a written balance: top-ups / returns default to the box, else the bank (finance.manage only) */
+  boxWritten: boolean;
   members: { id: string; name: string }[];
   projects: ProjectRef[];
   userId: string;
@@ -341,13 +343,16 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
   const supabase = await createClient();
   const orgId = session.organization.id;
   const membershipsP = once(supabase.from("memberships").select("user_id, status").eq("organization_id", orgId));
-  const [{ data: accounts }, { data: entries }, { data: memberships }, projectList, name] = await Promise.all([
+  const [{ data: accounts }, { data: entries }, { data: memberships }, projectList, name, boxWritten] = await Promise.all([
     supabase.from("petty_cash_accounts").select("id, name, holder_id, is_active").eq("organization_id", orgId).order("name"),
-    supabase.from("petty_cash_entries").select("id, account_id, kind, entry_date, amount, contract_id, description, supplier_name, attachment_path, ai_extracted").eq("organization_id", orgId).order("entry_date", { ascending: false }).limit(2000),
+    supabase.from("petty_cash_entries").select("id, account_id, kind, entry_date, amount, contract_id, description, supplier_name, attachment_path, ai_extracted, cash_side").eq("organization_id", orgId).order("entry_date", { ascending: false }).limit(2000),
     membershipsP,
     projects(supabase, orgId, can(session, "quotes.view") || can(session, "projects.view")),
     // every member's name (a suspended holder keeps his); linked employees: «name · job» (purchases.view) — no hr data
     membershipsP.then(({ data }) => loadStaffNames(supabase, orgId, (data ?? []).map((m) => m.user_id))),
+    can(session, "finance.manage")
+      ? supabase.from("finance_settings").select("box_balance_on").eq("organization_id", orgId).maybeSingle().then(({ data }) => !!data?.box_balance_on)
+      : Promise.resolve(false),
   ]);
   // a new account goes to an active member only
   const ids = (memberships ?? []).filter((m) => m.status === "active").map((m) => m.user_id);
@@ -360,6 +365,7 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
     canFinance: can(session, "finance.manage"),
     canManage: can(session, "purchases.manage"),
     aiEnabled: aiConfigured(),
+    boxWritten,
   };
 }
 

@@ -31,6 +31,7 @@ export const SAMPLE_CASH: CashTransfersData = {
     ["2026-12-09", -350, "purchase", "PO-2026-014", "/purchases/PO-2026-014"],
     ["2026-12-03", 5000, "transfer", "TR-2026-001", TR1],
   ]),
+  custody: null,
   canRecord: true,
   canCancel: true,
   canWriteBalance: true,
@@ -39,6 +40,8 @@ export const SAMPLE_CASH: CashTransfersData = {
 /** a deposit into the bank and a voucher cancelled with its reason (the list's struck line) */
 export const SAMPLE_CASH_MORE: CashTransfersData = {
   ...SAMPLE_CASH,
+  // staff custody apart from the box (cash sheet piece 2): Ahmed has 1,150 in hand, Saad fronted 200
+  custody: { holders: [{ id: "pa1", name: "عهدة أحمد", balance: 1150 }, { id: "pa2", name: "عهدة سعد", balance: -200 }], held: 1150, owed: 200, split: null },
   transfers: [
     tr("TR-2026-003", "to_cash", 1500, "2026-12-16", "سحب لمصاريف الأسبوع", { status: "cancelled", cancel_reason: "انسجّل مرتين", cancelled_at: "2026-12-17T08:00:00Z" }),
     tr("TR-2026-002", "to_bank", 4000, "2026-12-14", "إيداع نقد استلمناه من عميل", { reference: "DEP-88123" }),

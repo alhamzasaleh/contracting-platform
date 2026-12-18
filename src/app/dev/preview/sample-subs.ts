@@ -159,6 +159,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
 };
 
 export const SAMPLE_PETTY: PettyCashData = {
+  boxWritten: true,
   userId: "u1",
   canFinance: true,
   canManage: true,
@@ -167,9 +168,9 @@ export const SAMPLE_PETTY: PettyCashData = {
   members: [{ id: "u1", name: "صالح العتيبي" }, { id: "u2", name: "أحمد سالم · مشرف" }],
   accounts: [{ id: "a1", name: "عهدة المشرف أحمد", holder_id: "u2", holder: "أحمد سالم · مشرف", is_active: true }],
   entries: [
-    { id: "e3", account_id: "a1", kind: "expense", entry_date: "2026-11-22", amount: 85, contract_id: "k0", description: "شريط لاصق ونايلون حماية", supplier_name: "محل العمران", has_receipt: true, ai_extracted: true },
-    { id: "e2", account_id: "a1", kind: "expense", entry_date: "2026-11-21", amount: 240, contract_id: "k0", description: "نقل ألواح بالونيت", supplier_name: null, has_receipt: true, ai_extracted: false },
-    { id: "e1", account_id: "a1", kind: "topup", entry_date: "2026-11-20", amount: 1000, contract_id: null, description: "تعبئة أسبوعية", supplier_name: null, has_receipt: false, ai_extracted: false },
+    { id: "e3", account_id: "a1", kind: "expense", entry_date: "2026-11-22", amount: 85, contract_id: "k0", description: "شريط لاصق ونايلون حماية", supplier_name: "محل العمران", has_receipt: true, ai_extracted: true, cash_side: null },
+    { id: "e2", account_id: "a1", kind: "expense", entry_date: "2026-11-21", amount: 240, contract_id: "k0", description: "نقل ألواح بالونيت", supplier_name: null, has_receipt: true, ai_extracted: false, cash_side: null },
+    { id: "e1", account_id: "a1", kind: "topup", entry_date: "2026-11-20", amount: 1000, contract_id: null, description: "تعبئة أسبوعية", supplier_name: null, has_receipt: false, ai_extracted: false, cash_side: "bank" },
   ],
 };
 

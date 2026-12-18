@@ -69,3 +69,24 @@ export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolea
       return can.purchases ? "/purchases/petty-cash" : null;
   }
 }
+
+/**
+ * Staff custody (cash sheet piece 2): each holder's balance from his whole ledger (top-ups − expenses − returns; no
+ * written figure — the ledger is all in the system). A positive balance is cash in his hand (part of the company's
+ * cash); a negative one is money he fronted from his own pocket — owed to him, never cash.
+ */
+export type CustodyEntry = { account_id: string; kind: "topup" | "expense" | "return"; amount: number };
+export type Custody = { holders: { id: string; name: string; balance: number }[]; held: number; owed: number };
+export function custodyOf(entries: readonly CustodyEntry[], accounts: readonly { id: string; name: string }[]): Custody {
+  const by = new Map<string, number>();
+  for (const e of entries) by.set(e.account_id, (by.get(e.account_id) ?? 0) + (e.kind === "topup" ? e.amount : -e.amount));
+  const holders = accounts
+    .map((a) => ({ id: a.id, name: a.name, balance: r2(by.get(a.id) ?? 0) }))
+    .filter((h) => Math.abs(h.balance) > 0.005)
+    .sort((a, b) => b.balance - a.balance);
+  return {
+    holders,
+    held: r2(holders.filter((h) => h.balance > 0).reduce((s, h) => s + h.balance, 0)),
+    owed: r2(holders.filter((h) => h.balance < 0).reduce((s, h) => s - h.balance, 0)),
+  };
+}

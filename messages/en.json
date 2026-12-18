@@ -3883,7 +3883,13 @@
     "descHint_expense": "e.g. Tape and plastic",
     "descHint_topup": "e.g. Weekly top-up",
     "descHint_return": "e.g. Returning the remainder",
-    "pickReceipt": "From library"
+    "pickReceipt": "From library",
+    "side_topup": "Cash from",
+    "side_return": "Cash back to",
+    "side_topup_cash": "From the cash box",
+    "side_topup_bank": "From the bank",
+    "side_return_cash": "To the cash box",
+    "side_return_bank": "To the bank"
   },
   "finance": {
     "weekday": "{day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
@@ -3905,7 +3911,7 @@
     "hideMoves": "Hide movements",
     "moreMoves": "and {n} older movements",
     "boxBalance": "Box balance",
-    "boxHint": "Cash at the company, including staff petty cash.",
+    "boxHint": "Count the office cash box only, without staff custody.",
     "endOfDay": "The balance at the end of that day. Everything recorded after it is added or taken off by itself.",
     "move_receipt": "Receipt {number}",
     "move_purchase": "Purchase invoice {number}",
@@ -4086,7 +4092,11 @@
     "vatCloseCredits": "Credit notes expected and not in (VAT {amount}). You can close the quarter; each note lowers the quarter of its date. From:",
     "vatNameSep": ", ",
     "move_owner": "Owner movement {number}",
-    "move_transfer": "Internal transfer {number}"
+    "move_transfer": "Internal transfer {number}",
+    "custodyNow": "Staff custody now",
+    "custodyOwed": "We owe {names} {amount}, spent from their own pocket",
+    "custodySplit": "We separated custody of {amount} that was inside the last cash box figure you entered.",
+    "custodyShow": "{n, plural, one {Held by one person} other {Held by # people}}"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -6436,7 +6446,7 @@
     "reason": "Reason",
     "reference": "Bank reference",
     "optional": "Optional",
-    "custodyNote": "Custody top-ups and returns are recorded on the petty-cash page, not here.",
+    "custodyNote": "To top up custody: withdraw to the box here, then top it up «from the cash box» on the petty-cash page. If the cash goes from the bank straight to the staff member, record it on the petty-cash page only.",
     "bankNotWritten": "No bank balance entered yet, so the transfer isn't in the bank balance until you enter it.",
     "covered_both": "This date is inside the balances entered for {day}, so the voucher changes neither balance.",
     "cancelCovered": "The voucher is inside the entered balances, so cancelling it changes neither balance.",

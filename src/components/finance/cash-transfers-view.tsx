@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { DocNo } from "@/components/doc-no";
-import { CashTile } from "@/components/finance/owner-dashboard";
+import { CashTile, CustodyTile } from "@/components/finance/owner-dashboard";
 import { FormDialog, NumberInput, useActionRunner } from "@/components/forms/form-kit";
 import { useFormatter } from "@/components/formatter-provider";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ export function CashTransfersView({ data, actions, base = "" }: { data: CashTran
             // the home page's tile (Sara): written balance, in / out after it, the movements behind the figure
             return side ? <CashTile key={k} title={t(`${k}Now`)} side={side} base={base} testId={`cash-${k}`} /> : null;
           })}
+          {data.custody && <CustodyTile custody={data.custody} />}
         </div>
         {(["bank", "box"] as const).map((k) =>
           data[k] ? null : (

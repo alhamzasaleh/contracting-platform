@@ -913,9 +913,11 @@ export type PettyEntryRow = OrgRow & {
   supplier_name: string | null;
   attachment_path: string | null;
   ai_extracted: boolean;
+  /** where a top-up's cash came from / a return's went to (cash sheet piece 2); null for an expense */
+  cash_side: "bank" | "cash" | null;
 };
 
-export type FinanceSettingsRow = { organization_id: string; cash_balance: number; cash_balance_on: string; box_balance: number | null; box_balance_on: string | null; payday: number; /** subcontractors' weekday, 0 = Sunday (piece 4d) */ sub_payday: number; created_at: string; created_by: string | null; updated_at: string };
+export type FinanceSettingsRow = { organization_id: string; cash_balance: number; cash_balance_on: string; box_balance: number | null; box_balance_on: string | null; /** custody counted inside the last box figure before the split (cash sheet piece 2; database only) */ box_custody: number | null; payday: number; /** subcontractors' weekday, 0 = Sunday (piece 4d) */ sub_payday: number; created_at: string; created_by: string | null; updated_at: string };
 
 export type EmployeeAdvanceRow = OrgRow & { employee_id: string; given_on: string; amount: number; note: string | null; deducted_in_run: string | null; /** settled by payroll runs so far (set by approve_payroll_run) */ deducted_amount: number };
 export type PayrollRunRow = OrgRow & Upd & { month: string; status: "draft" | "approved" | "paid"; approved_at: string | null; approved_by: string | null; paid_on: string | null };

@@ -14,7 +14,7 @@ import { addendumPaid, paymentLate, supplierOwed, ageing, cashStatutoryItems, ex
 import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
-import { cashPosition, moveHref, type CashMove, type CashSide } from "@/lib/finance/cash";
+import { cashPosition, custodyOf, moveHref, type CashMove, type CashSide, type Custody, type CustodyEntry } from "@/lib/finance/cash";
 import { once, rows as rowsOf } from "@/lib/data/query";
 import { createClient } from "@/lib/supabase/server";
 import { ltr } from "@/lib/utils";
@@ -56,7 +56,11 @@ export type OwnerFinance = {
   /** signs the ready WhatsApp messages */
   orgName?: string;
   /** bank and box: the typed balance + what came in − what went out after its day (`cashPosition`) */
-  cash: { payday: number; /** the subcontractors' weekday, 0 = Sunday (piece 4d) */ subPayday: number; total: number; bank: CashView; box: CashView | null; unboxed: { inflow: number; outflow: number } | null };
+  cash: {
+    payday: number; /** the subcontractors' weekday, 0 = Sunday (piece 4d) */ subPayday: number; total: number; bank: CashView; box: CashView | null; unboxed: { inflow: number; outflow: number } | null;
+    /** staff custody apart from the box (cash sheet piece 2; finance.view); `split` = custody kept apart from the last box figure */
+    custody: (Custody & { split: number | null }) | null;
+  };
   kpis: { outstanding: number; collectedMonth: number; dueSoon: number; activeProjects: number; payroll: number };
   forecast: ForecastWeek[];
   receivables: { client: string; outstanding: number; paid: number; total: number }[];
@@ -159,7 +163,17 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   );
   const seeHr = can(session, "hr.view");
   const seeEstimates = can(session, "costs.view");
-  const settingsP = once(supabase.from("finance_settings").select("cash_balance, cash_balance_on, box_balance, box_balance_on, payday, sub_payday").eq("organization_id", orgId).maybeSingle());
+  const settingsP = once(supabase.from("finance_settings").select("cash_balance, cash_balance_on, box_balance, box_balance_on, box_custody, payday, sub_payday").eq("organization_id", orgId).maybeSingle());
+  // staff custody (cash sheet piece 2): each holder's whole ledger, apart from the box (finance.view reads both tables)
+  const custodyP: Promise<Custody | null> = can(session, "finance.view")
+    ? Promise.all([
+        supabase.from("petty_cash_entries").select("account_id, kind, amount").eq("organization_id", orgId).limit(20000),
+        supabase.from("petty_cash_accounts").select("id, name").eq("organization_id", orgId).limit(2000),
+      ]).then(([{ data: e, error: e1 }, { data: a, error: e2 }]) => {
+        if (e1 || e2) throw new Error("custody failed");
+        return custodyOf((e ?? []).map((x) => ({ ...x, amount: Number(x.amount) }) as CustodyEntry), a ?? []);
+      })
+    : Promise.resolve(null);
   // every amount recorded after the earlier of the two balance days (each side then counts only after its own)
   const movesP = settingsP.then(async ({ data: st }) => {
     if (!st) return [] as CashMove[];
@@ -330,13 +344,12 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
     // («paid now» ones already left the bank / box: they are in the balances, not owed)
     for (const p of pending ?? []) if (p.status === "pending_approval" && !p.pay_now_on) outflows.push({ date: today, amount: n(p.total), label: p.number, kind: "purchase" });
     for (const p of supplierOwed(pending ?? [])) outflows.push({ date: today, amount: p.amount, label: p.label, kind: "supplier_unpaid" });
-    // a holder who fronted money (negative petty cash) is reimbursed now
-    const byAccount = new Map<string, number>();
-    for (const e of petty ?? []) byAccount.set(e.account_id, (byAccount.get(e.account_id) ?? 0) + (e.kind === "topup" ? n(e.amount) : -n(e.amount)));
-    const owed = [...byAccount.values()].filter((b) => b < 0).reduce((s, b) => s - b, 0);
-    // with a box balance the expenses are already out of the box (the custody is part of it): not twice
-    if (owed > 0.005 && !settings?.box_balance_on) outflows.push({ date: today, amount: r2(owed), label: "petty", kind: "petty" });
+    void petty;
   }
+  // custody apart from the box (cash sheet piece 2): a holder who fronted money from his own pocket is owed it — paid
+  // back now (criterion 10); what holders have in hand is cash, part of the total
+  const custody = await custodyP;
+  if (custody && custody.owed > 0.005) outflows.push({ date: today, amount: custody.owed, label: "petty", kind: "petty" });
   // a due reward is paid now; an expected one when its contract's last payment comes in (it becomes due then)
   // what is left of each reward (a measurement may have raised one already paid in part)
   const left = (k: { amount: number; paid_amount?: number | null }) => Math.max(0, r2(n(k.amount) - n(k.paid_amount)));
@@ -356,13 +369,15 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   const position = cashPosition(
     {
       bank: { amount: n(settings?.cash_balance), on: settings?.cash_balance_on ?? today },
-      box: settings?.box_balance_on ? { amount: n(settings.box_balance), on: settings.box_balance_on } : null,
+      // the custody counted inside the last box figure before the split is kept apart (criterion 11)
+      box: settings?.box_balance_on ? { amount: r2(n(settings.box_balance) - n(settings.box_custody)), on: settings.box_balance_on } : null,
     },
     cashMoves,
   );
+  const cashTotal = r2(position.total + (custody?.held ?? 0));
   const canSee = { purchases: can(session, "purchases.view"), finance: can(session, "finance.view"), hr: seeHr, projects: can(session, "projects.view"), owner: session.role === "owner" };
   const view = (x: CashSide): CashView => ({ ...x, moves: x.moves.slice(0, 60).map((m) => ({ ...m, href: moveHref(m, canSee) })), more: Math.max(0, x.moves.length - 60) });
-  const opening = position.total;
+  const opening = cashTotal;
 
   // --- receivables ----------------------------------------------------------------------
   const due = rows.filter((r) => r.status !== "pending" || r.paid > 0);
@@ -423,7 +438,10 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   return {
     today,
     orgName: session.organization.name,
-    cash: { payday, subPayday, total: position.total, bank: view(position.bank), box: position.box ? view(position.box) : null, unboxed: position.unboxed },
+    cash: {
+      payday, subPayday, total: cashTotal, bank: view(position.bank), box: position.box ? view(position.box) : null, unboxed: position.unboxed,
+      custody: custody ? { ...custody, split: n(settings?.box_custody) > 0.005 ? r2(n(settings?.box_custody)) : null } : null,
+    },
     kpis: {
       outstanding: r2([...byClient.values()].reduce((s, x) => s + x.outstanding, 0)),
       collectedMonth: r2((monthReceipts ?? []).reduce((s, r) => s + n(r.amount), 0)),

@@ -28,7 +28,8 @@ export const SAMPLE_FINANCE: OwnerFinance = {
   cash: {
     payday: 27,
     subPayday: 4,
-    total: 27350,
+    // bank + box + custody in hand (Ahmed 1,150); Saad's −200 is owed to him, not cash (cash sheet piece 2)
+    total: 28500,
     bank: {
       opening: 24000, on: "2026-11-15", inflow: 12000, outflow: 10500, now: 25500, more: 0,
       moves: [
@@ -45,6 +46,7 @@ export const SAMPLE_FINANCE: OwnerFinance = {
       ],
     },
     unboxed: null,
+    custody: { holders: [{ id: "pa1", name: "عهدة أحمد", balance: 1150 }, { id: "pa2", name: "عهدة سعد", balance: -200 }], held: 1150, owed: 200, split: null },
   },
   kpis: { outstanding: 12000, collectedMonth: 17000, dueSoon: 21000, activeProjects: 2, payroll: 28500 },
   forecast: weeklyForecast(27350, inflows, outflows, today, 12),
