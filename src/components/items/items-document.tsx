@@ -31,7 +31,7 @@ export function ItemsBody({ view }: { view: ItemsClientView }) {
   const qty = (x: number) => fmt.number(x, Number.isInteger(x) ? 0 : 2);
   return (
     <>
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div className="-mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
         <table className="w-full border-collapse text-[14px]" data-testid="items-table">
           <thead>
             <tr className="bg-primary text-primary-foreground">

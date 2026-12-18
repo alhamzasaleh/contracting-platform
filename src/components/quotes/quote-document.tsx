@@ -107,7 +107,7 @@ function AreaQuoteDocument({
         projectType={tp(`pt_${view.options.projectType ?? "full"}`)}
       />
 
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div className="-mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
         <table className="w-full border-collapse text-[14px]">
           <thead>
             <tr className="bg-primary text-primary-foreground">

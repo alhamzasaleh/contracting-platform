@@ -209,7 +209,7 @@ function AreaContractTerms({ data, org, client, terms, project }: ContractTermsP
       "scope",
       t("s_scope"),
       <p>{t(`s_scope_${pt}`)}</p>,
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div className="-mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
         <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-sand/35">
@@ -252,7 +252,7 @@ function AreaContractTerms({ data, org, client, terms, project }: ContractTermsP
       <p className="order-last">{t("s_paymentsLate")}</p>
     </>,
     <>
-    <div className="-mx-1 overflow-x-auto px-1">
+    <div className="-mx-1 overflow-x-auto px-1 print:mx-0 print:overflow-visible print:px-0">
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="bg-sand/35">
