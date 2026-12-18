@@ -83,3 +83,8 @@ export function transferTotals(list: readonly CashTransfer[]): { to_cash: number
   const sum = (d: TransferDirection) => r2(list.filter((t) => t.status === "live" && t.direction === d).reduce((a, t) => a + t.amount, 0));
   return { to_cash: sum("to_cash"), to_bank: sum("to_bank") };
 }
+
+/** the Riyadh day a voucher was cancelled (the printed voucher's rule; Munira: never the UTC date) */
+export function cancelledDay(cancelledAt: string): string {
+  return new Date(new Date(cancelledAt).getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+}

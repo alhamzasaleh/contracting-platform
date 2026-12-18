@@ -109,5 +109,8 @@ test("a box never written: the dialog says the cash total won't show what goes i
   await page.getByTestId("cash-transfer-record").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByTestId("cash-transfer-amount-input").fill("1000");
-  await expect(dialog.getByTestId("cash-transfer-unwritten")).toContainText("إجمالي النقدية");
+  await expect(dialog.getByTestId("cash-transfer-unwritten")).toContainText("يدخل الصندوق");
+  // a deposit takes money out of the box: the total rises instead (Munira)
+  await dialog.getByRole("radio", { name: "من الصندوق للبنك" }).click();
+  await expect(dialog.getByTestId("cash-transfer-unwritten")).toContainText("الإجمالي يزيد");
 });

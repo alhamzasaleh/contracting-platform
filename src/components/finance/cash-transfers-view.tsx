@@ -22,7 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented } from "@/components/ui/segmented";
 import type { ActionResult } from "@/lib/actions";
 import type { CashTransfersData } from "@/lib/data/cash-transfers";
-import { filterTransfers, TRANSFER_DIRECTIONS, transferAfter, transferCancelEffect, transferTotals, transferYears, type CashTransfer, type TransferDirection, type TransferFilter } from "@/lib/finance/cash-transfer";
+import { filterTransfers, TRANSFER_DIRECTIONS, transferAfter, cancelledDay, transferCancelEffect, transferTotals, transferYears, type CashTransfer, type TransferDirection, type TransferFilter } from "@/lib/finance/cash-transfer";
 import { toNumber } from "@/lib/validation/numbers";
 import { cn, ltr } from "@/lib/utils";
 
@@ -123,7 +123,7 @@ function TransferLine({ x, data, base, cancel }: { x: CashTransfer; data: CashTr
         {x.reference ? <> · {ltr(x.reference)}</> : null}
       </span>
       <span className="text-[13px]">{x.reason}</span>
-      {dead && <span className="text-[13px] text-danger" data-testid="cash-transfer-cancelled">{x.cancelled_at ? t("cancelledOn", { day: fmt.date(x.cancelled_at.slice(0, 10)), reason: x.cancel_reason ?? "" }) : t("cancelledWhy", { reason: x.cancel_reason ?? "" })}</span>}
+      {dead && <span className="text-[13px] text-danger" data-testid="cash-transfer-cancelled">{x.cancelled_at ? t("cancelledOn", { day: fmt.date(cancelledDay(x.cancelled_at)), reason: x.cancel_reason ?? "" }) : t("cancelledWhy", { reason: x.cancel_reason ?? "" })}</span>}
     </li>
   );
 }
@@ -251,7 +251,7 @@ function RecordDialog({ data, onClose, record }: { data: CashTransfersData; onCl
       )}
       {after && (!data.bank || !data.box) && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="cash-transfer-unwritten">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(!data.box ? "boxNotWritten" : "bankNotWritten")}
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(!data.box ? (direction === "to_cash" ? "boxNotWritten_to_cash" : "boxNotWritten_to_bank") : "bankNotWritten")}
         </p>
       )}
       <p className="text-[13px] text-muted-foreground" data-testid="cash-transfer-custody-note">{t("custodyNote")}</p>

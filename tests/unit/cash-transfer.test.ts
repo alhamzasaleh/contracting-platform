@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { moveHref, type CashMove } from "@/lib/finance/cash";
-import { filterTransfers, transferAfter, transferCancelEffect, transferSigned, transferTotals, type CashTransfer } from "@/lib/finance/cash-transfer";
+import { cancelledDay, filterTransfers, transferAfter, transferCancelEffect, transferSigned, transferTotals, type CashTransfer } from "@/lib/finance/cash-transfer";
 
 /* Cash sheet, piece 1 (Abdulaziz, example A): bank 80,000 and box 3,000 written at the end of 15/12. */
 const bank = { now: 80000, on: "2026-12-15" };
@@ -73,5 +73,12 @@ describe("transferTotals: the list's head (Sara)", () => {
   it("live vouchers only, per direction", () => {
     const list = [tr({ id: "a", amount: 5000 }), tr({ id: "b", direction: "to_bank", amount: 4000 }), tr({ id: "c", amount: 1500, status: "cancelled" })];
     expect(transferTotals(list)).toEqual({ to_cash: 5000, to_bank: 4000 });
+  });
+});
+
+describe("cancelledDay: the Riyadh day (Munira)", () => {
+  it("cancelled at 00:30 on 18/12 in Riyadh (21:30 UTC on 17/12) reads 18/12, as the printed voucher", () => {
+    expect(cancelledDay("2026-12-17T21:30:00+00:00")).toBe("2026-12-18");
+    expect(cancelledDay("2026-12-17T20:59:00Z")).toBe("2026-12-17");
   });
 });

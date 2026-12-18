@@ -2,7 +2,7 @@ import "server-only";
 import { can, type SessionContext } from "@/lib/auth/session";
 import { cashPosition, moveHref, type CashMove, type CashSide } from "@/lib/finance/cash";
 import type { CashView } from "@/lib/data/finance";
-import type { CashTransfer } from "@/lib/finance/cash-transfer";
+import { cancelledDay, type CashTransfer } from "@/lib/finance/cash-transfer";
 import { createClient } from "@/lib/supabase/server";
 
 /** «النقدية» (cash sheet piece 1): the bank and box now, and the internal transfer vouchers between them */
@@ -63,5 +63,5 @@ export async function loadCashTransferVoucher(session: SessionContext, number: s
   if (error) throw new Error("cash transfer voucher failed");
   if (!data) return null;
   const { cancelled_at, ...rest } = data;
-  return { ...rest, amount: n(rest.amount), cancelled_on: cancelled_at ? new Date(cancelled_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) : null } as import("@/components/finance/cash-transfer-voucher").CashTransferVoucherDoc;
+  return { ...rest, amount: n(rest.amount), cancelled_on: cancelled_at ? cancelledDay(cancelled_at) : null } as import("@/components/finance/cash-transfer-voucher").CashTransferVoucherDoc;
 }

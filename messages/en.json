@@ -6437,13 +6437,14 @@
     "reference": "Bank reference",
     "optional": "Optional",
     "custodyNote": "A staff custody top-up or return is recorded on the petty-cash page and moves the bank and box itself; don't record a transfer voucher for it.",
-    "boxNotWritten": "No cash box balance entered yet, so cash going into the box isn't in the cash total until you enter it.",
     "bankNotWritten": "No bank balance entered yet, so the transfer isn't in the bank balance until you enter it.",
     "covered_both": "This date is inside the balances entered for {day}, so the voucher changes neither balance.",
     "cancelCovered": "The voucher is inside the entered balances, so cancelling it changes neither balance.",
     "cancelledOn": "Cancelled on {day}: {reason}",
     "writeBalance": "Enter the bank and box balances",
-    "totals": "Bank → box {out} · Box → bank {in}"
+    "totals": "Bank → box {out} · Box → bank {in}",
+    "boxNotWritten_to_cash": "No cash box balance entered yet, so cash going into the box isn't in the cash total until you enter it.",
+    "boxNotWritten_to_bank": "No cash box balance entered yet, so what leaves the box isn't taken off the cash total; the total rises until you enter the box balance."
   },
   "cashTransferVoucher": {
     "title_to_cash": "Cash withdrawal voucher, bank to cash box",
