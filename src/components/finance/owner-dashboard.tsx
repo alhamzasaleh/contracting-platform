@@ -242,17 +242,22 @@ export function CashTile({ title, side, base, testId }: { title: string; side: O
       <p className={cn("num text-[20px] font-extrabold", side.now < 0 && "text-danger")}>{fmt.money(side.now)}</p>
       <p className="text-muted-foreground">
         {t("typedOn", { amount: fmt.money(side.opening), date: fmt.date(side.on) })}
-        {count > 0 && (
+        {/* a side with nothing in it isn't said (Sara: «+ 0.00») */}
+        {count > 0 && side.inflow > 0.005 && (
           <>
             {" · "}
             <span className="whitespace-nowrap text-success">+ {fmt.money(side.inflow)}</span>
+          </>
+        )}
+        {count > 0 && side.outflow > 0.005 && (
+          <>
             {" · "}
             <span className="whitespace-nowrap">− {fmt.money(side.outflow)}</span>
           </>
         )}
       </p>
       {count > 0 && (
-        <button type="button" className="justify-self-start text-[12px] font-semibold text-primary hover:underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="justify-self-start text-[12px] font-semibold text-primary hover:underline pointer-coarse:min-h-11" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? t("hideMoves") : t("showMoves", { n: count })}
         </button>
       )}

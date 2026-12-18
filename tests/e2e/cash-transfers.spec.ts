@@ -16,6 +16,9 @@ test("the tab: both balances now, the voucher listed with its number, one clay b
   await expect(page.getByTestId("cash-box")).toContainText(money("3,000.00"));
   await expect(page.getByTestId("cash-box")).toContainText(money("350.00"));
   await expect(page.getByTestId("cash-transfer-totals")).toContainText(money("5,000.00"));
+  // the year is named, a side with nothing isn't (Sara, round 2)
+  await expect(page.getByTestId("cash-transfer-totals")).toContainText("مجاميع 2026");
+  await expect(page.getByTestId("cash-transfer-totals")).not.toContainText("من الصندوق للبنك");
   await expect(line).toContainText("TR-2026-001");
   await expect(line.getByTestId("cash-transfer-amount")).toContainText(money("5,000.00"));
   await expect(page.locator("main .bg-primary")).toHaveCount(1);
@@ -113,4 +116,12 @@ test("a box never written: the dialog says the cash total won't show what goes i
   // a deposit takes money out of the box: the total rises instead (Munira)
   await dialog.getByRole("radio", { name: "من الصندوق للبنك" }).click();
   await expect(dialog.getByTestId("cash-transfer-unwritten")).toContainText("الإجمالي يزيد");
+});
+
+test("phone 390: the balance tiles stack, one under the other (Sara, round 2)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dev/preview/reports/cash/more");
+  const bank = await page.getByTestId("cash-bank").boundingBox();
+  const box = await page.getByTestId("cash-box").boundingBox();
+  expect(box!.y).toBeGreaterThan(bank!.y + bank!.height - 1);
 });

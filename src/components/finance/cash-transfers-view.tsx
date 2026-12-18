@@ -45,7 +45,7 @@ export function CashTransfersView({ data, actions, base = "" }: { data: CashTran
     // the floating assistant steps aside up to 1150 px (Sara: it covered a line's «⋯»)
     <div className="grid gap-4" data-editor>
       <Card className="grid gap-4 p-5" data-testid="cash-head">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           {(["bank", "box"] as const).map((k) => {
             const side = data[k];
             // the home page's tile (Sara): written balance, in / out after it, the movements behind the figure
@@ -88,7 +88,8 @@ export function CashTransfersView({ data, actions, base = "" }: { data: CashTran
         const sums = transferTotals(list);
         return (
           <p className="text-[13px] text-muted-foreground" data-testid="cash-transfer-totals">
-            {t("totals", { out: fmt.money(sums.to_cash), in: fmt.money(sums.to_bank) })}
+            {t("totalsYear", { year: year === "all" ? t("yearAll") : year })}{" "}
+            {[sums.to_cash > 0 ? t("totalOut", { amount: fmt.money(sums.to_cash) }) : null, sums.to_bank > 0 ? t("totalIn", { amount: fmt.money(sums.to_bank) }) : null].filter(Boolean).join(" · ")}
           </p>
         );
       })()}
