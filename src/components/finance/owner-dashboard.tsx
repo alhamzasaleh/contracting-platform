@@ -241,6 +241,7 @@ export function CustodyTile({ custody }: { custody: NonNullable<OwnerFinance["ca
   const t = useTranslations("finance");
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState(false);
+  const sep = useListSep();
   const held = custody.holders.filter((h) => h.balance > 0);
   const owed = custody.holders.filter((h) => h.balance < 0);
   return (
@@ -249,7 +250,7 @@ export function CustodyTile({ custody }: { custody: NonNullable<OwnerFinance["ca
       <p className="num text-[20px] font-extrabold">{fmt.money(custody.held)}</p>
       {owed.length > 0 && (
         <p className="font-semibold text-danger" data-testid="custody-owed">
-          {t("custodyOwed", { names: owed.map((h) => h.name).join("، "), amount: fmt.money(custody.owed) })}
+          {t("custodyOwed", { names: owed.map((h) => h.name).join(sep), amount: fmt.money(custody.owed) })}
         </p>
       )}
       {custody.split && <p className="text-muted-foreground" data-testid="custody-split">{t("custodySplit", { amount: fmt.money(custody.split) })}</p>}

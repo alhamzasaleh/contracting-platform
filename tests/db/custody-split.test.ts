@@ -66,7 +66,7 @@ describe("example A: the box is the office's cash only", () => {
     expect(s.bank + s.box + (await custody())).toBe(82650);
   });
   it("criterion 2: a top-up from the bank moves the bank, never the box", async () => {
-    const id = await entry(finance, "topup", 100, TODAY, "bank");
+    await entry(finance, "topup", 100, TODAY, "bank");
     expect(await sums()).toEqual({ bank: 78900, box: 2500 });
   });
 });
