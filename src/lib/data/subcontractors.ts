@@ -1,4 +1,4 @@
-import { loadBoxNow } from "@/lib/data/finance";
+import { loadBoxNow, loadCustody } from "@/lib/data/finance";
 import { DEFAULT_SUB_PAYDAY, workRaisesOf, type WorkRaise } from "@/lib/subcontractors/payday";
 import { riyadhDay } from "@/lib/inbox";
 import { portalVatShown, portalVatWords } from "@/lib/subcontractors/portal";
@@ -333,6 +333,9 @@ export type PettyCashData = {
   /** the box now (finance.manage; null while its balance was never written): top-ups / returns default to the box
    *  once it is written, else the bank; the dialog says what is left in it */
   boxNow: number | null;
+  /** each custody's balance over every project (finance.view, public.cash_custody — Sara: a finance member limited to
+   *  some projects reads only part of the ledger); null without it: the ledger above is the holder's own */
+  balances: Record<string, number> | null;
   members: { id: string; name: string }[];
   projects: ProjectRef[];
   userId: string;
@@ -345,7 +348,7 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
   const supabase = await createClient();
   const orgId = session.organization.id;
   const membershipsP = once(supabase.from("memberships").select("user_id, status").eq("organization_id", orgId));
-  const [{ data: accounts }, { data: entries }, { data: memberships }, projectList, name, boxNow] = await Promise.all([
+  const [{ data: accounts }, { data: entries }, { data: memberships }, projectList, name, boxNow, custody] = await Promise.all([
     supabase.from("petty_cash_accounts").select("id, name, holder_id, is_active").eq("organization_id", orgId).order("name"),
     supabase.from("petty_cash_entries").select("id, account_id, kind, entry_date, amount, contract_id, description, supplier_name, attachment_path, ai_extracted, cash_side").eq("organization_id", orgId).order("entry_date", { ascending: false }).limit(2000),
     membershipsP,
@@ -355,6 +358,7 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
     can(session, "finance.manage")
       ? loadBoxNow(supabase, orgId)
       : Promise.resolve(null),
+    can(session, "finance.view") ? loadCustody(supabase, orgId) : Promise.resolve(null),
   ]);
   // a new account goes to an active member only
   const ids = (memberships ?? []).filter((m) => m.status === "active").map((m) => m.user_id);
@@ -368,6 +372,7 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
     canManage: can(session, "purchases.manage"),
     aiEnabled: aiConfigured(),
     boxNow,
+    balances: custody ? Object.fromEntries(custody.holders.map((h) => [h.id, h.balance])) : null,
   };
 }
 

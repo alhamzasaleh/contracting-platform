@@ -161,6 +161,7 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
 export const SAMPLE_PETTY: PettyCashData = {
   // the box now = the home page's (1,850)
   boxNow: 1850,
+  balances: null,
   userId: "u1",
   canFinance: true,
   canManage: true,

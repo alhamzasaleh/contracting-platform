@@ -1840,7 +1840,8 @@ export function PettyCashView({ data, actions }: { data: PettyCashData; actions?
       ) : (
         visible.map((a) => {
           const own = data.entries.filter((e) => e.account_id === a.id);
-          const balance = pettyBalance(own);
+          // every project's entries, as the home page (finance.view); else the holder's own ledger
+          const balance = custodyBalance(data, a.id);
           const mine = a.holder_id === data.userId;
           return (
             // «#acc-<id>»: the home page's custody list opens the person's own card (Sara)
@@ -1856,7 +1857,7 @@ export function PettyCashView({ data, actions }: { data: PettyCashData; actions?
                   <p className="font-latin text-[22px] font-extrabold tabular-nums">{balance < 0 ? t("owedTo", { amount: fmt.money(-balance) }) : fmt.money(balance)}</p>
                 </div>
               </div>
-              {balance < 0 && <p className="text-[12px] text-danger" data-testid="petty-negative">{t("negative", { amount: fmt.money(-balance) })}</p>}
+              {balance < 0 && <p className="text-[12px] text-danger" data-testid="petty-negative">{t("negative")}</p>}
               <div className="flex flex-wrap gap-2">
                 {/* the next step for a holder we owe: reimburse him, the amount ready (Sara) */}
                 {balance < 0 && data.canFinance && a.is_active && (
@@ -1939,6 +1940,11 @@ function AccountDialog({ members, onClose, save }: { members: PettyCashData["mem
   );
 }
 
+/** a custody's balance: over every project when finance reads it (public.cash_custody), else from the ledger shown */
+function custodyBalance(data: PettyCashData, account: string): number {
+  return data.balances ? (data.balances[account] ?? 0) : pettyBalance(data.entries.filter((e) => e.account_id === account));
+}
+
 /** what is in the box now and after this top-up / return (cash sheet piece 2, Sara) — warns when it goes negative */
 function BoxAfter({ now, amount, kind }: { now: number; amount: number; kind: "topup" | "return" }) {
   const t = useTranslations("petty");
@@ -1968,7 +1974,9 @@ function EntryDialog({ account, kind, initialAmount, today, data, onClose, actio
   const [description, setDescription] = React.useState("");
   const { fmt } = useFormatter();
   // what the holder has in hand (a return above it is warned, never refused — Sara)
-  const holderBalance = pettyBalance(data.entries.filter((e) => e.account_id === account));
+  const holderBalance = custodyBalance(data, account);
+  // reimbursing a holder we owe (Sara): named as such, in the title and the entry
+  const refund = kind === "topup" && initialAmount != null && holderBalance < 0;
   const holderName = data.accounts.find((x) => x.id === account)?.holder.split(" · ")[0] ?? "";
   const [supplier, setSupplier] = React.useState("");
   const [contract, setContract] = React.useState(data.projects[0]?.id ?? "");
@@ -2006,7 +2014,7 @@ function EntryDialog({ account, kind, initialAmount, today, data, onClose, actio
     <FormDialog
       open
       onOpenChange={(v) => !v && onClose()}
-      title={t(`dialog_${kind}`)}
+      title={refund ? t("dialog_refund", { name: holderName }) : t(`dialog_${kind}`)}
       pending={pending}
       onSubmit={() =>
         run(
@@ -2014,7 +2022,7 @@ function EntryDialog({ account, kind, initialAmount, today, data, onClose, actio
             (() =>
               actions.addEntry({
                 account_id: account, kind, entry_date: date, amount: num(amount), contract_id: kind === "expense" ? contract || null : null,
-                description: description || t(`kind_${kind}`), supplier_name: supplier || null, attachment_path: path, ai_extracted: ai,
+                description: description || (refund ? t("kind_refund") : t(`kind_${kind}`)), supplier_name: supplier || null, attachment_path: path, ai_extracted: ai,
                 cash_side: kind === "expense" ? null : side,
               })),
           { onSuccess: onClose },
@@ -2053,11 +2061,11 @@ function EntryDialog({ account, kind, initialAmount, today, data, onClose, actio
         <Field id="pe-d" label={t("date")}>
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field id="pe-a" label={t("amount")} hint={kind === "return" ? t("holderHas", { name: holderName, amount: fmt.money(holderBalance) }) : undefined}>
+        <Field id="pe-a" label={t("amount")} hint={kind === "return" ? (holderBalance < 0 ? t("holderOwed", { amount: fmt.money(-holderBalance) }) : t("holderHas", { name: holderName, amount: fmt.money(holderBalance) })) : undefined}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
       </div>
-      {kind === "return" && num(amount) > holderBalance + 0.005 && (
+      {kind === "return" && num(amount) > 0 && num(amount) > holderBalance + 0.005 && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="petty-return-over">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("returnOver")}
         </p>

@@ -3853,7 +3853,7 @@
     "emptyBody": "Finance opens an account per supervisor; the supervisor logs spending by photographing the receipt.",
     "holder": "Holder: {name}",
     "balance": "Balance",
-    "negative": "Spent from their own pocket, needs reimbursing {amount}",
+    "negative": "Spent from their own pocket, needs reimbursing",
     "addExpense": "Expense with receipt",
     "topup": "Top up",
     "return": "Cash returned",
@@ -3896,7 +3896,10 @@
     "owedTo": "Owed to them {amount}",
     "refund": "Reimburse {amount}",
     "holderHas": "{name} holds {amount}",
-    "returnOver": "The amount is more than they hold. Check it before saving."
+    "returnOver": "The amount is more than they hold. Check it before saving.",
+    "dialog_refund": "Reimburse {name}",
+    "kind_refund": "Reimbursing money spent from own pocket",
+    "holderOwed": "Owed to them {amount}; nothing to return"
   },
   "finance": {
     "weekday": "{day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
